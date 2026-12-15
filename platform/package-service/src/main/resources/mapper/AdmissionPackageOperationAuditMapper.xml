@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.admission.persistence.AdmissionMapper">
+  <insert id="audit">INSERT INTO package_operation_audit (event_id,tenant_id,org_id,operation_id,actor_id,service_actor,event_type,detail,projected) VALUES (#{e.eventId},#{e.tenantId},#{e.orgId},#{e.operationId},#{e.actorId},#{e.serviceActor},#{e.eventType},#{e.detail},FALSE)</insert>
+  <select id="pending" resultType="io.gewu.platform.packages.admission.domain.AdmissionStore$AuditEvent">SELECT event_id,tenant_id,org_id,operation_id,actor_id,service_actor,event_type,detail FROM package_operation_audit WHERE projected=FALSE ORDER BY created_at,event_id LIMIT #{limit}</select>
+  <update id="projected">UPDATE package_operation_audit SET projected=TRUE WHERE event_id=#{id} AND projected=FALSE</update>
+</mapper>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.lifecycle.persistence.PackageRemovalMapper">
+ <update id="fenceCatalog">UPDATE operator_package_catalog SET state=CASE WHEN state='AVAILABLE' THEN 'DISABLED' ELSE state END,revision=revision+1,catalog_generation=catalog_generation+1 WHERE <include refid="scope"/> AND operation_id=#{id} AND revision=#{revision} AND state IN ('AVAILABLE','DISABLED','REJECTED')</update>
+ <update id="catalogPhase">UPDATE operator_package_catalog SET state=#{next},revision=revision+1 WHERE <include refid="scope"/> AND operation_id=#{id} AND ((#{next}='REMOVING' AND state IN ('DISABLED','REJECTED')) OR (#{next}='REMOVED' AND state='REMOVING'))</update>
+</mapper>

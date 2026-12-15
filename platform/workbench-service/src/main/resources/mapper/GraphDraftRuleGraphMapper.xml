@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDraftMapper">
+  <insert id="insertGraph">INSERT INTO rule_graph (graph_id,tenant_id,org_id,space_id,revision) VALUES (#{r.graphId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.revision})</insert>
+  <update id="advance">UPDATE rule_graph SET revision=#{r.revision} WHERE graph_id=#{r.graphId} AND tenant_id=#{r.tenantId} AND org_id=#{r.orgId} AND space_id=#{r.spaceId} AND revision=#{expected}</update>
+  <select id="graphRevision" resultType="string">
+    SELECT revision FROM rule_graph WHERE <include refid="graphScope"/>
+    <if test="locked">FOR UPDATE</if>
+  </select>
+  <select id="heads" resultType="io.gewu.platform.workbench.graph.domain.GraphDraftStore$Head">
+    SELECT graph_id, revision FROM rule_graph
+    WHERE space_id=#{who.spaceId} AND tenant_id=#{who.tenantId} AND org_id=#{who.orgId}
+    <if test="after != null">AND graph_id &gt; #{after}</if>
+    ORDER BY graph_id LIMIT 31
+  </select>
+</mapper>

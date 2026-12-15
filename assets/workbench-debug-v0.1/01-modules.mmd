@@ -1,0 +1,46 @@
+flowchart TB
+  subgraph workbench["可视化工作台"]
+    catalog["算子目录与模板"]
+    canvas["业务图画布"]
+    config["随包配置页容器"]
+    explain["契约检查与计划解释"]
+    debugPanel["调试输入与结果"]
+    runView["运行视图与诊断"]
+    catalog --> canvas
+    canvas <--> config
+    canvas --> explain
+    explain --> debugPanel
+  end
+  subgraph services["平台逻辑模块，可合并部署"]
+    graphService["GraphModelService
+草稿、修订、引用"]
+    packages["包目录与桥接能力服务"]
+    planner["Planner
+契约、阶段与交换计划"]
+    debugService["DebugSessionService
+固定输入、隔离、报告"]
+    control["控制面
+任务、操作与状态收敛"]
+    observe["观测查询
+进度、诊断与因果记录"]
+  end
+  runtime["共享执行协议的 Worker
+OperatorRunner、State、Timer、Async、Outbox"]
+  fixture["调试来源、受控时钟
+外部查询模拟与捕获目标"]
+  canvas --> graphService
+  config --> packages
+  catalog --> packages
+  graphService --> planner
+  explain --> planner
+  debugPanel --> debugService
+  debugService --> graphService
+  debugService --> planner
+  debugService --> control
+  control --> runtime
+  runtime <--> fixture
+  runtime --> observe
+  control --> observe
+  runView --> control
+  runView --> observe
+  debugPanel --> observe

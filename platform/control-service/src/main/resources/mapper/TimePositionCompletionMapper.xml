@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="completedTimePositions" resultType="io.gewu.platform.control.domain.TimeExecution$PositionCompletion">
+    SELECT operation_id,channel,lane_id,lane_position,delivery_id,stage_id,unit_id,state_sequence,frame_digest
+    FROM task_time_position_completion
+    WHERE operation_id=#{operation} AND channel=#{channel} AND lane_id=#{lane}
+      AND lane_position &gt; #{after} AND lane_position &lt;= #{through}
+    ORDER BY lane_position
+  </select>
+  <select id="hasTimePositionCompletions" resultType="boolean">
+    SELECT COUNT(*) FROM task_time_position_completion WHERE operation_id=#{operation}
+  </select>
+  <select id="timePositionCompletions" resultType="io.gewu.platform.control.domain.TimeExecution$PositionCompletion">
+    SELECT operation_id,channel,lane_id,lane_position,delivery_id,stage_id,unit_id,state_sequence,frame_digest
+    FROM task_time_position_completion
+    WHERE operation_id=#{operation} ORDER BY channel,lane_id,lane_position LIMIT #{limit}
+  </select>
+  <insert id="retainTimePositionCompletion">
+    INSERT INTO task_time_position_completion
+      (operation_id,channel,lane_id,lane_position,delivery_id,stage_id,unit_id,state_sequence,frame_digest)
+    VALUES (#{operationId},#{channel},#{laneId},#{lanePosition},#{deliveryId},#{stageId},#{unitId},#{stateSequence},#{frameDigest})
+  </insert>
+  <delete id="releaseTimePositionCompletion">
+    DELETE FROM task_time_position_completion
+    WHERE operation_id=#{operationId} AND channel=#{channel} AND lane_id=#{laneId}
+      AND lane_position=#{lanePosition} AND delivery_id=#{deliveryId} AND frame_digest=#{frameDigest}
+  </delete>
+</mapper>

@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant U as 用户与工作台
+  participant G as 草稿服务
+  participant D as 调试会话服务
+  participant P as Planner
+  participant C as 控制面
+  participant W as Worker运行时
+  participant F as 输入与模拟驱动
+  participant R as 捕获与报告
+  U->>G: saveId，条件保存固定图快照
+  G-->>U: 保存修订与分析依据
+  U->>D: 幂等创建，修订、样本和隔离策略
+  D->>G: 固定来源输入并保护引用
+  D->>P: 派生绑定校验和计划
+  P-->>D: 计划、诊断和必需能力
+  D->>C: 持久启动意图，创建独立运行范围
+  C->>W: 同摘要准备、初始化、执行准入
+  W-->>C: 就绪证据
+  C-->>D: 运行状态与身份
+  D->>F: 开启本会话输入门
+  F->>W: DATA与来源进度，经标准接入路径
+  W->>R: 提交及交付边界后的输出意图
+  R-->>W: 隔离目标持久接管确认
+  U->>D: 查询等待原因或投递下一批
+  D->>F: 幂等推进输入或受控时间
+  F->>W: 模拟完成、水位线及全部INPUT_END
+  W->>R: 尾部业务输出与最终捕获边界
+  W-->>C: 计算与交付完成证据
+  C-->>D: COMPLETED
+  D->>R: 固定断言结果与采集完整性
+  R-->>D: reportId与复现清单
+  D-->>U: 会话完成，执行和业务结论分开展示

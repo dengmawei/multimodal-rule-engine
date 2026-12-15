@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleRecovery" resultType="io.gewu.platform.control.domain.SampleRecovery$Decision">
+    SELECT <include refid="sampleRecoveryColumns"/> FROM task_sample_recovery
+    WHERE operation_id=#{r.operationId} AND recovery_id=#{id}
+  </select>
+  <select id="activeSampleRecovery" resultType="io.gewu.platform.control.domain.SampleRecovery$Decision">
+    SELECT <include refid="sampleRecoveryColumns"/> FROM task_sample_recovery
+    WHERE operation_id=#{r.operationId} AND target_command_id=#{command} AND state='ACTIVE'
+  </select>
+  <select id="fencedSampleRecovery" resultType="io.gewu.platform.control.domain.SampleRecovery$Decision">
+    SELECT <include refid="sampleRecoveryColumns"/> FROM task_sample_recovery
+    WHERE operation_id=#{r.operationId} AND expected_gate_revision=#{revision} AND state='FENCED'
+  </select>
+  <select id="recoverySessionUsed" resultType="int">
+    SELECT COUNT(*) FROM task_sample_recovery
+    WHERE operation_id=#{r.operationId} AND expected_gate_revision&gt;=#{revision} AND target_session_id=#{session}
+  </select>
+  <insert id="insertSampleRecovery">
+    INSERT INTO task_sample_recovery (<include refid="sampleRecoveryColumns"/>)
+    VALUES (#{decision.operationId},#{decision.recoveryId},#{decision.expectedGateRevision},#{decision.priorCommandId},
+      #{decision.priorSessionId},#{decision.priorAuthority},#{decision.targetCommandId},#{decision.targetWorkerId},
+      #{decision.targetSessionId},#{decision.targetSdkDigest},#{decision.targetCommandDigest},#{decision.genesisPrefix},
+      #{decision.protectedPosition},#{decision.protectedPrefix},#{decision.acceptedPosition},#{decision.state})
+  </insert>
+  <update id="activateSampleRecovery">
+    UPDATE task_sample_recovery SET state='ACTIVE' WHERE operation_id=#{decision.operationId}
+      AND recovery_id=#{decision.recoveryId} AND target_command_id=#{decision.targetCommandId} AND state='FENCED'
+  </update>
+  <update id="supersedeSampleRecovery">
+    UPDATE task_sample_recovery SET state='SUPERSEDED' WHERE operation_id=#{decision.operationId}
+      AND recovery_id=#{decision.recoveryId} AND expected_gate_revision=#{decision.expectedGateRevision}
+      AND target_command_id=#{decision.targetCommandId} AND state='FENCED'
+  </update>
+  <select id="activeRecoveryArchives" resultType="string">
+    SELECT <include refid="recoveryTailId"/> FROM task_sample_recovery
+    WHERE operation_id=#{id} AND state='ACTIVE'
+    <if test="before != null">AND expected_gate_revision &lt; #{before}</if>
+    ORDER BY expected_gate_revision DESC
+  </select>
+</mapper>

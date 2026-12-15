@@ -1,0 +1,10 @@
+# Only explicit isolated test mode. No usable default credential.
+mode=ISOLATED_TEST
+accounts=example-user
+account.example-user.service=false
+account.example-user.tokenHash=REPLACE_WITH_SHA256_OF_RANDOM_HIGH_ENTROPY_BEARER
+account.example-user.expiresAt=REPLACE_WITH_EXPLICIT_UTC_INSTANT
+account.example-user.grantCount=1
+account.example-user.grant.0.tenant=example-tenant
+account.example-user.grant.0.org=example-org
+account.example-user.grant.0.permissions=UPLOAD,READ

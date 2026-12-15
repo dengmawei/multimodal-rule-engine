@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="kafkaSourceKeyLimit" resultType="java.lang.Integer">
+    SELECT max_source_keys FROM task_kafka_source_key_budget WHERE operation_id=#{operation}
+  </select>
+  <insert id="insertKafkaSourceKeyLimit">
+    INSERT INTO task_kafka_source_key_budget (operation_id, max_source_keys)
+    VALUES (#{operation}, #{limit})
+  </insert>
+</mapper>

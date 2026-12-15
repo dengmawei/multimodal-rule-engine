@@ -1,0 +1,36 @@
+server:
+  port: ${WORKBENCH_SERVICE_PORT:18083}
+
+gewu:
+  t02:
+    proxy-enabled: true
+  t05:
+    proxy-enabled: true
+    package-service-mode: discovery
+    package-service-id: package-service
+  t06:
+    workbench-enabled: true
+  t08:
+    proxy-enabled: true
+  graph-saves:
+    enabled: true
+    recovery-enabled: false
+    # 启用恢复扫描时，每轮最多读取 8 条保存意图，批次之间等待 5000 毫秒。
+    recovery-delay-millis: ${WORKBENCH_GRAPH_SAVE_RECOVERY_DELAY_MILLIS:5000}
+    recovery-page-size: ${WORKBENCH_GRAPH_SAVE_RECOVERY_PAGE_SIZE:8}
+  graph-planning:
+    enabled: true
+    request-timeout-millis: 25000
+  graph-workbench:
+    enabled: true
+    # 整图总预算 500–75000 ms。调高时同时核对代理和客户端读超时。
+    planning-budget-millis: 30000
+  run-preparation:
+    enabled: true
+  debug-sessions:
+    # 工作台 V004～V006、控制面 V035/V036、调试入口及专用凭据就绪后开启，默认关闭。
+    enabled: false
+    control-service-id: control-service
+    timeout-millis: 30000
+    active-per-space: 32
+    unused-ttl-seconds: 3600

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <insert id="insertArchivedFrames">
+    INSERT INTO task_sample_discarded_frame (recovery_id,<include refid="sampleFrameColumns"/>) VALUES
+    <foreach collection="rows" item="f" separator=",">
+      (#{archive},#{f.operationId},#{f.sourcePosition},#{f.workDigest},#{f.workPayload},#{f.previousPrefix},
+        #{f.prefixDigest},#{f.resultPayload},#{f.state})
+    </foreach>
+  </insert>
+  <select id="firstDiscardedSampleFrame" resultType="io.gewu.platform.control.domain.SampleExecution$Frame">
+    SELECT <include refid="sampleFrameColumns"/> FROM task_sample_discarded_frame
+    WHERE operation_id=#{id} AND source_position=#{position} AND recovery_id IN
+      <foreach collection="archives" item="archive" open="(" separator="," close=")">#{archive}</foreach>
+    ORDER BY FIELD(recovery_id,<foreach collection="archives" item="archive" separator=",">#{archive}</foreach>)
+    LIMIT 1
+  </select>
+  <select id="archivedRecoveryPositions" resultType="int">
+    SELECT COUNT(*) FROM task_sample_discarded_frame
+    WHERE operation_id=#{decision.operationId} AND recovery_id=#{archive}
+      AND source_position&gt;#{decision.protectedPosition} AND source_position&lt;=#{through}
+  </select>
+  <select id="archivedPositionsIn" resultType="integer">
+    SELECT DISTINCT source_position FROM task_sample_discarded_frame
+    WHERE operation_id=#{decision.operationId} AND source_position&gt;#{decision.protectedPosition}
+      AND source_position&lt;=#{issued} AND recovery_id IN
+      <foreach collection="archives" item="archive" open="(" separator="," close=")">#{archive}</foreach>
+  </select>
+</mapper>

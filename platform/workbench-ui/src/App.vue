@@ -1,0 +1,203 @@
+<script setup>
+import {computed,ref,shallowRef,onBeforeUnmount} from 'vue';
+import {WorkbenchApi} from './api/workbench-api.js';
+import {PreviewLifecycle} from './preview/preview-lifecycle.js';
+import OperatorForm from './components/OperatorForm.vue';
+import SignalIcon from './components/SignalIcon.vue';
+import OperatorImport from './components/OperatorImport.vue';
+import CatalogManager from './components/CatalogManager.vue';
+import GraphWorkspace from './components/GraphWorkspace.vue';
+import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
+import DebugWorkspace from './components/DebugWorkspace.vue';
+
+const catalogStateLabels={AVAILABLE:'可用',DISABLED:'已禁用',UPLOADED:'等待重验',VALIDATING:'验证中',REJECTED:'验证未通过',REMOVING:'移除中',REMOVED:'已移除'};
+const space=ref(''),credential=ref(''),connected=ref(false),busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref(''),pluginOrigin=ref('');
+const view=shallowRef({phase:'EMPTY',session:null,item:null,descriptor:null,draft:{},error:null,closures:[]});
+const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);let api,lifecycle,refreshTimer,selection=0;
+const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false),apiView=shallowRef(null);
+let catalogRead=0,managementSelection=0;
+const section=ref('catalog'),access=ref(null),search=ref(''),tab=ref('info'),graphView=ref(null);
+const filtered=computed(()=>catalog.value.filter(item=>
+  [item.displayName,item.operatorType,item.packageId].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
+async function useOperator(){
+  const item=view.value.item;
+  if(!item||view.value.phase!=='READY'||view.value.session?.readOnly)return;
+  const session=view.value.session;
+  try{
+    const snapshot=await pane.value.readConfig();
+    if(session.sessionId!==view.value.session?.sessionId||view.value.session.readOnly)return;
+    openSection('graph');
+    graphView.value.offer(item,JSON.stringify(snapshot.config));
+  }catch(e){if(session.sessionId===view.value.session?.sessionId)diagnostic.value=message(e);}
+}
+const preparedGraph=shallowRef(null);
+const debugGraph=shallowRef(null);
+const phaseNames={EMPTY:'请选择一个算子',OPENING:'正在准备配置页面',READY:'配置预览',UNKNOWN:'结果待确认',CLOSING:'关闭处理中',CLOSED:'预览已关闭',FAILED:'暂时无法打开'};
+const bridgeNames={WAIT_READY:'正在加载页面',WAIT_ACK:'正在初始化页面',ACTIVE:'页面已就绪',ERROR:'页面未就绪',DISPOSED:'页面已关闭'};
+function message(cause){return cause?.code??cause?.message??'REQUEST_NOT_COMPLETED';}
+async function connect(){
+  if(busy.value)return;busy.value=true;error.value='';
+  try{
+    const runtimeResponse=await fetch('/workbench-runtime.json',{cache:'no-store',credentials:'omit',redirect:'error'});
+    if(!runtimeResponse.ok)throw new Error('PLUGIN_ORIGIN_NOT_CONFIGURED');
+    const runtime=await runtimeResponse.json(),origin=new URL(runtime.pluginOrigin);
+    if(!['http:','https:'].includes(origin.protocol)||origin.origin!==runtime.pluginOrigin||origin.hostname===location.hostname)throw new Error('PLUGIN_ORIGIN_INVALID');
+    pluginOrigin.value=origin.origin;
+    const client=new WorkbenchApi({origin:location.origin,bearer:credential.value});const [page,rights]=await Promise.all([client.catalog(space.value),client.access(space.value).catch(()=>null)]);
+    access.value=rights;
+    if(rights?.graphWrite)section.value='graph';
+    api=client;apiView.value=client;catalog.value=page.items;nextAfter.value=page.nextAfter;credential.value='';connected.value=true;
+    lifecycle=new PreviewLifecycle({api,spaceId:space.value,onChange:state=>{view.value=state;},onInvalidate:()=>{pane.value?.dispose();bridgeState.value='';}});
+    refreshTimer=setInterval(()=>lifecycle.refresh(),3000);
+  }catch(cause){error.value=({UNAUTHENTICATED:'凭据无效或已过期，请使用当前空间的有效访问凭据。',FORBIDDEN:'账户未获此空间授权，请核对空间 ID。',TEST_CREDENTIAL_REQUIRED:'请使用完整的测试访问凭据。'})[message(cause)]||message(cause);}finally{busy.value=false;}
+}
+async function more(){if(busy.value||catalogRefreshing.value||!nextAfter.value)return;const read=catalogRead;busy.value=true;try{const page=await api.catalog(space.value,nextAfter.value);if(read!==catalogRead)return;catalog.value.push(...page.items);nextAfter.value=page.nextAfter;}catch(cause){if(read===catalogRead)error.value=message(cause);}finally{busy.value=false;}}
+function manage(item){tab.value="manage";void close();managementSelection++;managementItem.value=item;managementCurrent.value=true;}
+async function refreshCatalog(){
+  const read=++catalogRead,selection=managementSelection,item=managementItem.value;
+  error.value='';
+  catalogRefreshing.value=true;
+  if(item)managementCurrent.value=false;
+  // 列表游标只控制目录展示。已选包独立查询原安装记录，移除后仍可核对其墓碑和历史。
+  const list=api.catalog(space.value).then(page=>{
+    if(read!==catalogRead)return;
+    catalog.value=page.items;nextAfter.value=page.nextAfter;
+  }).catch(cause=>{if(read===catalogRead)error.value=message(cause);}).finally(()=>{if(read===catalogRead)catalogRefreshing.value=false;});
+  const selected=item&&api.catalogSelection(space.value,item).then(current=>{
+    if(read!==catalogRead||selection!==managementSelection)return;
+    if(current.state!==item.state||current.catalogGeneration!==item.catalogGeneration)managementItem.value=current;
+    managementCurrent.value=true;
+  }).catch(cause=>{if(read===catalogRead&&selection===managementSelection)error.value=message(cause);});
+  await Promise.all([list,selected,lifecycle.refresh()]);
+}
+async function select(item){
+  tab.value='info';
+  const token=++selection;error.value='';diagnostic.value='';staged.value=false;
+  try{const descriptor=await api.descriptor(space.value,item.packageDigest);if(token!==selection)return;await lifecycle.open(item,descriptor);}
+  catch(cause){if(token===selection)error.value=message(cause);}
+}
+function stage(config){try{lifecycle.stage(config);staged.value=true;}catch(cause){diagnostic.value=message(cause);}}
+async function readConfig(){try{await pane.value?.readConfig();}catch(cause){diagnostic.value=message(cause);}}
+async function reload(){diagnostic.value='';await lifecycle.reload();}
+async function close(){++selection;await lifecycle.close();}
+function showImport(){tab.value='import';void close();openSection('catalog');}
+function openSection(next){
+  if(next===section.value)return;
+  if(section.value==='catalog')void close();
+  section.value=next;
+}
+function openSavedRun(graph){
+  preparedGraph.value=graph;
+  openSection('run');
+}
+function openSavedDebug(report){
+  debugGraph.value={...report};
+  openSection('debug');
+}
+function validateConfiguration(snapshot,options){
+  const session=view.value.session;
+  if(view.value.phase!=='READY'||!session||BigInt(session.deadlineMillis)<=BigInt(Date.now()))throw new Error('SESSION_NOT_ACTIVE');
+  return api.validateConfiguration(session,snapshot,options);
+}
+onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void lifecycle?.close();});
+</script>
+<template>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="40" height="42" viewBox="0 0 40 42" fill="none" aria-hidden="true">
+        <path d="M20 2 37 12 20 22 3 12Z" fill="#44e5f4"/><path d="M3 16 18 25 18 40 3 31Z" fill="#169cdd"/>
+        <path d="M37 16 22 25 22 40 37 31Z" fill="#7d91ff"/><path d="m13 12 7-4 7 4-7 4Z" fill="#092134"/>
+      </svg>
+      <strong>格物</strong><span class="brand-sub">工业数据工作台</span>
+    </div>
+    <nav v-if="connected" class="workbench-nav" aria-label="工作台功能">
+      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',debug:'隔离调试',run:'运行观察'}" :key="id"
+        :aria-current="section===id?'page':undefined" @click="openSection(id)">
+        <SignalIcon :name="id==='catalog'?'box':id"/>{{title}}
+      </button>
+    </nav>
+    <div class="environment"><i></i>隔离测试环境<span v-if="access" :title="space">{{access.actorId}}</span></div>
+  </header>
+  <main v-if="!connected" class="connect-layout">
+    <section class="connect-intro">
+      <h1>工业时序数据<br>规则编排工作台</h1>
+      <p>连接设备数据，组合处理算子，验证每一步的计算结果。</p>
+      <svg viewBox="0 0 480 116" class="scope" fill="none" aria-hidden="true">
+        <g stroke="#286181" stroke-dasharray="3 5"><path d="M2 24H480M2 58H480M2 92H480M100 0V116M240 0V116M380 0V116"/></g>
+        <path stroke="#3ce5fc" stroke-width="2" d="M0 68h28l8-18 10 30 12-64 14 80 10-28h52l12-14h50m88 0h52v24h40V35h42v19h62"/>
+        <g stroke="#5ddbf1" fill="#112a42"><rect x="196" y="26" width="88" height="56" rx="6"/><circle cx="196" cy="54" r="4"/><circle cx="284" cy="54" r="4"/></g>
+        <path stroke="#a598ff" stroke-width="3" d="M220 64h12V44h16v20h12"/>
+      </svg></section>
+    <form class="connect-card" @submit.prevent="connect"><h2>连接工作台</h2><p class="muted">当前使用受控测试账户。凭据仅在本次页面内使用。</p>
+      <label for="space">空间 ID</label><input id="space" v-model="space" required autocomplete="off" placeholder="输入已授权的空间 ID">
+      <label for="credential">测试访问凭据</label><input id="credential" v-model="credential" required type="password" autocomplete="off" placeholder="输入测试凭据">
+      <p v-if="error" class="error" role="alert">连接未完成：{{ error }}</p><button class="primary" type="submit" :disabled="busy">{{ busy?'连接中…':'连接工作台' }}</button>
+      <p class="small muted">仅能访问账户已获授权的空间与算子。</p>
+    </form>
+  </main>
+  <template v-else>
+  <main v-show="section==='catalog'" class="workspace">
+    <aside class="catalog-panel">
+      <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
+      <button class="primary import-action" @click="showImport"><SignalIcon name="upload"/>导入算子包</button>
+      <input v-model="search" type="search" aria-label="搜索算子" placeholder="搜索名称或类型">
+      <div class="catalog-list">
+        <p v-if="!filtered.length" class="muted">{{catalog.length?'已加载的算子中没有匹配项':'本空间暂无算子，请先导入。'}}</p>
+        <div v-for="item in filtered" :key="item.operationId" class="catalog-entry" :class="{selected:tab==='info'?view.session&&view.item?.packageDigest===item.packageDigest:tab==='manage'&&managementItem?.operationId===item.operationId}">
+          <button class="operator-card" :disabled="item.state!=='AVAILABLE'" @click="select(item)">
+            <SignalIcon name="node"/><span><strong>{{item.displayName||item.packageId}}</strong>
+              <small>v{{item.packageVersion}} · {{catalogStateLabels[item.state]||item.state}}</small></span>
+          </button>
+          <button class="text-button" @click="manage(item)">管理</button>
+        </div>
+      </div>
+      <div class="actions"><button class="text-button" @click="refreshCatalog">刷新目录</button>
+        <button v-if="nextAfter" class="secondary" :disabled="busy||catalogRefreshing" @click="more">加载更多</button></div>
+    </aside>
+    <div class="catalog-main">
+      <p v-if="error" role="alert" class="error">{{error}}</p>
+      <OperatorImport v-show="tab==='import'" :client="apiView" :access="access" :space="space" @changed="refreshCatalog"/>
+      <CatalogManager v-if="apiView" v-show="tab==='manage'" :api="apiView" :space="space" :item="managementItem" :catalog-current="managementCurrent" :access="access" @changed="refreshCatalog"/>
+      <section v-show="tab==='info'" class="preview-panel">
+        <div v-if="!view.session&&['EMPTY','CLOSED','CLOSING'].includes(view.phase)" class="preview-empty">
+          <SignalIcon name="box"/><h2>查看算子与参数</h2>
+          <p>选择目录中的算子，查看参数说明、默认值和配置页面。</p>
+          <p>点“管理”可查询验证记录，或在授权范围内禁用、重验和移除算子。</p>
+          <button class="secondary" @click="openSection('graph')">打开画布 <SignalIcon name="arrow"/></button>
+        </div>
+        <template v-else>
+          <div class="section-heading"><h2>{{view.item?.displayName||view.item?.packageId||'配置预览'}}</h2>
+            <span v-if="view.session?.readOnly" class="read-only">只读</span>
+            <button v-if="access?.graphWrite" class="primary" :disabled="bridgeState!=='ACTIVE'||view.session?.readOnly" @click="useOperator">带入规则编排</button>
+          </div>
+          <p class="muted small mono">{{view.item?.operatorType}} · {{view.item?.packageVersion}}</p>
+          <div class="preview-toolbar"><span class="status-dot" :class="{ready:bridgeState==='ACTIVE'}"></span>
+            <span>{{bridgeNames[bridgeState]||phaseNames[view.phase]}}</span>
+            <div class="toolbar-actions">
+              <button class="text-button" :disabled="bridgeState!=='ACTIVE'" @click="readConfig">读取页面配置</button>
+              <button class="text-button" :disabled="!view.item||view.phase==='OPENING'" @click="reload">重新加载页面</button>
+              <button class="text-button" @click="close">关闭预览</button>
+            </div>
+          </div>
+          <p v-if="view.error||diagnostic" class="error" role="alert">{{view.error||diagnostic}}</p>
+          <div v-if="view.phase==='UNKNOWN'" class="notice">操作结果尚未确认。<button class="text-button" @click="lifecycle.resolveUnknown()">查询原操作</button><button class="text-button" @click="lifecycle.resolveUnknown({prepare:true})">接续准备</button></div>
+          <OperatorForm v-if="view.phase==='READY'&&view.session" :key="view.session.sessionId" ref="pane" :api="apiView"
+            :session="view.session" :descriptor="view.descriptor" :baseline="view.draft" :plugin-origin="pluginOrigin" :validate="validateConfiguration"
+            @change="stage" @status="bridgeState=$event" @diagnostic="diagnostic=$event" @reload="reload"/>
+          <div class="notice"><strong>{{staged?'配置已暂存于本页':'配置预览仅供本页使用'}}</strong>
+            <p>加入规则并保存草稿后，配置才会随规则保留。</p>
+            <details :open="staged||undefined"><summary>暂存内容</summary><pre data-testid="draft-json">{{JSON.stringify(view.draft,null,2)}}</pre></details>
+          </div>
+        </template>
+        <div v-if="view.closures.length" class="closures"><strong>资源关闭进度</strong><div v-for="row in view.closures" :key="row.requestId"><span class="small mono">{{row.sessionId||row.requestId}}</span><span>{{row.phase==='CLOSED'?'服务已确认释放':row.phase==='CLOSING'?'关闭已请求，等待服务确认':'关闭结果待确认'}}</span></div></div>
+      </section>
+    </div>
+  </main>
+  <GraphWorkspace ref="graphView" :access="access" :more-available="!!nextAfter" @more="more" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="apiView" :space="space"
+    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug"/>
+  <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="apiView" :space="space"
+    :binding="debugGraph" @run-saved="openSavedRun"/>
+  <TimeRunWorkspace v-show="section==='run'" :active="section==='run'" :client="apiView" :space="space"
+    :prepared-graph="preparedGraph"/>
+  </template>
+</template>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphSaveMapper">
+  <select id="savedRequestIds" resultType="string">
+    SELECT DISTINCT request_id FROM rule_graph_write
+    WHERE graph_id=#{graph} AND tenant_id=#{who.tenantId} AND org_id=#{who.orgId} AND space_id=#{who.spaceId}
+      AND service_actor=#{who.serviceActor} AND action='SAVE' AND outcome='SAVED' AND result_revision=#{revision}
+  </select>
+</mapper>

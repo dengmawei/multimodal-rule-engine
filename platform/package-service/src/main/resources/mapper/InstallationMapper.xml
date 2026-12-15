@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <sql id="columns">operation_id,source_operation_id,upload_id,tenant_id,org_id,space_id,actor_id,digest,state,attempt_id,owner_host_id,profile_digest,sdk_digest,trust_policy_digest,material_use_id,catalog_use_id,revision,catalog_generation,report_json,manifest_json,error_code</sql>
+  <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId}</sql>
+  <sql id="cancelColumns">operation_id,material_use_id,actor_id,request_id,expected_generation,reason</sql>
+  <select id="catalogEntries" resultType="io.gewu.platform.packages.installation.domain.InstallationStore$CatalogRow">
+    SELECT operation_id,digest,state,catalog_generation,manifest_json FROM operator_package_catalog
+    WHERE <include refid="scope"/> AND (state IN ('AVAILABLE','DISABLED')
+      OR (catalog_use_id IS NOT NULL AND state IN ('UPLOADED','VALIDATING','REJECTED')))
+    <if test="after != null">AND operation_id &gt; #{after}</if>
+    ORDER BY operation_id LIMIT #{limit}
+  </select>
+  <select id="candidatePage" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$CandidateMaterial">
+    SELECT tenant_id,org_id,space_id,operation_id,state,attempt_id,material_use_id,profile_digest,sdk_digest,trust_policy_digest
+    FROM operator_package_catalog
+    WHERE (state='UPLOADED' OR (owner_host_id=#{host} AND state IN ('VALIDATING','AVAILABLE','DISABLED','REJECTED')))
+    <if test="after != null">AND operation_id &gt; #{after}</if>
+    ORDER BY operation_id LIMIT #{limit}
+  </select>
+  <!-- 曾成功发布的包保留只读页面所需的不可变描述；旧报告只从历史 attempt 查询。 -->
+  <update id="reopen">UPDATE operator_package_catalog SET state='UPLOADED',actor_id=#{r.actorId},attempt_id=NULL,owner_host_id=NULL,profile_digest=#{r.profileDigest},sdk_digest=#{r.sdkDigest},trust_policy_digest=#{r.trustPolicyDigest},material_use_id=#{r.materialUseId},report_json=NULL,manifest_json=CASE WHEN catalog_use_id IS NULL THEN NULL ELSE manifest_json END,error_code=NULL,revision=revision+1,catalog_generation=#{r.acceptedGeneration} WHERE <include refid="scope"/> AND operation_id=#{r.operationId} AND revision=#{revision} AND catalog_generation=#{r.expectedGeneration} AND state IN ('REJECTED','DISABLED') AND attempt_id=#{r.previousAttemptId}</update>
+  <insert id="insertCatalog">
+    INSERT INTO operator_package_catalog (<include refid="columns"/>) VALUES
+    (#{a.operationId},#{a.sourceOperationId},#{a.uploadId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{a.digest},#{a.state},NULL,NULL,#{a.profileDigest},#{a.sdkDigest},#{a.trustPolicyDigest},#{a.materialUseId},NULL,0,0,NULL,NULL,NULL)
+    ON DUPLICATE KEY UPDATE operation_id=operation_id
+  </insert>
+  <select id="find" resultType="io.gewu.platform.packages.installation.domain.Installation">SELECT <include refid="columns"/> FROM operator_package_catalog WHERE <include refid="scope"/> AND operation_id=#{id}</select>
+  <select id="lock" resultType="io.gewu.platform.packages.installation.domain.Installation">SELECT <include refid="columns"/> FROM operator_package_catalog WHERE <include refid="scope"/> AND operation_id=#{id} FOR UPDATE</select>
+  <select id="catalog" resultType="io.gewu.platform.packages.installation.domain.Installation">SELECT <include refid="columns"/> FROM operator_package_catalog WHERE <include refid="scope"/> AND digest=#{digest}</select>
+  <select id="lockCatalog" resultType="io.gewu.platform.packages.installation.domain.Installation">SELECT <include refid="columns"/> FROM operator_package_catalog WHERE <include refid="scope"/> AND digest=#{digest} FOR UPDATE</select>
+  <update id="claim">UPDATE operator_package_catalog SET state='VALIDATING',attempt_id=#{attempt},owner_host_id=#{host},revision=revision+1,catalog_generation=catalog_generation+1 WHERE <include refid="scope"/> AND operation_id=#{id} AND revision=#{revision} AND state='UPLOADED'</update>
+  <update id="publish">UPDATE operator_package_catalog SET state='AVAILABLE',catalog_use_id=#{catalogUse},report_json=#{report},manifest_json=#{manifest},error_code=NULL,revision=revision+1,catalog_generation=catalog_generation+1 WHERE <include refid="scope"/> AND operation_id=#{id} AND revision=#{revision} AND state='VALIDATING' AND owner_host_id=#{host} AND attempt_id=#{attempt}</update>
+  <update id="reject">UPDATE operator_package_catalog SET state='REJECTED',report_json=#{report},error_code=#{error},revision=revision+1,catalog_generation=catalog_generation+1 WHERE <include refid="scope"/> AND operation_id=#{id} AND revision=#{revision} AND state='VALIDATING' AND owner_host_id=#{host} AND attempt_id=#{attempt}</update>
+</mapper>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="discardedInputs" resultType="string">
+    SELECT delivery_id FROM task_time_input_discard WHERE operation_id=#{operation} ORDER BY delivery_id LIMIT #{limit}
+  </select>
+  <insert id="insertDiscard">
+    INSERT INTO task_time_input_discard (operation_id, delivery_id, reason)
+    VALUES (#{operationId}, #{deliveryId}, #{reason})
+  </insert>
+  <delete id="removeDiscarded">
+    DELETE FROM task_time_input_discard WHERE operation_id=#{operation} AND delivery_id IN
+    <foreach collection="deliveries" item="delivery" open="(" close=")" separator=",">#{delivery}</foreach>
+  </delete>
+</mapper>

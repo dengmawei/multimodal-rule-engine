@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant coord as 阶段协调器
+  participant inbox as UnitInbox
+  participant old as 旧 owner
+  participant target as 目标 owner
+  participant directory as 归属目录
+  coord->>target: 准备包、状态空间与资源
+  old->>target: 一致快照与连续增量帧
+  target-->>coord: 已追赶，满足交接条件
+  coord->>inbox: 插入该 Unit 的屏障 C
+  inbox->>old: 交付至 C，缓存 C 后消息
+  old->>old: 完成到 C 的计算，冻结回调
+  old->>target: 最终状态帧 F 与输出责任
+  target-->>coord: F 完整且可接管
+  coord->>old: 撤销执行权并确认冻结
+  coord->>directory: 条件提交新 owner 与 epoch
+  directory-->>target: 执行权生效
+  target->>inbox: 从 C 后恢复处理
+  inbox->>target: 缓冲与新消息
+  coord->>old: 确认接续后释放旧资源

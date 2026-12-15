@@ -1,0 +1,39 @@
+{
+  "profile": "controlled-samples-v1",
+  "contextRevision": "0",
+  "lookupProviders": [],
+  "ordering": ["ordered"],
+  "time": ["event-time"],
+  "publication": ["append"],
+  "resourceClasses": ["default"],
+  "exchange": {
+    "FORWARD": ["ordered"]
+  },
+  "bindings": [
+    {
+      "spaceId": "sample-space",
+      "packageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "configJson": "{\"role\":\"source\"}",
+      "role": "SOURCE",
+      "connectorProfile": "sample-input",
+      "connectorDescriptorDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "retainedPartitionOutputs": ["out"]
+    },
+    {
+      "spaceId": "sample-space",
+      "packageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "configJson": "{\"role\":\"convert\"}",
+      "role": "OPERATOR",
+      "fusionSafe": true,
+      "retainedPartitionOutputs": ["out"]
+    },
+    {
+      "spaceId": "sample-space",
+      "packageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "configJson": "{\"role\":\"sink\"}",
+      "role": "SINK",
+      "connectorProfile": "sample-capture",
+      "connectorDescriptorDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <sql id="unitMigrationColumns">
+    operation_id,migration_id,stage_id,unit_id,target_placement_id,source_epoch,source_branch_id,
+    source_session_id,state,copied_evidence,frozen_evidence,frozen_at_millis,switched_at_millis
+  </sql>
+  <select id="unitMigration" resultType="io.gewu.platform.control.domain.UnitMigration">
+    SELECT <include refid="unitMigrationColumns"/> FROM task_unit_migration
+    WHERE operation_id=#{run.operationId} AND migration_id=#{migration}
+  </select>
+  <select id="activeUnitMigration" resultType="boolean">
+    SELECT COUNT(*) FROM task_unit_migration WHERE operation_id=#{run.operationId} AND active_unit_id=#{unit}
+  </select>
+  <select id="activeRunMigrations" resultType="boolean">
+    SELECT COUNT(*) FROM task_unit_migration WHERE operation_id=#{run.operationId} AND state IN ('PRECOPY','FROZEN')
+  </select>
+  <select id="replicaMigrationTarget" resultType="boolean">
+    SELECT COUNT(*) FROM task_unit_migration WHERE operation_id=#{replica.operationId}
+      AND stage_id=#{replica.stageId} AND state IN ('PRECOPY','FROZEN')
+      AND (target_placement_id=#{replica.placementId} OR source_session_id=#{replica.sessionId})
+  </select>
+  <select id="replicaAcceptingMigration" resultType="boolean">
+    SELECT COUNT(*) FROM task_unit_migration WHERE operation_id=#{replica.operationId}
+      AND target_placement_id=#{replica.placementId} AND state IN ('PRECOPY','FROZEN')
+  </select>
+  <select id="switchedUnitMigration" resultType="io.gewu.platform.control.domain.UnitMigration">
+    SELECT <include refid="unitMigrationColumns"/> FROM task_unit_migration
+    WHERE operation_id=#{run.operationId} AND unit_id=#{unit} AND source_epoch=#{priorEpoch} AND state='SWITCHED'
+  </select>
+  <insert id="insertUnitMigration">
+    INSERT INTO task_unit_migration (operation_id,migration_id,stage_id,unit_id,target_placement_id,source_epoch,
+      source_branch_id,source_session_id,state)
+    VALUES (#{entry.operationId},#{entry.migrationId},#{entry.stageId},#{entry.unitId},#{entry.targetPlacementId},
+      #{entry.sourceEpoch},#{entry.sourceBranchId},#{entry.sourceSessionId},#{entry.state})
+  </insert>
+  <update id="recordUnitMigrationCopy">
+    UPDATE task_unit_migration SET copied_evidence=#{evidence}
+    WHERE operation_id=#{entry.operationId} AND migration_id=#{entry.migrationId} AND state=#{entry.state}
+      AND copied_evidence &lt;=&gt; #{entry.copiedEvidence}
+  </update>
+  <update id="freezeUnitMigration">
+    UPDATE task_unit_migration SET state='FROZEN',frozen_evidence=#{evidence},frozen_at_millis=#{at}
+    WHERE operation_id=#{entry.operationId} AND migration_id=#{entry.migrationId} AND state='PRECOPY'
+  </update>
+  <update id="switchUnitMigration">
+    UPDATE task_unit_migration SET state='SWITCHED',switched_at_millis=#{at}
+    WHERE operation_id=#{entry.operationId} AND migration_id=#{entry.migrationId} AND state='FROZEN'
+  </update>
+  <update id="cancelUnitMigration">
+    UPDATE task_unit_migration SET state='CANCELLED'
+    WHERE operation_id=#{entry.operationId} AND migration_id=#{entry.migrationId} AND state=#{entry.state}
+  </update>
+</mapper>

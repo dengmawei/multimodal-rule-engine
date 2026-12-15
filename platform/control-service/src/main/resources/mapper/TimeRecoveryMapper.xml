@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="timeRecovery" resultType="io.gewu.platform.control.domain.TimeRecovery$Decision">
+    SELECT operation_id,recovery_id,expected_gate_revision,basis_payload,state,failure
+    FROM task_time_recovery WHERE operation_id=#{operation} AND recovery_id=#{recovery}
+  </select>
+  <select id="currentTimeRecovery" resultType="io.gewu.platform.control.domain.TimeRecovery$Decision">
+    SELECT operation_id,recovery_id,expected_gate_revision,basis_payload,state,failure
+    FROM task_time_recovery WHERE operation_id=#{operation} AND expected_gate_revision=#{expectedRevision}
+    AND state IN ('FENCED','BLOCKED')
+  </select>
+  <insert id="insertTimeRecovery">
+    INSERT INTO task_time_recovery (operation_id,recovery_id,expected_gate_revision,basis_payload,state)
+    VALUES (#{operationId},#{recoveryId},#{expectedGateRevision},#{basisPayload},#{state})
+  </insert>
+  <update id="timeRecoveryState">
+    UPDATE task_time_recovery SET state=#{state},failure=#{failure,jdbcType=VARCHAR}
+    WHERE operation_id=#{decision.operationId} AND recovery_id=#{decision.recoveryId} AND state=#{decision.state}
+  </update>
+</mapper>

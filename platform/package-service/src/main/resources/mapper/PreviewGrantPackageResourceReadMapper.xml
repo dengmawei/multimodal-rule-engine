@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.preview.persistence.PreviewGrantMapper">
+  <insert id="insertRead">INSERT INTO package_resource_read (tenant_id,org_id,space_id,<include refid="readColumns"/>) VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{r.readId},#{r.grantId},#{r.materialUseId},#{r.hostFingerprint},#{r.processId},#{r.processStart},#{r.state})</insert>
+  <select id="read" resultType="io.gewu.platform.packages.preview.domain.PreviewRead">SELECT <include refid="readColumns"/> FROM package_resource_read WHERE <include refid="scope"/> AND grant_id=#{id} AND read_id=#{read} FOR UPDATE</select>
+  <select id="pendingReads" resultType="io.gewu.platform.packages.preview.domain.PreviewRead">SELECT <include refid="readColumns"/> FROM package_resource_read WHERE <include refid="scope"/> AND grant_id=#{id} AND host_fingerprint=#{host} AND state='READING' ORDER BY read_id LIMIT #{limit}</select>
+  <select id="activeRead" resultType="string">SELECT read_id FROM package_resource_read WHERE <include refid="scope"/> AND grant_id=#{id} AND state='READING' LIMIT 1 FOR UPDATE</select>
+  <update id="endRead">UPDATE package_resource_read SET state='ENDED' WHERE <include refid="scope"/> AND grant_id=#{id} AND read_id=#{read} AND state='READING'</update>
+</mapper>

@@ -1,0 +1,86 @@
+server:
+  port: ${CONTROL_SERVICE_PORT:18084}
+
+gewu:
+  strict-async:
+    # 启用前应用 V032 至 V034，准备同批只读执行器、固定 Worker 会话和空间授权的维表资源。
+    enabled: false
+    # 同一 scope 累计接管的 DATA 和有序控制条数，范围 1 至 256。
+    retained-inputs: 128
+    # 从接管起计的逻辑总期限和单次物理执行期限，单位毫秒；单次不超过总期限。
+    timeout-millis: 60000
+    attempt-millis: 10000
+    # 只读操作允许 1 至 8 次尝试。完成通道独立于外部执行并发额度。
+    max-attempts: 3
+    parallel-attempts: 4
+    # 正常服务自动接续持久责任。显式步进联验可关闭，之后以同组同服务身份恢复。
+    auto-advance: true
+    # 同组实例共享固定 Worker 环境和服务归属，重启保留组名。独立环境设置独立组。
+    dispatch-group: control-service
+  time-input:
+    # 受控时间入箱，先应用 V017；启用仅允许暂存有序输入。
+    enabled: false
+  kafka-source:
+    # 默认关闭。启用前应用 V040，持续 Kafka 来源另需 V041。开启时间执行，固定作用域、Topic 和分区位点。
+    enabled: false
+    bootstrap-servers: ""
+    topic: ""
+    space-id: ""
+    run-request-id: ""
+    run-spec-fingerprint: ""
+    initial-offsets: {}
+    continuous: false
+    segment-size: 64
+    retained-positions: 512
+    # 默认关闭。仅持续 Kafka 来源受位置额度限制时回收完整段，保留捕获结果和目标回执。
+    auto-compact-input: false
+    # 仅持续 Kafka 且绑定外部回执目标可用。捕获满额后允许释放受保护且已确认交付的结果明细。
+    auto-release-delivered-results: false
+    # 仅持续 Kafka 来源可调整，1～10000。首次登记固定，同运行重启须沿用原值。
+    max-source-keys: 128
+    finish-on-end: false
+    frame-budget: 16
+    # 同一 Lane 的连续独立 DATA 单次送达固定 Worker。默认单条。
+    data-batch-size: 1
+    # 配置文件内容由主机保管。Nacos 不保存实际 Kafka 凭据和调用令牌。
+    credentials-file: ${CONTROL_KAFKA_SOURCE_CREDENTIALS_FILE:}
+  time-execution:
+    # 事件时间执行及捕获。有限模式需 V017～V024，持续模式另需 V025～V027 和同批 Worker。
+    enabled: false
+    # 有界阶段交换仅供隔离联验显式开启，先应用 V028～V030，并部署支持对应 profile 的组件。
+    # 开启工况完整修订来源前还须应用 V031。
+    bounded-stages-enabled: false
+    # 受控阶段交换应用 V028～V029。每边累计 DATA/W/END 位置，排空、暂停或重启后仍保留原保管责任。
+    stage-exchange-lifetime-positions: 4096
+  time-observation:
+    # 单次读取帧明细，允许 1～512；持续运行的来源保管、待捕获和交付继续独立统计。
+    max-frame-details: 512
+  run-start:
+    enabled: true
+    workbench-service-id: workbench-service
+    packages-service-id: package-service
+    worker-enabled: true
+    sample-commit-permit-millis: 60000
+    sample-capture-max-effects: 8192
+    # 默认平台捕获。外部目标需固定连接器、幂等和查证能力及仓库外凭据，时间链路使用 V023。
+    delivery-enabled: false
+    audit-projection-enabled: false
+    sample-attempt-telemetry-enabled: false
+    # 启用尝试遥测时，每次派发间隔 1000 毫秒。队列满时丢弃遥测标记。
+    sample-attempt-queue-capacity: ${CONTROL_SAMPLE_ATTEMPT_QUEUE_CAPACITY:128}
+    sample-attempt-dispatch-interval-millis: ${CONTROL_SAMPLE_ATTEMPT_DISPATCH_INTERVAL_MILLIS:1000}
+  debug-run:
+    # 仅隔离调试环境显式启用。控制服务和工作台通过部署环境注入专用服务凭据。
+    enabled: false
+
+    # 由控制库固定的实际生存期，默认一小时。业务时钟从夹具独立取得。
+    session-ttl-millis: 3600000
+
+    # 相同控制与 Worker 部署环境共享到期收回职责。默认 control-service，独立环境配置各自的稳定名称。
+    retirement-group: control-service
+  stage-placement:
+    # 默认关闭。控制库应用 V037～V039 且目标实际支持分阶段准备后，方可在隔离联验启用。
+    enabled: false
+    # 启用时按可信 Worker ID 配置固定实例根地址。真正的 sessionId 从 Worker 回执取得。
+    worker-origins: {}
+    # 例如 worker-b: http://127.0.0.1:18086

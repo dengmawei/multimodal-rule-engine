@@ -1,0 +1,19 @@
+flowchart TB
+  api["M01 公共契约 / M02 插件 API"] --> host["M03 包与加载宿主"]
+  api --> planner["M05 Planner"]
+  api --> kernel["M08 Worker 内核"]
+  host --> planner
+  host --> kernel
+  planner --> ui["M04 图与页面宿主"]
+  planner --> control["M06 控制面"]
+  control --> agent["M07 Worker Agent"]
+  agent --> kernel
+  kernel <--> data["M09 接入、交换与输出"]
+  ui --> sample["M10 最小样本验证"]
+  sample --> control
+  sample --> data
+  governance["M11 权限、观测与审计"] -.-> control
+  governance -.-> ui
+  governance -.-> data
+  test["M12 契约和故障验证"] -.-> sample
+  test -.-> kernel

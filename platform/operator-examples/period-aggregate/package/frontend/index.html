@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>设备一分钟温度统计</title>
+  <style>
+    body { font: 15px/1.6 system-ui, sans-serif; margin: 0; padding: 1.25rem; color: #153036; background: #f5f9f8; }
+    h1 { font-size: 1.2rem; margin: 0 0 .8rem; }
+    label { display: block; font-weight: 600; }
+    input, select, button { font: inherit; padding: .4rem .6rem; border: 1px solid #517d77; border-radius: .35rem; }
+    input { max-width: 100%; box-sizing: border-box; margin: .35rem 0; }
+    button { background: #e2efec; color: #153036; }
+    dl { display: grid; gap: .25rem .8rem; grid-template-columns: max-content 1fr; }
+    dd { margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>设备一分钟温度统计</h1>
+  <dl>
+    <dt>输入</dt><dd>设备测量值，℃，按事件时间分窗</dd>
+    <dt>窗口</dt><dd>固定 60 秒，起点包含、终点排除</dd>
+    <dt>统计</dt><dd>样本数、总和、最小值、最大值、样本均值</dd>
+    <dt>收尾</dt><dd>有限输入可结算部分尾窗，持续输入按已确认水位线关窗</dd>
+  </dl>
+  <label for="origin">窗口原点（毫秒）</label>
+  <input id="origin" type="number" step="1" value="0" disabled>
+  <label for="input-mode">输入模式</label>
+  <select id="input-mode" disabled>
+    <option value="BOUNDED">有限输入</option>
+    <option value="CONTINUOUS">持续输入</option>
+  </select>
+  <button id="apply" type="button" disabled>应用到当前配置</button>
+  <button id="validate" type="button" disabled>校验</button>
+  <p id="status" aria-live="polite">等待工作台初始化。</p>
+  <script src="bridge.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+:root {
+  color: #1d322e;
+  background: #f5f9f8;
+  font: 15px/1.6 "Microsoft YaHei", system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 37rem;
+  padding: 1.1rem 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.summary {
+  margin: .25rem 0 1rem;
+  line-height: 1.65;
+}
+
+form {
+  padding-top: .85rem;
+  border-top: 1px solid #adc4be;
+}
+
+.field {
+  display: grid;
+  gap: .25rem;
+  margin-bottom: .8rem;
+  max-width: 17rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input, button {
+  box-sizing: border-box;
+  border: 1px solid #607b73;
+  border-radius: .3rem;
+  padding: .36rem .6rem;
+  font: inherit;
+  color: inherit;
+}
+
+input {
+  background: #fff;
+}
+
+input:focus-visible, button:focus-visible {
+  outline: 2px solid #185d52;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+button {
+  background: #e2efec;
+}
+
+#apply {
+  background: #245e52;
+  color: #fff;
+}
+
+button:disabled {
+  background: #eff2f1;
+  color: #48605a;
+}
+
+#status {
+  font-size: .89rem;
+  margin: .6rem 0 0;
+  color: #354f49;
+}

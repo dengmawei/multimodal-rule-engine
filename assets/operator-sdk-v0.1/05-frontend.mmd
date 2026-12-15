@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant P as 配置页面
+  participant H as 编辑宿主
+  participant V as 校验服务
+  participant S as 图保存服务
+  P->>H: READY 与桥接能力
+  H->>P: INIT 会话、摘要、配置及修订
+  P-->>H: INIT_ACK
+  P->>H: CONFIG_CHANGED 修订 12
+  H->>P: GET_CONFIG
+  P-->>H: CONFIG_RESULT 修订 12
+  H->>V: 固定配置、上下文和图修订
+  V-->>H: 规范化配置及分析结果
+  H->>H: 核对当前会话与编辑修订
+  H->>S: saveId 与条件提交
+  P->>H: CONFIG_CHANGED 修订 13
+  S-->>H: 修订 12 对应快照已保存
+  H->>P: SAVE_RESULT 保留修订 13 未保存
+  H->>H: 不向页面覆盖旧规范化结果

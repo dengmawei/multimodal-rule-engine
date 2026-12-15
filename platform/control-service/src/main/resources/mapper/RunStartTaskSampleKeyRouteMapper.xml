@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleKeyRoutes" resultType="io.gewu.platform.control.domain.SampleIngress$KeyRoute">
+    SELECT operation_id,key_domain,key_digest,lane_id,unit_id FROM task_sample_key_route
+    WHERE operation_id=#{r.operationId} ORDER BY key_digest
+  </select>
+  <insert id="insertSampleKeyRoute">
+    INSERT INTO task_sample_key_route (operation_id,key_domain,key_digest,lane_id,unit_id)
+    VALUES (#{route.operationId},#{route.keyDomain},#{route.keyDigest},#{route.laneId},#{route.unitId})
+  </insert>
+</mapper>

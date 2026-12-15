@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> Created
+  Created --> Preparing: 固定输入并准入
+  Preparing --> Executing: 运行操作已接纳
+  Preparing --> Completed: 契约报告已固定
+  Preparing --> Failed: 准备不可恢复失败
+  Executing --> Finalizing: 计算交付已确认
+  Finalizing --> Completed: 结果边界和报告已固定
+  Executing --> Failed: 运行失败已确认
+  Created --> Cancelling: 取消或期限耗尽
+  Preparing --> Cancelling: 取消或期限耗尽
+  Executing --> Cancelling: 取消或期限耗尽
+  Cancelling --> Cancelled: 用户取消已确认
+  Cancelling --> TimedOut: 超时停止已确认
+  Cancelling --> Finalizing: 完成先于取消
+  Completed --> Cleaning: 责任和保留条件允许
+  Failed --> Cleaning: 责任和保留条件允许
+  Cancelled --> Cleaning: 责任和保留条件允许
+  TimedOut --> Cleaning: 责任和保留条件允许
+  Cleaning --> Closed: 清理已确认

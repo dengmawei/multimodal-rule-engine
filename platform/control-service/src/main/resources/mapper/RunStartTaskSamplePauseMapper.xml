@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="samplePause" resultType="io.gewu.platform.control.domain.SamplePause$Decision">
+    SELECT <include refid="samplePauseColumns"/> FROM task_sample_pause WHERE operation_id=#{r.operationId} AND pause_id=#{id}
+  </select>
+  <select id="activeSamplePause" resultType="io.gewu.platform.control.domain.SamplePause$Decision">
+    SELECT <include refid="samplePauseColumns"/> FROM task_sample_pause WHERE operation_id=#{r.operationId} AND active_slot=1
+  </select>
+  <insert id="insertSamplePause">
+    INSERT INTO task_sample_pause (<include refid="samplePauseColumns"/>) VALUES
+      (#{decision.operationId},#{decision.pauseId},#{decision.expectedGateRevision},#{decision.acceptedPosition},
+       #{decision.issuedPosition},#{decision.confirmedPosition},#{decision.confirmedPrefix},#{decision.phase})
+  </insert>
+  <update id="samplePausePhase">
+    UPDATE task_sample_pause SET phase=#{next},confirmed_position=#{position},confirmed_prefix=#{prefix}
+    WHERE operation_id=#{r.operationId} AND pause_id=#{decision.pauseId} AND phase=#{decision.phase}
+      AND expected_gate_revision=#{decision.expectedGateRevision}
+  </update>
+</mapper>

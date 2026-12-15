@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedTarget" resultType="string">
+    SELECT target_id FROM task_sample_delivery_binding WHERE run_scope=#{r.runScope} AND run_spec_fingerprint=#{r.runSpecFingerprint}
+  </select>
+  <select id="sampleDeliveryBinding" resultType="io.gewu.platform.control.domain.SampleDelivery$Binding">
+    SELECT run_scope,run_spec_fingerprint,target_id,target_digest FROM task_sample_delivery_binding WHERE run_scope=#{r.runScope}
+  </select>
+  <insert id="insertSampleDeliveryBinding">
+    INSERT INTO task_sample_delivery_binding (run_scope,run_spec_fingerprint,target_id,target_digest)
+    VALUES (#{b.runScope},#{b.runSpecFingerprint},#{b.targetId},#{b.targetDigest})
+  </insert>
+</mapper>

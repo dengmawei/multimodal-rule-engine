@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="checkpoint" resultType="io.gewu.platform.control.domain.TimeExecution$Checkpoint">
+    SELECT operation_id,stage_id,unit_id,base_seq,owner_epoch,branch_id,covered_bytes,reclaimed_seq,payload,digest
+    FROM task_time_replay_checkpoint WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+  </select>
+  <select id="checkpointCandidates" resultType="io.gewu.platform.control.domain.TimeExecution$Checkpoint">
+    SELECT operation_id,stage_id,unit_id,base_seq,owner_epoch,branch_id,covered_bytes,reclaimed_seq,payload,digest
+    FROM task_time_replay_checkpoint
+    WHERE operation_id=#{operation} AND (stage_id,unit_id) IN
+    <foreach collection="heads" item="head" open="(" separator="," close=")">
+      (#{head.stageId},#{head.unitId})
+    </foreach>
+  </select>
+  <select id="checkpoints" resultType="io.gewu.platform.control.domain.TimeExecution$Checkpoint">
+    SELECT operation_id,stage_id,unit_id,base_seq,owner_epoch,branch_id,covered_bytes,reclaimed_seq,NULL AS payload,digest
+    FROM task_time_replay_checkpoint WHERE operation_id=#{operation}
+    ORDER BY stage_id,unit_id
+  </select>
+  <select id="hasUnreclaimedCheckpoints" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_replay_checkpoint WHERE operation_id=#{operation} AND reclaimed_seq&lt;base_seq
+    )
+  </select>
+  <select id="unreclaimedCheckpoints" resultType="io.gewu.platform.control.domain.TimeExecution$Checkpoint">
+    SELECT operation_id,stage_id,unit_id,base_seq,owner_epoch,branch_id,covered_bytes,reclaimed_seq,payload,digest
+    FROM task_time_replay_checkpoint WHERE operation_id=#{operation} AND reclaimed_seq&lt;base_seq
+    ORDER BY stage_id,unit_id LIMIT #{limit}
+  </select>
+  <select id="checkpointMarks" resultType="io.gewu.platform.control.domain.TimeExecution$CheckpointMark">
+    SELECT unit_id,base_seq,covered_bytes,reclaimed_seq FROM task_time_replay_checkpoint
+    WHERE operation_id=#{operation}
+  </select>
+  <insert id="saveCheckpoint">
+    INSERT INTO task_time_replay_checkpoint
+      (operation_id,stage_id,unit_id,base_seq,owner_epoch,branch_id,covered_bytes,reclaimed_seq,payload,digest)
+    VALUES (#{operationId},#{stageId},#{unitId},#{baseSeq},#{ownerEpoch},#{branchId},#{coveredBytes},#{reclaimedSeq},#{payload},#{digest})
+    ON DUPLICATE KEY UPDATE base_seq=#{baseSeq},owner_epoch=#{ownerEpoch},branch_id=#{branchId},
+      covered_bytes=#{coveredBytes},reclaimed_seq=#{reclaimedSeq},payload=#{payload},digest=#{digest}
+  </insert>
+  <update id="markFramesReclaimed">
+    UPDATE task_time_replay_checkpoint SET reclaimed_seq=base_seq,covered_bytes=0
+    WHERE operation_id=#{operationId} AND stage_id=#{stageId} AND unit_id=#{unitId}
+      AND base_seq=#{baseSeq} AND reclaimed_seq=#{reclaimedSeq} AND digest=#{digest}
+  </update>
+</mapper>

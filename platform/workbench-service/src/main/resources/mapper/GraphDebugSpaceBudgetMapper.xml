@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper">
+  <!-- UPSERT 取得事务行锁，持有至会话保留或回滚。 -->
+  <insert id="lockSpaceBudget">
+    INSERT INTO rule_debug_space_budget (tenant_id,org_id,space_id)
+    VALUES (#{a.tenantId},#{a.orgId},#{a.spaceId}) ON DUPLICATE KEY UPDATE space_id=space_id
+  </insert>
+</mapper>

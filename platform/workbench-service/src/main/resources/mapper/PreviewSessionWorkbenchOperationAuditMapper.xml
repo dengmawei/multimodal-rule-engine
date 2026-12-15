@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.preview.persistence.PreviewSessionMapper">
+  <insert id="audit">INSERT INTO workbench_operation_audit (event_id,session_id,tenant_id,org_id,space_id,actor_id,service_actor,event_type,phase) VALUES (#{eventId},#{r.sessionId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{actor},#{r.serviceActor},#{event},#{r.phase})</insert>
+</mapper>

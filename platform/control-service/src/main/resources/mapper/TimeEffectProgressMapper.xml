@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="effectProgress" resultType="io.gewu.platform.control.domain.TimeExecution$EffectProgress">
+    SELECT produced,captured,released FROM task_time_effect_progress WHERE operation_id=#{operation}
+  </select>
+  <insert id="initializeEffectProgress">
+    INSERT INTO task_time_effect_progress (operation_id,produced,captured,released) VALUES (#{operation},0,0,0)
+  </insert>
+  <insert id="incrementProduced">
+    INSERT INTO task_time_effect_progress (operation_id,produced,captured,released) VALUES (#{operation},#{count},0,0)
+    ON DUPLICATE KEY UPDATE produced=produced+#{count}
+  </insert>
+  <update id="incrementCaptured">
+    UPDATE task_time_effect_progress SET captured=captured+#{count}
+    WHERE operation_id=#{operation} AND produced-captured&gt;=#{count}
+  </update>
+  <update id="incrementReleased">
+    UPDATE task_time_effect_progress SET released=released+#{count}
+    WHERE operation_id=#{operation} AND captured-released&gt;=#{count}
+  </update>
+</mapper>

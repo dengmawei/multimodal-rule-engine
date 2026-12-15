@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant A as Worker A
+  participant C as 控制与权威归属
+  participant M as 输入及恢复材料
+  participant B as Worker B
+  participant T as 捕获目标
+  A->>M: e3 已保护，e4 输入已可靠接管
+  Note over A: e4 本地提交后故障，材料不可达
+  C->>C: 确认旧权失效，接续原操作
+  C->>M: 选有效恢复前缀与输入责任
+  C->>B: 准备同 RunSpec、包和 codec
+  B->>M: 被动恢复 e3，核验 e4 可重放
+  B-->>C: READY 和材料证据
+  C->>C: 条件提交新归属、epoch 和分支
+  C->>B: 核验授权后激活
+  M->>B: 原身份 e4
+  B->>M: 提交 3/15 并达到恢复确认
+  B->>T: 原稳定效果身份
+  T-->>B: 查询或原子幂等确认
+  A-->>C: 迟到旧消息
+  C-->>A: 拒绝旧权和失效历史

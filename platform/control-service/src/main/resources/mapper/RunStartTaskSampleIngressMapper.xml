@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedAdmitted" resultType="integer">SELECT accepted_position FROM task_sample_ingress WHERE operation_id=#{id}</select>
+  <select id="ingressSource" resultType="io.gewu.platform.control.domain.SampleIngress$Source">
+    SELECT operation_id,run_scope,gate_decision_id,layout_digest,manifest_digest,source_epoch,accepted_position
+    FROM task_sample_ingress WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertIngressSource">
+    INSERT INTO task_sample_ingress
+      (operation_id,run_scope,gate_decision_id,layout_digest,manifest_digest,source_epoch,accepted_position)
+    VALUES (#{source.operationId},#{source.runScope},#{source.gateDecisionId},#{source.layoutDigest},
+      #{source.manifestDigest},#{source.sourceEpoch},#{source.acceptedPosition})
+  </insert>
+  <update id="advanceIngressSource">
+    UPDATE task_sample_ingress SET accepted_position=#{position}
+    WHERE operation_id=#{source.operationId} AND source_epoch=#{source.sourceEpoch}
+      AND accepted_position=#{source.acceptedPosition} AND gate_decision_id=#{source.gateDecisionId}
+  </update>
+  <update id="rebindSampleSource">
+    UPDATE task_sample_ingress SET layout_digest=#{layout},source_epoch=source_epoch+1
+    WHERE operation_id=#{source.operationId} AND gate_decision_id=#{source.gateDecisionId}
+      AND layout_digest=#{source.layoutDigest} AND source_epoch=#{source.sourceEpoch}
+      AND accepted_position=#{source.acceptedPosition}
+  </update>
+</mapper>

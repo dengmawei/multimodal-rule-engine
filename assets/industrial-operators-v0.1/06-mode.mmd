@@ -1,0 +1,10 @@
+flowchart TB
+  src["完整设备状态快照"]
+  mode["ModeClassifier
+优先级与 UNKNOWN"]
+  ledger["DurationLedger
+时间区间与开放片段游标"]
+  agg["IntervalAggregate
+周期内各工况时长"]
+  sink["时长、未知占比及覆盖输出"]
+  src --> mode --> ledger --> agg --> sink

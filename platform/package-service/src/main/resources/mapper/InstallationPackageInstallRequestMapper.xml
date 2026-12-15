@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <insert id="alias">
+    INSERT INTO package_install_request (tenant_id,org_id,space_id,actor_id,request_id,source_operation_id,digest,operation_id)
+    VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{actor},#{request},#{source},#{digest},#{operation})
+    ON DUPLICATE KEY UPDATE operation_id=operation_id
+  </insert>
+  <select id="findAlias" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$Alias">SELECT source_operation_id,digest,operation_id FROM package_install_request WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request}</select>
+</mapper>

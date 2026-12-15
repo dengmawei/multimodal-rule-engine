@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="assignments" resultType="io.gewu.platform.control.domain.InitialRunAuthority$Assignment">
+    SELECT operation_id,stage_id,unit_id,replica_id,worker_id,session_id,permit_id,owner_epoch,assignment_revision,
+      commit_branch_id,state
+    FROM task_unit_assignment WHERE operation_id=#{r.operationId} ORDER BY stage_id,unit_id
+  </select>
+  <select id="unitAssignment" resultType="io.gewu.platform.control.domain.InitialRunAuthority$Assignment">
+    SELECT operation_id,stage_id,unit_id,replica_id,worker_id,session_id,permit_id,owner_epoch,assignment_revision,
+      commit_branch_id,state
+    FROM task_unit_assignment WHERE operation_id=#{run.operationId} AND unit_id=#{unit}
+  </select>
+  <select id="unitAssignments" resultType="io.gewu.platform.control.domain.InitialRunAuthority$Assignment">
+    SELECT operation_id,stage_id,unit_id,replica_id,worker_id,session_id,permit_id,owner_epoch,assignment_revision,
+      commit_branch_id,state
+    FROM task_unit_assignment WHERE operation_id=#{run.operationId} AND unit_id IN
+    <foreach collection="units" item="unit" open="(" separator="," close=")">#{unit}</foreach>
+  </select>
+  <insert id="insertAssignment">
+    INSERT INTO task_unit_assignment (operation_id,stage_id,unit_id,replica_id,worker_id,session_id,permit_id,owner_epoch,
+      assignment_revision,commit_branch_id,state)
+    VALUES (#{unit.operationId},#{unit.stageId},#{unit.unitId},#{unit.replicaId},#{unit.workerId},#{unit.sessionId},
+      #{unit.permitId},#{unit.ownerEpoch},#{unit.assignmentRevision},#{unit.commitBranchId},#{unit.state})
+  </insert>
+  <select id="stageReplicaOwnsUnits" resultType="boolean">
+    SELECT COUNT(*) FROM task_unit_assignment
+    WHERE operation_id=#{entry.operationId} AND stage_id=#{entry.stageId} AND replica_id=#{entry.replicaId}
+      AND state&lt;&gt;'REVOKED'
+  </select>
+  <update id="revokeAssignments">
+    UPDATE task_unit_assignment SET state='REVOKED',assignment_revision=assignment_revision+1
+    WHERE operation_id=#{r.operationId} AND state='ARMED'
+  </update>
+  <update id="fenceUnitAssignment">
+    UPDATE task_unit_assignment SET state='REVOKED',assignment_revision=assignment_revision+1
+    WHERE operation_id=#{owner.operationId} AND unit_id=#{owner.unitId} AND state='ARMED'
+      AND assignment_revision=#{owner.assignmentRevision} AND commit_branch_id=#{owner.commitBranchId}
+  </update>
+  <update id="rearmAssignment">
+    UPDATE task_unit_assignment SET replica_id=#{next.replicaId},worker_id=#{next.workerId},session_id=#{next.sessionId},
+      permit_id=#{next.permitId},owner_epoch=#{next.ownerEpoch},assignment_revision=#{next.assignmentRevision},
+      commit_branch_id=#{next.commitBranchId},state='ARMED'
+    WHERE operation_id=#{prior.operationId} AND unit_id=#{prior.unitId} AND session_id=#{prior.sessionId}
+      AND owner_epoch=#{prior.ownerEpoch} AND assignment_revision=#{prior.assignmentRevision} AND state='REVOKED'
+  </update>
+</mapper>

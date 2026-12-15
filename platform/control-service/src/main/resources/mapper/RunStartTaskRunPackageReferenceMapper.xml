@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <insert id="insertReference">
+    INSERT INTO task_run_package_reference
+      (operation_id,reference_id,request_id,digest,operator_type,catalog_generation,validation_attempt_id,state)
+    VALUES (#{r.operationId},#{ref.referenceId},#{ref.requestId},#{ref.digest},#{ref.operatorType},#{ref.catalogGeneration},
+      #{ref.validationAttemptId},#{ref.state})
+  </insert>
+  <select id="references" resultType="io.gewu.platform.control.domain.RunStart$Reference">
+    SELECT operation_id,reference_id,request_id,digest,operator_type,catalog_generation,validation_attempt_id,state
+    FROM task_run_package_reference WHERE operation_id=#{r.operationId} ORDER BY digest
+  </select>
+  <update id="referenceState">
+    UPDATE task_run_package_reference SET state=#{next} WHERE operation_id=#{r.operationId}
+      AND reference_id=#{ref.referenceId} AND state=#{ref.state}
+  </update>
+</mapper>

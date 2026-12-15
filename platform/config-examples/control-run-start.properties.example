@@ -1,0 +1,46 @@
+# 仓库外普通 Properties 文件。占位值须换成该环境的实际值。
+# 连接属性使用控制面自己的数据库账户。仅由控制面访问本服务表。
+connections.file=/controlled/control-jdbc.properties
+# 服务根地址须使用受控网络。协议会严格限制重定向和响应体。
+workbench.origin=http://127.0.0.1:8082
+packages.origin=http://127.0.0.1:8081
+# 包服务内部 RUN_CONTROL 主体及其凭据。不要在此示例提交真实值。
+service.actor=control-runtime
+packages.token=
+# 对应工作台 WORKBENCH_RUN_PREPARATION_CONTROL_TOKEN，独立于包服务凭据。
+workbench.token=
+sample.profile-file=/controlled/control-sample-admission.json
+# 敏感样本读取的字段白名单，默认留空。显式允许 payload.字段、trace.字段及所需元数据；
+# 账户必须另具 READ,SAMPLE_RESULT_READ，例如只允许 payload.temperature,payload.count。
+# 班次视图可额外授权 payload.outsideReportMillis。结果为报告范围外时长合计，单位毫秒。
+sample.result-fields=
+# 捕获写入的效果上限由 Spring 配置 gewu.run-start.sample-capture-max-effects 控制，默认 8192。
+# CONTROL_SAMPLE_CAPTURE_MAX_EFFECTS 是服务环境变量，无需写入本普通 Properties 文件。
+# 单次上游请求的完整响应时限，默认 10000，范围 100–60000 毫秒。
+request.timeout-millis=10000
+# 启用 CONTROL_WORKER_PREPARATION_ENABLED 时填写。
+worker.origin=http://127.0.0.1:8084
+# 同环境的固定 Worker 通过部署凭据验证控制面。阶段副本地址由 Nacos 的 gewu.stage-placement.worker-origins 提供。
+worker.token=
+worker.timeout-millis=20000
+# 启用 CONTROL_SAMPLE_DELIVERY_ENABLED 时填写。目标必须提供 effectId 的原子写入及确定查询。
+# 固定目标必须支持按 effectId 幂等写入及查证。启用事件时间外部交付前应用 V023 并准入精确终端连接器。
+delivery.origin=http://127.0.0.1:8085
+delivery.target-id=sample-receipt-target
+delivery.token=
+delivery.timeout-millis=10000
+# 仅在 CONTROL_RUN_AUDIT_PROJECTION_ENABLED=true 且 V016 已应用时使用。
+# 受准入索引的固定根地址。远端仅允许 HTTPS，回环夹具可用 HTTP。
+audit.projection.origin=https://audit-index.example.invalid
+# 专用于索引投影的令牌，仅填入仓库外文件。
+audit.projection.token=
+# 可选精确 spaceId。默认留空，读取控制库内所有到期待投空间，仅用于获准接收全库审计的目标。
+audit.projection.space-id=
+# 请求全程上限 100–10000 毫秒，默认 2000。
+audit.projection.timeout-millis=2000
+# 每轮读取已到期事实的上限 1–64，默认 16。
+audit.projection.batch-size=16
+# 未确认事实的重试等待 100–3600000 毫秒，默认 30000。
+audit.projection.retry-millis=30000
+# 上一轮结束至下一轮开始的间隔 100–60000 毫秒，默认 1000。
+audit.projection.poll-millis=1000

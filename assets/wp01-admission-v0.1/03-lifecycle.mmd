@@ -1,0 +1,15 @@
+flowchart TB
+  u["UPLOADED"] --> v["VALIDATING"]
+  v --> r["REJECTED"]
+  v --> a["AVAILABLE"]
+  a --> d["DISABLED"]
+  d -->|"重验与授权启用"| a
+  d -->|"引用归零、代次条件提交"| m["REMOVING"]
+  m -->|"删除及清理证据"| x["REMOVED"]
+  m -->|"失败保留诊断"| d
+  short["真实短期用途
+验证、加载、页面、资源请求"] -. "保护" .-> a
+  short -. "保护" .-> d
+  persistent["未来持久用途接口
+图、RunSpec、恢复、未交付责任"] -. "仍有引用不得移除" .-> d
+  x --> tomb["保留操作和版本绑定墓碑"]

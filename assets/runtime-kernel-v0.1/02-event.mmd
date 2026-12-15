@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant inbox as UnitInbox
+  participant runner as Runner
+  participant op as Operator
+  participant state as StateManager
+  participant output as OutputGateway
+  inbox->>runner: DATA 与 unitSeq
+  runner->>runner: 检查执行权并取得单元令牌
+  runner->>state: 创建隔离工作集
+  runner->>op: onEvent，绑定当前节点与业务键
+  op->>state: 暂存状态与定时器变化
+  op-->>runner: Collector 中的输出及回调结束
+  runner->>state: 提交整帧，推进输入处理进度
+  state-->>runner: 本地提交成功与 stateSeq
+  runner-->>inbox: 已登记及已完成进度
+  state->>state: 完整恢复材料得到确认，推进 R
+  state-->>output: 输出达到可派发边界
+  output->>output: 检查授权，按稳定 ID 交付
+  output-->>runner: ACK 或可重试失败通知
+  runner->>state: 独立帧记录交付状态

@@ -1,0 +1,23 @@
+flowchart TB
+  s0["S0：n1
+来源适配"]
+  s1["S1：n2 → n3
+设备键 · 轻量融合"]
+  s2["S2：n4
+设备键 · 关系解析"]
+  s3["S3：n5
+机组键 · 成员状态"]
+  s4["S4：n6
+机组键 · 持续告警"]
+  s5["S5：n7
+告警输出"]
+  s6["S6：n8
+设备键 · 错误输出"]
+  s0 -->|"e1：KEY_BY deviceId"| s1
+  s1 -->|"e3：FORWARD"| s2
+  s2 -->|"e4：KEY_BY groupId"| s3
+  s3 -->|"e5：FORWARD
+upsert 完整变化"| s4
+  s4 -->|"e6：FORWARD
+append 告警"| s5
+  s2 -->|"e7：KEY_BY deviceId"| s6

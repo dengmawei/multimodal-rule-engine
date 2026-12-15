@@ -1,0 +1,7 @@
+# Nacos Data ID：worker-service.properties。原包下载继续使用流式校验。
+gewu.worker-preparation.package-service-id=package-service
+
+# 启用受管异步维表查询前，须为本环境提供审核过的固定来源。
+gewu.strict-async.enabled=false
+# 生产使用 HTTPS；隔离的本机验证可使用回环 HTTP。令牌通过 GEWU_DEVICE_AREA_TOKEN 注入。
+gewu.strict-async.device-area-origin=

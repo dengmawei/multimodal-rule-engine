@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="maximumObservation" resultType="long">
+    SELECT observed_millis FROM task_time_input_observation WHERE operation_id=#{operation}
+  </select>
+  <insert id="observe">
+    INSERT INTO task_time_input_observation (operation_id, observed_millis) VALUES (#{operation}, #{millis})
+    ON DUPLICATE KEY UPDATE observed_millis=GREATEST(observed_millis, #{millis})
+  </insert>
+</mapper>

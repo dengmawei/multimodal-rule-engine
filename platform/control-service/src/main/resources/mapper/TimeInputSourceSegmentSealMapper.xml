@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <insert id="insertSourceSegmentSeals">
+    INSERT INTO task_time_source_segment_seal (operation_id, lane_id, end_position, prefix_digest)
+    VALUES
+    <foreach collection="seals" item="seal" separator=",">
+      (#{seal.operationId}, #{seal.laneId}, #{seal.endPosition}, #{seal.prefixDigest})
+    </foreach>
+  </insert>
+  <select id="sourceSegmentSeal" resultType="string">
+    SELECT prefix_digest FROM task_time_source_segment_seal
+    WHERE operation_id = #{operation} AND lane_id = #{laneId} AND end_position = #{end}
+  </select>
+  <delete id="deleteSourceSegmentSealsThrough">
+    DELETE FROM task_time_source_segment_seal
+    WHERE operation_id = #{operation} AND lane_id = #{laneId} AND end_position &lt;= #{end}
+  </delete>
+</mapper>

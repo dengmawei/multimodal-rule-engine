@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.preview.persistence.PreviewGrantMapper">
+  <sql id="columns">grant_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,session_id,page_instance_id,operation_id,source_operation_id,digest,catalog_generation,material_use_id,token_hash,expires_at_millis,read_only,state</sql>
+  <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId}</sql>
+  <sql id="readColumns">read_id,grant_id,material_use_id,host_fingerprint,process_id,process_start,state</sql>
+  <insert id="insert">
+    INSERT INTO package_preview_grant (<include refid="columns"/>) VALUES
+    (#{g.grantId},#{g.tenantId},#{g.orgId},#{g.spaceId},#{g.actorId},#{g.serviceActor},#{g.requestId},#{g.sessionId},#{g.pageInstanceId},#{g.operationId},#{g.sourceOperationId},#{g.digest},#{g.catalogGeneration},#{g.materialUseId},#{g.tokenHash},#{g.expiresAtMillis},#{g.readOnly},#{g.state})
+  </insert>
+  <select id="find" resultType="io.gewu.platform.packages.preview.domain.PreviewGrant">SELECT <include refid="columns"/> FROM package_preview_grant WHERE <include refid="scope"/> AND grant_id=#{id}</select>
+  <select id="locate" resultType="io.gewu.platform.packages.preview.domain.PreviewGrant">SELECT <include refid="columns"/> FROM package_preview_grant WHERE space_id=#{space} AND grant_id=#{id}</select>
+  <select id="lock" resultType="io.gewu.platform.packages.preview.domain.PreviewGrant">SELECT <include refid="columns"/> FROM package_preview_grant WHERE <include refid="scope"/> AND grant_id=#{id} FOR UPDATE</select>
+  <select id="byRequest" resultType="io.gewu.platform.packages.preview.domain.PreviewGrant">SELECT <include refid="columns"/> FROM package_preview_grant WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request}</select>
+  <update id="state">UPDATE package_preview_grant SET state=#{next} WHERE <include refid="scope"/> AND grant_id=#{id} AND state=#{prior}</update>
+</mapper>

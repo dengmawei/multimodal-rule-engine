@@ -1,0 +1,23 @@
+flowchart LR
+  a["设备 A 单元"]
+  b["设备 B 单元"]
+  c["设备 C 单元"]
+  map["关系解析与 KEY_BY
+保留 deviceId
+路由键改为 groupId"]
+  gOne["机组 G1 单元
+成员 A、B 的关联状态"]
+  gTwo["机组 G2 单元
+成员 C 的关联状态"]
+  target["指令展开
+生成 targetDeviceId"]
+  delivery["按目标设备路由
+设备指令交付"]
+  a --> map
+  b --> map
+  c --> map
+  map -->|"groupId=G1"| gOne
+  map -->|"groupId=G2"| gTwo
+  gOne --> target
+  gTwo --> target
+  target --> delivery

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.DebugSessionMapper">
+  <select id="asyncTotals" resultType="io.gewu.platform.control.persistence.DebugSessionMapper$FrameTotals">
+    SELECT COUNT(*) AS admitted,COALESCE(SUM(phase IN ('PROTECTED_END','MARK_PROTECTED')),0) AS settled,
+      COUNT(start_digest)+COUNT(outcome_payload)+COUNT(end_digest) AS committed,
+      COALESCE(SUM(phase IN ('STARTED','RESULT_COMMITTED','ENDED','MARK_COMMITTED')),0) AS unconfirmed
+    FROM task_strict_async_operation WHERE operation_id=#{value}
+  </select>
+</mapper>

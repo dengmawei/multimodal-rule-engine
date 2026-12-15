@@ -1,0 +1,25 @@
+flowchart TB
+  source["S0 输入阶段
+Source"]
+  clean["S1 清洗阶段
+单位换算 → 过滤
+无状态轻量链"]
+  device["S2 设备累计阶段
+设备统计
+按 deviceId 托管状态"]
+  exchange["KEY_BY 数据交换
+deviceId → groupId"]
+  group["S3 机组关联阶段
+最新值 / 时间对齐
+按 groupId 托管状态"]
+  alert["S4 告警阶段
+持续条件与告警状态
+按 groupId"]
+  sink["S5 输出阶段
+结果写入与动作交付"]
+  source --> clean
+  clean -->|"KEY_BY deviceId"| device
+  device --> exchange
+  exchange --> group
+  group -->|"KEY_BY groupId"| alert
+  alert --> sink

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <insert id="bindPackage">INSERT INTO operator_package_binding (tenant_id,org_id,space_id,package_id,package_version,digest,operation_id) VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{packageId},#{version},#{digest},#{operation}) ON DUPLICATE KEY UPDATE operation_id=operation_id</insert>
+  <select id="packageBinding" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$PackageBinding">SELECT digest,operation_id FROM operator_package_binding WHERE <include refid="scope"/> AND package_id=#{packageId} AND package_version=#{version} FOR UPDATE</select>
+</mapper>

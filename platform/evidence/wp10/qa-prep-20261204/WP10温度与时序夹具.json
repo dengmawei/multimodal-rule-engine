@@ -1,0 +1,985 @@
+{
+  "status": "PRODUCT_NOT_RUN",
+  "clock": {
+    "originUtc": "2026-01-01T00:00:00Z",
+    "originEpochMs": 1767225600000,
+    "precision": "millisecond",
+    "offsetUnit": "second"
+  },
+  "rules": {
+    "relationId": "rel-a",
+    "fixedMembers": {
+      "G1": [
+        "D1",
+        "D2"
+      ]
+    },
+    "inputUnit": "K",
+    "outputUnit": "Cel",
+    "kelvinOffset": "273.15",
+    "comparison": "GT",
+    "thresholdCel": "85.00",
+    "holdSeconds": 60,
+    "maxAgeSeconds": 150,
+    "recoveryDelaySeconds": 0
+  },
+  "inputPairs": {
+    "high": {
+      "D1": "363.15",
+      "D2": "361.15",
+      "celsius": {
+        "D1": "90.00",
+        "D2": "88.00"
+      },
+      "meanCel": "89.00",
+      "condition": "TRUE"
+    },
+    "low": {
+      "D1": "353.15",
+      "D2": "355.15",
+      "celsius": {
+        "D1": "80.00",
+        "D2": "82.00"
+      },
+      "meanCel": "81.00",
+      "condition": "FALSE"
+    },
+    "threshold": {
+      "D1": "358.15",
+      "D2": "358.15",
+      "celsius": {
+        "D1": "85.00",
+        "D2": "85.00"
+      },
+      "meanCel": "85.00",
+      "condition": "FALSE"
+    }
+  },
+  "conventions": [
+    "每条 DATA 的夹具 ID 由场景、数据步名称、设备生成，返回同一范围重试时保持原 ID、Lane 序号和信封。",
+    "advanceAll 只代表所有固定依赖均取得有效进度，由正式接入按所交固定拓扑逐 Lane 发出。样例偏移均转换为毫秒。",
+    "事件元组依次为类型、effectiveTime 秒、逻辑 episode。E1 仅供对账。同一范围重试/恢复比对实际 episodeId、eventId、effectId。",
+    "条件时间线只列本场景有关的已结算变化点或观察点。中间完整 UPSERT 的具体合法数量与实际声明、同刻分组及修订责任一同核对。",
+    "ADVANCE_ALL_MS 取夹具原点后的毫秒。若来源仅证明 eventTime < W，W=t 本身不能封闭同刻 t。使用交付所声明的封闭证据，或用 successor(t) 后再执行整个同刻组，业务 effectiveTime 仍为 t。"
+  ],
+  "cases": [
+    {
+      "id": "A10-S3-08-Q3a-batch",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "normal",
+          70,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "DATA",
+          "normal"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          70,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          70,
+          "E1"
+        ]
+      ]
+    },
+    {
+      "id": "A10-S3-08-Q3a-split",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "normal",
+          70,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          25
+        ],
+        [
+          "ADVANCE_ALL",
+          60
+        ],
+        [
+          "DATA",
+          "normal"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          70,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          70,
+          "E1"
+        ]
+      ]
+    },
+    {
+      "id": "A10-S3-08-Q3b",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "UNKNOWN"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ]
+      ],
+      "activeEpisodeAtEnd": "E1"
+    },
+    {
+      "id": "A10-S3-08-Q3c",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "trueAgain",
+          210,
+          "high"
+        ],
+        [
+          "falseAgain",
+          220,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ],
+        [
+          "DATA",
+          "trueAgain"
+        ],
+        [
+          "ADVANCE_ALL",
+          215
+        ],
+        [
+          "DATA",
+          "falseAgain"
+        ],
+        [
+          "ADVANCE_ALL",
+          240
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "UNKNOWN"
+        ],
+        [
+          210,
+          "TRUE"
+        ],
+        [
+          220,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          220,
+          "E1"
+        ]
+      ],
+      "sameActiveEpisodeAt210": "E1"
+    },
+    {
+      "id": "A10-S3-08-Q3d",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ]
+      ],
+      "singleData": [
+        [
+          "oneMember",
+          210,
+          "D1",
+          "353.15",
+          "GOOD"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ],
+        [
+          "RECONNECT_WITHOUT_DATA",
+          "D2"
+        ],
+        [
+          "OBSERVE",
+          "UNKNOWN"
+        ],
+        [
+          "DATA",
+          "oneMember"
+        ],
+        [
+          "ADVANCE_ALL",
+          240
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "UNKNOWN"
+        ],
+        [
+          210,
+          "UNKNOWN"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ]
+      ],
+      "activeEpisodeAtEnd": "E1"
+    },
+    {
+      "id": "A10-S3-08-Q3e-late",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "lateFalse",
+          100,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ],
+        [
+          "DATA",
+          "lateFalse"
+        ],
+        [
+          "ADVANCE_ALL",
+          240
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "UNKNOWN"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ]
+      ],
+      "requiredAudit": "两条迟到测量按声明策略终结，历史、已发 revision 与 episode 均不被改写"
+    },
+    {
+      "id": "A10-S3-08-Q3e-out-of-order",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "normal",
+          70,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "normal"
+        ],
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          70,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          70,
+          "E1"
+        ]
+      ]
+    },
+    {
+      "id": "A10-S3-08-false40",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "lowAt40",
+          40,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "DATA",
+          "lowAt40"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          40,
+          "FALSE"
+        ]
+      ],
+      "events": []
+    },
+    {
+      "id": "A10-S3-08-false60",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "lowAt60",
+          60,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "DATA",
+          "lowAt60"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          60,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          60,
+          "E1"
+        ]
+      ]
+    },
+    {
+      "id": "A10-S3-08-expiry-replacement",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "atExpiry",
+          150,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "DATA",
+          "atExpiry"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          150,
+          "E1"
+        ]
+      ],
+      "requires": "分别变换同刻成员到达次序，齐套后一次裁决，无零长度 UNKNOWN 或额外告警"
+    },
+    {
+      "id": "A10-S3-08-bad",
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ]
+      ],
+      "singleData": [
+        [
+          "badLow",
+          90,
+          "D1",
+          "330.15",
+          "BAD"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "DATA",
+          "badLow"
+        ],
+        [
+          "ADVANCE_ALL",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          90,
+          "TRUE"
+        ],
+        [
+          150,
+          "UNKNOWN"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ]
+      ],
+      "requiredAudit": "坏值终结且最后 GOOD 读数仍按原 t=0 计算有效期"
+    },
+    {
+      "id": "A10-S3-08-strict-threshold",
+      "data": [
+        [
+          "eq",
+          0,
+          "threshold"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "eq"
+        ],
+        [
+          "ADVANCE_ALL",
+          140
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "FALSE"
+        ]
+      ],
+      "events": []
+    },
+    {
+      "id": "A10-S3-08-candidate-unknown",
+      "data": [
+        [
+          "eligibleAgain",
+          40,
+          "high"
+        ]
+      ],
+      "singleData": [
+        [
+          "firstD2",
+          -120,
+          "D2",
+          "361.15",
+          "GOOD"
+        ],
+        [
+          "firstD1",
+          0,
+          "D1",
+          "363.15",
+          "GOOD"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "firstD2"
+        ],
+        [
+          "DATA",
+          "firstD1"
+        ],
+        [
+          "DATA",
+          "eligibleAgain"
+        ],
+        [
+          "ADVANCE_ALL",
+          140
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          30,
+          "UNKNOWN"
+        ],
+        [
+          40,
+          "TRUE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          100,
+          "E1"
+        ]
+      ],
+      "requires": "原候选在 30 秒中断，累计的 30 秒不结转至 40 秒后的候选"
+    },
+    {
+      "id": "A08-S3-02-no-member",
+      "topologyVariants": [
+        "one-source-two-lanes",
+        "two-independent-sources"
+      ],
+      "singleData": [
+        [
+          "onlyD1",
+          0,
+          "D1",
+          "363.15",
+          "GOOD"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "onlyD1"
+        ],
+        [
+          "ADVANCE_ONLY",
+          "D1",
+          200
+        ],
+        [
+          "OBSERVE",
+          "D2_PROGRESS_UNKNOWN"
+        ],
+        [
+          "ADVANCE_EMPTY",
+          "D2",
+          200
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "UNKNOWN"
+        ]
+      ],
+      "events": [],
+      "requires": "前一断点安全前沿未知或不越过原已证前沿，D2 空进度后可推进且 G1 仍成员不全"
+    },
+    {
+      "id": "A08-S3-02-lag-and-restart",
+      "topologyVariants": [
+        "one-source-two-lanes",
+        "two-independent-sources"
+      ],
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "normal",
+          70,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ONLY",
+          "D2",
+          55
+        ],
+        [
+          "DATA_ONLY",
+          "normal",
+          "D1"
+        ],
+        [
+          "ADVANCE_ONLY",
+          "D1",
+          200
+        ],
+        [
+          "OBSERVE",
+          "W55_NO_TRIGGER"
+        ],
+        [
+          "FAULT_AFTER_UPSTREAM_COMMIT_BEFORE_RELATED_W",
+          "exchange"
+        ],
+        [
+          "RECOVER_SAME_SCOPE",
+          "exchange"
+        ],
+        [
+          "DATA_ONLY",
+          "normal",
+          "D2"
+        ],
+        [
+          "ADVANCE_ONLY",
+          "D2",
+          200
+        ]
+      ],
+      "inputConstraint": "D1 的 t=70 更新必须在 D1 的 W200 之前接纳并保管；故障之后仅补 D2 的 t=70 和 W200；D1、D2 各自 Lane 均有原顺序",
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          70,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          70,
+          "E1"
+        ]
+      ],
+      "requires": "故障点以实际轮次确认定位。换主不抬升 W55，G1 完整 revision 保持连续与保序"
+    },
+    {
+      "id": "A08-S3-02-same-time-exclusive-watermark",
+      "topologyVariants": [
+        "one-source-two-lanes",
+        "two-independent-sources"
+      ],
+      "data": [
+        [
+          "initial",
+          0,
+          "high"
+        ],
+        [
+          "atExpiry",
+          150,
+          "low"
+        ]
+      ],
+      "steps": [
+        [
+          "DATA",
+          "initial"
+        ],
+        [
+          "ADVANCE_ALL",
+          149
+        ],
+        [
+          "DATA_ONLY",
+          "atExpiry",
+          "D1"
+        ],
+        [
+          "ADVANCE_ALL",
+          150
+        ],
+        [
+          "OBSERVE",
+          "SAME_TIME_NOT_CLOSED_NO_RECOVERY"
+        ],
+        [
+          "DATA_ONLY",
+          "atExpiry",
+          "D2"
+        ],
+        [
+          "ADVANCE_ALL_MS",
+          150001
+        ]
+      ],
+      "expectedConditions": [
+        [
+          0,
+          "TRUE"
+        ],
+        [
+          150,
+          "FALSE"
+        ]
+      ],
+      "events": [
+        [
+          "TRIGGERED",
+          60,
+          "E1"
+        ],
+        [
+          "RECOVERED",
+          150,
+          "E1"
+        ]
+      ],
+      "requires": "本用例指定来源仅证明 eventTime<W，W150 未封闭 t150，等值 D2 可接纳。W150.001 证明同刻齐套后再裁决；不将恢复写成 effectiveTime=150.001，不发布混合成员或零长度 UNKNOWN。"
+    }
+  ],
+  "faultCuts": [
+    {
+      "id": "exchange-durable-before-W",
+      "evidence": [
+        "上游批已真实接管的原记录和摘要",
+        "目标阶段 Lane 未结算的前沿",
+        "重启前后 PID/会话和原 scope",
+        "补齐后接管顺序、完整 revision、相关业务先于 W"
+      ]
+    },
+    {
+      "id": "alarm-protected-before-recovery",
+      "evidence": [
+        "TRIGGERED@60 持久帧/R 和已发 effectId",
+        "有效 FALSE@70 的恢复尚未发布",
+        "新旧 Worker 会话、ownerEpoch、原包/计划",
+        "只补 RECOVERED@70，原 episodeId 不变，目标查证原 effectId"
+      ]
+    },
+    {
+      "id": "active-expired-before-new-evidence",
+      "evidence": [
+        "UNKNOWN@150 有效值截止和原活动 episode",
+        "已发 revision、eventId/effectId、前沿",
+        "旧材料真实重放",
+        "Q3c/Q3d 的 TRUE/部分数据保留原 episode，完整 FALSE 仅恢复一次"
+      ]
+    }
+  ]
+}

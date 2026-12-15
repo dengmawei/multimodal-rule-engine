@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeRunObservationMapper">
+  <select id="discards" resultType="io.gewu.platform.control.domain.TimeRunObservation$DiscardCount">
+    SELECT reason,COUNT(*) AS count FROM task_time_input_discard WHERE operation_id=#{operation}
+    GROUP BY reason ORDER BY reason
+  </select>
+</mapper>

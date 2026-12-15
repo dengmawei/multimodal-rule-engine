@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <select id="candidateCancellations" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$CandidateCancellation">
+    SELECT DISTINCT operation_id,material_use_id,tenant_id,org_id,space_id FROM package_validation_cancellation
+    WHERE (operation_id,material_use_id) IN
+      <foreach collection="rows" item="row" open="(" separator="," close=")"> (#{row.operationId},#{row.materialUseId}) </foreach>
+  </select>
+  <select id="cancellation" resultType="io.gewu.platform.packages.installation.domain.CancellationReceipt">SELECT <include refid="cancelColumns"/> FROM package_validation_cancellation WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request}</select>
+  <select id="lockCancellation" resultType="io.gewu.platform.packages.installation.domain.CancellationReceipt">SELECT <include refid="cancelColumns"/> FROM package_validation_cancellation WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request} FOR UPDATE</select>
+  <select id="currentCancellation" resultType="io.gewu.platform.packages.installation.domain.CancellationReceipt">SELECT <include refid="cancelColumns"/> FROM package_validation_cancellation WHERE <include refid="scope"/> AND operation_id=#{id} AND material_use_id=#{use} ORDER BY actor_id,request_id LIMIT 1 FOR UPDATE</select>
+  <insert id="insertCancellation">INSERT INTO package_validation_cancellation (tenant_id,org_id,space_id,operation_id,material_use_id,actor_id,request_id,expected_generation,reason) VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{r.operationId},#{r.materialUseId},#{r.actorId},#{r.requestId},#{r.expectedGeneration},#{r.reason})</insert>
+</mapper>

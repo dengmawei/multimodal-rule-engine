@@ -1,0 +1,12 @@
+{
+  "finiteSources": [
+    {"profile": {"value": "sample-in"}, "descriptorDigest": {"value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  ],
+  "captureSinks": [
+    {"profile": {"value": "sample-out"}, "descriptorDigest": {"value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  ],
+  "timeProfiles": [{"value": "event-time"}],
+  "orderingProfiles": [{"value": "ordered"}],
+  "publicationProfiles": [{"value": "append"}],
+  "resourceClasses": [{"value": "default"}]
+}

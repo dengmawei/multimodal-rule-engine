@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="timeWorkerRetirement" resultType="io.gewu.platform.control.domain.TimeRecovery$Retirement">
+    SELECT operation_id,command_id,session_id,successor_session_id,gate_revision
+    FROM task_time_worker_retirement
+    WHERE operation_id=#{operation} AND command_id=#{command} AND released=FALSE
+  </select>
+  <select id="hasTimeWorkerRetirements" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_worker_retirement WHERE operation_id=#{operation} AND released=FALSE
+    )
+  </select>
+  <insert id="insertTimeWorkerRetirement">
+    INSERT INTO task_time_worker_retirement (operation_id,command_id,session_id,successor_session_id,gate_revision)
+    VALUES (#{operationId},#{commandId},#{sessionId},#{successorSessionId},#{gateRevision})
+  </insert>
+  <update id="releaseTimeWorkerRetirement">
+    UPDATE task_time_worker_retirement SET released=TRUE
+    WHERE operation_id=#{operation} AND command_id=#{command} AND session_id=#{session} AND released=FALSE
+  </update>
+</mapper>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.lifecycle.persistence.CatalogLifecycleMapper">
+  <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId}</sql>
+  <sql id="columns">operation_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,digest,catalog_operation_id,action,expected_generation,accepted_generation,reason,status</sql>
+  <select id="byRequest" resultType="io.gewu.platform.packages.lifecycle.domain.CatalogAction">
+    SELECT <include refid="columns"/> FROM package_catalog_action WHERE <include refid="scope"/> AND actor_id=#{actor} AND action='DISABLE' AND request_id=#{request} FOR UPDATE
+  </select>
+  <insert id="insert">INSERT INTO package_catalog_action (<include refid="columns"/>) VALUES
+    (#{a.operationId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{a.serviceActor},#{a.requestId},#{a.digest},#{a.catalogOperationId},#{a.action},#{a.expectedGeneration},#{a.acceptedGeneration},#{a.reason},#{a.status})</insert>
+</mapper>

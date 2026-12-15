@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.KafkaIngressMapper">
+  <sql id="columns">
+    operation_id, source_id, cluster_id, topic_id, topic, partition_number, lane_id,
+    start_offset, next_offset, admitted, leader_epoch
+  </sql>
+
+  <select id="list" resultType="io.gewu.platform.control.persistence.KafkaIngressMapper$Checkpoint">
+    SELECT <include refid="columns"/>
+    FROM task_kafka_source_checkpoint
+    WHERE operation_id = #{operation}
+    ORDER BY source_id
+  </select>
+
+  <select id="find" resultType="io.gewu.platform.control.persistence.KafkaIngressMapper$Checkpoint">
+    SELECT <include refid="columns"/>
+    FROM task_kafka_source_checkpoint
+    WHERE operation_id = #{operation}
+      AND source_id = #{source}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO task_kafka_source_checkpoint (<include refid="columns"/>)
+    VALUES (#{operationId}, #{sourceId}, #{clusterId}, #{topicId}, #{topic}, #{partitionNumber}, #{laneId},
+            #{startOffset}, #{nextOffset}, #{admitted}, #{leaderEpoch,jdbcType=INTEGER})
+  </insert>
+
+  <update id="advance">
+    UPDATE task_kafka_source_checkpoint
+    SET next_offset = #{after.nextOffset}, admitted = #{after.admitted},
+        leader_epoch = #{after.leaderEpoch,jdbcType=INTEGER}
+    WHERE operation_id = #{before.operationId}
+      AND source_id = #{before.sourceId}
+      AND next_offset = #{before.nextOffset}
+      AND admitted = #{before.admitted}
+  </update>
+</mapper>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="replayCut" resultType="io.gewu.platform.control.domain.TimeExecution$Cut">
+    SELECT operation_id,payload,digest FROM task_time_replay_cut WHERE operation_id=#{operation}
+  </select>
+  <insert id="saveReplayCut">
+    INSERT INTO task_time_replay_cut (operation_id,payload,digest) VALUES (#{operationId},#{payload},#{digest})
+    ON DUPLICATE KEY UPDATE payload=#{payload},digest=#{digest}
+  </insert>
+</mapper>

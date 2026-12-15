@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant E as 编排宿主
+  participant G as 图 Planner
+  participant N as 包内 Planner
+  participant C as 控制面
+  participant W as Worker
+  participant O as Operator 对象
+  E->>G: 图修订、节点配置、固定包摘要
+  G->>N: normalize / validate / describePorts
+  N-->>G: 规范化配置与 PortShape
+  G->>N: resolve 冻结输入契约
+  N-->>G: ResolvedNode
+  G->>G: 全图复核与阶段生成
+  G-->>C: 计划与精确绑定
+  C->>W: 准备同摘要包及 StageReplica
+  W->>O: Factory.create / open（无当前键）
+  W->>W: 恢复状态和进度，目标保持被动
+  W-->>C: READY 及能力证据
+  C->>W: 授予有效执行权并放行
+  W->>O: 新 Unit 才执行初始化回调
+  W->>O: 绑定 Unit 后调用业务回调

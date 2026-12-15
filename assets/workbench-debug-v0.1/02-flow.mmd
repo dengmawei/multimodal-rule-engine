@@ -1,0 +1,17 @@
+flowchart TB
+  create["创建规则或展开模板"] --> edit["添加来源、节点、配置与连线"]
+  edit --> save["规范化与条件保存草稿"]
+  save --> analyze["固定输入，服务端分析"]
+  analyze -->|"PARTIAL 或 INVALID"| fix["定位根因并修复"]
+  fix --> edit
+  analyze -->|"VALID"| plan["解释阶段与契约限制"]
+  plan --> fixture["准备样本、进度与预期"]
+  fixture --> isolated["隔离调试准入与执行"]
+  isolated --> report["计算完成、断言与完整性分别展示"]
+  report -->|"需调整"| edit
+  plan --> startCheck["选定已保存输入，正式部署准入"]
+  report --> startCheck
+  startCheck -->|"资源或兼容条件未满足"| pending["等待或拒绝，给出原因"]
+  startCheck -->|"接纳"| operation["持久启动操作，固定 RunSpec"]
+  operation --> running["状态收敛与运行问题定位"]
+  pending --> startCheck

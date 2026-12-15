@@ -1,0 +1,28 @@
+flowchart TB
+  package["算子包
+定义 · 页面 · Java 实现"]
+  definition["OperatorDefinition
+能力与配置要求"]
+  instance["OperatorInstance
+包绑定与节点参数"]
+  ports["PortContract
+方向 · 数量 · 事件要求"]
+  upstream["上游 EventContract
+字段 · 单位 · 键 · 时间"]
+  resolve["节点解析
+配置校验 · 端口展开 · 契约推导"]
+  effective["节点有效端口与 EventContract
+该配置下确定的数据边界"]
+  edges["规则图 edges
+源节点端口到目标节点端口"]
+  validate["连线校验与执行计划
+类型 · 时间 · 分区 · 结果变化"]
+  package --> definition
+  definition -->|"约束配置"| instance
+  definition -->|"声明"| ports
+  instance --> resolve
+  ports --> resolve
+  upstream --> resolve
+  resolve --> effective
+  effective --> validate
+  edges --> validate

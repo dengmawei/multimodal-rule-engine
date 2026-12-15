@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "deviceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "eventTime": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "inputEventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "dimensionRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  },
+  "required": [
+    "deviceId",
+    "eventTime",
+    "inputEventId",
+    "dimensionRevision"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,15 @@
+server:
+  port: ${WORKER_SERVICE_PORT:18085}
+
+gewu:
+  strict-async:
+    # 启用前指定审核过的维表来源。凭据通过 Worker 环境变量 GEWU_DEVICE_AREA_TOKEN 提供。
+    enabled: false
+    device-area-origin: ""
+  time-execution:
+    # 同时更新受控准入文件。保留关闭，直至事件时间运行链路验收。
+    enabled: false
+    bounded-stages-enabled: false
+  worker-preparation:
+    enabled: true
+    package-service-id: package-service

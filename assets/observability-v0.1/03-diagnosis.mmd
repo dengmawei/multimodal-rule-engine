@@ -1,0 +1,19 @@
+flowchart TB
+  symptom["无结果、延迟或积压"] --> bind["固定运行、业务范围与观察窗口"]
+  bind --> evidence["核对权威状态及观测覆盖"]
+  evidence -->|"证据过期或不足"| unknown["标未知，查询原操作或补充受控观测"]
+  evidence -->|"证据可用"| expected["按契约判断是否应有结果"]
+  expected -->|"条件或业务区间尚未满足"| business["解释条件、缺失与 coverage"]
+  expected -->|"存在未完成责任"| locate["定位最早未满足的依赖或确认边界"]
+  locate --> input["来源、成员与水位线依赖"]
+  locate --> execute["调度、热点、回调与异步"]
+  locate --> commit["提交、恢复确认与材料"]
+  locate --> output["信用、下游与目标确认"]
+  input --> chain["沿计划依赖构建等待证据链"]
+  execute --> chain
+  commit --> chain
+  output --> chain
+  chain --> hypotheses["列假设、支持证据、反证与影响范围"]
+  hypotheses --> proposal["建议操作并核验最新前置条件"]
+  proposal --> control["控制面幂等执行与收敛"]
+  control --> verify["权威完成证据与同口径改善分别确认"]

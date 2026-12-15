@@ -1,0 +1,13 @@
+# 仓库外普通 Properties 文件。使用内网/回环地址和环境专用凭据。
+worker.id=sample-worker
+# 与控制面的 worker.token 一致。与包服务凭据分开配置。
+control.token=
+packages.origin=http://127.0.0.1:8081
+# 包服务授权的 RUN_MATERIAL_READ Worker 账户凭据。
+packages.token=
+workspace.directory=/controlled/worker-workspace
+sample.profile-file=/controlled/control-sample-admission.json
+# 每次包读取的完整响应时限，单位毫秒，允许 100–60000。
+request.timeout-millis=15000
+# 当前会话中同时保留的准备记录和关闭墓碑数，允许 1–4096。
+command.capacity=256

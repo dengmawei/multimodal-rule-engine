@@ -1,0 +1,13 @@
+flowchart TB
+  src["累计读数与计量代次"]
+  quality["质量及身份校验"]
+  delta["CounterDelta
+差值 · 回绕 · 复位未知区间"]
+  period["IntervalAggregate
+固定班次与业务覆盖"]
+  sink["班次已知量、未知范围
+完整性及审计输出"]
+  err["异常读数与证据不足"]
+  src --> quality --> delta --> period --> sink
+  quality -.-> err
+  delta -.-> err

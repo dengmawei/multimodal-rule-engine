@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "dimensionRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "dimensionRevision",
+    "deviceId"
+  ],
+  "additionalProperties": false
+}

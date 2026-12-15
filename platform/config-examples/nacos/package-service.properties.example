@@ -1,0 +1,5 @@
+# Nacos Data ID：package-service.properties。包管理开关可按实际安装环境覆盖。
+# gewu.t02.enabled=true
+# gewu.t05.enabled=true
+# gewu.t06.enabled=true
+# gewu.t08.enabled=true

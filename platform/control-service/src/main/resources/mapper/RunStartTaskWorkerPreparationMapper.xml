@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="workerBase" resultType="io.gewu.platform.control.domain.RunStart$WorkerCommand">
+    SELECT operation_id,command_id,worker_id,session_id,sdk_digest,command_digest,state,
+      NULL AS recovery_position,NULL AS recovery_prefix
+    FROM task_worker_preparation WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertWorker">
+    INSERT INTO task_worker_preparation (operation_id,command_id,worker_id,session_id,sdk_digest,command_digest,state)
+    VALUES (#{command.operationId},#{command.commandId},#{command.workerId},#{command.sessionId},#{command.sdkDigest},
+      #{command.commandDigest},#{command.state})
+  </insert>
+  <update id="workerState">
+    UPDATE task_worker_preparation SET state=#{next}
+    WHERE operation_id=#{command.operationId} AND command_id=#{command.commandId} AND state=#{command.state}
+  </update>
+  <update id="replaceWorker">
+    UPDATE task_worker_preparation SET command_id=#{candidate.commandId},worker_id=#{candidate.workerId},
+      session_id=#{candidate.sessionId},sdk_digest=#{candidate.sdkDigest},command_digest=#{candidate.commandDigest}
+    WHERE operation_id=#{prior.operationId} AND command_id=#{prior.commandId} AND session_id=#{prior.sessionId}
+      AND command_digest=#{prior.commandDigest} AND state='OPERATORS_PREPARED'
+  </update>
+  <update id="replaceTimeWorker">
+    UPDATE task_worker_preparation SET command_id=#{candidate.commandId},worker_id=#{candidate.workerId},
+      session_id=#{candidate.sessionId},sdk_digest=#{candidate.sdkDigest},command_digest=#{candidate.commandDigest},
+      state='OPERATORS_PREPARED'
+    WHERE operation_id=#{prior.operationId} AND command_id=#{prior.commandId} AND session_id=#{prior.sessionId}
+      AND command_digest=#{prior.commandDigest} AND state=#{prior.state}
+  </update>
+</mapper>

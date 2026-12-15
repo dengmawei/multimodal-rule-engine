@@ -1,0 +1,35 @@
+flowchart TB
+  source["外部来源
+实时 / 历史 / 有界输入"]
+  adapter["SourceConnector / Runner"]
+  journal["IngressJournal
+输入接管与标准化责任"]
+  normalize["InputNormalizer
+公共 EventRecord"]
+  exchange["StageExchange
+目标决定 · 顺序 · 流控"]
+  inbox["UnitInbox
+可靠接收 · 去重 · unitSeq"]
+  runtime["计算阶段
+Runner 与托管提交帧"]
+  outbox["Outbox / OutputGateway
+R 与授权检查"]
+  sink["SinkConnector / Runner"]
+  destination["外部业务系统 / 设备"]
+  directory["入口位置与 Unit 归属"]
+  control["控制面与保留管理
+运行门 · 授权 · 恢复引用"]
+  source --> adapter
+  adapter --> journal
+  journal --> normalize
+  normalize --> exchange
+  exchange --> inbox
+  inbox --> runtime
+  runtime --> outbox
+  outbox -->|"阶段间交付"| exchange
+  outbox -->|"外部交付边"| sink
+  sink --> destination
+  directory -.-> exchange
+  control -.-> journal
+  control -.-> inbox
+  control -.-> outbox

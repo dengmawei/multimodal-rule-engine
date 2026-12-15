@@ -1,0 +1,14 @@
+# 保存到仓库外。Java Properties 不展开 Spring 占位符。
+# 启用 gewu.graph-saves.enabled 时必需。指向工作台 JDBC 私有配置，包含 jdbc.url、jdbc.username、jdbc.password。
+connections.file=
+# 预先配置的工作台服务身份，必须与 gewu.t02.proxy-file 的服务凭据匹配。
+service.actor=
+# 可选，默认 5000，范围 50–30000。约束从发起 HTTP 到读取完整响应的时间，服务发现查询由发现客户端负责。
+request.timeout-millis=5000
+# 下列两项放在工作台的外置 Spring/Nacos 配置中，不写入本普通 Java Properties 文件。
+# gewu.graph-planning.enabled=true
+# gewu.graph-planning.request-timeout-millis=25000
+# gewu.graph-workbench.planning-budget-millis=30000
+# 默认禁用。启用需同一工作台图保存装配和包服务的内部规划接口。
+# 客户端时限范围为 500–35000 ms，请为包端预算、传输及回执读取留出时间。
+# 整图时限范围为 500–75000 ms，代理和浏览器应给分析之后的持久保存留出时间。

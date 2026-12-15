@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedEffects" resultType="int">SELECT COUNT(*) FROM task_sample_capture_effect WHERE operation_id=#{id}</select>
+  <insert id="insertCaptureEffect">
+    INSERT INTO task_sample_capture_effect (<include refid="captureEffectColumns"/>)
+    VALUES (#{effect.operationId},#{effect.sourcePosition},#{effect.outputPosition},#{effect.eventId},#{effect.effectId},
+      #{effect.eventDigest},#{effect.eventPayload})
+  </insert>
+  <select id="captureEffects" resultType="io.gewu.platform.control.domain.SampleExecution$Effect">
+    SELECT <include refid="captureEffectColumns"/> FROM task_sample_capture_effect
+    WHERE operation_id=#{r.operationId} AND source_position=#{position} ORDER BY output_position
+  </select>
+  <select id="capturedEffectCount" resultType="int">
+    SELECT COUNT(*) FROM task_sample_capture_effect WHERE operation_id=#{r.operationId}
+  </select>
+  <select id="sampleDeliveryPayload" resultType="string">
+    SELECT event_payload FROM task_sample_capture_effect WHERE operation_id=#{e.originOperationId} AND effect_id=#{e.effectId}
+      AND source_position=#{e.sourcePosition} AND output_position=#{e.outputPosition} AND event_digest=#{e.payloadDigest}
+  </select>
+</mapper>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleCheckpoint" resultType="io.gewu.platform.control.domain.SampleCheckpoint$Record">
+    SELECT <include refid="sampleCheckpointColumns"/> FROM task_sample_checkpoint WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertSampleCheckpoint">
+    INSERT INTO task_sample_checkpoint (<include refid="sampleCheckpointColumns"/>) VALUES
+      (#{c.operationId},#{c.checkpointId},#{c.manifestDigest},#{c.manifestRecords},#{c.acceptedPosition},#{c.confirmedPrefix},
+       #{c.genesisPrefix},#{c.sdkDigest},#{c.materialDigest},#{c.materialPayload},#{c.phase})
+  </insert>
+  <update id="changeSampleCheckpointPhase">
+    UPDATE task_sample_checkpoint SET phase=#{next} WHERE operation_id=#{c.operationId} AND checkpoint_id=#{c.checkpointId}
+      AND phase=#{c.phase}
+  </update>
+</mapper>

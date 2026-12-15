@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDraftMapper">
+  <insert id="insertSnapshot">INSERT INTO rule_graph_snapshot (graph_id,revision,title,graph_json,editor_state_json,analysis_json,analysis_state) VALUES (#{r.graphId},#{r.revision},#{r.title},#{r.graphJson},#{r.editorStateJson},#{r.analysisJson},#{r.analysisState})</insert>
+  <select id="snapshotContent" resultType="io.gewu.platform.workbench.graph.domain.PreparedGraphSnapshot">
+    SELECT title,graph_json,editor_state_json,analysis_json,analysis_state
+    FROM rule_graph_snapshot WHERE graph_id=#{id} AND revision=#{revision}
+  </select>
+  <select id="summaries" resultType="io.gewu.platform.workbench.graph.domain.GraphDraftStore$Summary">
+    SELECT graph_id, revision, title, analysis_state FROM rule_graph_snapshot
+    WHERE (graph_id, revision) IN
+    <foreach collection="heads" item="h" open="(" separator="," close=")">
+      (#{h.graphId}, #{h.revision})
+    </foreach>
+    ORDER BY graph_id
+  </select>
+</mapper>

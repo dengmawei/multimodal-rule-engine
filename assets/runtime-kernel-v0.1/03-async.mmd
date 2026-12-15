@@ -1,0 +1,21 @@
+flowchart TB
+  intent["A 帧：保存请求意图
+推进 admitted，保留 pending"]
+  dispatch["A 已恢复确认
+分配尝试代次并异步执行"]
+  candidate["结果或超时返回
+只提交候选，不改业务状态"]
+  capture["B 帧：核对请求和代次
+保存最终结果或失败终态"]
+  callback["B 已恢复确认
+回到同 Unit 的 onAsyncResult"]
+  terminal["C 帧：业务状态与输出
+结束请求，推进 settled"]
+  visible["C 已恢复确认
+输出可交付"]
+  intent --> dispatch
+  dispatch --> candidate
+  candidate --> capture
+  capture --> callback
+  callback --> terminal
+  terminal --> visible

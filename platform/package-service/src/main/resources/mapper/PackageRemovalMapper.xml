@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.lifecycle.persistence.PackageRemovalMapper">
+ <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId}</sql>
+ <sql id="columns">operation_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,digest,catalog_operation_id,source_operation_id,expected_generation,accepted_generation,reason,object_key,version_id,etag,byte_size,status,last_error</sql>
+ <select id="find" resultType="io.gewu.platform.packages.lifecycle.domain.PackageRemoval">SELECT <include refid="columns"/> FROM package_removal_operation WHERE <include refid="scope"/> AND operation_id=#{id}</select>
+ <select id="lock" resultType="io.gewu.platform.packages.lifecycle.domain.PackageRemoval">SELECT <include refid="columns"/> FROM package_removal_operation WHERE <include refid="scope"/> AND operation_id=#{id} FOR UPDATE</select>
+ <select id="byRequest" resultType="io.gewu.platform.packages.lifecycle.domain.PackageRemoval">SELECT <include refid="columns"/> FROM package_removal_operation WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request} FOR UPDATE</select>
+ <select id="byCatalog" resultType="io.gewu.platform.packages.lifecycle.domain.PackageRemoval">SELECT <include refid="columns"/> FROM package_removal_operation WHERE <include refid="scope"/> AND catalog_operation_id=#{id} FOR UPDATE</select>
+ <insert id="insert">INSERT INTO package_removal_operation (<include refid="columns"/>) VALUES (#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.requestId},#{r.digest},#{r.catalogOperationId},#{r.sourceOperationId},#{r.expectedGeneration},#{r.acceptedGeneration},#{r.reason},#{r.objectKey},#{r.versionId},#{r.etag},#{r.byteSize},#{r.status},NULL)</insert>
+ <update id="phase">UPDATE package_removal_operation SET status=#{next},last_error=NULL,updated_at=CURRENT_TIMESTAMP(6) WHERE <include refid="scope"/> AND operation_id=#{id} AND status=#{prior}</update>
+ <update id="error">UPDATE package_removal_operation SET last_error=#{code},updated_at=CURRENT_TIMESTAMP(6) WHERE <include refid="scope"/> AND operation_id=#{id} AND status!='REMOVED'</update>
+ <select id="pending" resultType="io.gewu.platform.packages.lifecycle.domain.PackageRemoval">SELECT <include refid="columns"/> FROM package_removal_operation WHERE status IN ('DRAINING','DELETING') ORDER BY updated_at,operation_id LIMIT #{limit}</select>
+</mapper>

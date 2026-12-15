@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleResume" resultType="io.gewu.platform.control.domain.SampleResume$Claim">
+    SELECT <include refid="sampleResumeColumns"/> FROM task_sample_resume_claim WHERE operation_id=#{r.operationId}
+  </select>
+  <select id="activeSampleResume" resultType="io.gewu.platform.control.domain.SampleResume$Claim">
+    SELECT <include refid="sampleResumeColumns"/> FROM task_sample_resume_claim WHERE source_operation_id=#{r.operationId}
+      AND claim_slot=1 FOR UPDATE
+  </select>
+  <insert id="insertSampleResume">
+    INSERT INTO task_sample_resume_claim (<include refid="sampleResumeColumns"/>,claim_slot)
+    VALUES (#{c.operationId},#{c.sourceOperationId},#{c.checkpointId},#{c.materialDigest},#{c.confirmedPosition},
+      #{c.confirmedPrefix},#{c.genesisPrefix},#{c.sdkDigest},#{c.state},1)
+  </insert>
+  <update id="changeSampleResume">
+    UPDATE task_sample_resume_claim SET state=#{next},claim_slot=CASE WHEN #{next}='RELEASED' THEN NULL ELSE 1 END
+    WHERE operation_id=#{c.operationId} AND state=#{c.state} AND claim_slot=1
+  </update>
+</mapper>

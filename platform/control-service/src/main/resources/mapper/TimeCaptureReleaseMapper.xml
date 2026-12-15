@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="captureRelease" resultType="io.gewu.platform.control.domain.TimeExecution$CaptureRelease">
+    SELECT released_through,checkpoint_digest FROM task_time_capture_release
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+  </select>
+  <insert id="saveCaptureRelease">
+    INSERT INTO task_time_capture_release (operation_id,stage_id,unit_id,released_through,checkpoint_digest)
+    VALUES (#{operationId},#{stageId},#{unitId},#{baseSeq},#{digest})
+    ON DUPLICATE KEY UPDATE released_through=#{baseSeq},checkpoint_digest=#{digest}
+  </insert>
+</mapper>

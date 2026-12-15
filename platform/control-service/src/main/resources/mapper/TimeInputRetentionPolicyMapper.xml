@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="continuousPolicy" resultType="io.gewu.platform.control.domain.InputProgress$PolicyRow">
+    SELECT operation_id,segment_size,max_retained_positions
+    FROM task_time_source_retention WHERE operation_id=#{operation}
+  </select>
+  <insert id="insertContinuousPolicy">
+    INSERT INTO task_time_source_retention (operation_id,segment_size,max_retained_positions)
+    VALUES (#{operationId},#{segmentSize},#{maxRetainedPositions})
+  </insert>
+</mapper>

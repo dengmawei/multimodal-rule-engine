@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.admission.persistence.AdmissionMapper">
+  <select id="removalRequested" resultType="string">SELECT operation_id FROM package_removal_operation WHERE tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId} AND source_operation_id=#{id} LIMIT 1 FOR UPDATE</select>
+</mapper>

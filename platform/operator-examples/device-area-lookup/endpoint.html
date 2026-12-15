@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="config.css">
+  <script src="bridge.js" defer></script>
+  <title>{title}</title>
+</head>
+<body>
+  <main>
+    <h1>{title}</h1>
+    <p>此端点使用当前隔离运行的连接器，无需设置连接地址。</p>
+    <form><button id="validate" type="button" disabled>校验配置</button></form>
+    <p id="status" role="status">等待工作台连接。</p>
+  </main>
+</body>
+</html>

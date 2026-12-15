@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StageExchangeMapper">
+  <sql id="stageTerminalColumns">
+    operation_id,stage_id,exchange_id,cause_id,evidence_digest,delivery_id,
+    analysis_end_millis,publication_millis,target_millis,acknowledged_units
+  </sql>
+  <select id="terminalForExchange" resultType="io.gewu.platform.control.domain.StageExchange$TerminalPublication">
+    SELECT <include refid="stageTerminalColumns"/> FROM task_stage_terminal_publication
+    WHERE operation_id=#{operation} AND exchange_id=#{exchange}
+  </select>
+  <select id="terminalPublications" resultType="io.gewu.platform.control.domain.StageExchange$TerminalPublication">
+    SELECT <include refid="stageTerminalColumns"/> FROM task_stage_terminal_publication
+    WHERE operation_id=#{operation} ORDER BY stage_id,exchange_id
+  </select>
+  <insert id="insertTerminalPublication">
+    INSERT INTO task_stage_terminal_publication (<include refid="stageTerminalColumns"/>)
+    VALUES (#{operationId},#{stageId},#{exchangeId},#{causeId},#{evidenceDigest},#{deliveryId},
+      #{analysisEndMillis},#{publicationMillis},#{targetMillis},#{acknowledgedUnits})
+  </insert>
+</mapper>

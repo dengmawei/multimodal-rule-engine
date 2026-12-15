@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StrictAsyncTimerMapper">
+  <sql id="identity">
+    operation_id=#{t.operationId} AND unit_id=#{t.unitId} AND timer_name=#{t.timerName} AND generation=#{t.generation}
+  </sql>
+  <select id="active" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} AND unit_id=#{unit} AND phase='ACTIVE' ORDER BY due_millis,timer_name
+  </select>
+  <select id="latest" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} AND unit_id=#{unit} AND marker_delivery=#{marker}
+      ORDER BY state_seq DESC LIMIT 1
+  </select>
+  <select id="effects" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} AND unit_id=#{unit} AND marker_delivery=#{marker}
+      AND phase='CONFIRMED' ORDER BY state_seq
+  </select>
+  <select id="lastFrame" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} AND unit_id=#{unit} AND state_seq IS NOT NULL
+    ORDER BY state_seq DESC LIMIT 1
+  </select>
+  <select id="receipts" resultType="io.gewu.platform.control.domain.StrictAsync$TimerReceipt">
+    SELECT timer_name AS name,generation,state_seq,frame_digest FROM task_strict_async_timer
+    WHERE operation_id=#{op} AND unit_id=#{unit} AND marker_delivery=#{marker} AND phase='CONFIRMED' ORDER BY state_seq
+  </select>
+  <select id="protectedDebugPage" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} AND phase='CONFIRMED'
+    ORDER BY unit_id,marker_delivery,state_seq LIMIT 8 OFFSET #{offset}
+  </select>
+  <select id="page" resultType="io.gewu.platform.control.persistence.StrictAsyncTimerMapper$Slot">
+    SELECT * FROM task_strict_async_timer WHERE operation_id=#{op} ORDER BY unit_id,timer_name,generation LIMIT 8 OFFSET #{offset}
+  </select>
+  <select id="activeCount" resultType="int">
+    SELECT COUNT(*) FROM task_strict_async_timer WHERE operation_id=#{op} AND phase IN ('ACTIVE','CONSUMED')
+  </select>
+  <insert id="insert">
+    INSERT INTO task_strict_async_timer (operation_id,unit_id,timer_name,generation,registration_delivery,due_millis,timer_payload,phase)
+    VALUES (#{t.operationId},#{t.unitId},#{t.timerName},#{t.generation},#{t.registrationDelivery},#{t.dueMillis},#{t.timerPayload},'ACTIVE')
+  </insert>
+  <update id="retire">
+    UPDATE task_strict_async_timer SET phase='RETIRED' WHERE <include refid="identity"/> AND phase='ACTIVE'
+  </update>
+  <update id="retireCancelled">
+    UPDATE task_strict_async_timer SET phase='RETIRED' WHERE operation_id=#{op} AND phase='ACTIVE'
+  </update>
+  <update id="consume">
+    UPDATE task_strict_async_timer SET phase='CONSUMED',marker_delivery=#{marker},state_seq=#{seq},frame_digest=#{digest},frame_payload=#{frame}
+    WHERE <include refid="identity"/> AND phase='ACTIVE'
+  </update>
+  <update id="confirm">
+    UPDATE task_strict_async_timer SET phase='CONFIRMED' WHERE <include refid="identity"/> AND phase='CONSUMED' AND frame_digest=#{t.frameDigest}
+  </update>
+</mapper>

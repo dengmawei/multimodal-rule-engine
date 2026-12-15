@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeDeliveryMapper">
+  <select id="find" resultType="io.gewu.platform.control.domain.TimeDelivery$Effect">
+    SELECT operation_id,effect_id,stage_id,unit_id,state_seq,frame_digest,payload_digest,state,
+      attempt_id,attempt_count,lease_until_millis,receipt_id
+    FROM task_time_delivery_effect WHERE operation_id=#{operation} AND effect_id=#{effectId}
+  </select>
+  <select id="counts" resultType="io.gewu.platform.control.domain.TimeDelivery$Counts">
+    SELECT state,COUNT(*) AS total FROM task_time_delivery_effect WHERE operation_id=#{operation} GROUP BY state
+  </select>
+  <select id="firstPending" resultType="string">
+    <!-- 固定字符集以匹配队首索引表达式，SQL 会话的字符集不参与裁决。 -->
+    SELECT effect_id FROM task_time_delivery_effect
+    WHERE operation_id=#{operation} AND (state&lt;&gt;_utf8mb4'ACKNOWLEDGED') = 1
+    ORDER BY enqueue_seq LIMIT 1
+  </select>
+  <insert id="insert">
+    INSERT INTO task_time_delivery_effect (operation_id,effect_id,stage_id,unit_id,state_seq,frame_digest,
+      payload_digest,state,attempt_id,attempt_count,lease_until_millis,receipt_id)
+    VALUES (#{operationId},#{effectId},#{stageId},#{unitId},#{stateSeq},#{frameDigest},#{payloadDigest},
+      #{state},#{attemptId,jdbcType=VARCHAR},#{attemptCount},#{leaseUntilMillis},#{receiptId,jdbcType=VARCHAR})
+  </insert>
+  <update id="reserve">
+    UPDATE task_time_delivery_effect SET state='UNKNOWN',attempt_id=#{attempt},
+      attempt_count=attempt_count+1,lease_until_millis=#{lease}
+    WHERE operation_id=#{before.operationId} AND effect_id=#{before.effectId}
+      AND state=#{before.state} AND attempt_count=#{before.attemptCount}
+  </update>
+  <update id="record">
+    UPDATE task_time_delivery_effect SET state=#{state},receipt_id=#{receipt},lease_until_millis=0
+    WHERE operation_id=#{before.operationId} AND effect_id=#{before.effectId}
+      AND state=#{before.state} AND attempt_count=#{before.attemptCount}
+  </update>
+  <delete id="deleteAcknowledgedThrough">
+    DELETE FROM task_time_delivery_effect
+    WHERE operation_id=#{checkpoint.operationId} AND stage_id=#{checkpoint.stageId} AND unit_id=#{checkpoint.unitId}
+      AND state_seq&lt;=#{checkpoint.baseSeq} AND state='ACKNOWLEDGED'
+  </delete>
+</mapper>

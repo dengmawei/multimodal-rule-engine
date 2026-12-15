@@ -1,0 +1,35 @@
+flowchart TB
+  editor["编排画布与随包配置页"]
+  graphModel["GraphModelService
+草稿 · 节点 · 边 · 编辑修订"]
+  snapshot["规划输入快照
+包摘要 · 契约 · 资源 · 策略"]
+  structure["图结构与配置校验"]
+  resolve["契约解析与节点调用"]
+  plugin["包内 OperatorPlanner
+需求声明与输出推导"]
+  analyze["全图约束分析
+分区 · 时间 · 状态 · 交付"]
+  stage["StagePlanner
+边界与合法融合"]
+  plan["计划组装与预览
+StageSpec / ExchangeSpec"]
+  admission["部署准入与控制面
+RunSpec · 资源 · 恢复"]
+  diagnostics["结构化诊断
+位置 · 原因 · 修复建议"]
+  editor --> graphModel
+  graphModel --> snapshot
+  snapshot --> structure
+  structure --> resolve
+  resolve <--> plugin
+  resolve --> analyze
+  analyze --> stage
+  stage --> plan
+  plan --> admission
+  structure -.-> diagnostics
+  resolve -.-> diagnostics
+  analyze -.-> diagnostics
+  stage -.-> diagnostics
+  diagnostics --> editor
+  plan -->|"阶段与边界预览"| editor

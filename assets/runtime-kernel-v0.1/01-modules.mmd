@@ -1,0 +1,37 @@
+flowchart TB
+  exchange["上游 Exchange"]
+  inbox["UnitInbox
+输入顺序与流控"]
+  mailbox["UnitMailbox 与调度器
+每单元至多一个执行轮次"]
+  runner["OperatorRunner
+回调上下文与工作集"]
+  operator["Operator
+业务计算"]
+  collector["OutputCollector
+暂存输出"]
+  state["StateManager
+状态 · 定时器 · 异步意图 · Outbox
+统一提交帧"]
+  timer["TimerService
+到期候选"]
+  asyncService["AsyncExecutionService
+请求执行与完成候选"]
+  outbox["Outbox / OutputGateway
+恢复确认后交付"]
+  downstream["下游 Exchange / 输出连接器"]
+  exchange --> inbox
+  inbox --> mailbox
+  mailbox --> runner
+  runner --> operator
+  operator -->|"当前工作集读写"| state
+  operator --> collector
+  collector -->|"输出加入同一帧"| state
+  runner -->|"提交或终止"| state
+  state -->|"已提交定时器投影"| timer
+  timer --> mailbox
+  state -->|"已确认请求意图"| asyncService
+  asyncService --> mailbox
+  state -->|"已确认输出"| outbox
+  outbox --> downstream
+  outbox -->|"交付确认通知"| mailbox

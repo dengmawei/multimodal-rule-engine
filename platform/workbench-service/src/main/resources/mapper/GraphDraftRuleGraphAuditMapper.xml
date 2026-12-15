@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDraftMapper">
+  <insert id="audit">INSERT INTO rule_graph_audit (event_id,operation_id,graph_id,tenant_id,org_id,space_id,actor_id,service_actor,event_type,observed_revision,result_revision) VALUES (#{eventId},#{r.operationId},#{r.graphId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.outcome},#{r.observedRevision},#{r.resultRevision})</insert>
+  <select id="auditCount" resultType="int">SELECT COUNT(*) FROM rule_graph_audit WHERE graph_id=#{id}</select>
+</mapper>

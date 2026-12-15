@@ -1,0 +1,26 @@
+flowchart TB
+  capture["固定图修订与规划输入快照"]
+  ports["规范化配置并发现端口"]
+  graphCheck["检查图结构、引用与 DAG"]
+  contracts["拓扑解析节点与传播契约"]
+  semantics["检查全图语义及执行能力"]
+  valid{"是否完整且无阻塞错误"}
+  report["返回部分报告
+保存草稿，但不可启动"]
+  stages["强制拆阶段，再合法融合"]
+  verify["组装并复核执行计划"]
+  preview["诊断、计划指纹与执行预览"]
+  admission["部署前核对当前环境与恢复材料"]
+  run["控制面绑定 RunSpec
+进入既有部署流程"]
+  capture --> ports
+  ports --> graphCheck
+  graphCheck --> contracts
+  contracts --> semantics
+  semantics --> valid
+  valid -->|"否"| report
+  valid -->|"是"| stages
+  stages --> verify
+  verify --> preview
+  preview --> admission
+  admission -->|"通过"| run

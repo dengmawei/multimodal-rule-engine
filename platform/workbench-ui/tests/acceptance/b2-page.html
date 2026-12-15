@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{font:14px sans-serif;color:#20333c;padding:24px}label{display:block;margin-bottom:12px}input{padding:9px;width:260px;border:1px solid #b9d0cc;border-radius:5px}button{margin:14px 8px 0 0;padding:9px;border:1px solid #b9d0cc;background:#edf5f2;border-radius:5px}#result{padding:10px;background:#f3f6f5}</style>
+<h2>精确数值配置</h2><label for="factor">系数（精确小数字符串）</label><input id="factor"><br>
+<button id="apply">应用修改</button><button id="invalid">构造缺失系数</button><button id="validate">服务端校验</button><p id="result">尚未校验</p>
+<script>
+const host=__MANAGEMENT_ORIGIN__;let binding,edit='0',context='0',config={};
+const send=(type,payload,requestId)=>parent.postMessage({...binding,type,payload,requestId:requestId||crypto.randomUUID(),editRevision:edit,contextRevision:context},host);
+addEventListener('message',event=>{
+  if(event.source!==parent||event.origin!==host)return;const m=event.data;
+  if(m.type==='INIT'){
+    const {bridgeVersion,sessionId,pageInstanceId,nodeId,packageDigest}=m;binding={bridgeVersion,sessionId,pageInstanceId,nodeId,packageDigest};
+    edit=m.editRevision;context=m.contextRevision;config=m.payload.config;document.querySelector('#factor').value=config.factor||'';
+    for(const id of ['apply','invalid'])document.getElementById(id).disabled=m.payload.context.readOnly;send('INIT_ACK',{},m.requestId);
+  }else if(m.type==='GET_CONFIG')send('CONFIG_RESULT',{config},m.requestId);
+  else if(m.type==='CONTEXT_CHANGED'){context=m.contextRevision;for(const id of ['apply','invalid'])document.getElementById(id).disabled=m.payload.readOnly;}
+  else if(m.type==='RESPONSE')document.querySelector('#result').textContent=m.payload.ok?m.payload.result.status+':'+m.payload.result.instancePointer:'NOT_COMPLETED';
+  else if(m.type==='DISPOSE')send('DISPOSED',{},m.requestId);
+});
+function change(value){config=value;edit=(BigInt(edit)+1n).toString();send('CONFIG_CHANGED',{config});document.querySelector('#result').textContent='尚未校验';}
+document.querySelector('#apply').onclick=()=>change({factor:document.querySelector('#factor').value,large:'9223372036854775807',nullable:null});
+document.querySelector('#invalid').onclick=()=>change({factor:null});
+document.querySelector('#validate').onclick=()=>{document.querySelector('#result').textContent='PENDING';send('REQUEST',{capability:'config.validate',config});};
+parent.postMessage({type:'READY',payload:{bridgeVersions:['1'],requiredCapabilities:['config.validate'],optionalCapabilities:[]}},host);
+</script></html>

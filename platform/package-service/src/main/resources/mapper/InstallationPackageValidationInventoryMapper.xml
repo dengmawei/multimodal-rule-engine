@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <insert id="insertAttemptIndex">INSERT INTO package_validation_inventory (operation_id,attempt_id,tenant_id,org_id,space_id,digest,profile_id,profile_description,inventory_digest,entry_count) VALUES (#{id},#{attempt},#{s.tenantId},#{s.orgId},#{s.spaceId},#{h.digest},#{h.profileId},#{h.profileDescription},#{h.inventoryDigest},#{h.entryCount})</insert>
+  <select id="attemptIndex" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$IndexHeader">SELECT digest,profile_id,profile_description,inventory_digest,entry_count FROM package_validation_inventory WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt}</select>
+</mapper>

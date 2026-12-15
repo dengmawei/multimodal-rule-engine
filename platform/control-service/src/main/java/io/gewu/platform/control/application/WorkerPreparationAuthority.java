@@ -1,0 +1,30 @@
+package io.gewu.platform.control.application;
+
+import io.gewu.platform.plan.WorkerPreparation.*;
+import io.gewu.platform.plan.InitialUnitPreparation;
+import io.gewu.platform.plan.SampleRound;
+import io.gewu.platform.plan.TimeUnitPreparation;
+import io.gewu.platform.plan.TimeDataBatch;
+import io.gewu.platform.plan.StrictAsyncWork.*;
+
+public interface WorkerPreparationAuthority {
+  IdentityProof identity();
+  Receipt query(Command command);
+  Receipt prepare(Command command);
+  InitialUnitPreparation.Ready prepareUnits(Command command);
+  SampleRound.Result execute(SampleRound.Work work);
+  default StartFrame startStrict(Start work) { throw new UnsupportedOperationException("STRICT_ASYNC_RUNTIME_DISABLED"); }
+  default Outcome executeStrict(Attempt work) { throw new UnsupportedOperationException("STRICT_ASYNC_RUNTIME_DISABLED"); }
+  default EndFrame completeStrict(Complete work) { throw new UnsupportedOperationException("STRICT_ASYNC_RUNTIME_DISABLED"); }
+  default TimerFrame fireStrict(TimerWork work) { throw new UnsupportedOperationException("STRICT_ASYNC_RUNTIME_DISABLED"); }
+  default io.gewu.platform.plan.ExecutionFrame executeTime(io.gewu.platform.plan.TimeExecutionWork.Dispatch work) {
+    throw new io.gewu.platform.control.domain.RunStartException("WORKER_TIME_EXECUTION_UNAVAILABLE", 409);
+  }
+  default TimeDataBatch.Result executeTimeBatch(TimeDataBatch batch) {
+    throw new io.gewu.platform.control.domain.RunStartException("WORKER_TIME_BATCH_UNAVAILABLE", 404);
+  }
+  default TimeUnitPreparation.Ready installTimeUnit(TimeUnitPreparation.Dispatch request) {
+    throw new io.gewu.platform.control.domain.RunStartException("WORKER_TIME_COPY_UNAVAILABLE", 409);
+  }
+  Receipt close(Command command);
+}

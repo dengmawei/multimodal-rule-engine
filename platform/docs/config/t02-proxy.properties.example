@@ -1,0 +1,3 @@
+# Fixed package-service origin, not an arbitrary browser-provided URL.
+package-service-url=http://127.0.0.1:REPLACE_PORT
+service-bearer=REPLACE_WITH_SEPARATE_RANDOM_SERVICE_CREDENTIAL

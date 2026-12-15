@@ -1,0 +1,16 @@
+flowchart TB
+  user["管理者 / 预览用户"] --> host["管理应用来源
+目录与页面宿主"]
+  host --> api["包 API、鉴权、操作协调"]
+  api <--> catalog["事务目录、引用、最小审计"]
+  api --> static["静态检查器：不执行插件"]
+  static --> verify["独立验证进程
+受管类加载与释放"]
+  api <--> blob["不可变包材料与安装索引"]
+  host <-->|"校验窗口、来源、会话的桥接"| page["插件来源 iframe
+完整自定义页面"]
+  page --> resources["受限前端资源入口"]
+  resources --> blob
+  resources --> catalog
+  catalog --> audit["可重建审计查询投影"]
+  verify --> api

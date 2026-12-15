@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.references.persistence.RunReferenceMapper">
+  <select id="recovery" resultType="io.gewu.platform.packages.references.domain.RecoveryPackageReference">
+    SELECT <include refid="recoveryColumns"/> FROM package_recovery_reference WHERE <include refid="scope"/> AND reference_id=#{id}
+  </select>
+  <select id="lockRecovery" resultType="io.gewu.platform.packages.references.domain.RecoveryPackageReference">
+    SELECT <include refid="recoveryColumns"/> FROM package_recovery_reference WHERE <include refid="scope"/> AND reference_id=#{id} FOR UPDATE
+  </select>
+  <insert id="insertRecovery">
+    INSERT INTO package_recovery_reference (<include refid="recoveryColumns"/>) VALUES
+      (#{r.referenceId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.checkpointId},
+       #{r.parentReferenceId},#{r.runId},#{r.runSpecFingerprint},#{r.digest},#{r.operatorType},#{r.catalogGeneration},
+       #{r.sourceOperationId},#{r.validationAttemptId},#{r.materialUseId},#{r.state})
+  </insert>
+  <update id="releaseRecovery">
+    UPDATE package_recovery_reference SET state='RELEASED' WHERE <include refid="scope"/> AND reference_id=#{id} AND state='ACTIVE'
+  </update>
+</mapper>

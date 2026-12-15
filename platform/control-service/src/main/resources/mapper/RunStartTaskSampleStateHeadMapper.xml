@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleStateHead" resultType="io.gewu.platform.control.domain.SampleExecution$StateHead">
+    SELECT operation_id,unit_id,key_digest,source_position,unit_sequence FROM task_sample_state_head
+    WHERE operation_id=#{r.operationId} AND unit_id=#{unit}
+  </select>
+  <insert id="insertSampleStateHead">
+    INSERT INTO task_sample_state_head (operation_id,unit_id,key_digest,source_position,unit_sequence)
+    VALUES (#{head.operationId},#{head.unitId},#{head.keyDigest},#{head.sourcePosition},#{head.unitSequence})
+  </insert>
+  <update id="advanceSampleStateHead">
+    UPDATE task_sample_state_head SET source_position=#{position},unit_sequence=#{sequence}
+    WHERE operation_id=#{head.operationId} AND unit_id=#{head.unitId} AND key_digest=#{head.keyDigest}
+      AND source_position=#{head.sourcePosition} AND unit_sequence=#{head.unitSequence}
+  </update>
+  <delete id="resetSampleStateHeads">
+    DELETE FROM task_sample_state_head WHERE operation_id=#{r.operationId}
+  </delete>
+  <select id="sampleStateHeads" resultType="io.gewu.platform.control.domain.SampleExecution$StateHead">
+    SELECT operation_id,unit_id,key_digest,source_position,unit_sequence FROM task_sample_state_head
+    WHERE operation_id=#{r.operationId} ORDER BY unit_id
+  </select>
+</mapper>

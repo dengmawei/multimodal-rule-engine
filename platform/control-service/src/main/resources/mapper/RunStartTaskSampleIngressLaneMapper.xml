@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="ingressLanes" resultType="io.gewu.platform.control.domain.SampleIngress$Lane">
+    SELECT <include refid="ingressLaneColumns"/> FROM task_sample_ingress_lane
+    WHERE operation_id=#{r.operationId} ORDER BY lane_id
+  </select>
+  <insert id="insertIngressLane">
+    INSERT INTO task_sample_ingress_lane (<include refid="ingressLaneColumns"/>)
+    VALUES (#{lane.operationId},#{lane.laneId},#{lane.sourceUnitId},#{lane.edgeId},#{lane.exchangeId},
+      #{lane.targetUnitId},#{lane.inputPortId},#{lane.acceptedSequence})
+  </insert>
+  <update id="advanceIngressLane">
+    UPDATE task_sample_ingress_lane SET accepted_sequence=#{next}
+    WHERE operation_id=#{lane.operationId} AND lane_id=#{lane.laneId} AND accepted_sequence=#{lane.acceptedSequence}
+  </update>
+</mapper>

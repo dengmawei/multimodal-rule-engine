@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphSaveMapper">
+  <sql id="columns">operation_id,tenant_id,org_id,space_id,actor_id,service_actor,save_id,graph_id,expected_revision,fingerprint,phase,reason,title,graph_json,editor_state_json,analysis_json,analysis_state,deadline_millis</sql>
+  <sql id="request">tenant_id=#{who.tenantId} AND org_id=#{who.orgId} AND space_id=#{who.spaceId} AND actor_id=#{who.actorId} AND save_id=#{request}</sql>
+  <sql id="referenceColumns">r.operation_id,r.binding_key,r.reference_id,r.request_id,r.digest,r.operator_type,r.generation,r.ownership,r.state,r.catalog_operation_id,r.source_operation_id,r.validation_attempt_id</sql>
+  <insert id="insert">INSERT INTO rule_graph_save_intent (<include refid="columns"/>) VALUES
+    (#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.saveId},#{r.graphId},#{r.expectedRevision},#{r.fingerprint},#{r.phase},#{r.reason},#{r.title},#{r.graphJson},#{r.editorStateJson},#{r.analysisJson},#{r.analysisState},#{r.deadlineMillis})
+    ON DUPLICATE KEY UPDATE operation_id=operation_id
+  </insert>
+  <select id="lockRequest" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveIntent">SELECT <include refid="columns"/> FROM rule_graph_save_intent WHERE <include refid="request"/> FOR UPDATE</select>
+  <select id="findRequest" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveIntent">SELECT <include refid="columns"/> FROM rule_graph_save_intent WHERE <include refid="request"/></select>
+  <select id="committedMatching" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveIntent">
+    SELECT <include refid="columns"/> FROM rule_graph_save_intent
+    WHERE tenant_id=#{who.tenantId} AND org_id=#{who.orgId} AND space_id=#{who.spaceId}
+      AND service_actor=#{who.serviceActor} AND graph_id=#{graph} AND phase='COMMITTED'
+      AND operation_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="lock" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveIntent">SELECT <include refid="columns"/> FROM rule_graph_save_intent WHERE operation_id=#{id} FOR UPDATE</select>
+  <select id="find" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveIntent">SELECT <include refid="columns"/> FROM rule_graph_save_intent WHERE operation_id=#{id}</select>
+  <select id="pendingIds" resultType="string">SELECT operation_id FROM rule_graph_save_intent WHERE service_actor=#{service} AND phase IN ('PREPARING','ABORTING')
+    <if test="after != null">AND operation_id &gt; #{after}</if> ORDER BY operation_id LIMIT #{limit}
+  </select>
+  <select id="committedIds" resultType="string">
+    SELECT operation_id FROM rule_graph_save_intent
+    WHERE tenant_id=#{r.tenantId} AND org_id=#{r.orgId} AND space_id=#{r.spaceId} AND graph_id=#{r.graphId}
+      AND service_actor=#{r.serviceActor} AND phase='COMMITTED'
+    <if test="after != null">AND operation_id &gt; #{after}</if>
+    ORDER BY operation_id LIMIT 64
+  </select>
+  <update id="phase">UPDATE rule_graph_save_intent SET phase=#{next},reason=#{reason} WHERE operation_id=#{id} AND phase=#{old}</update>
+</mapper>

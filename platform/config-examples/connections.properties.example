@@ -1,0 +1,14 @@
+# 复制到仓库外并由 connections-file 引用。这里不是 Spring 配置，不展开 ${...}。
+# 两服务生产部署应分别使用只访问本服务表的账号；当前仅验收隔离测试身份。
+jdbc.url=jdbc:mysql://DB_HOST:3306/gewu_it?serverTimezone=UTC&characterEncoding=UTF-8
+jdbc.username=REPLACE_WITH_SERVICE_ACCOUNT
+jdbc.password=REPLACE_OUTSIDE_REPOSITORY
+jdbc.pool.maximum-size=4
+jdbc.pool.minimum-idle=0
+jdbc.pool.connection-timeout-millis=10000
+# 以下仅包管理服务需要；精确前缀必须是平台拥有的专用范围。
+s3.endpoint=http://S3_API_HOST:9010
+s3.bucket=gewu-it-packages
+s3.prefix=platform-packages/
+s3.access-key=REPLACE_OUTSIDE_REPOSITORY
+s3.secret-key=REPLACE_OUTSIDE_REPOSITORY

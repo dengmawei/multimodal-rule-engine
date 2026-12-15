@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedDelivery" resultType="io.gewu.platform.control.persistence.RunStartMapper$ObservedDeliveries">
+    SELECT COUNT(CASE WHEN state='PENDING' THEN 1 END) AS pending,
+      COUNT(CASE WHEN state='UNKNOWN' THEN 1 END) AS unknown_count,
+      COUNT(CASE WHEN state='ACKNOWLEDGED' THEN 1 END) AS acknowledged
+    FROM task_sample_delivery WHERE run_scope=#{scope}
+    <if test="cutoff != null">AND source_position &lt;= #{cutoff}</if>
+  </select>
+  <insert id="insertSampleDelivery">
+    INSERT INTO task_sample_delivery (<include refid="sampleDeliveryColumns"/>)
+    VALUES (#{e.runScope},#{e.effectId},#{e.originOperationId},#{e.sourcePosition},#{e.outputPosition},#{e.payloadDigest},
+      #{e.state},#{e.attemptId},#{e.attemptCount},#{e.receiptId})
+  </insert>
+  <select id="sampleDelivery" resultType="io.gewu.platform.control.domain.SampleDelivery$Effect">
+    SELECT <include refid="sampleDeliveryColumns"/> FROM task_sample_delivery WHERE run_scope=#{r.runScope} AND effect_id=#{id}
+  </select>
+  <select id="lockSampleDelivery" resultType="io.gewu.platform.control.domain.SampleDelivery$Effect">
+    SELECT <include refid="sampleDeliveryColumns"/> FROM task_sample_delivery WHERE run_scope=#{r.runScope} AND effect_id=#{id} FOR UPDATE
+  </select>
+  <select id="samplePendingDeliveryCount" resultType="int">
+    SELECT COUNT(*) FROM task_sample_delivery WHERE run_scope=#{r.runScope} AND state&lt;&gt;'ACKNOWLEDGED'
+    <if test="cutoff != null">AND source_position&lt;=#{cutoff}</if>
+  </select>
+  <sql id="selectFirstPendingDelivery">
+    SELECT effect_id FROM task_sample_delivery WHERE run_scope=#{r.runScope} AND state&lt;&gt;'ACKNOWLEDGED'
+      <if test="cutoff != null">AND source_position&lt;=#{cutoff}</if>
+      ORDER BY source_position,output_position LIMIT 1
+  </sql>
+  <select id="firstPendingDelivery" resultType="string"><include refid="selectFirstPendingDelivery"/></select>
+  <select id="lockFirstPendingDelivery" resultType="string"><include refid="selectFirstPendingDelivery"/> FOR UPDATE</select>
+  <update id="reserveSampleDelivery">
+    UPDATE task_sample_delivery SET state='UNKNOWN',attempt_id=#{attempt},attempt_count=attempt_count+1
+    WHERE run_scope=#{e.runScope} AND effect_id=#{e.effectId} AND state=#{e.state}
+      AND state IN ('PENDING','UNKNOWN') AND attempt_count=#{e.attemptCount} AND attempt_id&lt;=&gt;#{e.attemptId}
+  </update>
+  <update id="acknowledgeSampleDelivery">
+    UPDATE task_sample_delivery SET state='ACKNOWLEDGED',receipt_id=#{receipt}
+    WHERE run_scope=#{e.runScope} AND effect_id=#{e.effectId} AND state='UNKNOWN' AND attempt_id=#{e.attemptId}
+  </update>
+</mapper>

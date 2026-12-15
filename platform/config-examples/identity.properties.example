@@ -1,0 +1,20 @@
+# 仅用于已确认的隔离测试环境，不是生产账户中心。
+# 测试 bearer 原文通过本地受控渠道交给调用方；此文件只存 SHA-256 摘要。
+mode=ISOLATED_TEST
+accounts=developer,workbench
+account.developer.service=false
+account.developer.tokenHash=REPLACE_WITH_SHA256_TOKEN_HASH
+account.developer.expiresAt=REPLACE_WITH_UTC_INSTANT
+account.developer.grantCount=1
+account.developer.grant.0.tenant=REPLACE_WITH_TEST_TENANT
+account.developer.grant.0.org=REPLACE_WITH_TEST_ORG
+account.developer.grant.0.permissions=UPLOAD,READ,MANAGE
+# 若该受控测试主体还需编辑规则图，显式增加 GRAPH_WRITE；包管理权限不会自动授予图写权限。
+account.workbench.service=true
+account.workbench.tokenHash=REPLACE_WITH_SERVICE_TOKEN_HASH
+account.workbench.expiresAt=REPLACE_WITH_UTC_INSTANT
+account.workbench.grantCount=1
+account.workbench.grant.0.tenant=REPLACE_WITH_TEST_TENANT
+account.workbench.grant.0.org=REPLACE_WITH_TEST_ORG
+account.workbench.grant.0.permissions=READ,UPLOAD,MANAGE,DELEGATE
+# DELEGATE 是转交已验证用户请求及清理本服务既有责任的必要权限，不允许冒充用户新建绑定。

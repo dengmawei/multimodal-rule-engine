@@ -1,0 +1,339 @@
+package io.gewu.platform.workbench.graph.application;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.json.PackagePlanningWire.Context;
+import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.plan.ExecutionPlan.*;
+import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
+import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
+import io.gewu.platform.workbench.graph.domain.*;
+import java.time.Duration;
+import java.util.*;
+import tools.jackson.databind.JsonNode;
+
+/** 把当前编辑输入、权威图修订、规划结果与持久保存意图接在同一授权范围。 */
+public final class GraphWorkbenchService {
+  public record Created(String graphId,String requestId,String resultRevision) {}
+  public record DraftView(String graphId,String revision,String title,String graphJson,String editorStateJson,JsonNode analysis) {}
+  public record ContractBinding(String nodeId, String operatorType, String packageDigest, String catalogGeneration,
+      List<Port> ports) {}
+  public record ContractReport(String graphId, String revision, String snapshotDigest, String status,
+      String planEvidence, String planFingerprint, List<ContractBinding> bindings, List<Issue> diagnostics) {}
+  public record SaveView(String operationId,String saveId,String graphId,String expectedRevision,
+      String phase,String reason,String waitingCode,String resultRevision,String analysisState) {}
+  public record Preview(String graphId,String saveId,String revision,String inputFingerprint,Analysis analysis) {}
+  public record Issue(String code,String severity,String nodeId,String edgeId,String portId,String fieldPath) {}
+  public record FieldChoice(String path, String type, String unit, String meaning, String kind) {}
+  public record Port(String portId, String direction,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      List<FieldChoice> fields) {
+    public Port(String portId, String direction) { this(portId, direction, null); }
+  }
+
+  /** 上游字段仅来自本次解析成功的输出。联合事件保留分支名，避免把可选字段误作全量可用。 */
+  private static List<FieldChoice> fields(EventContract contract) {
+    if (contract == null) return null;
+    var result = new ArrayList<FieldChoice>();
+    contract.fields().forEach((path, field) -> result.add(choice(path, field, null)));
+    if (contract.recordKindFields() != null) {
+      contract.recordKindFields().forEach((kind, branch) ->
+          branch.forEach((path, field) -> result.add(choice(path, field, kind))));
+    }
+    return List.copyOf(result);
+  }
+
+  private static FieldChoice choice(String path, EventContract.Field field, String kind) {
+    var type = field.type();
+    if (type instanceof ValueType.NullableType nullable) type = nullable.type();
+    String label = type instanceof ValueType.Primitive primitive ? primitive.name()
+        : type instanceof ValueType.DecimalType ? "DECIMAL"
+        : type instanceof ValueType.ArrayType ? "ARRAY" : "OBJECT";
+    return new FieldChoice(path, label, field.unit(), field.meaning(), kind);
+  }
+  public record Node(String nodeId,String packageDigest,String catalogGeneration,String validationAttempt,
+      String normalizedConfigJson,List<Port> ports) {}
+  public record Stage(String stageId,List<String> nodeIds,String role,List<String> internalEdges,
+      String keyDomain,List<String> keyFields,String timeProfile,String asyncMode) {}
+  public record Exchange(String exchangeId,String edgeId,String fromStage,String toStage,String mode,String orderingProfile,
+      String fromPort,String toPort,String contractId) {}
+  public record Terminal(String nodeId,String portId,String mode) {}
+  public record Plan(String graphFingerprint,String planningInputFingerprint,String planFingerprint,
+      List<Stage> stages,List<Exchange> exchanges,List<Terminal> terminals) {}
+  public record Analysis(String status,List<Issue> diagnostics,List<Node> nodes,Plan plan) {}
+  private record Analyzed(Analysis view,ExecutionPlan plan) {}
+
+  private final GraphDraftStore drafts;
+  private final GraphSaveStore intents;
+  private final GraphSaveCoordinator saves;
+  private final HttpPackagePlanningClient packages;
+  private final GraphSemanticAnalyzer semantic;
+  private final StagePlanner planner;
+  private final GraphPlanningProfile profile;
+  private final Duration budget;
+
+  public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
+      HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
+      GraphPlanningProfile profile,Duration budget) {
+    this.drafts = drafts;
+    this.intents = intents;
+    this.saves = saves;
+    this.packages = packages;
+    this.semantic = semantic;
+    this.planner = planner;
+    this.profile = profile;
+    // 冷启动整图预算必须在装配时校验，避免第一次保存才发现环境配置超限。
+    HttpPackagePlanningClient.requireGraphBudget(budget);
+    this.budget = budget;
+  }
+
+  public Created create(String bearer,String space,String request,String title) {
+    return created(drafts.create(saves.authorize(bearer,space,true),request,title));
+  }
+
+  public Created queryCreate(String bearer,String space,String request) {
+    var receipt = drafts.query(saves.authorize(bearer,space,false),"CREATE",request);
+    if (receipt == null) throw new GraphException("GRAPH_REQUEST_NOT_FOUND",404);
+    return created(receipt);
+  }
+
+  private static Created created(GraphWriteReceipt receipt) {
+    return new Created(receipt.graphId(),receipt.requestId(),receipt.resultRevision());
+  }
+
+  public GraphDraftStore.Page directory(String bearer, String space, String after) {
+    return drafts.directory(saves.authorize(bearer, space, false), after);
+  }
+
+  public DraftView get(String bearer,String space,String graph) {
+    var draft = drafts.get(saves.authorize(bearer,space,false),graph);
+    var snapshot = draft.snapshot();
+    return new DraftView(draft.graphId(),draft.revision(),snapshot.title(),snapshot.graphJson(),snapshot.editorStateJson(),
+        editingView(snapshot.analysisJson()));
+  }
+
+  /** 打开草稿时从同一份已校验的冻结材料投影字段，避免重新执行插件或混用当前目录里的新包。 */
+  private static JsonNode editingView(String stored) {
+    var projection = GraphPlanStorage.view(stored);
+    if (!"VALID".equals(projection.path("status").asText())) return projection;
+
+    var plan = GraphPlanStorage.plan(stored);
+    if (plan == null) return projection;
+
+    var bindings = new HashMap<String, NodeSpec>();
+    for (var spec : plan.nodes()) bindings.put(spec.resolved().nodeId().value(), spec);
+    for (var node : projection.path("nodes")) {
+      var spec = bindings.get(node.path("nodeId").asText());
+      if (spec == null || !spec.resolved().packageDigest().value().equals(node.path("packageDigest").asText())
+          || !spec.catalogGeneration().value().equals(node.path("catalogGeneration").asText())
+          || !spec.validationAttempt().value().equals(node.path("validationAttempt").asText())) continue;
+
+      for (var port : node.path("ports")) {
+        if (!"OUTPUT".equals(port.path("direction").asText())) continue;
+        var contract = spec.resolved().outputContracts().get(port.path("portId").asText());
+        if (contract != null && port instanceof tools.jackson.databind.node.ObjectNode object) {
+          object.set("fields", GraphDocuments.read(GraphDocuments.write(fields(contract))));
+        }
+      }
+    }
+    return projection;
+  }
+
+  public Preview preview(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
+    var actor = saves.authorize(bearer,space,true);
+    current(actor,graph,input.expected());
+    var result = analyze(bearer,space,input.graph(),input.terminals(),true);
+    // 规划期间允许其他编辑者保存。不让迟到的分析继续声称基于当前修订。
+    current(actor,graph,input.expected());
+    var fingerprint = PreparedGraphSnapshot.digest(List.of(graph,input.expected().value(),input.title(),
+        input.graphJson(),input.editorStateJson())).value();
+    return new Preview(graph,input.saveId(),input.expected().value(),fingerprint,result.view());
+  }
+
+  /** 只读报告绑定明确修订。当前草稿指针、最新包和浏览器传来的分析均不能替代原材料。 */
+  public ContractReport contractReport(String bearer, String space, String graph, Revision revision) {
+    var actor = saves.authorize(bearer, space, false);
+    var snapshot = drafts.snapshot(actor, graph, revision);
+    var projection = GraphPlanStorage.view(snapshot.analysisJson());
+    if (!snapshot.analysisState().equals(projection.path("status").asText())
+        || !projection.path("diagnostics").isArray()) {
+      throw new GraphException("GRAPH_STORED_PLAN_INVALID", 502);
+    }
+
+    var input = GraphDocuments.input("contract-report", revision.value(), snapshot.title(),
+        snapshot.graphJson(), snapshot.editorStateJson());
+    var ports = new HashMap<String,List<Port>>();
+    for (var node : projection.path("nodes")) {
+      var found = new ArrayList<Port>();
+      for (var port : node.path("ports")) found.add(GraphDocuments.decode(port.toString(),Port.class));
+      ports.put(node.path("nodeId").asText(),List.copyOf(found));
+    }
+    var bindings = input.graph().nodes().stream()
+        .map(node -> new ContractBinding(node.nodeId(), node.packageBinding().operatorType(),
+            node.packageBinding().digest(), Long.toString(node.packageBinding().generation()),ports.getOrDefault(node.nodeId(),List.of())))
+        .toList();
+    var issues = new ArrayList<Issue>();
+    for (var issue : projection.path("diagnostics")) {
+      issues.add(GraphDocuments.decode(issue.toString(), Issue.class));
+    }
+
+    var plan = GraphPlanStorage.plan(snapshot.analysisJson());
+    String evidence = "NO_PLAN";
+    if (plan != null) {
+      GraphRunPreparation.verifyGraph(snapshot, revision, plan);
+      evidence = "FROZEN_PLAN";
+    } else if (snapshot.analysisState().equals("VALID")) {
+      evidence = "HISTORICAL_SUMMARY";
+    }
+    return new ContractReport(graph, revision.value(), snapshot.fingerprint().value(), snapshot.analysisState(),
+        evidence, plan == null ? null : plan.planFingerprint().value(), bindings, List.copyOf(issues));
+  }
+
+  private void current(GraphActor actor,String graph,Revision expected) {
+    if (!expected.value().equals(drafts.get(actor,graph).revision()))
+      throw new GraphException("GRAPH_REVISION_CONFLICT",409);
+  }
+
+  public SaveView save(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
+    var actor = saves.authorize(bearer,space,true);
+    var previous = intents.query(actor,input.saveId());
+    if (previous != null) return replay(bearer,space,graph,input,previous);
+    drafts.get(actor,graph);
+    var analysis = analyze(bearer,space,input);
+    if (analysis.view().status().equals("FAILED")) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE",503);
+    // 缺少节点发现证明时，配置还不能进入持久图。保留编辑期诊断，由用户修复后重新保存。
+    // 已获配置证明的草稿仍可保存无效连线，原执行计划的准入继续独立校验。
+    if (analysis.view().nodes().size() != input.graph().nodes().size()) {
+      // 分析期间可能有同一请求进入持久协调。若已有责任，沿原意图返回结果。
+      var accepted = intents.query(actor,input.saveId());
+      if (accepted != null) return replay(bearer,space,graph,input,accepted);
+      throw new GraphException("GRAPH_CONFIGURATION_NOT_ADMITTED",422);
+    }
+    PreparedGraphSnapshot prepared;
+    try {
+      prepared = input.withAnalysis(analysis.view().status(),GraphPlanStorage.store(analysis.view(),analysis.plan()));
+    } catch (IllegalArgumentException tooLarge) {
+      throw new GraphException("GRAPH_SNAPSHOT_LIMIT",413);
+    }
+    try {
+      return view(saves.submit(bearer,actor,input.saveId(),graph,input.expected(),prepared,input.bindings()));
+    } catch (GraphException race) {
+      if (!race.code().equals("GRAPH_SAVE_REQUEST_CONFLICT")) throw race;
+      // 首次并发分析可能观察到不同能力证据。使用原意图保留的提交输入核对请求，不用新报告覆盖原报告。
+      var accepted = intents.query(actor,input.saveId());
+      if (accepted == null) throw race;
+      return replay(bearer,space,graph,input,accepted);
+    }
+  }
+
+  private SaveView replay(String bearer,String space,String graph,DraftInput input,GraphSaveIntent prior) {
+    if (!prior.graphId().equals(graph) || !prior.expectedRevision().equals(input.expected().value())
+        || !prior.title().equals(input.title()) || !prior.graphJson().equals(input.graphJson())
+        || !prior.editorStateJson().equals(input.editorStateJson()))
+      throw new GraphException("GRAPH_SAVE_REQUEST_CONFLICT",409);
+    if (Set.of("COMMITTED","ABORTED").contains(prior.phase()))
+      return view(new GraphSaveCoordinator.Progress(prior,null));
+    return view(saves.resume(bearer,space,input.saveId()));
+  }
+
+  public SaveView query(String bearer,String space,String request) {
+    var intent = intents.query(saves.authorize(bearer,space,false),request);
+    if (intent == null) throw new GraphException("GRAPH_SAVE_NOT_FOUND",404);
+    return view(new GraphSaveCoordinator.Progress(intent,null));
+  }
+
+  public SaveView resume(String bearer,String space,String request) { return view(saves.resume(bearer,space,request)); }
+  public SaveView cancel(String bearer,String space,String request) { return view(saves.cancel(bearer,space,request)); }
+
+  private static SaveView view(GraphSaveCoordinator.Progress result) {
+    var row = result.intent();
+    String revision = row.phase().equals("COMMITTED") ? GraphRevisions.next(new Revision(row.expectedRevision())).value() : null;
+    return new SaveView(row.operationId(),row.saveId(),row.graphId(),row.expectedRevision(),row.phase(),row.reason(),
+        result.waitingCode(),revision,row.analysisState());
+  }
+
+  private Analyzed analyze(String bearer,String space,DraftInput input) throws InterruptedException {
+    return analyze(bearer,space,input.graph(),input.terminals());
+  }
+
+  /** 单节点调试的三节点图沿用正式包解析、端口契约及阶段规划，不创建草稿或图用途。 */
+  public ExecutionPlan planNodeSample(String bearer,String space,LogicalGraph graph) {
+    try {
+      var result = analyze(bearer,space,graph,List.of());
+      if (result.plan() != null) return result.plan();
+      if (result.view().status().equals("FAILED")) throw new GraphException("DEBUG_NODE_PLANNING_UNAVAILABLE",503);
+      throw new GraphException("DEBUG_NODE_PORT_CONTRACT_REJECTED",422);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new GraphException("DEBUG_NODE_PLANNING_UNAVAILABLE",503);
+    }
+  }
+
+  private Analyzed analyze(String bearer,String space,LogicalGraph graph,List<TerminalSpec> terminals) throws InterruptedException {
+    return analyze(bearer, space, graph, terminals, false);
+  }
+
+  private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
+      boolean previewFields) throws InterruptedException {
+    if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
+      return new Analyzed(new Analysis("PARTIAL",List.of(new Issue("GRAPH_EMPTY","ERROR",null,null,null,null)),List.of(),null),null);
+    var spaceId = new Identity(space);
+    var context = profile.context(spaceId);
+    var contexts = new HashMap<Identity,Context>();
+    for (var node : graph.nodes()) contexts.put(new Identity(node.nodeId()),context);
+    var resolved = semantic.analyze(graph,packages.bind(bearer,spaceId,contexts,budget));
+    var generated = planner.plan(resolved,profile.approved(spaceId,resolved),terminals,profile.capabilities(),
+        context.resources());
+    var issues = new LinkedHashSet<Issue>();
+    var semanticErrors = new HashSet<StagePlanner.Issue>();
+    for (var issue : resolved.issues()) {
+      var detail = issue.detail();
+      var severity = detail == null ? Diagnostic.Severity.ERROR : detail.severity();
+      // 生成计划时已确认审计终结覆盖这个未连接输出，用户只查看仍然成立的诊断。
+      if (generated.plan() != null && issue.code().equals("OUTPUT_CARDINALITY") &&
+          terminals.stream().anyMatch(t -> t.output().nodeId().value().equals(issue.nodeId())
+              && t.output().portId().value().equals(issue.portId()))) continue;
+      String field = issue.fieldPath() != null || detail == null ? issue.fieldPath() : detail.location().jsonPointer();
+      issues.add(new Issue(issue.code(),severity.name(),issue.nodeId(),issue.edgeId(),issue.portId(),field));
+      if (severity == Diagnostic.Severity.ERROR)
+        semanticErrors.add(new StagePlanner.Issue(issue.code(),issue.nodeId(),issue.edgeId(),issue.portId()));
+    }
+    // 阶段规划会回传导致计划拒绝的语义错误，工作台保留包含字段位置的原始诊断。
+    for (var issue : generated.issues())
+      if (!semanticErrors.contains(issue))
+        issues.add(new Issue(issue.code(),"ERROR",issue.nodeId(),issue.edgeId(),issue.portId(),null));
+    var discovered = resolved.discovered().values().stream().map(node -> new Node(node.nodeId(),node.binding().digest(),
+        Long.toString(node.binding().generation()),node.validationAttempt().value(),node.canonicalConfigJson(),
+        node.ports().ports().stream().map(port -> {
+          // 仅编辑期预览返回字段提示，保存材料和固定计划的编码不随页面调整。
+          var source = previewFields ? resolved.nodes().get(node.nodeId()) : null;
+          var contract = source == null ? null : source.outputContracts().get(port.portId());
+          return new Port(port.portId(), port.direction().name(), fields(contract));
+        }).toList())).toList();
+    boolean unavailable = issues.stream().anyMatch(issue -> Set.of("NODE_DISCOVERY_UNAVAILABLE","NODE_RESOLUTION_UNAVAILABLE")
+        .contains(issue.code()));
+    var plan = generated.plan();
+    String state = unavailable ? "FAILED" : plan == null ? "INVALID" : "VALID";
+    return new Analyzed(new Analysis(state,List.copyOf(issues),discovered,plan == null ? null : project(plan)),plan);
+  }
+
+  private static Plan project(ExecutionPlan plan) {
+    return new Plan(plan.graphFingerprint().value(),plan.planningInputFingerprint().value(),plan.planFingerprint().value(),
+        plan.stages().stream().map(GraphWorkbenchService::stage).toList(),
+        plan.exchanges().stream().map(exchange -> new Exchange(exchange.exchangeId().value(),exchange.edge().edgeId().value(),
+            exchange.fromStage().value(),exchange.toStage().value(),exchange.mode().name(),exchange.orderingProfile().value(),
+            exchange.edge().from().portId().value(),exchange.edge().to().portId().value(),
+            exchange.edge().contract().contractId().value())).toList(),
+        plan.terminals().stream().map(terminal -> new Terminal(terminal.output().nodeId().value(),
+            terminal.output().portId().value(),terminal.mode().name())).toList());
+  }
+
+  private static Stage stage(StageSpec spec) {
+    var demands = spec.demands();
+    var partition = demands.partition();
+    return new Stage(spec.stageId().value(),spec.nodeIds().stream().map(Identity::value).toList(),spec.role().name(),
+        spec.internalEdges().stream().map(edge -> edge.edgeId().value()).toList(),
+        partition.keyDomain() == null ? null : partition.keyDomain().value(),
+        partition.keySemantics() == null ? List.of() : partition.keySemantics().fields(),
+        demands.time().profile().value(),demands.asyncMode().name());
+  }
+}

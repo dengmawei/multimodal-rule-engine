@@ -1,0 +1,29 @@
+flowchart TB
+  packageSpec["Package Contract
+包描述与能力声明"]
+  plugin["独立算子包
+Planner · Factory · 配置页面"]
+  plannerApi["Planner API"]
+  runtimeApi["Runtime / Connector API"]
+  bridge["Frontend Bridge"]
+  core["Contract Core
+类型 · 契约 · 诊断 · 能力"]
+  host["平台宿主适配
+规划服务 · Worker · 编辑器"]
+  verify["Conformance Kit
+包、协议与业务样例验证"]
+  internal["平台内部机制
+UnitInbox · 提交 · 授权 · 迁移"]
+  packageSpec --> plugin
+  plugin --> plannerApi
+  plugin --> runtimeApi
+  plugin --> bridge
+  plannerApi --> core
+  runtimeApi --> core
+  bridge --> core
+  host --> plannerApi
+  host --> runtimeApi
+  host --> bridge
+  host --> internal
+  verify --> packageSpec
+  verify --> core

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="stageReplica" resultType="io.gewu.platform.control.domain.StageReplica">
+    SELECT operation_id, placement_id, stage_id, replica_id, worker_id, session_id, sdk_digest,
+           command_id, command_digest, layout_digest, state
+    FROM task_stage_replica
+    WHERE operation_id=#{run.operationId} AND placement_id=#{placement}
+  </select>
+  <select id="stageReplicaExists" resultType="boolean">
+    SELECT COUNT(*) FROM task_stage_replica
+    WHERE operation_id=#{run.operationId} AND replica_id=#{replica}
+  </select>
+  <select id="stageReplicaById" resultType="io.gewu.platform.control.domain.StageReplica">
+    SELECT operation_id, placement_id, stage_id, replica_id, worker_id, session_id, sdk_digest,
+           command_id, command_digest, layout_digest, state
+    FROM task_stage_replica
+    WHERE operation_id=#{run.operationId} AND replica_id=#{replica}
+  </select>
+  <select id="openStageReplicas" resultType="io.gewu.platform.control.domain.StageReplica">
+    SELECT operation_id, placement_id, stage_id, replica_id, worker_id, session_id, sdk_digest,
+           command_id, command_digest, layout_digest, state
+    FROM task_stage_replica
+    WHERE operation_id=#{run.operationId} AND state&lt;&gt;'CLOSED'
+    ORDER BY placement_id LIMIT #{limit}
+  </select>
+  <insert id="insertStageReplica">
+    INSERT INTO task_stage_replica (
+      operation_id, placement_id, stage_id, replica_id, worker_id, session_id, sdk_digest,
+      command_id, command_digest, layout_digest, state
+    ) VALUES (
+      #{entry.operationId}, #{entry.placementId}, #{entry.stageId}, #{entry.replicaId},
+      #{entry.workerId}, #{entry.sessionId}, #{entry.sdkDigest}, #{entry.commandId},
+      #{entry.commandDigest}, #{entry.layoutDigest}, #{entry.state}
+    )
+  </insert>
+  <update id="stageReplicaReady">
+    UPDATE task_stage_replica SET state='READY'
+    WHERE operation_id=#{entry.operationId} AND placement_id=#{entry.placementId}
+      AND command_id=#{entry.commandId} AND session_id=#{entry.sessionId} AND state='PREPARING'
+  </update>
+  <update id="stageReplicaDraining">
+    UPDATE task_stage_replica SET state='DRAINING'
+    WHERE operation_id=#{entry.operationId} AND placement_id=#{entry.placementId}
+      AND command_id=#{entry.commandId} AND session_id=#{entry.sessionId}
+      AND state IN ('PREPARING', 'READY')
+  </update>
+  <update id="stageReplicaClosed">
+    UPDATE task_stage_replica SET state='CLOSED'
+    WHERE operation_id=#{entry.operationId} AND placement_id=#{entry.placementId}
+      AND command_id=#{entry.commandId} AND session_id=#{entry.sessionId} AND state='DRAINING'
+  </update>
+</mapper>

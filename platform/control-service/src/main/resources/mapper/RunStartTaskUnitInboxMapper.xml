@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="unitInboxes" resultType="io.gewu.platform.control.domain.SampleIngress$Inbox">
+    SELECT operation_id,unit_id,inbox_epoch,accepted_sequence FROM task_unit_inbox
+    WHERE operation_id=#{r.operationId} ORDER BY unit_id
+  </select>
+  <select id="unitInbox" resultType="io.gewu.platform.control.domain.SampleIngress$Inbox">
+    SELECT operation_id,unit_id,inbox_epoch,accepted_sequence FROM task_unit_inbox
+    WHERE operation_id=#{r.operationId} AND unit_id=#{unit}
+  </select>
+  <insert id="insertUnitInbox">
+    INSERT INTO task_unit_inbox (operation_id,unit_id,inbox_epoch,accepted_sequence)
+    VALUES (#{inbox.operationId},#{inbox.unitId},#{inbox.inboxEpoch},#{inbox.acceptedSequence})
+  </insert>
+  <update id="advanceUnitInbox">
+    UPDATE task_unit_inbox SET accepted_sequence=#{next}
+    WHERE operation_id=#{inbox.operationId} AND unit_id=#{inbox.unitId} AND inbox_epoch=#{inbox.inboxEpoch}
+      AND accepted_sequence=#{inbox.acceptedSequence}
+  </update>
+</mapper>

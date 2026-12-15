@@ -1,0 +1,10 @@
+# 每个服务工作目录中的 config/application.yaml，Spring Boot 自动读取。
+# 将包服务名称替换为当前部署的服务名，并填写仓库外引导文件路径。
+spring:
+  application:
+    name: package-service
+  config:
+    import: "file:${GEWU_NACOS_BOOTSTRAP_FILE}"
+
+# S1/S2 受控演示的 profile 和主机私有文件路径由部署环境提供。
+# 端口、业务开关和跨服务寻址由 Nacos Data ID 提供。

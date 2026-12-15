@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StageExchangeMapper">
+  <sql id="exchangeDeliveryColumns">operation_id,exchange_id,position,delivery_id,producer_digest,input_digest,input_payload</sql>
+  <select id="at" resultType="io.gewu.platform.control.domain.StageExchange$Delivery">
+    SELECT <include refid="exchangeDeliveryColumns"/> FROM task_stage_exchange_delivery
+    WHERE operation_id=#{operation} AND exchange_id=#{exchange} AND position=#{position}
+  </select>
+  <select id="byId" resultType="io.gewu.platform.control.domain.StageExchange$Delivery">
+    SELECT <include refid="exchangeDeliveryColumns"/> FROM task_stage_exchange_delivery
+    WHERE operation_id=#{operation} AND delivery_id=#{delivery}
+  </select>
+  <select id="deliveries" resultType="io.gewu.platform.control.domain.StageExchange$Delivery">
+    SELECT <include refid="exchangeDeliveryColumns"/> FROM task_stage_exchange_delivery
+    WHERE operation_id=#{operation} ORDER BY exchange_id,position
+  </select>
+  <select id="edgeDeliveries" resultType="io.gewu.platform.control.domain.StageExchange$Delivery">
+    SELECT <include refid="exchangeDeliveryColumns"/> FROM task_stage_exchange_delivery
+    WHERE operation_id=#{operation} AND exchange_id=#{exchange} ORDER BY position
+  </select>
+  <select id="deliveryPrefix" resultType="io.gewu.platform.control.domain.StageExchange$Delivery">
+    SELECT <include refid="exchangeDeliveryColumns"/> FROM task_stage_exchange_delivery
+    WHERE operation_id=#{operation} AND exchange_id=#{exchange} AND position &gt; #{after}
+    ORDER BY position LIMIT #{limit}
+  </select>
+  <insert id="insertDelivery">
+    INSERT INTO task_stage_exchange_delivery (<include refid="exchangeDeliveryColumns"/>)
+    VALUES (#{operationId},#{exchangeId},#{position},#{deliveryId},#{producerDigest},#{inputDigest},#{inputPayload})
+  </insert>
+</mapper>

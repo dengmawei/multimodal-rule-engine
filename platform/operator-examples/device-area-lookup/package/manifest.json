@@ -1,0 +1,51 @@
+{
+  "packageFormatVersion": "1.1-candidate",
+  "packageId": "gewu-device-area-lookup",
+  "packageVersion": "1.0.0",
+  "operatorType": "gewu.industrial.device-area-lookup",
+  "definition": "definition.json",
+  "configSchema": "schemas/config.schema.json",
+  "compatibility": {
+    "backendSdkMajor": 1,
+    "frontendBridgeMajor": 1,
+    "javaRelease": 17,
+    "contractProfile": "wp01-candidate-1"
+  },
+  "requiredCapabilities": [
+    "STRICT_ASYNC_V1",
+    "EVENT_TIME_TIMER_V1",
+    "PACKAGE_ASYNC_EXECUTOR_V1"
+  ],
+  "providedCapabilities": [
+    "PORT_DISCOVERY_V1"
+  ],
+  "backend": {
+    "mode": "java-plugin",
+    "entryJar": "backend/operator.jar",
+    "plannerClass": "io.gewu.examples.devicearea.DeviceAreaPlanner",
+    "factoryClass": "io.gewu.examples.devicearea.DeviceAreaFactory",
+    "asyncOperations": [
+      {
+        "id": "device-area",
+        "interfaceProfile": "PACKAGE_ASYNC_EXECUTOR_V1",
+        "implementationClass": "io.gewu.examples.devicearea.DeviceAreaExecutor",
+        "operationRevision": "1",
+        "parameterSchema": "schemas/parameters.json",
+        "resultSchema": "schemas/result.json",
+        "continuationSchema": "schemas/continuation.json",
+        "effectMode": "READ_ONLY",
+        "requestedCapabilities": [
+          "resource.dimension.read"
+        ]
+      }
+    ]
+  },
+  "frontend": {
+    "mode": "iframe",
+    "entry": "frontend/index.html",
+    "previewContextProfile": "PACKAGE_PREVIEW_V1",
+    "requestedCapabilities": [
+      "config.validate"
+    ]
+  }
+}

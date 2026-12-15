@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant api as 任务服务
+  participant ctrl as 部署协调器
+  participant planner as Planner
+  participant auth as 控制记录与授权
+  participant agent as Worker Agent
+  participant entry as 数据入口
+  api->>auth: 保存期望状态与启动操作
+  ctrl->>planner: 校验图并生成计划
+  planner-->>ctrl: StageSpec 与 ExchangeSpec
+  ctrl->>auth: 保存 RunSpec 并预留容量
+  ctrl->>agent: 幂等准备副本与包
+  agent-->>ctrl: 指定会话就绪证据
+  ctrl->>agent: 新键准备或被动恢复
+  agent-->>ctrl: 状态与通道就绪证明
+  ctrl->>auth: 条件建立归属，运行门仍关闭
+  ctrl->>auth: 核对当前期望，提交启动放行
+  ctrl->>agent: 激活有效授权下的单元
+  agent-->>ctrl: 实际激活状态
+  ctrl->>entry: 放行输入并按需发现新键
+  ctrl->>auth: 汇总 RUNNING 与条件

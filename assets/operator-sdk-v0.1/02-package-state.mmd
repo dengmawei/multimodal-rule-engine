@@ -1,0 +1,19 @@
+stateDiagram-v2
+  direction TB
+  [*] --> Uploaded
+  state "已上传 UPLOADED" as Uploaded
+  state "校验中 VALIDATING" as Validating
+  state "拒绝 REJECTED" as Rejected
+  state "可用 AVAILABLE" as Available
+  state "禁用 DISABLED" as Disabled
+  state "受控移除 REMOVING" as Removing
+  state "已移除 REMOVED" as Removed
+  Uploaded --> Validating: 固定摘要与操作身份
+  Validating --> Rejected: 静态或隔离验证失败
+  Validating --> Available: 前后端完整且验证通过
+  Available --> Disabled: 禁止新增业务引用
+  Disabled --> Available: 重新校验并启用
+  Disabled --> Removing: 引用归零并锁定
+  Removing --> Removed: 释放并删除完成
+  Removing --> Disabled: 失败保留禁用与诊断
+  Removed --> [*]

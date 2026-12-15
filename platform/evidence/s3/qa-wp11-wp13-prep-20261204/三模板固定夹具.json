@@ -1,0 +1,879 @@
+{
+  "status": "PRODUCT_NOT_RUN",
+  "epoch": {
+    "utc": "2026-01-01T00:00:00Z",
+    "relativeUnit": "ms",
+    "meterBusinessDate": "2026-01-01",
+    "meterTimeZone": "Asia/Shanghai",
+    "meterFixtureUtcOffset": "+08:00"
+  },
+  "WP11": {
+    "ids": [
+      "A10-S3-09",
+      "A13-S3-02"
+    ],
+    "grid": {
+      "gridId": "qa-grid-10s",
+      "origin": 0,
+      "step": 10000,
+      "start": 0,
+      "end": 40000,
+      "validAnchorAgeStrictlyBelow": 15000,
+      "deviceMembers": {
+        "G1": [
+          "D1",
+          "D2"
+        ]
+      },
+      "fill": "HOLD",
+      "allowSyntheticGroupInput": true
+    },
+    "samples": [
+      [
+        "d1-t0",
+        "D1",
+        0,
+        "10",
+        "GOOD"
+      ],
+      [
+        "d1-t10",
+        "D1",
+        10000,
+        "12",
+        "GOOD"
+      ],
+      [
+        "d1-t20",
+        "D1",
+        20000,
+        "14",
+        "GOOD"
+      ],
+      [
+        "d1-t30",
+        "D1",
+        30000,
+        "16",
+        "GOOD"
+      ],
+      [
+        "d2-t0",
+        "D2",
+        0,
+        "20",
+        "GOOD"
+      ],
+      [
+        "d2-t20",
+        "D2",
+        20000,
+        "24",
+        "GOOD"
+      ]
+    ],
+    "expected": {
+      "gridTimes": [
+        0,
+        10000,
+        20000,
+        30000
+      ],
+      "memberSlotCount": 8,
+      "groupMetricCount": 4,
+      "means": [
+        "15",
+        "16",
+        "19",
+        "20"
+      ],
+      "syntheticRatios": [
+        "0",
+        "1/2",
+        "0",
+        "1/2"
+      ],
+      "d2Quality": [
+        "ORIGINAL",
+        "HOLD",
+        "ORIGINAL",
+        "HOLD"
+      ],
+      "d2AnchorIds": [
+        "d2-t0",
+        "d2-t0",
+        "d2-t20",
+        "d2-t20"
+      ]
+    },
+    "variants": [
+      {
+        "id": "main",
+        "steps": [
+          "submit all GOOD samples",
+          "provide same-time closure through W40 on every dependency",
+          "all INPUT_END"
+        ],
+        "expected": "no slot at right edge 40 s"
+      },
+      {
+        "id": "missing20",
+        "drop": [
+          "d2-t20"
+        ],
+        "expectedMeans": [
+          "15",
+          "16",
+          null,
+          null
+        ],
+        "d2Quality": [
+          "ORIGINAL",
+          "HOLD",
+          "MISSING",
+          "MISSING"
+        ],
+        "reason": "original anchor at 0 expired; HOLD at 10 cannot refresh"
+      },
+      {
+        "id": "memberNeverReports",
+        "drop": [
+          "d2-t0",
+          "d2-t20"
+        ],
+        "expectedMeans": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "d2Quality": [
+          "MISSING",
+          "MISSING",
+          "MISSING",
+          "MISSING"
+        ],
+        "steps": [
+          "D1 data/W40 first",
+          "observe D2 still present and no group closure from D1 alone",
+          "D2 authorised empty progress and END"
+        ],
+        "expectedD2ExplicitSlots": 4
+      },
+      {
+        "id": "anchorExactly15",
+        "gridOverride": {
+          "gridId": "qa-grid-5s-age",
+          "step": 5000,
+          "end": 20000
+        },
+        "samples": [
+          [
+            "d2-age-source",
+            "D2",
+            0,
+            "20",
+            "GOOD"
+          ]
+        ],
+        "targetDevice": "D2",
+        "ageMs": 15000,
+        "gridTime": 15000,
+        "expectedQuality": "MISSING"
+      },
+      {
+        "id": "offGridAndBadAreNotAnchors",
+        "drop": [
+          "d2-t20"
+        ],
+        "add": [
+          [
+            "d2-off-grid",
+            "D2",
+            5000,
+            "99",
+            "GOOD"
+          ],
+          [
+            "d2-bad-t20",
+            "D2",
+            20000,
+            "900",
+            "BAD"
+          ]
+        ],
+        "expectedMeans": [
+          "15",
+          "16",
+          null,
+          null
+        ],
+        "requiredEvidence": "off-grid reading does not form a grid point; bad sample at 20 retains missing reason"
+      },
+      {
+        "id": "wrongGridAdmission",
+        "mismatches": [
+          {
+            "gridId": "qa-other-grid"
+          },
+          {
+            "origin": 1000
+          },
+          {
+            "step": 5000
+          }
+        ],
+        "expected": "Planner rejects incompatible, same-family configuration before execution"
+      },
+      {
+        "id": "restoreAfterAnchorBeforeGroupSlot",
+        "drop": [
+          "d2-t20"
+        ],
+        "pendingSlotAt": 10000,
+        "cut": "D2 raw GOOD anchor and applicable upstream member slot committed; G1 group slot not yet output",
+        "replay": [
+          "d2-t0",
+          "original exchange receipt"
+        ],
+        "expectedMeans": [
+          "15",
+          "16",
+          null,
+          null
+        ],
+        "mate": "missing20",
+        "expected": "restore original anchor and cursor; one slot/effect per identity; no refresh by replay"
+      },
+      {
+        "id": "lateAfterSealedSlot",
+        "drop": [
+          "d2-t20"
+        ],
+        "afterSealingAllTo": 40000,
+        "late": [
+          [
+            "d2-late-t20",
+            "D2",
+            20000,
+            "99",
+            "GOOD"
+          ]
+        ],
+        "expectedMeans": [
+          "15",
+          "16",
+          null,
+          null
+        ],
+        "expected": "audit late sample, sealed 20/30 remain unavailable"
+      },
+      {
+        "id": "outOfOrderAndFiniteEnd",
+        "deliveryOrder": [
+          "d1-t30",
+          "d2-t20",
+          "d1-t20",
+          "d2-t0",
+          "d1-t10",
+          "d1-t0"
+        ],
+        "expectedMeans": [
+          "15",
+          "16",
+          "19",
+          "20"
+        ],
+        "expected": "hold uses no future right anchor, finite END creates no slot at H"
+      }
+    ]
+  },
+  "WP12": {
+    "ids": [
+      "A12-S3-03",
+      "A12-S3-03-Q4a",
+      "A12-S3-03-Q4b",
+      "A12-S3-03-Q4c",
+      "A12-S3-03-Q4d",
+      "A12-S3-03-Q4e",
+      "A12-S3-03-Q4f"
+    ],
+    "config": {
+      "meter": "M1",
+      "unit": "kWh",
+      "modulus": 1000,
+      "zone": "Asia/Shanghai",
+      "shifts": [
+        [
+          "00:00",
+          "08:00"
+        ],
+        [
+          "08:00",
+          "16:00"
+        ]
+      ],
+      "report": [
+        "07:50",
+        "16:00"
+      ],
+      "sampleEndpointIncluded": true,
+      "counterMaxGapMinutes": 30,
+      "splitPolicy": "EXACT_BOUNDARY"
+    },
+    "readingColumns": [
+      "sourceEventId",
+      "localTime",
+      "value",
+      "epoch",
+      "evidenceAboutPreviousPair"
+    ],
+    "readings": [
+      [
+        "m1-0750",
+        "07:50",
+        "990",
+        1,
+        "FIRST"
+      ],
+      [
+        "m1-0800",
+        "08:00",
+        "998",
+        1,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-0810",
+        "08:10",
+        "5",
+        1,
+        "EXACTLY_ONE_WRAP"
+      ],
+      [
+        "m1-0820",
+        "08:20",
+        "2",
+        2,
+        "RESET_MISSING_OLD_ENDPOINT"
+      ],
+      [
+        "m1-0830",
+        "08:30",
+        "6",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-0900",
+        "09:00",
+        "7",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-0930",
+        "09:30",
+        "8",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1000",
+        "10:00",
+        "9",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1030",
+        "10:30",
+        "10",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1100",
+        "11:00",
+        "11",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1130",
+        "11:30",
+        "12",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1200",
+        "12:00",
+        "13",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1230",
+        "12:30",
+        "14",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1300",
+        "13:00",
+        "15",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1330",
+        "13:30",
+        "16",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1400",
+        "14:00",
+        "17",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1430",
+        "14:30",
+        "18",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1500",
+        "15:00",
+        "19",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1530",
+        "15:30",
+        "20",
+        2,
+        "CONTIGUOUS"
+      ],
+      [
+        "m1-1600",
+        "16:00",
+        "20",
+        2,
+        "CONTIGUOUS"
+      ]
+    ],
+    "expected": {
+      "firstShiftKnown": "8",
+      "secondShiftKnown": "25",
+      "secondShiftKnownComponents": [
+        "7",
+        "4",
+        "14"
+      ],
+      "secondShiftUnknownMinutes": 10,
+      "secondShiftTotal": null,
+      "firstShiftOutsideReport": [
+        "00:00",
+        "07:50"
+      ],
+      "unknownRanges": [
+        [
+          "08:10",
+          "08:20",
+          "RESET_MISSING_OLD_ENDPOINT"
+        ]
+      ],
+      "firstShiftCompleteness": "PARTIAL",
+      "secondShiftCompleteness": "PARTIAL"
+    },
+    "variants": [
+      {
+        "id": "Q4a-main",
+        "steps": [
+          "preserve fixed calendar/epoch and explicit wrap evidence",
+          "the 16:00 boundary reading is present",
+          "coverage 16:00 after interval responsibility; all END"
+        ]
+      },
+      {
+        "id": "Q4b-reset",
+        "focus": [
+          "m1-0810",
+          "m1-0820",
+          "m1-0830"
+        ],
+        "expected": "UNKNOWN ten minutes at reset; next new-epoch known interval 4"
+      },
+      {
+        "id": "Q4c-cross-shift-unallocated",
+        "readings": [
+          [
+            "m1-x0750",
+            "07:50",
+            "990",
+            1,
+            "FIRST"
+          ],
+          [
+            "m1-x0810",
+            "08:10",
+            "10",
+            1,
+            "EXACTLY_ONE_WRAP"
+          ]
+        ],
+        "beforeShiftMissingBoundary": "08:00",
+        "unallocated": {
+          "start": "07:50",
+          "end": "08:10",
+          "quantity": "20"
+        },
+        "affectedShiftCompleteness": [
+          "PARTIAL",
+          "PARTIAL"
+        ],
+        "expected": "no assigned amount inferred either side; retain total 20 and confirmed wrap evidence"
+      },
+      {
+        "id": "Q4d-w-first",
+        "observationCuts": [
+          {
+            "W": "16:00",
+            "coverage": "15:30",
+            "finalSecondShiftEffects": 0
+          },
+          {
+            "W": "16:00",
+            "coverage": "16:00",
+            "finalSecondShiftEffects": 1
+          }
+        ],
+        "expected": "earlier known intervals may be committed while final stays pending"
+      },
+      {
+        "id": "Q4e-eof-missing-end",
+        "drop": [
+          "m1-1600"
+        ],
+        "add": [
+          [
+            "m1-1550",
+            "15:50",
+            "20",
+            2,
+            "CONTIGUOUS"
+          ]
+        ],
+        "releaseAfterAllEnd": true,
+        "expected": {
+          "tailUnknown": [
+            "15:50",
+            "16:00"
+          ],
+          "known": "25",
+          "unknownMinutes": 20,
+          "finalCoverage": "16:00",
+          "total": null
+        }
+      },
+      {
+        "id": "Q4f-replay-interval-before-coverage",
+        "cut": "known quantity intervals have durably been committed/accepted, matching coverage not accepted yet",
+        "replay": [
+          "08:00–08:10 original interval",
+          "08:20–08:30 original interval",
+          "08:30–16:00 original continuous interval series",
+          "original unknown interval/coverage when applicable"
+        ],
+        "expected": "7+4+14 once, unknown ten minutes once, coverage monotonic and original period/effect identities"
+      },
+      {
+        "id": "decreasing-without-wrap-proof",
+        "readings": [
+          [
+            "m1-u0800",
+            "08:00",
+            "998",
+            1,
+            "FIRST"
+          ],
+          [
+            "m1-u0810",
+            "08:10",
+            "5",
+            1,
+            "AMBIGUOUS_WRAP"
+          ]
+        ],
+        "expected": "no known 7 from an ambiguous decline; preserve declared UNKNOWN/rejection evidence"
+      },
+      {
+        "id": "negative-reading",
+        "readings": [
+          [
+            "m1-n0800",
+            "08:00",
+            "998",
+            1,
+            "FIRST"
+          ],
+          [
+            "m1-n0810",
+            "08:10",
+            "-1",
+            1,
+            "INVALID_READING"
+          ]
+        ],
+        "expected": "bad reading audited/blocked by declared contract, no known delta inferred from the negative sample"
+      },
+      {
+        "id": "out-of-order-and-late",
+        "earlyDeliveryOrder": [
+          "m1-0820",
+          "m1-0830",
+          "m1-0750",
+          "m1-0800",
+          "m1-0810"
+        ],
+        "afterFinalCoverageLate": [
+          [
+            "m1-l0815",
+            "08:15",
+            "8",
+            1,
+            "UNKNOWN"
+          ]
+        ],
+        "expected": "unsettled rearrangement gives same intervals; late correction cannot erase reset unknown or reissue period"
+      }
+    ]
+  },
+  "WP13": {
+    "ids": [
+      "A12-S3-04"
+    ],
+    "config": {
+      "device": "E1",
+      "analysisRange": [
+        0,
+        60000
+      ],
+      "validity": 15000,
+      "confirmDelay": 0,
+      "precedence": [
+        "FAULT",
+        "RUNNING",
+        "IDLE"
+      ]
+    },
+    "sampleColumns": [
+      "sourceEventId",
+      "eventTimeMs",
+      "fault",
+      "motorOn"
+    ],
+    "snapshots": [
+      [
+        "e1-0",
+        0,
+        false,
+        false
+      ],
+      [
+        "e1-10",
+        10000,
+        false,
+        true
+      ],
+      [
+        "e1-20",
+        20000,
+        false,
+        true
+      ],
+      [
+        "e1-40",
+        40000,
+        true,
+        true
+      ],
+      [
+        "e1-50",
+        50000,
+        true,
+        true
+      ]
+    ],
+    "expected": {
+      "intervals": [
+        [
+          0,
+          10000,
+          "IDLE"
+        ],
+        [
+          10000,
+          35000,
+          "RUNNING"
+        ],
+        [
+          35000,
+          40000,
+          "UNKNOWN"
+        ],
+        [
+          40000,
+          60000,
+          "FAULT"
+        ]
+      ],
+      "durationMs": {
+        "IDLE": 10000,
+        "RUNNING": 25000,
+        "UNKNOWN": 5000,
+        "FAULT": 20000
+      },
+      "totalMs": 60000,
+      "validMs": 55000,
+      "evidenceCoverage": "55/60",
+      "runningShare": "25/60",
+      "quality": "PARTIAL",
+      "finalCoverage": 60000
+    },
+    "variants": [
+      {
+        "id": "oneWatermark",
+        "steps": [
+          "send complete snapshots",
+          "all relevant W60",
+          "coverage60 after intervals",
+          "all INPUT_END"
+        ]
+      },
+      {
+        "id": "W25-after-published-recovery",
+        "steps": [
+          "0/10/20 snapshots",
+          "W25",
+          "capture IDLE[0,10) and RUNNING[10,25)",
+          "restart real Worker before following interval publishes",
+          "replay e1-20 and corresponding input/W using original identities",
+          "40/50 snapshots",
+          "W60 and all INPUT_END"
+        ],
+        "cutAt": 25000,
+        "expectSuffix": [
+          [
+            25000,
+            35000,
+            "RUNNING"
+          ],
+          [
+            35000,
+            40000,
+            "UNKNOWN"
+          ],
+          [
+            40000,
+            60000,
+            "FAULT"
+          ]
+        ],
+        "expected": "existing pieces keep the original IDs, initial RUNNING segment not applied twice, final period identical after semantic coalescing"
+      },
+      {
+        "id": "noInitialBaseline",
+        "drop": [
+          "e1-0"
+        ],
+        "expectedDurationMs": {
+          "IDLE": 0,
+          "RUNNING": 25000,
+          "UNKNOWN": 15000,
+          "FAULT": 20000
+        }
+      },
+      {
+        "id": "replacementAtExpiry",
+        "add": [
+          [
+            "e1-35",
+            35000,
+            false,
+            false
+          ]
+        ],
+        "expectedDurationMs": {
+          "IDLE": 15000,
+          "RUNNING": 25000,
+          "UNKNOWN": 0,
+          "FAULT": 20000
+        },
+        "expected": "15000 ms IDLE across two spans; no zero-duration UNKNOWN"
+      },
+      {
+        "id": "missingField",
+        "replace": [
+          [
+            "e1-20",
+            20000,
+            false,
+            null
+          ]
+        ],
+        "expected": "declared UNKNOWN or explicit structured invalid-snapshot response; no indefinite carry of old complete mode"
+      },
+      {
+        "id": "sampleExactlyH",
+        "add": [
+          [
+            "e1-60",
+            60000,
+            false,
+            true
+          ]
+        ],
+        "expectedDurationMs": {
+          "IDLE": 10000,
+          "RUNNING": 25000,
+          "UNKNOWN": 5000,
+          "FAULT": 20000
+        }
+      },
+      {
+        "id": "outOfOrderAndLate",
+        "deliveryOrder": [
+          "e1-20",
+          "e1-0",
+          "e1-50",
+          "e1-10",
+          "e1-40"
+        ],
+        "lateAfterFinal": [
+          [
+            "e1-l30",
+            30000,
+            true,
+            false
+          ]
+        ],
+        "expected": "unsettled reordering equivalent; closed duration never rewritten by late data"
+      },
+      {
+        "id": "pauseAcrossWallClock",
+        "pauseAfterW": 25000,
+        "waitBeyondValidityWallClock": true,
+        "expected": "no publish/expiry by wall-clock while event frontier is fixed, then same final intervals"
+      }
+    ]
+  }
+}

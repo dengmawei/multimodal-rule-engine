@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StrictAsyncMapper">
+  <select id="debugClock" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$BusinessClock">
+    SELECT operation_id,run_scope,fixture_digest,clock_millis,cancelling,steps FROM task_debug_business_clock
+    WHERE operation_id=#{operation}
+  </select>
+  <insert id="bindClock">
+    INSERT INTO task_debug_business_clock (operation_id,run_scope,fixture_digest,clock_millis,cancelling,steps)
+    VALUES (#{operationId},#{runScope},#{fixtureDigest},#{clockMillis},#{cancelling},#{steps})
+  </insert>
+  <update id="writeClock">
+    UPDATE task_debug_business_clock SET clock_millis=#{clockMillis},cancelling=#{cancelling},steps=#{steps}
+    WHERE operation_id=#{operationId} AND run_scope=#{runScope} AND fixture_digest=#{fixtureDigest}
+  </update>
+</mapper>

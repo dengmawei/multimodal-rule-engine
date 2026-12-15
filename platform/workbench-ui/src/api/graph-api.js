@@ -1,0 +1,164 @@
+import {exactFields,identity,revision} from '../preview/wire-values.js';
+
+const statusNames=['PARTIAL','INVALID','VALID','FAILED'];
+const digest=/^sha256:[0-9a-f]{64}$/;
+// 工作台整图分析最多 75 秒，保存还需要等待引用接续及修订提交。
+const previewTimeout=85_000;
+const saveTimeout=110_000;
+const advanceSaveTimeout=60_000;
+const array=(value,max)=>{if(!Array.isArray(value)||value.length>max)throw new Error('RESPONSE_INVALID');return value;};
+const nullableIdentity=value=>{if(value!==null)identity(value);};
+
+function binding(value){
+  identity(value.nodeId);
+  if(!digest.test(value.packageDigest)||typeof value.operatorType!=='string')throw new Error('RESPONSE_INVALID');
+  revision(value.catalogGeneration);
+  if(typeof value.configJson!=='string'||value.configJson.length>65536)throw new Error('RESPONSE_INVALID');
+}
+
+function graphDocument(value){
+  exactFields(value,['nodes','edges'],['terminals']);
+  array(value.nodes,32).forEach(node=>{
+    exactFields(node,['nodeId','packageDigest','operatorType','catalogGeneration','configJson']);binding(node);
+  });
+  array(value.edges,128).forEach(edge=>{
+    exactFields(edge,['edgeId','from','to']);identity(edge.edgeId);
+    for(const end of [edge.from,edge.to]){exactFields(end,['nodeId','portId']);identity(end.nodeId);identity(end.portId);}
+  });
+  array(value.terminals??[],32).forEach(terminal=>{
+    exactFields(terminal,['nodeId','portId','mode']);identity(terminal.nodeId);identity(terminal.portId);
+    if(terminal.mode!=='DISCARD_AUDITED')throw new Error('RESPONSE_INVALID');
+  });
+  return {nodes:value.nodes,edges:value.edges,terminals:value.terminals??[]};
+}
+
+function parseAnalysis(value){
+  exactFields(value,['status','diagnostics'],['nodes','plan']);
+  if(!statusNames.includes(value.status)||((value.status==='VALID')!==Boolean(value.plan)))throw new Error('RESPONSE_INVALID');
+  array(value.diagnostics,10000).forEach(row=>{
+    identity(row.code);for(const key of ['nodeId','edgeId','portId'])nullableIdentity(row[key]??null);
+    if(row.fieldPath!=null&&typeof row.fieldPath!=='string')throw new Error('RESPONSE_INVALID');
+  });
+  array(value.nodes??[],32).forEach(row=>{
+    identity(row.nodeId);identity(row.validationAttempt);revision(row.catalogGeneration);
+    if(!digest.test(row.packageDigest)||typeof row.normalizedConfigJson!=='string')throw new Error('RESPONSE_INVALID');
+    array(row.ports,256).forEach(port=>{
+      identity(port.portId);if(!['INPUT','OUTPUT'].includes(port.direction))throw new Error('RESPONSE_INVALID');
+      if(port.fields!=null){
+        if(port.direction!=='OUTPUT')throw new Error('RESPONSE_INVALID');
+        array(port.fields,10000).forEach(field=>{
+          if(typeof field.path!=='string'||typeof field.type!=='string'
+            ||[field.kind,field.meaning,field.unit].some(v=>v!=null&&typeof v!=='string'))throw new Error('RESPONSE_INVALID');
+        });
+      }
+    });
+  });
+  if(value.plan){
+    for(const field of ['graphFingerprint','planningInputFingerprint','planFingerprint'])
+      if(!digest.test(value.plan[field]))throw new Error('RESPONSE_INVALID');
+    array(value.plan.stages,32).forEach(row=>{identity(row.stageId);array(row.nodeIds,32).forEach(identity);});
+    array(value.plan.exchanges,128).forEach(row=>{
+      for(const field of ['exchangeId','edgeId','fromStage','toStage','mode'])identity(row[field]);
+    });
+  }
+  return value;
+}
+
+const graphPath=(space,graph)=>`/api/workbench/spaces/${identity(space)}/graphs/${identity(graph)}`;
+const requestPath=(space,kind,id)=>`/api/workbench/spaces/${identity(space)}/graph-${kind}-requests/${identity(id)}`;
+
+/** 专用图接口继续复用现有仅内存凭据、同源 HTTP 和响应额度。 */
+export class GraphApi {
+  constructor(client,space){this.client=client;this.space=identity(space);}
+  directory(after=null){
+    const path=`/api/workbench/spaces/${this.space}/graph-directory`+(after?'/after/'+identity(after):'');
+    return this.client.checked(this.client.call(path),page=>{
+      nullableIdentity(page.nextAfter);
+      array(page.items,30).forEach(row=>{
+        identity(row.graphId);revision(row.revision);
+        if(typeof row.title!=='string'||!statusNames.includes(row.analysisState))throw new Error();
+      });
+      return page;
+    });
+  }
+  created(work,id){
+    return this.client.checked(work,row=>{
+      exactFields(row,['graphId','requestId','resultRevision']);identity(row.graphId);
+      if(row.requestId!==id||row.resultRevision!=='0')throw new Error('RESPONSE_INVALID');
+      return row;
+    });
+  }
+  create(input){
+    identity(input.requestId);
+    return this.created(this.client.call(`/api/workbench/spaces/${this.space}/graphs`,'POST',input),input.requestId);
+  }
+  queryCreate(id){return this.created(this.client.call(requestPath(this.space,'create',id)),id);}
+  contractReport(graph, savedRevision) {
+    revision(savedRevision);
+    const path = graphPath(this.space, graph) + '/revisions/' + savedRevision + '/contract-report';
+    return this.client.checked(this.client.call(path), row => {
+      exactFields(row, ['graphId','revision','snapshotDigest','status','planEvidence','planFingerprint','bindings','diagnostics']);
+      if (row.graphId !== graph || row.revision !== savedRevision || !digest.test(row.snapshotDigest)
+          || !['PARTIAL','INVALID','VALID'].includes(row.status)
+          || !(row.status === 'VALID' ? ['FROZEN_PLAN','HISTORICAL_SUMMARY'] : ['NO_PLAN']).includes(row.planEvidence)
+          || (row.planEvidence === 'FROZEN_PLAN' ? !digest.test(row.planFingerprint) : row.planFingerprint !== null)) {
+        throw new Error('RESPONSE_INVALID');
+      }
+      array(row.bindings,32).forEach(node => {
+        identity(node.nodeId);
+        revision(node.catalogGeneration);
+        if (!digest.test(node.packageDigest) || typeof node.operatorType !== 'string') throw new Error('RESPONSE_INVALID');
+        array(node.ports ?? [],256).forEach(port => {
+          identity(port.portId);
+          if (!['INPUT','OUTPUT'].includes(port.direction)) throw new Error('RESPONSE_INVALID');
+        });
+      });
+      array(row.diagnostics,10000).forEach(issue => identity(issue.code));
+      return row;
+    });
+  }
+  get(graph){
+    return this.client.checked(this.client.call(graphPath(this.space,graph)),value=>{
+      exactFields(value,['graphId','revision','title','graphJson','editorStateJson','analysis']);
+      if(value.graphId!==graph||typeof value.title!=='string'||typeof value.graphJson!=='string'||typeof value.editorStateJson!=='string')
+        throw new Error('RESPONSE_INVALID');
+      revision(value.revision);
+      const editor=JSON.parse(value.editorStateJson);
+      if(editor===null||typeof editor!=='object'||Array.isArray(editor))throw new Error('RESPONSE_INVALID');
+      return {...value,graph:graphDocument(JSON.parse(value.graphJson)),editor,analysis:parseAnalysis(value.analysis)};
+    });
+  }
+  preview(graph,input,signal){
+    return this.client.checked(this.client.call(graphPath(this.space,graph)+'/plan-preview','POST',input,signal,
+      {timeoutMillis:previewTimeout}),value=>{
+      exactFields(value,['graphId','saveId','revision','inputFingerprint','analysis']);
+      if(value.graphId!==graph||value.saveId!==input.saveId||value.revision!==input.expectedRevision||!digest.test(value.inputFingerprint))
+        throw new Error('RESPONSE_INVALID');
+      parseAnalysis(value.analysis);return value;
+    });
+  }
+  receipt(work,id,expected=null){
+    return this.client.checked(work,value=>{
+      exactFields(value,['operationId','saveId','graphId','expectedRevision','phase','reason','waitingCode','resultRevision','analysisState']);
+      identity(value.operationId);identity(value.graphId);const base=revision(value.expectedRevision);
+      if(value.saveId!==id||(expected&&(value.graphId!==expected.graphId||value.expectedRevision!==expected.revision||
+          (expected.operationId&&value.operationId!==expected.operationId)))||
+          !['PREPARING','ABORTING','ABORTED','COMMITTED'].includes(value.phase)||!statusNames.includes(value.analysisState))
+        throw new Error('RESPONSE_INVALID');
+      if(value.phase==='COMMITTED' ? revision(value.resultRevision)!==base+1n : value.resultRevision!==null)
+        throw new Error('RESPONSE_INVALID');
+      nullableIdentity(value.reason);nullableIdentity(value.waitingCode);
+      return value;
+    });
+  }
+  save(graph,input,operationId=null){
+    return this.receipt(this.client.call(graphPath(this.space,graph)+'/saves','POST',input,undefined,
+      {timeoutMillis:saveTimeout,acceptConflict:true}),input.saveId,{graphId:graph,revision:input.expectedRevision,operationId});
+  }
+  querySave(id,expected=null){return this.receipt(this.client.call(requestPath(this.space,'save',id)),id,expected);}
+  advanceSave(id,expected,action){
+    if(!['resume','cancel'].includes(action))throw new Error('INVALID_GRAPH_ACTION');
+    return this.receipt(this.client.call(requestPath(this.space,'save',id)+'/'+action,'POST',null,undefined,
+      {timeoutMillis:advanceSaveTimeout,acceptConflict:true}),id,expected);
+  }
+}

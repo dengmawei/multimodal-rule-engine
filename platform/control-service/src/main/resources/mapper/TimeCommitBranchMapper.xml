@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="branches" resultType="io.gewu.platform.control.domain.TimeRecovery$Branch">
+    SELECT operation_id,stage_id,unit_id,branch_id,prior_branch_id,base_seq,base_digest,owner_epoch,recovery_id
+    FROM task_time_commit_branch WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+    ORDER BY owner_epoch
+  </select>
+  <insert id="insertBranch">
+    INSERT INTO task_time_commit_branch
+      (operation_id,stage_id,unit_id,branch_id,prior_branch_id,base_seq,base_digest,owner_epoch,recovery_id)
+    VALUES (#{operationId},#{stageId},#{unitId},#{branchId},#{priorBranchId},#{baseSeq},#{baseDigest},#{ownerEpoch},#{recoveryId})
+  </insert>
+  <select id="branchesFrom" resultType="io.gewu.platform.control.domain.TimeRecovery$Branch">
+    SELECT operation_id,stage_id,unit_id,branch_id,prior_branch_id,base_seq,base_digest,owner_epoch,recovery_id
+    FROM task_time_commit_branch
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+      AND owner_epoch&gt;#{ownerEpoch} AND base_seq&gt;=#{baseSeq}
+    ORDER BY owner_epoch
+  </select>
+  <select id="hasBranchesAfterCheckpoints" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_commit_branch
+      WHERE operation_id=#{operation} AND
+      <foreach collection="bases" item="base" open="(" separator=" OR " close=")">
+        (stage_id=#{base.stageId} AND unit_id=#{base.unitId}
+          AND owner_epoch&gt;#{base.ownerEpoch} AND base_seq&gt;=#{base.baseSeq})
+      </foreach>
+    )
+  </select>
+  <delete id="deleteBranchesThrough">
+    DELETE FROM task_time_commit_branch
+    WHERE operation_id=#{checkpoint.operationId} AND stage_id=#{checkpoint.stageId} AND unit_id=#{checkpoint.unitId}
+      AND owner_epoch&lt;=#{checkpoint.ownerEpoch}
+  </delete>
+</mapper>

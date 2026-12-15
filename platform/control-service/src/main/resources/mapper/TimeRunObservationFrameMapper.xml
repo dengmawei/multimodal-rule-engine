@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeRunObservationMapper">
+  <!-- 只读有界帧摘要。原状态和原输出载荷保留在提交路径中。 -->
+  <select id="frames" resultType="io.gewu.platform.control.persistence.TimeRunObservationMapper$FrameSlice">
+    SELECT stage_id,unit_id,state_seq,
+      JSON_EXTRACT(payload,'$.progress') AS progress,
+      JSON_EXTRACT(payload,'$.timerChanges') AS timer_changes,
+      COALESCE(JSON_LENGTH(JSON_SEARCH(payload,'all','DATA',NULL,'$.outputs[*].kind')),0) AS effects
+    FROM task_time_execution_frame WHERE operation_id=#{operation} ORDER BY stage_id,unit_id,state_seq LIMIT #{limit}
+  </select>
+</mapper>

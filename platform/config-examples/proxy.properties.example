@@ -1,0 +1,6 @@
+# fixed / discovery；discovery 通过 Nacos DiscoveryClient 解析 service-id。
+package-service-mode=fixed
+package-service-url=http://127.0.0.1:8081
+package-service-id=package-service
+# 服务身份与用户身份分别验证；不要使用管理员身份替代用户委托。
+service-bearer=REPLACE_WITH_EXTERNAL_SERVICE_CREDENTIAL

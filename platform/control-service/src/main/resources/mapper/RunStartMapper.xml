@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <sql id="actorScope">tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId}</sql>
+  <sql id="rowScope">tenant_id=#{r.tenantId} AND org_id=#{r.orgId} AND space_id=#{r.spaceId}</sql>
+  <sql id="columns">
+    operation_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,task_id,graph_id,graph_revision,
+    plan_fingerprint,run_id,run_scope,phase,run_spec_fingerprint,plan_payload_digest,plan_payload,reason
+  </sql>
+  <!-- 分开统计来源位置、入箱投递和输出效果，避免扇出或重试放大业务位置数。 -->
+  <sql id="observedRunColumns">operation_id,run_id,run_scope,phase,run_spec_fingerprint</sql>
+  <sql id="ingressLaneColumns">
+    operation_id,lane_id,source_unit_id,edge_id,exchange_id,target_unit_id,input_port_id,accepted_sequence
+  </sql>
+  <sql id="inboxDeliveryColumns">
+    operation_id,source_position,event_id,event_digest,lane_id,target_unit_id,edge_sequence,inbox_epoch,unit_sequence,delivery_id
+  </sql>
+  <sql id="sampleExecutionColumns">
+    operation_id,gate_decision_id,stage_id,unit_id,sink_unit_id,sink_profile,sink_digest,output_exchange_id
+  </sql>
+  <sql id="sampleFrameColumns">
+    operation_id,source_position,work_digest,work_payload,previous_prefix,prefix_digest,result_payload,state
+  </sql>
+  <sql id="sampleCommitMillisValue">CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000 AS SIGNED)</sql>
+  <select id="sampleCommitMillis" resultType="long" useCache="false" flushCache="true">
+    SELECT <include refid="sampleCommitMillisValue"/>
+  </select>
+  <sql id="captureEffectColumns">
+    operation_id,source_position,output_position,event_id,effect_id,event_digest,event_payload
+  </sql>
+  <sql id="sampleTerminationColumns">
+    operation_id,termination_id,reason,cutoff,lane_id,edge_sequence,inbox_epoch,unit_sequence
+  </sql>
+  <sql id="sampleRecoveryColumns">
+    operation_id,recovery_id,expected_gate_revision,prior_command_id,prior_session_id,prior_authority,
+    target_command_id,target_worker_id,target_session_id,target_sdk_digest,target_command_digest,
+    genesis_prefix,protected_position,protected_prefix,accepted_position,state
+  </sql>
+  <sql id="recoveryTailId">
+    COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(prior_authority,'$.tail.recoveryId')),'null'),recovery_id)
+  </sql>
+  <sql id="samplePauseColumns">
+    operation_id,pause_id,expected_gate_revision,accepted_position,issued_position,confirmed_position,confirmed_prefix,phase
+  </sql>
+  <sql id="sampleCheckpointColumns">
+    operation_id,checkpoint_id,manifest_digest,manifest_records,accepted_position,confirmed_prefix,genesis_prefix,
+    sdk_digest,material_digest,material_payload,phase
+  </sql>
+  <sql id="checkpointReferenceColumns">
+    operation_id,reference_id,parent_reference_id,digest,operator_type,catalog_generation,validation_attempt_id,source_operation_id,state
+  </sql>
+  <sql id="sampleResumeColumns">
+    operation_id,source_operation_id,checkpoint_id,material_digest,confirmed_position,confirmed_prefix,genesis_prefix,sdk_digest,state
+  </sql>
+  <sql id="sampleDeliveryColumns">
+    run_scope,effect_id,origin_operation_id,source_position,output_position,payload_digest,state,attempt_id,attempt_count,receipt_id
+  </sql>
+  <!-- 可选的精确空间边界同样用于读写。确认和延期只修改投影元数据。 -->
+  <sql id="runAuditProjectionSpace">
+    <if test="spaceId != null">AND space_id=#{spaceId}</if>
+  </sql>
+  <select id="find" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT <include refid="columns"/> FROM task_run_start WHERE <include refid="actorScope"/>
+      AND actor_id=#{a.actorId} AND request_id=#{request}
+  </select>
+  <select id="observedOwnerRun" resultType="io.gewu.platform.control.persistence.RunStartMapper$ObservedRun">
+    SELECT <include refid="observedRunColumns"/> FROM task_run_start
+    WHERE operation_id=#{r.operationId} AND request_id=#{r.requestId}
+      AND tenant_id=#{r.tenantId} AND org_id=#{r.orgId} AND space_id=#{r.spaceId}
+      AND actor_id=#{r.actorId} AND service_actor=#{r.serviceActor}
+  </select>
+  <select id="observedScopedRun" resultType="io.gewu.platform.control.persistence.RunStartMapper$ObservedRun">
+    SELECT <include refid="observedRunColumns"/> FROM task_run_start
+    WHERE operation_id=#{operation}
+      AND tenant_id=#{viewer.tenantId} AND org_id=#{viewer.orgId} AND space_id=#{viewer.spaceId}
+      AND service_actor=#{viewer.serviceActor}
+  </select>
+  <select id="lock" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT <include refid="columns"/> FROM task_run_start WHERE <include refid="actorScope"/>
+      AND actor_id=#{a.actorId} AND request_id=#{request} FOR UPDATE
+  </select>
+  <select id="lockDispatch" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT <include refid="columns"/> FROM task_run_start
+    WHERE operation_id=#{t.operationId} AND run_scope=#{t.runScope} AND tenant_id=#{t.tenantId} AND org_id=#{t.orgId}
+      AND space_id=#{t.spaceId} AND service_actor=#{t.serviceActor} FOR UPDATE
+  </select>
+  <select id="lockSampleResult" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT <include refid="columns"/> FROM task_run_start
+    WHERE tenant_id=#{reader.tenantId} AND org_id=#{reader.orgId} AND space_id=#{reader.spaceId}
+      AND service_actor=#{reader.serviceActor}
+    <choose>
+      <when test="byOperation">AND operation_id=#{id}</when>
+      <otherwise>AND actor_id=#{reader.actorId} AND request_id=#{id}</otherwise>
+    </choose>
+    FOR UPDATE
+  </select>
+  <select id="originalRun" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT <include refid="columns"/> FROM task_run_start WHERE <include refid="rowScope"/>
+      AND operation_id=#{id} AND task_id=#{r.taskId} AND run_scope=#{r.runScope}
+      AND actor_id=#{r.actorId} AND service_actor=#{r.serviceActor}
+  </select>
+  <select id="stoppedRun" resultType="string">
+    SELECT operation_id FROM task_run_start WHERE <include refid="actorScope"/> AND task_id=#{task}
+      AND phase IN ('STOPPED','COMPLETED') LIMIT 1 FOR UPDATE
+  </select>
+  <insert id="insert">
+    INSERT INTO task_run_start (<include refid="columns"/>) VALUES
+      (#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.requestId},#{r.taskId},
+       #{r.graphId},#{r.graphRevision},#{r.planFingerprint},#{r.runId},#{r.runScope},#{r.phase},NULL,NULL,NULL,NULL)
+  </insert>
+  <update id="fix">
+    UPDATE task_run_start SET phase='PREPARING',run_spec_fingerprint=#{spec.fingerprint},
+      plan_payload_digest=#{spec.frozen.digest.value},plan_payload=#{spec.frozen.payload}
+    WHERE <include refid="rowScope"/> AND operation_id=#{r.operationId} AND phase='ACCEPTED'
+  </update>
+  <update id="phase">
+    UPDATE task_run_start SET phase=#{next}, reason=#{reason} WHERE <include refid="rowScope"/>
+      AND operation_id=#{r.operationId} AND phase=#{r.phase}
+  </update>
+</mapper>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDraftMapper">
+  <sql id="writeColumns">operation_id,tenant_id,org_id,space_id,actor_id,service_actor,action,request_id,request_fingerprint,graph_id,expected_revision,outcome,observed_revision,result_revision</sql>
+  <sql id="writeScope">space_id=#{who.spaceId} AND actor_id=#{who.actorId} AND action=#{action} AND request_id=#{request}</sql>
+  <sql id="graphScope">graph_id=#{id} AND tenant_id=#{who.tenantId} AND org_id=#{who.orgId} AND space_id=#{who.spaceId}</sql>
+  <insert id="insertWrite">INSERT INTO rule_graph_write (<include refid="writeColumns"/>) VALUES
+    (#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.action},#{r.requestId},#{r.requestFingerprint},#{r.graphId},#{r.expectedRevision},#{r.outcome},#{r.observedRevision},#{r.resultRevision})
+    ON DUPLICATE KEY UPDATE operation_id=operation_id
+  </insert>
+  <select id="lockWrite" resultType="io.gewu.platform.workbench.graph.persistence.GraphRows$Write">SELECT <include refid="writeColumns"/> FROM rule_graph_write WHERE <include refid="writeScope"/> FOR UPDATE</select>
+  <select id="findWrite" resultType="io.gewu.platform.workbench.graph.persistence.GraphRows$Write">SELECT <include refid="writeColumns"/> FROM rule_graph_write WHERE <include refid="writeScope"/></select>
+  <update id="decide">UPDATE rule_graph_write SET outcome=#{r.outcome},observed_revision=#{r.observedRevision},result_revision=#{r.resultRevision} WHERE operation_id=#{r.operationId} AND outcome='PENDING'</update>
+</mapper>

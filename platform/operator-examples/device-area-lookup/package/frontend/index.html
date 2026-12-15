@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>设备归属区域查询</title>
+  <link rel="stylesheet" href="config.css">
+  <script src="bridge.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>设备归属区域查询</h1>
+    <form>
+      <label for="revision">资产目录修订</label>
+      <input id="revision" name="dimensionRevision" type="text" required maxlength="64"
+             placeholder="例如 asset-2026-12" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" disabled>
+      <p>输入当前空间已授权的目录修订。每条有效样本按设备 ID 查询，结果沿用样本的事件时间。</p>
+      <label><input name="auditAfterLookup" type="checkbox" disabled>记录样本后一秒的事件时间核验</label>
+      <div class="actions">
+        <button type="button" id="apply" disabled>应用到当前配置</button>
+        <button type="button" id="validate" disabled>校验配置</button>
+      </div>
+    </form>
+    <p id="status" role="status" aria-live="polite">等待工作台连接。</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# 外置 Spring/Nacos 配置。启用前应用 V017，并完成接纳和安装的既有配置。
+gewu.package-planning.enabled=true
+gewu.package-planning.runtime-file=REPLACE_WITH_EXTERNAL_PLANNING_RUNTIME_PROPERTIES_PATH
+gewu.package-planning.read-capacity=4
+gewu.package-planning.recovery-delay-millis=1000
+# 内部委托接口按需开启，默认关闭。不发布到浏览器或插件资源代理。
+gewu.package-planning.rpc-enabled=false
+# rpc-enabled=true 时必填。路径必须是该包服务宿主拥有的现有私有目录。
+gewu.package-planning.rpc-workspace=REPLACE_WITH_EXISTING_PRIVATE_PLANNING_WORKSPACE
+# 入口起算阶段处理预算，默认 20000 ms。驱动阻塞期间保留原读取责任。
+gewu.package-planning.rpc-timeout-millis=20000

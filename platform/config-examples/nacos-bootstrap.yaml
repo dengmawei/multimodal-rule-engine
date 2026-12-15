@@ -1,0 +1,27 @@
+# 本机启动引导。由各服务工作目录下的 config/application.yaml 导入。
+# 启动前提供以下环境变量，或在仓库外的受控副本中设置。地址使用 host:port。
+spring:
+  config:
+    import:
+      - "nacos:gewu-common?group=${NACOS_GROUP}&refreshEnabled=false"
+      - "nacos:${spring.application.name}?group=${NACOS_GROUP}&refreshEnabled=false"
+  cloud:
+    nacos:
+      config:
+        enabled: true
+        # 已发布的 Data ID 无后缀，由此显式指定 YAML 解析格式。
+        file-extension: yaml
+        server-addr: "${NACOS_SERVER_ADDR}"
+        namespace: "${NACOS_NAMESPACE}"
+        group: "${NACOS_GROUP}"
+        username: "${NACOS_USERNAME}"
+        password: "${NACOS_PASSWORD}"
+      discovery:
+        enabled: true
+        server-addr: "${NACOS_SERVER_ADDR}"
+        namespace: "${NACOS_NAMESPACE}"
+        group: "${NACOS_GROUP}"
+        username: "${NACOS_USERNAME}"
+        password: "${NACOS_PASSWORD}"
+        # 仅当自动选出的本机 IP 不适用时，通过外置配置指定调用方可达的注册地址。
+        # ip: "${NACOS_DISCOVERY_IP}"

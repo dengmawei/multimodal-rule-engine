@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.admission.persistence.AdmissionMapper">
+  <insert id="insert">
+    INSERT INTO package_upload (<include refid="columns"/>)
+    VALUES (#{a.operationId},#{a.uploadId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{a.action},#{a.requestId},#{a.expectedDigest},#{a.expectedSize},#{a.phase},NULL,NULL,NULL,NULL,NULL,NULL,0,NULL)
+    ON DUPLICATE KEY UPDATE operation_id=operation_id
+  </insert>
+  <select id="byRequest" resultType="io.gewu.platform.packages.admission.domain.Admission">
+    SELECT <include refid="columns"/> FROM package_upload
+    WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId} AND actor_id=#{a.actorId} AND action=#{a.action} AND request_id=#{a.requestId} FOR UPDATE
+  </select>
+  <select id="find" resultType="io.gewu.platform.packages.admission.domain.Admission">SELECT <include refid="columns"/> FROM package_upload WHERE <include refid="scope"/></select>
+  <select id="lock" resultType="io.gewu.platform.packages.admission.domain.Admission">SELECT <include refid="columns"/> FROM package_upload WHERE <include refid="scope"/> FOR UPDATE</select>
+  <update id="update">
+    UPDATE package_upload SET phase=#{a.phase},attempt_id=#{a.attemptId},object_key=#{a.objectKey},digest=#{a.digest},byte_size=#{a.byteSize},version_id=#{a.versionId},etag=#{a.etag},revision=revision+1,error_code=#{a.errorCode}
+    WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId} AND operation_id=#{a.operationId} AND revision=#{a.revision}
+  </update>
+</mapper>

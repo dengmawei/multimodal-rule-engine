@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphSaveMapper">
+  <select id="references" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveReference">SELECT <include refid="referenceColumns"/> FROM rule_graph_save_reference r WHERE r.operation_id=#{id} ORDER BY r.binding_key</select>
+  <select id="reusableIn" resultType="io.gewu.platform.workbench.graph.domain.GraphSaveReference">
+    SELECT <include refid="referenceColumns"/> FROM rule_graph_save_reference r
+    WHERE r.state='ACQUIRED' AND r.binding_key=#{key} AND r.operation_id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY r.operation_id LIMIT 1
+  </select>
+  <insert id="insertReference">INSERT INTO rule_graph_save_reference
+    (operation_id,binding_key,reference_id,request_id,digest,operator_type,generation,ownership,state,catalog_operation_id,source_operation_id,validation_attempt_id)
+    VALUES (#{r.operationId},#{r.bindingKey},#{r.referenceId},#{r.requestId},#{r.digest},#{r.operatorType},#{r.generation},#{r.ownership},#{r.state},#{r.catalogOperationId},#{r.sourceOperationId},#{r.validationAttemptId})
+  </insert>
+  <update id="acquire">UPDATE rule_graph_save_reference SET state='ACQUIRED',catalog_operation_id=#{p.catalogOperationId},source_operation_id=#{p.sourceOperationId},validation_attempt_id=#{p.validationAttemptId}
+    WHERE operation_id=#{id} AND reference_id=#{p.referenceId} AND state='PLANNED'
+  </update>
+  <update id="close">UPDATE rule_graph_save_reference SET state='CLOSED' WHERE operation_id=#{id} AND reference_id=#{ref} AND ownership='NEW' AND state IN ('PLANNED','ACQUIRED')</update>
+</mapper>

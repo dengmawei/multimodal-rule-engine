@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="binding" resultType="io.gewu.platform.control.domain.InputProgress$Binding">
+    SELECT operation_id, run_scope, run_spec_fingerprint, source_node_id, source_actor, source_service,
+           dependency_revision, dependency_digest, safe_watermark_millis
+    FROM task_time_input_binding
+    WHERE operation_id=#{operation}
+  </select>
+  <insert id="insertBinding">
+    INSERT INTO task_time_input_binding
+      (operation_id, run_scope, run_spec_fingerprint, source_node_id, source_actor, source_service,
+       dependency_revision, dependency_digest, safe_watermark_millis)
+    VALUES
+      (#{operationId}, #{runScope}, #{runSpecFingerprint}, #{sourceNodeId}, #{sourceActor}, #{sourceService},
+       #{dependencyRevision}, #{dependencyDigest}, #{safeWatermarkMillis,jdbcType=BIGINT})
+  </insert>
+  <update id="advanceSafeWatermark">
+    UPDATE task_time_input_binding
+    SET safe_watermark_millis=#{watermark,jdbcType=BIGINT}
+    WHERE operation_id=#{binding.operationId} AND dependency_digest=#{binding.dependencyDigest}
+      AND safe_watermark_millis &lt;=> #{binding.safeWatermarkMillis,jdbcType=BIGINT}
+  </update>
+</mapper>

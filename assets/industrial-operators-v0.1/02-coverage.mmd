@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant S as 来源
+  participant D as 表计差值
+  participant A as 班次汇总
+  participant K as 输出
+  S->>D: 07:50 读数
+  S->>D: Watermark 08:05
+  D->>A: Watermark 08:05
+  A->>A: 业务覆盖不足，不关闭前一班次
+  S->>D: 08:10 读数
+  S->>D: Watermark 08:11
+  D->>A: 区间量 [07:50,08:10)
+  D->>A: coverage 至 08:10
+  A->>A: 按显式分配策略归属班次
+  A->>K: 前一班次结果或不完整结果
+  D->>A: Watermark 08:11

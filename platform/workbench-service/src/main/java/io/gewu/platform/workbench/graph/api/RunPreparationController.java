@@ -1,0 +1,101 @@
+package io.gewu.platform.workbench.graph.api;
+
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.contracts.Revision;
+import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.workbench.graph.application.GraphDocuments;
+import io.gewu.platform.workbench.graph.application.GraphRunPreparation;
+import io.gewu.platform.workbench.graph.application.DebugSessions;
+import io.gewu.platform.workbench.graph.application.PackageGraphClient;
+import io.gewu.platform.workbench.graph.domain.GraphException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+
+/** 受控内部读取冻结材料，使用工作台原有图用途访问权限读取计划。 */
+@RestController
+@RequestMapping(path="/internal/workbench/spaces/{space}/graphs/{graph}/run-preparation", produces="application/json")
+@ConditionalOnProperty(name="gewu.run-preparation.enabled", havingValue="true")
+public final class RunPreparationController {
+  private final GraphRunPreparation preparation;
+  private final PackageGraphClient packages;
+  private final byte[] controlToken;
+  private final ObjectProvider<DebugSessions> debug;
+
+  public RunPreparationController(GraphRunPreparation preparation, PackageGraphClient packages, Environment environment,
+      ObjectProvider<DebugSessions> debug) {
+    String token = environment.getRequiredProperty("gewu.run-preparation.control-token");
+    if (!token.matches("[A-Za-z0-9_-]{32,256}")) throw new IllegalArgumentException("RUN_PREPARATION_TOKEN_REQUIRED");
+    this.controlToken = token.getBytes(StandardCharsets.UTF_8);
+    this.preparation = preparation;
+    this.packages = packages;
+    this.debug = debug;
+  }
+
+  @PostMapping(consumes="application/json")
+  public ResponseEntity<Map<String,String>> export(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request) throws IOException {
+    return export(space,graph,null,request);
+  }
+
+  @PostMapping(path="/debug/{id}", consumes="application/json")
+  public ResponseEntity<Map<String,String>> exportDebug(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String id, HttpServletRequest request) throws IOException {
+    new Identity(id);
+    return export(space,graph,id,request);
+  }
+
+  private ResponseEntity<Map<String,String>> export(String space,String graph,String session,
+      HttpServletRequest request) throws IOException {
+    var service = Collections.list(request.getHeaders("X-Gewu-Run-Preparation-Authorization"));
+    if (service.size() != 1 || !service.get(0).matches("Bearer [A-Za-z0-9_-]{32,256}")
+        || !MessageDigest.isEqual(controlToken, service.get(0).substring(7).getBytes(StandardCharsets.UTF_8)))
+      throw new GraphException("RUN_PREPARATION_CALLER_FORBIDDEN",403);
+    new Identity(space);
+    new Identity(graph);
+    if (request.getQueryString() != null) throw new IllegalArgumentException("INVALID_RUN_PREPARATION_REQUEST");
+    byte[] body = request.getInputStream().readNBytes(2049);
+    if (body.length>2048) throw new GraphException("RUN_PREPARATION_REQUEST_LIMIT",413);
+    var input = GraphDocuments.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(body)).toString());
+    GraphDocuments.exact(input,"graphRevision","planFingerprint");
+    var user = Collections.list(request.getHeaders("Authorization"));
+    if (user.size()!=1) throw new GraphException("UNAUTHENTICATED",401);
+    var revision = new Revision(GraphDocuments.string(input,"graphRevision"));
+    var fingerprint = new PackageDigest(GraphDocuments.string(input,"planFingerprint"));
+    GraphRunPreparation.Prepared value;
+    if (session == null) {
+      value = preparation.forRun(packages.authorize(user.get(0),space),graph,revision,fingerprint);
+    } else {
+      var sessions = debug.getIfAvailable();
+      if (sessions == null) throw new GraphException("DEBUG_DISABLED",404);
+      value = sessions.preparation(user.get(0),space,session,graph,revision,fingerprint,preparation);
+    }
+    var frozen = ExecutionPlanCodec.freeze(value.plan());
+    return reply(200,Map.of("tenantId",value.tenantId(),"orgId",value.orgId(),"spaceId",value.spaceId(),
+        "graphId",value.graphId(),"graphRevision",value.revision().value(),"planFingerprint",value.plan().planFingerprint().value(),
+        "payloadDigest",frozen.digest().value(),"payload",frozen.payload()));
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<Map<String,String>> failure(Exception error) {
+    if (error instanceof GraphException known) return reply(known.status(),Map.of("code",known.code()));
+    if (error instanceof IllegalArgumentException || error instanceof JacksonException
+        || error instanceof java.nio.charset.CharacterCodingException)
+      return reply(400,Map.of("code","INVALID_RUN_PREPARATION_REQUEST"));
+    return reply(503,Map.of("code","RUN_PREPARATION_RESULT_UNKNOWN"));
+  }
+
+  private static ResponseEntity<Map<String,String>> reply(int status, Map<String,String> body) {
+    return ResponseEntity.status(status).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").body(body);
+  }
+}

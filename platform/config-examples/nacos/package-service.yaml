@@ -1,0 +1,32 @@
+# 沿用当前 S1/S2 演示端口，可由部署环境变量覆盖。
+server:
+  port: ${PACKAGE_SERVICE_PORT:18082}
+
+gewu:
+  t02:
+    enabled: true
+  t05:
+    enabled: true
+  t06:
+    enabled: true
+  t08:
+    enabled: true
+  graph-references:
+    enabled: true
+  run-references:
+    enabled: true
+  run-materials:
+    enabled: true
+    capacity: 2
+  package-planning:
+    enabled: true
+    rpc-enabled: true
+    read-capacity: 4
+    recovery-delay-millis: 1000
+    rpc-timeout-millis: 20000
+  # 移除清理任务另行启用，沿用当前演示的默认关闭状态。
+  package-removal:
+    enabled: false
+    # 每轮最多扫描 16 条移除候选。扫描间隔以毫秒为单位。
+    scan-batch-size: ${PACKAGE_REMOVAL_BATCH_SIZE:16}
+    scan-delay-millis: ${PACKAGE_REMOVAL_SCAN_DELAY_MILLIS:1000}

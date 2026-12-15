@@ -1,0 +1,25 @@
+flowchart TB
+  source["n1 设备来源
+温度 K · 事件时间 · 质量"]
+  convert["n2 温标转换
+K → ℃"]
+  filter["n3 质量过滤
+GOOD 通过；其他显式终结"]
+  relation["n4 机组关系解析
+固定快照 rel-a"]
+  join["n5 机组最新值关联
+按事件时间输出快照变化"]
+  alert["n6 持续告警
+大于 85 ℃ 持续 60 秒
+按事件时间区间结算"]
+  sink["n7 告警输出
+按告警身份幂等写入"]
+  errors["n8 错误输出
+保留原设备与原因"]
+  source -->|"e1"| convert
+  convert -->|"e2"| filter
+  filter -->|"e3 main"| relation
+  relation -->|"e4 main"| join
+  join -->|"e5"| alert
+  alert -->|"e6"| sink
+  relation -->|"e7 error"| errors

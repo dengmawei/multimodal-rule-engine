@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StageExchangeMapper">
+  <select id="revision" resultType="io.gewu.platform.control.domain.StageExchange$RevisionHead">
+    SELECT operation_id,exchange_id,result_key,revision,payload_digest FROM task_stage_exchange_revision
+    WHERE operation_id=#{operation} AND exchange_id=#{exchange} AND result_key=#{key}
+  </select>
+  <insert id="saveRevision">
+    INSERT INTO task_stage_exchange_revision (operation_id,exchange_id,result_key,revision,payload_digest)
+    VALUES (#{operationId},#{exchangeId},#{resultKey},#{revision},#{payloadDigest})
+    ON DUPLICATE KEY UPDATE revision=#{revision},payload_digest=#{payloadDigest}
+  </insert>
+</mapper>

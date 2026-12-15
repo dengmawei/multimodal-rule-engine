@@ -1,0 +1,14 @@
+# 独立验证进程配置；路径必须指向真实制品，禁止给插件管理服务完整 classpath。
+workspace.directory=C:/example/config/validation-workspace
+host.id=package-host-local
+workspace.id=package-workspace-local
+service.actor=package-validation-service
+trust.file=C:/example/config/trusted-packages.txt
+runtime.java=C:/example/tools/jdk-17.0.19.10-hotspot/bin/java.exe
+runtime.verifier=REPLACE_WITH_VERIFIER_JAR_PATH
+runtime.contracts=REPLACE_WITH_CONTRACTS_JAR_PATH
+runtime.sdk=REPLACE_WITH_SDK_JAR_PATH
+entry.timeout-seconds=30
+entry.capacity=4
+scan.batch-size=32
+scan.delay-millis=250

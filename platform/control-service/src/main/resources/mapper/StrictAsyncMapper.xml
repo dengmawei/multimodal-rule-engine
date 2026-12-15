@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StrictAsyncMapper">
+  <sql id="identity">operation_id=#{operation} AND delivery_id=#{delivery}</sql>
+  <sql id="attempt">attempt_id=#{attempt} AND session_id=#{session} AND branch_id=#{branch}
+    AND owner_epoch=#{epoch} AND attempt_no=#{generation}</sql>
+  <select id="count" resultType="int">SELECT COUNT(*) FROM task_strict_async_operation WHERE operation_id=#{operation}</select>
+  <select id="page" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE operation_id=#{operation} ORDER BY stage_id,unit_id,input_seq LIMIT 8 OFFSET #{offset}
+  </select>
+  <select id="pending" resultType="string">
+    SELECT delivery_id FROM task_strict_async_operation WHERE operation_id=#{operation}
+      AND phase NOT IN ('MARK_PROTECTED','PROTECTED_END') ORDER BY unit_id,input_seq
+  </select>
+  <select id="head" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE operation_id=#{operation} AND stage_id=#{stage}
+      AND unit_id=#{unit} AND phase NOT IN ('ADMITTED','MARK_WAIT') ORDER BY input_seq DESC LIMIT 1
+  </select>
+  <select id="find" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE <include refid="identity"/>
+  </select>
+  <select id="latest" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE operation_id=#{operation} AND stage_id=#{stage}
+    AND unit_id=#{unit} ORDER BY input_seq DESC LIMIT 1
+  </select>
+  <select id="previous" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE operation_id=#{operation} AND stage_id=#{stage}
+    AND unit_id=#{unit} AND input_seq=#{sequence}-1
+  </select>
+  <select id="unsettled" resultType="int">
+    SELECT COUNT(*) FROM task_strict_async_operation WHERE operation_id=#{operation} AND phase NOT IN ('PROTECTED_END','MARK_PROTECTED')
+  </select>
+  <insert id="admit">
+    INSERT INTO task_strict_async_operation (operation_id,delivery_id,stage_id,unit_id,input_seq,input_payload,
+      admitted_millis,deadline_millis,max_attempts,phase)
+    VALUES (#{operation},#{delivery},#{stage},#{unit},#{sequence},#{event},#{now},#{deadline},#{maxAttempts},
+      COALESCE(#{initialPhase},'ADMITTED'))
+  </insert>
+  <update id="start">
+    UPDATE task_strict_async_operation SET phase='STARTED',request_id=#{request},start_payload=#{start},start_digest=#{digest}
+    WHERE <include refid="identity"/> AND phase='ADMITTED'
+  </update>
+  <update id="protectStart">
+    UPDATE task_strict_async_operation SET phase='READY' WHERE <include refid="identity"/>
+    AND phase='STARTED' AND start_digest=#{digest}
+  </update>
+  <update id="reserve">
+    UPDATE task_strict_async_operation SET phase='IN_FLIGHT',attempt_id=#{attempt},attempt_no=#{generation},
+      session_id=#{session},branch_id=#{branch},owner_epoch=#{epoch},expires_millis=#{expires}
+    WHERE <include refid="identity"/> AND phase='READY' AND start_digest=#{digest}
+      AND #{generation}=attempt_no+1 AND #{generation} &lt;= max_attempts
+      AND #{now} &lt; #{expires} AND #{expires} &lt;= deadline_millis
+  </update>
+  <update id="retry">
+    UPDATE task_strict_async_operation SET phase='READY'
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+      AND expires_millis &lt;= #{now} AND #{now} &lt; deadline_millis AND attempt_no &lt; max_attempts
+  </update>
+  <update id="receive">
+    UPDATE task_strict_async_operation SET phase='RESULT_COMMITTED',outcome_payload=#{outcome},outcome_status=#{status}
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+      AND #{now} &lt; expires_millis
+  </update>
+  <update id="retryPhysicalTimeout">
+    UPDATE task_strict_async_operation SET phase='READY'
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+      AND #{now} &lt; expires_millis AND #{now} &lt; deadline_millis AND attempt_no &lt; max_attempts
+  </update>
+  <select id="unobserved" resultType="int">
+    SELECT COUNT(*) FROM task_strict_async_operation WHERE operation_id=#{operation}
+      AND phase NOT IN ('IN_FLIGHT','READY','PROTECTED_END','MARK_PROTECTED')
+  </select>
+  <update id="cancelResult">
+    UPDATE task_strict_async_operation SET phase='RESULT_COMMITTED',outcome_payload=#{outcome},outcome_status='CANCELLED'
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+  </update>
+  <update id="rebindDebugAttempt">
+    UPDATE task_strict_async_operation SET attempt_id=#{newAttempt},session_id=#{newSession},branch_id=#{newBranch},owner_epoch=#{newEpoch}
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+  </update>
+  <update id="timeout">
+    UPDATE task_strict_async_operation SET phase='RESULT_COMMITTED',outcome_payload=#{outcome},outcome_status='TIMEOUT'
+    WHERE <include refid="identity"/> AND phase='IN_FLIGHT' AND <include refid="attempt"/>
+      AND expires_millis &lt;= #{now} AND (deadline_millis &lt;= #{now} OR attempt_no=max_attempts)
+  </update>
+  <update id="expireReady">
+    UPDATE task_strict_async_operation SET phase='RESULT_COMMITTED',outcome_payload=#{outcome},outcome_status='TIMEOUT'
+    WHERE <include refid="identity"/> AND phase='READY' AND deadline_millis &lt;= #{now}
+  </update>
+  <update id="finish">
+    UPDATE task_strict_async_operation SET phase='ENDED',end_payload=#{end},end_digest=#{endDigest}
+    WHERE <include refid="identity"/> AND phase='RECEIVED' AND request_id=#{request} AND start_digest=#{digest}
+  </update>
+  <update id="protectResult">
+    UPDATE task_strict_async_operation SET phase='RECEIVED' WHERE <include refid="identity"/>
+    AND phase='RESULT_COMMITTED' AND start_digest=#{digest} AND outcome_payload=#{outcome}
+  </update>
+  <update id="protectEnd">
+    UPDATE task_strict_async_operation SET phase='PROTECTED_END' WHERE <include refid="identity"/>
+    AND phase='ENDED' AND end_digest=#{endDigest}
+  </update>
+  <select id="latestMarker" resultType="io.gewu.platform.control.persistence.StrictAsyncMapper$Entry">
+    SELECT * FROM task_strict_async_operation WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+      AND phase IN ('MARK_WAIT','MARK_COMMITTED','MARK_PROTECTED') AND JSON_UNQUOTE(JSON_EXTRACT(input_payload,'$.kind'))=#{kind}
+    ORDER BY input_seq DESC LIMIT 1
+  </select>
+  <update id="mark">
+    UPDATE task_strict_async_operation SET phase='MARK_COMMITTED',end_payload=#{end},end_digest=#{endDigest}
+    WHERE <include refid="identity"/> AND phase='MARK_WAIT'
+  </update>
+  <update id="protectMarker">
+    UPDATE task_strict_async_operation SET phase='MARK_PROTECTED' WHERE <include refid="identity"/>
+    AND phase='MARK_COMMITTED' AND end_digest=#{endDigest}
+  </update>
+</mapper>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <sql id="timeExecutionFrameColumns">
+    operation_id, stage_id, unit_id, commit_branch_id, state_seq, trigger_id, frame_digest, payload, progress_delivery_id
+  </sql>
+  <select id="byTrigger" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit} AND trigger_id=#{trigger}
+  </select>
+  <select id="framesAfter" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND state_seq&gt;#{baseSeq}
+    ORDER BY state_seq LIMIT #{limit}
+  </select>
+  <select id="hasFramesAfterCheckpoints" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_execution_frame
+      WHERE operation_id=#{operation} AND
+      <foreach collection="bases" item="base" open="(" separator=" OR " close=")">
+        (stage_id=#{base.stageId} AND unit_id=#{base.unitId} AND state_seq&gt;#{base.baseSeq})
+      </foreach>
+    )
+  </select>
+  <delete id="deleteFramesThrough">
+    DELETE FROM task_time_execution_frame
+    WHERE operation_id=#{checkpoint.operationId} AND stage_id=#{checkpoint.stageId} AND unit_id=#{checkpoint.unitId}
+      AND state_seq&lt;=#{checkpoint.baseSeq}
+  </delete>
+  <select id="frameAt" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND state_seq=#{sequence}
+  </select>
+  <select id="orderedFrames" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+    ORDER BY state_seq
+  </select>
+  <select id="publications" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND progress_delivery_id=#{cause}
+    ORDER BY unit_id
+  </select>
+  <select id="dataEmissionFrames" resultType="io.gewu.platform.control.domain.TimeExecution$Material">
+    SELECT <include refid="timeExecutionFrameColumns"/>
+    FROM task_time_execution_frame
+    WHERE operation_id=#{operation} AND stage_id=#{stage}
+      AND JSON_CONTAINS(payload, '{"kind":"DATA"}', '$.outputs')=1
+    <if test="after != null">
+      AND (unit_id&gt;#{after.unitId} OR (unit_id=#{after.unitId} AND state_seq&gt;#{after.stateSeq}))
+    </if>
+    ORDER BY unit_id,state_seq LIMIT #{limit}
+  </select>
+  <insert id="insertFrame">
+    INSERT INTO task_time_execution_frame (<include refid="timeExecutionFrameColumns"/>)
+    VALUES (#{operationId}, #{stageId}, #{unitId}, #{commitBranchId}, #{stateSeq}, #{triggerId},
+      #{frameDigest}, #{payload}, #{progressDeliveryId,jdbcType=VARCHAR})
+  </insert>
+</mapper>

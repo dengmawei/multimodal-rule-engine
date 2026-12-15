@@ -1,0 +1,17 @@
+# 这是 Spring 外置配置模板；凭据通过环境变量提供，不提交到仓库。
+spring.cloud.nacos.config.enabled=true
+spring.cloud.nacos.discovery.enabled=true
+spring.cloud.nacos.config.server-addr=${NACOS_SERVER_ADDR}
+spring.cloud.nacos.discovery.server-addr=${NACOS_SERVER_ADDR}
+spring.cloud.nacos.config.namespace=${NACOS_NAMESPACE}
+spring.cloud.nacos.discovery.namespace=${NACOS_NAMESPACE}
+spring.cloud.nacos.config.group=${NACOS_GROUP}
+spring.cloud.nacos.discovery.group=${NACOS_GROUP}
+spring.cloud.nacos.config.username=${NACOS_USERNAME}
+spring.cloud.nacos.config.password=${NACOS_PASSWORD}
+spring.cloud.nacos.discovery.username=${NACOS_USERNAME}
+spring.cloud.nacos.discovery.password=${NACOS_PASSWORD}
+# 部署引导文件。公共配置先导入，服务级配置后导入，可覆盖公共项。
+# 使用实际 Namespace ID。正式部署使用必需导入，防止缺配置时静默回到本地值。
+# 业务装配、信任与执行配置通过发布配置后滚动重启生效。
+spring.config.import=nacos:gewu-common.properties?group=${NACOS_GROUP}&refreshEnabled=false,nacos:${NACOS_DATA_ID:${spring.application.name}.properties}?group=${NACOS_GROUP}&refreshEnabled=false

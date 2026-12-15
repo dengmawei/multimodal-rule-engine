@@ -1,0 +1,34 @@
+flowchart TB
+  ui["前端 / 管理 API"]
+  task["任务与期望状态管理"]
+  store["控制记录与权威条件更新
+期望 · 操作 · 命令 · 归属"]
+  reconcile["Reconciler
+核对证据并推进操作"]
+  deploy["部署编排"]
+  schedule["资源调度与扩缩容"]
+  registry["Worker 注册与健康"]
+  migration["迁移与恢复协调"]
+  authority["UnitDirectory / Authority
+归属与执行授权"]
+  dispatch["命令派发与结果查询"]
+  worker["Worker Agent 与运行时
+执行 · 提交 · 恢复 · 冻结"]
+  status["状态汇总与审计"]
+  ui --> task
+  task --> store
+  store --> reconcile
+  reconcile --> deploy
+  reconcile --> schedule
+  registry --> schedule
+  schedule --> migration
+  deploy --> dispatch
+  deploy --> authority
+  migration --> dispatch
+  migration --> authority
+  authority --> store
+  dispatch --> worker
+  worker -->|"心跳与能力"| registry
+  worker -->|"步骤证据与实际状态"| store
+  store --> status
+  status --> ui

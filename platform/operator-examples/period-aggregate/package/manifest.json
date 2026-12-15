@@ -1,0 +1,34 @@
+{
+  "packageFormatVersion": "1.1-candidate",
+  "packageId": "gewu-period-temperature",
+  "packageVersion": "0.2.0",
+  "operatorType": "gewu.industrial.period-temperature",
+  "definition": "definition.json",
+  "configSchema": "schemas/config.schema.json",
+  "compatibility": {
+    "backendSdkMajor": 1,
+    "frontendBridgeMajor": 1,
+    "javaRelease": 17,
+    "contractProfile": "wp01-candidate-1"
+  },
+  "requiredCapabilities": [
+    "KEYED_STATE_V1",
+    "EVENT_TIME_TIMER_V1",
+    "NAMESPACED_VALUE_STATE_V1",
+    "WATERMARK_AWARE_V1",
+    "BOUNDED_FINALIZE_BEFORE_TERMINAL"
+  ],
+  "providedCapabilities": ["PORT_DISCOVERY_V1"],
+  "backend": {
+    "mode": "java-plugin",
+    "entryJar": "backend/operator.jar",
+    "plannerClass": "io.gewu.examples.periodaggregate.PeriodAggregatePlanner",
+    "factoryClass": "io.gewu.examples.periodaggregate.PeriodAggregateFactory"
+  },
+  "frontend": {
+    "mode": "iframe",
+    "entry": "frontend/index.html",
+    "previewContextProfile": "PACKAGE_PREVIEW_V1",
+    "requestedCapabilities": ["config.validate"]
+  }
+}

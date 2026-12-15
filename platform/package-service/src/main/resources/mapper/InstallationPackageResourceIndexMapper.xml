@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <insert id="insertIndex">INSERT INTO package_resource_index (operation_id,tenant_id,org_id,space_id,digest,profile_id,profile_description,inventory_digest,entry_count) VALUES (#{id},#{s.tenantId},#{s.orgId},#{s.spaceId},#{h.digest},#{h.profileId},#{h.profileDescription},#{h.inventoryDigest},#{h.entryCount})</insert>
+  <select id="index" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$IndexHeader">SELECT digest,profile_id,profile_description,inventory_digest,entry_count FROM package_resource_index WHERE <include refid="scope"/> AND operation_id=#{id}</select>
+</mapper>

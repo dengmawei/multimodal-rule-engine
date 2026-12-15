@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant U as 页面宿主
+  participant P as 包与图服务
+  participant L as Planner
+  participant C as 控制面
+  participant W as Worker
+  participant D as 输入与恢复保管
+  participant T as 隔离捕获目标
+  U->>P: 上传并校验包、获取页面用途引用
+  P-->>U: 同摘要页面与能力
+  U->>L: 固定配置与契约解析
+  L-->>U: 规范化配置、端口、诊断
+  U->>P: saveId 与图 CAS 保存
+  U->>C: 启动已保存图的隔离样本运行
+  C->>L: 固定输入规划并复核
+  C->>W: 原操作准备同摘要实例
+  W-->>C: 被动 READY
+  C->>W: 核验归属和授权后激活
+  U->>D: 输入 300 K，固定来源身份
+  D->>W: 可靠接管后有序投递
+  W->>D: 完整帧及输出、发送元数据
+  D-->>W: 有效恢复前沿覆盖
+  W->>T: 同 effectId 派发 26.85 Cel
+  T-->>W: 原子效果确认
+  W->>D: ACK 元数据恢复确认
+  U->>T: 查询精确结果和捕获完整性
+  U->>C: 正常停止或查询自然结束
+  C->>W: 排空、冻结、撤权与资源关闭
+  C->>P: 按责任释放用途引用

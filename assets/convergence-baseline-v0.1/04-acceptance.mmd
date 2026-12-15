@@ -1,0 +1,11 @@
+flowchart TB
+  req["R 需求及已确认目标"] --> contracts["K 契约组
+G 缺口与决策"]
+  contracts --> slice["S 交付切片与能力准入"]
+  slice --> scenario["A 平台验收
+T 工业模板"]
+  scenario --> evidence["E 权威证据与受控结果"]
+  evidence --> verdict["分别判定
+契约、计算、业务、交付、释放"]
+  verdict --> review["通过或列明阻塞
+不把未运行算通过"]

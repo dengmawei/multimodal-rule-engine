@@ -1,0 +1,21 @@
+flowchart TB
+  device["S2 设备阶段
+副本与设备状态保持原位"]
+  router["S3 入口与路由
+只调整 G1 的 owner"]
+  old["S3 原副本 R1
+继续处理 G2、G3"]
+  fresh["S3 新副本 R3
+接管 G1 状态与定时器"]
+  other["S3 原副本 R2
+继续处理 G4、G5"]
+  downstream["S4 告警阶段
+独立保留告警状态"]
+  device --> router
+  router --> old
+  router --> fresh
+  router --> other
+  old -.->|"G1 预复制与交接"| fresh
+  old --> downstream
+  fresh --> downstream
+  other --> downstream

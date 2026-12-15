@@ -1,0 +1,18 @@
+flowchart TB
+  browser["浏览器：画布与随包页面"] --> management["控制应用
+目录、图、Planner、控制、来源协调"]
+  management --> workerA["Worker A
+Agent、内核、运行时包宿主"]
+  management -. "故障后准备并授权" .-> workerB["替换 Worker B"]
+  input["固定输入 / 可靠入口"] --> workerA
+  input --> workerB
+  management <--> authority["权威控制 / 包材料"]
+  workerA <--> recovery["完整帧与恢复确认材料"]
+  workerB <--> recovery
+  workerA --> capture["隔离捕获目标
+效果与去重身份原子保存"]
+  workerB --> capture
+  input --> custody["输入、Lane、Inbox 保管材料"]
+  management --> observe["观测和审计查询投影"]
+  workerA -.-> observe
+  workerB -.-> observe

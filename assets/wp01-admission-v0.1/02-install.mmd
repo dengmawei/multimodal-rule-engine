@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant U as 管理用户
+  participant A as 安装 API
+  participant C as 目录与操作记录
+  participant B as 包材料服务
+  participant V as 独立验证器
+  U->>A: 原请求身份、空间、包字节
+  A->>C: 鉴权后持久接纳意图与最小审计
+  A->>B: staging 完整原包，计算并核验摘要
+  A->>C: UPLOADED，固定 digest 与操作
+  A->>A: 静态路径、Schema、字节码检查
+  A->>C: VALIDATING 与 attempt
+  A->>V: 同摘要只读材料和验证 profile
+  V-->>A: 入口与释放报告或明确失败
+  A->>B: 确认完整材料及受保护索引
+  A->>C: CAS 登记 AVAILABLE、绑定、报告与审计
+  alt 响应丢失
+    U->>A: 查询原 operationId
+    A->>C: 读取权威结果
+  end
+  A-->>U: 目录状态与验证范围

@@ -1,0 +1,34 @@
+# Nacos Data ID：control-service.properties。
+# 控制面依服务名选择包服务和工作台。worker.origin 仍由本机分配和会话绑定。
+gewu.run-start.workbench-service-id=workbench-service
+gewu.run-start.packages-service-id=package-service
+# gewu.run-start.sample-commit-permit-millis=60000
+# 严格异步运行和查询由 Nacos 启用；需已迁移控制库、启用固定 Worker 并准备只读执行器。
+gewu.strict-async.enabled=false
+# 每个受控运行的累计来源保管额度（1～256），达到后拒绝接管，已有完成通道可用。
+gewu.strict-async.retained-inputs=128
+# 库钟从接管起计的请求总期限，单位毫秒，100～600000。
+gewu.strict-async.timeout-millis=60000
+# 单次执行租约毫秒，不大于请求总期限。超期响应失效。
+gewu.strict-async.attempt-millis=10000
+# 同一持久请求最多只读尝试次数，范围 1～8，耗尽后由完成通道投递超时。
+gewu.strict-async.max-attempts=3
+# 已启用严格异步时，原 scope 的调度责任由控制服务自动接续。仅显式步进联验时在 Nacos 关闭。
+gewu.strict-async.auto-advance=true
+# 同组控制服务持同一 Worker 环境与服务归属；重启保留此名。独立环境指定独立组以隔离自动领取。
+gewu.strict-async.dispatch-group=control-service
+# 单实例同时在途的外部只读查询数，范围 1～16。超时与完成通道独立于查询工作槽。
+gewu.strict-async.parallel-attempts=4
+
+# 调试工作台专用执行入口。默认关闭；需控制库 V035、工作台和控制服务各自注入 GEWU_DEBUG_RUN_SERVICE_TOKEN。
+gewu.debug-run.enabled=false
+
+# 库钟固定调试会话期限。默认一小时；范围 1000～86400000 毫秒。
+gewu.debug-run.session-ttl-millis=3600000
+
+# 相同控制与 Worker 部署环境共享到期收回职责。默认 control-service，独立环境配置各自的稳定名称。
+gewu.debug-run.retirement-group=control-service
+
+# 默认关闭。仅控制库 V037 和受控 Worker 根地址都已准备的隔离环境启用。
+gewu.stage-placement.enabled=false
+# gewu.stage-placement.worker-origins.worker-b=http://127.0.0.1:18086

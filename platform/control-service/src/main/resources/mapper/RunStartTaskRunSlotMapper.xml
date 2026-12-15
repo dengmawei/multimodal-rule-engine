@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <insert id="ensureTask">
+    INSERT INTO task_run_slot (tenant_id,org_id,space_id,task_id,graph_id)
+    VALUES (#{a.tenantId},#{a.orgId},#{a.spaceId},#{c.taskId},#{c.graphId})
+    ON DUPLICATE KEY UPDATE task_id=task_id
+  </insert>
+  <select id="lockTask" resultType="io.gewu.platform.control.persistence.RunStartMapper$TaskSlot">
+    SELECT graph_id,active_run_id FROM task_run_slot WHERE <include refid="actorScope"/> AND task_id=#{task} FOR UPDATE
+  </select>
+  <update id="assignTask">
+    UPDATE task_run_slot SET active_run_id=#{r.runId} WHERE <include refid="rowScope"/> AND task_id=#{r.taskId}
+      AND graph_id=#{r.graphId} AND active_run_id IS NULL
+  </update>
+  <update id="releaseTask">
+    UPDATE task_run_slot SET active_run_id=NULL WHERE <include refid="rowScope"/> AND task_id=#{r.taskId}
+      AND active_run_id=#{r.runId}
+  </update>
+</mapper>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphSaveMapper">
+  <insert id="audit">INSERT INTO rule_graph_save_audit
+    (event_id,operation_id,tenant_id,org_id,space_id,actor_id,service_actor,event_type,detail)
+    VALUES (#{eventId},#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},
+      CASE WHEN #{event}='ACCEPTED' THEN #{r.actorId} ELSE #{r.serviceActor} END,#{r.serviceActor},#{event},#{detail})
+  </insert>
+  <insert id="cancelAudit">INSERT INTO rule_graph_save_audit
+    (event_id,operation_id,tenant_id,org_id,space_id,actor_id,service_actor,event_type,detail)
+    VALUES (#{eventId},#{r.operationId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{actor},#{r.serviceActor},'CANCELLED','CANCELLED')
+  </insert>
+</mapper>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="gate" resultType="io.gewu.platform.control.domain.InitialRunAuthority$Gate">
+    SELECT operation_id,run_id,run_scope,decision_id,command_id,worker_id,session_id,layout_digest,mode,revision
+    FROM task_run_gate WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertGate">
+    INSERT INTO task_run_gate (operation_id,run_id,run_scope,decision_id,command_id,worker_id,session_id,layout_digest,mode,revision)
+    VALUES (#{gate.operationId},#{gate.runId},#{gate.runScope},#{gate.decisionId},#{gate.commandId},#{gate.workerId},
+      #{gate.sessionId},#{gate.layoutDigest},#{gate.mode},#{gate.revision})
+  </insert>
+  <update id="closeGate">
+    UPDATE task_run_gate SET mode='CLOSED',revision=revision+1 WHERE operation_id=#{gate.operationId}
+      AND revision=#{gate.revision} AND mode IN ('PREPARING','RUNNING','DRAINING')
+  </update>
+  <update id="openSampleGate">
+    UPDATE task_run_gate SET mode='RUNNING',revision=revision+1 WHERE operation_id=#{gate.operationId}
+      AND decision_id=#{gate.decisionId} AND revision=#{gate.revision} AND mode='PREPARING'
+  </update>
+  <update id="drainSampleGate">
+    UPDATE task_run_gate SET mode='DRAINING',revision=revision+1 WHERE operation_id=#{gate.operationId}
+      AND decision_id=#{gate.decisionId} AND revision=#{gate.revision} AND mode=#{gate.mode}
+      AND mode IN ('RUNNING','PAUSING','PAUSED')
+  </update>
+  <update id="fenceSampleGate">
+    UPDATE task_run_gate SET mode='RECOVERING',revision=revision+1 WHERE operation_id=#{gate.operationId}
+      AND command_id=#{gate.commandId} AND session_id=#{gate.sessionId} AND revision=#{gate.revision} AND mode=#{gate.mode}
+  </update>
+  <update id="activateRecoveredGate">
+    UPDATE task_run_gate SET mode=#{mode},revision=revision+1,command_id=#{candidate.commandId},
+      worker_id=#{candidate.workerId},session_id=#{candidate.sessionId},layout_digest=#{layout}
+    WHERE operation_id=#{gate.operationId} AND command_id=#{gate.commandId} AND session_id=#{gate.sessionId}
+      AND revision=#{gate.revision} AND mode='RECOVERING'
+  </update>
+  <update id="changeSamplePauseGate">
+    UPDATE task_run_gate SET mode=#{next},revision=revision+1 WHERE operation_id=#{gate.operationId}
+      AND mode=#{gate.mode} AND revision=#{gate.revision} AND command_id=#{gate.commandId} AND session_id=#{gate.sessionId}
+  </update>
+</mapper>

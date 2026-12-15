@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StrictAsyncDispatchMapper">
+  <sql id="scope">operation_id=#{t.operationId} AND delivery_id=#{t.deliveryId} AND run_scope=#{t.runScope}
+    AND tenant_id=#{t.tenantId} AND org_id=#{t.orgId} AND space_id=#{t.spaceId}
+    AND service_actor=#{t.serviceActor} AND dispatch_group=#{t.dispatchGroup}</sql>
+  <select id="next" resultType="io.gewu.platform.control.domain.StrictAsync$Ticket">
+    SELECT operation_id,delivery_id,run_scope,tenant_id,org_id,space_id,service_actor,dispatch_group
+    FROM task_strict_async_dispatch WHERE dispatch_group=#{group} AND service_actor=#{actor}
+      AND available_millis &lt;= #{now} ORDER BY available_millis,operation_id,delivery_id LIMIT 1
+  </select>
+  <insert id="insert">
+    INSERT INTO task_strict_async_dispatch(operation_id,delivery_id,run_scope,tenant_id,org_id,space_id,service_actor,dispatch_group)
+    VALUES(#{t.operationId},#{t.deliveryId},#{t.runScope},#{t.tenantId},#{t.orgId},#{t.spaceId},#{t.serviceActor},#{t.dispatchGroup})
+  </insert>
+  <update id="reserve">
+    UPDATE task_strict_async_dispatch SET lease_id=#{lease},available_millis=#{until} WHERE <include refid="scope"/>
+    AND available_millis &lt;= #{now}
+  </update>
+  <select id="held" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM task_strict_async_dispatch WHERE <include refid="scope"/>
+      AND lease_id=#{lease} AND available_millis>#{now})
+  </select>
+  <update id="defer">
+    UPDATE task_strict_async_dispatch SET lease_id=NULL,available_millis=#{until} WHERE <include refid="scope"/> AND lease_id=#{lease}
+  </update>
+  <delete id="finish">
+    DELETE FROM task_strict_async_dispatch WHERE <include refid="scope"/> AND lease_id=#{lease}
+  </delete>
+  <delete id="releaseCompleted">
+    DELETE FROM task_strict_async_dispatch WHERE operation_id=#{op} AND delivery_id=#{delivery}
+  </delete>
+</mapper>

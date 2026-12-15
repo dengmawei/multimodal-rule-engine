@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="analysisRange" resultType="io.gewu.platform.control.domain.InputProgress$RangeRow">
+    SELECT operation_id, start_millis, end_millis
+    FROM task_time_analysis_range WHERE operation_id=#{operation}
+  </select>
+  <insert id="insertAnalysisRange">
+    INSERT INTO task_time_analysis_range (operation_id, start_millis, end_millis)
+    VALUES (#{operationId}, #{startMillis}, #{endMillis})
+  </insert>
+</mapper>

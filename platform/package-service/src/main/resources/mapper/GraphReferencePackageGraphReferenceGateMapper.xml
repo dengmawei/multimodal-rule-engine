@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.references.persistence.GraphReferenceMapper">
+  <insert id="ensureGate">INSERT INTO package_graph_reference_gate (tenant_id,org_id,space_id,reference_id,service_actor,state) VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{id},#{service},'OPEN') ON DUPLICATE KEY UPDATE reference_id=reference_id</insert>
+  <select id="lockGate" resultType="io.gewu.platform.packages.references.persistence.GraphReferenceMapper$Gate">SELECT service_actor,state FROM package_graph_reference_gate WHERE <include refid="scope"/> AND reference_id=#{id} FOR UPDATE</select>
+  <update id="closeGate">UPDATE package_graph_reference_gate SET state='CLOSED' WHERE <include refid="scope"/> AND reference_id=#{id} AND service_actor=#{service} AND state='OPEN'</update>
+</mapper>

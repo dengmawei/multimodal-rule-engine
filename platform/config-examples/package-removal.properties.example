@@ -1,0 +1,7 @@
+# Spring 外置配置示例，不是普通 Properties 子文件；不包含任何凭据。
+# 必需：部署新版写入方前显式应用 V014，即使移除开关关闭；停止旧版本写入进程。
+# 开启协调器还需启用 T02/T05/T06/T08，原外置配置保持有效。
+gewu.package-removal.enabled=${PACKAGE_REMOVAL_ENABLED:false}
+# 可选，默认 16 / 1000；限制单轮工作量，不限制持久责任总量。
+gewu.package-removal.scan-batch-size=${PACKAGE_REMOVAL_BATCH_SIZE:16}
+gewu.package-removal.scan-delay-millis=${PACKAGE_REMOVAL_SCAN_DELAY_MILLIS:1000}

@@ -1,0 +1,27 @@
+flowchart TB
+  upstream["上游交付记录
+未可靠确认的副本继续保留"]
+  inbox["稳定 UnitInbox
+保管输入、去重与序号"]
+  old["旧 owner
+处理至 C，冻结于 F"]
+  pending["C 后输入
+保持原接收位置与内容"]
+  target["目标 owner
+被动恢复 F，授权后接续"]
+  output["F 中的待发 Outbox
+保持 outputId 与原目标"]
+  external["外部目标
+幂等记录或效果查询"]
+  refs["恢复与保留清单
+C / F / R / 分支 / 输入覆盖"]
+  upstream --> inbox
+  inbox -->|"切点前"| old
+  inbox -->|"切点后"| pending
+  old -->|"完整状态及交付责任"| target
+  pending -->|"新授权生效后"| target
+  target --> output
+  output --> external
+  refs -.-> inbox
+  refs -.-> target
+  refs -.-> output

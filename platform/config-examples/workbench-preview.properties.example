@@ -1,0 +1,9 @@
+# 工作台只管理自己的持久会话和关闭待办。
+connections.file=C:/example/config/workbench-connections.properties
+service.actor=workbench-preview-service
+management.origin=http://localhost:8080
+plugin.origin=http://127.0.0.1:8083
+preview.lifetime-seconds=600
+request.timeout-millis=5000
+reconcile.delay-millis=1000
+reconcile.batch=16

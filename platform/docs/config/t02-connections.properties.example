@@ -1,0 +1,10 @@
+# Copy OUTSIDE repository and replace placeholders. Never commit the filled copy.
+jdbc.url=jdbc:mysql://mysql.example.invalid:3306/gewu_it?sslMode=REQUIRED&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=15000
+jdbc.username=REPLACE_OUTSIDE_REPOSITORY
+jdbc.password=REPLACE_OUTSIDE_REPOSITORY
+s3.endpoint=http://s3.example.invalid:9010
+s3.bucket=gewu-it-packages
+s3.prefix=wp01-t02/
+s3.access-key=REPLACE_OUTSIDE_REPOSITORY
+s3.secret-key=REPLACE_OUTSIDE_REPOSITORY
+# REQUIRED encrypts JDBC but does not verify server identity. Production TLS remains unaccepted.

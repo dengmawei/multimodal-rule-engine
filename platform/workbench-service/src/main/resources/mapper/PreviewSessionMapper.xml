@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.preview.persistence.PreviewSessionMapper">
+  <sql id="columns">session_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,grant_id,page_instance_id,node_id,digest,catalog_generation,deadline_millis,read_only,phase,revision,close_reason,error_code</sql>
+  <insert id="insert">INSERT INTO workbench_preview_session (<include refid="columns"/>) VALUES
+    (#{r.sessionId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.requestId},#{r.grantId},#{r.pageInstanceId},#{r.nodeId},#{r.digest},#{r.catalogGeneration},#{r.deadlineMillis},#{r.readOnly},#{r.phase},#{r.revision},#{r.closeReason},#{r.errorCode})
+    ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <select id="request" resultType="io.gewu.platform.workbench.preview.domain.PreviewSession">SELECT <include refid="columns"/> FROM workbench_preview_session WHERE space_id=#{space} AND actor_id=#{actor} AND request_id=#{request}</select>
+  <select id="lockRequest" resultType="io.gewu.platform.workbench.preview.domain.PreviewSession">SELECT <include refid="columns"/> FROM workbench_preview_session WHERE space_id=#{space} AND actor_id=#{actor} AND request_id=#{request} FOR UPDATE</select>
+  <select id="find" resultType="io.gewu.platform.workbench.preview.domain.PreviewSession">SELECT <include refid="columns"/> FROM workbench_preview_session WHERE session_id=#{id}</select>
+  <select id="lock" resultType="io.gewu.platform.workbench.preview.domain.PreviewSession">SELECT <include refid="columns"/> FROM workbench_preview_session WHERE session_id=#{id} FOR UPDATE</select>
+  <update id="update">UPDATE workbench_preview_session SET phase=#{r.phase},deadline_millis=#{r.deadlineMillis},read_only=#{r.readOnly},close_reason=#{r.closeReason},error_code=#{r.errorCode},revision=revision+1 WHERE session_id=#{r.sessionId} AND revision=#{r.revision}</update>
+  <select id="candidates" resultType="io.gewu.platform.workbench.preview.domain.PreviewSession">SELECT <include refid="columns"/> FROM workbench_preview_session WHERE service_actor=#{service} AND phase!='CLOSED' AND (phase='CLOSING' OR deadline_millis &lt;= #{now}) <if test="after != null">AND session_id &gt; #{after}</if> ORDER BY session_id LIMIT #{limit}</select>
+</mapper>

@@ -1,0 +1,28 @@
+flowchart TB
+  upload["上传完整算子包"]
+  check["静态校验与隔离验证
+入口 · 依赖 · SDK · 资源"]
+  catalog["包目录与制品存储
+以摘要标识同一包"]
+  page["前端页面容器
+按摘要加载 iframe"]
+  planner["规划服务
+加载 Planner 与契约"]
+  worker["计算 Worker
+加载 Factory 与 Java 算子"]
+  config["节点配置
+前端桥接与后端校验"]
+  plan["当前执行计划
+有效契约 · 状态 · 分区"]
+  runner["OperatorRunner
+统一事件与托管状态"]
+  upload --> check
+  check -->|"验证通过后启用"| catalog
+  catalog --> page
+  catalog --> planner
+  catalog --> worker
+  page --> config
+  config --> planner
+  planner --> plan
+  plan --> worker
+  worker --> runner

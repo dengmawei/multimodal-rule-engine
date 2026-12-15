@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="sampleRecords" resultType="io.gewu.platform.control.domain.SampleInput$StoredRecord">
+    SELECT source_position,event_id,event_digest,event_payload
+    FROM task_sample_source_record WHERE operation_id=#{r.operationId} ORDER BY source_position
+  </select>
+  <insert id="insertSampleRecords">
+    INSERT INTO task_sample_source_record (operation_id,source_position,event_id,event_digest,event_payload) VALUES
+    <foreach collection="records" item="record" separator=",">
+      (#{source.operationId},#{record.sourcePosition},#{record.eventId},#{record.eventDigest},#{record.eventPayload})
+    </foreach>
+  </insert>
+  <select id="sampleRecord" resultType="io.gewu.platform.control.domain.SampleInput$StoredRecord">
+    SELECT source_position,event_id,event_digest,event_payload FROM task_sample_source_record
+    WHERE operation_id=#{r.operationId} AND source_position=#{position}
+  </select>
+</mapper>

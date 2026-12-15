@@ -1,0 +1,208 @@
+package io.gewu.platform.worker.api;
+
+import io.gewu.platform.plan.WorkerPreparation.*;
+import io.gewu.platform.plan.WorkerPreparationCodec;
+import io.gewu.platform.plan.InitialUnitPreparation;
+import io.gewu.platform.plan.SampleRound;
+import io.gewu.platform.plan.ExecutionFrame;
+import io.gewu.platform.plan.TimeExecutionWork;
+import io.gewu.platform.plan.TimeDataBatch;
+import io.gewu.platform.plan.TimeUnitPreparation;
+import io.gewu.platform.plan.StrictAsyncWork.*;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.config.PreparationConfiguration.Local;
+import io.gewu.platform.worker.host.PassiveOperatorLoader;
+import io.gewu.platform.worker.host.PackageMaterialClient;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+
+@RestController
+@RequestMapping(path="/internal/worker",produces="application/json")
+@ConditionalOnProperty(name="gewu.worker-preparation.enabled",havingValue="true")
+public final class PreparationController {
+  private final PreparationLedger ledger;
+  private final PassiveOperatorLoader loader;
+  private final byte[] token;
+
+  public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local) {
+    this.ledger=ledger;
+    this.loader=loader;
+    token=local.controlToken().getBytes(StandardCharsets.UTF_8);
+  }
+
+  @GetMapping("/identity")
+  public ResponseEntity<IdentityProof> identity(HttpServletRequest request) throws IOException {
+    authorize(request);
+    empty(request);
+    return reply(200,ledger.identity());
+  }
+
+  @GetMapping("/sessions/{session}/preparations/{command}")
+  public ResponseEntity<?> query(@PathVariable String session,@PathVariable String command,HttpServletRequest request) throws IOException {
+    authorize(request);
+    empty(request);
+    var result = ledger.find(command,session);
+    return result==null ? reply(404,Map.of("code","WORKER_COMMAND_NOT_FOUND")) : reply(200,result);
+  }
+
+  @PostMapping(path="/preparations",consumes="application/json")
+  public ResponseEntity<Receipt> prepare(HttpServletRequest request) throws Exception {
+    var command = read(request);
+    return reply(200,ledger.prepare(command.commandId(),command.sessionId(),command.runId(),command.digest(),() -> loader.open(command)));
+  }
+
+  @PostMapping(path="/preparations/close",consumes="application/json")
+  public ResponseEntity<Receipt> close(HttpServletRequest request) throws Exception {
+    var command = read(request);
+    return reply(200,ledger.close(command.commandId(),command.sessionId(),command.runId(),command.digest()));
+  }
+
+  @PostMapping(path="/initial-units",consumes="application/json")
+  public ResponseEntity<InitialUnitPreparation.Ready> prepareUnits(HttpServletRequest request) throws IOException {
+    return reply(200,ledger.prepareUnits(read(request)));
+  }
+
+  @PostMapping(path="/sample-round",consumes="application/json")
+  public ResponseEntity<SampleRound.Result> sampleRound(HttpServletRequest request) throws IOException {
+    authorize(request);
+    var body=request.getInputStream().readNBytes(SampleRound.MAX_REQUEST_BYTES+1);
+    if (body.length>SampleRound.MAX_REQUEST_BYTES) throw new ProtocolFailure("WORKER_REQUEST_LIMIT",413);
+    var work=WorkerPreparationCodec.read(body,SampleRound.Work.class);
+    if (work==null) throw new IllegalArgumentException("WORKER_COMMAND_REQUIRED");
+    try {
+      return reply(200,ledger.execute(work));
+    } catch (LinkageError | AssertionError fault) {
+      throw new ProtocolFailure("WORKER_CALLBACK_FAILED",422);
+    }
+  }
+
+  @PostMapping(path = "/event-time-round", consumes = "application/json")
+  public ResponseEntity<ExecutionFrame> eventTimeRound(HttpServletRequest request) throws IOException {
+    authorize(request);
+    var body = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES + 1);
+    if (body.length > WorkerPreparationCodec.MAX_BYTES) throw new ProtocolFailure("WORKER_REQUEST_LIMIT", 413);
+    var work = WorkerPreparationCodec.read(body, TimeExecutionWork.Dispatch.class);
+    if (work == null) throw new IllegalArgumentException("WORKER_COMMAND_REQUIRED");
+    try {
+      return reply(200, ledger.executeTime(work));
+    } catch (LinkageError | AssertionError fault) {
+      throw new ProtocolFailure("WORKER_CALLBACK_FAILED", 422);
+    }
+  }
+
+  @PostMapping(path = "/event-time-data-batch", consumes = "application/json")
+  public ResponseEntity<String> eventTimeDataBatch(HttpServletRequest request) throws IOException {
+    var batch = readAsync(request, TimeDataBatch.class);
+    var frames = new ArrayList<ExecutionFrame>();
+    try {
+      // 共用阶段实例仍按原 Lane 顺序调用。这里只计算候选帧，提交和回执责任留在控制面。
+      for (var work : batch.rounds()) frames.add(ledger.executeTime(work));
+    } catch (RuntimeException | LinkageError | AssertionError fault) {
+      throw new ProtocolFailure("WORKER_TIME_BATCH_REJECTED", 422);
+    }
+
+    String result = WorkerPreparationCodec.write(new TimeDataBatch.Result(frames));
+    if (result.getBytes(StandardCharsets.UTF_8).length > WorkerPreparationCodec.MAX_BYTES) {
+      throw new ProtocolFailure("WORKER_TIME_BATCH_RESULT_LIMIT", 413);
+    }
+    return reply(200, result);
+  }
+
+  @PostMapping(path="/time-unit-preparation", consumes="application/json")
+  public ResponseEntity<TimeUnitPreparation.Ready> installTimeUnit(HttpServletRequest request) throws IOException {
+    return reply(200, ledger.installTimeUnit(readAsync(request, TimeUnitPreparation.Dispatch.class)));
+  }
+
+  @PostMapping(path="/strict-async/start", consumes="application/json")
+  public ResponseEntity<StartFrame> startAsync(HttpServletRequest request) throws IOException {
+    var work = readAsync(request,Start.class);
+    var slot = ledger.async(work.target());
+    return reply(200,slot.execution().start(work,slot.layout()));
+  }
+
+  @PostMapping(path="/strict-async/execute", consumes="application/json")
+  public ResponseEntity<Outcome> executeAsync(HttpServletRequest request) throws IOException {
+    var work = readAsync(request,Attempt.class);
+    var slot = ledger.async(work.target());
+    return reply(200,slot.execution().execute(work,slot.layout()));
+  }
+
+  @PostMapping(path="/strict-async/complete", consumes="application/json")
+  public ResponseEntity<EndFrame> completeAsync(HttpServletRequest request) throws IOException {
+    var work = readAsync(request,Complete.class);
+    var slot = ledger.async(work.target());
+    return reply(200,slot.execution().complete(work,slot.layout()));
+  }
+
+  @PostMapping(path="/strict-async/timer", consumes="application/json")
+  public ResponseEntity<TimerFrame> timerAsync(HttpServletRequest request) throws IOException {
+    var work = readAsync(request,TimerWork.class);
+    var slot = ledger.async(work.target());
+    return reply(200,slot.execution().timer(work,slot.layout()));
+  }
+
+  private <T> T readAsync(HttpServletRequest request,Class<T> type) throws IOException {
+    authorize(request);
+    byte[] body = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES+1);
+    if (body.length > WorkerPreparationCodec.MAX_BYTES) throw new ProtocolFailure("WORKER_REQUEST_LIMIT",413);
+    return Objects.requireNonNull(WorkerPreparationCodec.read(body,type));
+  }
+
+  private Command read(HttpServletRequest request) throws IOException {
+    authorize(request);
+    byte[] body = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES+1);
+    if (body.length>WorkerPreparationCodec.MAX_BYTES) throw new ProtocolFailure("WORKER_REQUEST_LIMIT",413);
+    var command = WorkerPreparationCodec.read(body,Command.class);
+    if (command==null) throw new IllegalArgumentException("WORKER_COMMAND_REQUIRED");
+    if (!ledger.identity().workerId().equals(command.workerId())) throw new ProtocolFailure("WORKER_TARGET_MISMATCH",409);
+    return command;
+  }
+
+  private void authorize(HttpServletRequest request) {
+    if (request.getQueryString()!=null || request.getHeader("Authorization")!=null)
+      throw new ProtocolFailure("WORKER_REQUEST_INVALID",400);
+    var headers = Collections.list(request.getHeaders("X-Gewu-Worker-Control-Authorization"));
+    if (headers.size()!=1 || !headers.get(0).matches("Bearer [A-Za-z0-9_-]{32,256}")
+        || !MessageDigest.isEqual(token,headers.get(0).substring(7).getBytes(StandardCharsets.UTF_8)))
+      throw new ProtocolFailure("WORKER_CONTROL_FORBIDDEN",403);
+  }
+
+  private static void empty(HttpServletRequest request) throws IOException {
+    if (request.getInputStream().read()!=-1) throw new ProtocolFailure("WORKER_REQUEST_INVALID",400);
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<Map<String,String>> failure(Exception error) {
+    if (error instanceof ProtocolFailure problem) return reply(problem.status,Map.of("code",problem.getMessage()));
+    if (error instanceof PassiveOperatorLoader.LivePluginThreads pending)
+      return reply(503,Map.of("code",pending.getMessage()));
+    if (error instanceof PackageMaterialClient.SdkMismatch mismatch) return reply(409,Map.of("code",mismatch.getMessage()));
+    if (error instanceof PackageMaterialClient.Unavailable) return reply(409,Map.of("code","WORKER_PACKAGE_NOT_AVAILABLE"));
+    if (error instanceof IllegalArgumentException || error instanceof JacksonException)
+      return reply(400,Map.of("code","WORKER_REQUEST_INVALID"));
+    if (error instanceof IllegalStateException && error.getMessage()!=null && Set.of("WORKER_COMMAND_CONFLICT","WORKER_SESSION_CHANGED",
+        "WORKER_COMMAND_CAPACITY","WORKER_OPERATORS_NOT_PREPARED","WORKER_ROUND_TARGET_MISMATCH","WORKER_ROUND_CONFLICT",
+        "WORKER_PACKAGE_CAPABILITY_UNSUPPORTED","WORKER_STAGE_PREPARATION_PROFILE_UNSUPPORTED",
+        "WORKER_TIME_COPY_TARGET_MISMATCH","WORKER_TIME_COPY_FRONTIER_CHANGED","WORKER_TIME_COPY_CAPACITY",
+        "STRICT_ASYNC_UNIT_PENDING","STRICT_ASYNC_CAPACITY",
+        "STRICT_ASYNC_DISABLED","STRICT_ASYNC_OBSOLETE_WORK","STRICT_ASYNC_EXECUTOR_STILL_RUNNING").contains(error.getMessage()))
+      return reply(409,Map.of("code",error.getMessage()));
+    return reply(503,Map.of("code","WORKER_PREPARATION_RESULT_UNKNOWN"));
+  }
+
+  private static <T> ResponseEntity<T> reply(int status,T body) {
+    return ResponseEntity.status(status).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").body(body);
+  }
+
+  private static final class ProtocolFailure extends RuntimeException {
+    private final int status;
+    private ProtocolFailure(String code,int status) { super(code); this.status = status; }
+  }
+}

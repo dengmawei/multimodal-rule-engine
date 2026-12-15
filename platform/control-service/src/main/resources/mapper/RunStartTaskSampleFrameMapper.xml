@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedFrames" resultType="io.gewu.platform.control.persistence.RunStartMapper$ObservedFrames">
+    SELECT COUNT(*) AS settled, COUNT(CASE WHEN state='CAPTURED' THEN 1 END) AS captured
+    FROM task_sample_frame WHERE operation_id=#{id} AND state IN ('COMMITTED','RECOVERY_CONFIRMED','CAPTURED')
+  </select>
+  <select id="sampleFrame" resultType="io.gewu.platform.control.domain.SampleExecution$Frame">
+    SELECT <include refid="sampleFrameColumns"/> FROM task_sample_frame
+    WHERE operation_id=#{r.operationId} AND source_position=#{position}
+  </select>
+  <insert id="insertSampleFrame">
+    INSERT INTO task_sample_frame (<include refid="sampleFrameColumns"/>)
+    VALUES (#{frame.operationId},#{frame.sourcePosition},#{frame.workDigest},#{frame.workPayload},
+      #{frame.previousPrefix},NULL,NULL,#{frame.state})
+  </insert>
+  <insert id="inheritSampleFrames">
+    INSERT INTO task_sample_frame (<include refid="sampleFrameColumns"/>)
+    SELECT #{r.operationId},source_position,work_digest,work_payload,previous_prefix,prefix_digest,result_payload,state
+    FROM task_sample_frame WHERE operation_id=#{c.sourceOperationId}
+      AND source_position BETWEEN 1 AND #{c.confirmedPosition} AND state='CAPTURED'
+  </insert>
+  <update id="commitSampleFrame">
+    UPDATE task_sample_frame SET prefix_digest=#{prefix},result_payload=#{result},state='COMMITTED'
+    WHERE operation_id=#{frame.operationId} AND source_position=#{frame.sourcePosition}
+      AND work_digest=#{frame.workDigest} AND state='ISSUED'
+      AND <include refid="sampleCommitMillisValue"/>&lt;#{deadlineMillis}
+  </update>
+  <update id="advanceSampleFrame">
+    UPDATE task_sample_frame SET state=#{next} WHERE operation_id=#{frame.operationId}
+      AND source_position=#{frame.sourcePosition} AND work_digest=#{frame.workDigest}
+      AND prefix_digest=#{frame.prefixDigest} AND state=#{frame.state}
+  </update>
+  <select id="capturedSampleCount" resultType="int">
+    SELECT COUNT(*) FROM task_sample_frame WHERE operation_id=#{r.operationId} AND state='CAPTURED'
+  </select>
+  <select id="sampleFrames" resultType="io.gewu.platform.control.domain.SampleExecution$Frame">
+    SELECT <include refid="sampleFrameColumns"/> FROM task_sample_frame
+    WHERE operation_id=#{r.operationId} ORDER BY source_position
+  </select>
+  <select id="archivableSampleTail" resultType="io.gewu.platform.control.domain.SampleExecution$Frame">
+    SELECT <include refid="sampleFrameColumns"/> FROM task_sample_frame
+    WHERE operation_id=#{decision.operationId} AND source_position&gt;#{after}
+      AND state IN ('ISSUED','COMMITTED') ORDER BY source_position LIMIT #{limit}
+  </select>
+  <delete id="removeSampleTail">
+    DELETE FROM task_sample_frame WHERE operation_id=#{decision.operationId}
+      AND source_position>#{decision.protectedPosition} AND state IN ('ISSUED','COMMITTED')
+  </delete>
+</mapper>

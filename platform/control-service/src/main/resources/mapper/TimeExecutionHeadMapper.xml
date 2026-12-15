@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeExecutionMapper">
+  <select id="hasExecutionHeads" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM task_time_execution_head WHERE operation_id=#{operation})
+  </select>
+  <select id="hasHeadRequiringStageSelection" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_execution_head
+      WHERE operation_id=#{operation} AND stage_id=#{stage}
+        AND (state_seq&lt;&gt;confirmed_seq OR pending_delivery_id IS NOT NULL
+          OR completed_delivery_id IS NOT NULL OR state_seq&gt;=#{checkpointInterval}
+          OR material_bytes&gt;=#{checkpointBytes})
+    )
+  </select>
+  <sql id="timeExecutionHeadColumns">
+    operation_id, stage_id, unit_id, commit_branch_id, state_seq, confirmed_seq, material_bytes,
+    frame_digest, confirmed_digest, pending_lane_id, pending_delivery_id, completed_delivery_id
+  </sql>
+  <select id="head" resultType="io.gewu.platform.control.domain.TimeExecution$Head">
+    SELECT <include refid="timeExecutionHeadColumns"/>
+    FROM task_time_execution_head
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id=#{unit}
+  </select>
+  <select id="unitHeads" resultType="io.gewu.platform.control.domain.TimeExecution$Head">
+    SELECT <include refid="timeExecutionHeadColumns"/>
+    FROM task_time_execution_head
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND unit_id IN
+    <foreach collection="units" item="unit" open="(" separator="," close=")">#{unit}</foreach>
+  </select>
+  <select id="stageHeads" resultType="io.gewu.platform.control.domain.TimeExecution$Head">
+    SELECT <include refid="timeExecutionHeadColumns"/>
+    FROM task_time_execution_head
+    WHERE operation_id=#{operation} AND stage_id=#{stage}
+    ORDER BY unit_id
+  </select>
+  <insert id="insertHead">
+    INSERT INTO task_time_execution_head (<include refid="timeExecutionHeadColumns"/>)
+    VALUES (#{operationId}, #{stageId}, #{unitId}, #{commitBranchId}, #{stateSeq}, #{confirmedSeq}, #{materialBytes},
+      #{frameDigest,jdbcType=VARCHAR}, #{confirmedDigest,jdbcType=VARCHAR}, #{pendingLaneId,jdbcType=VARCHAR},
+      #{pendingDeliveryId,jdbcType=VARCHAR}, #{completedDeliveryId,jdbcType=VARCHAR})
+  </insert>
+  <update id="advanceHead">
+    UPDATE task_time_execution_head
+    SET state_seq=#{after.stateSeq}, material_bytes=#{after.materialBytes}, frame_digest=#{after.frameDigest},
+        pending_lane_id=#{after.pendingLaneId,jdbcType=VARCHAR}, pending_delivery_id=#{after.pendingDeliveryId,jdbcType=VARCHAR},
+        completed_delivery_id=#{after.completedDeliveryId,jdbcType=VARCHAR}
+    WHERE operation_id=#{before.operationId} AND stage_id=#{before.stageId} AND unit_id=#{before.unitId}
+      AND commit_branch_id=#{before.commitBranchId} AND state_seq=#{before.stateSeq} AND confirmed_seq=#{before.confirmedSeq}
+      AND CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000 AS SIGNED)&lt;#{deadlineMillis}
+  </update>
+  <update id="confirm">
+    UPDATE task_time_execution_head
+    SET confirmed_seq=#{sequence}, confirmed_digest=#{digest}
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND commit_branch_id=#{head.commitBranchId} AND state_seq=#{head.stateSeq} AND confirmed_seq=#{head.confirmedSeq}
+  </update>
+  <update id="rebindHead">
+    UPDATE task_time_execution_head SET commit_branch_id=#{branch}
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND commit_branch_id=#{head.commitBranchId} AND state_seq=#{head.stateSeq} AND confirmed_seq=#{head.confirmedSeq}
+  </update>
+  <update id="pruneHead">
+    UPDATE task_time_execution_head SET material_bytes=material_bytes-#{bytes}
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND state_seq=#{head.stateSeq} AND confirmed_seq=#{head.confirmedSeq}
+      AND commit_branch_id=#{head.commitBranchId} AND material_bytes=#{head.materialBytes}
+  </update>
+  <update id="clearCompletedProgress">
+    UPDATE task_time_execution_head SET completed_delivery_id=NULL
+    WHERE operation_id=#{head.operationId} AND stage_id=#{head.stageId} AND unit_id=#{head.unitId}
+      AND state_seq=#{head.stateSeq} AND confirmed_seq=#{head.confirmedSeq} AND commit_branch_id=#{head.commitBranchId}
+      AND completed_delivery_id=#{head.completedDeliveryId} AND pending_delivery_id IS NULL
+  </update>
+  <select id="hasPendingControl" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM task_time_execution_head WHERE operation_id=#{operation} AND pending_delivery_id IS NOT NULL
+        AND (pending_delivery_id IN
+          <foreach collection="deliveries" item="delivery" open="(" separator="," close=")">#{delivery}</foreach>
+          OR completed_delivery_id IN
+          <foreach collection="deliveries" item="delivery" open="(" separator="," close=")">#{delivery}</foreach>)
+    )
+  </select>
+  <update id="clearCompletedControls">
+    UPDATE task_time_execution_head SET completed_delivery_id=NULL
+    WHERE operation_id=#{operation} AND pending_delivery_id IS NULL AND completed_delivery_id IN
+    <foreach collection="deliveries" item="delivery" open="(" separator="," close=")">#{delivery}</foreach>
+  </update>
+</mapper>

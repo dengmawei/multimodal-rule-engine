@@ -1,0 +1,4 @@
+# Nacos 共享 Data ID，四个应用共同导入。业务级重试交由原请求查询与恢复协议。
+spring.cloud.loadbalancer.retry.enabled=false
+# 关闭服务实例本地缓存，实例变化由 Nacos 发现客户端提供。
+spring.cloud.loadbalancer.cache.enabled=false

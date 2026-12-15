@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <select id="attempts" resultType="io.gewu.platform.packages.installation.domain.InstallationStore$AttemptSummary">
+    SELECT attempt_id,phase,outcome,resources_released,error_code FROM package_validation_attempt
+    WHERE <include refid="scope"/> AND operation_id=#{id}
+    <if test="after != null">AND attempt_id &gt; #{after}</if>
+    ORDER BY attempt_id LIMIT #{limit}
+  </select>
+  <select id="candidateAttempts" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$CandidateAttempt">
+    SELECT operation_id,attempt_id,tenant_id,org_id,space_id,phase FROM package_validation_attempt
+    WHERE resources_released=FALSE AND (operation_id,attempt_id) IN
+      <foreach collection="rows" item="row" open="(" separator="," close=")"> (#{row.operationId},#{row.attemptId}) </foreach>
+  </select>
+  <update id="entryPhase">UPDATE package_validation_attempt SET phase=#{next} WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt} AND host_id=#{host} AND phase=#{prior} AND outcome='ACTIVE' AND resources_released=FALSE</update>
+  <insert id="insertAttempt">INSERT INTO package_validation_attempt (operation_id,attempt_id,tenant_id,org_id,space_id,actor_id,host_id,workspace_id,directory_key,digest,profile_digest,sdk_digest,trust_policy_digest,material_use_id,phase,outcome,resources_released) VALUES (#{a.operationId},#{a.attemptId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{a.ownerHostId},#{workspace},#{directory},#{a.digest},#{a.profileDigest},#{a.sdkDigest},#{a.trustPolicyDigest},#{a.materialUseId},'PREPARING','ACTIVE',FALSE)</insert>
+  <select id="attempt" resultType="io.gewu.platform.packages.installation.domain.InstallationAttempt">SELECT operation_id,attempt_id,tenant_id,org_id,space_id,actor_id,host_id,workspace_id,directory_key,digest,profile_digest,sdk_digest,trust_policy_digest,material_use_id,phase,outcome,report_json,manifest_json,inventory_digest,error_code,resources_released FROM package_validation_attempt WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt}</select>
+  <update id="finishAttempt">UPDATE package_validation_attempt SET phase='TERMINATED',outcome=#{outcome},report_json=#{report},manifest_json=#{manifest},inventory_digest=#{inventory},error_code=#{error} WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt} AND outcome='ACTIVE' AND resources_released=FALSE</update>
+  <update id="cleanAttempt">UPDATE package_validation_attempt SET phase='CLEANED',resources_released=TRUE WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt} AND phase='TERMINATED' AND outcome IN ('SUCCEEDED','REJECTED') AND resources_released=FALSE</update>
+  <!-- CATALOG 沿用原发布者，不随管理员重验改户；历史成功证据必须匹配原索引。 -->
+  <select id="publishedAttemptExists" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM package_validation_attempt
+      WHERE <include refid="scope"/> AND operation_id=#{id} AND actor_id=#{actor} AND outcome='SUCCEEDED'
+        AND digest=#{h.digest} AND inventory_digest=#{h.inventoryDigest}
+        AND report_json IS NOT NULL AND manifest_json IS NOT NULL)
+  </select>
+</mapper>

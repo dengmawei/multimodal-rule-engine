@@ -1,0 +1,42 @@
+flowchart TB
+  runtime["Source / Exchange / Worker / Sink
+有界观测钩子"]
+  control["控制面权威记录
+生命周期、操作、归属与恢复证据"]
+  collect["运行观测采集
+批量、序号、脱敏与限额"]
+  metrics["指标聚合与查询"]
+  logs["日志与结构化诊断"]
+  trace["有界追踪与结果解释"]
+  diagnose["健康检查与诊断分析
+证据、假设和建议"]
+  alerts["平台运行告警
+聚合、抑制与通知责任"]
+  ops["运维入口与审计
+权限、前置条件与幂等操作"]
+  ui["工作台运行视图
+已有页面与查询协议"]
+  governance["观测治理
+额度、保留、脱敏与删除"]
+  runtime --> collect
+  control -->|"只读状态和证据"| collect
+  collect --> metrics
+  collect --> logs
+  collect --> trace
+  metrics --> diagnose
+  logs --> diagnose
+  trace --> diagnose
+  control -->|"权威核验"| diagnose
+  diagnose --> alerts
+  diagnose -->|"建议，无执行资格"| ops
+  ops -->|"原命令与持久收敛协议"| control
+  control -->|"操作执行"| runtime
+  control -->|"最小审计事实投影"| ops
+  metrics --> ui
+  trace --> ui
+  alerts --> ui
+  ops --> ui
+  governance -.-> collect
+  governance -.-> metrics
+  governance -.-> logs
+  governance -.-> trace

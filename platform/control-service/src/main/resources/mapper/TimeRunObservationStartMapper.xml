@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeRunObservationMapper">
+  <select id="scopedRun" resultType="io.gewu.platform.control.domain.RunStart$Row">
+    SELECT operation_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,task_id,graph_id,graph_revision,
+      plan_fingerprint,run_id,run_scope,phase,run_spec_fingerprint,plan_payload_digest,plan_payload,reason
+    FROM task_run_start
+    WHERE operation_id=#{operation} AND tenant_id=#{viewer.tenantId} AND org_id=#{viewer.orgId}
+      AND space_id=#{viewer.spaceId} AND service_actor=#{viewer.serviceActor}
+  </select>
+</mapper>

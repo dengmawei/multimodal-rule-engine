@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="knownSourceKey" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM task_time_source_key WHERE operation_id=#{operation} AND key_digest=#{key})
+  </select>
+  <select id="knownSourceKeys" resultType="string">
+    SELECT key_digest FROM task_time_source_key WHERE operation_id=#{operation} AND key_digest IN
+    <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+  </select>
+  <select id="sourceKeyCount" resultType="int">
+    SELECT COUNT(*) FROM task_time_source_key WHERE operation_id=#{operation}
+  </select>
+  <insert id="insertSourceKey">
+    INSERT INTO task_time_source_key (operation_id,key_digest) VALUES (#{operation},#{key})
+  </insert>
+  <insert id="insertSourceKeys">
+    INSERT INTO task_time_source_key (operation_id, key_digest)
+    VALUES
+    <foreach collection="keys" item="key" separator=",">
+      (#{operation}, #{key})
+    </foreach>
+  </insert>
+</mapper>

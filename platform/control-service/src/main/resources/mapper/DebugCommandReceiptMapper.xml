@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.DebugSessionMapper">
+  <insert id="ensureLock">
+    INSERT INTO control_debug_command_receipt(session_id,command_id,expected_version,command_kind)
+    VALUES(#{value},'',0,'LOCK') ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <select id="lock" resultType="string">
+    SELECT session_id FROM control_debug_command_receipt WHERE session_id=#{value} AND command_id='' FOR UPDATE
+  </select>
+  <select id="receipt" resultType="io.gewu.platform.control.persistence.DebugSessionMapper$Receipt">
+    SELECT expected_version,command_kind,status_json FROM control_debug_command_receipt
+    WHERE session_id=#{session} AND command_id=#{command}
+  </select>
+  <insert id="finish">
+    INSERT INTO control_debug_command_receipt(session_id,command_id,expected_version,command_kind,status_json)
+    VALUES(#{session},#{command},#{expected},#{kind},#{status})
+  </insert>
+  <insert id="recovery">
+    INSERT INTO control_debug_command_receipt(session_id,command_id,expected_version,command_kind,status_json)
+    VALUES(#{session},'@recovery',#{version},'RECOVERY',#{identity})
+    ON DUPLICATE KEY UPDATE expected_version=#{version},status_json=#{identity}
+  </insert>
+  <delete id="completeRecovery">
+    DELETE FROM control_debug_command_receipt WHERE session_id=#{value} AND command_id='@recovery'
+  </delete>
+  <insert id="capturePending">
+    INSERT INTO control_debug_command_receipt(session_id,command_id,expected_version,command_kind)
+    VALUES(#{value},'@capture',0,'CAPTURE') ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <delete id="captureDrained">
+    DELETE FROM control_debug_command_receipt WHERE session_id=#{value} AND command_id='@capture'
+  </delete>
+</mapper>

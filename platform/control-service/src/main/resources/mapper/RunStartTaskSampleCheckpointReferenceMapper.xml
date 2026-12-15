@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="checkpointReferences" resultType="io.gewu.platform.control.domain.SampleCheckpoint$Reference">
+    SELECT <include refid="checkpointReferenceColumns"/> FROM task_sample_checkpoint_reference
+    WHERE operation_id=#{r.operationId} ORDER BY digest,reference_id
+  </select>
+  <insert id="insertCheckpointReference">
+    INSERT INTO task_sample_checkpoint_reference (<include refid="checkpointReferenceColumns"/>) VALUES
+      (#{ref.operationId},#{ref.referenceId},#{ref.parentReferenceId},#{ref.digest},#{ref.operatorType},#{ref.catalogGeneration},
+       #{ref.validationAttemptId},#{ref.sourceOperationId},#{ref.state})
+  </insert>
+  <update id="changeCheckpointReference">
+    UPDATE task_sample_checkpoint_reference SET state=#{next},source_operation_id=#{source}
+    WHERE operation_id=#{ref.operationId} AND reference_id=#{ref.referenceId} AND state=#{ref.state}
+  </update>
+</mapper>

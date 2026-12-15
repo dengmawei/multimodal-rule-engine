@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <sql id="timeInputMaterialColumns">
+    operation_id, delivery_id, lane_id, lane_sequence, event_id, digest, input_payload
+  </sql>
+  <select id="material" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/>
+    FROM task_time_input_material
+    WHERE operation_id=#{operation} AND delivery_id=#{deliveryId}
+  </select>
+  <select id="materialsByDelivery" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/>
+    FROM task_time_input_material
+    WHERE operation_id=#{operation} AND delivery_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="materialAt" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/>
+    FROM task_time_input_material
+    WHERE operation_id=#{operation} AND lane_id=#{laneId} AND lane_sequence=#{sequence}
+  </select>
+  <select id="materialForEvent" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/>
+    FROM task_time_input_material
+    WHERE operation_id=#{operation} AND event_id=#{eventId}
+  </select>
+  <select id="boundEventIds" resultType="string">
+    SELECT event_id FROM task_time_input_material WHERE operation_id=#{operation} AND event_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <select id="pendingHeads" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/>
+    FROM task_time_input_material
+    WHERE operation_id=#{operation} AND
+    <foreach collection="lanes" item="lane" open="(" close=")" separator=" OR ">
+      (lane_id=#{lane.laneId} AND lane_sequence=#{lane.settled} + 1)
+    </foreach>
+    ORDER BY lane_id
+  </select>
+  <select id="recoveryInputs" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/> FROM task_time_input_material
+    WHERE operation_id=#{operation} ORDER BY lane_id,lane_sequence LIMIT #{limit}
+  </select>
+  <select id="sourceSegment" resultType="io.gewu.platform.control.domain.InputProgress$Material">
+    SELECT <include refid="timeInputMaterialColumns"/> FROM task_time_input_material
+    WHERE operation_id=#{operation} AND lane_id=#{laneId}
+      AND lane_sequence &gt; #{after} AND lane_sequence &lt;= #{last}
+    ORDER BY lane_sequence LIMIT #{limit}
+  </select>
+  <delete id="deleteSourceSegment">
+    DELETE FROM task_time_input_material
+    WHERE operation_id=#{operation} AND lane_id=#{laneId}
+      AND lane_sequence &gt; #{after} AND lane_sequence &lt;= #{last}
+  </delete>
+  <insert id="insertMaterial">
+    INSERT INTO task_time_input_material (<include refid="timeInputMaterialColumns"/>)
+    VALUES (#{operationId}, #{deliveryId}, #{laneId}, #{laneSequence}, #{eventId,jdbcType=VARCHAR}, #{digest}, #{inputPayload})
+  </insert>
+  <insert id="insertMaterials">
+    INSERT INTO task_time_input_material (<include refid="timeInputMaterialColumns"/>)
+    VALUES
+    <foreach collection="materials" item="material" separator=",">
+      (#{material.operationId}, #{material.deliveryId}, #{material.laneId}, #{material.laneSequence},
+       #{material.eventId,jdbcType=VARCHAR}, #{material.digest}, #{material.inputPayload})
+    </foreach>
+  </insert>
+</mapper>

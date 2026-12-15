@@ -1,0 +1,14 @@
+flowchart TB
+  UI[管理页面与自定义插件页] --> NG[Nginx\n管理与插件独立 origin]
+  NG --> WB[工作台服务\n认证与预览会话]
+  NG --> PK[包管理服务\n安装 目录 引用 资源授权]
+  WB -->|身份委托与幂等 API| PK
+  WB --> WD[(工作台自有库\n会话 待办 最小审计)]
+  PK --> PD[(包服务自有库\n目录 操作 引用 最小审计)]
+  PK --> OBJ[(MinIO\n不可覆盖包材料)]
+  PK -->|受控启动和查询| VAL[独立验证进程\n无数据库管理凭据]
+  VAL -->|attempt 绑定报告| PK
+  NAC[Nacos\n发现与配置] -.-> WB
+  NAC -.-> PK
+  PK --> AUD[审计查询投影\n可重建 非裁决源]
+  WB --> AUD

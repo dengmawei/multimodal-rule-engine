@@ -1,0 +1,10 @@
+# 仓库外普通 Properties 子文件，不解析 Spring 占位符。每项均必填，填写真实文件路径。
+# 规划制品位于 plugin-verifier/target/planning-runtime，SDK 制品须与包安装证据绑定一致。
+runtime.java=REPLACE_WITH_JAVA_17_EXECUTABLE
+runtime.verifier=REPLACE_WITH_PLANNING_VERIFIER_JAR_PATH
+runtime.contracts=REPLACE_WITH_CONTRACTS_JAR_PATH
+runtime.sdk=REPLACE_WITH_SDK_JAR_PATH
+runtime.contract-json=REPLACE_WITH_CONTRACT_JSON_JAR_PATH
+runtime.jackson-annotations=REPLACE_WITH_JACKSON_ANNOTATIONS_JAR_PATH
+runtime.jackson-core=REPLACE_WITH_JACKSON_CORE_JAR_PATH
+runtime.jackson-databind=REPLACE_WITH_JACKSON_DATABIND_JAR_PATH

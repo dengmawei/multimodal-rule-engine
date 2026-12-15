@@ -1,0 +1,88 @@
+{
+  "temperature-source": {
+    "class": "TemperatureSource",
+    "title": "设备温度输入",
+    "summary": "接纳带设备标识、测量时间和质量的开尔文读数。通过输入连接器登记各来源分片。"
+  },
+  "temperature-quality-gate": {
+    "class": "QualityGate",
+    "title": "温度质量检查",
+    "summary": "有效读数送往换算。坏值送入质量审计，不覆盖最近的有效读数。"
+  },
+  "temperature-unit-convert": {
+    "class": "UnitConvert",
+    "title": "温度单位换算",
+    "summary": "将 K 精确换算为 ℃。保留原采样标识和测量时间。"
+  },
+  "temperature-relation": {
+    "class": "Relation",
+    "title": "设备归属机组",
+    "summary": "按规则冻结的设备与机组关系路由。无匹配的设备送入关系错误审计。",
+    "fields": {
+      "relationId": {
+        "title": "固定关系标识",
+        "type": "string",
+        "default": "rel-a",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    }
+  },
+  "latest-temperature-association": {
+    "class": "LatestAssociation",
+    "title": "机组最新温度关联",
+    "summary": "等齐成员所需的来源进度再裁决同刻变化。同一设备同刻冲突按原采样标识排序，取最后一条。",
+    "capabilities": ["KEYED_STATE_V1", "EVENT_TIME_TIMER_V1", "NAMESPACED_VALUE_STATE_V1", "WATERMARK_AWARE_V1"],
+    "fields": {
+      "relationId": {
+        "title": "固定关系标识",
+        "type": "string",
+        "default": "rel-a",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "maxAgeSeconds": {
+        "title": "有效期（秒）",
+        "type": "integer",
+        "default": 150,
+        "minimum": 1,
+        "maximum": 86400
+      }
+    }
+  },
+  "temperature-condition": {
+    "class": "Condition",
+    "title": "机组高温条件",
+    "summary": "成员齐备时，均温严格高于阈值才判定为真。缺少有效成员时判定为未知。",
+    "fields": {
+      "thresholdCelsius": {
+        "title": "均温阈值（℃）",
+        "type": "number",
+        "default": 85,
+        "multipleOf": 0.01,
+        "minimum": -1000000000000,
+        "maximum": 1000000000000
+      }
+    }
+  },
+  "temperature-alarm-lifecycle": {
+    "class": "AlarmLifecycle",
+    "title": "机组持续告警",
+    "summary": "条件连续为真达到时长时触发。数据过期保留活动告警，完整有效数据判定为假时立即恢复。",
+    "capabilities": ["KEYED_STATE_V1", "EVENT_TIME_TIMER_V1", "NAMESPACED_VALUE_STATE_V1", "WATERMARK_AWARE_V1"],
+    "fields": {
+      "sustainedSeconds": {
+        "title": "持续时长（秒）",
+        "type": "integer",
+        "default": 60,
+        "minimum": 1,
+        "maximum": 86400
+      }
+    }
+  },
+  "temperature-alarm-capture": {
+    "class": "AlarmCapture",
+    "title": "机组告警输出",
+    "summary": "保留触发与恢复事件。输出连接器负责交付，按原事件标识查询交付结果。"
+  }
+}

@@ -1,0 +1,6 @@
+# Nacos Data ID：workbench-service.properties。
+# 前提是启用包服务注册，并在同一发现范围注册为 package-service。
+gewu.t05.package-service-mode=discovery
+gewu.t05.package-service-id=package-service
+# gewu.graph-planning.enabled=true
+# gewu.graph-workbench.enabled=true

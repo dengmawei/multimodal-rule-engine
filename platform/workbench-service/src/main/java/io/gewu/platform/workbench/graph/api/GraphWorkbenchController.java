@@ -1,0 +1,157 @@
+package io.gewu.platform.workbench.graph.api;
+
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.json.WireException;
+import io.gewu.platform.workbench.graph.application.GraphDocuments;
+import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
+import io.gewu.platform.workbench.graph.application.GraphWorkbenchService.*;
+import io.gewu.platform.workbench.graph.domain.GraphException;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.*;
+import java.util.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+
+/** 浏览器只提交编辑原文和请求身份，授权、分析及保存责任均由服务端生成。 */
+@RestController
+@RequestMapping(path="/api/workbench/spaces/{space}",produces="application/json")
+@ConditionalOnProperty(name="gewu.graph-workbench.enabled",havingValue="true")
+public final class GraphWorkbenchController {
+  private final GraphWorkbenchService workbench;
+
+  public GraphWorkbenchController(GraphWorkbenchService workbench) { this.workbench=workbench; }
+
+  @PostMapping(path="/graphs",consumes="application/json")
+  public ResponseEntity<Created> create(@PathVariable String space,HttpServletRequest request,HttpServletResponse response)
+      throws IOException {
+    var bearer = caller(space,request,response);
+    var fields = body(request);
+    GraphDocuments.exact(fields,"requestId","title");
+    return ResponseEntity.status(201).body(workbench.create(bearer,space,GraphDocuments.string(fields,"requestId"),
+        GraphDocuments.string(fields,"title")));
+  }
+
+  @GetMapping("/graph-create-requests/{requestId}")
+  public Created queryCreate(@PathVariable String space,@PathVariable String requestId,
+      HttpServletRequest request,HttpServletResponse response) {
+    return workbench.queryCreate(caller(space,request,response),space,requestId);
+  }
+
+  @GetMapping({"/graph-directory", "/graph-directory/after/{after}"})
+  public io.gewu.platform.workbench.graph.domain.GraphDraftStore.Page directory(
+      @PathVariable String space, @PathVariable(required = false) String after,
+      HttpServletRequest request, HttpServletResponse response) {
+    return workbench.directory(caller(space, request, response), space, after);
+  }
+
+  @GetMapping("/graphs/{graph}")
+  public DraftView get(@PathVariable String space,@PathVariable String graph,HttpServletRequest request,HttpServletResponse response) {
+    return workbench.get(caller(space,request,response),space,graph);
+  }
+
+  @PostMapping(path="/graphs/{graph}/plan-preview",consumes="application/json")
+  public Preview preview(@PathVariable String space,@PathVariable String graph,HttpServletRequest request,HttpServletResponse response)
+      throws IOException,InterruptedException {
+    var bearer = caller(space,request,response);
+    return workbench.preview(bearer,space,graph,draft(request));
+  }
+
+  @GetMapping("/graphs/{graph}/revisions/{revision}/contract-report")
+  public ContractReport contractReport(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String revision, HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return workbench.contractReport(bearer, space, graph, new io.gewu.platform.contracts.Revision(revision));
+  }
+
+  @PostMapping(path="/graphs/{graph}/saves",consumes="application/json")
+  public ResponseEntity<SaveView> save(@PathVariable String space,@PathVariable String graph,
+      HttpServletRequest request,HttpServletResponse response) throws IOException,InterruptedException {
+    var bearer = caller(space,request,response);
+    return progress(workbench.save(bearer,space,graph,draft(request)));
+  }
+
+  @GetMapping("/graph-save-requests/{saveId}")
+  public SaveView query(@PathVariable String space,@PathVariable String saveId,
+      HttpServletRequest request,HttpServletResponse response) {
+    return workbench.query(caller(space,request,response),space,saveId);
+  }
+
+  @PostMapping("/graph-save-requests/{saveId}/resume")
+  public ResponseEntity<SaveView> resume(@PathVariable String space,@PathVariable String saveId,
+      HttpServletRequest request,HttpServletResponse response) throws IOException {
+    var bearer = caller(space,request,response);
+    empty(request);
+    return progress(workbench.resume(bearer,space,saveId));
+  }
+
+  @PostMapping("/graph-save-requests/{saveId}/cancel")
+  public ResponseEntity<SaveView> cancel(@PathVariable String space,@PathVariable String saveId,
+      HttpServletRequest request,HttpServletResponse response) throws IOException {
+    var bearer = caller(space,request,response);
+    empty(request);
+    return progress(workbench.cancel(bearer,space,saveId));
+  }
+
+  private static ResponseEntity<SaveView> progress(SaveView view) {
+    int status = switch (view.phase()) {
+      case "COMMITTED" -> 200;
+      case "ABORTED" -> "CANCELLED".equals(view.reason()) ? 200 : 409;
+      default -> 202;
+    };
+    return ResponseEntity.status(status).body(view);
+  }
+
+  private static GraphDocuments.DraftInput draft(HttpServletRequest request) throws IOException {
+    var fields = body(request);
+    GraphDocuments.exact(fields,"saveId","expectedRevision","title","graphJson","editorStateJson");
+    return GraphDocuments.input(GraphDocuments.string(fields,"saveId"),GraphDocuments.string(fields,"expectedRevision"),
+        GraphDocuments.string(fields,"title"),GraphDocuments.string(fields,"graphJson"),GraphDocuments.string(fields,"editorStateJson"));
+  }
+
+  static String caller(String space,HttpServletRequest request,HttpServletResponse response) {
+    headers(response);
+    new Identity(space);
+    if (request.getQueryString() != null) throw new GraphException("INVALID_GRAPH_REQUEST",400);
+    var authorization = Collections.list(request.getHeaders("Authorization"));
+    if (authorization.size() != 1 || !authorization.get(0).matches("Bearer [A-Za-z0-9_-]{32,256}"))
+      throw new GraphException("UNAUTHENTICATED",401);
+    return authorization.get(0);
+  }
+
+  private static void empty(HttpServletRequest request) throws IOException {
+    if (request.getInputStream().read() != -1) throw new GraphException("INVALID_GRAPH_REQUEST",400);
+  }
+
+  static JsonNode body(HttpServletRequest request) throws IOException {
+    byte[] bytes = request.getInputStream().readNBytes(GraphDocuments.MAX_BYTES+1);
+    if (bytes.length > GraphDocuments.MAX_BYTES) throw new GraphException("GRAPH_REQUEST_LIMIT",413);
+    try {
+      var json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+      return GraphDocuments.read(json);
+    } catch (CharacterCodingException invalid) {
+      throw new GraphException("INVALID_GRAPH_REQUEST",400);
+    }
+  }
+
+  private static void headers(HttpServletResponse response) {
+    response.setHeader("Cache-Control","no-store");
+    response.setHeader("Referrer-Policy","no-referrer");
+    response.setHeader("X-Content-Type-Options","nosniff");
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<Map<String,String>> failure(Exception error,HttpServletResponse response) {
+    headers(response);
+    if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+    if (error instanceof GraphException violation)
+      return ResponseEntity.status(violation.status()).body(Map.of("code",violation.code()));
+    if (error instanceof IllegalArgumentException || error instanceof WireException || error instanceof JacksonException)
+      return ResponseEntity.badRequest().body(Map.of("code","INVALID_GRAPH_REQUEST"));
+    return ResponseEntity.status(503).body(Map.of("code","GRAPH_RESULT_UNKNOWN"));
+  }
+}

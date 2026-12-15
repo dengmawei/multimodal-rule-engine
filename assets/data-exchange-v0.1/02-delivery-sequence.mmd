@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant src as 来源连接器
+  participant ing as 接入与标准化
+  participant ex as Exchange / Inbox
+  participant rt as 计算运行时
+  participant out as Outbox / SinkRunner
+  participant dst as 外部目标
+  src->>ing: 原始记录与稳定位置
+  ing->>ing: 保存接管材料
+  ing-->>src: DURABLE_ACCEPTED
+  src->>src: 按连续覆盖提交来源位置
+  ing->>ing: 保存标准化清单与路由决定
+  ing->>ex: 稳定 deliveryId 与 Lane 序号
+  ex->>ex: 保存去重映射和 unitSeq
+  ex-->>ing: DURABLE_ACCEPTED
+  ex->>rt: 有序 RuntimeMessage
+  rt->>rt: 保存业务与交付帧，达到有效 R
+  rt->>out: 满足 R 与授权的输出
+  out->>dst: 稳定效果身份与请求
+  dst-->>out: 可验证交付结果
+  out-->>rt: OUTPUT_ACK 候选
+  rt->>rt: 确认元数据帧，恢复确认后评估清理

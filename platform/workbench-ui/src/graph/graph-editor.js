@@ -1,0 +1,136 @@
+import {identity} from '../preview/wire-values.js';
+
+const blank=()=>({draft:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
+  pending:false,analyzing:false,error:null});
+const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
+const rejected=new Set(['INVALID_GRAPH_REQUEST','GRAPH_REQUEST_LIMIT','GRAPH_SNAPSHOT_LIMIT','UNAUTHENTICATED',
+  'FORBIDDEN','GRAPH_WRITE_FORBIDDEN','GRAPH_NOT_FOUND','GRAPH_IDENTITY_EXPIRED','GRAPH_SAVE_REQUEST_CONFLICT',
+  'GRAPH_REQUEST_CONFLICT']);
+
+/** 保存引用一直指向提交时的本地快照。重试与迟到回执都不能覆盖此后发生的编辑。 */
+export class GraphEditor {
+  constructor(api,onChange,id=()=>crypto.randomUUID()){
+    this.api=api;this.onChange=onChange;this.id=id;this.state=blank();
+    this.sequence=0;
+    this.analysisAbort=null;
+  }
+  publish(change){this.state={...this.state,...change};this.onChange(this.state);}
+  discardPreview(){
+    this.analysisAbort?.abort();
+    this.analysisAbort=null;
+  }
+  install(value){
+    this.discardPreview();
+    this.sequence++;
+    this.publish({...blank(),draft:{graphId:value.graphId,revision:value.revision,title:value.title,graph:value.graph,editor:value.editor},
+      analysis:value.analysis,analysisCurrent:true});
+  }
+  edit(change){
+    if(!this.state.draft||this.state.creating)return;
+    // 改布局不改变业务契约。保留当前端口，已提交保存仍用独立编辑序列核对。
+    const layoutOnly=!change.graph&&this.state.analysis!=null;
+    this.discardPreview();
+    this.sequence++;
+    this.publish({draft:{...this.state.draft,...change},dirty:true,analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
+  }
+  async load(graph,{discard=false}={}){
+    if(this.state.pending||this.state.saving||this.state.creating)return;
+    if(this.state.dirty&&!discard){this.publish({error:'UNSAVED_GRAPH_CHANGES'});return;}
+    const current=this.sequence;
+    this.publish({pending:true,error:null});
+    try{
+      const found=await this.api.get(identity(graph.trim()));
+      if(current===this.sequence)this.install(found);
+    }catch(error){if(current===this.sequence)this.publish({error:failed(error)});}
+    finally{this.publish({pending:false});}
+  }
+  async create(title){
+    if(this.state.pending||this.state.saving||this.state.creating)return;
+    if(this.state.dirty){this.publish({error:'UNSAVED_GRAPH_CHANGES'});return;}
+    await this.createRequest(Object.freeze({requestId:this.id(),title:title.trim()}),'submit',false);
+  }
+  async recoverCreate(action){
+    if(!this.state.pending&&this.state.creating)await this.createRequest(this.state.creating,action,true);
+  }
+  async createRequest(input,action,retry){
+    this.publish({pending:true,creating:input,error:null});
+    let created;
+    try{
+      created=await (action==='query'?this.api.queryCreate(input.requestId):this.api.create(input));
+      this.install(await this.api.get(created.graphId));
+    }catch(error){
+      if(!created&&!retry&&error.status>=400&&error.status<500&&rejected.has(error.code))this.publish({creating:null,error:failed(error)});
+      else this.publish({creating:input,error:failed(error)});
+    }finally{this.publish({pending:false});}
+  }
+  input(draft){
+    return Object.freeze({saveId:this.id(),expectedRevision:draft.revision,title:draft.title,
+      graphJson:JSON.stringify(draft.graph),editorStateJson:JSON.stringify(draft.editor)});
+  }
+  async preview(){
+    const draft=this.state.draft;
+    if(!draft||this.state.pending)return;
+    this.discardPreview();
+    const ticket=new AbortController(),sequence=this.sequence;this.analysisAbort=ticket;
+    this.publish({analyzing:true,error:null});
+    try{
+      const result=await this.api.preview(draft.graphId,this.input(draft),ticket.signal);
+      if(this.analysisAbort===ticket&&this.sequence===sequence){
+        if(result.analysis.status==='FAILED'&&this.state.analysisCurrent&&this.state.analysis?.status==='VALID'){
+          this.publish({error:'PREVIEW_UNAVAILABLE'});
+        }else this.publish({analysis:result.analysis,analysisCurrent:true});
+      }
+    }catch(error){if(this.analysisAbort===ticket)this.publish({error:failed(error)});}
+    finally{if(this.analysisAbort===ticket){this.analysisAbort=null;this.publish({analyzing:false});}}
+  }
+  async save(){
+    if(!this.state.draft||this.state.saving||this.state.creating||this.state.pending)return;
+    const draft=this.state.draft;
+    const operation={graphId:draft.graphId,revision:draft.revision,sequence:this.sequence,input:this.input(draft),phase:'UNKNOWN'};
+    await this.saveRequest(operation,'submit',false);
+  }
+  async recoverSave(action){
+    if(this.state.pending||!this.state.saving)return;
+    await this.saveRequest(this.state.saving,action,true);
+  }
+  async saveRequest(operation,action,retry){
+    this.publish({pending:true,saving:operation,error:null});
+    const id=operation.input.saveId;
+    let record;
+    try{
+      switch(action){
+        case 'query': record=await this.api.querySave(id,operation);break;
+        case 'resume':case 'cancel':record=await this.api.advanceSave(id,operation,action);break;
+        default:record=await this.api.save(operation.graphId,operation.input,operation.operationId);
+      }
+      if(record.phase==='COMMITTED'){
+        this.discardPreview();
+        const includesAllEdits=this.sequence===operation.sequence;
+        this.publish({saving:null,receipt:record,draft:{...this.state.draft,revision:record.resultRevision},
+          dirty:!includesAllEdits,analysisCurrent:false,analyzing:false});
+        if(includesAllEdits){
+          try{
+            const found=await this.api.get(operation.graphId);
+            if(this.sequence===operation.sequence&&found.revision===record.resultRevision)
+              this.publish({analysis:found.analysis,analysisCurrent:true});
+          }catch(error){this.publish({error:failed(error)});}
+        }
+      }else if(record.phase==='ABORTED'){
+        this.publish({saving:null,receipt:record,error:record.reason});
+      }else this.publish({saving:{...operation,phase:record.phase,operationId:record.operationId},receipt:record});
+    }catch(error){
+      // 服务端先查询原意图，再拒绝未准入的配置。这种明确拒绝可结束原保存的结果未知状态。
+      const unadmitted=error.status===422&&error.code==='GRAPH_CONFIGURATION_NOT_ADMITTED';
+      if(unadmitted||(!retry&&error.status>=400&&error.status<500&&rejected.has(error.code)))
+        this.publish({saving:null,error:failed(error)});
+      else this.publish({saving:{...operation,phase:'UNKNOWN'},error:failed(error)});
+    }finally{this.publish({pending:false});}
+  }
+  async lookupSave(id){
+    if(this.state.saving||this.state.creating||this.state.pending)return;
+    this.publish({pending:true,error:null});
+    try{this.publish({receipt:await this.api.querySave(id.trim())});}
+    catch(error){this.publish({error:failed(error)});}
+    finally{this.publish({pending:false});}
+  }
+}

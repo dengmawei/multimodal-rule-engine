@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="retentionLanes" resultType="io.gewu.platform.control.domain.InputProgress$RetentionLane">
+    SELECT operation_id,lane_id,released_through,released_prefix,admitted_prefix
+    FROM task_time_source_lane_retention WHERE operation_id=#{operation} ORDER BY lane_id
+  </select>
+  <insert id="insertRetentionLane">
+    INSERT INTO task_time_source_lane_retention (operation_id,lane_id,released_through,released_prefix,admitted_prefix)
+    VALUES (#{operationId},#{laneId},#{releasedThrough},#{releasedPrefix},#{admittedPrefix})
+  </insert>
+  <update id="advanceAdmittedPrefix">
+    UPDATE task_time_source_lane_retention SET admitted_prefix=#{next}
+    WHERE operation_id=#{before.operationId} AND lane_id=#{before.laneId}
+      AND admitted_prefix=#{before.admittedPrefix} AND released_through=#{before.releasedThrough}
+  </update>
+  <update id="releaseSourcePrefix">
+    UPDATE task_time_source_lane_retention SET released_through=#{through},released_prefix=#{prefix}
+    WHERE operation_id=#{before.operationId} AND lane_id=#{before.laneId}
+      AND admitted_prefix=#{before.admittedPrefix} AND released_through=#{before.releasedThrough}
+  </update>
+</mapper>

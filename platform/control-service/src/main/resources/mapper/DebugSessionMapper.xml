@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.DebugSessionMapper">
+  <insert id="create">
+    INSERT INTO control_debug_session_binding
+      (session_id,tenant_id,org_id,space_id,actor_id,request_id,task_id,fixture_digest,binding_json,fixture_json,status_json)
+    VALUES (#{sessionId},#{tenantId},#{orgId},#{spaceId},#{actorId},#{requestId},#{taskId},#{fixtureDigest},
+      #{bindingJson},#{fixtureJson},#{statusJson})
+    ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <select id="find" resultType="io.gewu.platform.control.persistence.DebugSessionMapper$Session">
+    SELECT session_id,tenant_id,org_id,space_id,actor_id,request_id,task_id,fixture_digest,binding_json,
+      fixture_json,status_json,pending_confirmation,cancel_requested FROM control_debug_session_binding WHERE session_id=#{value}
+  </select>
+  <update id="update">UPDATE control_debug_session_binding SET status_json=#{status} WHERE session_id=#{session}</update>
+  <select id="pending" resultType="string">SELECT pending_confirmation FROM control_debug_session_binding WHERE session_id=#{value}</select>
+  <update id="confirm">UPDATE control_debug_session_binding SET pending_confirmation=#{proof} WHERE session_id=#{session}</update>
+  <update id="cancel">UPDATE control_debug_session_binding SET cancel_requested=TRUE WHERE session_id=#{value}</update>
+</mapper>

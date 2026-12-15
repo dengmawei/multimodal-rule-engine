@@ -1,0 +1,8 @@
+# 外置 Spring/Nacos 配置片段；不是普通 Java Properties 子文件，不含凭据。
+# 先显式迁移 package-service 的 V015/V016；既有接纳/安装及 V014 依赖仍适用。
+gewu.graph-references.enabled=true
+# 既有 prerequisite 开关，仅供说明，不替代其必需的外置身份/连接/安装配置。
+gewu.t02.enabled=true
+gewu.t05.enabled=true
+# 用户身份需 READ,GRAPH_WRITE；工作台服务身份需 DELEGATE。
+# 不在现有受控账号上自动扩大权限；只对授权测试图主体显式配置新权限。

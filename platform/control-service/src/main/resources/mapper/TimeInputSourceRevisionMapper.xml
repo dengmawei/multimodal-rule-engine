@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <select id="sourceRevision" resultType="io.gewu.platform.control.domain.InputProgress$SourceRevision">
+    SELECT operation_id, result_key, lane_id, revision
+    FROM task_time_source_revision
+    WHERE operation_id=#{operation} AND result_key=#{key}
+  </select>
+
+  <!-- 首次接纳确定 Lane。调用方持运行父锁并已检查后继关系。 -->
+  <insert id="insertSourceRevision">
+    INSERT INTO task_time_source_revision (operation_id,result_key,lane_id,revision)
+    VALUES (#{operationId},#{resultKey},#{laneId},#{revision})
+  </insert>
+
+  <update id="advanceSourceRevision">
+    UPDATE task_time_source_revision SET revision=#{nextRevision}
+    WHERE operation_id=#{before.operationId} AND result_key=#{before.resultKey}
+      AND lane_id=#{before.laneId} AND revision=#{before.revision}
+  </update>
+</mapper>

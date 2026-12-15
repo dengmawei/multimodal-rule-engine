@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <insert id="insertResources">INSERT INTO package_resource_entry (operation_id,ordinal_number,tenant_id,org_id,space_id,path_name,path_digest,byte_size,digest) VALUES <foreach collection="rows" item="r" separator=",">(#{id},#{r.ordinalNumber},#{s.tenantId},#{s.orgId},#{s.spaceId},#{r.pathName},#{r.pathDigest},#{r.byteSize},#{r.digest})</foreach></insert>
+  <select id="resources" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$ResourceRow">SELECT ordinal_number,path_name,path_digest,byte_size,digest FROM package_resource_entry WHERE <include refid="scope"/> AND operation_id=#{id} ORDER BY ordinal_number LIMIT 65537</select>
+</mapper>

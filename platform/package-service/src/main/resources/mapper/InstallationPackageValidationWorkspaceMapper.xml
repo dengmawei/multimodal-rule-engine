@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <select id="candidateWorkspaces" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$CandidateWorkspace">
+    SELECT operation_id,attempt_id,tenant_id,org_id,space_id,fingerprint FROM package_validation_workspace
+    WHERE (operation_id,attempt_id) IN
+      <foreach collection="rows" item="row" open="(" separator="," close=")"> (#{row.operationId},#{row.attemptId}) </foreach>
+  </select>
+  <select id="workspaceFingerprint" resultType="string">SELECT fingerprint FROM package_validation_workspace WHERE <include refid="scope"/> AND operation_id=#{id} AND attempt_id=#{attempt} FOR UPDATE</select>
+  <insert id="bindWorkspace">INSERT INTO package_validation_workspace (tenant_id,org_id,space_id,operation_id,attempt_id,host_id,workspace_id,fingerprint) VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{id},#{attempt},#{host},#{workspace},#{fingerprint})</insert>
+</mapper>

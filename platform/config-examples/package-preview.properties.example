@@ -1,0 +1,9 @@
+# 管理页和插件页必须不同 origin。共享插件 origin 只允许已审核可信插件。
+management.origin=http://localhost:8080
+plugin.origin=http://127.0.0.1:8083
+# 私钥为仓库外 32 字节文件；临时目录须预先创建并由平台拥有。
+resource.key-file=C:/example/config/preview.key
+resource.temp-directory=C:/example/config/preview-resources
+resource.max-bytes=8388608
+resource.concurrent-reads=4
+preview.lifetime-seconds=600

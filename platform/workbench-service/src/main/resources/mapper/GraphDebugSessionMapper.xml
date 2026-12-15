@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper">
+  <sql id="owner">tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId} AND actor_id=#{a.actorId}</sql>
+  <sql id="columns">
+    session_id,request_id,graph_id,graph_revision,snapshot_digest,plan_fingerprint,spec_digest,
+    fixture_digest,spec_json,phase,driver_cursor,operation_id,run_scope,control_version,wait_reason,release_state,clock_millis
+  </sql>
+  <insert id="reserve">
+    INSERT INTO rule_debug_session (tenant_id,org_id,space_id,actor_id,<include refid="columns"/>,dispatch_started)
+    VALUES (#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{r.sessionId},#{r.requestId},#{r.graphId},
+      #{r.graphRevision},#{r.snapshotDigest},#{r.planFingerprint},#{r.specDigest},#{r.fixtureDigest},
+      #{r.specJson},'CREATED',0,NULL,NULL,0,NULL,'NOT_ACQUIRED',#{r.clockMillis},FALSE)
+    ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <select id="byRequest" resultType="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper$Row">
+    SELECT <include refid="columns"/> FROM rule_debug_session WHERE <include refid="owner"/> AND request_id=#{id}
+  </select>
+  <select id="active" resultType="long">
+    SELECT COUNT(*) FROM rule_debug_session WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId}
+      AND space_id=#{a.spaceId} AND phase NOT IN ('COMPLETED','CANCELLED','FAILED','ABORTED')
+  </select>
+  <update id="dispatch">
+    UPDATE rule_debug_session SET dispatch_started=TRUE WHERE <include refid="owner"/> AND session_id=#{id}
+      AND (wait_reason IS NULL OR wait_reason!='UNUSED_SESSION_EXPIRED')
+  </update>
+  <update id="expireUnused">
+    UPDATE rule_debug_session SET phase='CANCELLED',control_version=1,wait_reason='UNUSED_SESSION_EXPIRED'
+    WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId}
+      AND phase='CREATED' AND control_version=0 AND dispatch_started=FALSE
+      AND created_at &lt;= TIMESTAMPADD(SECOND,0-#{ttl},CURRENT_TIMESTAMP(6))
+  </update>
+  <select id="candidates" resultType="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper$Candidate">
+    SELECT session_id,actor_id FROM rule_debug_session WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId}
+      AND space_id=#{a.spaceId} AND dispatch_started=TRUE AND phase NOT IN ('COMPLETED','CANCELLED','FAILED','ABORTED')
+      AND next_reconcile_at &lt;= CURRENT_TIMESTAMP(6) ORDER BY next_reconcile_at,session_id LIMIT 8
+  </select>
+  <update id="checked">
+    UPDATE rule_debug_session SET next_reconcile_at=TIMESTAMPADD(SECOND,30,CURRENT_TIMESTAMP(6))
+    WHERE <include refid="owner"/> AND session_id=#{id}
+  </update>
+  <select id="bySession" resultType="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper$Row">
+    SELECT <include refid="columns"/> FROM rule_debug_session WHERE <include refid="owner"/> AND session_id=#{id}
+  </select>
+  <select id="owned" resultType="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper$Row">
+    SELECT <include refid="columns"/> FROM rule_debug_session WHERE <include refid="owner"/> AND session_id=#{id}
+  </select>
+  <!-- 只接受同一固定会话的较新投影。重新查询可能先收到较晚命令的回执。 -->
+  <update id="observe">
+    UPDATE rule_debug_session SET phase=#{s.phase},driver_cursor=#{s.driverCursor},operation_id=#{s.operationId},
+      run_scope=#{s.runScope},control_version=#{s.version},wait_reason=#{s.waitReason},
+      release_state=#{s.releaseState},clock_millis=#{s.clockMillis}
+    WHERE <include refid="owner"/> AND session_id=#{s.binding.sessionId} AND spec_digest=#{s.binding.specDigest}
+      AND control_version &lt; #{s.version} AND driver_cursor &lt;= #{s.driverCursor}
+      AND (operation_id IS NULL OR operation_id=#{s.operationId})
+      AND (run_scope IS NULL OR run_scope=#{s.runScope})
+  </update>
+</mapper>

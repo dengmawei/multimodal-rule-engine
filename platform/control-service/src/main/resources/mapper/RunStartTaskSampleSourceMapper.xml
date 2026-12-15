@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedStaged" resultType="integer">SELECT record_count FROM task_sample_source WHERE operation_id=#{id}</select>
+  <select id="sampleSource" resultType="io.gewu.platform.control.domain.SampleInput$Source">
+    SELECT operation_id,run_id,run_scope,run_spec_fingerprint,unit_id,connector_profile,connector_digest,manifest_id,
+      source_node_id,source_port_id,record_count,manifest_digest
+    FROM task_sample_source WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertSampleSource">
+    INSERT INTO task_sample_source
+      (operation_id,run_id,run_scope,run_spec_fingerprint,unit_id,connector_profile,connector_digest,manifest_id,
+      source_node_id,source_port_id,record_count,manifest_digest)
+    VALUES (#{source.operationId},#{source.runId},#{source.runScope},#{source.runSpecFingerprint},#{source.unitId},
+      #{source.connectorProfile},#{source.connectorDigest},#{source.manifestId},#{source.sourceNodeId},#{source.sourcePortId},
+      #{source.recordCount},#{source.manifestDigest})
+  </insert>
+</mapper>

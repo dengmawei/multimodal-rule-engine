@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.DebugSessionMapper">
+  <insert id="deadline">
+    INSERT INTO control_debug_session_deadline(session_id,request_id,expires_at_millis,retirement_group)
+    VALUES(#{session},#{request},UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000+#{ttl},#{group})
+    ON DUPLICATE KEY UPDATE session_id=session_id
+  </insert>
+  <select id="expired" resultType="boolean">
+    SELECT expires_at_millis &lt;= UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000
+    FROM control_debug_session_deadline WHERE session_id=#{value}
+  </select>
+  <select id="overdue" resultType="string">
+    SELECT session_id FROM control_debug_session_deadline WHERE released=FALSE AND retirement_group=#{value}
+    AND expires_at_millis &lt;= UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000
+    AND retry_at_millis &lt;= UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000
+    ORDER BY retry_at_millis,expires_at_millis,session_id LIMIT 8
+  </select>
+  <update id="defer">
+    UPDATE control_debug_session_deadline SET retry_at_millis=UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000+10000
+    WHERE session_id=#{value} AND released=FALSE
+  </update>
+  <update id="released">UPDATE control_debug_session_deadline SET released=TRUE WHERE session_id=#{value}</update>
+</mapper>

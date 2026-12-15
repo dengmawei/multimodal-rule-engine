@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant U as 预览用户
+  participant H as 页面宿主
+  participant C as 目录与引用服务
+  participant P as 跨来源自定义页面
+  U->>H: 打开指定空间和摘要
+  H->>C: 鉴权、取得 PAGE_PREVIEW 引用与资源会话
+  C-->>H: 固定摘要和目录代次
+  H->>P: 创建 iframe，绑定窗口及来源
+  P-->>H: READY 与预览 profile
+  H->>P: INIT，临时节点，图修订为 null
+  P-->>H: INIT_ACK
+  P->>H: CONFIG_CHANGED，修订 1
+  H-->>P: CONFIG_ACCEPTED，仅宿主暂存
+  H->>C: 请求当前快照的 Schema 校验
+  P->>H: CONFIG_CHANGED，修订 2
+  C-->>H: 修订 1 校验结果
+  H->>H: 不覆盖修订 2，不报规则保存成功
+  U->>H: 关闭或重载
+  H->>C: 撤销会话并按实际使用释放引用
+  H->>P: DISPOSE，旧消息失效

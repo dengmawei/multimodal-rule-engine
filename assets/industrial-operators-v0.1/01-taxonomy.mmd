@@ -1,0 +1,33 @@
+flowchart TB
+  cases["工业场景与验收样本"]
+  templates["组合模板
+展开为普通逻辑节点图"]
+  basic["基础转换与质量路由
+映射 · 单位 · 过滤 · 合流"]
+  temporal["关联与时间处理
+最新值 · 网格 · 补齐 · 对齐"]
+  statistics["统计与累计
+极值 · 恒值 · 积分 · 表计"]
+  decision["决策与工况
+条件 · 告警 · 工况 · 时长"]
+  extension["扩展计算
+脚本 · 外部查询"]
+  contract["统一业务契约
+字段 · 质量 · 时间 · 变化 · 完成边界"]
+  planner["Planner
+校验组合并生成阶段与交换"]
+  runtime["统一运行时与控制面
+状态 · 定时器 · 背压 · 迁移 · 恢复"]
+  cases --> templates
+  templates --> basic
+  templates --> temporal
+  templates --> statistics
+  templates --> decision
+  templates --> extension
+  basic --> contract
+  temporal --> contract
+  statistics --> contract
+  decision --> contract
+  extension --> contract
+  contract --> planner
+  planner --> runtime

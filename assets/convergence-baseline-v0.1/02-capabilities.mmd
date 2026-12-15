@@ -1,0 +1,24 @@
+flowchart TB
+  foundation["公共值、身份、配置与能力准入"] --> package["包与自定义页面"]
+  foundation --> planner["契约解析与阶段计划"]
+  foundation --> runtime["Unit、托管状态与提交"]
+  runtime --> transport["可靠接管、交换与交付"]
+  runtime --> time["时间线、定时器与异步完成"]
+  planner --> deployment["固定 RunSpec 与控制编排"]
+  transport --> deployment
+  time --> industrial["两类关联与四工业模板"]
+  coverage["完整 upsert、coverage
+有界收尾与精度"] --> industrial
+  foundation --> coverage
+  package --> workflow["编辑到调试与正式运行"]
+  industrial --> workflow
+  deployment --> workflow
+  deployment --> migrate["独立扩容、局部迁移与恢复"]
+  transport --> migrate
+  time --> migrate
+  workflow --> acceptance["端到端证据与首期退出"]
+  migrate --> acceptance
+  governance["权限、额度、观测和审计
+随每个切片接入"] -.-> workflow
+  governance -.-> migrate
+  governance -.-> acceptance

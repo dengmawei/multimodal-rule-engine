@@ -1,0 +1,28 @@
+stateDiagram-v2
+  direction TB
+  [*] --> Created
+  state "已创建" as Created
+  state "部署中" as Deploying
+  state "运行中" as Running
+  state "暂停中" as Pausing
+  state "已暂停" as Paused
+  state "恢复中" as Recovering
+  state "停止中" as Stopping
+  state "已停止" as Stopped
+  state "运行失败" as Failed
+  state "有界任务完成" as Completed
+  Created --> Deploying: 启动
+  Deploying --> Running: 就绪且放行
+  Deploying --> Failed: 无法完成部署
+  Running --> Pausing: 期望暂停
+  Pausing --> Paused: 暂停证据齐备
+  Paused --> Running: 原地继续
+  Running --> Recovering: 运行范围故障
+  Paused --> Recovering: 恢复驻留资源
+  Recovering --> Running: 期望仍为运行
+  Recovering --> Paused: 期望仍为暂停
+  Recovering --> Failed: 恢复条件不足
+  Running --> Stopping: 期望停止
+  Failed --> Stopping: 清理与结束
+  Stopping --> Stopped: 无有效执行权
+  Running --> Completed: 有界计算及交付完成

@@ -1,0 +1,15 @@
+flowchart TB
+  src["来源：K 温度与质量"]
+  clean["质量过滤与单位转换"]
+  rel["固定机组关系"]
+  latest["最新有效值关联
+保留完整时间变化"]
+  cond["平均温度大于 85 ℃"]
+  alarm["告警生命周期
+持续 60 秒与恢复"]
+  sink["告警事件输出"]
+  err["错误与明确终结路径"]
+  src --> clean --> rel --> latest --> cond --> alarm --> sink
+  clean -.-> err
+  rel -.-> err
+  latest -.-> err

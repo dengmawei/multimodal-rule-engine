@@ -1,0 +1,25 @@
+flowchart TB
+  plan["S3 扩容计划
+目标增加 R3"]
+  capacity["预留 Worker-C 容量
+准备同包副本 R3"]
+  copy["G1 预复制与增量追赶
+旧 R1 继续计算"]
+  cut["仅 S3/G1 建立切点 C
+旧方冻结，目标确认 F"]
+  handoff["有效撤权与条件提交
+新 ownerEpoch 和父前缀"]
+  activate["R3 接续 G1
+验证后清理旧引用"]
+  others["G2 / G3 / G4
+按各自单元继续运行"]
+  observe["观察实际负载与积压
+决定下一批迁移"]
+  plan --> capacity
+  capacity --> copy
+  copy --> cut
+  cut --> handoff
+  handoff --> activate
+  activate --> observe
+  copy -.-> others
+  cut -.-> others

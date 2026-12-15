@@ -1,0 +1,22 @@
+stateDiagram-v2
+  direction TB
+  [*] --> Absent
+  state "未缓存" as Absent
+  state "获取与校验" as Fetching
+  state "缓存就绪" as Cached
+  state "加载准备" as Loading
+  state "已加载" as Loaded
+  state "释放中" as Releasing
+  state "资源已关闭" as Closed
+  state "异常隔离" as Quarantined
+  Absent --> Fetching: 有效包引用
+  Fetching --> Cached: 摘要与索引匹配
+  Fetching --> Quarantined: 损坏或能力不符
+  Cached --> Loading: 取得加载引用
+  Loading --> Loaded: 入口与依赖验证通过
+  Loading --> Quarantined: 创建失败并清理
+  Loaded --> Releasing: 本进程无活动使用者
+  Releasing --> Closed: 排空并释放资源
+  Releasing --> Quarantined: 仍有不可回收使用者
+  Closed --> Cached: 保留可重建缓存
+  Cached --> Absent: 缓存清理

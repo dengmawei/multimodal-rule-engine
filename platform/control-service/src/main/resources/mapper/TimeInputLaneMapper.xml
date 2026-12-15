@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeInputMapper">
+  <sql id="timeInputLaneColumns">
+    operation_id, lane_id, source_partition, source_epoch,
+    admitted, admitted_source_position, admitted_watermark_millis, admitted_mode,
+    settled, settled_source_position, settled_watermark_millis, settled_mode
+  </sql>
+  <select id="lanes" resultType="io.gewu.platform.control.domain.InputProgress$Cursor">
+    SELECT <include refid="timeInputLaneColumns"/>
+    FROM task_time_input_lane
+    WHERE operation_id=#{operation}
+    ORDER BY source_partition
+  </select>
+  <select id="lane" resultType="io.gewu.platform.control.domain.InputProgress$Cursor">
+    SELECT <include refid="timeInputLaneColumns"/>
+    FROM task_time_input_lane
+    WHERE operation_id=#{operation} AND lane_id=#{laneId}
+  </select>
+  <insert id="insertLane">
+    INSERT INTO task_time_input_lane (<include refid="timeInputLaneColumns"/>)
+    VALUES (#{operationId}, #{laneId}, #{sourcePartition}, #{sourceEpoch},
+            #{admitted}, #{admittedSourcePosition}, #{admittedWatermarkMillis,jdbcType=BIGINT}, #{admittedMode},
+            #{settled}, #{settledSourcePosition}, #{settledWatermarkMillis,jdbcType=BIGINT}, #{settledMode})
+  </insert>
+  <update id="advanceAdmission">
+    UPDATE task_time_input_lane
+    SET admitted=#{after.admitted}, admitted_source_position=#{after.admittedSourcePosition},
+        admitted_watermark_millis=#{after.admittedWatermarkMillis,jdbcType=BIGINT}, admitted_mode=#{after.admittedMode}
+    WHERE operation_id=#{before.operationId} AND lane_id=#{before.laneId} AND source_epoch=#{before.sourceEpoch}
+      AND admitted=#{before.admitted} AND settled=#{before.settled}
+  </update>
+  <update id="advanceSettlement">
+    UPDATE task_time_input_lane
+    SET settled=#{after.settled}, settled_source_position=#{after.settledSourcePosition},
+        settled_watermark_millis=#{after.settledWatermarkMillis,jdbcType=BIGINT}, settled_mode=#{after.settledMode}
+    WHERE operation_id=#{before.operationId} AND lane_id=#{before.laneId} AND source_epoch=#{before.sourceEpoch}
+      AND admitted=#{before.admitted} AND settled=#{before.settled}
+  </update>
+</mapper>

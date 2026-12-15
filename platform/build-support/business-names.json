@@ -1,0 +1,20 @@
+{
+  "wp01_t02_admission": "package_upload",
+  "wp01_t02_material_use": "package_material_reference",
+  "wp01_t02_audit": "package_operation_audit",
+  "wp01_t05_catalog": "operator_package_catalog",
+  "wp01_t05_request": "package_install_request",
+  "wp01_t05_package_binding": "operator_package_binding",
+  "wp01_t05_resource_index": "package_resource_index",
+  "wp01_t05_resource_entry": "package_resource_entry",
+  "wp01_t05_attempt": "package_validation_attempt",
+  "wp01_t05_revalidation": "package_revalidation_request",
+  "wp01_t05_cancel_request": "package_validation_cancellation",
+  "wp01_t05_workspace_binding": "package_validation_workspace",
+  "wp01_t06_preview_grant": "package_preview_grant",
+  "wp01_t06_preview_read": "package_resource_read",
+  "wp01_t06_preview_gate": "package_preview_close_gate",
+  "wp01_t06_workbench_session": "workbench_preview_session",
+  "wp01_t06_workbench_audit": "workbench_operation_audit",
+  "wp01_t08_catalog_action": "package_catalog_action"
+}

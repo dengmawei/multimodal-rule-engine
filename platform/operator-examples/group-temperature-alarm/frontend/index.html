@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{title}</title>
+  <link rel="stylesheet" href="config.css">
+</head>
+<body>
+  <main>
+    <h1>{title}</h1>
+    <p class="summary">{summary}</p>
+    <form>
+      {fields}
+      <div class="actions">
+        {apply}
+        <button id="validate" type="button" disabled>校验</button>
+      </div>
+    </form>
+    <p id="status" aria-live="polite">等待工作台初始化。</p>
+  </main>
+  <script src="bridge.js"></script>
+</body>
+</html>

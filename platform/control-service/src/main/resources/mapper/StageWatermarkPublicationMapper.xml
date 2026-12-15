@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.StageExchangeMapper">
+  <sql id="stagePublicationColumns">
+    operation_id,stage_id,cause_id,evidence_digest,watermark_millis,acknowledged_units
+  </sql>
+  <select id="publication" resultType="io.gewu.platform.control.domain.StageExchange$Publication">
+    SELECT <include refid="stagePublicationColumns"/> FROM task_stage_watermark_publication
+    WHERE operation_id=#{operation} AND stage_id=#{stage} AND cause_id=#{cause}
+  </select>
+  <select id="publications" resultType="io.gewu.platform.control.domain.StageExchange$Publication">
+    SELECT <include refid="stagePublicationColumns"/> FROM task_stage_watermark_publication
+    WHERE operation_id=#{operation} ORDER BY stage_id,cause_id
+  </select>
+  <insert id="insertPublication">
+    INSERT INTO task_stage_watermark_publication (<include refid="stagePublicationColumns"/>)
+    VALUES (#{operationId},#{stageId},#{causeId},#{evidenceDigest},#{watermarkMillis},#{acknowledgedUnits})
+  </insert>
+</mapper>

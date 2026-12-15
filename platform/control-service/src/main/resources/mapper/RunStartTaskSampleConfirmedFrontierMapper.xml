@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="observedFrontier" resultType="integer">SELECT source_position FROM task_sample_confirmed_frontier WHERE operation_id=#{id}</select>
+  <select id="confirmedSampleFrontier" resultType="io.gewu.platform.control.domain.SampleExecution$ConfirmedFrontier">
+    SELECT operation_id,source_position,prefix_digest FROM task_sample_confirmed_frontier WHERE operation_id=#{r.operationId}
+  </select>
+  <insert id="insertConfirmedFrontier">
+    INSERT INTO task_sample_confirmed_frontier (operation_id,source_position,prefix_digest)
+    VALUES (#{frontier.operationId},#{frontier.sourcePosition},#{frontier.prefixDigest})
+  </insert>
+  <update id="advanceConfirmedFrontier">
+    UPDATE task_sample_confirmed_frontier SET source_position=#{next.sourcePosition},prefix_digest=#{next.prefixDigest}
+    WHERE operation_id=#{prior.operationId} AND source_position=#{prior.sourcePosition} AND prefix_digest=#{prior.prefixDigest}
+  </update>
+</mapper>

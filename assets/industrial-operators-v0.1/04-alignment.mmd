@@ -1,0 +1,15 @@
+flowchart TB
+  src["多设备来源
+原始采样频率不同"]
+  grid["GridSample
+原始点或缺失 slot"]
+  fill["GapFill
+前值保持，原始锚点不过期续命"]
+  rel["Relation
+固定成员与角色"]
+  join["AlignedJoin
+同一网格合并"]
+  calc["机组指标
+保留质量与完整性"]
+  sink["指标与不可用结果输出"]
+  src --> grid --> fill --> rel --> join --> calc --> sink

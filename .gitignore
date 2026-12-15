@@ -1,0 +1,54 @@
+# User-supplied local credentials; never include in source or delivery artifacts.
+数据库用户密码.txt
+Nacos用户密码.txt
+
+# 本机密钥、配置与环境文件。只提交经审核的配置模板。
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*用户密码*.txt
+*凭据*.txt
+/config/
+/platform/config/
+**/application-local.*
+**/bootstrap-local.*
+**/connections.properties
+**/identity.properties
+**/nacos.properties
+**/kafka-source-credentials.properties
+**/trusted-packages.txt
+
+# 开发工具、构建产物、运行日志、压缩包
+.idea/
+.vscode/
+*.iml
+*.log
+*.pid
+*.tmp
+*.bak
+*.class
+*.jar
+*.zip
+*.tar.gz
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# 验收材料在本地归档，白名单仅放行正式测试需要的两个固定输入。
+/platform/evidence/*
+!/platform/evidence/s3/
+/platform/evidence/s3/*
+!/platform/evidence/s3/qa-wp11-wp13-prep-20261204/
+/platform/evidence/s3/qa-wp11-wp13-prep-20261204/*
+!/platform/evidence/s3/qa-wp11-wp13-prep-20261204/三模板固定夹具.json
+!/platform/evidence/wp10/
+/platform/evidence/wp10/*
+!/platform/evidence/wp10/qa-prep-20261204/
+/platform/evidence/wp10/qa-prep-20261204/*
+!/platform/evidence/wp10/qa-prep-20261204/WP10温度与时序夹具.json

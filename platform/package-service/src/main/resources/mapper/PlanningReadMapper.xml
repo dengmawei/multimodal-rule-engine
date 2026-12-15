@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.planning.persistence.PlanningReadMapper">
+  <sql id="columns">read_id,tenant_id,org_id,space_id,actor_id,service_actor,digest,catalog_generation,catalog_operation_id,source_operation_id,validation_attempt_id,inventory_digest,host_fingerprint,process_id,process_start,released</sql>
+  <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId} AND read_id=#{id}</sql>
+  <insert id="insert">
+    INSERT INTO package_planning_read (<include refid="columns"/>)
+    VALUES (#{r.readId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.digest},#{r.catalogGeneration},#{r.catalogOperationId},#{r.sourceOperationId},#{r.validationAttemptId},#{r.inventoryDigest},#{r.hostFingerprint},#{r.processId},#{r.processStart},FALSE)
+  </insert>
+  <select id="find" resultType="io.gewu.platform.packages.planning.PlanningReadStore$Read">
+    SELECT <include refid="columns"/> FROM package_planning_read WHERE <include refid="scope"/>
+  </select>
+  <select id="lock" resultType="io.gewu.platform.packages.planning.PlanningReadStore$Read">
+    SELECT <include refid="columns"/> FROM package_planning_read WHERE <include refid="scope"/> FOR UPDATE
+  </select>
+  <update id="release">UPDATE package_planning_read SET released=TRUE WHERE <include refid="scope"/> AND released=FALSE</update>
+  <select id="pending" resultType="io.gewu.platform.packages.planning.PlanningReadStore$Read">
+    SELECT <include refid="columns"/> FROM package_planning_read WHERE host_fingerprint=#{host} AND released=FALSE
+    <if test="after != null">AND read_id &gt; #{after}</if>
+    ORDER BY read_id LIMIT #{limit}
+  </select>
+</mapper>

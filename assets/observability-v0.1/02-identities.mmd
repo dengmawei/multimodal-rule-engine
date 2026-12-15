@@ -1,0 +1,22 @@
+flowchart TB
+  rule["graphId / 固定图修订"] --> node["nodeId / packageDigest"]
+  task["taskId"] --> run["runId / RunSpec引用"]
+  run --> scope["runScope
+恢复可跨 runId 延续"]
+  run --> stage["stageId / StageSpec"]
+  node -->|"计划映射"| stage
+  stage --> replica["StageReplica 身份"]
+  worker["workerId / processSessionId"] --> replica
+  scope --> unit["Unit
+阶段与业务键"]
+  stage --> unit
+  replica -->|"带时间与归属代次的承载"| unit
+  unit --> history["ownerEpoch / commitBranchId
+FrameRef 与有效父前缀"]
+  operation["operationId
+作用范围、意图及证据"] --> run
+  operation --> unit
+  history --> evidence["进度、输出、错误与追踪证据"]
+  cause["eventId / requestId / effectId
+受控查询字段"] --> evidence
+  debug["debugSessionId / 回放范围"] --> run

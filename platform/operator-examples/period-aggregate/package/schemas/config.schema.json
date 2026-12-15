@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "windowOriginMillis": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "inputMode": {
+      "type": "string",
+      "enum": ["BOUNDED", "CONTINUOUS"]
+    }
+  },
+  "additionalProperties": false
+}

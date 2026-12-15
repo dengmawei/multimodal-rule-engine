@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunStartMapper">
+  <select id="ownsDebugClosure" resultType="boolean">
+    SELECT COUNT(*) FROM control_debug_session_binding
+    WHERE request_id=#{r.requestId} AND task_id=#{r.taskId} AND tenant_id=#{r.tenantId}
+      AND org_id=#{r.orgId} AND space_id=#{r.spaceId} AND actor_id=#{r.actorId}
+  </select>
+</mapper>

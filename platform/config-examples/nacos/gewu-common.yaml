@@ -1,0 +1,8 @@
+# 四个服务共同导入。写操作结果未知时由业务层查原请求。
+spring:
+  cloud:
+    loadbalancer:
+      retry:
+        enabled: false
+      cache:
+        enabled: false

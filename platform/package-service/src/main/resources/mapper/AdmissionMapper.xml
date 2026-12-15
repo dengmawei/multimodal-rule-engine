@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.admission.persistence.AdmissionMapper">
+  <sql id="columns">operation_id,upload_id,tenant_id,org_id,space_id,actor_id,action,request_id,expected_digest,expected_size,phase,attempt_id,object_key,digest,byte_size,version_id,etag,revision,error_code</sql>
+  <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId} AND operation_id=#{id}</sql>
+  <insert id="acquire">INSERT INTO package_material_reference (use_id,tenant_id,org_id,space_id,operation_id,actor_id,holder_id,purpose,released)
+    VALUES (#{use},#{s.tenantId},#{s.orgId},#{s.spaceId},#{id},#{actor},#{holder},#{purpose},FALSE)
+    ON DUPLICATE KEY UPDATE use_id=use_id</insert>
+  <insert id="acquireRunRead">
+    INSERT INTO package_material_reference (use_id,tenant_id,org_id,space_id,operation_id,actor_id,holder_id,purpose,released)
+    SELECT #{use},tenant_id,org_id,space_id,operation_id,#{actor},#{use},'RUN_READ',FALSE
+    FROM package_material_reference WHERE <include refid="scope"/> AND use_id=#{parentUse}
+      AND actor_id=#{parentActor} AND holder_id=#{run} AND purpose='RUN' AND released=FALSE
+  </insert>
+  <insert id="acquireRecovery">
+    INSERT INTO package_material_reference (use_id,tenant_id,org_id,space_id,operation_id,actor_id,holder_id,purpose,released)
+    SELECT #{use},tenant_id,org_id,space_id,operation_id,actor_id,#{checkpoint},'RECOVERY',FALSE
+    FROM package_material_reference WHERE <include refid="scope"/> AND use_id=#{parentUse}
+      AND actor_id=#{parentActor} AND holder_id=#{run} AND purpose='RUN' AND released=FALSE
+  </insert>
+  <insert id="acquireRunFromRecovery">
+    INSERT INTO package_material_reference (use_id,tenant_id,org_id,space_id,operation_id,actor_id,holder_id,purpose,released)
+    SELECT #{use},tenant_id,org_id,space_id,operation_id,#{actor},#{run},'RUN',FALSE
+    FROM package_material_reference WHERE <include refid="scope"/> AND use_id=#{parentUse}
+      AND actor_id=#{parentActor} AND holder_id=#{checkpoint} AND purpose='RECOVERY' AND released=FALSE
+  </insert>
+  <select id="findUse" resultType="io.gewu.platform.packages.admission.domain.AdmissionStore$MaterialUse">SELECT use_id,actor_id,holder_id,purpose,released FROM package_material_reference WHERE <include refid="scope"/> AND use_id=#{use}</select>
+  <select id="lockUse" resultType="io.gewu.platform.packages.admission.domain.AdmissionStore$MaterialUse">
+    SELECT use_id,actor_id,holder_id,purpose,released FROM package_material_reference
+    WHERE <include refid="scope"/> AND use_id=#{use} FOR UPDATE
+  </select>
+  <select id="activeUses" resultType="io.gewu.platform.packages.admission.domain.AdmissionStore$MaterialUse">SELECT use_id,actor_id,holder_id,purpose,released FROM package_material_reference WHERE <include refid="scope"/> AND released=FALSE ORDER BY use_id LIMIT 101</select>
+  <update id="release">UPDATE package_material_reference SET released=TRUE WHERE tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId} AND operation_id=#{id} AND use_id=#{use} AND actor_id=#{actor} AND released=FALSE</update>
+  <select id="uses" resultType="int">SELECT COUNT(*) FROM package_material_reference WHERE <include refid="scope"/> AND released=FALSE</select>
+</mapper>

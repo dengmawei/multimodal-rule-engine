@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.TimeRunObservationMapper">
+  <select id="heads" resultType="io.gewu.platform.control.persistence.TimeRunObservationMapper$UnitHead">
+    SELECT stage_id,unit_id,state_seq,confirmed_seq,pending_delivery_id
+    FROM task_time_execution_head WHERE operation_id=#{operation} ORDER BY stage_id,unit_id LIMIT #{limit}
+  </select>
+  <select id="totals" resultType="io.gewu.platform.control.persistence.TimeRunObservationMapper$HeadTotals">
+    SELECT COUNT(*) AS unit_count,COALESCE(SUM(state_seq),0) AS committed,COALESCE(SUM(confirmed_seq),0) AS confirmed
+    FROM task_time_execution_head WHERE operation_id=#{operation}
+  </select>
+</mapper>

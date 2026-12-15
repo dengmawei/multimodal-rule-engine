@@ -1,0 +1,23 @@
+sequenceDiagram
+  participant W as 运行时与采集
+  participant Q as 观测查询
+  participant D as 诊断与平台告警
+  participant U as 用户与运维入口
+  participant C as 控制面
+  participant A as 审计投影
+  W->>Q: 有界样本、序号及覆盖
+  Q->>D: 阶段积压与等待证据
+  D->>C: 核验运行、依赖及当前操作
+  C-->>D: 权威状态与证据引用
+  D-->>U: 瓶颈假设、影响范围和建议
+  U->>C: 明确操作请求、幂等键及前置修订
+  C->>C: 核验并持久保存意图和最小审计事实
+  C-->>U: operationId，已接纳
+  C->>W: 原协议准备、迁移与归属收敛
+  C-->>A: 异步投影操作与证据
+  W-->>C: 原协议完成证据
+  C-->>U: 操作完成，分配与责任已确认
+  W->>Q: 新拓扑下同口径负载和积压
+  D->>Q: 比较可比观察窗口
+  Q-->>D: 改善、未改善或证据不足
+  D-->>U: 操作结果与效果评价分开展示

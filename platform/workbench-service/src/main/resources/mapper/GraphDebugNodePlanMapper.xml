@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper">
+  <insert id="saveNodePlan">
+    INSERT INTO rule_debug_node_plan (session_id,payload_digest,plan_payload)
+    VALUES (#{id},#{digest},#{payload})
+  </insert>
+  <select id="nodePlan" resultType="io.gewu.platform.workbench.graph.persistence.GraphDebugSessionMapper$NodePlan">
+    SELECT payload_digest,plan_payload FROM rule_debug_node_plan WHERE session_id=#{id}
+  </select>
+</mapper>
