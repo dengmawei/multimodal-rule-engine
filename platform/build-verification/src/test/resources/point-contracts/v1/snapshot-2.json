@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "ref": {
+    "spaceId":"plant-a","groupId":"G1","revision":"2",
+    "contentDigest":"sha256:73267d834472d634d054a75d2a4f00cc456bd2a780fa4a11a15c0466d35a9cda"
+  },
+  "stream": {
+    "formatVersion": 1,
+    "ref": {"spaceId":"plant-a","sourceInstanceId":"topic-instance-7","streamId":"pump-temperature","streamRevision":"1","parserRevision":"3"},
+    "fields": [
+      {"fieldPath":"properties.de","pointCode":"de","type":{"kind":"primitive","data":"FLOAT64"},"unit":"℃"},
+      {"fieldPath":"properties.nde","pointCode":"nde","type":{"kind":"primitive","data":"FLOAT64"},"unit":"℃"}
+    ]
+  },
+  "template": {"templatePointId":"pump.driveTemperature","pointCode":"de","type":{"kind":"primitive","data":"FLOAT64"},"unit":"℃"},
+  "members": ["P101","P102","P103"],
+  "bindings": {
+    "P101": {"acquisitionPointId":"cp1de","deviceId":"D1","fieldPath":"properties.de","businessPointId":"bp101de","bindingRevision":"1"},
+    "P102": {"acquisitionPointId":"cp2de","deviceId":"D2","fieldPath":"properties.de","businessPointId":"bp102de","bindingRevision":"1"},
+    "P103": {"acquisitionPointId":"cp3de","deviceId":"D3","fieldPath":"properties.de","businessPointId":"bp103de","bindingRevision":"1"}
+  }
+}

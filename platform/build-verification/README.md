@@ -36,6 +36,21 @@ mvn -f platform/pom.xml -pl build-verification -am test '-Dtest=GroupTemperature
 
 `loseAckOnDelivery` 从首次产生均温的交付开始计数。样本假定目标已生效（`ACK_LOST`），随即按相同目标和位置重试（`RETRY`）。`activateV4After` 约定切换边界。这里仅验证样本预期，真实交付恢复和运行时版本切换需另行验证。
 
+## 测点契约验证
+
+[数据流与单值测点](../docs/data-stream-contract.md)和[资产绑定快照](../docs/asset-binding-snapshot.md)共用上面的 G1 输入，独立复算逻辑保持不变。[契约样例目录](src/test/resources/point-contracts/v1)包含流声明、展开后的读数、两个版本的快照及拒绝用例。
+
+- [生产方测试](src/test/java/io/gewu/platform/verification/PointContractProducerTest.java) 从原始报文和资产清单生成 JSON，逐项比对样例，并区分重读、同值新采样和来源实例变更。
+- [消费方测试](src/test/java/io/gewu/platform/verification/PointContractConsumerTest.java) 直接读取样例，核对两条绑定路径、非驱动端过滤、越权拒绝、冲突定位和历史版本。旧版与新版的预期引用独立保存。
+
+在仓库根目录复跑双方测试和原有复算测试。
+
+```powershell
+mvn -f platform/pom.xml -pl build-verification -am test '-Dtest=PointContractProducerTest,PointContractConsumerTest,GroupTemperatureReferenceTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+```
+
+定向运行应执行生产方 4 项、消费方 7 项和复算 5 项，失败、错误、跳过均为 0。全量 `mvn -f platform/pom.xml verify` 也包含这些测试。
+
 ## 原始 JSON 回放与独立对账
 
 在仓库根目录执行。常规测试使用合成位点、两个独立的本机 HTTP 进程和临时持久目录，无需 Kafka。它会重跑七个分支，并检查旧入口、重启、幂等、内容冲突、误选 `nde` 得 41.5、漏发、多发、乱序、故障未命中和目标离线。
