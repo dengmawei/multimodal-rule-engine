@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 /** 用独立 JVM 和原持久目录验证目标重启与查询，故障只涉及本用例拥有的进程。 */
 final class ReceiptTargetFixture {
   private static final String TARGET_ID="isolated-sample-target";
+  private final String targetId;
   private final Path settings;
   private final Path store;
   private final Path evidence;
@@ -21,18 +22,27 @@ final class ReceiptTargetFixture {
   private Process target;
 
   ReceiptTargetFixture(HttpClient http,Path root,Path evidence,List<Process> owned) throws Exception {
-    int port=Boolean.getBoolean("t07.continuous") ? PeriodApplicationsIT.continuousPort() : port();
+    this(http, root, evidence, owned, TARGET_ID, null);
+  }
+
+  ReceiptTargetFixture(HttpClient http, Path root, Path evidence, List<Process> owned,
+      String targetId, Integer loseOnDelivery) throws Exception {
+    this.targetId = targetId;
+    int port = loseOnDelivery == null && Boolean.getBoolean("t07.continuous")
+        ? PeriodApplicationsIT.continuousPort() : port();
     this.http=http;
     this.evidence=evidence;
     this.owned=owned;
     origin="http://127.0.0.1:"+port;
     store=Files.createDirectory(root.resolve("effect-target-store"));
     var props=new Properties();
-    props.setProperty("target-id",TARGET_ID);
+    props.setProperty("target-id",targetId);
     props.setProperty("port",Integer.toString(port));
     props.setProperty("token",token);
     props.setProperty("store",store.toString());
-    if (Boolean.getBoolean("wp06.deliveryUnqueryable") || Boolean.getBoolean("t05.time-delivery-no-lookup")) {
+    if (loseOnDelivery != null) {
+      props.setProperty("lose-on-delivery", loseOnDelivery.toString());
+    } else if (Boolean.getBoolean("wp06.deliveryUnqueryable") || Boolean.getBoolean("t05.time-delivery-no-lookup")) {
       props.setProperty("unqueryable", "true");
     }
     settings=save(root.resolve("effect-target-private.properties"),props);
@@ -41,7 +51,7 @@ final class ReceiptTargetFixture {
 
   void configure(Properties control) {
     control.setProperty("delivery.origin",origin);
-    control.setProperty("delivery.target-id",TARGET_ID);
+    control.setProperty("delivery.target-id",targetId);
     control.setProperty("delivery.token",token);
     control.setProperty("delivery.timeout-millis", Boolean.getBoolean("wp17.kafka-hold-target-receipt") ? "60000" : "2500");
   }
@@ -60,7 +70,8 @@ final class ReceiptTargetFixture {
   }
 
   void start() throws Exception {
-    String java=Path.of(System.getProperty("java.home"),"bin/java.exe").toString();
+    var bin = Path.of(System.getProperty("java.home"), "bin");
+    String java = bin.resolve(Files.exists(bin.resolve("java.exe")) ? "java.exe" : "java").toString();
     String cp=Path.of(ReceiptTargetProcess.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
     target=new ProcessBuilder(java,"-cp",cp,ReceiptTargetProcess.class.getName(),settings.toString())
         .redirectErrorStream(true).redirectOutput(evidence.resolve("receipt-target-"+UUID.randomUUID()+".log").toFile()).start();

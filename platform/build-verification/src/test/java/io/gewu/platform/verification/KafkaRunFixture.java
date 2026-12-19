@@ -16,10 +16,13 @@ import java.util.concurrent.locks.LockSupport;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.Uuid;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,12 +37,15 @@ final class KafkaRunFixture implements AutoCloseable {
   private final int partitions;
   private final Admin admin;
   private final KafkaProducer<byte[], byte[]> producer;
+  private KafkaConsumer<byte[], byte[]> reader;
   private long publishedBytes;
 
   record Input(int partition, String kind, Object watermark, String payload) {}
   record Position(String clusterId, String topicId, long start, long end, long checkpoint) {}
   record BrokerRecovery(Position before, Position after, JsonNode volume) {}
   record PacedBatch(Map<Integer, Long> offsets, long submitMillis, long acknowledgeMillis) {}
+  record RawPosition(String clusterId, String topic, String topicId, int partition, long offset,
+                     long acknowledgedAtMillis) {}
 
   KafkaRunFixture(String endpoint, int partitions) throws Exception {
     assertTrue(endpoint.matches("127\\.0\\.0\\.1:[1-9][0-9]{0,4}"));
@@ -47,9 +53,60 @@ final class KafkaRunFixture implements AutoCloseable {
     this.endpoint = endpoint;
     this.partitions = partitions;
     this.admin = Admin.create(Map.of("bootstrap.servers", endpoint));
-    admin.createTopics(List.of(new NewTopic(topic, partitions, (short) 1))).all().get(15, TimeUnit.SECONDS);
-    this.producer = new KafkaProducer<>(Map.of("bootstrap.servers", endpoint),
-        new ByteArraySerializer(), new ByteArraySerializer());
+    try {
+      admin.createTopics(List.of(new NewTopic(topic, partitions, (short) 1))).all().get(15, TimeUnit.SECONDS);
+      this.producer = new KafkaProducer<>(Map.of("bootstrap.servers", endpoint),
+          new ByteArraySerializer(), new ByteArraySerializer());
+    } catch (Exception failure) {
+      admin.close(Duration.ZERO);
+      throw failure;
+    }
+  }
+
+  /** 原始报文不套事件信封。每次调用都生产新记录，即使内容与时间戳完全相同。 */
+  RawPosition sendRaw(int partition, byte[] payload) throws Exception {
+    if (partition < 0 || partition >= partitions) throw new IllegalArgumentException("无效分区");
+    var cluster = admin.describeCluster().clusterId().get(15, TimeUnit.SECONDS);
+    var instance = topicId();
+    var result = producer.send(new ProducerRecord<>(topic, partition, null, payload))
+        .get(15, TimeUnit.SECONDS);
+    long acknowledged = System.currentTimeMillis();
+    assertEquals(partition, result.partition());
+    assertTrue(result.hasOffset());
+    assertEquals(instance, topicId(), "生产期间主题实例已更换");
+    publishedBytes += payload.length;
+    return new RawPosition(cluster, topic, instance, partition, result.offset(), acknowledged);
+  }
+
+  private String topicId() throws Exception {
+    var id = admin.describeTopics(List.of(topic)).allTopicNames()
+        .get(15, TimeUnit.SECONDS).get(topic).topicId();
+    assertNotEquals(Uuid.ZERO_UUID, id, "broker 必须支持主题实例标识");
+    return id.toString();
+  }
+
+  /** 旁路查证只读原位置，不加入平台消费组，不改提交位点。 */
+  byte[] reread(RawPosition position) throws Exception {
+    assertEquals(topic, position.topic());
+    assertEquals(position.clusterId(), admin.describeCluster().clusterId().get(15, TimeUnit.SECONDS));
+    assertEquals(position.topicId(), topicId());
+    var source = new TopicPartition(topic, position.partition());
+    if (reader == null) {
+      reader = new KafkaConsumer<>(Map.of("bootstrap.servers", endpoint,
+          "enable.auto.commit", false, "auto.offset.reset", "none"),
+          new ByteArrayDeserializer(), new ByteArrayDeserializer());
+    }
+    reader.assign(List.of(source));
+    reader.seek(source, position.offset());
+    long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+    do {
+      for (var record : reader.poll(Duration.ofMillis(500))) {
+        assertEquals(position.offset(), record.offset());
+        assertEquals(position.topicId(), topicId());
+        return record.value();
+      }
+    } while (System.nanoTime() < deadline);
+    throw new IllegalStateException("无法重读原位置 " + position);
   }
 
   void configure(Properties control, Path privateFile, String bearer, String space, String runRequest,
@@ -216,8 +273,9 @@ final class KafkaRunFixture implements AutoCloseable {
 
   @Override
   public void close() throws Exception {
-    producer.close();
     try (admin) {
+      if (reader != null) reader.close();
+      producer.close();
       if (Boolean.getBoolean("kafka.fixture.delete-topics")) {
         admin.deleteTopics(List.of(topic)).all().get(15, TimeUnit.SECONDS);
       }
