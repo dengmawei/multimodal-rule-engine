@@ -147,11 +147,29 @@ final class KafkaRunFixture implements AutoCloseable {
   }
 
   PacedBatch sendAtRate(List<Input> batch, int recordsPerSecond) throws Exception {
+    return sendAtRate(batch, recordsPerSecond, new SendProgress());
+  }
+
+  /** 提交数和已核对的连续回执前缀分开保留。中断时，未核对的请求仍可能在 broker 生效。 */
+  static final class SendProgress {
+    long started, submitted, acknowledged;
+    int sent, verified;
+    int minDataBytes = Integer.MAX_VALUE, maxDataBytes, tailBytes;
+  }
+
+  PacedBatch sendAtRate(List<Input> batch, int recordsPerSecond, SendProgress progress) throws Exception {
     // 预先编码固定输入并以小批调度发送，提交计时及 broker 回执计时分开。
     var records = batch.stream().map(this::record).toList();
     var pending = new ArrayList<Future<RecordMetadata>>(records.size());
     assertEquals(partitions, producer.partitionsFor(topic).size());
-    long started = System.nanoTime();
+    for (int index = 0; index < records.size(); index++) {
+      int length = records.get(index).value().length;
+      if (batch.get(index).kind().equals("DATA")) {
+        progress.minDataBytes = Math.min(progress.minDataBytes, length);
+        progress.maxDataBytes = Math.max(progress.maxDataBytes, length);
+      } else progress.tailBytes = length;
+    }
+    long started = progress.started = System.nanoTime();
     for (int index = 0; index < records.size(); index++) {
       if (index % 50 == 0) {
         long due = started + TimeUnit.SECONDS.toNanos(index) / recordsPerSecond;
@@ -162,15 +180,22 @@ final class KafkaRunFixture implements AutoCloseable {
         }
       }
       pending.add(producer.send(records.get(index)));
+      progress.sent++;
     }
-    long submitted = System.nanoTime();
-    var offsets = acknowledgedOffsets(batch, pending);
+    long submitted = progress.submitted = System.nanoTime();
+    var offsets = acknowledgedOffsets(batch, pending, progress);
+    progress.acknowledged = System.nanoTime();
     return new PacedBatch(offsets, TimeUnit.NANOSECONDS.toMillis(submitted - started),
-        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        TimeUnit.NANOSECONDS.toMillis(progress.acknowledged - started));
   }
 
   private static Map<Integer, Long> acknowledgedOffsets(List<Input> batch, List<Future<RecordMetadata>> pending)
       throws Exception {
+    return acknowledgedOffsets(batch, pending, new SendProgress());
+  }
+
+  private static Map<Integer, Long> acknowledgedOffsets(List<Input> batch, List<Future<RecordMetadata>> pending,
+      SendProgress progress) throws Exception {
     var nextOffsets = new LinkedHashMap<Integer, Long>();
     for (int index = 0; index < pending.size(); index++) {
       var result = pending.get(index).get(15, TimeUnit.SECONDS);
@@ -178,6 +203,7 @@ final class KafkaRunFixture implements AutoCloseable {
       assertEquals(partition, result.partition());
       assertEquals(nextOffsets.getOrDefault(partition, 0L).longValue(), result.offset());
       nextOffsets.put(partition, result.offset() + 1);
+      progress.verified++;
     }
     return Map.copyOf(nextOffsets);
   }

@@ -1,0 +1,13 @@
+thread	operation	outcome	count	lockingReadTotalMs	lockingReadP95Ms	bodyTotalMs	bodyP95Ms	completionTotalMs	completionP95Ms	afterReadTotalMs	afterReadP95Ms
+kafka-input-run	acceptKafkaBatch	FAILED	14	483.313	106.069	289.879	43.158	16.065	3.783	305.944	44.819
+kafka-input-run	acceptKafkaBatch	RETURNED	73	3321.738	111.344	8710.333	252.857	324.235	5.771	9034.568	257.661
+kafka-input-run	compactKafkaInputUnderPressure	FAILED	3	196.133	71.807	135.787	54.834	2.215	0.905	138.001	55.346
+kafka-input-run	compactKafkaInputUnderPressure	RETURNED	13	873.292	123.276	11800.607	1686.631	66.522	8.294	11867.129	1694.925
+kafka-input-run	pruneKafkaReplayFrames	RETURNED	41	1651.957	97.095	6151.928	203.628	161.213	4.877	6313.140	207.372
+kafka-input-run	readKafkaIngress	RETURNED	14	419.396	85.178	26.251	3.058	11.157	1.219	37.408	4.277
+kafka-input-run	readKafkaRunGate	RETURNED	102	3809.055	91.174	101.660	1.495	96.027	1.508	197.687	2.879
+kafka-time-execution	commitKafkaStateBatch	RETURNED	103	4511.477	152.801	9017.205	144.795	370.823	4.515	9388.028	149.040
+kafka-time-execution	confirmKafkaStateBatch	RETURNED	104	1180.721	69.420	5133.073	79.066	318.827	4.441	5451.899	82.880
+kafka-time-execution	issueKafkaTimeBatch	RETURNED	103	7788.654	221.136	8303.611	120.710	300.504	3.687	8604.115	124.186
+kafka-time-execution	readKafkaRunGate	RETURNED	52	1177.675	84.700	43.326	1.328	39.471	1.151	82.798	2.560
+kafka-time-execution	readTimeBatchRoute	RETURNED	103	10519.782	801.363	483.931	7.464	76.902	1.171	560.833	8.635

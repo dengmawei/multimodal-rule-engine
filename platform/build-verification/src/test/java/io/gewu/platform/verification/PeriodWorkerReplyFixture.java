@@ -13,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,6 +31,7 @@ final class PeriodWorkerReplyFixture implements AutoCloseable {
   private final AtomicInteger dataBatchReplies = new AtomicInteger();
   private final AtomicInteger dataBatchFrames = new AtomicInteger();
   private final AtomicInteger singleDataReplies = new AtomicInteger();
+  private final AtomicLong batchNanos = new AtomicLong();
 
   PeriodWorkerReplyFixture(String worker) throws IOException {
     this(worker, "/internal/worker/", "X-Gewu-Worker-Control-Authorization");
@@ -60,6 +62,7 @@ final class PeriodWorkerReplyFixture implements AutoCloseable {
   int dataBatchReplies() { return dataBatchReplies.get(); }
   int dataBatchFrames() { return dataBatchFrames.get(); }
   int singleDataReplies() { return singleDataReplies.get(); }
+  long batchMicros() { return TimeUnit.NANOSECONDS.toMicros(batchNanos.get()); }
 
   HeldReply holdNextSuccess(String operation) {
     var hold = new HeldReply(context + operation);
@@ -82,8 +85,11 @@ final class PeriodWorkerReplyFixture implements AutoCloseable {
         var value = exchange.getRequestHeaders().getFirst(header);
         if (value != null) request.header(header, value);
       }
+      long started = System.nanoTime();
       var response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
       if (response.statusCode() == 200 && path.getPath().equals(context + "event-time-data-batch")) {
+        // 只计代理收到成功批量响应的往返耗时。候选仍须由控制服务提交、确认。
+        batchNanos.addAndGet(System.nanoTime() - started);
         var frames = JsonMapper.builder().build().readTree(response.body()).required("frames");
         dataBatchReplies.incrementAndGet();
         dataBatchFrames.addAndGet(frames.size());

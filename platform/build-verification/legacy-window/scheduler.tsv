@@ -1,0 +1,4 @@
+thread	count	totalMs	medianMs	p95Ms
+kafka-input-run	170	16854.090	99.007	99.733
+kafka-target-delivery	525	52011.510	99.070	99.744
+kafka-time-execution	52	5140.935	98.723	99.530
