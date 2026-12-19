@@ -71,7 +71,7 @@ public final class PublicValueJsonCodec {
     return encoded;
   }
 
-  private PublicValue read(JsonNode n, ValueType t, String p, int depth) {
+  PublicValue read(JsonNode n, ValueType t, String p, int depth) {
     if (depth > 64) throw new WireException(p, "value nesting exceeds profile");
     if (t instanceof NullableType nt) {
       return n.isNull() ? NullValue.INSTANCE : read(n, nt.type(), p, depth + 1);

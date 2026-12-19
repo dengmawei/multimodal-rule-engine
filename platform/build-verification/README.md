@@ -33,3 +33,18 @@ mvn -f platform/pom.xml -pl build-verification -am test '-Dtest=GroupTemperature
 | addB | 102 各阶段完成后 V3 切到 V4，沿用两泵状态，B 从 103 开始接收 | 25、30、35 | 35 |
 
 `loseAckOnDelivery` 从首次产生均温的交付开始计数。样本假定目标已生效（`ACK_LOST`），随即按相同目标和位置重试（`RETRY`）。`activateV4After` 约定切换边界。这里仅验证样本预期，真实交付恢复和运行时版本切换需另行验证。
+
+## 测点契约验证
+
+[数据流与单值测点](../docs/data-stream-contract.md)和[资产绑定快照](../docs/asset-binding-snapshot.md)共用上面的 G1 输入，独立复算逻辑保持不变。[契约样例目录](src/test/resources/point-contracts/v1)包含流声明、展开后的读数、两个版本的快照及拒绝用例。
+
+- [生产方测试](src/test/java/io/gewu/platform/verification/PointContractProducerTest.java) 从原始报文和资产清单生成 JSON，逐项比对样例，并区分重读、同值新采样和来源实例变更。
+- [消费方测试](src/test/java/io/gewu/platform/verification/PointContractConsumerTest.java) 直接读取样例，核对两条绑定路径、非驱动端过滤、越权拒绝、冲突定位和历史版本。旧版与新版的预期引用独立保存。
+
+在仓库根目录复跑双方测试和原有复算测试。
+
+```powershell
+mvn -f platform/pom.xml -pl build-verification -am test '-Dtest=PointContractProducerTest,PointContractConsumerTest,GroupTemperatureReferenceTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+```
+
+定向运行应执行生产方 4 项、消费方 7 项和复算 5 项，失败、错误、跳过均为 0。全量 `mvn -f platform/pom.xml verify` 也包含这些测试。

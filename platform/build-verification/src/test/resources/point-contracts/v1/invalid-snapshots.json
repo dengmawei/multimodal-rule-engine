@@ -1,0 +1,11 @@
+[
+  {"path":"/bindings/P102","op":"remove","code":"BINDING_MISSING"},
+  {"path":"/bindings/P102/fieldPath","op":"replace","value":"properties.nde","code":"FIELD_MISMATCH"},
+  {"path":"/bindings/P102/deviceId","op":"replace","value":"D1","code":"DUPLICATE_BINDING"},
+  {"path":"/bindings/P102/acquisitionPointId","op":"replace","value":"cp1de","code":"DUPLICATE_BINDING"},
+  {"path":"/bindings/P102/businessPointId","op":"replace","value":"bp101de","code":"DUPLICATE_BINDING"},
+  {"path":"/template/type","op":"replace","value":{"kind":"primitive","data":"INT32"},"code":"TYPE_MISMATCH"},
+  {"path":"/template/unit","op":"replace","value":"K","code":"UNIT_MISMATCH"},
+  {"path":"/members","op":"replace","value":["P101","P101"],"code":"INVALID_MEMBERS"},
+  {"path":"/formatVersion","op":"replace","value":2,"code":"UNSUPPORTED_VERSION"}
+]

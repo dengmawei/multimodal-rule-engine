@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "ref": {"spaceId":"plant-a","sourceInstanceId":"topic-instance-7","streamId":"pump-temperature","streamRevision":"1","parserRevision":"3"},
+  "fields": [
+    {"fieldPath":"properties.de","pointCode":"de","type":{"kind":"primitive","data":"FLOAT64"},"unit":"℃"},
+    {"fieldPath":"properties.nde","pointCode":"nde","type":{"kind":"primitive","data":"FLOAT64"},"unit":"℃"}
+  ]
+}

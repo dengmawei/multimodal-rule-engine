@@ -16,6 +16,13 @@ import tools.jackson.databind.JsonNode;
 final class RecordWire {
   private RecordWire() {}
 
+  // 两份测点契约的传输对象均为闭集必填字段。授权范围只由宿主传入，不接受反序列化。
+  private static final Set<Class<?>> POINT_RECORDS = Set.of(
+      DataStreamContract.class, DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
+      DataStreamContract.RecordPosition.class, DataStreamContract.Reading.class,
+      AssetBindingSnapshot.class, AssetBindingSnapshot.SnapshotRef.class,
+      AssetBindingSnapshot.TemplatePoint.class, AssetBindingSnapshot.Binding.class);
+
   private static final Set<Class<?>> RECORDS = Set.of(
             Manifest.class,
             Manifest.Compatibility.class,
@@ -54,7 +61,7 @@ final class RecordWire {
             PublicValue.TimestampValue.class, PublicValue.ObjectValue.class, PublicValue.ListValue.class);
 
   static boolean known(Class<?> c) {
-    return RECORDS.contains(c);
+    return RECORDS.contains(c) || POINT_RECORDS.contains(c);
   }
 
   static Object write(Object value) {
@@ -241,7 +248,7 @@ final class RecordWire {
       RecordComponent[] fields = c.getRecordComponents();
       Set<String> allowed = new HashSet<>();
       for (var f : fields) allowed.add(f.getName());
-      JsonSupport.fields(n, p, allowed, Set.of());
+      JsonSupport.fields(n, p, allowed, POINT_RECORDS.contains(c) ? allowed : Set.of());
       Object[] values = new Object[fields.length];
       Class<?>[] types = new Class<?>[fields.length];
       for (int i = 0; i < fields.length; i++) {
@@ -266,6 +273,9 @@ final class RecordWire {
     } catch (WireException e) {
       throw e;
     } catch (InvocationTargetException e) {
+      if (e.getCause() instanceof PointContractException failure) {
+        throw new WireException(p + failure.pointer(), failure.code(), "point contract invariant violated");
+      }
       throw new WireException(p, "descriptor invariant violated");
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);

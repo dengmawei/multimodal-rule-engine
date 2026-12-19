@@ -1,0 +1,7 @@
+[
+  {"payload":{"deviceId":"D1","timestamp":1767225600000,"properties":{"nde":41}},"pointer":"/properties/de"},
+  {"payload":{"deviceId":"D1","timestamp":1767225600000,"properties":{"de":10,"nde":"41"}},"pointer":"/properties/nde"},
+  {"payload":{"deviceId":"D1","timestamp":1767225600000,"properties":{"de":null,"nde":41}},"pointer":"/properties/de"},
+  {"payload":{"deviceId":"D1","timestamp":1767225600000.5,"properties":{"de":10,"nde":41}},"pointer":"/timestamp"},
+  {"payload":{"deviceId":"","timestamp":1767225600000,"properties":{"de":10,"nde":41}},"pointer":"/deviceId"}
+]
