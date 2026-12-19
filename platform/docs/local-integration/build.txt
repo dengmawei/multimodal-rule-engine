@@ -1,0 +1,125 @@
+源码基线 d2fbfc3cb1cc7de0fe8e6745c68b1cc46ba343a5
+Windows x64 / Temurin 17.0.19+10 / Apache Maven 3.9.10
+仓库根目录执行，以下仅保留插件、测试汇总、契约用例、制品检查与构建结果。缓存路径已替换。
+
+MAVEN_OPTS=-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+mvn.cmd -B -ntp -o -gs platform/build-support/maven-central.settings.xml -s platform/build-support/maven-central.settings.xml -Dmaven.repo.local=<cache> -f platform/pom.xml verify
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ package-service ---
+[INFO] Tests run: 209, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ workbench-service ---
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.637 s -- in io.gewu.platform.workbench.graph.temperature.TemperatureAdmissionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in io.gewu.platform.workbench.graph.temperature.TemperatureEventTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.453 s -- in io.gewu.platform.workbench.graph.temperature.TemperaturePlanTest
+[INFO] Tests run: 131, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ control-service ---
+[INFO] Tests run: 102, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ group-temperature-alarm-operators ---
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ grid-alignment-operators ---
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ meter-shift-operators ---
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ mode-duration-operators ---
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ device-area-lookup-operator ---
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ build-verification ---
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.18 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.482 s -- in io.gewu.platform.verification.GroupTemperatureReferenceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.58 s -- in io.gewu.platform.verification.GroupTemperatureToolTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.124 s -- in io.gewu.platform.verification.LegacyWindowBaselineTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.242 s -- in io.gewu.platform.verification.PartitionCommitContractTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.160 s -- in io.gewu.platform.verification.PointContractConsumerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in io.gewu.platform.verification.PointContractProducerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.135 s -- in io.gewu.platform.verification.ResultDeliveryContractTest
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- failsafe:3.5.4:integration-test (default) @ build-verification ---
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.269 s -- in io.gewu.platform.verification.ArtifactsIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.301 s -- in io.gewu.platform.verification.PlanningArtifactIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.013 s -- in io.gewu.platform.verification.VerifierArtifactIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- failsafe:3.5.4:verify (default) @ build-verification ---
+[INFO] gewu-platform ...................................... SUCCESS [  2.232 s]
+[INFO] contracts .......................................... SUCCESS [  3.564 s]
+[INFO] operator-sdk ....................................... SUCCESS [  1.662 s]
+[INFO] contract-json ...................................... SUCCESS [  2.372 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 31.178 s]
+[INFO] execution-plan ..................................... SUCCESS [  2.740 s]
+[INFO] service-http ....................................... SUCCESS [  3.413 s]
+[INFO] package-service .................................... SUCCESS [ 59.927 s]
+[INFO] workbench-service .................................. SUCCESS [ 24.586 s]
+[INFO] control-service .................................... SUCCESS [ 17.151 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.058 s]
+[INFO] worker-service ..................................... SUCCESS [ 10.395 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  1.767 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  1.906 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  2.173 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  1.540 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.388 s]
+[INFO] build-verification ................................. SUCCESS [01:06 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  03:55 min
+[INFO] Finished at: 2026-12-20T00:05:01+08:00
+
+前端目录 platform/workbench-ui / Node.js 24.14.1 / npm 11.11.0 / Vue 3.5.46 / TypeScript 5.9.3 / vue-tsc 3.3.14
+npm.cmd ci --prefer-offline --no-audit --no-fund
+
+added 53 packages in 7s
+npm.cmd test
+ℹ tests 63
+ℹ suites 0
+ℹ pass 63
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1400.405
+npm.cmd run build
+
+> @gewu/workbench-ui@0.1.0 build
+> npm run typecheck && vite build
+
+
+> @gewu/workbench-ui@0.1.0 typecheck
+> vue-tsc --noEmit
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 43 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:  0.32 kB
+dist/assets/index-BxmpbAvJ.css   22.16 kB │ gzip:  5.86 kB
+dist/assets/index-1LSuI1zv.js   241.74 kB │ gzip: 82.25 kB
+
+✓ built in 510ms
+
+Python 3.11.9 / 联调脚本的失败处理测试
+python -B platform/build-support/local-integration/test_runner.py -v
+----------------------------------------------------------------------
+Ran 3 tests in 0.140s
+
+OK
+
+单独的本机 G1 七分支集成测试，环境地址及临时目录已替换。
+mvn.cmd -B -ntp -o -gs platform/build-support/maven-central.settings.xml -s platform/build-support/maven-central.settings.xml -Dmaven.repo.local=<cache> -f platform/pom.xml -pl build-verification -am test -Dtest=GroupTemperatureToolIT -Dsurefire.failIfNoSpecifiedTests=false -Dgroup.broker=127.0.0.1:<broker-port> -Dgroup.partition=1 -Dgroup.rate=10 -Dgroup.command=exercise -Dgroup.run=<private-run>
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 40.38 s -- in io.gewu.platform.verification.GroupTemperatureToolIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  50.788 s
+[INFO] Finished at: 2026-12-20T00:06:51+08:00
