@@ -62,6 +62,20 @@ class GraphSemanticAnalyzerTest {
     assertTrue(result.edgeContracts().isEmpty());
   }
 
+  @Test void incompatibleKindStillIdentifiesTheMissingCollectionField() throws Exception {
+    var members = new PortContract.FieldRequirement("members", new ValueType.ArrayType(ValueType.Primitive.FLOAT64),
+        false, "℃");
+    var requirement = new PortContract.EventRequirement(Set.of("complete-set"), Set.of(EventContract.ChangeMode.APPEND),
+        EventContract.TimeDomain.EVENT_TIME, List.of(members), Set.of("ORIGINAL_VALID"), true);
+    var input = new PortContract("collection", PortContract.Direction.INPUT, "collection",
+        new PortContract.Cardinality(1, 1), requirement, PortContract.OutputRule.NONE, null);
+    var planner = new Planner(Map.of("input", source(1), "mean", new PortShape(List.of(input))));
+    var result = analyze(planner, List.of("input", "mean"), edge("wrong", "input", "out", "mean", "collection"));
+    assertEquals(List.of(new Issue("INPUT_EVENT_INCOMPATIBLE", "mean", "wrong", "collection", "members", null)),
+        result.issues());
+    assertFalse(planner.inputs.containsKey("mean"));
+  }
+
   @Test void unitAndTypeMismatchPointToTheExactFieldAndBlockOnlyTheConsumer() throws Exception {
     var field = new PortContract.FieldRequirement("temperature",new ValueType.DecimalType(18,2),false,"Cel");
     var requirement = new PortContract.EventRequirement(Set.of("measurement"),Set.of(EventContract.ChangeMode.APPEND),

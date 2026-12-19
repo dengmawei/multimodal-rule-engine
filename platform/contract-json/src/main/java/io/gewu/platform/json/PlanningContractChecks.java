@@ -13,13 +13,19 @@ public final class PlanningContractChecks {
   /** null 表示在当前公共契约可表达的范围内兼容。 */
   public static Mismatch compare(PortContract.EventRequirement wanted, EventContract provided) {
     var change = provided.changeSemantics();
+    var field = compareFields(wanted, provided);
+    // 事件种类等整体约束仍优先报原错误码，同时指出首个不兼容字段，便于在图上修正误接。
     if (!wanted.acceptedKinds().containsAll(provided.recordKinds())
         || !wanted.acceptedChanges().containsAll(change.modes())
         || wanted.timeDomain() != provided.timeSemantics().domain()
         || !wanted.acceptedQuality().containsAll(provided.qualityCodes())
         || wanted.completeChangesRequired() && !change.completeChanges()
         || change.deletesAllowed() && !wanted.acceptsDeletes())
-      return new Mismatch("EVENT_INCOMPATIBLE", null);
+      return new Mismatch("EVENT_INCOMPATIBLE", field == null ? null : field.fieldPath());
+    return field;
+  }
+
+  private static Mismatch compareFields(PortContract.EventRequirement wanted, EventContract provided) {
     for (var requirement : wanted.fields()) {
       var field = provided.fields().get(requirement.path());
       if (field == null || !field.required()) return new Mismatch("FIELD_MISSING", requirement.path());
