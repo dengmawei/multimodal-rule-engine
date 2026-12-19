@@ -47,6 +47,7 @@ class PeriodApplicationsIT {
   private final boolean kafkaAutoReleaseCaptures = Boolean.getBoolean("wp17.kafka-auto-release-captures");
   private final int kafkaOfferedRate = Integer.getInteger("wp17.kafka-offered-rate", 0);
   private final boolean kafkaCapacityWindow = Boolean.getBoolean("wp17.kafka-capacity-window");
+  private LegacyWindowBaseline baseline;
   private final boolean kafkaCalibration = Boolean.getBoolean("wp17.kafka-calibration");
   private final boolean kafkaExpandedKeys = Boolean.getBoolean("wp17.kafka-expanded-keys");
   private final boolean kafkaDataBatch = Boolean.getBoolean("wp17.kafka-data-batch");
@@ -396,6 +397,30 @@ class PeriodApplicationsIT {
         && continuousPlan() && !kafkaBackup && !kafkaCalibration);
     assertTrue(kafkaOfferedRate == 5_000 || kafkaOfferedRate == 10_000);
     installedPeriodApplications();
+  }
+
+  /** 仅定向运行。小样本和万键使用同一条安装、接管和交付路径，独立保存超时或启动失败。 */
+  @Test @Timeout(600)
+  void measureLegacyWindow() throws Exception {
+    org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("legacy.window.record") != null);
+    assertTrue(kafkaCapacityWindow && kafkaSource && kafkaSustained && kafkaAutoCompact
+        && kafkaAutoReleaseCaptures && kafkaDataBatch && continuousPlan() && !kafkaBackup && !kafkaCalibration);
+    assertTrue(kafkaOfferedRate == 5_000 || kafkaOfferedRate == 10_000);
+    baseline = new LegacyWindowBaseline(Path.of(required("legacy.window.record")),
+        Integer.parseInt(required("legacy.window.devices")), kafkaOfferedRate);
+    try {
+      installedPeriodApplications();
+      baseline.complete();
+    } catch (Exception | AssertionError failure) {
+      try {
+        baseline.failed(failure);
+      } catch (java.io.IOException writeFailure) {
+        failure.addSuppressed(writeFailure);
+      }
+      throw failure;
+    } finally {
+      baseline = null;
+    }
   }
 
   @Test @Timeout(180)
@@ -4911,7 +4936,8 @@ class PeriodApplicationsIT {
       waitForKafkaRegistration(base + "/time-input", user, sourcePartitions);
       if (kafkaSustained) {
         var verifier = new PeriodKafkaSustainedVerifier(this::call, base, user, facts, kafka, target, restart);
-        if (kafkaCapacityWindow) verifier.verifyCapacityWindow(kafkaOfferedRate);
+        if (baseline != null) verifier.measureWindow(baseline, workerReplies);
+        else if (kafkaCapacityWindow) verifier.verifyCapacityWindow(kafkaOfferedRate);
         else if (kafkaAutoReleaseCaptures) verifier.verifyAutomaticCaptureRelease();
         else if (kafkaAutoCompact) verifier.verifyAutomaticCompaction();
         else if (kafkaExpandedKeys) {

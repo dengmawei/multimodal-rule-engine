@@ -328,17 +328,50 @@ final class PeriodKafkaSustainedVerifier {
         position.end() - position.checkpoint());
   }
 
-  void verifyCapacityWindow(int recordsPerSecond) throws Exception {
-    var limits = get(execution + "/retention").required("input");
-    assertEquals(CAPACITY_WINDOW_KEYS, limits.required("maxKeys").asInt());
-    var inputs = new ArrayList<KafkaRunFixture.Input>(CAPACITY_WINDOW_KEYS + 1);
-    for (int device = 0; device < CAPACITY_WINDOW_KEYS; device++) {
+  static List<KafkaRunFixture.Input> firstWindow(int devices) {
+    var inputs = new ArrayList<KafkaRunFixture.Input>(devices + 1);
+    for (int device = 0; device < devices; device++) {
       String key = "D" + device;
       inputs.add(new KafkaRunFixture.Input(0, "DATA", null,
           event("capacity-" + key, key, 1_000, BigDecimal.valueOf(20), "GOOD")));
     }
     // 来源按同一分区的原顺序接管，只有最后一个位点才能关闭全部设备的首窗。
     inputs.add(new KafkaRunFixture.Input(0, "WATERMARK", stamp(MINUTE), null));
+    return inputs;
+  }
+
+  void measureWindow(LegacyWindowBaseline baseline, PeriodWorkerReplyFixture worker) throws Exception {
+    var limits = get(execution + "/retention").required("input");
+    assertEquals(CAPACITY_WINDOW_KEYS, limits.required("maxKeys").asInt());
+    assertEquals(CAPACITY_WINDOW_RETENTION, limits.required("policy").required("maxRetainedPositions").asInt());
+    assertEquals(SEGMENT, limits.required("policy").required("segmentSize").asInt());
+    var inputs = firstWindow(baseline.devices);
+    assertEquals("RUNNING", post(execution + "/activate", null).at("/gate/mode").asText());
+    baseline.publish(kafka, inputs);
+
+    // 各读数有先后，接管与结算取自同一个保管快照。观察截止后不借停止过程补齐结果。
+    do {
+      long start = baseline.elapsedMillis();
+      long offset = kafka.brokerOffset(runId);
+      var retention = get(execution + "/retention");
+      assertEquals(scope, retention.required("runScope").asText());
+      var delivery = get(execution + "/delivery");
+      if (baseline.sample(start, offset, retention, delivery, worker, target)) {
+        baseline.checking();
+        verifyFirstWindow(baseline.devices);
+        baseline.stopping();
+        facts.put("capacityWindowStop", stop());
+        return;
+      }
+      Thread.sleep(1_000);
+    } while (baseline.withinDeadline());
+    throw baseline.timeout();
+  }
+
+  void verifyCapacityWindow(int recordsPerSecond) throws Exception {
+    var limits = get(execution + "/retention").required("input");
+    assertEquals(CAPACITY_WINDOW_KEYS, limits.required("maxKeys").asInt());
+    var inputs = firstWindow(CAPACITY_WINDOW_KEYS);
     assertEquals("RUNNING", post(execution + "/activate", null).at("/gate/mode").asText());
     long started = System.nanoTime();
     var sent = kafka.sendAtRate(inputs, recordsPerSecond);
@@ -364,7 +397,12 @@ final class PeriodKafkaSustainedVerifier {
 
     assertEquals(inputs.size(), settled.settled());
     assertEquals(CAPACITY_WINDOW_KEYS, settled.keys());
-    assertEquals(CAPACITY_WINDOW_KEYS, target.appliedEffects());
+    verifyFirstWindow(CAPACITY_WINDOW_KEYS);
+    facts.put("capacityWindowStop", stop());
+  }
+
+  private void verifyFirstWindow(int expected) throws Exception {
+    assertEquals(expected, target.appliedEffects());
     var codec = new AppendEventJsonCodec();
     var devices = new HashSet<String>();
     for (String put : target.puts()) {
@@ -372,11 +410,12 @@ final class PeriodKafkaSustainedVerifier {
       var key = assertInstanceOf(io.gewu.platform.contracts.PublicValue.TextValue.class, result.entityKey());
       assertTrue(devices.add(key.value()), "同一设备不得重复发布首窗");
       var values = result.payload().values();
+      assertEquals(time(0), values.get("start"));
+      assertEquals(time(MINUTE), values.get("end"));
       assertEquals(new Int64Value(1), values.get("count"));
       assertEquals(0, BigDecimal.valueOf(20).compareTo(assertInstanceOf(DecimalValue.class, values.get("avg")).value()));
     }
-    for (int device = 0; device < CAPACITY_WINDOW_KEYS; device++) assertTrue(devices.contains("D" + device));
-    facts.put("capacityWindowStop", stop());
+    for (int device = 0; device < expected; device++) assertTrue(devices.contains("D" + device));
   }
 
   private JsonNode stop() throws Exception {
