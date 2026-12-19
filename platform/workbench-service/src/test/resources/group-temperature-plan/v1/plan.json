@@ -1,0 +1,44 @@
+{
+  "snapshot": {
+    "spaceId":"plant-a", "groupId":"G1", "revision":"1",
+    "contentDigest":"sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"
+  },
+  "nodes": {
+    "input": {
+      "packageId":"point-input", "packageVersion":"1.0.0", "operatorType":"gewu.point.input",
+      "digest":"sha256:8096057a68a505c0e38129f508b7cb42a8c7b78041472605e5c7d0c95985820e",
+      "generation":1, "validationAttempt":"check-input-1", "sdkMajor":1,
+      "config":{
+        "sourceInstanceId":"topic-instance-7", "streamId":"pump-temperature",
+        "streamRevision":"1", "parserRevision":"3", "fieldPath":"properties.de",
+        "templatePointId":"pump.driveTemperature", "timeField":"timestamp", "timeUnit":"ms"
+      }
+    },
+    "associate": {
+      "packageId":"member-association", "packageVersion":"1.0.0", "operatorType":"gewu.member.association",
+      "digest":"sha256:fbcbab88c43912d61bb6fbaf9aac72e09e5d2e0f92e6c0d2d97316c2d26252ee",
+      "generation":1, "validationAttempt":"check-associate-1", "sdkMajor":1,
+      "config":{
+        "groupId":"G1", "members":["P101","P102"], "memberKey":"assetId", "selection":"LATEST_PER_MEMBER",
+        "validForMillis":15000, "upperBound":"EXCLUSIVE", "missing":"WAIT_FOR_ALL", "trigger":"EACH_NEW_SAMPLE"
+      }
+    },
+    "mean": {
+      "packageId":"set-mean", "packageVersion":"1.0.0", "operatorType":"gewu.set.mean",
+      "digest":"sha256:7fdd2c5b667dff7ac120bdfc4fa6929c47b3abe9cb330a98b4c47ec8253e28f5",
+      "generation":1, "validationAttempt":"check-mean-1", "sdkMajor":1,
+      "config":{"method":"ARITHMETIC_MEAN", "weight":"EQUAL_PER_ASSET", "valueField":"temperature", "unit":"℃"}
+    },
+    "output": {
+      "packageId":"result-output", "packageVersion":"1.0.0", "operatorType":"gewu.result.output",
+      "digest":"sha256:0d054680e75ec2ec7d3588724c21ad7f7cd0a8a3e9ee4aa422020cd3d77b3dc8",
+      "generation":1, "validationAttempt":"check-output-1", "sdkMajor":1,
+      "config":{"ruleVersion":"V3", "targets":[{"id":"A","bindingRevision":"7"}], "publish":"EVERY_RESULT"}
+    }
+  },
+  "edges": [
+    {"edgeId":"by-group", "from":{"nodeId":"input","portId":"reading"}, "to":{"nodeId":"associate","portId":"sample"}},
+    {"edgeId":"complete", "from":{"nodeId":"associate","portId":"members"}, "to":{"nodeId":"mean","portId":"collection"}},
+    {"edgeId":"publish", "from":{"nodeId":"mean","portId":"average"}, "to":{"nodeId":"output","portId":"result"}}
+  ]
+}

@@ -128,6 +128,18 @@
     </profile>
   </profiles>
   <build>
+    <testResources>
+      <testResource>
+        <directory>src/test/resources</directory>
+      </testResource>
+      <!-- 复用接入和资产方独立保存的样例，不随服务制品发布。 -->
+      <testResource>
+        <directory>../build-verification/src/test/resources</directory>
+        <includes>
+          <include>point-contracts/v1/**</include>
+        </includes>
+      </testResource>
+    </testResources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>
