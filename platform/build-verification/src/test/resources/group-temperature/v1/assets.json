@@ -1,0 +1,7 @@
+{
+  "groupId": "G1",
+  "pumps": {
+    "P101": {"deviceId": "D1", "field": "properties.de"},
+    "P102": {"deviceId": "D2", "field": "properties.de"}
+  }
+}
