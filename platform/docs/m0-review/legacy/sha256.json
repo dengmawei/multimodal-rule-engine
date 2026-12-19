@@ -1,0 +1,8 @@
+{
+  "package-service-0.1.0-SNAPSHOT.jar": "0883e3957f2aad674334dae4d478fb7ea09227dd6f6f6ee6ac57637527265f1e",
+  "workbench-service-0.1.0-SNAPSHOT.jar": "f72007f68f9bbb25dc811acde56004094f3855d9c79a52e9e558399cc0b4d394",
+  "control-service-0.1.0-SNAPSHOT.jar": "522e549e805f84c3d1c79e72b51daf7c62cf8bd26e26382a4775fc847cfc5851",
+  "worker-service-0.1.0-SNAPSHOT.jar": "109ff410e5b2be11698b1e4f63d0cc767edeb39fde9847c87e98e4bf37ce4a19",
+  "period-aggregate-operator.zip": "61c20b144363ec2d3972eb7eee825b3c11ef2292926e6ce6d7d73cdb493252e6",
+  "point-temperature-endpoints.zip": "e519193d4d0b3521e7098e1ca3e968a5341e8e83fc996c6496aa5e668bc5a02d"
+}

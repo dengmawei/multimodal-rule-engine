@@ -1,0 +1,114 @@
+03b5582 / verify
+surefire / contracts   [INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+surefire / operator-sdk   [INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+surefire / contract-json   [INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+surefire / plugin-verifier   [INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+surefire / execution-plan   [INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+surefire / service-http   [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+surefire / package-service   [INFO] Tests run: 209, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.753 s -- in io.gewu.platform.workbench.graph.GraphSemanticAnalyzerTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.251 s -- in io.gewu.platform.workbench.graph.temperature.TemperatureAdmissionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in io.gewu.platform.workbench.graph.temperature.TemperatureEventTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.568 s -- in io.gewu.platform.workbench.graph.temperature.TemperaturePlanTest
+surefire / workbench-service   [INFO] Tests run: 131, Failures: 0, Errors: 0, Skipped: 0
+surefire / control-service   [INFO] Tests run: 102, Failures: 0, Errors: 0, Skipped: 0
+surefire / worker-service   [INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+surefire / group-temperature-alarm-operators   [INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+surefire / grid-alignment-operators   [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+surefire / meter-shift-operators   [INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+surefire / mode-duration-operators   [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+surefire / device-area-lookup-operator   [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.21 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.695 s -- in io.gewu.platform.verification.GroupTemperatureReferenceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.94 s -- in io.gewu.platform.verification.GroupTemperatureToolTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in io.gewu.platform.verification.LegacyWindowBaselineTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.203 s -- in io.gewu.platform.verification.PartitionCommitContractTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.151 s -- in io.gewu.platform.verification.PointContractConsumerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in io.gewu.platform.verification.PointContractProducerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.165 s -- in io.gewu.platform.verification.ResultDeliveryContractTest
+surefire / build-verification   [INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+failsafe / build-verification   [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  05:43 min
+[INFO] Finished at: 2026-12-20T00:43:41+08:00
+
+443ae87 / verify
+surefire / contracts   [INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+surefire / operator-sdk   [INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+surefire / contract-json   [INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+surefire / plugin-verifier   [INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+surefire / execution-plan   [INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+surefire / service-http   [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+surefire / package-service   [INFO] Tests run: 209, Failures: 0, Errors: 0, Skipped: 0
+surefire / workbench-service   [INFO] Tests run: 98, Failures: 0, Errors: 0, Skipped: 0
+surefire / control-service   [INFO] Tests run: 102, Failures: 0, Errors: 0, Skipped: 0
+surefire / worker-service   [INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+surefire / group-temperature-alarm-operators   [INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+surefire / grid-alignment-operators   [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+surefire / meter-shift-operators   [INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+surefire / mode-duration-operators   [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+surefire / device-area-lookup-operator   [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+surefire / build-verification   [INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+failsafe / build-verification   [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  05:29 min
+[INFO] Finished at: 2026-12-20T00:45:17+08:00
+
+03b5582 / GroupTemperatureToolIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 40.10 s -- in io.gewu.platform.verification.GroupTemperatureToolIT
+surefire / build-verification   [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  51.342 s
+[INFO] Finished at: 2026-12-20T00:44:53+08:00
+
+03b5582 / workbench-ui
+added 53 packages in 5s
+> @gewu/workbench-ui@0.1.0 test
+> node --test tests/unit/*.test.mjs
+ℹ tests 63
+ℹ suites 0
+ℹ pass 63
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 839.1918
+> @gewu/workbench-ui@0.1.0 build
+> npm run typecheck && vite build
+> @gewu/workbench-ui@0.1.0 typecheck
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+✓ 43 modules transformed.
+✓ built in 383ms
+
+03b5582 / test_runner.py
+test_blocked_report_omits_error_body_and_prevents_overwrite (__main__.RunnerTest.test_blocked_report_omits_error_body_and_prevents_overwrite) ... ok
+test_connection_failure_stops_owned_child_and_preserves_sibling (__main__.RunnerTest.test_connection_failure_stops_owned_child_and_preserves_sibling) ... Starting disconnected
+cleanup {"processesExited": 1, "processesStarted": 1, "privateDirectoryRemoved": true}
+ok
+test_mismatched_topic_instances_cannot_supply_a_position (__main__.RunnerTest.test_mismatched_topic_instances_cannot_supply_a_position) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.156s
+
+OK
+
+443ae87 / PeriodApplicationsIT#measureLegacyWindow
+
+2026-12-19T16:47:53+00:00 smoke exit 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-20T00:47:53+08:00
+
+2026-12-19T16:51:28+00:00 rate5000 exit 1
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Finished at: 2026-12-20T00:51:28+08:00
+
+2026-12-19T16:54:58+00:00 rate10000 exit 1
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Finished at: 2026-12-20T00:54:58+08:00
+smoke / control-service  TIME_INPUT_RETENTION_QUOTA=0  TIME_RETENTION_CHECKPOINT_PENDING=0
+rate5000 / control-service  TIME_INPUT_RETENTION_QUOTA=22  TIME_RETENTION_CHECKPOINT_PENDING=10
+rate10000 / control-service  TIME_INPUT_RETENTION_QUOTA=25  TIME_RETENTION_CHECKPOINT_PENDING=8

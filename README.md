@@ -12,6 +12,7 @@
 | 了解计算链路 | [架构分层](工业数据处理中台架构分层设计方案_V0.1.md) · [执行阶段与分区](执行阶段与分区模型设计_V0.1.md) |
 | 准备部署 | [配置模板与使用说明](platform/config-examples/README.md) · [部署与恢复验收手册](docs/implementation/S7部署与恢复验收手册.md) |
 | 复建单机联调环境 | [工具、权限矩阵与操作步骤](platform/docs/local-integration/README.md) · [两轮联调结果](platform/docs/local-integration/results.md) |
+| 从 M0 进入 M1 | [联合验收结论与交接清单](platform/docs/m0-review/README.md) · [旧版复测与积压分析](platform/docs/m0-review/legacy.md) |
 | 核对已验收范围 | [基础功能验收结论](docs/implementation/基础功能验收结论.md) · [综合验收与运行保障](docs/implementation/S7首期综合验收与运行保障.md) |
 
 ## 工程与构建
