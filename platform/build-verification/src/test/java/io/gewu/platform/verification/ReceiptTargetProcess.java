@@ -21,12 +21,22 @@ public final class ReceiptTargetProcess {
   private final String bearer;
   private final Path store;
   private final boolean unqueryable;
+  // 未配置时沿用旧入口的第一次 502。显式 0 关闭故障，正数只计算首次落地。
+  private final Integer loseOnDelivery;
+  private long deliveries;
 
-  private ReceiptTargetProcess(String targetId,String bearer,Path store,boolean unqueryable) {
+  private ReceiptTargetProcess(String targetId, String bearer, Path store, boolean unqueryable,
+      Integer loseOnDelivery) throws IOException {
     this.targetId=targetId;
     this.bearer=bearer;
     this.store=store;
     this.unqueryable=unqueryable;
+    this.loseOnDelivery = loseOnDelivery;
+    if (loseOnDelivery != null) {
+      if (loseOnDelivery < 0 || unqueryable) throw new IllegalArgumentException("无效故障配置");
+      var journal = store.resolve("applied.log");
+      if (Files.exists(journal)) deliveries = Files.readAllLines(journal).size();
+    }
   }
 
   public static void main(String[] args) throws IOException {
@@ -34,7 +44,8 @@ public final class ReceiptTargetProcess {
     try (var input=Files.newBufferedReader(Path.of(args[0]))) { connection.load(input); }
     var process=new ReceiptTargetProcess(connection.getProperty("target-id"),
         "Bearer "+connection.getProperty("token"),Path.of(connection.getProperty("store")),
-        Boolean.parseBoolean(connection.getProperty("unqueryable")));
+        Boolean.parseBoolean(connection.getProperty("unqueryable")),
+        connection.containsKey("lose-on-delivery") ? Integer.valueOf(connection.getProperty("lose-on-delivery")) : null);
     var server=HttpServer.create(new InetSocketAddress("127.0.0.1",Integer.parseInt(connection.getProperty("port"))),0);
     server.createContext("/health",exchange -> {
       try (exchange) { reply(exchange,200,"{}"); }
@@ -60,6 +71,13 @@ public final class ReceiptTargetProcess {
         case "GET" -> {
           Files.writeString(store.resolve("lookup-requests.log"), effect + System.lineSeparator(),
               StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+          if (loseOnDelivery != null && Files.exists(store.resolve("lost-receipt"))
+              && !Files.exists(store.resolve("lookup-resumed"))) {
+            Files.writeString(store.resolve("blocked.log"), effect + System.lineSeparator(),
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            reply(exchange, 503, "{\"code\":\"LOOKUP_TEMPORARILY_BLOCKED\"}");
+            return;
+          }
           if (unqueryable) {
             Files.writeString(store.resolve("query-requests.log"),effect+System.lineSeparator(),
                 StandardOpenOption.CREATE,StandardOpenOption.APPEND);
@@ -88,7 +106,13 @@ public final class ReceiptTargetProcess {
         StandardOpenOption.CREATE,StandardOpenOption.APPEND);
     if (Files.exists(target)) {
       if (!unqueryable) {
-        if (!hash(Files.readAllBytes(target)).equals(digest)) reply(exchange,409,"{}");
+        if (!hash(Files.readAllBytes(target)).equals(digest)) {
+          if (loseOnDelivery != null) {
+            Files.writeString(store.resolve("conflicts.log"), effect + " " + attempt + " " + digest + System.lineSeparator(),
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+          }
+          reply(exchange,409,"{}");
+        }
         else acknowledge(exchange,effect,payload);
         return;
       }
@@ -104,6 +128,18 @@ public final class ReceiptTargetProcess {
       }
       Files.move(prepared,target,StandardCopyOption.ATOMIC_MOVE);
     } finally { Files.deleteIfExists(prepared); }
+    if (loseOnDelivery != null) {
+      // 串行写入顺序是目标对账依据。重复 PUT 不进入此处，重启后仍按原目录识别故障。
+      Files.writeString(store.resolve("applied.log"), effect + System.lineSeparator(),
+          StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+      if (++deliveries == loseOnDelivery) {
+        Files.writeString(store.resolve("lost-receipt"), effect, StandardOpenOption.CREATE_NEW);
+        return; // 关闭交换，不发任何响应。恢复查询不会重置故障计数。
+      }
+      acknowledge(exchange, effect, payload);
+      return;
+    }
+
     // 第一次实际写入已经完成。用 502 模拟丢确认，而不是先返回成功再伪造目标数据。
     var lost=store.resolve("first-receipt-lost");
     if (!Files.exists(lost)) {
