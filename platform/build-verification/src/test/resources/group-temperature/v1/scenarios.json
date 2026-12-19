@@ -1,0 +1,12 @@
+{
+  "positionByLine": [100, 101, 102, 103, 104, 105, 106, 107],
+  "branches": [
+    {"name": "normal",       "arrivals": [100, 101, 102, 103]},
+    {"name": "replay",       "arrivals": [100, 101, 102, 103, 103, 104]},
+    {"name": "beforeExpiry", "arrivals": [100, 101, 102, 103, 105]},
+    {"name": "expiryRefill", "arrivals": [100, 101, 102, 103, 106, 107]},
+    {"name": "lostSecond",   "arrivals": [100, 101, 102, 103], "loseAckOnDelivery": 2},
+    {"name": "lostThird",    "arrivals": [100, 101, 102, 103], "loseAckOnDelivery": 3},
+    {"name": "addB",         "arrivals": [100, 101, 102, 103], "activateV4After": 102}
+  ]
+}
