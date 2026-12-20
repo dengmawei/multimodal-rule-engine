@@ -54,6 +54,14 @@ public final class RunReferenceController {
     return service.authorizeSampleResults(user(request,response),space);
   }
 
+  @PostMapping("/authorizations/acquisition/{action:read|write}")
+  public RunReferenceService.Authorization acquisition(
+      @PathVariable String space, @PathVariable String action,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    noBody(request);
+    return service.authorizeAcquisition(user(request, response), space, "write".equals(action));
+  }
+
   @PostMapping("/references")
   public RunReferenceService.Receipt acquire(@PathVariable String space,HttpServletRequest request,
       HttpServletResponse response) throws IOException {

@@ -56,8 +56,9 @@ function display(target){
 function navigate(view,fields=positions.get(view),replace=false){
   if(!session.value)return;
   const search=routeSearch(session.value.space,view,fields);
-  if(search===location.search&&route.value)return;
-  const depth=replace?(history.state?.depth??0):((history.state?.depth??0)+1);
+  const sameVisit=history.state?.visit===session.value.visit;
+  if(sameVisit&&search===location.search&&route.value)return;
+  const depth=sameVisit?history.state.depth+(replace?0:1):0;
   history[replace?'replaceState':'pushState']({visit:session.value.visit,depth},'',location.pathname+search);
   display(readRoute(search));
 }
@@ -120,7 +121,7 @@ function denied(status,path){
   else void checkAccess();
 }
 
-async function connect(){
+async function connect(bearer=credential.value){
   if(busy.value)return;
   const ticket=++generation;
   const requested=space.value.trim();
@@ -139,12 +140,12 @@ async function connect(){
     if(!['http:','https:'].includes(origin.protocol)||origin.origin!==runtime.pluginOrigin||origin.hostname===location.hostname)
       throw new Error('PLUGIN_ORIGIN_INVALID');
 
-    const client=new WorkbenchApi({origin:location.origin,base,bearer:credential.value,
+    const client=new WorkbenchApi({origin:location.origin,base,bearer,
       scope:pending.signal,onDenied:denied});
     const access=await client.access(requested);
     if(ticket!==generation)return;
 
-    token=credential.value;credential.value='';
+    token=bearer;credential.value='';
     session.value={client,space:requested,access:Object.freeze(access),generation:ticket,signal:pending.signal,
       pluginOrigin:origin.origin,visit:crypto.randomUUID()};
     history.replaceState(null,'',location.pathname);
@@ -172,8 +173,8 @@ function switchSpace(){
   if(!next||next===session.value.space)return;
   const bearer=token;
   logout();
-  space.value=next;credential.value=bearer;
-  void connect();
+  space.value=next;
+  void connect(bearer);
 }
 function pageHidden(){endSession();}
 window.addEventListener('popstate',restore);
@@ -213,7 +214,7 @@ onBeforeUnmount(()=>{
         <g stroke="#5ddbf1" fill="#112a42"><rect x="196" y="26" width="88" height="56" rx="6"/><circle cx="196" cy="54" r="4"/><circle cx="284" cy="54" r="4"/></g>
         <path stroke="#a598ff" stroke-width="3" d="M220 64h12V44h16v20h12"/>
       </svg></section>
-    <form class="connect-card" @submit.prevent="connect"><h2>连接工作台</h2><p class="muted">当前使用受控测试账户。凭据仅在本次页面内使用。</p>
+    <form class="connect-card" @submit.prevent="connect()"><h2>连接工作台</h2><p class="muted">当前使用受控测试账户。凭据仅在本次页面内使用。</p>
       <label for="space">空间 ID</label><input id="space" :disabled="busy" maxlength="128" v-model="space" required autocomplete="off" placeholder="输入已授权的空间 ID">
       <label for="credential">测试访问凭据</label><input id="credential" :disabled="busy" v-model="credential" required type="password" autocomplete="off" placeholder="输入测试凭据">
       <p v-if="error" class="error" role="alert">{{ error }}</p><button class="primary" type="submit" :disabled="busy">{{ busy?'连接中…':'连接工作台' }}</button>

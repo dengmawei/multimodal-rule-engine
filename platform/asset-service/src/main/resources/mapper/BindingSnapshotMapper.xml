@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensureSnapshot">
+    INSERT INTO asset_binding_snapshot (space_id, group_id, revision, snapshot_body)
+    VALUES (#{space}, #{groupId}, #{revision}, #{body})
+    ON DUPLICATE KEY UPDATE revision = revision
+  </insert>
+  <select id="snapshot" resultType="string">
+    SELECT snapshot_body FROM asset_binding_snapshot
+    WHERE space_id = #{space} AND group_id = #{groupId} AND revision = #{revision}
+  </select>
+</mapper>

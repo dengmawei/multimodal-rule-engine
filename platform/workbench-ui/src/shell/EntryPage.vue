@@ -30,8 +30,8 @@ const {access}=useWorkspace();
     <h1>{{primary(view).title}}</h1>
     <section class="resource-empty">
       <SignalIcon :name="primary(view).icon"/>
-      <h2>{{view==='ingress'?'采集目录尚未接入':'资产目录尚未接入'}}</h2>
-      <p>当前版本暂不提供{{view==='ingress'?'来源与采集点':'设备与测点绑定'}}查询。</p>
+      <h2>资产目录尚未接入</h2>
+      <p>当前版本暂不提供设备与测点绑定查询。</p>
       <button @click="$emit('navigate','home')">前往首页</button>
     </section>
   </main>

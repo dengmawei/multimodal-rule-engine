@@ -94,7 +94,7 @@ svg{flex-shrink:0}
 .catalog-main .catalog-manager{border:0;margin:0}
 .preview-panel,.import-box{padding:24px}
 .preview-empty{display:grid;justify-items:center;align-content:center;text-align:center;min-height:440px}
-.preview-empty svg:first-child{height:54px;width:54px;color:var(--cyan);margin-bottom:20px}
+.preview-empty>svg:first-child{height:54px;width:54px;color:var(--cyan);margin-bottom:20px}
 .preview-empty p,.import-box p{color:var(--muted)}
 .preview-empty button{margin-top:10px}
 .preview-toolbar{border-block:1px solid var(--line);color:var(--muted);font-size:13px;padding:9px 0}

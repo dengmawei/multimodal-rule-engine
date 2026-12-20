@@ -312,6 +312,8 @@ Worker 在工厂构造和算子回调期间绑定当前包的上下文加载器�
 
 ### Kafka 来源与时间入箱
 
+仅需配置来源、预览原始设备报文和登记采集点时，按[采集目录配置](../docs/acquisition/README.md)启用 `gewu.acquisition.enabled`。资产模块使用[独立数据库配置](acquisition-database.properties.example)和资产库迁移。预览不要求开启正式消费。
+
 控制库先应用 V040 并启用时间执行。持续 Kafka 来源还需应用 V041。Nacos 中的 control-service 配置可开启 `gewu.kafka-source.enabled`。配置受控的 broker、Topic、空间、原启动请求、RunSpec 指纹和每个分区的初始 offset。对持续时间 profile 同时启用分段保管策略。有限 profile 按计划或显式分析范围处理 INPUT_END。
 
 升级 control-service 前先应用 V043。该加法迁移为持续输入记录段末摘要，无须回填已有运行。回收时，如果所选段末已有持久摘要，只核查待释放的来源前缀。旧段缺少摘要时继续核查完整保留链，恢复时仍核查所有未释放的来源材料。恢复确认和目标确认条件照常执行。

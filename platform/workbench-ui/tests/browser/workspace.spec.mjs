@@ -48,9 +48,11 @@ async function fixture(page){
     if(path.endsWith('operator-access'))return state.status!==200?reject(state.status):
       ok({spaceId:space,actorId:'operator',upload:false,manage:false,graphWrite:state.write});
     state.queries.push(path);
+    if(path.endsWith('/acquisition/topics'))return ok({topics:['pump-temperature']});
+    if(path.endsWith('/acquisition/source'))return ok({sourceInstanceId:'temperature-input',partitions:[0]});
     if(path.endsWith('/catalog'))return ok({items:JSON.parse(graph.graphJson).nodes.map(node=>({
       operationId:node.nodeId,packageDigest:node.packageDigest,state:'AVAILABLE',catalogGeneration:'1',
-      packageId:node.nodeId,packageVersion:'1.0',operatorType:node.nodeId,displayName:node.operatorType
+      packageId:node.nodeId,packageVersion:'1.0',operatorType:node.operatorType,displayName:node.operatorType
     })),nextAfter:null});
     if(path.endsWith('/graph-directory'))return ok({items:[{graphId:graph.graphId,title:graph.title,
       revision:graph.revision,analysisState:'VALID'}],nextAfter:null});
@@ -89,6 +91,7 @@ test('六入口、三类布局、主题密度、键盘焦点与带前缀的刷�
     for(const [i,title] of views.entries()){
       await button(page,title).click();
       await expect(button(page,title)).toHaveAttribute('aria-current','page');
+      if(title==='数据接入')await expect(page.getByText('temperature-input',{exact:true})).toBeVisible();
       await expect(page.locator('#workspace-content')).toHaveAttribute('data-layout',i===0?'home':i===4?'editor':'resources');
       await capture(page,'entry-'+(i+1));
       if(evidence)await page.waitForTimeout(650);

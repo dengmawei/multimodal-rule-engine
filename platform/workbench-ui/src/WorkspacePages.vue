@@ -2,6 +2,7 @@
 import {computed,ref,shallowRef,onBeforeUnmount,provide,readonly,toRef,watch} from 'vue';
 import {workspaceKey,subscribe} from './shell/workspace.js';
 import EntryPage from './shell/EntryPage.vue';
+import AcquisitionPanel from './components/AcquisitionPanel.vue';
 import {PreviewLifecycle} from './preview/preview-lifecycle.js';
 import OperatorForm from './components/OperatorForm.vue';
 import SignalIcon from './components/SignalIcon.vue';
@@ -84,6 +85,7 @@ async function refreshCatalog(){
     if(read!==catalogRead)return;
     catalogPhase.value=readFailure(cause);
     if(catalogPhase.value==='DENIED'){
+      ++managementSelection;
       catalog.value=[];nextAfter.value=null;managementItem.value=null;
       tab.value='info';void close();
     }
@@ -122,7 +124,8 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="['home','assets','ingress'].includes(section)" :view="section" @navigate="openSection"/>
+  <EntryPage v-if="['home','assets'].includes(section)" :view="section" @navigate="openSection"/>
+  <AcquisitionPanel v-if="section==='ingress'" :client="api" :space="space"/>
   <p v-if="section==='graph'&&['FAILED','DENIED'].includes(catalogPhase)" role="alert" class="error">当前算子目录不可用。 <button class="text-button" @click="refreshCatalog">重试读取算子</button></p>
   <main v-show="section==='catalog'" class="workspace">
     <aside class="catalog-panel">

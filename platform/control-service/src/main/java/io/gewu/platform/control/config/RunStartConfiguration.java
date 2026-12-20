@@ -173,14 +173,7 @@ public class RunStartConfiguration {
     }
     String base = "gewu.kafka-source.";
     var credentials = properties(env.getRequiredProperty(base + "credentials-file"));
-    var broker = new Properties();
-    // 非敏感绑定来自 Spring/Nacos。Kafka 认证材料和受控测试账号留在仓库外。
-    credentials.stringPropertyNames().stream()
-        .filter(name -> name.startsWith("security.") || name.startsWith("sasl.") || name.startsWith("ssl."))
-        .forEach(name -> broker.setProperty(name, credentials.getProperty(name)));
-    broker.setProperty("bootstrap.servers", env.getRequiredProperty(base + "bootstrap-servers"));
-    broker.setProperty("default.api.timeout.ms", "5000");
-    broker.setProperty("request.timeout.ms", "3000");
+    var broker = broker(env, credentials);
     var offsets = Binder.get(env).bind(base + "initial-offsets", Bindable.mapOf(Integer.class, Long.class))
         .orElseGet(Map::of);
     Long begin = env.getProperty(base + "analysis-start-millis", Long.class);
@@ -205,8 +198,21 @@ public class RunStartConfiguration {
         authority, store, runtime, delivery);
   }
 
+  static Properties broker(Environment env, Properties credentials) {
+    String base = "gewu.kafka-source.";
+    var broker = new Properties();
+    // 非敏感绑定来自 Spring/Nacos。Kafka 认证材料和受控测试账号留在仓库外。
+    credentials.stringPropertyNames().stream()
+        .filter(name -> name.startsWith("security.") || name.startsWith("sasl.") || name.startsWith("ssl."))
+        .forEach(name -> broker.setProperty(name, credentials.getProperty(name)));
+    broker.setProperty("bootstrap.servers", env.getRequiredProperty(base + "bootstrap-servers"));
+    broker.setProperty("default.api.timeout.ms", "5000");
+    broker.setProperty("request.timeout.ms", "3000");
+    return broker;
+  }
+
   @Bean
-  RunPreparationAuthority runPreparationAuthority(Environment env, ObjectProvider<LoadBalancerClient> loadBalancer) {
+  HttpRunPreparationAuthority runPreparationAuthority(Environment env, ObjectProvider<LoadBalancerClient> loadBalancer) {
     // 配置中心可以选择服务发现。明确配置服务名时，节点清单由 Nacos 提供。
     var workbench = upstream(env, "workbench", loadBalancer);
     var packages = upstream(env, "packages", loadBalancer);
@@ -310,7 +316,7 @@ public class RunStartConfiguration {
 
   private String required(String key) { return ControlPersistence.required(settings,key); }
 
-  private static Properties properties(String file) throws IOException {
+  static Properties properties(String file) throws IOException {
     var properties = new Properties();
     try (var reader = new InputStreamReader(new ByteArrayInputStream(read(file)),StandardCharsets.UTF_8)) {
       properties.load(reader);

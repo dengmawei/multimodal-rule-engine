@@ -6,7 +6,7 @@ export class ApiError extends Error {
 const digest=value=>{if(typeof value!=='string'||!/^sha256:[0-9a-f]{64}$/.test(value)) throw new Error('RESPONSE_INVALID');return value;};
 const text=value=>{if(typeof value!=='string'||value.length>4096)throw new Error('RESPONSE_INVALID');return value;};
 
-/** Isolated test-user bearer lives in this object only. No cookie, localStorage or credential URL. */
+/** 隔离账户凭据仅在当前页面内存中使用，不进入地址、Cookie 或本地存储。 */
 export class WorkbenchApi {
   #bearer;
   constructor({origin,bearer,fetch=globalThis.fetch.bind(globalThis),base='/',scope=undefined,onDenied=undefined}) {
@@ -20,7 +20,8 @@ export class WorkbenchApi {
   }
   async call(path,method='GET',body=null,signal=undefined,{timeoutMillis=15000,acceptConflict=false}={}) {
     // 切换空间只取消读取。已提交的写入可能已生效，预览创建迟到时仍须按原身份查证和关闭。
-    const cleanup=path.includes('/preview-session-requests/')||path.endsWith('/close');
+    const cleanup=(method==='GET'&&path.includes('/preview-session-requests/'))||
+      (method==='POST'&&path.includes('/preview-sessions/')&&path.endsWith('/close'));
     if(this.scope?.aborted&&!cleanup)throw new ApiError('SESSION_ENDED');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMillis);
     const signals=[controller.signal];
