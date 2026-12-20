@@ -5,9 +5,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.control.application.PartitionCoordinator.*;
+import io.gewu.platform.control.application.PartitionDelivery.*;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PartitionUpdate.Candidate;
+import io.gewu.platform.plan.ResultDelivery.Attempt;
+import io.gewu.platform.plan.ResultDelivery.Receipt;
+import io.gewu.platform.plan.ResultDelivery.State;
+import io.gewu.platform.plan.ResultDelivery.Target;
 import java.util.*;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -25,23 +30,178 @@ class PartitionCoordinatorTest {
   private final List<Entry> history = new ArrayList<>();
   private boolean allowed = true;
   private Runnable afterSend = () -> {};
+  private Runnable afterCommit = () -> {};
   private final Journal journal = new Journal() {
     public void recover(Consumer<Entry> reader) { history.forEach(reader); }
     public void append(Entry entry, Runnable check) {
       afterSend.run();
       check.run();
       history.add(entry);
+      afterCommit.run();
     }
     public void close() {}
   };
   private final Access access = new Access() {
     public boolean canRead(Identity worker, Partition key) { return partition.equals(key); }
     public boolean canWrite(Identity worker, Permit permit) { return allowed; }
-    public Input accepted(Boundary head) { return input; }
+    public Input accepted(Boundary head) { return acceptedInput; }
   };
+  private Input acceptedInput = input;
   private final PartitionCoordinator control = new PartitionCoordinator(start, access, journal);
   private final Permit permit = control.assign(0, start, a).permit();
   private final Candidate first = update.prepare(permit, start);
+
+  @Test void legacyGrantAndFrameWithoutDeliveryFieldStillRecover() {
+    control.submit(a, first);
+    history.replaceAll(entry -> {
+      var old = WorkerPreparationCodec.write(entry).replace(",\"delivery\":null", "");
+      assertFalse(old.contains("\"delivery\""));
+      return WorkerPreparationCodec.read(old.getBytes(UTF_8), Entry.class);
+    });
+    var recovered = new PartitionCoordinator(start, access, journal);
+    assertEquals(first, recovered.committed(1));
+    assertEquals(control.owner(), recovered.owner());
+  }
+
+  private class Endpoint implements Sink {
+    Target target = new Target(a, new Revision("7"));
+    PackageDigest endpoint = input.inputDigest();
+    List<Attempt> puts = new ArrayList<>();
+    List<Attempt> queries = new ArrayList<>();
+    Finding finding = Finding.APPLIED;
+    Runnable duringPut = () -> {};
+
+    public Target target() { return target; }
+    public PackageDigest endpoint() { return endpoint; }
+    public Reply put(Attempt attempt, byte[] body) {
+      assertArrayEquals(bytes, body);
+      assertEquals(attempt, control.delivery(attempt.effectId()).progress().attempt());
+      puts.add(attempt);
+      duringPut.run();
+      return reply(attempt);
+    }
+    public Reply query(Attempt attempt) {
+      queries.add(attempt);
+      return reply(attempt);
+    }
+    private Reply reply(Attempt attempt) {
+      return new Reply(finding, finding == Finding.APPLIED
+          ? new Receipt(target, attempt.effectId(), attempt.payloadDigest(), b) : null);
+    }
+  }
+
+  private ResultDelivery commit(Endpoint... endpoints) {
+    var result = new ResultDelivery.Result(a, b, a, input.trigger(), b, 0);
+    var outputs = Arrays.stream(endpoints).map(sink -> new PartitionUpdate.Output(
+        new ResultDelivery(result, sink.target, input.inputDigest()), encoded)).toList();
+    control.submit(a, new PartitionUpdate(input, encoded, encoded, outputs).prepare(permit, start));
+    return outputs.get(0).delivery();
+  }
+
+  @Test void takeoverRejectsLateReceiptAndQueriesOnlyOriginalBinding() {
+    var sink = new Endpoint();
+    var sender = control.owner();
+    assertTrue(control.deliverNext(sender, sink).isEmpty());
+    var effect = commit(sink).effectId();
+    sink.duringPut = () -> {
+      assertEquals(State.UNKNOWN, control.deliverNext(sender, sink).orElseThrow().progress().state());
+      control.assign(1, control.head(), b);
+    };
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(sender, sink));
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(sender, sink));
+    var recovered = new PartitionCoordinator(start, access, journal);
+    var wrong = new Endpoint();
+    wrong.target = new Target(a, new Revision("8"));
+    assertThrows(IllegalStateException.class, () -> recovered.deliverNext(recovered.owner(), wrong));
+    wrong.target = sink.target;
+    wrong.endpoint = PackageDigest.ofBytes(new byte[0]);
+    assertThrows(IllegalStateException.class, () -> recovered.deliverNext(recovered.owner(), wrong));
+    assertTrue(wrong.queries.isEmpty());
+    assertTrue(wrong.puts.isEmpty());
+    assertEquals(State.UNKNOWN, recovered.delivery(effect).progress().state());
+    assertEquals(State.ACKNOWLEDGED, recovered.deliverNext(recovered.owner(), sink).orElseThrow().progress().state());
+    assertEquals(1, sink.puts.size());
+    assertEquals(sink.puts, sink.queries);
+  }
+
+  @Test void lostReservationReplyForbidsPutEvenAfterReopening() {
+    var sink = new Endpoint();
+    var effect = commit(sink).effectId();
+    afterCommit = () -> { throw new IllegalStateException("lost"); };
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(control.owner(), sink));
+    assertThrows(IllegalStateException.class, () -> control.delivery(effect));
+    var recovered = new PartitionCoordinator(start, access, journal);
+    sink.finding = Finding.UNKNOWN;
+    var unresolved = recovered.deliverNext(recovered.owner(), sink).orElseThrow();
+    assertEquals(State.UNKNOWN, unresolved.progress().state());
+    assertEquals(List.of(unresolved.progress().attempt()), sink.queries);
+    assertTrue(sink.puts.isEmpty());
+  }
+
+  @Test void lostAcknowledgmentReplyRecoversWithoutNetwork() {
+    var sink = new Endpoint();
+    var effect = commit(sink).effectId();
+    sink.duringPut = () -> afterCommit = () -> { throw new IllegalStateException("lost"); };
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(control.owner(), sink));
+    var recovered = new PartitionCoordinator(start, access, journal);
+    assertEquals(b, recovered.delivery(effect).progress().receiptId());
+    assertTrue(recovered.deliverNext(recovered.owner(), sink).isEmpty());
+    assertEquals(1, sink.puts.size());
+    assertTrue(sink.queries.isEmpty());
+  }
+
+  @Test void refusalPausesOneTargetWithoutBlockingAnother() {
+    var refused = new Endpoint();
+    refused.finding = Finding.REJECTED;
+    var other = new Endpoint();
+    other.target = new Target(b, new Revision("7"));
+    commit(refused, other);
+    var held = control.deliverNext(control.owner(), refused).orElseThrow();
+    assertEquals(Hold.REJECTED, held.hold());
+    assertEquals(State.ACKNOWLEDGED, control.deliverNext(control.owner(), other).orElseThrow().progress().state());
+    var recovered = new PartitionCoordinator(start, access, journal);
+    assertEquals(held, recovered.deliverNext(recovered.owner(), refused).orElseThrow());
+    assertTrue(refused.queries.isEmpty());
+    assertEquals(1, refused.puts.size());
+  }
+
+  @Test void repeatedEffectRetainsFirstProgressAndBindingAcrossFrames() {
+    var sink = new Endpoint();
+    var firstDelivery = commit(sink);
+    var original = control.deliverNext(control.owner(), sink).orElseThrow();
+    acceptedInput = new Input(21, 22, input.trigger(), input.inputDigest());
+    var changed = new ResultDelivery(firstDelivery.result(), sink.target, PackageDigest.ofBytes(new byte[0]));
+    var conflicting = new PartitionUpdate(acceptedInput, encoded, encoded,
+        List.of(new PartitionUpdate.Output(changed, "")));
+    assertThrows(IllegalArgumentException.class, () -> control.submit(a, conflicting.prepare(permit, control.head())));
+
+    var second = new ResultDelivery(new ResultDelivery.Result(a, b, a, input.trigger(), b, 1),
+        sink.target, input.inputDigest());
+    var outputs = List.of(new PartitionUpdate.Output(firstDelivery, encoded),
+        new PartitionUpdate.Output(second, encoded));
+    control.submit(a, new PartitionUpdate(acceptedInput, encoded, encoded, outputs).prepare(permit, control.head()));
+    assertEquals(original, control.delivery(firstDelivery.effectId()));
+    var rebound = new Endpoint();
+    rebound.endpoint = PackageDigest.ofBytes(new byte[0]);
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(control.owner(), rebound));
+    assertEquals(second, control.deliverNext(control.owner(), sink).orElseThrow().progress().delivery());
+    assertEquals(2, sink.puts.size());
+  }
+
+  @Test void conflictSurvivesReplayAndCorruptedAttemptCannotBeInstalled() {
+    var sink = new Endpoint();
+    sink.finding = Finding.CONFLICT;
+    commit(sink);
+    assertEquals(Hold.CONFLICT, control.deliverNext(control.owner(), sink).orElseThrow().hold());
+    var recovered = new PartitionCoordinator(start, access, journal);
+    assertEquals(Hold.CONFLICT, recovered.deliverNext(recovered.owner(), sink).orElseThrow().hold());
+    assertTrue(sink.queries.isEmpty());
+    var change = history.get(2).delivery();
+    var attempt = change.attempt();
+    var invalid = new Attempt(attempt.target(), attempt.effectId(), attempt.payloadDigest(), 2);
+    history.set(2, new Entry(null, null, new Change(permit, invalid, change.endpoint(), null)));
+    assertThrows(IllegalArgumentException.class, () -> new PartitionCoordinator(start, access, journal));
+  }
 
   @Test void revokeDuringTransactionStopsWritesAndRequiresRecovery() {
     afterSend = () -> allowed = false;

@@ -1,9 +1,12 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.control.application.PartitionDelivery.*;
 import io.gewu.platform.plan.PartitionCommit;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PartitionUpdate.Candidate;
+import io.gewu.platform.plan.ResultDelivery.Attempt;
+import io.gewu.platform.plan.ResultDelivery.State;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -29,9 +32,15 @@ public final class PartitionCoordinator implements AutoCloseable {
     }
   }
 
-  public record Entry(Grant grant, Candidate candidate) {
+  public record Entry(Grant grant, Candidate candidate, Change delivery) {
+    public Entry(Grant grant, Candidate candidate) {
+      this(grant, candidate, null);
+    }
+
     public Entry {
-      if ((grant == null) == (candidate == null)) throw new IllegalArgumentException("PARTITION_ENTRY_INVALID");
+      if ((grant == null ? 0 : 1) + (candidate == null ? 0 : 1) + (delivery == null ? 0 : 1) != 1) {
+        throw new IllegalArgumentException("PARTITION_ENTRY_INVALID");
+      }
     }
   }
 
@@ -39,6 +48,8 @@ public final class PartitionCoordinator implements AutoCloseable {
   private final Access access;
   private final Map<Long, Grant> grants = new HashMap<>();
   private final Map<Long, Candidate> frames = new HashMap<>();
+  private final PartitionDelivery deliveries = new PartitionDelivery();
+  private final Set<Identity> inFlight = new HashSet<>();
   private Boundary head;
   private Grant owner;
   private boolean stopped;
@@ -125,6 +136,66 @@ public final class PartitionCoordinator implements AutoCloseable {
     return candidate;
   }
 
+  /** 仅供控制面读取本日志已确认的进度。日志写入失联后必须重开查证。 */
+  public synchronized Status delivery(Identity effect) {
+    requireLive();
+    return deliveries.status(effect);
+  }
+
+  /** 每次仅处理指定目标的队首。预留提交成功的调用者独占一次 PUT，恢复和后续轮询只有 GET 权限。 */
+  public Optional<Status> deliverNext(Grant sender, Sink sink) {
+    var target = sink.target();
+    var endpoint = sink.endpoint();
+    Attempt attempt;
+    byte[] payload;
+    synchronized (this) {
+      requireLive();
+      requireHolder(sender.worker(), sender.permit());
+
+      var first = deliveries.first(target, endpoint);
+      if (first.isEmpty() || first.get().hold() != Hold.NONE) return first;
+      var progress = first.get().progress();
+      var delivery = progress.delivery();
+      if (inFlight.contains(delivery.effectId())) return first;
+
+      if (progress.state() == State.PENDING) {
+        attempt = new Attempt(target, delivery.effectId(), delivery.payloadDigest(),
+            Math.incrementExact(progress.attemptNo()));
+        recordDelivery(sender, new Change(sender.permit(), attempt, endpoint, null));
+        payload = deliveries.payload(attempt.effectId());
+      } else {
+        attempt = progress.attempt();
+        payload = null;
+      }
+      inFlight.add(attempt.effectId());
+    }
+
+    try {
+      var reply = payload == null ? sink.query(attempt) : sink.put(attempt, payload);
+      synchronized (this) {
+        // 网络等待期间可能已经换主。迟到答复不能代替新持有者写入。
+        requireLive();
+        requireHolder(sender.worker(), sender.permit());
+        if (reply.finding() != Finding.UNKNOWN) {
+          recordDelivery(sender, new Change(sender.permit(), attempt, endpoint, reply));
+        }
+        return Optional.of(deliveries.status(attempt.effectId()));
+      }
+    } finally {
+      synchronized (this) {
+        inFlight.remove(attempt.effectId());
+      }
+    }
+  }
+
+  private void recordDelivery(Grant sender, Change change) {
+    persist(new Entry(null, null, change), () -> requireHolder(sender.worker(), sender.permit()));
+  }
+
+  private Authority authority() {
+    return new Authority(head, owner == null ? null : owner.permit());
+  }
+
   private long epoch() {
     return owner == null ? 0 : owner.permit().ownerEpoch();
   }
@@ -152,8 +223,11 @@ public final class PartitionCoordinator implements AutoCloseable {
       if (!grant.inherited().equals(head) || grant.permit().ownerEpoch() != Math.incrementExact(epoch())) {
         throw new IllegalStateException("PARTITION_GRANT_GAP");
       }
+    } else if (entry.delivery() != null) {
+      deliveries.transition(entry.delivery(), authority());
     } else {
-      entry.candidate().frame().requireAppend(new Authority(head, owner == null ? null : owner.permit()));
+      entry.candidate().frame().requireAppend(authority());
+      deliveries.validate(entry.candidate());
     }
   }
 
@@ -175,9 +249,12 @@ public final class PartitionCoordinator implements AutoCloseable {
     if (entry.grant() != null) {
       owner = entry.grant();
       grants.put(epoch(), owner);
+    } else if (entry.delivery() != null) {
+      deliveries.install(entry.delivery(), authority());
     } else {
       var frame = entry.candidate().frame();
       frames.put(frame.commitSeq(), entry.candidate());
+      deliveries.register(entry.candidate());
       head = frame.reference();
     }
   }
