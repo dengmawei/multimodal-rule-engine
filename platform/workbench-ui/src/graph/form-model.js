@@ -5,6 +5,15 @@ const scalar=value=>['string','number','boolean'].includes(typeof value);
 export const kindName={string:'文本',integer:'整数',number:'数值',boolean:'开关'};
 export const isField=key=>/(?:^field|Field|_field)(?:Name|Path|_name|_path)?$/.test(key);
 
+/** 字段路径只是配置值。来源相同还要求节点、包、代次、端口与字段声明均未改变。 */
+export function sourceKey(field) {
+  return JSON.stringify([
+    field.node?.nodeId ?? field.id, field.node?.packageDigest,
+    field.node?.catalogGeneration, field.revision, field.fromPort, field.toPort,
+    field.path, field.kind, field.type, field.meaning, field.unit
+  ]);
+}
+
 // 仅把包显式声明的标量映射成控件。复杂联合约束、任意键和精确数值继续交给随包页。
 export function formModel(raw,baseline) {
   const schema=configForPage(raw);
