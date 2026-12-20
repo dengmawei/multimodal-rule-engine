@@ -10,7 +10,8 @@ try{
   page.on('request',req=>{const url=new URL(req.url());if(url.origin===config.pluginOrigin)pluginRequests.push(req);
     if(req.method()==='POST'&&/\/(disable|revalidate|remove)$/.test(url.pathname))requests.push(url.pathname);});
   page.on('response',res=>{if(res.request().method()==='POST'&&new URL(res.url()).pathname.endsWith('/preview-sessions'))receipts.push(res.json().then(row=>facts.sessions.push({sessionId:row.sessionId})));});
-  const login=async(token=config.userToken)=>{await page.goto(config.managementOrigin);await page.getByLabel('空间 ID').fill(config.spaceId);await page.getByLabel('测试访问凭据').fill(token);await page.getByRole('button',{name:'连接工作台',exact:true}).click();await expect(page.getByRole('heading',{name:'算子目录'})).toBeVisible();};
+  const login=async(token=config.userToken)=>{await page.goto(config.managementOrigin);await page.getByLabel('空间 ID').fill(config.spaceId);await page.getByLabel('测试访问凭据').fill(token);await page.getByRole('button',{name:'连接工作台',exact:true}).click();await page.getByRole('button',{name:'算子管理',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'算子目录'})).toBeVisible();};
   stage='read-only-permission';await login(config.readerToken);await page.locator('.operator-card').first().click();await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible({timeout:30000});
   await expect(page.frameLocator('iframe[title="算子配置页面"]').locator('#apply')).toBeDisabled();
   await page.getByRole('button',{name:'管理',exact:true}).first().click();

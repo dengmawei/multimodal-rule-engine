@@ -144,6 +144,7 @@ async function submitCredentials(page){
 async function connect(page){
   await submitCredentials(page);
   await expect(page.getByRole('navigation')).toBeVisible();
+  await button(page,role==='editor'?'规则编排':'算子管理').click();
 }
 async function openDraft(page){
   await connect(page);

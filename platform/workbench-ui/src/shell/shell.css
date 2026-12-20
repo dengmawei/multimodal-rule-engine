@@ -25,15 +25,8 @@
 .collapsed .workbench-nav{padding-inline:7px}
 .collapsed .workbench-nav button{justify-content:center;padding-inline:0}
 .collapsed .workbench-nav span{display:none}
-.entry-page{padding:var(--gap);max-width:1440px;margin:auto}
-.entry-page h1{font-size:21px}
-.home-guide,.resource-empty{padding:clamp(20px,4vw,54px);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.home-guide>svg{width:42%;max-width:480px;float:right;color:var(--cyan);margin-top:12px}
-.home-guide circle{fill:var(--surface)}
-.home-guide h2{font-size:24px}
-.entry-page p{color:var(--muted)}
-.home-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:var(--gap)}
-.home-actions svg,.resource-empty svg{color:var(--cyan)}
+.resource-empty{padding:clamp(20px,4vw,54px);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.resource-empty svg{color:var(--cyan)}
 .resource-empty{text-align:center;padding-block:12vh}
 .resource-empty svg{width:48px;height:48px;margin-bottom:16px}
 dialog{color:var(--ink);background:var(--surface);width:min(410px,92vw);border:1px solid var(--line);border-radius:10px;padding:24px;box-shadow:0 16px 48px #05183233}
@@ -78,8 +71,6 @@ dialog .actions .primary{margin:0}
   .location-bar{gap:4px}
   .location-bar button{font-size:12px;padding-inline:4px}
   .location-bar button:first-child{padding-right:8px}
-  .entry-page .home-guide>svg{float:none;width:100%;margin:0 0 12px}
-  .home-guide h2{font-size:21px}
   .connect-intro h1{font-size:29px}
   .graph-header-tools{gap:6px}
   .graph-header-tools button{padding-inline:8px}

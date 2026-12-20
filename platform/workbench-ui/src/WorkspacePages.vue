@@ -2,6 +2,7 @@
 import {computed,nextTick,ref,shallowRef,onBeforeUnmount,provide,readonly,toRef,watch} from 'vue';
 import {workspaceKey,subscribe} from './shell/workspace.js';
 import EntryPage from './shell/EntryPage.vue';
+import {useVisits} from './home/visits.js';
 import AssetPanel from './assets/AssetPanel.vue';
 import AcquisitionPanel from './components/AcquisitionPanel.vue';
 import {PreviewLifecycle} from './preview/preview-lifecycle.js';
@@ -28,6 +29,10 @@ const emit=defineEmits(['navigate','locate']);
 const {space,access,client:api,pluginOrigin,generation,signal}=props.session;
 const section=computed(()=>props.route.view);
 const monitor=useObservation(props.session,section);
+const returnRun=shallowRef(null);
+watch(()=>props.route,(next,last)=>{
+  returnRun.value=next.view==='home'&&last?.view==='run'&&last.scope?last:null;
+});
 function openSection(view,target=undefined){
   if(!signal.aborted)emit('navigate',view,target);
 }
@@ -44,6 +49,18 @@ const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);le
 const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false);
 let catalogRead=0,managementSelection=0;
 const tab=ref('info'),graphView=ref(null);
+const visits=useVisits({client:api,space,access,signal});
+const graphGeneration=ref(0);
+function forgetGraph(graph){
+  visits.forget(graph);
+  // 服务拒绝原对象后卸载画布。恢复暂存仍须通过服务复核。
+  if(graphView.value?.currentGraph===graph){
+    graphGeneration.value++;
+    repair.value=null;
+    preparedGraph.value=null;
+    debugGraph.value=null;
+  }
+}
 // 草稿基准只在当前工作台会话内传递。地址和浏览器历史均不能重建一次可写的往返。
 const repair=shallowRef(null);
 function repairInput(context){
@@ -223,8 +240,9 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="section==='home'" :view="section" @navigate="openSection">
-    <RunSummary :monitor="monitor" compact/>
+  <EntryPage v-if="section==='home'" :visits="visits" :editor="graphView"
+    :has-runs="!!monitor.data?.items.length" @denied="forgetGraph">
+    <RunSummary :monitor="monitor" :origin="returnRun" compact/>
   </EntryPage>
   <main v-if="section==='assets'&&!route.source">
     <AssetPanel :context="repair" @return="returnToInput" @locate="locate('assets',$event)"
@@ -296,7 +314,8 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
       </section>
     </div>
   </main>
-  <GraphWorkspace ref="graphView" :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
+  <GraphWorkspace ref="graphView" :key="graphGeneration" @visit="visits.visit" @denied="forgetGraph"
+    :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
     :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"
     :binding="debugGraph" @run-saved="openSavedRun"/>

@@ -1,0 +1,22 @@
+{
+  "scope": "real-Chrome-Nginx-graph-two-services-MySQL-MinIO",
+  "browserVersion": "159.0.8154.112",
+  "complete": true,
+  "home": {
+    "node": "clean-a",
+    "base": "4",
+    "returned": true,
+    "compared": "5"
+  },
+  "originalSave": {
+    "writes": 1,
+    "method": "GET",
+    "resultRevision": "5"
+  },
+  "conflict": {
+    "base": "4",
+    "server": "5",
+    "diffVisible": true,
+    "saveDisabled": true
+  }
+}

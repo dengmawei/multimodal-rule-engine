@@ -130,7 +130,7 @@ test('六入口、三类布局、主题密度、键盘焦点与带前缀的刷�
     await login(page);
     await expect(selected(page)).toHaveAttribute('data-node-id','result');
     expect(await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)].sort()))
-      .toEqual(['gewu.density','gewu.theme']);
+      .toEqual([JSON.stringify(['gewu.visits','/factory','plant-A','operator']),'gewu.density','gewu.theme']);
     expect(page.url()).not.toContain(token);
     expect(state.errors).toEqual([]);
   }finally{
@@ -227,10 +227,17 @@ test('同名规则跨空间隔离，迟到响应与旧历史项无法覆盖新�
   await button(page,'切换空间').click();
   await page.getByLabel('目标空间 ID').fill('plant-B');
   await button(page,'确认切换').click();
+  await button(page,'规则编排').click();
   await page.locator('.rule-row').click();
   await expect(page.getByRole('heading',{level:1})).toHaveText('驱动端温度 · plant-B');
   release.resolve();
   await page.goBack();
+  await expect(page).toHaveURL(/space=plant-B&view=home/);
+  await expect(page.locator('.draft')).toContainText('驱动端温度 · plant-B');
+  // 再退一步才会遇到切换前的旧空间历史。
+  await page.goBack();
+  await expect(page).toHaveURL(/space=plant-B&view=home/);
+  await button(page,'打开草稿').click();
   await expect(page.getByRole('heading',{level:1})).toHaveText('驱动端温度 · plant-B');
   await expect(page).toHaveURL(/space=plant-B/);
   expect(state.errors).toEqual([]);
