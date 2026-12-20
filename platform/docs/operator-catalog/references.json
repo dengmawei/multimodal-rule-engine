@@ -1,0 +1,58 @@
+{
+  "sourceSha256": "e58ac5ab022e96c38ef03876d1575a2924d5606a8e9a1533d9044a6658ee003c",
+  "records": [
+    {
+      "packageId": "point-input",
+      "version": "1.0.0",
+      "digest": "sha256:55e053de450a84d20263350646dc389a34d56a9523f4c5011daa65e9449cd39e",
+      "generation": "2",
+      "actions": [
+        "LIST"
+      ],
+      "planAndRunChecked": true
+    },
+    {
+      "packageId": "member-association",
+      "version": "1.0.0",
+      "digest": "sha256:8dbebd1dac07ee590c80d6d3a763339fbde74f78e7eae9872b65a451046b4336",
+      "generation": "2",
+      "actions": [
+        "LIST"
+      ],
+      "planAndRunChecked": true
+    },
+    {
+      "packageId": "set-mean",
+      "version": "1.0.0",
+      "digest": "sha256:92f8776bed27d790187450c32fb037485cb8f21933e53a45620e41724dd2bb61",
+      "generation": "2",
+      "actions": [
+        "LIST",
+        "RECOMMEND",
+        "RESTRICT"
+      ],
+      "planAndRunChecked": true
+    },
+    {
+      "packageId": "result-output",
+      "version": "1.0.0",
+      "digest": "sha256:7dbe47e298ea8460b80254e7f006894564906611a14b2c650ea3b47c092d16a4",
+      "generation": "2",
+      "actions": [
+        "LIST"
+      ],
+      "planAndRunChecked": true
+    },
+    {
+      "packageId": "set-mean",
+      "version": "1.0.1",
+      "digest": "sha256:c5894ebb640973ec504f2fd21423a9246aee67be55b046e872bc154dcc854cd1",
+      "generation": "2",
+      "actions": [
+        "LIST",
+        "RECOMMEND"
+      ],
+      "planAndRunChecked": false
+    }
+  ]
+}

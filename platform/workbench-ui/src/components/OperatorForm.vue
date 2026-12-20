@@ -56,7 +56,8 @@ async function init(){
     // 联合约束由随包页面处理，仍允许用户在宿主查阅顶层参数说明。
     const schema=JSON.parse(raw);
     outline.value=Object.entries(schema.properties??{}).slice(0,128).map(([key,rule])=>({
-      key,title:rule?.title||key,description:rule?.description,required:schema.required?.includes(key)
+      key,title:rule?.title||key,description:rule?.description,required:schema.required?.includes(key),
+      constraints:JSON.stringify(rule,null,2)
     }));
     model.value=formModel(raw,props.baseline);
     mode.value='form';
@@ -109,7 +110,16 @@ function switchPage(){
   revision++;feedback.value='';
 }
 async function readConfig(){
-  if(mode.value==='plugin')return pane.value.readConfig();
+  if(mode.value==='plugin'){
+    const snapshot=await pane.value.readConfig();
+    if(!props.inGraph&&canValidate&&!props.session.readOnly){
+      const current=revision;
+      const result=await props.validate(snapshot,{requestId:crypto.randomUUID()});
+      if(disposed||current!==revision)throw new Error('配置已变化，请重新校验。');
+      if(result.status!=='VALID')throw new Error('示例或配置未通过校验，请检查 '+(result.instancePointer||result.keyword));
+    }
+    return snapshot;
+  }
   if(!model.value||disposed)throw new Error('参数还在加载，请稍后重试。');
   const snapshot={config:currentConfig(),editRevision:String(revision),contextRevision:'0'};
   if(canValidate){
@@ -147,7 +157,7 @@ defineExpose({readConfig,dispose});
       <strong>{{mode==='form'?'参数设置 · '+model.fields.length+' 项':'算子自带页面'}}</strong>
       <button v-if="model" class="text-button" :disabled="busy" @click="switchPage">{{mode==='form'?'打开自定义页面':'返回通用表单'}}</button>
     </div>
-    <p v-if="descriptor.description" class="muted">{{descriptor.description}}</p>
+    <p v-if="inGraph&&descriptor.description" class="muted">{{descriptor.description}}</p>
     <p v-if="warning" class="muted">{{warning}}</p>
     <template v-if="mode==='form'">
       <p v-if="model.description" class="muted">{{model.description}}</p>
@@ -199,11 +209,12 @@ defineExpose({readConfig,dispose});
         <div v-for="item in outline" :key="item.key" class="field-info">
           <strong>{{item.title}} · {{item.required?'必填':'选填'}}</strong>
           <p>{{item.description||'请按自定义页面填写。'}} <code>{{item.key}}</code></p>
+          <pre v-if="!inGraph">{{item.constraints}}</pre>
         </div>
       </details>
       <p v-if="!session.readOnly" class="small muted">如页面有应用按钮，请先在页内确认修改，再{{inGraph?'应用到节点':'查看暂存配置'}}。</p>
       <PreviewPane ref="pane" :session="session" :descriptor="descriptor" :baseline="baseline" :plugin-origin="pluginOrigin"
-        :validate="validate" @change="emit('change',$event)" @status="emit('status',$event)" @diagnostic="emit('diagnostic',$event)" @reload="emit('reload')"/>
+        :validate="validate" @change="revision++;emit('change',$event)" @status="emit('status',$event)" @diagnostic="emit('diagnostic',$event)" @reload="emit('reload')"/>
     </template>
     <p v-if="feedback" role="status" class="notice">{{feedback}}</p>
   </div>
