@@ -1,0 +1,224 @@
+{
+  "directory": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "writable": false,
+    "templates": [
+      {
+        "templateId": "pump",
+        "name": "循环泵",
+        "revision": "1",
+        "points": [
+          {
+            "templatePointId": "pump.driveTemperature",
+            "name": "驱动端温度",
+            "pointCode": "de",
+            "type": "FLOAT64",
+            "unit": "℃"
+          }
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "assetId": "P101",
+        "name": "循环泵 1",
+        "templateId": "pump",
+        "revision": "2",
+        "points": [
+          {
+            "businessPointId": "bp101de",
+            "templatePointId": "pump.driveTemperature",
+            "name": "驱动端温度",
+            "pointCode": "de",
+            "type": "FLOAT64",
+            "unit": "℃",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3",
+                "sourceInstanceId": "kafka.j5_Fc5d6TrGREXhx7dfIYA.rMPsPWq0QaWDfzG23O8qQg"
+              },
+              "acquisitionPointId": "cp1de",
+              "deviceId": "D1",
+              "fieldPath": "properties.de",
+              "bindingRevision": "1"
+            }
+          }
+        ]
+      },
+      {
+        "assetId": "P102",
+        "name": "循环泵 2",
+        "templateId": "pump",
+        "revision": "2",
+        "points": [
+          {
+            "businessPointId": "bp102de",
+            "templatePointId": "pump.driveTemperature",
+            "name": "驱动端温度",
+            "pointCode": "de",
+            "type": "FLOAT64",
+            "unit": "℃",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3",
+                "sourceInstanceId": "kafka.j5_Fc5d6TrGREXhx7dfIYA.rMPsPWq0QaWDfzG23O8qQg"
+              },
+              "acquisitionPointId": "cp2de",
+              "deviceId": "D2",
+              "fieldPath": "properties.de",
+              "bindingRevision": "1"
+            }
+          }
+        ]
+      },
+      {
+        "assetId": "P103",
+        "name": "循环泵 3",
+        "templateId": "pump",
+        "revision": "3",
+        "points": [
+          {
+            "businessPointId": "bp103de",
+            "templatePointId": "pump.driveTemperature",
+            "name": "驱动端温度",
+            "pointCode": "de",
+            "type": "FLOAT64",
+            "unit": "℃",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3",
+                "sourceInstanceId": "kafka.j5_Fc5d6TrGREXhx7dfIYA.rMPsPWq0QaWDfzG23O8qQg"
+              },
+              "acquisitionPointId": "cp3de",
+              "deviceId": "D3",
+              "fieldPath": "properties.de",
+              "bindingRevision": "1"
+            }
+          },
+          {
+            "businessPointId": "bp103nde",
+            "templatePointId": null,
+            "name": "非驱动端温度",
+            "pointCode": "nde",
+            "type": "FLOAT64",
+            "unit": "℃",
+            "binding": null
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "groupId": "G1",
+        "revision": "4",
+        "members": [
+          "P101",
+          "P102",
+          "P103"
+        ],
+        "snapshots": [
+          {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "groupId": "G1",
+            "revision": "1",
+            "contentDigest": "sha256:8a61343a091024fb94f305400ee9dd6d9240a46b409e6dfd5af78815e77f4d34"
+          }
+        ]
+      }
+    ]
+  },
+  "comparison": {
+    "removed": [],
+    "before": {
+      "bindings": {
+        "P101": {
+          "acquisitionPointId": "cp1de",
+          "bindingRevision": "1",
+          "businessPointId": "bp101de",
+          "deviceId": "D1",
+          "fieldPath": "properties.de"
+        },
+        "P102": {
+          "acquisitionPointId": "cp2de",
+          "bindingRevision": "1",
+          "businessPointId": "bp102de",
+          "deviceId": "D2",
+          "fieldPath": "properties.de"
+        }
+      },
+      "formatVersion": 1,
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "ref": {
+        "contentDigest": "sha256:8a61343a091024fb94f305400ee9dd6d9240a46b409e6dfd5af78815e77f4d34",
+        "groupId": "G1",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "stream": {
+        "fields": [
+          {
+            "fieldPath": "properties.de",
+            "pointCode": "de",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "pointCode": "nde",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          }
+        ],
+        "formatVersion": 1,
+        "ref": {
+          "parserRevision": "3",
+          "sourceInstanceId": "kafka.j5_Fc5d6TrGREXhx7dfIYA.rMPsPWq0QaWDfzG23O8qQg",
+          "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+          "streamId": "pump-temperature",
+          "streamRevision": "1"
+        }
+      },
+      "template": {
+        "pointCode": "de",
+        "templatePointId": "pump.driveTemperature",
+        "type": {
+          "data": "FLOAT64",
+          "kind": "primitive"
+        },
+        "unit": "℃"
+      }
+    },
+    "bindingChanges": [
+      "P103"
+    ],
+    "added": [
+      "P103"
+    ],
+    "missing": [],
+    "members": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "groupRevision": "4"
+  },
+  "mysql": "8.0.46"
+}

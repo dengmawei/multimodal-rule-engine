@@ -174,17 +174,24 @@ test('输入节点取消保留阻断，补绑重查全员和原稿计划，不�
   await connect(page,graph);
   await button(page,'核对成员与补绑').click();
   await expect(button(page,'补绑 P103')).toBeVisible();
+  await capture(page,'input-missing');
   await button(page,'取消并返回输入节点').click();
   expect(state.plans).toHaveLength(0);
+  await expect(page.locator('.graph-node-selected')).toHaveAttribute('data-node-id','input');
+  await expect(page.getByRole('link',{name:'查看 1 条提示'})).toBeVisible();
   await button(page,'核对成员与补绑').click();
   await button(page,'补绑 P103').click();
   await page.getByRole('button',{name:/cp3de/}).click();
   await confirmBinding(page,3);
+  await expect(button(page,'返回并重查计划')).toBeEnabled();
+  await capture(page,'input-repaired');
   await button(page,'返回并重查计划').click();
   await expect.poll(()=>state.plans.length).toBe(1);
   expect(state.comparisons).toBe(3);
   expect(JSON.parse(JSON.parse(state.plans[0].graphJson).nodes[0].configJson).snapshot).toEqual(ref);
   await expect(page.locator('.graph-node-selected')).toHaveAttribute('data-node-id','input');
+  await expect(page.getByRole('link',{name:'查看 1 条提示'})).toBeVisible();
+  await capture(page,'input-return');
 });
 
 test('补绑提交未返回时切换规则，迟到的回执不能更新新草稿',async ({page}) => {
