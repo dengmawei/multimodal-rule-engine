@@ -70,6 +70,11 @@ def verify_assets(env, number, tokens, asset, stream):
     for i in (1, 2):
         expected = {k: v for k, v in binding(i).items() if k not in {"stream", "id", "expectedRevision"}}
         check(r1["bindings"][f"P10{i}"] == expected | {"bindingRevision": "1"}, "first binding")
+    if env.tools.graph_minio:
+        from graph_points import browser
+        result = browser(env, number, tokens["editor"], r1)
+        check(read(first) == r1 and group()["members"] == initial["members"], "snapshot changed")
+        return result
     holder(env, first, "retain")
 
     create(3)

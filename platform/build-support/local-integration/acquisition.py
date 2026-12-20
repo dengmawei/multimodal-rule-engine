@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from confluent_kafka import Producer
@@ -37,6 +38,7 @@ http {{
         proxy_next_upstream off;
         location /api/control/ {{ proxy_pass http://{HOST}:{control}; }}
         location /api/t05/ {{ proxy_pass http://{HOST}:{workbench}; }}
+        location /api/workbench/ {{ proxy_read_timeout 120s; proxy_pass http://{HOST}:{workbench}; }}
         location = /workbench-runtime.json {{
             default_type application/json;
             return 200 '{{"pluginOrigin":"http://localhost:{number}"}}';
@@ -64,17 +66,25 @@ def services(env, db, space, endpoint, topic):
         "trust.file": write(env.root / "deny.txt", "").as_posix(),
         "runtime.java": Path(shutil.which("java")).as_posix(), "runtime.verifier": jar("plugin-verifier"),
         "runtime.contracts": jar("contracts"), "runtime.sdk": jar("operator-sdk")})
-    # 包服务只提供身份委托和空目录，不执行插件或发起对象存储请求。
-    package = properties(env.root / "package.properties", db["package"] | {
+    # 普通采集联验只使用身份委托和空目录。画布联验另建独占桶，校验原包后才写入信任清单。
+    package_settings, graph_settings, graph_files, package_files = "", "", {}, {}
+    storage = {
         "s3.endpoint": f"http://{HOST}:{port()}", "s3.access-key": secret(), "s3.secret-key": secret(),
-        "s3.bucket": "unused", "s3.prefix": "unused/"})
-    registry.service("package", "gewu.t02.enabled=true\ngewu.t05.enabled=true\ngewu.run-references.enabled=true\n", {
+        "s3.bucket": "unused", "s3.prefix": "unused/"}
+    if env.tools.graph_minio:
+        from graph_points import configure
+        storage, package_settings, graph_settings, graph_files, package_files = configure(env, db, space, runtime)
+    package = properties(env.root / "package.properties", db["package"] | storage)
+    _, package_port = registry.service("package", "gewu.t02.enabled=true\ngewu.t05.enabled=true\ngewu.run-references.enabled=true\n" + package_settings, {
         "gewu.t02.connections-file": package.as_posix(), "gewu.t02.identity-file": identity.as_posix(),
-        "gewu.t02.temp-directory": (env.root / "materials").as_posix(), "gewu.t05.runtime-file": runtime.as_posix()})
+        "gewu.t02.temp-directory": (env.root / "materials").as_posix(), "gewu.t05.runtime-file": runtime.as_posix()} | package_files)
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
     _, workbench = registry.service("workbench", "gewu.t02.proxy-enabled=true\ngewu.t05.proxy-enabled=true\n"
-        "gewu.t05.package-service-mode=discovery\ngewu.t05.package-service-id=package-service\n",
-        {"gewu.t02.proxy-file": proxy.as_posix()})
+        "gewu.t05.package-service-mode=discovery\ngewu.t05.package-service-id=package-service\n" + graph_settings,
+        {"gewu.t02.proxy-file": proxy.as_posix()} | graph_files)
+    if env.tools.graph_minio:
+        from graph_points import install
+        install(env, package_port, tokens["editor"], space)
 
     control = properties(env.root / "control.properties", {
         "connections.file": properties(env.root / "run.properties", db["control"]).as_posix(),
@@ -217,10 +227,21 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--assets", action="store_true")
+    parser.add_argument("--graph-minio", type=Path, help="独占 MinIO 可执行文件，启用均温画布代理联验")
     args = parser.parse_args()
+    if args.graph_minio:
+        args.assets = True
+        args.minio = args.graph_minio
     check(not args.report.exists(), "use a new report path")
-    with tempfile.TemporaryDirectory(prefix="acquisition-") as root:
-        env = Environment(Path(root), args)
+    # 对象键含有空间、操作和上传编号。Windows 回收临时卷时需要长路径，服务本身仍用普通路径。
+    parent = None
+    extended = "\\\\?\\"
+    if args.graph_minio:
+        parent = str(args.report.resolve().parent)
+        if sys.platform == "win32" and not parent.startswith("\\\\"):
+            parent = extended + parent
+    with tempfile.TemporaryDirectory(prefix="acquisition-", dir=parent) as root:
+        env = Environment(Path(root.removeprefix(extended)), args)
         env.java.extend(["-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=3"])
         try:
             evidence = exercise(env)

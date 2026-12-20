@@ -1,5 +1,8 @@
 import guides from '../catalog/group-temperature-guide.json' with {type:'json'};
 import {restriction} from '../catalog/package-reference.js';
+import {bindingMatches} from '../assets/model.js';
+import {check,pointFields,streamRef} from '../acquisition/stream.js';
+import {canonicalWireValue} from '../preview/wire-values.js';
 
 // 只用已核对原包的配置示例初始化空白草稿。快照与目标仍须由服务端核权、解析和编译。
 export const stages=[
@@ -17,15 +20,38 @@ export function sampleOptions(catalog){
   })}));
 }
 
-export function sampleNodes(items,space){
+// 模板点决定唯一输出。逐个核对业务点、来源和绑定修订，不允许只保留已绑成员。
+export function temperaturePoint(directory,group,comparison){
+  const {before,missing,bindingChanges}=comparison;
+  const {template,stream,ref,members,bindings}=before;
+  check(!missing.length&&!bindingChanges.length&&members.length===2&&group.members.length===2);
+  const {spaceId,...source}=streamRef(stream.ref,directory.spaceId);
+  check(ref.spaceId===spaceId&&ref.groupId===group.groupId&&template.pointCode==='de'
+    &&template.type.kind==='primitive'&&template.type.data==='FLOAT64'&&template.unit==='℃');
+  const field=pointFields(stream.fields).find(row=>row.pointCode===template.pointCode);
+  check(field?.fieldPath==='properties.de'&&field.type==='FLOAT64'&&field.unit==='℃');
+  const assets=new Map(directory.assets.map(asset=>[asset.assetId,asset]));
+  for(const id of members){
+    const asset=assets.get(id);
+    const point=asset?.points.find(p=>p.templatePointId===template.templatePointId);
+    const binding=bindings[id];
+    check(group.members.includes(id)&&point?.pointCode===field.pointCode&&point.type===field.type&&point.unit===field.unit
+      &&point.businessPointId===binding.businessPointId&&binding.fieldPath===field.fieldPath
+      &&bindingMatches(point.binding,{...binding,stream:stream.ref})&&point.binding.bindingRevision===binding.bindingRevision);
+  }
+  return {input:{...source,fieldPath:field.fieldPath,templatePointId:template.templatePointId,snapshot:ref},
+    associate:{groupId:ref.groupId,members,snapshot:ref}};
+}
+
+export function sampleNodes(items,space,point=null){
   const options=sampleOptions(items);
   return stages.map(({type},index)=>{
     const item=items[index];
     if(!options[index].items.includes(item))throw new Error('样本包不匹配');
-    const config=guides[item.packageDigest].example;
+    const config={...guides[item.packageDigest].example,...[point?.input,point?.associate][index]};
     if(config.snapshot&&config.snapshot.spaceId!==space)throw new Error('样本不属于当前空间');
     return {nodeId:crypto.randomUUID(),operatorType:type,packageDigest:item.packageDigest,
-      catalogGeneration:item.catalogGeneration,configJson:JSON.stringify(config)};
+      catalogGeneration:item.catalogGeneration,configJson:canonicalWireValue(config)};
   });
 }
 

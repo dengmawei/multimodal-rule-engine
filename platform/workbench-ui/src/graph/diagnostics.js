@@ -1,3 +1,17 @@
+// 服务发现按节点 ID 排序。首处修复应先于依赖它的节点，环路仍沿用服务端顺序。
+export function firstProblem(rows,graph){
+  const roots=rows.filter(row=>row.id===row.rootId&&row.target&&row.severity==='ERROR');
+  const remaining=new Set(graph.nodes.map(node=>node.nodeId));
+  while(remaining.size){
+    const next=[...remaining].filter(id=>!graph.edges.some(e=>e.to.nodeId===id&&remaining.has(e.from.nodeId)));
+    if(!next.length)break;
+    const found=roots.find(row=>next.includes(row.target.nodeId));
+    if(found)return found;
+    for(const id of next)remaining.delete(id);
+  }
+  return roots[0];
+}
+
 /** 仅沿服务标注的上游阻断边归组。来源缺失、有环或上游不止一项诊断时保留独立提示。 */
 export function graphDiagnostics(issues, graph, labels, titleOf) {
   const nodes = new Map(graph.nodes.map(node => [node.nodeId, node]));
@@ -22,7 +36,7 @@ export function graphDiagnostics(issues, graph, labels, titleOf) {
   return issues.map(issue => {
     const target = nodes.get(issue.nodeId);
     return {
-      id:ids.get(issue), rootId:ids.get(rootOf(issue)), code:issue.code,
+      id:ids.get(issue), rootId:ids.get(rootOf(issue)), code:issue.code, severity:issue.severity,
       message:[labels[issue.code], issue.portId, issue.fieldPath].filter(Boolean).join(' · '),
       target, action:target && '定位节点 · ' + titleOf(target)
     };

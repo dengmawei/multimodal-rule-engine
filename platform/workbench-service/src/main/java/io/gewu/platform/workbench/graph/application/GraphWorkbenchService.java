@@ -1,7 +1,6 @@
 package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.contracts.*;
-import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
@@ -70,10 +69,12 @@ public final class GraphWorkbenchService {
   private final StagePlanner planner;
   private final GraphPlanningProfile profile;
   private final Duration budget;
+  private final GraphPointBindings points;
 
   public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
       HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
-      GraphPlanningProfile profile,Duration budget) {
+      GraphPlanningProfile profile,Duration budget,GraphPointBindings points) {
+    this.points = points;
     this.drafts = drafts;
     this.intents = intents;
     this.saves = saves;
@@ -278,9 +279,12 @@ public final class GraphWorkbenchService {
       return new Analyzed(new Analysis("PARTIAL",List.of(new Issue("GRAPH_EMPTY","ERROR",null,null,null,null)),List.of(),null),null);
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
-    var contexts = new HashMap<Identity,Context>();
-    for (var node : graph.nodes()) contexts.put(new Identity(node.nodeId()),context);
-    var resolved = semantic.analyze(graph,packages.bind(bearer,spaceId,contexts,budget));
+    long deadline = System.nanoTime() + budget.toNanos();
+    var prepared = points.prepare(bearer, spaceId, graph, context, deadline);
+    var remaining = Duration.ofNanos(deadline - System.nanoTime());
+    if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    var resolved = semantic.analyze(graph, packages.bind(bearer, spaceId, prepared.contexts(), remaining),
+        prepared.failures());
     var generated = planner.plan(resolved,profile.approved(spaceId,resolved),terminals,profile.capabilities(),
         context.resources());
     var issues = new LinkedHashSet<Issue>();
