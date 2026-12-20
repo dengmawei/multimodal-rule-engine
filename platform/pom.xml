@@ -24,6 +24,7 @@
     <module>package-service</module>
     <module>workbench-service</module>
     <module>control-service</module>
+    <module>asset-service</module>
     <module>worker-service</module>
     <module>operator-examples/period-aggregate</module>
     <module>operator-examples/group-temperature-alarm</module>

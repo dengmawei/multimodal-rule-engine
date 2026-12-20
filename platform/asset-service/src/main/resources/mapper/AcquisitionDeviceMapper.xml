@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensureDevice">
+    INSERT INTO acquisition_device (space_id, stream_id, stream_revision, parser_revision, device_id)
+    VALUES (#{ref.spaceId.value}, #{ref.streamId.value}, #{ref.streamRevision.value}, #{ref.parserRevision.value}, #{device})
+    ON DUPLICATE KEY UPDATE device_id = device_id
+  </insert>
+</mapper>
