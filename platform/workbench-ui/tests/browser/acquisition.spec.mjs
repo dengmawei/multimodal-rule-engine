@@ -199,6 +199,7 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,
     const state = await setup(page);
     await login(page);
     await prepare(page);
+    if (width === 390) await page.evaluate(() => window.scrollTo(0,document.body.scrollHeight));
     await capture(page,'preview-' + width);
     await submit(page);
     await expect(page.getByRole('status')).toContainText('已确认登记');

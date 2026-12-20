@@ -51,6 +51,8 @@ python -B platform/build-support/local-integration/acquisition.py --mysql "$lab/
 
 ## 采集点定位与返回
 
+[工作台验收记录、真实目录与五档视口对照](workbench/README.md)
+
 工作台按当前空间展示服务授权的一个 Kafka 连接。流 ID 和两种修订按精确值查询，初值沿用单值点样本。登记前可取消勾选某台设备。保留的每台设备须填写所有声明字段的点号。若 Kafka 不可用，可通过「查历史修订」直接读取目录。
 
 目录按设备加载，筛选范围为已加载的采集点。选中一行后点「进入绑定」，可打开带原引用的业务资产入口。例如测试空间的 `?space=plant-a&view=assets&source=kafka.lab.tempA&stream=pump-temperature&streamRevision=1&parserRevision=3&point=cp1de`。刷新需重新登录。接收页按空间、来源和双修订复查目录，取回设备 ID、字段路径、类型及单位。仅凭名称或类型不能代选。引用失效时不显示绑定候选。
