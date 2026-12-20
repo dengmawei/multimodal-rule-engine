@@ -1,0 +1,46 @@
+2026-12-20  Windows  Node 24.14.1  Chrome 159.0.8154.112  Playwright 1.65.1
+platform/workbench-ui  c5f175a  npm ci
+
+npm run build  exit 0
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+✓ 107 modules transformed.
+✓ built in 1.08s
+index-BlGdmFlE.js SHA256 3E6128BA744D3D0F150C9FA8B7B312D68D779C833F1952681139211B08FC67EF
+index-Bxm-9O8-.css SHA256 6AE381AB572B31C0F395101DEDF7E39AFE3F244D9C173B27A6F86C7E549B5B9E
+
+npm test  exit 0
+ℹ tests 103
+ℹ suites 0
+ℹ pass 103
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2330.5569
+
+npm run test:browser  exit 0
+Running 99 tests using 1 worker
+  ok 21 tests\browser\debug-workspace.spec.mjs:27:1 › an incomplete source revision selects registered ports from another revision, and only certifies the node (4.4s)
+  ok 33 tests\browser\home.spec.mjs:65:33 › 首次进入只提供有权入口 编辑 (2.1s)
+  ok 34 tests\browser\home.spec.mjs:65:33 › 首次进入只提供有权入口 只读 (1.2s)
+  ok 35 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1920×1080 (1.8s)
+  ok 36 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1440×900 (1.4s)
+  ok 37 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1366×768 (1.5s)
+  ok 38 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1038×617 (1.7s)
+  ok 39 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 390×844 (1.6s)
+  ok 40 tests\browser\home.spec.mjs:107:1 › 点击时修订已变，保留未保存输入并先对比 (1.3s)
+  ok 41 tests\browser\home.spec.mjs:125:1 › 切换空间和主体隔离收藏，服务拒读撤下引用与旧画布 (2.5s)
+  ok 42 tests\browser\home.spec.mjs:151:1 › 返回同一运行后刷新结果，断流标时，原事件失效与撤权 (2.1s)
+  99 passed (4.0m)
+
+90af5dd  Nginx / Chrome / MySQL / MinIO  GraphPlanningApplicationsIT
+index-Qa9s-Ufb.js SHA256 4C922034A15E242D8B5C37DA481E37CBF0ABC26C05EA7A2E29A40F4C83478E54
+index-Bxm-9O8-.css SHA256 6AE381AB572B31C0F395101DEDF7E39AFE3F244D9C173B27A6F86C7E549B5B9E
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.877 s -- in io.gewu.platform.packages.validation.B1PackageArtifactTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.474 s -- in io.gewu.platform.verification.ArtifactsIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 255.8 s -- in io.gewu.platform.verification.GraphPlanningApplicationsIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.384 s -- in io.gewu.platform.verification.VerifierArtifactIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
