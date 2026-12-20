@@ -1,0 +1,10 @@
+# 复制到受控目录，主机以 CONTROL_ACQUISITION_DATABASE_FILE 指向副本。
+# 普通 UTF-8 Properties，按字面读取，不解析 Spring 占位符。前三项必填，均无默认值。
+# 身份仅需访问已迁移的独立资产库，登记所需权限为 SELECT、INSERT、UPDATE。
+jdbc.url=jdbc:mysql://127.0.0.1:3306/gewuasset?serverTimezone=UTC&characterEncoding=UTF-8
+jdbc.username=asset_catalog
+jdbc.password=
+# 以下是池容量和取连接等待毫秒数的默认值。
+jdbc.pool.maximum-size=4
+jdbc.pool.minimum-idle=0
+jdbc.pool.connection-timeout-millis=10000

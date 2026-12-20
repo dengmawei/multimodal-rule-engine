@@ -1,0 +1,239 @@
+"""独占实例验收采集目录。启动前先构建服务 JAR、工作台 dist，并按本机联调说明隔离入站访问。"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from confluent_kafka import Producer
+from confluent_kafka.admin import AdminClient, NewTopic
+
+from fixture import Environment, HOST, PLATFORM, check, digest, port, properties, request, secret, write
+from messaging import start_broker, topic_instance
+from proxy import identities
+from registry import Registry
+from storage import mysql
+
+
+def gateway(env, control, workbench):
+    number = port()
+    folder = env.root / "gateway"
+    (folder / "logs").mkdir(parents=True)
+    (folder / "temp").mkdir()
+    dist = PLATFORM / "workbench-ui/dist"
+    check((dist / "index.html").is_file(), "build workbench-ui first")
+    config = write(folder / "nginx.conf", f"""
+daemon off;
+master_process off;
+events {{ worker_connections 128; }}
+http {{
+    types {{ text/html html; text/css css; application/javascript js; }}
+    access_log off;
+    server {{
+        listen {HOST}:{number};
+        root "{dist.as_posix()}";
+        proxy_set_header X-Gewu-Service-Authorization "";
+        proxy_next_upstream off;
+        location /api/control/ {{ proxy_pass http://{HOST}:{control}; }}
+        location /api/t05/ {{ proxy_pass http://{HOST}:{workbench}; }}
+        location = /workbench-runtime.json {{
+            default_type application/json;
+            return 200 '{{"pluginOrigin":"http://localhost:{number}"}}';
+        }}
+    }}
+}}
+""")
+    cmd = [env.tools.nginx, "-p", folder.as_posix() + "/", "-c", config.name]
+    env.start("nginx-test", cmd + ["-t"], cwd=folder)
+    env.start("nginx", cmd, number, cwd=folder)
+    return number
+
+
+def services(env, db, space, endpoint, topic):
+    registry = Registry(env)
+    identity, tokens = identities(env, acquisition=True)
+
+    def jar(name):
+        return (PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar").as_posix()
+
+    (env.root / "workspace").mkdir()
+    runtime = properties(env.root / "install.properties", {
+        "workspace.directory": (env.root / "workspace").as_posix(), "host.id": "lab",
+        "workspace.id": "local", "service.actor": "validation",
+        "trust.file": write(env.root / "deny.txt", "").as_posix(),
+        "runtime.java": Path(shutil.which("java")).as_posix(), "runtime.verifier": jar("plugin-verifier"),
+        "runtime.contracts": jar("contracts"), "runtime.sdk": jar("operator-sdk")})
+    # 包服务只提供身份委托和空目录，不执行插件或发起对象存储请求。
+    package = properties(env.root / "package.properties", db["package"] | {
+        "s3.endpoint": f"http://{HOST}:{port()}", "s3.access-key": secret(), "s3.secret-key": secret(),
+        "s3.bucket": "unused", "s3.prefix": "unused/"})
+    registry.service("package", "gewu.t02.enabled=true\ngewu.t05.enabled=true\ngewu.run-references.enabled=true\n", {
+        "gewu.t02.connections-file": package.as_posix(), "gewu.t02.identity-file": identity.as_posix(),
+        "gewu.t02.temp-directory": (env.root / "materials").as_posix(), "gewu.t05.runtime-file": runtime.as_posix()})
+    proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
+    _, workbench = registry.service("workbench", "gewu.t02.proxy-enabled=true\ngewu.t05.proxy-enabled=true\n"
+        "gewu.t05.package-service-mode=discovery\ngewu.t05.package-service-id=package-service\n",
+        {"gewu.t02.proxy-file": proxy.as_posix()})
+
+    control = properties(env.root / "control.properties", {
+        "connections.file": properties(env.root / "run.properties", db["control"]).as_posix(),
+        "service.actor": "control", "packages.token": tokens["control"], "workbench.token": secret(),
+        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
+    _, api = registry.service("control", f"""gewu.run-start.enabled=true
+gewu.run-start.packages-service-id=package-service
+gewu.run-start.workbench-service-id=workbench-service
+gewu.acquisition.enabled=true
+gewu.kafka-source.bootstrap-servers={endpoint}
+gewu.kafka-source.topic={topic}
+gewu.kafka-source.space-id={space}
+""", {"gewu.run-start.runtime-file": control.as_posix(),
+      "gewu.acquisition.database-file": properties(env.root / "asset.properties", db["asset"]).as_posix(),
+      "gewu.kafka-source.credentials-file": properties(env.root / "broker-client.properties",
+                                                       {"security.protocol": "PLAINTEXT"}).as_posix()})
+    return gateway(env, api, workbench), tokens
+
+
+def exercise(env):
+    db, asset = mysql(env, acquisition=True)
+    endpoint, cluster = start_broker(env)
+    topic = "temperature-" + env.id
+    settings = {"bootstrap.servers": endpoint}
+    admin = AdminClient(settings)
+    admin.create_topics([NewTopic(topic, 2, 1)])[topic].result(30)
+    topic_id = topic_instance(env, topic)
+    check(admin.list_topics(timeout=15).cluster_id == cluster, "cluster mismatch")
+
+    samples = PLATFORM / "build-verification/src/test/resources"
+    records = (samples / "group-temperature/v1/readings.jsonl").read_text(encoding="utf-8").splitlines()[:2]
+    records += [records[0], records[1].replace('"nde":42', '"nde":"42"')]
+    positions = []
+    writer = Producer(settings)
+    for raw in records:
+        writer.produce(topic, raw.encode(), partition=1,
+                       on_delivery=lambda e, m: positions.append(None if e else (m.partition(), m.offset())))
+    check(writer.flush(15) == 0 and positions == [(1, i) for i in range(4)], "Kafka receipts")
+
+    del writer, admin
+    space = "space-" + digest(b"5:local3:lab")
+    number, tokens = services(env, db, space, endpoint, topic)
+
+    def call(path, body=None, role="writer", status=200, scope=space):
+        headers = {"Content-Type": "application/json"}
+        if role:
+            headers["Authorization"] = "Bearer " + tokens[role]
+        data = request(number, f"/api/control/spaces/{scope}/acquisition/" + path,
+                       "POST" if body is not None else "GET",
+                       json.dumps(body).encode() if body is not None else None, headers, status)
+        return json.loads(data)
+
+    def counts():
+        with asset() as session, session.cursor() as cursor:
+            result = []
+            for table in ("asset_stream_revision", "acquisition_device", "acquisition_point"):
+                cursor.execute(f"SELECT COUNT(*) FROM {table}")
+                result.append(cursor.fetchone()[0])
+            return result
+
+    call("topics", role=None, status=401)
+    for role in ("other", "denied"):
+        call("topics", role=role, status=403)
+    call("topics", scope="another", status=403)
+    call("source?topic=forbidden", status=403)
+    check(call("topics") == {"topics": [topic]}, "topic visibility")
+    source = call("source?topic=" + topic)
+    check(source == {"topic": topic, "clusterId": cluster, "topicId": topic_id,
+                     "partitions": [0, 1], "sourceInstanceId": f"kafka.{cluster}.{topic_id}"}, "origin")
+    stream = json.loads((samples / "point-contracts/v1/stream.json").read_bytes())
+    stream["ref"].update(spaceId=space, sourceInstanceId=source["sourceInstanceId"])
+    base = {"topic": topic, "stream": stream}
+    preview = base | {"partition": 1, "position": "0", "limit": 4}
+    rows = call("preview", preview, role="reader")["samples"]
+    check(len(rows) == 4, "sample size")
+    for i, row in enumerate(rows):
+        raw = json.loads(records[i])
+        check(row["partition"] == 1 and row["position"] == str(i) and row["rawJson"] == records[i], "position")
+        if i == 3:
+            check(row["pointer"] == "/properties/nde" and not row["readings"], "invalid nde")
+            continue
+        check(len(row["readings"]) == 2, "point count")
+        for field, reading in zip(stream["fields"], row["readings"]):
+            check(reading == {"source": {"stream": stream["ref"], "partition": 1, "position": str(i)},
+                "deviceId": raw["deviceId"], "timestampMillis": str(raw["timestamp"]), "field": field,
+                "value": {"kind": "float64", "data": {"value": str(float(raw["properties"][field["pointCode"]]))}}},
+                "parsed point mismatch")
+
+    def device(i):
+        return {"deviceId": f"D{i}", "points": [
+            {"fieldPath": "properties." + code, "acquisitionPointId": f"cp{i}" + code}
+            for code in ("de", "nde")]}
+
+    batch = base | {"devices": [device(1), device(2)]}
+    old = stream | {"ref": stream["ref"] | {"sourceInstanceId": f"kafka.{cluster}.old"}}
+    for action, body in (("preview", preview), ("registrations", batch)):
+        check(call(action, body | {"stream": old}, status=409)["code"] == "SOURCE_INSTANCE_CHANGED", "stale source")
+    call("registrations", batch, role="reader", status=403)
+    check(counts() == [0, 0, 0], "unexpected write")
+    path = "catalog?streamId=pump-temperature&streamRevision=1&parserRevision=3"
+    call(path, status=404)
+    for _ in range(2):
+        check(call("registrations", batch)["devices"] == batch["devices"], "registration")
+        check(counts() == [1, 2, 4], "idempotency")
+
+    exported = call(path, role="reader")
+    expected = [point | {"deviceId": dev["deviceId"]} for dev in batch["devices"] for point in dev["points"]]
+    check(exported == {"stream": stream, "points": expected, "nextAfter": None}, "directory export")
+    first = call(path + "&limit=1")
+    second = call(path + "&limit=1&after=D1")
+    check(first["nextAfter"] == "D1" and second["nextAfter"] is None
+          and first["points"] + second["points"] == expected, "device paging")
+
+    conflict = base | {"devices": [device(3), device(4)]}
+    conflict["devices"][1]["points"][1]["acquisitionPointId"] = "cp1de"
+    rejected = call("registrations", conflict, status=409)
+    check(rejected["code"] == "ACQUISITION_POINT_CONFLICT", "point conflict")
+    changed = stream | {"fields": [stream["fields"][0] | {"unit": "K"}, stream["fields"][1]]}
+    check(call("registrations", batch | {"stream": changed}, status=409)["code"] == "STREAM_REVISION_CONFLICT",
+          "frozen stream")
+    check(counts() == [1, 2, 4] and call(path) == exported, "partial registration")
+
+    if env.tools.browser:
+        subprocess.run(["node", "tests/acceptance/acquisition.mjs"], cwd=PLATFORM / "workbench-ui",
+                       input=json.dumps({"number": number, "space": space, "token": tokens["writer"]}),
+                       text=True, check=True, timeout=90)
+        check(counts() == [1, 2, 4] and call(path) == exported, "browser replay")
+    return {"source": source, "samples": rows, "catalog": exported, "conflict": rejected,
+            "countsAfterRollback": counts(), "mysql": env.facts["mysql"]["version"], "browser": env.tools.browser}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    for name in ("mysql", "kafka", "nacos", "nginx", "report"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--browser", action="store_true")
+    args = parser.parse_args()
+    check(not args.report.exists(), "use a new report path")
+    with tempfile.TemporaryDirectory(prefix="acquisition-") as root:
+        env = Environment(Path(root), args)
+        env.java.extend(["-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=3"])
+        try:
+            evidence = exercise(env)
+        except Exception:
+            # 诊断只打印本次服务的异常类型，避免泄漏引导配置和临时令牌。
+            for log in env.root.glob("*.log"):
+                if log.stem in {"mysql", "initialize"}:
+                    continue
+                for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.startswith("Caused by:"):
+                        name, _, reason = line[11:].partition(": ")
+                        print(log.name, name, reason if reason.replace("_", "").isalpha() else "")
+            raise
+        finally:
+            env.close()
+    with args.report.open("x", encoding="utf-8") as output:
+        json.dump(evidence, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+
+
+if __name__ == "__main__":
+    main()
