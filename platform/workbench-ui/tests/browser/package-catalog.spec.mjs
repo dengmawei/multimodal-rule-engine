@@ -135,11 +135,14 @@ test.beforeEach(()=>{
 });
 test.afterAll(async()=>{await vite?.close();});
 
-async function connect(page){
+async function submitCredentials(page){
   await page.goto(origin);
   await page.getByLabel('空间 ID').fill('plant-a');
   await page.getByLabel('测试访问凭据').fill('X'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
+}
+async function connect(page){
+  await submitCredentials(page);
   await expect(page.getByRole('navigation')).toBeVisible();
 }
 async function openDraft(page){
@@ -263,7 +266,7 @@ test('推荐版改变和禁用新引用不替换原节点，确认时重查，�
   await button(page,'刷新目录').click();
   await expect(card(page,'1.0.1')).toContainText('推荐版本');
   await button(page,'草稿引用清单 · 4').click();
-  const row=page.locator('[data-node-id="mean"]');
+  const row=page.getByRole('region',{name:'草稿引用清单'}).locator('[data-node-id="mean"]');
   await expect(row).toContainText('禁止新引用');
   await expect(row).toContainText(old.packageDigest);
   await card(page,'1.0.1').click();
@@ -284,12 +287,30 @@ test('推荐版改变和禁用新引用不替换原节点，确认时重查，�
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('version-drift.png')});
   await row.getByRole('button',{name:'定位节点'}).click();
+  await expect(page.locator('.graph-node-selected')).toHaveAttribute('data-node-id','mean');
+  expect(new URL(page.url()).searchParams.get('node')).toBe('mean');
   await expect(page.locator('.graph-node-selected .graph-node-handle')).toHaveText(old.operatorType);
   await expect(button(page,'设置参数')).toBeDisabled();
   expect(changes).toEqual([]);
 });
 
-for(const actor of ['reader','offline','manager']){
+test('空间授权不可用时禁止进入目录、读取包或发起管理操作',async({page})=>{
+  role='offline';
+  const reads=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.startsWith('/api/')&&!path.endsWith('/operator-access'))reads.push(path);
+  });
+  await submitCredentials(page);
+  await expect(page.getByRole('alert')).toContainText('RESULT_UNKNOWN');
+  await expect(page.locator('nav,.catalog-panel,.catalog-main')).toHaveCount(0);
+  await expect(page.getByLabel('操作原因')).toHaveCount(0);
+  expect(sessions.size).toBe(0);
+  expect(changes).toEqual([]);
+  expect(reads).toEqual([]);
+});
+
+for(const actor of ['reader','manager']){
   test('验证拒绝与管理权限 · '+actor,async({page})=>{
     role=actor;
     items[0].selection='PENDING_REVIEW';

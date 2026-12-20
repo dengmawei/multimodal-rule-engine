@@ -61,7 +61,8 @@ class GraphPlanningApplicationsIT {
     var fixture = Files.readAllBytes(SourcePolicy.root().resolve("package-service/target/"+fixtureName));
     var builtPackage=capabilityDenial ? B1InstallationScenario.requireCapability(fixture,requiredCapability) : fixture;
     boolean scopeBrowser=Boolean.getBoolean("wp08.scopeBrowser");
-    var browser = Boolean.getBoolean("wp02.browser") || scopeBrowser ? browserOrigins(root,builtPackage) : null;
+    boolean sessionBrowser=Boolean.getBoolean("workbench.sessionBrowser");
+    var browser = Boolean.getBoolean("wp02.browser") || scopeBrowser || sessionBrowser ? browserOrigins(root,builtPackage) : null;
     var business = new B1InstallationScenario(root, evidence, suffix, browser == null ? builtPackage : browser.packaged());
     boolean hotInstall=Boolean.getBoolean("wp08.hotInstall");
     if(hotInstall) assertTrue(workerEnabled && !statistics && !Boolean.getBoolean("wp07.delivery")
@@ -96,10 +97,13 @@ class GraphPlanningApplicationsIT {
     if (spaceIsolation) assertTrue(statistics && !hotInstall && !Boolean.getBoolean("wp06.takeover")
         && !Boolean.getBoolean("wp07.delivery") && !Boolean.getBoolean("wp07.checkpoint"),
         "two-space verification uses the same Worker and the bounded statistics path");
-    var peer=spaceIsolation || auditProjection ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
+    if (sessionBrowser) assertFalse(runControl || scopeBrowser || Boolean.getBoolean("wp02.browser"));
+    var peer=sessionBrowser ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
+        List.of(business.serviceActor())) : spaceIsolation || auditProjection ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
         auditProjection ? List.of(business.serviceActor(),"control-runtime")
             : List.of(business.serviceActor(),"control-runtime","sample-worker")) : null;
 
+    String sharedReader=sessionBrowser ? business.addSharedReader(peer) : null;
     var pkg = base(0);
     business.configure(pkg);
     pkg.setProperty("gewu.graph-references.enabled","true");
@@ -179,6 +183,28 @@ class GraphPlanningApplicationsIT {
       ControlStartScenario control = runControl ? new ControlStartScenario(http,root,evidence,business,reader,
           packageOrigin,workbenchOrigin,bridgeToken,controlToken,workerToken,processes) : null;
       Map<String,Object> workbenchProof;
+        if (sessionBrowser) {
+          // 框架验证只启动包、工作台与双源代理。两份同名规则由原服务分别保存和鉴权。
+          var left=createFixedGraph(http,workbenchOrigin,business,Long.toString(generation),false,"审计对照空间");
+          var second=new LinkedHashMap<String,Object>();
+          peer.install(http,workbenchOrigin,second);
+          peer.verifyPersistentFacts(second);
+          var right=preparePeerGraph(http,workbenchOrigin,business,peer,left.graph(),false);
+          // 隔离身份文件只在包服务启动时装载。保持浏览器和工作台存活，原端口重启相同制品。
+          var change = new AccessChange(sharedReader, () -> {
+            stop(p);
+            business.revokePeerRead();
+            pkg.setProperty("server.port",Integer.toString(URI.create(packageOrigin).getPort()));
+            var restarted=start("package-service",root,evidence,pkg);
+            processes.add(restarted);
+            awaitHttp(http,packageOrigin,restarted);
+          });
+          facts.put("browserRoles",runScopeBrowser(root,evidence,http,browser,business,peer,reader,
+              packageOrigin,workbenchOrigin,left.graph(),right.graph(),change));
+          facts.put("complete",true);
+          complete=true;
+          return;
+        }
       try (control) {
         if (typedTemperature) {
           facts.put("typedTemperature",verifyTemperatureContract(http,workbenchOrigin,business,Long.toString(generation)));
@@ -260,7 +286,7 @@ class GraphPlanningApplicationsIT {
           var peerGraph=preparePeerGraph(http,workbenchOrigin,business,peer,workbenchProof.get("graphId").toString(),true);
           facts.put("crossSpace",control.verifySpaceIsolation(peer,peerGraph.graph(),peerGraph.fingerprint(),observer,resultAccess));
           if (scopeBrowser) facts.put("browserRoles",runScopeBrowser(root,evidence,http,browser,business,peer,reader,
-              packageOrigin,workbenchOrigin,workbenchProof.get("graphId").toString(),peerGraph.graph()));
+              packageOrigin,workbenchOrigin,workbenchProof.get("graphId").toString(),peerGraph.graph(),null));
         } else if (control!=null) {
           var replacementBinding=new LinkedHashMap<String,Object>();
           facts.put("controlStart",control.afterGraphChange(replacement==null ? null : () -> {
@@ -635,29 +661,46 @@ class GraphPlanningApplicationsIT {
     workbench.setProperty("gewu.t06.workbench-file",save(root.resolve("sessions.properties"),sessions).toString());
   }
 
+  private interface Revoke { void run() throws Exception; }
+  private record AccessChange(String reader, Revoke revoke) {}
+
   private Object runScopeBrowser(Path root,Path evidence,HttpClient http,Browser browser,B1InstallationScenario business,
-      B1InstallationScenario peer,String reader,String packageOrigin,String workbenchOrigin,String graph,String peerGraph)
+      B1InstallationScenario peer,String reader,String packageOrigin,String workbenchOrigin,String graph,String peerGraph,
+      AccessChange change)
       throws Exception {
     Process nginx=null,chrome=null;
     try {
       nginx=new CatalogLifecycleNginxIT().startNginx(browser.nginxBinary(),browser.nginxPrefix(),browser.managementPort(),
           browser.pluginPort(),URI.create(workbenchOrigin).getPort(),URI.create(packageOrigin).getPort(),browser.pluginOrigin());
       awaitHttp(http,browser.managementOrigin(),nginx);
-      var config=Map.of("managementOrigin",browser.managementOrigin(),"pluginOrigin",browser.pluginOrigin(),
+      var config=new LinkedHashMap<String,Object>(Map.of("managementOrigin",browser.managementOrigin(),"pluginOrigin",browser.pluginOrigin(),
           "left",Map.of("space",business.space(),"graph",graph,"token",business.userToken(),"readerToken",reader),
           "right",Map.of("space",peer.space(),"graph",peerGraph,"token",peer.userToken()),
           "evidenceFile",evidence.resolve("browser-scope-facts.json").toString(),
-          "privateFailureFile",root.resolve("browser-scope-private-error.txt").toString());
+          "privateFailureFile",root.resolve("browser-scope-private-error.txt").toString()));
+      if (change!=null) config.put("sharedReader",change.reader());
       var privateConfig=Files.writeString(root.resolve("browser-scope-private.json"),json.writeValueAsString(config));
       chrome=new ProcessBuilder(Objects.requireNonNull(System.getProperty("t07.node")),
           "tests/acceptance/scope-nginx-runner.mjs",privateConfig.toString())
           .directory(SourcePolicy.root().resolve("workbench-ui").toFile()).redirectErrorStream(true)
           .redirectOutput(evidence.resolve("browser-scope-runner.log").toFile()).start();
+      if (change!=null) {
+        var request=root.resolve("revoke-peer");
+        long until=System.nanoTime()+Duration.ofSeconds(100).toNanos();
+        while (!Files.exists(request) && chrome.isAlive() && System.nanoTime()<until) Thread.sleep(100);
+        assertTrue(Files.exists(request),"browser did not reach revocation");
+        change.revoke().run();
+        Files.createFile(root.resolve("revoked"));
+      }
       assertTrue(chrome.waitFor(140,TimeUnit.SECONDS),"owned Chrome scope test timed out");
       assertEquals(0,chrome.exitValue(),"inspect browser scope facts and private failure if present");
       var report=json.readTree(Files.readString(evidence.resolve("browser-scope-facts.json")));
       assertTrue(report.path("complete").asBoolean());
       assertEquals(2,report.path("sessions").size());
+      if (change!=null) {
+        assertTrue(report.path("workspace").path("complete").asBoolean());
+        assertEquals(403,report.path("workspace").path("revoked").asInt());
+      }
       var released=new ArrayList<Map<String,Object>>();
       for (var session : report.path("sessions")) {
         var proof=new LinkedHashMap<String,Object>();

@@ -49,6 +49,9 @@ test.beforeAll(async()=>{
       res.setHeader('Content-Type','application/json');
       if(req.headers.authorization!==`Bearer ${'U'.repeat(40)}`){res.statusCode=401;return res.end('{"code":"UNAUTHENTICATED"}');}
       const path=new URL(req.url,origin).pathname;
+      if(path==='/api/t05/spaces/space/operator-access')
+        return res.end(JSON.stringify({spaceId:'space',actorId:'manager',upload:true,manage:true,graphWrite:false}));
+      if(path==='/api/workbench/spaces/space/graph-directory')return res.end('{"items":[],"nextAfter":null}');
       if(path==='/api/t05/spaces/space/catalog'){
         const after=new URL(req.url,origin).searchParams.get('after');
         if(pagedCatalog&&after===item.operationId)return res.end(JSON.stringify({items:[laterItem],nextAfter:null}));
@@ -188,7 +191,7 @@ test('run observation renders a captured mode report with its own business field
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button', {name:'连接工作台'}).click();
-  await page.getByRole('button', {name:'运行观察'}).click();
+  await page.getByRole('button', {name:'运行监控'}).click();
   await page.getByLabel('运行操作 ID').fill(operation);
   await page.getByRole('button', {name:'查询运行'}).click();
   const report = page.getByTestId('run-result');
@@ -227,7 +230,7 @@ test('shift coverage displays unknown intervals and out-of-report duration separ
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button', {name:'连接工作台'}).click();
-  await page.getByRole('button', {name:'运行观察'}).click();
+  await page.getByRole('button', {name:'运行监控'}).click();
   await page.getByLabel('运行操作 ID').fill(operation);
   await page.getByRole('button', {name:'查询运行'}).click();
 
@@ -354,6 +357,7 @@ test('rule canvas stages bundled configuration, connects stable ports and querie
 });
 
 test('a late save receipt advances the baseline while Chrome retains newer edits',async({page,browser})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'editor',upload:false,manage:false,graphWrite:true}}));
   saveCalls=0;returnGraphSaveReceipt=true;
   try {
     await page.goto(origin);await page.getByLabel('空间 ID').fill('space');
@@ -519,4 +523,27 @@ test('poll failure retires the frame and recovery uses a fresh page with the hos
   const fresh=[...sessions.values()].at(-1);
   expect(fresh.sessionId).not.toBe(old.sessionId);expect(fresh.pageInstanceId).not.toBe(old.pageInstanceId);
   expect(old.phase).toBe('CLOSING');
+});
+
+test('退出释放预览并停止轮询，后退不恢复插件或目录',async({page})=>{
+  await page.clock.install();
+  await page.goto(origin+'/?view=home&space=space');
+  await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理'}).click();
+  await page.getByRole('button',{name:'温度转换'}).click();
+  await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible();
+  const session=[...sessions.values()].at(-1);
+  const close=page.waitForResponse(response=>response.url().endsWith('/'+session.sessionId+'/close')
+    &&response.request().method()==='POST');
+  await page.getByRole('button',{name:'退出工作台'}).click();
+  expect((await close).status()).toBe(200);
+  expect(session.phase).toBe('CLOSING');
+  const reads=[];
+  page.on('request',request=>{if(request.url().includes('/api/'))reads.push(request.url());});
+  await page.goBack();
+  await page.clock.fastForward(30000);
+  await expect(page.locator('#credential')).toHaveValue('');
+  await expect(page.locator('iframe,.catalog-panel')).toHaveCount(0);
+  expect(reads).toEqual([]);
 });

@@ -5,7 +5,8 @@ import {displayValue} from '../shared/interaction.js';
 import {TimeRunApi, TimeRunMonitor, captureResult, discardLabels, phaseLabels, sourcePressureLabel, targetLabels, timestamp, waitLabels}
   from '../run/time-run.js';
 
-const props = defineProps({client:{type:Object,required:true}, space:{type:String,required:true},
+const emit = defineEmits(['locate']);
+const props = defineProps({client:{type:Object,required:true}, space:{type:String,required:true},target:Object,
   active:{type:Boolean,required:true}, preparedGraph:{type:Object,default:null}});
 const api = new TimeRunApi(props.client, props.space);
 const projection = shallowRef(null);
@@ -36,10 +37,7 @@ const knownErrors = {START_REQUEST_NOT_FOUND:'未找到此空间中的原运行�
 const errorText = code => knownErrors[code] || '请求未确认，请按原操作查询。';
 
 function remember(name, value) {
-  const url = new URL(window.location.href);
-  if (value) url.searchParams.set(name, value);
-  else url.searchParams.delete(name);
-  window.history.replaceState(null, '', url);
+  if (props.active) emit('locate',{...props.target,[name]:value});
 }
 
 async function open(operation = selected.value) {
@@ -168,9 +166,8 @@ async function inspect(effect) {
 watch(() => props.preparedGraph, graph => {if (!pending.value && graph) task.value = graph.graphId;}, {immediate:true});
 watch(() => props.active, active => {
   if (!active || selected.value) return;
-  const url = new URL(window.location.href);
-  request.value = url.searchParams.get('runRequest') || '';
-  const operation = url.searchParams.get('operation');
+  request.value = props.target.runRequest || '';
+  const operation = props.target.operation;
   if (operation) void open(operation);
 }, {immediate:true});
 onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
@@ -345,7 +342,7 @@ onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
 .run-form input { width:min(22rem,75vw); }
 .run-workspace :where(summary,button,input,select,[tabindex]):focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
 .run-wait { color:var(--cyan); font-weight:700; }
-.run-warning { border-inline-start:3px solid #a7650c; background:#392b1d; color:var(--amber); padding:10px; }
+.run-warning { border-inline-start:3px solid var(--amber); background:var(--warning); color:var(--amber); padding:10px; }
 .run-id-list,.run-meters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:12px; }
 .run-id-list dt,.run-meters dt { font-size:.85rem; color:var(--muted); }
 .run-id-list dd,.run-meters dd { margin:3px 0 0; overflow-wrap:anywhere; }

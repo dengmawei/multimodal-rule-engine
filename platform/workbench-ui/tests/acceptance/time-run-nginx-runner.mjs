@@ -18,7 +18,7 @@ async function connect(page, token, space) {
   await page.getByLabel('空间 ID').fill(space);
   await page.getByLabel('测试访问凭据').fill(token);
   const connectButton = page.getByRole('button', {name:'连接工作台', exact:true});
-  const observationTab = page.getByRole('button',{name:'运行观察', exact:true});
+  const observationTab = page.getByRole('button',{name:'运行监控', exact:true});
   const upstreamUnknown = page.getByRole('alert').filter({hasText:/UNKNOWN|UNAVAILABLE/});
   await connectButton.click();
   await expect(observationTab.or(upstreamUnknown)).toBeVisible({timeout:25000});
@@ -27,7 +27,7 @@ async function connect(page, token, space) {
 }
 
 async function query(page, operation = config.operation) {
-  await page.getByRole('button', {name:'运行观察', exact:true}).click();
+  await page.getByRole('button', {name:'运行监控', exact:true}).click();
   await page.getByLabel('运行操作 ID').fill(operation);
   await page.getByRole('button', {name:'查询运行'}).click();
 }
@@ -176,7 +176,7 @@ async function completed(page) {
   await page.unroute(obs);
   await page.reload();
   await connect(page,config.userToken,config.space);
-  await page.getByRole('button',{name:'运行观察',exact:true}).click();
+  await page.getByRole('button',{name:'运行监控',exact:true}).click();
   await expect(page.getByTestId('run-scope')).toHaveText(pin,{timeout:25000});
   await expect(page.getByTestId('run-stale')).toHaveCount(0);
   facts.observeFaults = faults;

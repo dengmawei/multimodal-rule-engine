@@ -7,20 +7,31 @@ export class ApiError extends Error {
 const digest=value=>{if(typeof value!=='string'||!/^sha256:[0-9a-f]{64}$/.test(value)) throw new Error('RESPONSE_INVALID');return value;};
 const text=value=>{if(typeof value!=='string'||value.length>4096)throw new Error('RESPONSE_INVALID');return value;};
 
-/** Isolated test-user bearer lives in this object only. No cookie, localStorage or credential URL. */
+/** 隔离账户凭据仅在当前页面内存中使用，不进入地址、Cookie 或本地存储。 */
 export class WorkbenchApi {
   #bearer;
-  constructor({origin,bearer,fetch=globalThis.fetch.bind(globalThis)}) {
+  constructor({origin,bearer,fetch=globalThis.fetch.bind(globalThis),base='/',scope=undefined,onDenied=undefined}) {
     const url=new URL(origin);
     if(!['http:','https:'].includes(url.protocol)||url.origin!==origin)throw new ApiError('MANAGEMENT_ORIGIN_INVALID');
     if(typeof bearer!=='string'||!/^[A-Za-z0-9_-]{32,256}$/.test(bearer))throw new ApiError('TEST_CREDENTIAL_REQUIRED');
+    if(!/^\/(?:[a-zA-Z0-9._~-]+\/)*$/.test(base)||new URL(base,origin).pathname!==base)
+      throw new ApiError('MANAGEMENT_BASE_INVALID');
     this.origin=origin; this.#bearer=bearer; this.fetch=fetch;
+    this.base=base.slice(0,-1); this.scope=scope; this.onDenied=onDenied;
   }
   async call(path,method='GET',body=null,signal=undefined,{timeoutMillis=15000,acceptConflict=false}={}) {
+    // 切换空间只取消读取。已提交的写入可能已生效，预览创建迟到时仍须按原身份查证和关闭。
+    const cleanup=(method==='GET'&&path.includes('/preview-session-requests/'))||
+      (method==='POST'&&path.includes('/preview-sessions/')&&path.endsWith('/close'));
+    if(this.scope?.aborted&&!cleanup)throw new ApiError('SESSION_ENDED');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMillis);
+    const signals=[controller.signal];
+    if(signal)signals.push(signal);
+    if(this.scope&&method==='GET'&&!cleanup)signals.push(this.scope);
     try {
-      const response=await this.fetch(this.origin+path,{method,headers:{Authorization:`Bearer ${this.#bearer}`,'Content-Type':body instanceof Blob?'application/octet-stream':'application/json','Accept':'application/json'},
-        credentials:'omit',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,controller.signal]):controller.signal,...(body===null?{}:{body:body instanceof Blob?body:JSON.stringify(body)})});
+      const response=await this.fetch(this.origin+this.base+path,{method,headers:{Authorization:`Bearer ${this.#bearer}`,'Content-Type':body instanceof Blob?'application/octet-stream':'application/json','Accept':'application/json'},
+        credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any(signals),...(body===null?{}:{body:body instanceof Blob?body:JSON.stringify(body)})});
+      if(!this.scope?.aborted&&(response.status===401||response.status===403))this.onDenied?.(response.status,path);
       const chunks=[];let length=0; const reader=response.body?.getReader();
       // 网关可返回 HTML 或空的 5xx 响应，原请求可能已经由上游接纳。
       const unexpectedPayload=response.status>=500?'RESULT_UNKNOWN':'RESPONSE_INVALID';
@@ -33,6 +44,7 @@ export class WorkbenchApi {
       let value;try {value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch {throw new ApiError(unexpectedPayload,response.status);}
       if(!response.ok&&!(acceptConflict&&response.status===409&&value?.phase==='ABORTED'))
         throw new ApiError(typeof value?.code==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(value.code)?value.code:response.status>=500?'RESULT_UNKNOWN':'REQUEST_REJECTED',response.status);
+      if(this.scope?.aborted&&method==='GET'&&!cleanup)throw new ApiError('SESSION_ENDED');
       return value;
     } catch(error) { if(error instanceof ApiError)throw error; throw new ApiError('RESULT_UNKNOWN'); }
     finally {clearTimeout(timer);}
