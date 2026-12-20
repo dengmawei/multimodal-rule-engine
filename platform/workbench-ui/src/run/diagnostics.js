@@ -1,0 +1,154 @@
+import {identity,revision} from '../preview/wire-values.js';
+import {readFailure} from '../shared/interaction.js';
+
+export const causes = {
+  MISSING:'缺少成员', PENDING:'等待发送', UNKNOWN:'回执待确认', FAILED:'执行失败',
+  BACKPRESSURE:'阶段积压', UNCONFIRMED:'提交待核实', GAP:'恢复材料不足'
+};
+export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停止规则'};
+const labels = {
+  RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
+  VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
+  GAP:'材料不足', COMMITTED:'已提交', UNCONFIRMED:'待核实', PENDING:'等待发送',
+  ACKNOWLEDGED:'已确认', BACKPRESSURE:'积压', NORMAL:'正常'
+};
+export function label(value) {
+  return Object.hasOwn(labels,value) ? labels[value] : '未知';
+}
+export const deliveryLabel = value => value==='UNKNOWN' ? '回执待确认' : label(value);
+export const causeLabel = row => Object.hasOwn(causes,row.cause) ? causes[row.cause] :
+  row.cause==='NONE' ? '无异常报告' : '原因未知';
+export const keyOf = row => JSON.stringify([row.operationId,row.groupId]);
+export const attention = (row,seconds) => Number.isFinite(seconds) && seconds>0 &&
+  row.waitMillis!=null && BigInt(row.waitMillis)>=BigInt(Math.ceil(seconds*1000));
+
+function requireValid(condition) {
+  if (!condition) throw new Error('INVALID_OBSERVATION');
+}
+function unique(rows,key) {
+  requireValid(Array.isArray(rows) && new Set(rows.map(key)).size===rows.length);
+}
+function checkSample(row) {
+  requireValid(Number.isFinite(Date.parse(row.observedAt)));
+  for (const key of ['instance','calculation','commit','delivery','cause']) requireValid(typeof row[key]==='string');
+  if (row.waitMillis!=null) revision(row.waitMillis);
+  unique(row.nodes,n=>identity(n.nodeId));
+  const nodes = new Set(row.nodes.map(n=>n.nodeId));
+  if (row.nodeId!=null) requireValid(nodes.has(row.nodeId));
+  unique(row.edges,e=>identity(e.edgeId));
+  for (const edge of row.edges) {
+    for (const end of [edge.from,edge.to]) {
+      requireValid(nodes.has(end.nodeId));
+      identity(end.portId);
+    }
+  }
+  unique(row.members,m=>identity(m.assetId));
+  unique(row.deliveries,d=>identity(d.effectId));
+  for (const d of row.deliveries) {
+    identity(d.targetId);
+    identity(d.bindingVersion);
+    identity(d.outputId);
+    if (d.attemptId!=null) identity(d.attemptId);
+    requireValid(/^sha256:[a-f0-9]{64}$/.test(d.payloadDigest));
+    if (d.state==='ACKNOWLEDGED') identity(d.receiptId);
+  }
+  for (const list of [row.queues,row.recovery]) {
+    unique(list,r=>JSON.stringify([identity(r.stageId),identity(r.partitionId)]));
+  }
+  unique(row.sources,s=>JSON.stringify([identity(s.sourceInstance),s.sourcePartition]));
+  unique(row.frames,frameKey);
+  for (const f of row.frames) {
+    identity(f.stageId);
+    identity(f.partitionId);
+    revision(f.commitSeq);
+    requireValid(/^sha256:[a-f0-9]{64}$/.test(f.frameDigest));
+  }
+}
+export function checkProjection(space,data,previous) {
+  requireValid(data.spaceId===space && Number.isFinite(Date.parse(data.observedAt)));
+  const seq = revision(data.sequence);
+  if (previous) {
+    requireValid(seq>revision(previous.sequence) && Date.parse(data.observedAt)>=Date.parse(previous.observedAt));
+  }
+  unique(data.items,keyOf);
+  for (const row of data.items) {
+    for (const id of [row.operationId,row.groupId,row.graphId,row.runScope,row.version]) identity(id);
+    revision(row.ownerEpoch);
+    revision(row.controlRevision);
+    requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
+    checkSample(row);
+    requireValid(Date.parse(row.observedAt)<=Date.parse(data.observedAt));
+    unique(row.history,s=>s.observedAt);
+    for (const sample of row.history) {
+      checkSample(sample);
+      requireValid(Number.isSafeInteger(sample.elapsedMillis) && sample.elapsedMillis>=0 &&
+        Date.parse(sample.observedAt)<=Date.parse(row.observedAt));
+      for (const field of [...scopeKeys,'graphId']) {
+        if (Object.hasOwn(sample,field)) requireValid(sample[field]===row[field]);
+      }
+    }
+    const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
+    if (old?.runScope===row.runScope) {
+      requireValid(Date.parse(row.observedAt)>=Date.parse(old.observedAt) &&
+        revision(row.ownerEpoch)>=revision(old.ownerEpoch) &&
+        revision(row.controlRevision)>=revision(old.controlRevision));
+    }
+  }
+  return data;
+}
+
+// 原帧和目标回执只读查证。代次、冻结版本和业务身份必须同时匹配，不能按机组或目标名猜测。
+export const frameKey = f=>JSON.stringify([f.stageId,f.partitionId,f.commitSeq]);
+const scopeKeys=['operationId','runScope','version','ownerEpoch','groupId'];
+const pick=(row,keys)=>Object.fromEntries(keys.map(k=>[k,row[k]]));
+const matches=(actual,expected)=>Object.entries(expected).every(([k,v])=>actual?.[k]===v);
+const checks={
+  frames:['stageId','partitionId','commitSeq','frameDigest'],
+  deliveries:['outputId','effectId','targetId','bindingVersion','attemptId','payloadDigest']
+};
+export const evidenceKey=(row,kind,item)=>JSON.stringify([pick(row,scopeKeys),kind,pick(item,checks[kind]),item.state]);
+export class RunApi {
+  constructor(client,space) {
+    this.client=client;
+    this.space=identity(space);
+    this.base='/api/control/spaces/'+space+'/runs';
+  }
+  snapshot(signal) {
+    return this.client.call(this.base,'GET',null,signal,{timeoutMillis:8000});
+  }
+  async inspect(row,kind,item,signal) {
+    const expected={spaceId:this.space,...pick(row,scopeKeys),...pick(item,checks[kind])};
+    const params=new URLSearchParams(Object.entries(expected).filter(([,v])=>v!=null));
+    const result=await this.client.call(this.base+'/'+identity(row.operationId)+'/'+kind+'?'+params,'GET',null,signal);
+    requireValid(matches(result,expected));
+    if (kind==='frames' && result.state==='COMMITTED') return '原帧已提交';
+    if (kind==='deliveries' && result.state==='ACKNOWLEDGED') return '已确认回执 '+identity(result.receiptId);
+    return '仍待核实';
+  }
+  // 命令作用于整个规则实例。确认后只按原请求 GET，网络失败或竞争结果不明时不生成第二次写入。
+  async command(intent,verify) {
+    const path=this.base+'/'+identity(intent.operationId)+'/commands';
+    try {
+      const receipt=await (verify ? this.client.call(path+'/'+identity(intent.requestId)) :
+        this.client.call(path,'POST',intent));
+      if (!matches(receipt,intent)) return null;
+      return {requestId:intent.requestId,phase:receipt.phase,
+        message:receipt.phase==='REJECTED'?'操作被拒绝，请重新核对权限和运行状态。':'操作已确认，实例状态以最新观测为准。'};
+    } catch (error) {
+      if (!verify && (readFailure(error)==='DENIED' || error.code==='CONTROL_REVISION_CONFLICT')) {
+        return {requestId:intent.requestId,phase:'REJECTED',message:'权限或运行版本已变更，请重新查询。'};
+      }
+      return null;
+    }
+  }
+}
+
+export function intentFor(row,action,requestId) {
+  requireValid(Object.hasOwn(actions,action) && row.actions.includes(action));
+  return Object.freeze({...pick(row,['operationId','runScope','version','ownerEpoch','controlRevision']),
+    action,requestId:identity(requestId)});
+}
+export function permits(row,intent) {
+  return !!row && row.actions.includes(intent.action) && matches(row,
+    pick(intent,['operationId','runScope','version','ownerEpoch','controlRevision']));
+}

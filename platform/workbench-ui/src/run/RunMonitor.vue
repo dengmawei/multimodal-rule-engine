@@ -1,0 +1,97 @@
+<script setup>
+import {computed,ref,shallowRef,watch} from 'vue';
+import GraphCanvas from '../graph/GraphCanvas.vue';
+import {useWorkspace} from '../shell/workspace.js';
+import {attention,causeLabel,deliveryLabel,label} from './diagnostics.js';
+import RunSummary from './RunSummary.vue';
+import RunControls from './RunControls.vue';
+import RunEvidence from './RunEvidence.vue';
+
+const props=defineProps({monitor:{type:Object,required:true}});
+const emit=defineEmits(['locate']);
+const m=props.monitor;
+const {route,navigate}=useWorkspace();
+const detail=computed(()=>route.value.view==='run' && !!route.value.group);
+const current=computed(()=>detail.value && m.data?.items.find(row=>
+  row.operationId===route.value.operation && row.groupId===route.value.group) || null);
+const sample=shallowRef(null),canvas=ref(null);
+const row=computed(()=>m.phase==='FROZEN' && sample.value ? sample.value : current.value);
+const selected=computed(()=>route.value.node || row.value?.nodeId);
+const positions=computed(()=>Object.fromEntries(row.value.nodes.map(({nodeId},i)=>
+  [nodeId,{x:24+(i%6)*226,y:30+Math.floor(i/6)*150}])));
+function select(node) {
+  if (node.nodeId!==selected.value) emit('locate',{...route.value,node:node.nodeId});
+}
+function freeze(point) {
+  m.freeze();
+  sample.value=point;
+}
+function resume() {
+  sample.value=null;
+  m.resume();
+}
+watch([()=>route.value.view,()=>route.value.operation,()=>route.value.group],()=>{
+  sample.value=null;
+  if (m.phase==='FROZEN') resume();
+});
+watch(()=>m.phase,phase=>{ if (phase!=='FROZEN') sample.value=null; });
+watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'});
+</script>
+<template>
+  <RunSummary v-if="route.view==='run'&&!detail" :monitor="monitor"/>
+  <section v-if="detail" class="observations" aria-label="运行诊断">
+    <div class="obs-line">
+      <button class="text-button" @click="navigate('run',{})">返回运行总览</button>
+      <h2>{{current?.title}} · {{route.group}} / {{route.operation}}</h2>
+      <button v-if="m.phase==='FROZEN'" class="primary" @click="resume">返回实时</button>
+      <template v-else>
+        <button v-if="current" @click="freeze(null)">暂停观察</button>
+        <button :disabled="m.loading" @click="m.refresh">刷新观测</button>
+      </template>
+    </div>
+    <p v-if="m.phase==='DENIED'" class="error" role="alert">没有运行观测权限。</p>
+    <p v-else-if="m.phase==='FROZEN'" class="obs-warning" role="status">观察已冻结，未暂停规则。下方仅显示所选快照。</p>
+    <p v-else-if="m.phase!=='LIVE'" class="obs-warning" role="status">
+      {{m.phase==='LOADING'?'正在重新读取':'观测不可用或停更'}}，当前状态未知。{{current?'以下是最后快照。':''}}
+    </p>
+    <p v-else-if="!current" role="alert">未找到此运行与机组，请返回总览重新查询。</p>
+    <template v-if="row && current">
+      <p class="muted">{{m.phase==='LIVE'?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}} · 持有代次 {{current.ownerEpoch}}</p>
+      <div class="obs-line obs-version">
+        <strong>{{current.graphId}}　运行版 {{current.version}}</strong>
+        <span>最新发布版 {{current.latestVersion??'未知'}}</span>
+        <span v-if="current.latestVersion && current.version!==current.latestVersion">
+          当前运行沿用冻结版本。{{current.changes.join('，')||'差异未提供'}}
+        </span>
+      </div>
+      <div class="obs-line obs-states">
+        <span>实例 <b>{{label(row.instance)}}</b></span><span>计算 <b>{{label(row.calculation)}}</b></span>
+        <span>提交 <b>{{label(row.commit)}}</b></span><span>交付 <b>{{deliveryLabel(row.delivery)}}</b></span>
+      </div>
+      <div class="obs-line">
+        <strong :class="row.cause==='FAILED'?'obs-fail':'obs-wait'">{{causeLabel(row)}}</strong>
+        <span>{{row.reason}}</span>
+        <span v-if="row.waitMillis!=null">{{attention(row,m.threshold)?'优先关注 · ':''}}等待 {{row.waitMillis}} ms</span>
+        <button v-if="row.nodeId" class="text-button" @click="canvas.locate(row.nodeId)">定位 {{row.nodeId}}</button>
+      </div>
+      <div class="obs-line obs-timeline">
+        <h3>成员时间线</h3>
+        <button v-for="point in current.history" :key="point.observedAt" :aria-pressed="row===point"
+          @click="freeze(point)">{{point.elapsedMillis/1000}} 秒</button>
+      </div>
+      <div class="obs-members">
+        <div v-for="member in row.members" :key="member.assetId">
+          <strong>{{member.assetId}} · {{label(member.state)}}</strong>
+          <span>最后有效 {{member.lastValidAt??'未知'}}</span>
+        </div>
+      </div>
+      <GraphCanvas v-if="row.nodes.length" ref="canvas" :graph="row" :positions="positions" :selected="selected"
+        :has-issue="n=>n.nodeId===row.nodeId && row.cause!=='NONE'" @select="select">
+        <template #default="{node}"><small>{{node.nodeId}}</small><strong>{{label(node.state)}}</strong></template>
+      </GraphCanvas>
+      <p v-if="selected&&!row.nodes.some(n=>n.nodeId===selected)" class="obs-warning">此快照没有指定节点。</p>
+      <RunEvidence :row="row" :monitor="m"/>
+    </template>
+  </section>
+  <RunControls :row="current" :monitor="m"/>
+</template>
