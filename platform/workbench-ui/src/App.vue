@@ -9,6 +9,7 @@ import CatalogManager from './components/CatalogManager.vue';
 import GraphWorkspace from './components/GraphWorkspace.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import DebugWorkspace from './components/DebugWorkspace.vue';
+import AcquisitionPanel from './components/AcquisitionPanel.vue';
 import ObjectList from './shared/ObjectList.vue';
 import {readFailure} from './shared/interaction.js';
 
@@ -125,9 +126,9 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
       <strong>格物</strong><span class="brand-sub">工业数据工作台</span>
     </div>
     <nav v-if="connected" class="workbench-nav" aria-label="工作台功能">
-      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',debug:'隔离调试',run:'运行观察'}" :key="id"
+      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',acquisition:'数据接入',debug:'隔离调试',run:'运行观察'}" :key="id"
         :aria-current="section===id?'page':undefined" @click="openSection(id)">
-        <SignalIcon :name="id==='catalog'?'box':id"/>{{title}}
+        <SignalIcon :name="id==='catalog'?'box':id==='acquisition'?'node':id"/>{{title}}
       </button>
     </nav>
     <div class="environment"><i></i>隔离测试环境<span v-if="access" :title="space">{{access.actorId}}</span></div>
@@ -150,6 +151,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
     </form>
   </main>
   <template v-else>
+  <AcquisitionPanel v-if="section==='acquisition'" :client="apiView" :space="space"/>
   <main v-show="section==='catalog'" class="workspace">
     <aside class="catalog-panel">
       <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>

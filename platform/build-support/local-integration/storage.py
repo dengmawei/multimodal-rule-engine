@@ -14,7 +14,7 @@ from redis.retry import Retry
 from fixture import HOST, PLATFORM, check, port, secret, write
 
 
-def mysql(env):
+def mysql(env, *, acquisition=False):
     number, password = port(), secret()
     data = env.root / "mysql"
     base = env.tools.mysql.resolve().parents[1]
@@ -31,7 +31,7 @@ def mysql(env):
                                client_flag=pymysql.constants.CLIENT.MULTI_STATEMENTS,
                                connect_timeout=5, read_timeout=30)
 
-    roles = ("package", "control", "workbench")
+    roles = ("package", "control", "workbench") + (("asset",) if acquisition else ())
     names = {role: "gewu" + role for role in roles}
     passwords = {role: secret() for role in roles}
     counts = {}
@@ -89,9 +89,14 @@ def mysql(env):
                     else:
                         raise AssertionError("cross-schema access allowed")
     env.record("mysql", version=version, schemas=counts, denied1142=denied)
-    return {"jdbc.url": f"jdbc:mysql://{HOST}:{number}/{names['package']}?serverTimezone=UTC"
-                        "&characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
-            "jdbc.username": "package", "jdbc.password": passwords["package"]}
+    def jdbc(role):
+        return {"jdbc.url": f"jdbc:mysql://{HOST}:{number}/{names[role]}?serverTimezone=UTC"
+                            "&characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
+                "jdbc.username": role, "jdbc.password": passwords[role]}
+
+    if acquisition:
+        return {role: jdbc(role) for role in roles}, lambda: connect("asset", passwords["asset"], names["asset"])
+    return jdbc("package")
 
 
 def storage(env):

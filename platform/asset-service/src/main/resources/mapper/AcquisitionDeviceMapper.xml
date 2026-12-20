@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensureDevices">
+    INSERT INTO acquisition_device (space_id, stream_id, stream_revision, parser_revision, device_id)
+    VALUES
+    <foreach collection="devices" item="device" separator=",">
+      (#{ref.spaceId.value}, #{ref.streamId.value}, #{ref.streamRevision.value}, #{ref.parserRevision.value}, #{device})
+    </foreach>
+    ON DUPLICATE KEY UPDATE device_id = device_id
+  </insert>
+  <select id="devices" resultType="string">
+    SELECT device_id FROM acquisition_device
+    WHERE space_id = #{ref.spaceId.value} AND stream_id = #{ref.streamId.value}
+      AND stream_revision = #{ref.streamRevision.value} AND parser_revision = #{ref.parserRevision.value}
+    <if test="after != null">AND device_id &gt; #{after}</if>
+    ORDER BY device_id LIMIT #{limit}
+  </select>
+</mapper>

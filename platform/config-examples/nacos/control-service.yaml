@@ -20,6 +20,12 @@ gewu:
   time-input:
     # 受控时间入箱，先应用 V017；启用仅允许暂存有序输入。
     enabled: false
+  acquisition:
+    # 默认关闭。开启需 run-start 委托授权、包服务 run-references 和独立资产库，复用下方 Kafka 绑定。
+    enabled: false
+    database-file: ${CONTROL_ACQUISITION_DATABASE_FILE:}
+    # 同空间额外授权主题，逗号分隔，默认仅允许 kafka-source.topic。
+    additional-topics: ""
   kafka-source:
     # 默认关闭。启用前应用 V040，持续 Kafka 来源另需 V041。开启时间执行，固定作用域、Topic 和分区位点。
     enabled: false

@@ -50,7 +50,7 @@ def topic_instance(env, topic):
     return ids.pop()
 
 
-def kafka(env):
+def start_broker(env):
     broker, controller = port(), port()
     endpoint = f"{HOST}:{broker}"
     cluster = base64.urlsafe_b64encode(uuid.uuid4().bytes).decode().rstrip("=")
@@ -69,6 +69,11 @@ def kafka(env):
     env.start("format", java + ["kafka.tools.StorageTool", "format", "--standalone",
                                 "-t", cluster, "-c", config])
     env.start("broker", java + ["kafka.Kafka", config], broker)
+    return endpoint, cluster
+
+
+def kafka(env):
+    endpoint, cluster = start_broker(env)
     client = {"bootstrap.servers": endpoint}
     admin = AdminClient(client)
     topic = "gewu-source-" + env.id
