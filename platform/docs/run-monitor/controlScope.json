@@ -1,0 +1,32 @@
+{
+  "seq": 5,
+  "reads": 5,
+  "epoch": "8",
+  "instance": "STOPPED",
+  "posts": [
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "8",
+      "controlRevision": "4",
+      "action": "PAUSE",
+      "requestId": "8e9da1e1-8584-4c6b-91b5-d7fd935814d8"
+    },
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "8",
+      "controlRevision": "4",
+      "action": "STOP",
+      "requestId": "2985df1d-7da1-4da1-b74b-76701dba1079"
+    }
+  ],
+  "verified": [
+    "8e9da1e1-8584-4c6b-91b5-d7fd935814d8"
+  ],
+  "checks": [],
+  "errors": [],
+  "lost": false
+}
