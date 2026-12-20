@@ -42,6 +42,31 @@ public final class MyBatisInstallationStore implements InstallationStore {
     if (limit < 1 || limit > 51) throw new IllegalArgumentException("bounded read page required");
   }
 
+  /** 目录分页与推荐范围不同，先批量核对当页代次，再取空间内各类型最后一次推荐。 */
+  public Map<String, VersionDecision.Selection> selections(Scope scope, List<CatalogRow> rows) {
+    var generations = new HashMap<String,Long>();
+    var result = new HashMap<String, VersionDecision.Selection>();
+    for (var row : rows) {
+      if (row.state() == PackageState.AVAILABLE
+          && VersionDecision.managed(new ManifestJsonCodec().read(row.manifestJson()))) {
+        generations.put(row.digest(), row.catalogGeneration());
+        result.put(row.digest(), VersionDecision.Selection.PENDING_REVIEW);
+      }
+    }
+    if (generations.isEmpty()) return Map.of();
+    return transaction.execute(status -> {
+      var recommendations = new HashMap<String,Long>();
+      for (var item : mapper.recommendations(scope)) recommendations.put(item.operatorType(), item.decisionId());
+      for (var item : mapper.listings(scope, List.copyOf(generations.keySet()))) {
+        if (generations.get(item.digest()) != item.catalogGeneration()) continue;
+        boolean selected = Objects.equals(recommendations.get(item.operatorType()), item.recommended());
+        result.put(item.digest(), item.restricted() == 1 ? VersionDecision.Selection.RESTRICTED
+            : selected ? VersionDecision.Selection.RECOMMENDED : VersionDecision.Selection.LISTED);
+      }
+      return Map.copyOf(result);
+    });
+  }
+
   public List<CatalogRow> catalogEntries(Scope scope, String after, int limit) {
     boundedRead(after, limit);
     return List.copyOf(mapper.catalogEntries(scope, after, limit));

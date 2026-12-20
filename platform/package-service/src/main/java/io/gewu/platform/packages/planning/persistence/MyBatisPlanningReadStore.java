@@ -3,6 +3,7 @@ package io.gewu.platform.packages.planning.persistence;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.InstallContracts.PackageState;
 import io.gewu.platform.json.ManifestJsonCodec;
+import io.gewu.platform.packages.installation.persistence.VersionAdmission;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.*;
 import io.gewu.platform.packages.admission.persistence.AdmissionMapper;
@@ -67,7 +68,9 @@ public final class MyBatisPlanningReadStore implements PlanningReadStore {
           || !attempt.digest().equals(installed.digest()) || !attempt.binding().equals(installed.binding())
           || !attempt.manifestJson().equals(installed.manifestJson()))
         throw conflict("PLANNING_VALIDATION_EVIDENCE_MISMATCH");
-      if (!new ManifestJsonCodec().read(installed.manifestJson()).operatorType().equals(binding.operatorType()))
+      var manifest = new ManifestJsonCodec().read(installed.manifestJson());
+      VersionAdmission.requireListed(catalog, installed, manifest);
+      if (!manifest.operatorType().equals(binding.operatorType()))
         throw conflict("OPERATOR_TYPE_MISMATCH");
       var use = materials.findUse(scope, source.operationId(), installed.catalogUseId());
       if (use == null || use.released() || !use.purpose().equals("CATALOG")

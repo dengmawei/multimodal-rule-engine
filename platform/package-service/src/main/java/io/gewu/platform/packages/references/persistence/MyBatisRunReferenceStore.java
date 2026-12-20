@@ -3,6 +3,7 @@ package io.gewu.platform.packages.references.persistence;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.InstallContracts.PackageState;
 import io.gewu.platform.json.ManifestJsonCodec;
+import io.gewu.platform.packages.installation.persistence.VersionAdmission;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.*;
 import io.gewu.platform.packages.admission.persistence.AdmissionMapper;
@@ -61,7 +62,9 @@ public final class MyBatisRunReferenceStore implements RunReferenceStore {
         if (!Admission.READY.equals(source.phase()) || !source.operationId().equals(installed.sourceOperationId())
             || !source.digest().equals(installed.digest())) throw conflict("MATERIAL_NOT_READY");
         if (materials.removalRequested(scope,source.operationId())!=null) throw conflict("PACKAGE_REMOVAL_REQUESTED");
-        if (!request.operatorType().equals(manifests.read(installed.manifestJson()).operatorType()))
+        var manifest = manifests.read(installed.manifestJson());
+        VersionAdmission.requireListed(catalog, installed, manifest);
+        if (!request.operatorType().equals(manifest.operatorType()))
           throw conflict("OPERATOR_TYPE_MISMATCH");
         authorized(deadline);
 

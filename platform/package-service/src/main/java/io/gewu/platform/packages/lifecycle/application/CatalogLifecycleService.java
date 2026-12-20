@@ -1,6 +1,7 @@
 package io.gewu.platform.packages.lifecycle.application;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.AuditActor;
 import io.gewu.platform.packages.admission.security.*;
@@ -14,7 +15,22 @@ public final class CatalogLifecycleService {
   private final CatalogLifecycleStore store;
   private final Clock clock;
   public CatalogLifecycleService(CatalogLifecycleStore store,Clock clock){this.store=Objects.requireNonNull(store);this.clock=Objects.requireNonNull(clock);}
-  /** 主体来自已验证身份上下文，MANAGE 权限只对当前空间生效；请求体不能自行指定可信 actor。 */
+  public record VersionReceipt(String actorId, String requestId, String operatorType, String digest,
+      String catalogGeneration, String validationAttemptId, VersionDecision.Action action, String reason) {}
+
+  /** 只有空间管理员可审核；按原请求重试返回初始决定，避免超时后重复改变推荐版。 */
+  public VersionReceipt decide(TestIdentityRealm.Authentication auth, String space, String request, PackageDigest digest,
+      long generation, VersionDecision.Action action, String reason) {
+    var scope = auth.require(space, Permission.MANAGE, clock.instant());
+
+    CatalogAction.validateReason(reason);
+    var decision = store.decide(scope, new AuditActor(auth.actorId(), auth.serviceActor()), request, digest,
+        generation, Objects.requireNonNull(action), reason);
+
+    return new VersionReceipt(decision.actorId(), decision.requestId(), decision.operatorType(), decision.digest(),
+        Long.toString(decision.catalogGeneration()), decision.validationAttemptId(), decision.action(), decision.reason());
+  }
+
   public Receipt disable(TestIdentityRealm.Authentication auth,String space,String request,PackageDigest digest,long generation,String reason) {
     var scope=auth.require(space,Permission.MANAGE,clock.instant());new Identity(request);Objects.requireNonNull(digest);
     if(generation<0||generation==Long.MAX_VALUE)throw new IllegalArgumentException("invalid generation");

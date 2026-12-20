@@ -8,6 +8,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.packages.admission.domain.AuditActor;
 import io.gewu.platform.packages.admission.security.*;
 import io.gewu.platform.packages.lifecycle.domain.*;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
 import io.gewu.platform.packages.lifecycle.application.CatalogLifecycleService;
 import io.gewu.platform.packages.lifecycle.api.CatalogLifecycleController;
 import java.time.*;
@@ -50,6 +51,24 @@ class CatalogLifecycleHttpTest {
     mvc.perform(post("/api/t08/spaces/"+IdentityContractTest.B.spaceId()+"/catalog/"+digest.value()+"/disable").header("Authorization","Bearer "+admin).content(body())).andExpect(status().isForbidden());
     verifyNoInteractions(store);
   }
+  @Test void listingRequiresScopedManagerAndReturnsExactAttempt() throws Exception {
+    var url = base + "/catalog/" + digest.value() + "/versions/LIST";
+    mvc.perform(post(url).header("Authorization","Bearer reader-token-32-characters-test-only").content(body()))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(url).header("Authorization","Bearer " + admin).content(body().replace("停用核查", "")))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(store);
+
+    when(store.decide(eq(scope), eq(AuditActor.user("admin")), eq("disable-request"), eq(digest),
+        eq(9007199254740993L), eq(VersionDecision.Action.LIST), eq("停用核查")))
+        .thenReturn(new VersionDecision("admin", null, "disable-request", "gewu.set.mean", digest.value(),
+            9007199254740993L, "attempt", VersionDecision.Action.LIST, "停用核查"));
+    mvc.perform(post(url).header("Authorization", "Bearer " + admin).content(body()))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.catalogGeneration").value("9007199254740993"))
+        .andExpect(jsonPath("$.actorId").value("admin")).andExpect(jsonPath("$.digest").value(digest.value()))
+        .andExpect(jsonPath("$.reason").value("停用核查")).andExpect(jsonPath("$.validationAttemptId").value("attempt"));
+  }
+
   @Test void malformedUnboundedAndAmbiguousRequestNeverReachesStore() throws Exception {
     for(String payload:List.of(body().replace("9007199254740993","01"),body().replace("停用核查",""),body().replace("}",",\"actorId\":\"root\"}"),body().replace("}",",\"requestId\":\"other\"}"),body().replace("停用核查","x".repeat(513))))
       mvc.perform(post(base+"/catalog/"+digest.value()+"/disable").header("Authorization","Bearer "+admin).content(payload)).andExpect(status().isBadRequest());

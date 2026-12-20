@@ -47,6 +47,22 @@ public final class GraphReferenceController {
         input.get("graphId"), input.get("packageDigest"), input.get("operatorType"), Long.parseLong(new Revision(input.get("expectedGeneration")).value())));
     response.setStatus(201); return row;
   }
+  /** 计划与图共用关闭门和查证接口，计划 ID 占用回执中的 graphId 字段。 */
+  @PostMapping("/plan-references")
+  public GraphReferenceService.Receipt acquirePlan(@PathVariable String space, HttpServletRequest request,
+      HttpServletResponse response) throws IOException {
+    var who = auth(request, response);
+    var input = ReferenceRequestBody.strings(request, "referenceId", "requestId", "planId",
+        "packageDigest", "operatorType", "expectedGeneration", "validationAttemptId");
+    var command = new GraphReferenceStore.Acquire(input.get("referenceId"), input.get("requestId"),
+        input.get("planId"), input.get("packageDigest"), input.get("operatorType"),
+        Long.parseLong(new Revision(input.get("expectedGeneration")).value()), input.get("validationAttemptId"));
+
+    var receipt = service.acquire(who, space, command);
+    response.setStatus(201);
+    return receipt;
+  }
+
   @PostMapping("/graph-authorizations")
   public GraphReferenceService.Authorization authorize(@PathVariable String space, HttpServletRequest request, HttpServletResponse response) throws IOException {
     var auth = auth(request, response);

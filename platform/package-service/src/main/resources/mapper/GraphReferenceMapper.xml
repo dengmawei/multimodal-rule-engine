@@ -2,11 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.gewu.platform.packages.references.persistence.GraphReferenceMapper">
   <sql id="scope">tenant_id=#{s.tenantId} AND org_id=#{s.orgId} AND space_id=#{s.spaceId}</sql>
-  <sql id="columns">reference_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,graph_id,digest,operator_type,catalog_generation,catalog_operation_id,source_operation_id,validation_attempt_id,material_use_id,state</sql>
+  <sql id="columns">reference_id,tenant_id,org_id,space_id,actor_id,service_actor,request_id,graph_id,digest,operator_type,catalog_generation,catalog_operation_id,source_operation_id,validation_attempt_id,material_use_id,state,purpose</sql>
   <select id="find" resultType="io.gewu.platform.packages.references.domain.GraphPackageReference">SELECT <include refid="columns"/> FROM package_graph_reference WHERE <include refid="scope"/> AND reference_id=#{id}</select>
   <select id="lock" resultType="io.gewu.platform.packages.references.domain.GraphPackageReference">SELECT <include refid="columns"/> FROM package_graph_reference WHERE <include refid="scope"/> AND reference_id=#{id} FOR UPDATE</select>
   <select id="byRequest" resultType="io.gewu.platform.packages.references.domain.GraphPackageReference">SELECT <include refid="columns"/> FROM package_graph_reference WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request}</select>
   <select id="lockRequest" resultType="io.gewu.platform.packages.references.domain.GraphPackageReference">SELECT <include refid="columns"/> FROM package_graph_reference WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request} FOR UPDATE</select>
-  <insert id="insert">INSERT INTO package_graph_reference (<include refid="columns"/>) VALUES (#{r.referenceId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.requestId},#{r.graphId},#{r.digest},#{r.operatorType},#{r.catalogGeneration},#{r.catalogOperationId},#{r.sourceOperationId},#{r.validationAttemptId},#{r.materialUseId},#{r.state})</insert>
+  <insert id="insert">INSERT INTO package_graph_reference (<include refid="columns"/>) VALUES (#{r.referenceId},#{r.tenantId},#{r.orgId},#{r.spaceId},#{r.actorId},#{r.serviceActor},#{r.requestId},#{r.graphId},#{r.digest},#{r.operatorType},#{r.catalogGeneration},#{r.catalogOperationId},#{r.sourceOperationId},#{r.validationAttemptId},#{r.materialUseId},#{r.state},#{r.purpose})</insert>
   <update id="release">UPDATE package_graph_reference SET state='RELEASED' WHERE <include refid="scope"/> AND reference_id=#{id} AND state='ACTIVE'</update>
 </mapper>

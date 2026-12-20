@@ -33,7 +33,8 @@ public final class InstallationService {
       String packageId,
       String packageVersion,
       String operatorType,
-      String displayName) {}
+      String displayName,
+      VersionDecision.Selection selection) {}
 
   public record ResourceStatus(
       String operationId,
@@ -109,6 +110,7 @@ public final class InstallationService {
     var scope = authorize(auth, space, Permission.READ);
     pageArguments(after, limit);
     var rows = store.catalogEntries(scope, after, limit + 1);
+    var selections = store.selections(scope, rows);
     var items =
         rows.stream()
             .limit(limit)
@@ -123,7 +125,8 @@ public final class InstallationService {
                       manifest.packageId(),
                       manifest.packageVersion(),
                       manifest.operatorType(),
-                      manifest.displayName());
+                      manifest.displayName(),
+                      selections.get(row.digest()));
                 })
             .toList();
     return new Page<>(

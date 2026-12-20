@@ -1,5 +1,13 @@
 # 服务配置与工程约定
 
+## 算子版本审核及计划用途
+
+升级包服务前，先确认 V015、V016 已完成，再显式应用 [V021](../package-service/src/main/resources/db/migration/V021__operator_version_decisions.sql)。升级脚本新增版本决定表，将既有图引用保留为 GRAPH。停旧实例再切换，避免旧版绕过审核或按 GRAPH 释放 PLAN。回退前先用新版结算 PLAN 引用并停止受管类型的新建操作。旧版无法执行新的限制策略。
+
+不增加配置键。包服务沿用接纳、安装和生命周期开关，工作台沿用生命周期代理开关。部署环境从 Nacos 提供，仓库默认关闭。上架、推荐与限制要求本空间 MANAGE，重试须沿用原主体、请求号和请求体。工作台取得 PLAN 需开启图引用接口和 GRAPH_WRITE，控制服务使用独立 RUN 接口，取材仍要求受控身份与本机宿主指纹匹配。SDK 增加点输入与回执输出接口后，部署时须统一包服务验证器、规划器、Worker 的 SDK 和契约制品。已验证的旧版材料不得直接替换指纹。
+
+[参数、调用路径、验证报告与精确引用](../docs/group-temperature-versions/README.md)
+
 ## 按空间配置只读设备维表查询
 
 工作台的 `gewu.graph-workbench.profile-file` 沿用既有空间、精确包摘要、规范化配置和连接器描述绑定。启用设备区域查询时，加入 `asyncModes: ["NONE","STRICT"]` 和 `lookupProviders: [{"spaceId":"实际空间","dimensionRevision":"asset-2026-12"}]`。每个空间可以授权一个当前设备区域目录修订；变更后重新校验草稿，运行使用原计划固定值。部署模板默认空列表。服务级开关由 Nacos 管理，访问令牌由受控凭据渠道注入执行端。

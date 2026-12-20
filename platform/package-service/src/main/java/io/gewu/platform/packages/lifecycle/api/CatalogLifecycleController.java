@@ -1,6 +1,7 @@
 package io.gewu.platform.packages.lifecycle.api;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
 import io.gewu.platform.json.*;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.security.TestIdentityRealm;
@@ -26,6 +27,17 @@ public final class CatalogLifecycleController {
     headers(response);if(request.getQueryString()!=null)throw new IllegalArgumentException("query not allowed");
     return identities.authenticate(request.getHeader("Authorization"),request.getHeader("X-Gewu-Service-Authorization"),clock.instant());
   }
+  @PostMapping("/catalog/{digest}/versions/{action}")
+  public CatalogLifecycleService.VersionReceipt decide(@PathVariable String space, @PathVariable String digest, @PathVariable String action,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var who = auth(request, response);
+    var values = body(request);
+    var generation = new Revision(values.get("expectedGeneration"));
+
+    return service.decide(who, space, values.get("requestId"), new PackageDigest(digest),
+        Long.parseLong(generation.value()), VersionDecision.Action.valueOf(action), values.get("reason"));
+  }
+
   @PostMapping("/catalog/{digest}/disable")
   public CatalogLifecycleService.Receipt disable(@PathVariable String space,@PathVariable String digest,
       HttpServletRequest request,HttpServletResponse response) throws IOException {

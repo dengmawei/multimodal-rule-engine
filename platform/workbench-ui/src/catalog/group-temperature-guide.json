@@ -1,5 +1,5 @@
 {
-  "sha256:8dbebd1dac07ee590c80d6d3a763339fbde74f78e7eae9872b65a451046b4336": {
+  "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db": {
     "packageId": "member-association",
     "packageVersion": "1.0.0",
     "operatorType": "gewu.member.association",
@@ -35,7 +35,7 @@
       }
     }
   },
-  "sha256:55e053de450a84d20263350646dc389a34d56a9523f4c5011daa65e9449cd39e": {
+  "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040": {
     "packageId": "point-input",
     "packageVersion": "1.0.0",
     "operatorType": "gewu.point.input",
@@ -64,7 +64,7 @@
       }
     }
   },
-  "sha256:7dbe47e298ea8460b80254e7f006894564906611a14b2c650ea3b47c092d16a4": {
+  "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d": {
     "packageId": "result-output",
     "packageVersion": "1.0.0",
     "operatorType": "gewu.result.output",
@@ -87,7 +87,7 @@
       "publish": "EVERY_RESULT"
     }
   },
-  "sha256:92f8776bed27d790187450c32fb037485cb8f21933e53a45620e41724dd2bb61": {
+  "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837": {
     "packageId": "set-mean",
     "packageVersion": "1.0.0",
     "operatorType": "gewu.set.mean",
@@ -110,7 +110,7 @@
       "unit": "℃"
     }
   },
-  "sha256:c5894ebb640973ec504f2fd21423a9246aee67be55b046e872bc154dcc854cd1": {
+  "sha256:c986ce5b41eea383ba6c0856c0c6d072c52b3fe5274f4fd5d07225021dc57f7f": {
     "packageId": "set-mean",
     "packageVersion": "1.0.1",
     "operatorType": "gewu.set.mean",

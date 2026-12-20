@@ -830,7 +830,7 @@ class GraphPlanningApplicationsIT {
       runner.setStopOnError(true);
       for (String path : List.of(
           "package-service/src/main/resources/db/migration/V015__package_graph_references.sql",
-          "package-service/src/main/resources/db/migration/V016__graph_reference_operator_type_length.sql",
+          "package-service/src/main/resources/db/migration/V016__graph_reference_operator_type_length.sql", "package-service/src/main/resources/db/migration/V021__operator_version_decisions.sql",
           "package-service/src/main/resources/db/migration/V017__package_planning_read.sql",
           "workbench-service/src/main/resources/db/migration/V002__rule_graph_drafts.sql",
           "workbench-service/src/main/resources/db/migration/V003__rule_graph_save_intents.sql")) {
