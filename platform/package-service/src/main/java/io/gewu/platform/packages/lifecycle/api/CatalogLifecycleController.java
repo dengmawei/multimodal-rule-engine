@@ -28,7 +28,7 @@ public final class CatalogLifecycleController {
     return identities.authenticate(request.getHeader("Authorization"),request.getHeader("X-Gewu-Service-Authorization"),clock.instant());
   }
   @PostMapping("/catalog/{digest}/versions/{action}")
-  public VersionDecision decide(@PathVariable String space, @PathVariable String digest, @PathVariable String action,
+  public CatalogLifecycleService.VersionReceipt decide(@PathVariable String space, @PathVariable String digest, @PathVariable String action,
       HttpServletRequest request, HttpServletResponse response) throws IOException {
     var who = auth(request, response);
     var values = body(request);

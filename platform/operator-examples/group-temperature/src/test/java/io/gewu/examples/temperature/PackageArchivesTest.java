@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.zip.*;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** 构建上传材料。每个 JAR 仅含自身入口与公共声明，固定顺序、时间和编码以便独立复核摘要。 */
 class PackageArchivesTest {
@@ -38,6 +40,25 @@ class PackageArchivesTest {
          "frontend":{"mode":"iframe","entry":"frontend/index.html","previewContextProfile":"PACKAGE_PREVIEW_V1",
                      "requestedCapabilities":["config.validate"]}}
         """.formatted(id, version, planner.type, title, required, entry.getName(), entry.getName());
+    // 展示信息由同一端口声明导出。示例不提供访问权限，也不会成为配置默认值。
+    var json = JsonMapper.builder().build();
+    var root = (ObjectNode) json.readTree(manifest);
+    var ports = json.createArrayNode();
+    for (var port : PORTS.get(role).ports())
+      ports.addObject().put("portId", port.portId()).put("direction", port.direction().name())
+          .put("description", port.requirement().acceptedKinds().iterator().next());
+    String description = switch (role) {
+      case "input" -> "从授权流选择驱动端温度，按冻结快照将设备读数映射到泵。";
+      case "associate" -> "每台泵保留最近采样。两台泵均在 15 秒内有效才输出集合。";
+      case "mean" -> "对完整集合逐泵等权求算术均值，单位为 ℃。";
+      case "output" -> "每个均值按规则版本和目标绑定修订交付，由宿主核对回执。";
+      default -> throw new IllegalArgumentException(role);
+    };
+    root.put("description", description);
+    root.putObject("annotations").put("gewu:applicability", description)
+        .put("gewu:ports", ports.toString())
+        .put("gewu:example", json.readTree(Files.readString(Path.of("package/examples.json"))).get(role).toString());
+    manifest = root.toString();
     assertEquals(version, new ManifestJsonCodec().read(manifest).packageVersion());
     var definition = new PlanningDefinitionCodec().write(planner.type, title,
         new PlanningDefinitionCodec.Definition(PORTS.get(role), OUTPUTS.get(role)));

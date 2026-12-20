@@ -38,6 +38,28 @@ class GraphReferenceHttpTest {
   GraphReferenceStore.Acquire request() { return new GraphReferenceStore.Acquire("ref-1", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L); }
   GraphPackageReference row() { return new GraphPackageReference("ref-1", scope.tenantId(), scope.orgId(), scope.spaceId(), "author", "workbench", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L, "installation", "source", "attempt", "use", "ACTIVE", io.gewu.platform.contracts.PackageReference.Purpose.GRAPH); }
   String body() { return "{\"referenceId\":\"ref-1\",\"requestId\":\"request-1\",\"graphId\":\"graph-1\",\"packageDigest\":\"" + digest + "\",\"operatorType\":\"gewu.convert\",\"expectedGeneration\":\"9007199254740993\"}"; }
+  @Test void planRequiresBothDelegationAndAValidationAttempt() throws Exception {
+    var path = base + "/plan-references";
+    var missing = body().replace("graphId", "planId");
+    var valid = missing.replace("}", ",\"validationAttemptId\":\"attempt\"}");
+    mvc.perform(post(path).header("Authorization", "Bearer " + user)
+        .header("X-Gewu-Service-Authorization", "Bearer " + service).content(missing))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(path).header("Authorization", "Bearer " + user).content(valid))
+        .andExpect(status().isForbidden());
+    verifyNoInteractions(store);
+
+    var plan = new GraphReferenceStore.Acquire("ref-1", "request-1", "graph-1", digest,
+        "gewu.convert", 9007199254740993L, "attempt");
+    var pinned = new GraphPackageReference("ref-1", scope.tenantId(), scope.orgId(), scope.spaceId(),
+        "author", "workbench", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L,
+        "installation", "source", "attempt", "use", "ACTIVE", plan.purpose());
+    when(store.acquire(eq(scope), eq(new AuditActor("author", "workbench")), eq(plan), anyLong())).thenReturn(pinned);
+    mvc.perform(post(path).header("Authorization", "Bearer " + user)
+        .header("X-Gewu-Service-Authorization", "Bearer " + service).content(valid))
+        .andExpect(status().isCreated()).andExpect(jsonPath("$.validationAttemptId").value("attempt"));
+  }
+
   @Test void acquireAndQueryExposeExactReferenceNotCurrentCatalogAvailability() throws Exception {
     when(store.acquire(eq(scope), eq(new AuditActor("author", "workbench")), eq(request()), anyLong())).thenReturn(row());
     mvc.perform(post(base + "/graph-references").header("Authorization", "Bearer " + user).header("X-Gewu-Service-Authorization", "Bearer " + service).content(body()))
