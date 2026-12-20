@@ -115,7 +115,7 @@ defineExpose({readConfig,dispose});
       <strong>{{mode==='form'?'参数设置 · '+model.fields.length+' 项':'算子自带页面'}}</strong>
       <button v-if="model" class="text-button" :disabled="busy" @click="switchPage">{{mode==='form'?'打开自定义页面':'返回通用表单'}}</button>
     </div>
-    <p v-if="descriptor.description" class="muted">{{descriptor.description}}</p>
+    <p v-if="inGraph&&descriptor.description" class="muted">{{descriptor.description}}</p>
     <p v-if="warning" class="muted">{{warning}}</p>
     <template v-if="mode==='form'">
       <p v-if="model.description" class="muted">{{model.description}}</p>

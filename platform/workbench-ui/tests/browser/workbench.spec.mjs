@@ -276,6 +276,7 @@ test('任意算子从上游契约选择字段，能撤销恢复且无上传权�
 });
 
 test('rule canvas stages bundled configuration, connects stable ports and queries a lost save',async({page})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'editor',upload:false,manage:false,graphWrite:true}}));
   saveCalls=0;
   await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
@@ -348,6 +349,7 @@ test('retained catalog displays revalidation states and blocks new preview until
 });
 
 test('refresh verifies a selected later-page package by its installation identity',async({page})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'manager',upload:false,manage:true,graphWrite:false}}));
   pagedCatalog=true;
   try {
     await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
