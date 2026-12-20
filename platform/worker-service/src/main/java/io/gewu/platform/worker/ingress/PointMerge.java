@@ -40,10 +40,18 @@ final class PointMerge {
   }
 
   List<Message> drain() {
+    return drain(Integer.MAX_VALUE);
+  }
+
+  int buffered() {
+    return buffers.values().stream().mapToInt(Deque::size).sum();
+  }
+
+  List<Message> drain(int limit) {
     if (ends.keySet().stream().anyMatch(this::needsInput)) return List.of();
 
     var ready = new ArrayList<Message>();
-    while (!heads.isEmpty()) {
+    while (!heads.isEmpty() && ready.size() < limit) {
       var partition = heads.remove().source().partition();
       var queue = buffers.get(partition);
       ready.add(queue.remove());

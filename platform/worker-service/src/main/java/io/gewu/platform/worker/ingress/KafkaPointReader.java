@@ -105,8 +105,46 @@ public final class KafkaPointReader implements AutoCloseable {
     session.requireAccess(scope);
 
     try {
+      var batch = fetch(timeout, Integer.MAX_VALUE, Integer.MAX_VALUE);
+      return new Batch(batch.ends(), batch.fetched(), session.route(scope, batch.ready()));
+    } catch (RuntimeException failure) {
+      // 拉取游标可能已前移，失败后必须从可核对的位置重新打开，不能跳过本批。
+      try { close(); }
+      catch (RuntimeException release) { failure.addSuppressed(release); }
+      throw failure;
+    }
+  }
+
+  record Prefix(Map<Integer, Long> ends, List<RecordPosition> fetched, List<PointRouter.Message> ready) {}
+
+  /** 恢复未完成的归并轮次，防止停机期间追加的队首插入已冻结前缀。 */
+  void resumeRound(Map<Integer, Long> starts, Map<Integer, Long> ends) {
+    if (ends.isEmpty()) return;
+    merge = new PointMerge(ends);
+    starts.forEach((id, start) -> {
+      if (start >= ends.get(id)) merge.append(id, List.of(), start);
+    });
+    pauseBuffered();
+  }
+
+  int buffered() { return merge == null ? 0 : merge.buffered(); }
+
+  boolean needsHead() {
+    return merge != null && partitions.stream().anyMatch(p -> merge.needsInput(p.partition()));
+  }
+
+  private void pauseBuffered() {
+    consumer.resume(partitions);
+    if (merge != null)
+      consumer.pause(partitions.stream().filter(p -> !merge.needsInput(p.partition())).toList());
+  }
+
+  /** 只在有下游容量时调用。保留队首时可直接交给下一阶段，不再预拉新批次。 */
+  Prefix fetch(Duration timeout, int limit, int maxBytes) {
+    var fetched = new ArrayList<RecordPosition>();
+    if (merge == null || needsHead()) {
       var records = consumer.poll(timeout);
-      if (merge == null && records.isEmpty()) return new Batch(Map.of(), List.of(), List.of());
+      if (merge == null && records.isEmpty()) return new Prefix(Map.of(), List.of(), List.of());
 
       // 以首个非空批次之后的各分区可见末端划定本轮。静默分区无需虚构读数或等待超时。
       if (merge == null) {
@@ -114,9 +152,6 @@ public final class KafkaPointReader implements AutoCloseable {
         consumer.endOffsets(partitions).forEach((p, end) -> ends.put(p.partition(), end));
         merge = new PointMerge(ends);
       }
-      requireOrigin();
-
-      var fetched = new ArrayList<RecordPosition>();
       for (var partition : partitions) {
         int id = partition.partition();
         if (!merge.needsInput(id)) continue;
@@ -124,6 +159,7 @@ public final class KafkaPointReader implements AutoCloseable {
         var rows = new ArrayList<PointRouter.Message>();
         for (var record : records.records(partition)) {
           if (record.offset() >= end) break;
+          if (record.serializedValueSize() > maxBytes) throw new IllegalArgumentException("RECORD_TOO_LARGE");
           var row = session.parse(id, record.offset(), decode(record.value()));
           rows.add(row);
           fetched.add(row.source());
@@ -133,22 +169,16 @@ public final class KafkaPointReader implements AutoCloseable {
         if (position > end) consumer.seek(partition, end);
         merge.append(id, rows, position);
       }
-
-      var ready = merge.drain();
-      var ends = merge.ends();
-      if (merge.finished()) merge = null;
-      consumer.resume(partitions);
-      if (merge != null)
-        consumer.pause(partitions.stream().filter(p -> !merge.needsInput(p.partition())).toList());
-
-      return new Batch(ends, fetched, session.route(scope, ready));
-    } catch (RuntimeException failure) {
-      // 拉取游标可能已前移，失败后必须从可核对的位置重新打开，不能跳过本批。
-      try { close(); }
-      catch (RuntimeException release) { failure.addSuppressed(release); }
-      throw failure;
     }
+    requireOrigin();
+    var ready = merge.drain(limit);
+    var ends = merge.ends();
+    if (merge.finished()) merge = null;
+    pauseBuffered();
+    return new Prefix(ends, fetched, ready);
   }
+
+  boolean roundFinished() { return merge == null; }
 
   private static String decode(byte[] payload) {
     if (payload == null) throw new IllegalArgumentException("EMPTY_RECORD");

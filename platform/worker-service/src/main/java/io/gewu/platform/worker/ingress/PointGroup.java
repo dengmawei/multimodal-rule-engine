@@ -2,6 +2,7 @@ package io.gewu.platform.worker.ingress;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
+import io.gewu.platform.contracts.DataStreamContract.*;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.*;
@@ -40,8 +41,24 @@ public final class PointGroup {
 
   /** 只在工作副本上替换本泵贡献。迟到的旧事件不能覆盖已观察到的更新。 */
   Result evaluate(List<DataStreamContract.Reading> readings) {
-    var update = readings.stream().map(snapshot::resolve).flatMap(Optional::stream)
+    return associate(resolve(readings)).finish();
+  }
+
+  BusinessReading resolve(List<Reading> readings) {
+    return readings.stream().map(snapshot::resolve).flatMap(Optional::stream)
         .findFirst().orElseThrow();
+  }
+
+  /** 关联阶段只产生完整成员集合。缺员仍占关联序号，但不消费均值阶段的位置。 */
+  record Association(long sequence, BusinessReading reading, List<Identity> missing,
+                     List<BusinessReading> members) {
+    Result finish() {
+      return new Result(sequence, reading, missing, members,
+          missing.isEmpty() ? OptionalDouble.of(average(members)) : OptionalDouble.empty());
+    }
+  }
+
+  Association associate(BusinessReading update) {
     long time = update.reading().timestampMillis();
     if (time < lastTime) throw new IllegalStateException("EVENT_TIME_REGRESSION");
 
@@ -49,6 +66,14 @@ public final class PointGroup {
     latest.put(update.assetId(), update);
     lastTime = time;
     sequence = Math.incrementExact(sequence);
+    return current(update);
+  }
+
+  /** 下游重开时从已接管的最近值读取原集合，不能再次覆盖成员或增加关联序号。 */
+  Association current(BusinessReading update) {
+    long time = update.reading().timestampMillis();
+    if (time != lastTime || !update.equals(latest.get(update.assetId())))
+      throw new IllegalStateException("TRIGGER_MISMATCH");
     var missing = new ArrayList<Identity>();
     var members = new ArrayList<BusinessReading>();
     for (var asset : snapshot.members()) {
@@ -59,9 +84,48 @@ public final class PointGroup {
       }
       members.add(member);
     }
-    return missing.isEmpty()
-        ? new Result(sequence, update, missing, members, OptionalDouble.of(average(members)))
-        : new Result(sequence, update, missing, List.of(), OptionalDouble.empty());
+    return new Association(sequence, update, List.copyOf(missing),
+        missing.isEmpty() ? List.copyOf(members) : List.of());
+  }
+
+  /** 本地恢复只保留每泵一个采样。流、测点和绑定从已核对摘要的同一计划还原。 */
+  record Sample(int partition, long position, Identity asset, long time, double value) {
+    static Sample of(BusinessReading member) {
+      var reading = member.reading();
+      return new Sample(reading.source().partition(), reading.source().position(), member.assetId(),
+          reading.timestampMillis(), ((PublicValue.Float64Value) reading.value()).value());
+    }
+  }
+
+  record State(long sequence, List<Sample> latest) {
+    State { latest = List.copyOf(latest); }
+  }
+
+  State state() {
+    return new State(sequence, snapshot.members().stream().map(latest::get)
+        .filter(Objects::nonNull).map(Sample::of).toList());
+  }
+
+  BusinessReading restore(Sample sample) {
+    var binding = snapshot.bindings().get(sample.asset());
+    var field = snapshot.stream().fields().stream()
+        .filter(f -> f.fieldPath().equals(binding.fieldPath())).findFirst().orElseThrow();
+    var source = new RecordPosition(snapshot.stream().ref(), sample.partition(), sample.position());
+    return snapshot.resolve(new Reading(source, binding.deviceId(), sample.time(), field,
+        new PublicValue.Float64Value(sample.value()))).orElseThrow();
+  }
+
+  PointGroup restore(State state) {
+    var group = new PointGroup(snapshot, validityMillis);
+    for (var sample : state.latest()) {
+      group.latest.put(sample.asset(), restore(sample));
+      group.lastTime = Math.max(group.lastTime, sample.time());
+    }
+    group.sequence = state.sequence();
+    if (group.latest.size() != state.latest().size() || group.sequence < group.latest.size()
+        || (group.sequence > 0 && group.latest.isEmpty()))
+      throw new IllegalStateException("INVALID_GROUP_STATE");
+    return group;
   }
 
   private static double average(List<BusinessReading> members) {

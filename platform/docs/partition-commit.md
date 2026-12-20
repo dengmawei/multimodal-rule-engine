@@ -4,6 +4,8 @@
 
 [Java 契约](../execution-plan/src/main/java/io/gewu/platform/plan/PartitionCommit.java) · [双方样例](../build-verification/src/test/resources/partition-recovery/v1/lost-second.json) · [结果与回执](result-delivery.md) · [故障处置与复跑](../build-verification/partition-recovery.md)
 
+[多阶段 Worker 交接与背压](stage-handoff/README.md)记录单机交接槽、来源与机组进度、进程中断和恢复对账。该运行目录只用于同机恢复，不能出具下文的控制服务确认。
+
 ## 证据由谁提供
 
 Worker 只生产候选帧。控制服务持有授权和分区头，核对权威提交记录后回答原帧查询，并为可恢复前缀中的帧出具确认。Redis 保存可重建的计算状态。输出适配器另向目标查证外部效果。收到候选、Redis 写入成功、来源读游标前移、目标返回 HTTP 成功码，均不能单独证明计算已可靠提交。

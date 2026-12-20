@@ -135,7 +135,9 @@ public final class PointRouter {
     return List.copyOf(steps);
   }
 
-  private List<Identity> targets(Message row) {
+  PointGroup group(Identity id) { return groups.get(id); }
+
+  List<Identity> targets(Message row) {
     return byDevice.getOrDefault(row.first().deviceId(), List.of());
   }
 }
