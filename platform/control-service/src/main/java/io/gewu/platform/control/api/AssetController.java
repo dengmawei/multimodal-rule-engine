@@ -1,0 +1,167 @@
+package io.gewu.platform.control.api;
+
+import static io.gewu.platform.control.client.ControlJson.text;
+import io.gewu.platform.asset.AssetDirectory.*;
+import io.gewu.platform.asset.AssetManagement;
+import io.gewu.platform.asset.AssetManagement.Access;
+import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
+import io.gewu.platform.control.client.HttpRunPreparationAuthority;
+import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+
+/** 对外只开放资产编辑和授权快照查询。运行的持有与释放由宿主使用可信身份调用。 */
+@RestController
+@RequestMapping("/api/control/spaces/{space}/assets")
+@ConditionalOnProperty(name = "gewu.acquisition.enabled", havingValue = "true")
+public final class AssetController extends CatalogController {
+  private final String configuredSpace;
+  private final HttpRunPreparationAuthority authority;
+  private final AssetManagement assets;
+  private final AssetBindingSnapshotJsonCodec codec = new AssetBindingSnapshotJsonCodec();
+
+  public AssetController(@Value("${gewu.kafka-source.space-id}") String configuredSpace,
+                         HttpRunPreparationAuthority authority, AssetManagement assets) {
+    this.configuredSpace = configuredSpace;
+    this.authority = authority;
+    this.assets = assets;
+  }
+
+  private Access access(HttpServletRequest request, String space, boolean write) {
+    String token = bearer(request);
+    if (!configuredSpace.equals(space)) throw new SecurityException();
+    var access = authority.authorizeAssets(token, space);
+    access.check(write);
+    return access;
+  }
+
+  @GetMapping
+  public ResponseEntity<?> directory(@PathVariable String space, HttpServletRequest request) {
+    return reply(200, assets.directory(access(request, space, false)));
+  }
+
+  @PostMapping(value = "/templates", consumes = "application/json")
+  public ResponseEntity<?> template(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "name", "points");
+    var points = new ArrayList<Spec>();
+    for (var p : array(body, "points")) {
+      shape(p, "templatePointId", "name", "pointCode", "type", "unit");
+      points.add(new Spec(text(p, "templatePointId"), text(p, "name"), text(p, "pointCode"),
+          text(p, "type"), text(p, "unit")));
+    }
+
+    return reply(200, assets.template(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "name"), points));
+  }
+
+  @PostMapping(value = "/assets", consumes = "application/json")
+  public ResponseEntity<?> instance(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "name", "templateId", "templateRevision", "points");
+    var points = new ArrayList<Inherited>();
+    for (var p : array(body, "points")) {
+      shape(p, "templatePointId", "businessPointId");
+      points.add(new Inherited(text(p, "templatePointId"), text(p, "businessPointId")));
+    }
+
+    return reply(200, assets.asset(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "name"), text(body, "templateId"), text(body, "templateRevision"), points));
+  }
+
+  @PostMapping(value = "/extensions", consumes = "application/json")
+  public ResponseEntity<?> extend(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "point");
+    var p = body.get("point");
+    shape(p, "businessPointId", "name", "pointCode", "type", "unit");
+    var point = new Extension(text(p, "businessPointId"), text(p, "name"), text(p, "pointCode"),
+        text(p, "type"), text(p, "unit"));
+
+    return reply(200, assets.extend(access, text(body, "id"), text(body, "expectedRevision"), point));
+  }
+
+  @PostMapping(value = "/groups", consumes = "application/json")
+  public ResponseEntity<?> group(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "members");
+    var members = new ArrayList<String>();
+    for (var member : array(body, "members")) {
+      if (!member.isTextual()) throw invalid();
+      members.add(member.stringValue());
+    }
+
+    return reply(200, assets.members(access, text(body, "id"), text(body, "expectedRevision"), members));
+  }
+
+  @PostMapping(value = "/bindings", consumes = "application/json")
+  public ResponseEntity<?> bind(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "businessPointId", "stream",
+        "acquisitionPointId", "deviceId", "fieldPath");
+    var ref = body.get("stream");
+    shape(ref, "spaceId", "sourceInstanceId", "streamId", "streamRevision", "parserRevision");
+    var origin = new Origin(text(ref, "spaceId"), text(ref, "streamId"), text(ref, "streamRevision"),
+        text(ref, "parserRevision"), text(ref, "sourceInstanceId"));
+
+    return reply(200, assets.bind(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "businessPointId"), origin, text(body, "acquisitionPointId"),
+        text(body, "deviceId"), text(body, "fieldPath")));
+  }
+
+  @PostMapping(value = "/snapshots", consumes = "application/json")
+  public ResponseEntity<?> freeze(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "templatePointId", "revision");
+
+    return reply(200, assets.freeze(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "templatePointId"), text(body, "revision")));
+  }
+
+  @GetMapping("/groups/{group}/snapshot")
+  public ResponseEntity<?> snapshot(@PathVariable String space, @PathVariable String group,
+      @RequestParam String revision, @RequestParam String contentDigest, HttpServletRequest request) {
+    var access = access(request, space, false);
+    var ref = new Reference(space, group, revision, contentDigest).contract();
+    return reply(200, json(codec.write(assets.read(access, ref))));
+  }
+
+  @GetMapping("/groups/{group}/comparison")
+  public ResponseEntity<?> compare(@PathVariable String space, @PathVariable String group,
+      @RequestParam String revision, @RequestParam String contentDigest, @RequestParam String groupRevision,
+      HttpServletRequest request) {
+    var access = access(request, space, false);
+    var ref = new Reference(space, group, revision, contentDigest).contract();
+    var result = assets.compare(access, ref, groupRevision);
+    var diff = result.difference();
+
+    return reply(200, Map.of("before", json(codec.write(result.before())), "groupRevision", groupRevision,
+        "members", diff.members(), "added", diff.added(), "removed", diff.removed(),
+        "missing", diff.missing(), "bindingChanges", diff.bindingChanges()));
+  }
+
+  @PostMapping(value = "/differences", consumes = "application/json")
+  public ResponseEntity<?> difference(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, false);
+    var body = body(request, "before", "after");
+    return reply(200, assets.compare(access, reference(body.get("before")), reference(body.get("after"))));
+  }
+
+  private static SnapshotRef reference(JsonNode ref) {
+    shape(ref, "spaceId", "groupId", "revision", "contentDigest");
+    return new Reference(text(ref, "spaceId"), text(ref, "groupId"), text(ref, "revision"),
+        text(ref, "contentDigest")).contract();
+  }
+
+  private static JsonNode array(JsonNode body, String field) {
+    var array = body.get(field);
+    if (!array.isArray()) throw invalid();
+    return array;
+  }
+}

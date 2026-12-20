@@ -1,6 +1,7 @@
 package io.gewu.platform.control.client;
 
 import static io.gewu.platform.control.client.ControlJson.*;
+import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.control.application.RunPreparationAuthority;
 import io.gewu.platform.control.domain.RunStart.*;
 import io.gewu.platform.control.domain.SampleCheckpoint;
@@ -79,6 +80,19 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
     var json = authorization(bearer, space, "/authorizations/acquisition/" + (write ? "write" : "read"));
     return new Actor(text(json, "tenantId"), text(json, "orgId"), space, text(json, "actorId"),
         serviceActor, expiry(json));
+  }
+
+  public AssetManagement.Access authorizeAssets(String bearer, String space) {
+    var result = read(packageCall("POST", path(space) + "/authorizations/assets",
+        credential(bearer), "", 200), JsonNode.class);
+    if (!result.isObject() || result.size() != 2 || !result.path("writable").isBoolean())
+      throw new SecurityException();
+
+    var actor = result.path("identity");
+    expect(actor, "spaceId", space);
+    expect(actor, "serviceActor", serviceActor);
+    return new AssetManagement.Access(
+        new Identity(space), result.get("writable").booleanValue(), expiry(actor));
   }
 
   private JsonNode authorization(String bearer,String spaceId,String endpoint) {

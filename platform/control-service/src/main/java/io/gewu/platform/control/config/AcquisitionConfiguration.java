@@ -2,6 +2,7 @@ package io.gewu.platform.control.config;
 
 import com.zaxxer.hikari.HikariDataSource;
 import io.gewu.platform.asset.AssetCatalog;
+import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.AcquisitionService;
 import io.gewu.platform.control.client.HttpRunPreparationAuthority;
@@ -27,7 +28,17 @@ public class AcquisitionConfiguration {
   }
 
   @Bean
-  AcquisitionService acquisitionService(Environment env, AssetDatabase db,
+  AssetCatalog assetCatalog(AssetDatabase db) {
+    return new AssetCatalog(db.pool());
+  }
+
+  @Bean
+  AssetManagement assetManagement(AssetCatalog catalog) {
+    return catalog.management();
+  }
+
+  @Bean
+  AcquisitionService acquisitionService(Environment env, AssetCatalog catalog,
                                         HttpRunPreparationAuthority authority) throws IOException {
     var credentials = RunStartConfiguration.properties(env.getRequiredProperty("gewu.kafka-source.credentials-file"));
     var broker = RunStartConfiguration.broker(env, credentials);
@@ -39,6 +50,6 @@ public class AcquisitionConfiguration {
     if (!extra.isBlank()) Arrays.stream(extra.split(",", -1)).map(String::trim).forEach(topics::add);
 
     return new AcquisitionService(new Identity(env.getRequiredProperty("gewu.kafka-source.space-id")),
-        authority::authorizeAcquisition, new KafkaAcquisitionSource(broker, topics), new AssetCatalog(db.pool()));
+        authority::authorizeAcquisition, new KafkaAcquisitionSource(broker, topics), catalog);
   }
 }

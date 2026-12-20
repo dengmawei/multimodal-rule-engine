@@ -1,0 +1,207 @@
+{
+  "mysql": "8.0.46",
+  "before": {
+    "bindings": {
+      "P101": {
+        "acquisitionPointId": "cp1de",
+        "bindingRevision": "1",
+        "businessPointId": "bp101de",
+        "deviceId": "D1",
+        "fieldPath": "properties.de"
+      },
+      "P102": {
+        "acquisitionPointId": "cp2de",
+        "bindingRevision": "1",
+        "businessPointId": "bp102de",
+        "deviceId": "D2",
+        "fieldPath": "properties.de"
+      }
+    },
+    "formatVersion": 1,
+    "members": [
+      "P101",
+      "P102"
+    ],
+    "ref": {
+      "contentDigest": "sha256:f34ec0a3743f2c0ca5a723f07a4250bc81abf0888d73c651d1992f481fdd24c5",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    },
+    "stream": {
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        }
+      ],
+      "formatVersion": 1,
+      "ref": {
+        "parserRevision": "3",
+        "sourceInstanceId": "kafka.M6xJL51UQXGOqLRA8390RA.e4DAwAPnQgOFThPktNjVYg",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "streamId": "pump-temperature",
+        "streamRevision": "1"
+      }
+    },
+    "template": {
+      "pointCode": "de",
+      "templatePointId": "pump.driveTemperature",
+      "type": {
+        "data": "FLOAT64",
+        "kind": "primitive"
+      },
+      "unit": "℃"
+    }
+  },
+  "candidate": {
+    "bindingChanges": [
+      "P103"
+    ],
+    "removed": [],
+    "groupRevision": "3",
+    "members": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "missing": [
+      "P103"
+    ],
+    "added": [
+      "P103"
+    ]
+  },
+  "rejection": {
+    "code": "BINDING_MISSING",
+    "severity": "ERROR",
+    "phase": "CONTRACT",
+    "location": {
+      "packagePath": null,
+      "jsonPointer": "/bindings/P103",
+      "entryClass": null
+    },
+    "message": "asset definition rejected",
+    "causeRef": null,
+    "retryable": false,
+    "operationId": null
+  },
+  "after": {
+    "bindings": {
+      "P101": {
+        "acquisitionPointId": "cp1de",
+        "bindingRevision": "1",
+        "businessPointId": "bp101de",
+        "deviceId": "D1",
+        "fieldPath": "properties.de"
+      },
+      "P102": {
+        "acquisitionPointId": "cp2de",
+        "bindingRevision": "1",
+        "businessPointId": "bp102de",
+        "deviceId": "D2",
+        "fieldPath": "properties.de"
+      },
+      "P103": {
+        "acquisitionPointId": "cp3de",
+        "bindingRevision": "1",
+        "businessPointId": "bp103de",
+        "deviceId": "D3",
+        "fieldPath": "properties.de"
+      }
+    },
+    "formatVersion": 1,
+    "members": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "ref": {
+      "contentDigest": "sha256:e117c83c9b5c84a91fe7b3c937f47535b52f5ab083e83d4ce100220cb1c66741",
+      "groupId": "G1",
+      "revision": "2",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    },
+    "stream": {
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        }
+      ],
+      "formatVersion": 1,
+      "ref": {
+        "parserRevision": "3",
+        "sourceInstanceId": "kafka.M6xJL51UQXGOqLRA8390RA.e4DAwAPnQgOFThPktNjVYg",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "streamId": "pump-temperature",
+        "streamRevision": "1"
+      }
+    },
+    "template": {
+      "pointCode": "de",
+      "templatePointId": "pump.driveTemperature",
+      "type": {
+        "data": "FLOAT64",
+        "kind": "primitive"
+      },
+      "unit": "℃"
+    }
+  },
+  "difference": {
+    "members": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "added": [
+      "P103"
+    ],
+    "removed": [],
+    "missing": [],
+    "bindingChanges": [
+      "P103"
+    ]
+  },
+  "conflicts": [
+    {
+      "assetId": "P101",
+      "code": "TYPE_MISMATCH",
+      "pointer": "/type"
+    },
+    {
+      "assetId": "P102",
+      "code": "UNIT_MISMATCH",
+      "pointer": "/unit"
+    }
+  ],
+  "holder": "R1 held two members across R2, released and late retain rejected"
+}

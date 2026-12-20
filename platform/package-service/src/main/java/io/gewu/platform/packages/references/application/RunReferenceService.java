@@ -51,6 +51,15 @@ public final class RunReferenceService {
     return authorization(auth, scope);
   }
 
+  public record AssetAuthorization(Authorization identity, boolean writable) {}
+
+  /** 业务资产按组织空间授权，不向资产用户隐式授予 Kafka 原报文读取权。 */
+  public AssetAuthorization authorizeAssets(TestIdentityRealm.Authentication auth, String space) {
+    var scope = delegated(auth, space, Permission.ASSET_READ);
+    return new AssetAuthorization(authorization(auth, scope),
+        auth.user().grants().get(scope).contains(Permission.ASSET_WRITE));
+  }
+
   private static Authorization authorization(TestIdentityRealm.Authentication auth,Scope scope) {
     return new Authorization(scope.tenantId(),scope.orgId(),scope.spaceId(),auth.actorId(),auth.serviceActor(),
         Long.toString(deadline(auth)));

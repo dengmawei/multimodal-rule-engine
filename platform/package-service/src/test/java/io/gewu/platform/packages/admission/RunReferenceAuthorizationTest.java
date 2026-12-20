@@ -107,6 +107,26 @@ class RunReferenceAuthorizationTest {
   }
 
   private static final String ACQUISITION_USER = "fixture-acquisition-authorized-user-token";
+  private static final String ASSET_USER = "fixture-asset-authorized-user-token";
+
+  @Test
+  void assetGrantsAreSpaceSpecificAndIndependentOfKafkaAndRunPermissions() throws Exception {
+    for (var space : List.of(FIRST_SPACE, SECOND_SPACE)) {
+      mvc.perform(post(path(space) + "/assets").header("Authorization", "Bearer " + ASSET_USER)
+          .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.identity.spaceId").value(space.spaceId()))
+          .andExpect(jsonPath("$.writable").value(space.equals(FIRST_SPACE)));
+    }
+    for (String token : List.of(ACQUISITION_USER, FIRST_OPERATOR, READER)) {
+      mvc.perform(post(path(FIRST_SPACE) + "/assets").header("Authorization", "Bearer " + token)
+          .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER)).andExpect(status().isForbidden());
+    }
+    mvc.perform(post(path(FIRST_SPACE) + "/acquisition/read").header("Authorization", "Bearer " + ASSET_USER)
+        .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER)).andExpect(status().isForbidden());
+    mvc.perform(post(path(FIRST_SPACE) + "/assets").header("Authorization", "Bearer " + ASSET_USER)
+        .header("X-Gewu-Service-Authorization", "Bearer " + DELEGATE_ONLY)).andExpect(status().isForbidden());
+    verifyNoInteractions(store);
+  }
 
   @Test
   void acquisitionRequiresExactSpaceAndSeparateReadAndWriteGrants() throws Exception {
@@ -130,6 +150,9 @@ class RunReferenceAuthorizationTest {
   private static final String DEBUG_USER="fixture-debug-only-authenticated-user-token";
   private MockMvc controller() {
     var identities=new TestIdentityRealm(List.of(
+        account("asset-manager", ASSET_USER, false, Map.of(
+            FIRST_SPACE, Set.of(Permission.READ, Permission.ASSET_READ, Permission.ASSET_WRITE),
+            SECOND_SPACE, Set.of(Permission.READ, Permission.ASSET_READ))),
         account("device-manager", ACQUISITION_USER, false, Map.of(
             FIRST_SPACE, Set.of(Permission.READ, Permission.ACQUISITION_READ, Permission.ACQUISITION_WRITE),
             SECOND_SPACE, Set.of(Permission.READ, Permission.ACQUISITION_READ))),
