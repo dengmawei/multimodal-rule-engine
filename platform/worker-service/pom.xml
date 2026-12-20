@@ -24,6 +24,7 @@
     <dependency><groupId>io.gewu.platform</groupId><artifactId>execution-plan</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.gewu.platform</groupId><artifactId>plugin-verifier</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.apache.kafka</groupId><artifactId>kafka-clients</artifactId></dependency>
+    <dependency><groupId>redis.clients</groupId><artifactId>jedis</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency>

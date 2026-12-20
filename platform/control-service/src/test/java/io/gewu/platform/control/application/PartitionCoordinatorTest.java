@@ -203,6 +203,17 @@ class PartitionCoordinatorTest {
     assertThrows(IllegalArgumentException.class, () -> new PartitionCoordinator(start, access, journal));
   }
 
+  @Test void missingCommittedSequenceReportsTheAffectedPartitionAndStopsOpening() {
+    control.submit(a, first);
+    var second = new PartitionUpdate(new Input(21, 22, input.trigger(), input.inputDigest()),
+        encoded, encoded, List.of()).prepare(permit, control.head());
+    history.set(1, new Entry(null, second));
+    var failure = assertThrows(IllegalStateException.class, () -> new PartitionCoordinator(start, access, journal));
+    assertTrue(failure.getMessage().contains("PARTITION_REPLAY_GAP"), failure.getMessage());
+    assertTrue(failure.getMessage().contains(partition.toString()));
+    assertTrue(failure.getMessage().contains("[1,1]"));
+  }
+
   @Test void revokeDuringTransactionStopsWritesAndRequiresRecovery() {
     afterSend = () -> allowed = false;
     assertThrows(SecurityException.class, () -> control.submit(a, first));
@@ -248,6 +259,23 @@ class PartitionCoordinatorTest {
     control.submit(a, first);
     history.remove(0);
     assertThrows(IllegalStateException.class, () -> new PartitionCoordinator(start, access, journal));
+  }
+
+  @Test void confirmationRequiresExactPrefixLiveHolderAndUnchangedHead() {
+    var original = control.history(a, permit);
+    assertEquals(new Confirmation(start, start), original.confirm(start));
+    control.submit(a, first);
+    assertThrows(IllegalStateException.class, () -> original.resume(start));
+    var view = control.history(a, permit);
+    var head = control.head();
+    assertEquals(new Confirmation(start, head), view.confirm(start));
+    assertEquals(first, view.committed(1));
+    assertThrows(IllegalStateException.class, () -> view.confirm(new Boundary(partition, 1, 21, start.frameDigest())));
+    assertThrows(IllegalStateException.class, () -> view.resume(start));
+    assertEquals(new Authority(head, permit), view.resume(head));
+    control.assign(1, head, b);
+    assertThrows(IllegalStateException.class, () -> view.resume(head));
+    assertThrows(IllegalStateException.class, () -> view.committed(1));
   }
 
   @Test void successfulLookupCannotGrantAnOldWorkerPermissionToResume() {

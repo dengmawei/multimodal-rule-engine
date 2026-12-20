@@ -59,6 +59,12 @@ public final class PointGroup {
   }
 
   Association associate(BusinessReading update) {
+    replace(update);
+    return current(update);
+  }
+
+  /** 已提交增量只替换贡献，不重新执行集合关联、均温或输出。 */
+  void replace(BusinessReading update) {
     long time = update.reading().timestampMillis();
     if (time < lastTime) throw new IllegalStateException("EVENT_TIME_REGRESSION");
 
@@ -66,7 +72,6 @@ public final class PointGroup {
     latest.put(update.assetId(), update);
     lastTime = time;
     sequence = Math.incrementExact(sequence);
-    return current(update);
   }
 
   /** 下游重开时从已接管的最近值读取原集合，不能再次覆盖成员或增加关联序号。 */
