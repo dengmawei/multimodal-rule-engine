@@ -1,5 +1,6 @@
 package io.gewu.platform.control.api;
 
+import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.control.application.RunStartCoordinator;
 import io.gewu.platform.control.application.SampleDeliveryCoordinator;
 import io.gewu.platform.control.client.ControlJson;
@@ -50,6 +51,27 @@ public final class RunStartController {
   public RunStartController(RunStartCoordinator coordinator,SampleDeliveryCoordinator delivery) {
     this.coordinator=coordinator;
     this.delivery=delivery;
+  }
+
+  @PostMapping(path="/admission/{phase}", consumes="application/json")
+  public ResponseEntity<?> admission(@PathVariable String space,
+      @PathVariable String phase, HttpServletRequest request) throws IOException {
+    String bearer = caller(space, request);
+    Command command;
+    PointAdmission.Phase check;
+    try {
+      check = PointAdmission.Phase.valueOf(phase);
+      var input = ControlJson.fields(startBody(request), "graphId", "graphRevision", "planFingerprint");
+      var graph = ControlJson.text(input, "graphId");
+      command = new Command("admission", graph, graph, ControlJson.text(input, "graphRevision"),
+          ControlJson.text(input, "planFingerprint"));
+    } catch (IllegalArgumentException | JacksonException invalid) {
+      throw invalidRequest();
+    }
+
+    var result = coordinator.admission(bearer, space, command, check);
+    return reply(200, Map.of("graphId", command.graphId(), "graphRevision", command.graphRevision(),
+        "planFingerprint", command.planFingerprint(), "phase", phase, "decision", result));
   }
 
   @PostMapping(consumes="application/json")

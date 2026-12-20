@@ -2,13 +2,16 @@ package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
+import io.gewu.platform.json.ConfigurationJsonCodec;
 import io.gewu.platform.json.PackagePlanningWire.Context;
+import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.sdk.PointResources;
 import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.workbench.graph.domain.LogicalGraph;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 
 /** 读取权限只在一次图分析中有效。同一冻结引用只读一次，不向其他算子投影成员数据。 */
@@ -21,15 +24,22 @@ public final class GraphPointBindings {
   private static final String INPUT = "gewu.point.input";
   private static final String ASSOCIATION = "gewu.member.association";
   private final Reader reader;
+  private final Supplier<String> targetGrants;
 
   public GraphPointBindings(Reader reader) {
+    this(reader, () -> "");
+  }
+
+  public GraphPointBindings(Reader reader, Supplier<String> targetGrants) {
     this.reader = reader;
+    this.targetGrants = targetGrants;
   }
 
   record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures) {}
 
   Result prepare(String bearer, Identity space, LogicalGraph graph, Context base, long deadline)
       throws InterruptedException {
+    var grants = new HashSet<>(Arrays.asList(targetGrants.get().split(",")));
     var contexts = new HashMap<Identity, Context>();
     var failures = new LinkedHashMap<String, GraphSemanticAnalyzer.Issue>();
     var references = new HashMap<String, SnapshotRef>();
@@ -39,9 +49,34 @@ public final class GraphPointBindings {
       var id = new Identity(node.nodeId());
       contexts.put(id, base);
       var type = node.packageBinding().operatorType();
+      if ("gewu.result.output".equals(type)) {
+        var targets = targetContext(space, base, GraphDocuments.read(node.configJson()), grants);
+        if (targets == null) {
+          failures.put(node.nodeId(), new GraphSemanticAnalyzer.Issue(
+              "TARGET_SCOPE_DENIED", node.nodeId(), null, "result", "targets", null));
+        } else contexts.put(id, targets);
+        continue;
+      }
       if (!INPUT.equals(type) && !ASSOCIATION.equals(type)) continue;
       var input = INPUT.equals(type);
       var config = GraphDocuments.read(node.configJson());
+      // 样例批准的上限是 15 秒。区分无效参数与越权，最终仍须满足原包 schema 和精确配置许可。
+      if (!input && config.has("validForMillis")) {
+        // 规范化可能把 15000 写成 1.5E+4。按精确十进制值判断，避免按 JSON 词法或浮点舍入判定。
+        var millis = new ConfigurationJsonCodec().canonicalize(node.configJson()).value().values().get("validForMillis");
+        String reason = null;
+        if (!(millis instanceof PublicValue.DecimalValue number)
+            || number.value().signum() <= 0 || number.value().scale() > 0) {
+          reason = "VALIDITY_INVALID";
+        } else if (number.value().compareTo(java.math.BigDecimal.valueOf(15_000)) > 0) {
+          reason = "VALIDITY_SCOPE_DENIED";
+        }
+        if (reason != null) {
+          failures.put(node.nodeId(), new GraphSemanticAnalyzer.Issue(
+              reason, node.nodeId(), null, "sample", "validForMillis", null));
+          continue;
+        }
+      }
       String port = input ? "reading" : "sample";
       String field = input ? config.path("fieldPath").asString("fieldPath") : "snapshot";
       var ref = config.path("snapshot");
@@ -91,6 +126,28 @@ public final class GraphPointBindings {
       }
     }
     return new Result(contexts, failures);
+  }
+
+  /** 目标权限由空间授予，禁止从图配置推导权限。只向输出包提供本节点请求的已授权修订。 */
+  private static Context targetContext(Identity space, Context base, JsonNode config, Set<String> grants) {
+    var targets = config.path("targets");
+    if (!targets.isArray() || targets.isEmpty()) return null;
+    var resources = new HashMap<Identity, ResourceSnapshot>();
+    try {
+      for (var item : targets) {
+        var id = new Identity(text(item, "id"));
+        var revision = new Revision(text(item, "bindingRevision"));
+        if (!grants.contains(space.value() + "/" + id.value() + "/" + revision.value())) return null;
+        var digest = PlanningFingerprint.of("result-target-v1", List.of(space, id, revision));
+        var description = new PublicValue.ObjectValue(Map.of(
+            "bindingRevision", new PublicValue.TextValue(revision.value())));
+        resources.put(id, new ResourceSnapshot(id, ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
+            digest, description, Set.of("result.publish")));
+      }
+      return new Context(base.revision(), resources);
+    } catch (IllegalArgumentException invalid) {
+      return null;
+    }
   }
 
   private static String text(JsonNode value, String key) {

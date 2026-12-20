@@ -410,3 +410,18 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 
 `OPERATORS_PREPARED` 表示当前会话持有业务算子实例。后续连接器、Unit 和执行门使用各自的就绪证据。会话更换时保留原命令及包保护，旧会话的资源结算需独立的退出证明。验收选项 `-Dwp03.worker=true` 在上述真实配置下启动四个独立制品。
 
+
+## 机组均温计划准入
+
+[预览与准入复跑](../docs/point-admission/README.md)使用现有图保存、包规划、运行准备、资产目录及固定 Worker 会话。按环境替换 [四节点规划清单](graph-temperature-profile.json.example) 的空间、来源、快照、包摘要和连接器描述摘要，审批后交给工作台已有的 `gewu.graph-workbench.profile-file`。样例的连接器摘要仅用于离线测试。包服务需启用图引用和运行引用，操作身份需具有图规划、资产读取及启动权限。控制服务 `request.timeout-millis` 要覆盖工作台整图重查，默认 10000 毫秒，冷启动可在受控运行文件中按实际预算设置为 60000 毫秒。代理与客户端超时也应留足余量。
+
+下列非敏感配置由各服务 Nacos 下发，三个新增授权或能力项均默认为空。未完成授权时无法通过均温启动检查。
+
+| 服务 | 配置项 | 内容 |
+| --- | --- | --- |
+| 工作台 | gewu.graph-workbench.asset-service-id | 启用资产复核时指定 control-service |
+| 工作台 | gewu.graph-workbench.result-target-grants | 逗号分隔的空间/目标/绑定修订，如 `plant-a/A/7`，仅授予对应空间中通过规划授权的输出 |
+| 控制 | gewu.run-start.point-worker-grant | 单个固定宿主的空间/Worker 标识/已审批 SDK 摘要，摘要带 sha256 前缀，需与当前 Worker 实测值完全相同 |
+| Worker | gewu.worker-preparation.point-capabilities | 逗号分隔的已验证能力，关联包要求 `KEYED_STATE_V1`，只声明已部署并符合计划要求的能力 |
+
+启动前启用 `gewu.assets.enabled`、`gewu.run-start.worker-enabled` 和 `gewu.worker-preparation.enabled`。固定会话继续使用受控 `worker.origin` 和内部凭据，内部证据接口不代理到公网。更改授权后确认对应服务配置已生效，再按原修订复查。检查通过不授予目标调用凭据。

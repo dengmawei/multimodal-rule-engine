@@ -1,0 +1,72 @@
+{
+  "profile": "group-temperature-v1",
+  "ordering": [
+    "ordered"
+  ],
+  "time": [
+    "point-event-time-ms-v1"
+  ],
+  "publication": [
+    "every-result"
+  ],
+  "resourceClasses": [
+    "standard"
+  ],
+  "keyEncodings": [
+    "asset-key",
+    "group-key"
+  ],
+  "exchange": {
+    "FORWARD": [
+      "ordered"
+    ],
+    "KEY_BY": [
+      "ordered"
+    ]
+  },
+  "stateFormats": [
+    {
+      "kind": "MAP",
+      "codecId": "public-value-json",
+      "version": "1"
+    }
+  ],
+  "bindings": [
+    {
+      "spaceId": "plant-a",
+      "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "role": "SOURCE",
+      "configJson": "{\"sourceInstanceId\":\"topic-instance-7\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"parserRevision\":\"3\",\"fieldPath\":\"properties.de\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\",\"snapshot\":{\"spaceId\":\"plant-a\",\"groupId\":\"G1\",\"revision\":\"1\",\"contentDigest\":\"sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d\"}}",
+      "retainedPartitionOutputs": [],
+      "connectorProfile": "point-input-v1",
+      "connectorDescriptorDigest": "sha256:790c36f45cb44bc90f30ac09d294757d742fdd89be7a47945f8484e0fa7803e9"
+    },
+    {
+      "spaceId": "plant-a",
+      "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+      "role": "OPERATOR",
+      "configJson": "{\"groupId\":\"G1\",\"members\":[\"P101\",\"P102\"],\"memberKey\":\"assetId\",\"selection\":\"LATEST_PER_MEMBER\",\"validForMillis\":15000,\"upperBound\":\"EXCLUSIVE\",\"missing\":\"WAIT_FOR_ALL\",\"trigger\":\"EACH_NEW_SAMPLE\",\"snapshot\":{\"spaceId\":\"plant-a\",\"groupId\":\"G1\",\"revision\":\"1\",\"contentDigest\":\"sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d\"}}",
+      "retainedPartitionOutputs": [
+        "members"
+      ]
+    },
+    {
+      "spaceId": "plant-a",
+      "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+      "role": "OPERATOR",
+      "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"weight\":\"EQUAL_PER_ASSET\",\"valueField\":\"temperature\",\"unit\":\"℃\"}",
+      "retainedPartitionOutputs": [
+        "average"
+      ]
+    },
+    {
+      "spaceId": "plant-a",
+      "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+      "role": "SINK",
+      "configJson": "{\"ruleVersion\":\"V3\",\"targets\":[{\"id\":\"A\",\"bindingRevision\":\"7\"}],\"publish\":\"EVERY_RESULT\"}",
+      "retainedPartitionOutputs": [],
+      "connectorProfile": "receipt-output-v1",
+      "connectorDescriptorDigest": "sha256:80904d01861431fddf69b8489df9f096fb901706e920d8bf14e03263d460492c"
+    }
+  ]
+}

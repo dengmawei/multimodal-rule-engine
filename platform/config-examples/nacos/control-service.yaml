@@ -67,6 +67,8 @@ gewu:
     # 单次读取帧明细，允许 1～512；持续运行的来源保管、待捕获和交付继续独立统计。
     max-frame-details: 512
   run-start:
+    # 均温准入必需，Nacos 授予空间/Worker标识/SDK摘要，默认空，拒绝启动。更换 SDK 后重新核对。
+    point-worker-grant: ""
     enabled: true
     workbench-service-id: workbench-service
     packages-service-id: package-service

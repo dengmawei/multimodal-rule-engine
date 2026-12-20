@@ -1,5 +1,6 @@
 package io.gewu.platform.control.application;
 
+import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.InitialUnitPreparation;
 import io.gewu.platform.plan.SampleRound;
@@ -9,6 +10,9 @@ import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
   IdentityProof identity();
+  default PointAdmission.Host pointHost() {
+    throw new io.gewu.platform.control.domain.RunStartException("WORKER_EVIDENCE_UNAVAILABLE", 503);
+  }
   Receipt query(Command command);
   Receipt prepare(Command command);
   InitialUnitPreparation.Ready prepareUnits(Command command);

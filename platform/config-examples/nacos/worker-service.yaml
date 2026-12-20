@@ -11,5 +11,7 @@ gewu:
     enabled: false
     bounded-stages-enabled: false
   worker-preparation:
+    # 均温准入必需，Nacos 声明本机已验证的算子能力，逗号分隔，如 KEYED_STATE_V1。默认空，无能力。
+    point-capabilities: ""
     enabled: true
     package-service-id: package-service

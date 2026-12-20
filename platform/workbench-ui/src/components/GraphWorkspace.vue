@@ -2,6 +2,7 @@
 import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
 import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
+import PointPreview from '../graph/PointPreview.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
@@ -191,6 +192,9 @@ function save(){
 
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
+  VALIDITY_INVALID:'有效期必须大于 0 秒。',
+  VALIDITY_SCOPE_DENIED:'有效期超过样例授权上限 15 秒。',
+  TARGET_SCOPE_DENIED:'无权向当前目标绑定修订发布结果。',
   INPUT_EVENT_INCOMPATIBLE:'输入事件不兼容，请检查上游是否提供所需字段或成员集合。',
   BINDING_MISSING:'机组成员缺少测点绑定。请补齐绑定后重新预览。',
   SNAPSHOT_MISMATCH:'资产快照已变化，请核对原修订后重新选点。',
@@ -363,6 +367,18 @@ function updateNode(node,change){
   pendingPort.value=null;
   changeGraph({nodes:graph.value.nodes.map(item=>item.nodeId===node.nodeId?{...item,...change}:item)});
 }
+const associationConfig=computed(()=>{
+  if(selectedNode.value?.operatorType!=='gewu.member.association')return null;
+  try{return configForPage(selectedNode.value.configJson);}catch{return null;}
+});
+function changeValidity(event){
+  const seconds=event.target.valueAsNumber;
+  if(!Number.isSafeInteger(seconds)||seconds<0||!Number.isSafeInteger(seconds*1000)){
+    event.target.value=associationConfig.value.validForMillis/1000;
+    return;
+  }
+  updateNode(selectedNode.value,{configJson:canonicalWireValue({...associationConfig.value,validForMillis:seconds*1000})});
+}
 const inputConfig=computed(()=>{
   if(selectedNode.value?.operatorType!=='gewu.point.input')return null;
   try{return configForPage(selectedNode.value.configJson);}catch{return null;}
@@ -517,7 +533,7 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
         <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
         <button v-if="hasPlan" class="secondary" @click="debugSaved">调试规则</button>
-        <button v-if="hasPlan" class="primary" @click="run">运行此修订</button>
+        <button v-if="hasPlan&&!graph.nodes.some(n=>n.operatorType==='gewu.member.association')" class="primary" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
     </div>
@@ -669,6 +685,10 @@ onBeforeUnmount(()=>editor.discardPreview());
           <button class="text-button" @click="emit('references')">查看草稿引用清单</button>
           <p v-if="nodeIssues(selectedNode).length" class="notice small">{{diagnosticLabels[nodeIssues(selectedNode)[0].code]||'该节点需要调整，请查看下方诊断。'}}</p>
           <button class="primary" :disabled="!exactPackage(selectedNode)" @click="openConfig(selectedNode)"><SignalIcon name="tune"/>设置参数</button>
+          <label v-if="associationConfig">有效期（秒）
+            <input type="number" min="0" step="1" :disabled="!writable||!!state.saving||state.pending"
+              :value="associationConfig.validForMillis/1000" @change="changeValidity">
+          </label>
           <template v-if="inputConfig">
             <p v-if="inputConfig.snapshot" class="small">{{inputConfig.snapshot.groupId}} · R{{inputConfig.snapshot.revision}} · {{inputConfig.fieldPath}}</p>
             <p v-else class="notice">当前草稿缺少测点绑定，请重新选点。</p>
@@ -726,6 +746,9 @@ onBeforeUnmount(()=>editor.discardPreview());
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
         <p v-else class="graph-pill" data-testid="graph-analysis-status">{{ statusLabels[state.analysis.status] }}</p>
         <template v-if="state.analysisCurrent&&state.analysis.plan">
+          <PointPreview v-if="active&&graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
+            :api="api" :draft="draft" :analysis="state.analysis" :saved="Boolean(hasPlan)"
+            :catalog="catalog" @locate="locate" @run="run"/>
           <p>{{ state.analysis.plan.stages.length }} 个执行阶段 · {{ state.analysis.plan.exchanges.length }} 条阶段交换</p>
           <div v-for="stage in state.analysis.plan.stages" :key="stage.stageId" class="graph-result-row">
             <strong>{{ {SOURCE:'来源',OPERATOR:'计算',SINK:'输出'}[stage.role]||stage.role }}</strong>

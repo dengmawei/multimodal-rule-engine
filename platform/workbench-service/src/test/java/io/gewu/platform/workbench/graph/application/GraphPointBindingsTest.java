@@ -7,7 +7,15 @@ import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.workbench.graph.domain.*;
+import io.gewu.examples.temperature.*;
+import io.gewu.platform.json.ConfigurationJsonCodec;
+import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.sdk.*;
+import io.gewu.platform.workbench.graph.application.GraphSemanticAnalyzer.*;
 import java.io.IOException;
+import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -48,6 +56,118 @@ class GraphPointBindingsTest {
 
   private String reference() throws IOException {
     return GraphDocuments.read(new AssetBindingSnapshotJsonCodec().write(snapshot())).path("ref").toString();
+  }
+
+  @Test void validityIsCheckedBeforePackageSchemaAndTargetGrantsAreExplicit() throws Exception {
+    var snapshot = snapshot();
+    var nodes = graph(reference()).nodes();
+    var original = nodes.get(1);
+    var output = new LogicalGraph.Node("out",
+        new GraphPackageBinding(original.packageBinding().digest(), "gewu.result.output", 2),
+        "{\"targets\":[{\"id\":\"A\",\"bindingRevision\":\"7\"}]}");
+    for (int millis : List.of(0, 15000, 90000)) {
+      var associate = new LogicalGraph.Node("associate", original.packageBinding(),
+          new ConfigurationJsonCodec().canonicalize(original.configJson().replaceFirst(
+              "\\{", "{\"validForMillis\":" + millis + ",")).json());
+      var input = new LogicalGraph(List.of(associate, output), List.of());
+      var result = new GraphPointBindings((token, ref, budget) -> snapshot)
+          .prepare("user", space, input, base, System.nanoTime() + 1_000_000_000);
+      if (millis == 15000) assertFalse(result.failures().containsKey("associate"));
+      else {
+        var issue = result.failures().get("associate");
+        assertNotNull(issue);
+        assertEquals(millis == 0 ? "VALIDITY_INVALID" : "VALIDITY_SCOPE_DENIED", issue.code());
+        assertEquals("validForMillis", issue.fieldPath());
+      }
+      assertTrue(result.failures().containsKey("out"));
+      assertEquals("TARGET_SCOPE_DENIED", result.failures().get("out").code());
+    }
+  }
+
+  @Test void targetGrantBindsSpaceRevisionAndNode() throws Exception {
+    var nodes = graph(reference()).nodes();
+    var output = new LogicalGraph.Node("out",
+        new GraphPackageBinding(nodes.get(0).packageBinding().digest(), "gewu.result.output", 2),
+        "{\"targets\":[{\"id\":\"A\",\"bindingRevision\":\"7\"}]}");
+    var input = new LogicalGraph(List.of(output, nodes.get(2)), List.of());
+    for (var grant : List.of("plant-a/A/7", "plant-b/A/7", "plant-a/A/8")) {
+      var result = new GraphPointBindings((token, ref, budget) -> fail(), () -> grant)
+          .prepare("user", space, input, base, System.nanoTime() + 1_000_000_000);
+      assertTrue(result.contexts().get(new Identity("mean")).resources().isEmpty());
+      if (grant.equals("plant-a/A/7")) {
+        var target = result.contexts().get(new Identity("out")).resources().get(new Identity("A"));
+        assertEquals(Set.of("result.publish"), target.permittedActions());
+        assertEquals(new PublicValue.TextValue("7"), target.description().values().get("bindingRevision"));
+      } else assertEquals("TARGET_SCOPE_DENIED", result.failures().get("out").code());
+    }
+  }
+
+  /** 使用四个正式 Planner。发现阶段以样例回执替代包服务，不把它作为真实上架或持有证明。 */
+  @Test void approvedProfileCompilesFourOperatorsAndFreezesAuthorizedTarget() throws Exception {
+    var json = Files.readString(Path.of("../config-examples/graph-temperature-profile.json.example"));
+    var settings = GraphDocuments.decode(json, GraphPlanningProfile.Settings.class);
+    var profile = new GraphPlanningProfile(settings);
+    var ids = List.of("input", "associate", "mean", "output");
+    var types = List.of("gewu.point.input", "gewu.member.association", "gewu.set.mean", "gewu.result.output");
+    List<OperatorPlanner> planners = List.of(new PointSource.Planner(), new MemberAssociation.Planner(),
+        new SetMean.Planner(), new ResultSink.Planner());
+    var nodes = new ArrayList<LogicalGraph.Node>();
+    for (int i = 0; i < ids.size(); i++) {
+      var binding = settings.bindings().get(i);
+      nodes.add(new LogicalGraph.Node(ids.get(i), new GraphPackageBinding(binding.packageDigest(), types.get(i), 2),
+          new ConfigurationJsonCodec().canonicalize(binding.configJson()).json()));
+    }
+    var graph = new LogicalGraph(nodes, List.of(
+        edge("input", "reading", "associate", "sample"),
+        edge("associate", "members", "mean", "collection"),
+        edge("mean", "average", "output", "result")));
+    var prepared = new GraphPointBindings((token, ref, budget) -> snapshot(), () -> "plant-a/A/7")
+        .prepare("user", space, graph, profile.context(space), System.nanoTime() + 1_000_000_000);
+    assertTrue(prepared.failures().isEmpty(), prepared.failures().toString());
+
+    var analysis = new GraphSemanticAnalyzer().analyze(graph, new NodePlanner() {
+      private ResolvedNode resolveNode(LogicalGraph.Node node, InputContracts inputs) {
+        var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
+        var id = new Identity(node.nodeId());
+        var ctx = prepared.contexts().get(id);
+        var binding = node.packageBinding();
+        var context = new ResolveContext(id, ctx.revision(), ctx.resources(), Set.of("KEYED_STATE_V1"),
+            new ResolveContext.Binding(new PackageDigest(binding.digest()), binding.operatorType(), config.fingerprint()));
+        return planners.get(ids.indexOf(node.nodeId())).resolve(context, new ConfigView(config.value()), inputs);
+      }
+
+      public Reply<Discovery> discover(LogicalGraph.Node node) {
+        var resolved = resolveNode(node, new InputContracts(Map.of()));
+        var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
+        var context = prepared.contexts().get(resolved.nodeId());
+        return new Reply<>("OK", new Discovery(node.nodeId(), node.packageBinding(), new Identity("approved"),
+            config.json(), config.fingerprint(), resolved.portShape(),
+            PlanningFingerprint.of("node-resource-context-v1", context)), List.of());
+      }
+
+      public Reply<Resolution> resolve(Discovery proof, InputContracts inputs) {
+        var node = nodes.get(ids.indexOf(proof.nodeId()));
+        return new Reply<>("OK", new Resolution(proof.binding(), proof.validationAttempt(), resolveNode(node, inputs)),
+            List.of());
+      }
+    }, prepared.failures());
+    var planned = new StagePlanner().plan(analysis, profile.approved(space, analysis), List.of(), profile.capabilities());
+    assertNotNull(planned.plan(), planned.issues().toString());
+
+    var encoded = ExecutionPlanCodec.freeze(planned.plan());
+    Files.writeString(Path.of("target/temperature-admission.json"), encoded.payload());
+    var frozen = ExecutionPlanCodec.read(encoded);
+    assertEquals(planned.plan(), frozen);
+    assertEquals(3, frozen.exchanges().size());
+    assertEquals(List.of("P101", "P102"), PointAdmission.scope(frozen, "plant-a").members());
+    var sink = frozen.nodes().stream().filter(node -> "output".equals(node.resolved().nodeId().value()))
+        .findFirst().orElseThrow().resolved();
+    assertEquals(Set.of(new Identity("A")), sink.fixedDependencies().keySet());
+  }
+
+  private LogicalGraph.Edge edge(String from, String output, String to, String input) {
+    return new LogicalGraph.Edge(from + "-" + to, new LogicalGraph.Endpoint(from, output),
+        new LogicalGraph.Endpoint(to, input));
   }
 
   @Test void shareOnlyWithinRequestAndLimitEachGrant() throws Exception {

@@ -189,6 +189,29 @@ public final class GraphWorkbenchService {
         evidence, plan == null ? null : plan.planFingerprint().value(), bindings, List.copyOf(issues));
   }
 
+  /** 发布和启动每次重取包规划回执、目标许可和冻结快照。任何代次漂移均不得以新计划替换原计划。 */
+  public void recheckPointPlan(String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
+    var draft = drafts.get(actor, graph);
+    if (!revision.value().equals(draft.revision())) throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
+    var snapshot = draft.snapshot();
+    var input = GraphDocuments.input("point-check", revision.value(), snapshot.title(),
+        snapshot.graphJson(), snapshot.editorStateJson());
+
+    Analyzed current;
+    try {
+      current = analyze(bearer, actor.spaceId(), input);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    }
+    if ("FAILED".equals(current.view().status())) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    if (current.view().diagnostics().stream().anyMatch(issue -> "TARGET_SCOPE_DENIED".equals(issue.code()))) {
+      throw new GraphException("TARGET_SCOPE_DENIED", 403);
+    }
+    if (!frozen.equals(current.plan())) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
+    current(actor, graph, revision);
+  }
+
   private void current(GraphActor actor,String graph,Revision expected) {
     if (!expected.value().equals(drafts.get(actor,graph).revision()))
       throw new GraphException("GRAPH_REVISION_CONFLICT",409);

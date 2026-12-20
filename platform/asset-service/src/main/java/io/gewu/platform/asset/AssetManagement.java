@@ -138,9 +138,20 @@ public final class AssetManagement {
 
   /** 对比历史与待补绑候选，基准必须是仍可读的同空间机组精确版本。 */
   public Comparison compare(Access access, SnapshotRef ref, String groupRevision) {
+    return compareDirectory(access, ref, Objects.requireNonNull(groupRevision));
+  }
+
+  /** 准入由资产方在同一次目录读取中确定当前机组和绑定，避免由浏览器指定待比较的范围。 */
+  public Comparison compareCurrent(Access access, SnapshotRef ref) {
+    return compareDirectory(access, ref, null);
+  }
+
+  private Comparison compareDirectory(Access access, SnapshotRef ref, String groupRevision) {
     var before = read(access, ref);
     var directory = sessions.transaction(mapper -> load(mapper, access.space().value(), false));
-    var group = directory.group(ref.groupId().value(), groupRevision);
+    var group = groupRevision == null ? directory.groups().get(ref.groupId().value())
+        : directory.group(ref.groupId().value(), groupRevision);
+    if (group == null) throw new IllegalArgumentException("SNAPSHOT_UNAVAILABLE");
     var selection = directory.select(group, before.template().templatePointId().value());
     access.check(false);
     boolean changedStream = selection.origin() != null && !before.stream().ref().equals(selection.origin().ref());

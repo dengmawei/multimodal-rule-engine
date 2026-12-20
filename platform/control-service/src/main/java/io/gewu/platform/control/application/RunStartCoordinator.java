@@ -20,6 +20,8 @@ import io.gewu.platform.control.domain.SampleResultPolicy;
 import io.gewu.platform.control.domain.TimeExecution;
 import io.gewu.platform.control.domain.TimeRecovery;
 import io.gewu.platform.plan.ExecutionFrame;
+import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlanCodec;
 import io.gewu.platform.plan.BoundedStagePlan;
 import io.gewu.platform.plan.SamplePlanAdmission;
@@ -43,6 +45,7 @@ public final class RunStartCoordinator {
   private final boolean boundedStages;
   private final boolean strictAsync;
   private final StageReplicaDriver stageReplicas;
+  private final PointAdmissionService points;
 
   public RunStartCoordinator(RunStartStore store, RunPreparationAuthority authority, SamplePlanAdmission.Profile profile,
       WorkerPreparationAuthority worker) {
@@ -79,6 +82,15 @@ public final class RunStartCoordinator {
   public RunStartCoordinator(RunStartStore store, RunPreparationAuthority authority, SamplePlanAdmission.Profile profile,
       WorkerPreparationAuthority worker, SampleAttemptTelemetry telemetry, SampleResultPolicy sampleResults,
       boolean timeExecution, boolean boundedStages, boolean strictAsync, StageReplicaDriver stageReplicas) {
+    this(store, authority, profile, worker, telemetry, sampleResults, timeExecution, boundedStages,
+        strictAsync, stageReplicas, null);
+  }
+
+  public RunStartCoordinator(RunStartStore store, RunPreparationAuthority authority, SamplePlanAdmission.Profile profile,
+      WorkerPreparationAuthority worker, SampleAttemptTelemetry telemetry, SampleResultPolicy sampleResults,
+      boolean timeExecution, boolean boundedStages, boolean strictAsync, StageReplicaDriver stageReplicas,
+      PointAdmissionService points) {
+    this.points = points;
     this.store = store;
     this.authority = authority;
     this.profile = profile;
@@ -95,6 +107,29 @@ public final class RunStartCoordinator {
   public RunStartCoordinator withDebugAuthority(RunPreparationAuthority debugAuthority) {
     return new RunStartCoordinator(store, debugAuthority, profile, worker, telemetry, sampleResults,
         timeExecution, boundedStages, strictAsync);
+  }
+
+  /** 两次只读检查都从服务端重新取证，不写运行记录，也不把上次检查当作令牌。 */
+  public PointAdmission.Decision admission(String bearer, String space, Command command, PointAdmission.Phase phase) {
+    var actor = authority.authorize(bearer, space);
+    var plan = ExecutionPlanCodec.read(authority.plan(bearer, actor, command));
+    if (!plan.planFingerprint().value().equals(command.planFingerprint())) {
+      throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
+    }
+    return checkPoints(bearer, actor, plan, phase);
+  }
+
+  private PointAdmission.Decision checkPoints(String bearer, Actor actor, ExecutionPlan plan, PointAdmission.Phase phase) {
+    if (points == null) throw new RunStartException("ASSET_SERVICE_UNAVAILABLE", 503);
+    return points.check(bearer, actor, plan, phase, () -> requireWorker().pointHost());
+  }
+
+  private void requirePointStart(String bearer, Actor actor, ExecutionPlan plan) {
+    if (!PointAdmission.uses(plan)) return;
+    var result = checkPoints(bearer, actor, plan, PointAdmission.Phase.START);
+    if (!"STARTABLE".equals(result.code())) {
+      throw new RunStartException(result.code(), "WAITING_CAPACITY".equals(result.code()) ? 429 : 409);
+    }
   }
 
   public Row submit(String bearer, String space, Command command) {
@@ -120,6 +155,7 @@ public final class RunStartCoordinator {
     if (row.phase() == Phase.ACCEPTED) {
       var frozen = authority.plan(bearer, actor, row.command());
       var plan = ExecutionPlanCodec.read(frozen);
+      requirePointStart(bearer, actor, plan);
       InputProgress.source(plan);
       if (SamplePlanAdmission.usesBoundedStageTime(plan)) validateSample(frozen);
       row = store.fix(actor, row, Spec.from(row.command(), frozen));
@@ -419,13 +455,22 @@ public final class RunStartCoordinator {
     Actor actor = authority.authorize(bearer, space);
     Row row = store.find(actor, request);
     if (row.phase() == Phase.ABORTING) return settleAbort(actor, row);
+    boolean continuing = row.phase() == Phase.PREPARING;
     if (row.phase() == Phase.ACCEPTED) {
       var frozen = authority.plan(bearer, actor, row.command());
+      requirePointStart(bearer, actor, ExecutionPlanCodec.read(frozen));
       validateSample(frozen);
       row = store.fix(actor, row, Spec.from(row.command(), frozen));
     }
     if (row.phase() != Phase.PREPARING) return row;
-    validateSample(row.spec().frozen());
+    var fixed = row.spec().frozen();
+    if (continuing && PointAdmission.uses(ExecutionPlanCodec.read(fixed))) {
+      // 准备接续可能跨越撤权、目录变更或资源等待，必须按原命令重新核验，不能替换已固定的正文。
+      var refreshed = authority.plan(bearer, actor, row.command());
+      if (!fixed.equals(refreshed)) throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
+      requirePointStart(bearer, actor, ExecutionPlanCodec.read(refreshed));
+    }
+    validateSample(fixed);
     int advanced = 0;
     for (Reference reference : store.references(actor, row)) {
       if (reference.state() != ReferenceState.PENDING) continue;
