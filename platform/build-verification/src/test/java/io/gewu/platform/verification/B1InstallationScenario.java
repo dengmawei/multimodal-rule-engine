@@ -211,6 +211,17 @@ final class B1InstallationScenario {
     return token;
   }
 
+  void revokePeerRead() throws Exception {
+    var file = root.resolve("identities.properties");
+    var identities = new Properties();
+    try (var reader = Files.newBufferedReader(file)) { identities.load(reader); }
+    String prefix = "account.workbench-reader.";
+    assertEquals("2", identities.getProperty(prefix + "grantCount"));
+    identities.setProperty(prefix + "grantCount", "1");
+    for (String key : List.of("tenant", "org", "permissions")) identities.remove(prefix + "grant.1." + key);
+    save(file, identities);
+  }
+
   void enableRunControl() throws Exception {
     var identities = new Properties();
     try (var reader = Files.newBufferedReader(root.resolve("identities.properties"))) { identities.load(reader); }

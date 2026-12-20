@@ -190,8 +190,17 @@ class GraphPlanningApplicationsIT {
           peer.install(http,workbenchOrigin,second);
           peer.verifyPersistentFacts(second);
           var right=preparePeerGraph(http,workbenchOrigin,business,peer,left.graph(),false);
+          // 隔离身份文件只在包服务启动时装载。保持浏览器和工作台存活，原端口重启相同制品。
+          var change = new AccessChange(sharedReader, () -> {
+            stop(p);
+            business.revokePeerRead();
+            pkg.setProperty("server.port",Integer.toString(URI.create(packageOrigin).getPort()));
+            var restarted=start("package-service",root,evidence,pkg);
+            processes.add(restarted);
+            awaitHttp(http,packageOrigin,restarted);
+          });
           facts.put("browserRoles",runScopeBrowser(root,evidence,http,browser,business,peer,reader,
-              packageOrigin,workbenchOrigin,left.graph(),right.graph(),sharedReader));
+              packageOrigin,workbenchOrigin,left.graph(),right.graph(),change));
           facts.put("complete",true);
           complete=true;
           return;
@@ -652,9 +661,12 @@ class GraphPlanningApplicationsIT {
     workbench.setProperty("gewu.t06.workbench-file",save(root.resolve("sessions.properties"),sessions).toString());
   }
 
+  private interface Revoke { void run() throws Exception; }
+  private record AccessChange(String reader, Revoke revoke) {}
+
   private Object runScopeBrowser(Path root,Path evidence,HttpClient http,Browser browser,B1InstallationScenario business,
       B1InstallationScenario peer,String reader,String packageOrigin,String workbenchOrigin,String graph,String peerGraph,
-      String sharedReader)
+      AccessChange change)
       throws Exception {
     Process nginx=null,chrome=null;
     try {
@@ -666,18 +678,29 @@ class GraphPlanningApplicationsIT {
           "right",Map.of("space",peer.space(),"graph",peerGraph,"token",peer.userToken()),
           "evidenceFile",evidence.resolve("browser-scope-facts.json").toString(),
           "privateFailureFile",root.resolve("browser-scope-private-error.txt").toString()));
-      if (sharedReader!=null) config.put("sharedReader",sharedReader);
+      if (change!=null) config.put("sharedReader",change.reader());
       var privateConfig=Files.writeString(root.resolve("browser-scope-private.json"),json.writeValueAsString(config));
       chrome=new ProcessBuilder(Objects.requireNonNull(System.getProperty("t07.node")),
           "tests/acceptance/scope-nginx-runner.mjs",privateConfig.toString())
           .directory(SourcePolicy.root().resolve("workbench-ui").toFile()).redirectErrorStream(true)
           .redirectOutput(evidence.resolve("browser-scope-runner.log").toFile()).start();
+      if (change!=null) {
+        var request=root.resolve("revoke-peer");
+        long until=System.nanoTime()+Duration.ofSeconds(100).toNanos();
+        while (!Files.exists(request) && chrome.isAlive() && System.nanoTime()<until) Thread.sleep(100);
+        assertTrue(Files.exists(request),"browser did not reach revocation");
+        change.revoke().run();
+        Files.createFile(root.resolve("revoked"));
+      }
       assertTrue(chrome.waitFor(140,TimeUnit.SECONDS),"owned Chrome scope test timed out");
       assertEquals(0,chrome.exitValue(),"inspect browser scope facts and private failure if present");
       var report=json.readTree(Files.readString(evidence.resolve("browser-scope-facts.json")));
       assertTrue(report.path("complete").asBoolean());
       assertEquals(2,report.path("sessions").size());
-      if (sharedReader!=null) assertTrue(report.path("workspace").path("complete").asBoolean());
+      if (change!=null) {
+        assertTrue(report.path("workspace").path("complete").asBoolean());
+        assertEquals(403,report.path("workspace").path("revoked").asInt());
+      }
       var released=new ArrayList<Map<String,Object>>();
       for (var session : report.path("sessions")) {
         var proof=new LinkedHashMap<String,Object>();

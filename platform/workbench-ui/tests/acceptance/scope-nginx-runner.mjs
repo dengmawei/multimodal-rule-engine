@@ -1,5 +1,6 @@
 import {chromium, expect} from '@playwright/test';
 import {readFile, writeFile} from 'node:fs/promises';
+import {dirname,join} from 'node:path';
 import assert from 'node:assert/strict';
 import {verifyPluginRequests} from './plugin-request-audit.mjs';
 
@@ -127,7 +128,25 @@ async function verifyWorkspace() {
   await expect(page.locator('#credential')).toHaveValue('');
   await expect(page.locator('.graph-workbench')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(original.title);
-  facts.workspace={direct:200,reload:200,sameTitle:true,delayedDirectory:200,logoutBack:true,complete:true};
+  // 只暂停浏览器定时器，避免在包服务重启中途把连接失败误判为撤权。鉴权仍使用服务端实时时钟。
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+1000));
+  await connect(page,right.space,sharedReader);
+  await page.getByRole('button',{name:'规则编排'}).click();
+  await page.locator('.rule-row').click();
+  await expect(page.locator('.graph-header .mono')).toHaveText(right.graph);
+  const root=dirname(process.argv[2]);
+  await writeFile(join(root,'revoke-peer'),'');
+  await expect.poll(async()=>readFile(join(root,'revoked')).then(()=>true,()=>false),{timeout:75000}).toBe(true);
+  const rejected=page.waitForResponse(row=>row.url().endsWith('/operator-access'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const revoked=(await rejected).status();
+  assert.equal(revoked,403);
+  await expect(page.getByRole('alert')).toContainText('已无权');
+  await expect(page.locator('.graph-workbench')).toHaveCount(0);
+  await expectGraph(page,right,sharedReader,403);
+  await expectGraph(page,left,sharedReader,200);
+  facts.workspace={direct:200,reload:200,sameTitle:true,delayedDirectory:200,logoutBack:true,revoked,complete:true};
   await page.close();
 }
 
