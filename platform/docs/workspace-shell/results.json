@@ -1,0 +1,105 @@
+{
+  "issue": 30,
+  "sourceCommit": "ac2b38f92fc7fb6c2a47fa0f2ad78e704a44f9f8",
+  "date": "2026-12-20T18:00:23+08:00",
+  "environment": {
+    "os": "Windows",
+    "node": "v24.14.1",
+    "chrome": "159.0.8154.112",
+    "java": 17,
+    "mysql": "8.0.46",
+    "objectStore": "MinIO",
+    "proxy": "Nginx 1.31.10, local dual origin"
+  },
+  "build": {
+    "command": "npm run build",
+    "passed": true,
+    "assets": [
+      {
+        "file": "index-BHKmp_UB.css",
+        "sha256": "AA0C25B20316D18CDD8C2F1FF7763B51041109D21EEABB604463869CE9B2B5B5"
+      },
+      {
+        "file": "index-DbgN-9iy.js",
+        "sha256": "4C7C45A8AC29E311588C83440BF933D2627955D4BC78AF29C2FE899E404B3AA0"
+      }
+    ]
+  },
+  "frontend": {
+    "unit": {
+      "command": "npm test",
+      "passed": 72,
+      "skipped": 0
+    },
+    "browser": {
+      "command": "npm run test:browser",
+      "passed": 37,
+      "sample": "Protocol fixtures",
+      "viewports": [
+        "1920x1080",
+        "1440x900",
+        "1366x768",
+        "1038x617",
+        "390x844"
+      ]
+    }
+  },
+  "realServices": {
+    "scenario": "GraphPlanningApplicationsIT with workbench.sessionBrowser=true",
+    "run": "planning-applications-82d67385-1df2-4782-9339-09e953a6618f",
+    "complete": true,
+    "packageArtifactTests": 8,
+    "selectedIntegrationTests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "packageServiceSHA256": "9e940d119615ddb2fdb54b5c88b702a943916502e7727dfb30c3ea56be03f409",
+    "workbenchServiceSHA256": "dbd93d08cc272145fa6f0e9d1dd766a4a231e165395cf553065309d57b1b5568",
+    "steps": [
+      "isolated-space-and-read-only",
+      "right-organization-writer",
+      "shared-reader-direct-reload-switch-late-read-logout-back",
+      "unauthorized-space-connection"
+    ],
+    "workspace": {
+      "direct": 200,
+      "reload": 200,
+      "sameTitle": true,
+      "delayedDirectory": 200,
+      "logoutBack": true,
+      "revoked": 403,
+      "complete": true
+    },
+    "assertedHttpStatus": {
+      "readerOwnGraph": 200,
+      "readerOtherGraph": 403,
+      "readerCreateGraph": 403,
+      "writerOtherGraph": 403,
+      "sharedReaderAfterRevocation": {
+        "otherGraph": 403,
+        "ownGraph": 200
+      }
+    },
+    "pluginRequestsWithCompleteHeaders": 2,
+    "closedSessions": [
+      {
+        "packageGrantReleased": true,
+        "workbenchAtomicAudit": [
+          "SESSION_ACCEPTED",
+          "SESSION_READY",
+          "SESSION_CLOSE_REQUESTED",
+          "SESSION_CLOSED"
+        ]
+      },
+      {
+        "packageGrantReleased": true,
+        "workbenchAtomicAudit": [
+          "SESSION_ACCEPTED",
+          "SESSION_READY",
+          "SESSION_CLOSE_REQUESTED",
+          "SESSION_CLOSED"
+        ]
+      }
+    ]
+  }
+}

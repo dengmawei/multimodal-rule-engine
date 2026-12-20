@@ -484,3 +484,26 @@ test('poll failure retires the frame and recovery uses a fresh page with the hos
   expect(fresh.sessionId).not.toBe(old.sessionId);expect(fresh.pageInstanceId).not.toBe(old.pageInstanceId);
   expect(old.phase).toBe('CLOSING');
 });
+
+test('退出释放预览并停止轮询，后退不恢复插件或目录',async({page})=>{
+  await page.clock.install();
+  await page.goto(origin+'/?view=home&space=space');
+  await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理'}).click();
+  await page.getByRole('button',{name:'温度转换'}).click();
+  await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible();
+  const session=[...sessions.values()].at(-1);
+  const close=page.waitForResponse(response=>response.url().endsWith('/'+session.sessionId+'/close')
+    &&response.request().method()==='POST');
+  await page.getByRole('button',{name:'退出工作台'}).click();
+  expect((await close).status()).toBe(200);
+  expect(session.phase).toBe('CLOSING');
+  const reads=[];
+  page.on('request',request=>{if(request.url().includes('/api/'))reads.push(request.url());});
+  await page.goBack();
+  await page.clock.fastForward(30000);
+  await expect(page.locator('#credential')).toHaveValue('');
+  await expect(page.locator('iframe,.catalog-panel')).toHaveCount(0);
+  expect(reads).toEqual([]);
+});
