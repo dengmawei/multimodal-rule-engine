@@ -17,6 +17,7 @@ import org.apache.kafka.clients.admin.*;
 import org.apache.kafka.clients.producer.*;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 只向本次独占的回环实例新建主题。四个独立会话共享同一份冻结输入与真实来源位置。 */
@@ -24,13 +25,13 @@ class KafkaPointReaderIT {
   private static final Identity SPACE = new Identity("plant-a");
   private static final Identity G1 = new Identity("G1");
   private static final Identity G2 = new Identity("G2");
-  private static final ReadScope SCOPE = new ReadScope(SPACE, Set.of(G1, G2));
-  private static final Map<Integer, Long> STARTS = Map.of(0, 0L, 1, 0L, 2, 0L);
+  static final ReadScope SCOPE = new ReadScope(SPACE, Set.of(G1, G2));
+  static final Map<Integer, Long> STARTS = Map.of(0, 0L, 1, 0L, 2, 0L);
   private static final Path FIXTURES = Path.of("../build-verification/src/test/resources");
   private static final Duration POLL = Duration.ofMillis(250);
   private final String topic = "gewu-point-" + UUID.randomUUID();
 
-  private Map<String, Object> settings() {
+  static Map<String, Object> settings() {
     int port = Integer.parseInt(System.getenv("POINT_KAFKA_PORT"));
     assertTrue(port > 0 && port <= 65535);
     return Map.of("bootstrap.servers", "127.0.0.1:" + port);
@@ -44,7 +45,7 @@ class KafkaPointReaderIT {
     return new Identity("kafka." + cluster + "." + created.topicId(topic).get(10, SECONDS));
   }
 
-  private List<PointRouter.Selection> plan(Identity origin) throws Exception {
+  static List<PointRouter.Selection> plan(Identity origin) throws Exception {
     var original = new DataStreamJsonCodec().readStream(
         Files.readString(FIXTURES.resolve("point-contracts/v1/stream.json")));
     var ref = original.ref();
@@ -72,6 +73,53 @@ class KafkaPointReaderIT {
         """.formatted(device, 1767225600000L + millis, value);
   }
 
+  @Test void frozenRoundSurvivesRestartAndOversizedRecordStopsBeforeTakeover(@TempDir Path root)
+      throws Exception {
+    var settings = settings();
+    var run = new KafkaStageWorker.Run(new Identity("bounded"), root, STARTS, 256);
+    try (var admin = Admin.create(settings);
+         var producer = new KafkaProducer<>(settings, new ByteArraySerializer(), new ByteArraySerializer())) {
+      var plan = plan(createTopic(admin));
+      send(producer, 0, 0, extra(1, 0, 10));
+      send(producer, 1, 0, extra(2, 1000, 40));
+      long deadline = System.nanoTime() + SECONDS.toNanos(30);
+      KafkaStageWorker.Status waiting;
+      try (var worker = new KafkaStageWorker(settings, topic, plan, SCOPE, run, false)) {
+        do {
+          waiting = worker.advance(SCOPE, POLL, false);
+        } while (waiting.output() == null && System.nanoTime() < deadline);
+        assertEquals("0/0", position(waiting.output().source()));
+        assertEquals(Map.of(0, 1L, 1, 1L, 2, 0L), waiting.ends());
+      }
+
+      // 更早的未订阅事件只能进入下一轮。超限报文之后的好报文不能越过它。
+      send(producer, 2, 0, extra(4, 10, 80));
+      send(producer, 2, 1, extra(3, 2000, 80) + " ".repeat(256));
+      send(producer, 2, 2, extra(3, 3000, 81));
+      try (var worker = new KafkaStageWorker(settings, topic, plan, SCOPE, run, true)) {
+        var recovered = worker.status(SCOPE);
+        assertEquals(waiting.output(), recovered.output());
+        worker.acknowledge(SCOPE, waiting.pending());
+        for (var expected : List.of("1/0", "2/0")) {
+          KafkaStageWorker.Status status;
+          do {
+            status = worker.advance(SCOPE, POLL, true);
+          } while (status.output() == null && System.nanoTime() < deadline);
+          assertEquals(expected, position(status.output().source()));
+          worker.acknowledge(SCOPE, status.pending());
+        }
+        assertEquals("RECORD_TOO_LARGE", assertThrows(IllegalArgumentException.class, () -> {
+          while (System.nanoTime() < deadline) worker.advance(SCOPE, POLL, true);
+        }).getMessage());
+        assertThrows(IllegalStateException.class, () -> worker.status(SCOPE));
+      }
+      try (var worker = new KafkaStageWorker(settings, topic, plan, SCOPE, run, true)) {
+        assertEquals(Map.of(0, 1L, 1, 1L, 2, 1L), worker.status(SCOPE).next());
+        assertEquals(Map.of("G1", 1L), worker.status(SCOPE).mean());
+      }
+    }
+  }
+
   private void send(KafkaProducer<byte[], byte[]> producer, int partition, long offset, String payload) {
     try {
       var receipt = producer.send(new ProducerRecord<byte[], byte[]>(topic, partition, null,
@@ -83,7 +131,7 @@ class KafkaPointReaderIT {
     }
   }
 
-  private static String position(RecordPosition source) {
+  static String position(RecordPosition source) {
     return source.partition() + "/" + source.position();
   }
 
@@ -144,7 +192,7 @@ class KafkaPointReaderIT {
   }
 
   /** 独立固定触发顺序、等待原因、分母和每次均值，另在四轮之间比较全部成员的原始引用。 */
-  private static List<String> trace(List<PointRouter.Step> steps, Identity group, Identity partner) {
+  static List<String> trace(List<PointRouter.Step> steps, Identity group, Identity partner) {
     var rows = new ArrayList<String>();
     for (var step : steps) {
       assertFalse(step.duplicate());
@@ -290,6 +338,7 @@ class KafkaPointReaderIT {
           "runs", runs, "G1", g1, "G2", g2);
       Files.writeString(Path.of("target/point-routing.json"),
           JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n");
+      StageInterruption.verify(topic, origin, baseline.steps());
     }
   }
 }

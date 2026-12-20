@@ -25,14 +25,18 @@ def main():
                        "-am", "test", "-Dtest=KafkaPointReaderIT", "-Dsurefire.failIfNoSpecifiedTests=false"]
             target = PLATFORM / "worker-service/target"
             report = target / "surefire-reports/TEST-io.gewu.platform.worker.ingress.KafkaPointReaderIT.xml"
-            before = report.stat().st_mtime_ns if report.exists() else None
+            outputs = [target / name for name in ("point-routing.json", "stage-progress.json", "stage-queue.csv")]
+            before = {path: path.stat().st_mtime_ns if path.exists() else None for path in [report, *outputs]}
             subprocess.run(command, cwd=PLATFORM.parent, env=variables, check=True, timeout=300)
-            check(report.exists() and report.stat().st_mtime_ns != before, "missing new integration report")
+            for path, stamp in before.items():
+                check(path.is_file() and path.stat().st_size and path.stat().st_mtime_ns != stamp,
+                      f"missing new integration result: {path.name}")
             suite = ET.parse(report).getroot()
-            check(int(suite.attrib["tests"]) > 0 and
+            check(int(suite.attrib["tests"]) >= 3 and
                   all(int(suite.attrib[k]) == 0 for k in ("failures", "errors", "skipped")),
                   "integration test incomplete")
-            print(target / "point-routing.json")
+            for path in outputs:
+                print(path)
         finally:
             env.close()
 

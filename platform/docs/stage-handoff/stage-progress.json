@@ -1,0 +1,273 @@
+[ {
+  "G2" : [ "1 0/0 wait-P103", "2 2/0 45.0", "3 0/1 50.0", "4 2/1 52.0", "5 0/2 57.0", "6 2/2 57.0", "7 0/3 57.0", "8 2/3 59.0", "9 0/4 60.0", "10 0/5 60.0", "11 2/4 61.0", "12 0/6 61.0", "13 0/7 61.0" ],
+  "halt" : {
+    "stage" : "ASSOCIATE",
+    "pending" : {
+      "run" : {
+        "value" : "restart-ASSOCIATE"
+      },
+      "plan" : {
+        "value" : "sha256:8f6656bf8c514e563295580714f9317efa7fc690ebefff3f18bda26c59b709d4"
+      },
+      "source" : {
+        "stream" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "sourceInstanceId" : {
+            "value" : "kafka.GHRWzINzQOKsej5dVif39A.1EbdOdj_RjeZN5-XA1BNqA"
+          },
+          "streamId" : {
+            "value" : "pump-temperature"
+          },
+          "streamRevision" : {
+            "value" : "1"
+          },
+          "parserRevision" : {
+            "value" : "3"
+          }
+        },
+        "partition" : 0,
+        "position" : 1
+      }
+    },
+    "next" : {
+      "0" : 2,
+      "1" : 1,
+      "2" : 1
+    },
+    "ends" : {
+      "0" : 8,
+      "1" : 3,
+      "2" : 5
+    },
+    "associate" : {
+      "G2" : 2,
+      "G1" : 2
+    },
+    "mean" : {
+      "G2" : 1,
+      "G1" : 1
+    },
+    "buffered" : 2,
+    "queued" : 1,
+    "stop" : "HANDOFF_FULL",
+    "waitNanos" : 0,
+    "output" : null
+  },
+  "G1" : [ "1 0/0 wait-P102", "2 1/0 25.0", "3 0/1 30.0", "4 0/2 35.0", "5 0/3 35.0", "6 0/4 36.0", "7 0/5 wait-P102", "8 1/2 37.0", "9 0/6 37.0", "10 0/7 37.0" ],
+  "resume" : {
+    "stage" : "ASSOCIATE",
+    "pending" : {
+      "run" : {
+        "value" : "restart-ASSOCIATE"
+      },
+      "plan" : {
+        "value" : "sha256:8f6656bf8c514e563295580714f9317efa7fc690ebefff3f18bda26c59b709d4"
+      },
+      "source" : {
+        "stream" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "sourceInstanceId" : {
+            "value" : "kafka.GHRWzINzQOKsej5dVif39A.1EbdOdj_RjeZN5-XA1BNqA"
+          },
+          "streamId" : {
+            "value" : "pump-temperature"
+          },
+          "streamRevision" : {
+            "value" : "1"
+          },
+          "parserRevision" : {
+            "value" : "3"
+          }
+        },
+        "partition" : 0,
+        "position" : 1
+      }
+    },
+    "next" : {
+      "2" : 1,
+      "0" : 2,
+      "1" : 1
+    },
+    "ends" : {
+      "2" : 5,
+      "0" : 8,
+      "1" : 3
+    },
+    "associate" : {
+      "G1" : 2,
+      "G2" : 2
+    },
+    "mean" : {
+      "G1" : 1,
+      "G2" : 1
+    },
+    "buffered" : 0,
+    "queued" : 1,
+    "stop" : "HANDOFF_FULL",
+    "waitNanos" : 0,
+    "output" : null
+  },
+  "end" : {
+    "stage" : "INPUT",
+    "pending" : null,
+    "next" : {
+      "2" : 5,
+      "0" : 8,
+      "1" : 3
+    },
+    "ends" : { },
+    "associate" : {
+      "G1" : 10,
+      "G2" : 13
+    },
+    "mean" : {
+      "G1" : 8,
+      "G2" : 12
+    },
+    "buffered" : 0,
+    "queued" : 0,
+    "stop" : "NONE",
+    "waitNanos" : 598608200,
+    "output" : null
+  }
+}, {
+  "G2" : [ "1 0/0 wait-P103", "2 2/0 45.0", "3 0/1 50.0", "4 2/1 52.0", "5 0/2 57.0", "6 2/2 57.0", "7 0/3 57.0", "8 2/3 59.0", "9 0/4 60.0", "10 0/5 60.0", "11 2/4 61.0", "12 0/6 61.0", "13 0/7 61.0" ],
+  "halt" : {
+    "stage" : "MEAN",
+    "pending" : {
+      "run" : {
+        "value" : "restart-MEAN"
+      },
+      "plan" : {
+        "value" : "sha256:8f6656bf8c514e563295580714f9317efa7fc690ebefff3f18bda26c59b709d4"
+      },
+      "source" : {
+        "stream" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "sourceInstanceId" : {
+            "value" : "kafka.GHRWzINzQOKsej5dVif39A.1EbdOdj_RjeZN5-XA1BNqA"
+          },
+          "streamId" : {
+            "value" : "pump-temperature"
+          },
+          "streamRevision" : {
+            "value" : "1"
+          },
+          "parserRevision" : {
+            "value" : "3"
+          }
+        },
+        "partition" : 0,
+        "position" : 1
+      }
+    },
+    "next" : {
+      "2" : 1,
+      "1" : 1,
+      "0" : 2
+    },
+    "ends" : {
+      "2" : 5,
+      "1" : 3,
+      "0" : 8
+    },
+    "associate" : {
+      "G2" : 3,
+      "G1" : 3
+    },
+    "mean" : {
+      "G2" : 1,
+      "G1" : 1
+    },
+    "buffered" : 2,
+    "queued" : 1,
+    "stop" : "HANDOFF_FULL",
+    "waitNanos" : 0,
+    "output" : null
+  },
+  "G1" : [ "1 0/0 wait-P102", "2 1/0 25.0", "3 0/1 30.0", "4 0/2 35.0", "5 0/3 35.0", "6 0/4 36.0", "7 0/5 wait-P102", "8 1/2 37.0", "9 0/6 37.0", "10 0/7 37.0" ],
+  "resume" : {
+    "stage" : "MEAN",
+    "pending" : {
+      "run" : {
+        "value" : "restart-MEAN"
+      },
+      "plan" : {
+        "value" : "sha256:8f6656bf8c514e563295580714f9317efa7fc690ebefff3f18bda26c59b709d4"
+      },
+      "source" : {
+        "stream" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "sourceInstanceId" : {
+            "value" : "kafka.GHRWzINzQOKsej5dVif39A.1EbdOdj_RjeZN5-XA1BNqA"
+          },
+          "streamId" : {
+            "value" : "pump-temperature"
+          },
+          "streamRevision" : {
+            "value" : "1"
+          },
+          "parserRevision" : {
+            "value" : "3"
+          }
+        },
+        "partition" : 0,
+        "position" : 1
+      }
+    },
+    "next" : {
+      "2" : 1,
+      "0" : 2,
+      "1" : 1
+    },
+    "ends" : {
+      "2" : 5,
+      "0" : 8,
+      "1" : 3
+    },
+    "associate" : {
+      "G1" : 3,
+      "G2" : 3
+    },
+    "mean" : {
+      "G1" : 1,
+      "G2" : 1
+    },
+    "buffered" : 0,
+    "queued" : 1,
+    "stop" : "HANDOFF_FULL",
+    "waitNanos" : 0,
+    "output" : null
+  },
+  "end" : {
+    "stage" : "INPUT",
+    "pending" : null,
+    "next" : {
+      "2" : 5,
+      "0" : 8,
+      "1" : 3
+    },
+    "ends" : { },
+    "associate" : {
+      "G1" : 10,
+      "G2" : 13
+    },
+    "mean" : {
+      "G1" : 8,
+      "G2" : 12
+    },
+    "buffered" : 0,
+    "queued" : 0,
+    "stop" : "NONE",
+    "waitNanos" : 628460500,
+    "output" : null
+  }
+} ]
