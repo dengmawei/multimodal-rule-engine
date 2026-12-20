@@ -9,10 +9,10 @@ import GraphNodeConfig from './GraphNodeConfig.vue';
 import SavedContractReport from './SavedContractReport.vue';
 
 /** @typedef {{packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,displayName?:string,state:string}} CatalogItem */
-const props=defineProps({access:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
+const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
-const emit=defineEmits(['run-saved','debug-saved','catalog','import','more']);
+const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','locate']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
@@ -22,7 +22,7 @@ const manualPort=ref(''),replacement=ref(''),canvas=ref(null),config=ref(null);
 const moving=shallowRef(null);
 const search=ref(''),filter=ref(''),directory=ref([]),after=ref(null),listing=ref(false),listError=ref('');
 const offered=shallowRef(null),surface=ref(null),hint=ref(''),history=[],future=[];
-const writable=computed(()=>props.access?.graphWrite!==false);
+const writable=computed(()=>props.access?.graphWrite===true);
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
 const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId],search.value)));
 const visibleRules=computed(()=>directory.value.filter(row=>matches([row.title,row.graphId],filter.value)));
@@ -148,6 +148,8 @@ const diagnosticLabels={
   OUTPUT_FIELD_TYPE_MISMATCH:'算子输出的字段类型与端口契约不一致。',
   STAGE_POINT_EVENT_TIME_CONTRACT_UNSUPPORTED:'此输入要求毫秒精度的 eventTime 和追加事件，请检查上游端口契约。'};
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
+  GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
+  FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
   RESULT_UNKNOWN:'请求结果待确认。若存在原保存请求，请先查询原保存。',
   GRAPH_RESULT_UNKNOWN:'保存结果待确认。请先查询原保存。',
@@ -323,6 +325,42 @@ watch(()=>props.active,active=>{
   else if(props.access)void listRules();
 },{immediate:true});
 watch(()=>draft.value?.revision,()=>{hint.value='';if(props.active&&props.access)void listRules();});
+// 链接只提供定位意图。先按当前授权读取原规则，核实修订与节点后才能安装到画布。
+let restoring=false;
+watch(()=>props.target,async(target,previous,onCleanup)=>{
+  let active=true;
+  onCleanup(()=>{active=false;restoring=false;});
+  if(target.view!=='graph'||!target.graph)return;
+  const same=draft.value?.graphId===target.graph;
+  if(same&&previous?.view==='graph'&&selected.value===(target.node??'')&&draft.value.revision===target.revision)return;
+  restoring=true;
+  if(!same){
+    await editor.load(target.graph,{target,current:()=>active});
+    if(!active)return;
+    await nextTick();
+  }
+  if(!active)return;
+  if(draft.value?.graphId===target.graph){
+    const node=graph.value.nodes.find(item=>item.nodeId===target.node);
+    if((target.revision&&draft.value.revision!==target.revision)||(target.node&&!node)){
+      localError.value='GRAPH_TARGET_STALE';
+    }else if(node){
+      selection(node);
+      await nextTick();
+      if(active){
+        locate(node);
+        const card=canvas.value?.querySelector('.graph-node-selected');
+        card?.querySelector('.graph-node-handle')?.focus({preventScroll:true});
+        card?.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+    }else selected.value='';
+  }
+  if(active)restoring=false;
+},{immediate:true,flush:'post'});
+watch([()=>draft.value?.graphId,()=>draft.value?.revision,selected],()=>{
+  if(!props.active||restoring||!draft.value)return;
+  emit('locate',{graph:draft.value.graphId,revision:draft.value.revision,node:selected.value});
+},{flush:'post'});
 onBeforeUnmount(()=>clearTimeout(previewTimer));
 onBeforeUnmount(()=>editor.discardPreview());
 </script>
@@ -437,6 +475,7 @@ onBeforeUnmount(()=>editor.discardPreview());
             <path v-if="pendingPort&&cursor" class="wire drawing" :d="line({from:pendingPort})"/>
           </svg>
           <article v-for="(node,index) in graph.nodes" :key="node.nodeId+'-'+index" class="graph-node"
+            :data-node-id="node.nodeId"
             :class="{'graph-node-selected':selected===node.nodeId,'needs-review':nodeIssues(node).length}" data-testid="graph-node"
             :style="{left:positionOf(node,index).x+'px',top:positionOf(node,index).y+'px'}">
             <button class="graph-node-handle" type="button" @click="selection(node)" @pointerdown="beginMove($event,node)"

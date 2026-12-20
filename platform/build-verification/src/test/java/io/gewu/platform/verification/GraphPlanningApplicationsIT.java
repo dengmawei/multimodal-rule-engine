@@ -61,7 +61,8 @@ class GraphPlanningApplicationsIT {
     var fixture = Files.readAllBytes(SourcePolicy.root().resolve("package-service/target/"+fixtureName));
     var builtPackage=capabilityDenial ? B1InstallationScenario.requireCapability(fixture,requiredCapability) : fixture;
     boolean scopeBrowser=Boolean.getBoolean("wp08.scopeBrowser");
-    var browser = Boolean.getBoolean("wp02.browser") || scopeBrowser ? browserOrigins(root,builtPackage) : null;
+    boolean sessionBrowser=Boolean.getBoolean("workbench.sessionBrowser");
+    var browser = Boolean.getBoolean("wp02.browser") || scopeBrowser || sessionBrowser ? browserOrigins(root,builtPackage) : null;
     var business = new B1InstallationScenario(root, evidence, suffix, browser == null ? builtPackage : browser.packaged());
     boolean hotInstall=Boolean.getBoolean("wp08.hotInstall");
     if(hotInstall) assertTrue(workerEnabled && !statistics && !Boolean.getBoolean("wp07.delivery")
@@ -96,10 +97,13 @@ class GraphPlanningApplicationsIT {
     if (spaceIsolation) assertTrue(statistics && !hotInstall && !Boolean.getBoolean("wp06.takeover")
         && !Boolean.getBoolean("wp07.delivery") && !Boolean.getBoolean("wp07.checkpoint"),
         "two-space verification uses the same Worker and the bounded statistics path");
-    var peer=spaceIsolation || auditProjection ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
+    if (sessionBrowser) assertFalse(runControl || scopeBrowser || Boolean.getBoolean("wp02.browser"));
+    var peer=sessionBrowser ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
+        List.of(business.serviceActor())) : spaceIsolation || auditProjection ? business.isolatePeer(Files.createDirectory(evidence.resolve("peer-package")),suffix,
         auditProjection ? List.of(business.serviceActor(),"control-runtime")
             : List.of(business.serviceActor(),"control-runtime","sample-worker")) : null;
 
+    String sharedReader=sessionBrowser ? business.addSharedReader(peer) : null;
     var pkg = base(0);
     business.configure(pkg);
     pkg.setProperty("gewu.graph-references.enabled","true");
@@ -179,6 +183,19 @@ class GraphPlanningApplicationsIT {
       ControlStartScenario control = runControl ? new ControlStartScenario(http,root,evidence,business,reader,
           packageOrigin,workbenchOrigin,bridgeToken,controlToken,workerToken,processes) : null;
       Map<String,Object> workbenchProof;
+        if (sessionBrowser) {
+          // 框架验证只启动包、工作台与双源代理。两份同名规则由原服务分别保存和鉴权。
+          var left=createFixedGraph(http,workbenchOrigin,business,Long.toString(generation),false,"审计对照空间");
+          var second=new LinkedHashMap<String,Object>();
+          peer.install(http,workbenchOrigin,second);
+          peer.verifyPersistentFacts(second);
+          var right=preparePeerGraph(http,workbenchOrigin,business,peer,left.graph(),false);
+          facts.put("browserRoles",runScopeBrowser(root,evidence,http,browser,business,peer,reader,
+              packageOrigin,workbenchOrigin,left.graph(),right.graph(),sharedReader));
+          facts.put("complete",true);
+          complete=true;
+          return;
+        }
       try (control) {
         if (typedTemperature) {
           facts.put("typedTemperature",verifyTemperatureContract(http,workbenchOrigin,business,Long.toString(generation)));
@@ -260,7 +277,7 @@ class GraphPlanningApplicationsIT {
           var peerGraph=preparePeerGraph(http,workbenchOrigin,business,peer,workbenchProof.get("graphId").toString(),true);
           facts.put("crossSpace",control.verifySpaceIsolation(peer,peerGraph.graph(),peerGraph.fingerprint(),observer,resultAccess));
           if (scopeBrowser) facts.put("browserRoles",runScopeBrowser(root,evidence,http,browser,business,peer,reader,
-              packageOrigin,workbenchOrigin,workbenchProof.get("graphId").toString(),peerGraph.graph()));
+              packageOrigin,workbenchOrigin,workbenchProof.get("graphId").toString(),peerGraph.graph(),null));
         } else if (control!=null) {
           var replacementBinding=new LinkedHashMap<String,Object>();
           facts.put("controlStart",control.afterGraphChange(replacement==null ? null : () -> {
@@ -636,18 +653,20 @@ class GraphPlanningApplicationsIT {
   }
 
   private Object runScopeBrowser(Path root,Path evidence,HttpClient http,Browser browser,B1InstallationScenario business,
-      B1InstallationScenario peer,String reader,String packageOrigin,String workbenchOrigin,String graph,String peerGraph)
+      B1InstallationScenario peer,String reader,String packageOrigin,String workbenchOrigin,String graph,String peerGraph,
+      String sharedReader)
       throws Exception {
     Process nginx=null,chrome=null;
     try {
       nginx=new CatalogLifecycleNginxIT().startNginx(browser.nginxBinary(),browser.nginxPrefix(),browser.managementPort(),
           browser.pluginPort(),URI.create(workbenchOrigin).getPort(),URI.create(packageOrigin).getPort(),browser.pluginOrigin());
       awaitHttp(http,browser.managementOrigin(),nginx);
-      var config=Map.of("managementOrigin",browser.managementOrigin(),"pluginOrigin",browser.pluginOrigin(),
+      var config=new LinkedHashMap<String,Object>(Map.of("managementOrigin",browser.managementOrigin(),"pluginOrigin",browser.pluginOrigin(),
           "left",Map.of("space",business.space(),"graph",graph,"token",business.userToken(),"readerToken",reader),
           "right",Map.of("space",peer.space(),"graph",peerGraph,"token",peer.userToken()),
           "evidenceFile",evidence.resolve("browser-scope-facts.json").toString(),
-          "privateFailureFile",root.resolve("browser-scope-private-error.txt").toString());
+          "privateFailureFile",root.resolve("browser-scope-private-error.txt").toString()));
+      if (sharedReader!=null) config.put("sharedReader",sharedReader);
       var privateConfig=Files.writeString(root.resolve("browser-scope-private.json"),json.writeValueAsString(config));
       chrome=new ProcessBuilder(Objects.requireNonNull(System.getProperty("t07.node")),
           "tests/acceptance/scope-nginx-runner.mjs",privateConfig.toString())
@@ -658,6 +677,7 @@ class GraphPlanningApplicationsIT {
       var report=json.readTree(Files.readString(evidence.resolve("browser-scope-facts.json")));
       assertTrue(report.path("complete").asBoolean());
       assertEquals(2,report.path("sessions").size());
+      if (sharedReader!=null) assertTrue(report.path("workspace").path("complete").asBoolean());
       var released=new ArrayList<Map<String,Object>>();
       for (var session : report.path("sessions")) {
         var proof=new LinkedHashMap<String,Object>();

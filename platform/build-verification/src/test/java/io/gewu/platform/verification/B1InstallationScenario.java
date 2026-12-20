@@ -193,6 +193,24 @@ final class B1InstallationScenario {
     return addAccount("b1-reader",false,"READ");
   }
 
+  /** 浏览器换空间使用单独的双空间只读主体。原有两个组织的用户继续互相拒绝。 */
+  String addSharedReader(B1InstallationScenario peer) throws Exception {
+    var file = root.resolve("identities.properties");
+    var identities = new Properties();
+    try (var reader = Files.newBufferedReader(file)) { identities.load(reader); }
+    String account = "workbench-reader";
+    String token = "isolated-account-" + UUID.randomUUID();
+    identities.setProperty("accounts", identities.getProperty("accounts") + "," + account);
+    identity(identities, account, token, false, "READ");
+    String prefix = "account." + account + ".";
+    identities.setProperty(prefix + "grantCount", "2");
+    identities.setProperty(prefix + "grant.1.tenant", peer.tenant);
+    identities.setProperty(prefix + "grant.1.org", peer.org);
+    identities.setProperty(prefix + "grant.1.permissions", "READ");
+    save(file, identities);
+    return token;
+  }
+
   void enableRunControl() throws Exception {
     var identities = new Properties();
     try (var reader = Files.newBufferedReader(root.resolve("identities.properties"))) { identities.load(reader); }

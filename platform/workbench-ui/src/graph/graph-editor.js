@@ -33,15 +33,21 @@ export class GraphEditor {
     this.sequence++;
     this.publish({draft:{...this.state.draft,...change},dirty:true,analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
   }
-  async load(graph,{discard=false}={}){
+  async load(graph,{discard=false,target=undefined,current=undefined}={}){
     if(this.state.pending||this.state.saving||this.state.creating)return;
     if(this.state.dirty&&!discard){this.publish({error:'UNSAVED_GRAPH_CHANGES'});return;}
-    const current=this.sequence;
+    const sequence=this.sequence;
     this.publish({pending:true,error:null});
     try{
       const found=await this.api.get(identity(graph.trim()));
-      if(current===this.sequence)this.install(found);
-    }catch(error){if(current===this.sequence)this.publish({error:failed(error)});}
+      if(current?.()===false||sequence!==this.sequence)return;
+      if((target?.revision&&found.revision!==target.revision)||
+          (target?.node&&!found.graph.nodes.some(node=>node.nodeId===target.node))){
+        this.publish({error:'GRAPH_TARGET_STALE'});
+        return;
+      }
+      this.install(found);
+    }catch(error){if(current?.()!==false&&sequence===this.sequence)this.publish({error:failed(error)});}
     finally{this.publish({pending:false});}
   }
   async create(title){

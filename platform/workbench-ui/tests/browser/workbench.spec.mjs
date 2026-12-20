@@ -49,6 +49,9 @@ test.beforeAll(async()=>{
       res.setHeader('Content-Type','application/json');
       if(req.headers.authorization!==`Bearer ${'U'.repeat(40)}`){res.statusCode=401;return res.end('{"code":"UNAUTHENTICATED"}');}
       const path=new URL(req.url,origin).pathname;
+      if(path==='/api/t05/spaces/space/operator-access')
+        return res.end(JSON.stringify({spaceId:'space',actorId:'manager',upload:true,manage:true,graphWrite:false}));
+      if(path==='/api/workbench/spaces/space/graph-directory')return res.end('{"items":[],"nextAfter":null}');
       if(path==='/api/t05/spaces/space/catalog'){
         const after=new URL(req.url,origin).searchParams.get('after');
         if(pagedCatalog&&after===item.operationId)return res.end(JSON.stringify({items:[laterItem],nextAfter:null}));
@@ -144,7 +147,7 @@ test('run observation renders a captured mode report with its own business field
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button', {name:'连接工作台'}).click();
-  await page.getByRole('button', {name:'运行观察'}).click();
+  await page.getByRole('button', {name:'运行监控'}).click();
   await page.getByLabel('运行操作 ID').fill(operation);
   await page.getByRole('button', {name:'查询运行'}).click();
   const report = page.getByTestId('run-result');
@@ -183,7 +186,7 @@ test('shift coverage displays unknown intervals and out-of-report duration separ
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button', {name:'连接工作台'}).click();
-  await page.getByRole('button', {name:'运行观察'}).click();
+  await page.getByRole('button', {name:'运行监控'}).click();
   await page.getByLabel('运行操作 ID').fill(operation);
   await page.getByRole('button', {name:'查询运行'}).click();
 
@@ -276,6 +279,7 @@ test('任意算子从上游契约选择字段，能撤销恢复且无上传权�
 });
 
 test('rule canvas stages bundled configuration, connects stable ports and queries a lost save',async({page})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'editor',upload:false,manage:false,graphWrite:true}}));
   saveCalls=0;
   await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
@@ -309,6 +313,7 @@ test('rule canvas stages bundled configuration, connects stable ports and querie
 });
 
 test('a late save receipt advances the baseline while Chrome retains newer edits',async({page,browser})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'editor',upload:false,manage:false,graphWrite:true}}));
   saveCalls=0;returnGraphSaveReceipt=true;
   try {
     await page.goto(origin);await page.getByLabel('空间 ID').fill('space');

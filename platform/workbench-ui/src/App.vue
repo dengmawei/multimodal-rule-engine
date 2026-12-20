@@ -1,105 +1,190 @@
 <script setup>
-import {computed,ref,shallowRef,onBeforeUnmount} from 'vue';
+import {computed,nextTick,onBeforeUnmount,ref,shallowRef} from 'vue';
 import {WorkbenchApi} from './api/workbench-api.js';
-import {PreviewLifecycle} from './preview/preview-lifecycle.js';
-import OperatorForm from './components/OperatorForm.vue';
+import {identity} from './preview/wire-values.js';
+import {entries,primary,readRoute,routeSearch} from './shell/routes.js';
+import WorkspacePages from './WorkspacePages.vue';
 import SignalIcon from './components/SignalIcon.vue';
-import OperatorImport from './components/OperatorImport.vue';
-import CatalogManager from './components/CatalogManager.vue';
-import GraphWorkspace from './components/GraphWorkspace.vue';
-import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
-import DebugWorkspace from './components/DebugWorkspace.vue';
 
-const catalogStateLabels={AVAILABLE:'可用',DISABLED:'已禁用',UPLOADED:'等待重验',VALIDATING:'验证中',REJECTED:'验证未通过',REMOVING:'移除中',REMOVED:'已移除'};
-const space=ref(''),credential=ref(''),connected=ref(false),busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref(''),pluginOrigin=ref('');
-const view=shallowRef({phase:'EMPTY',session:null,item:null,descriptor:null,draft:{},error:null,closures:[]});
-const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);let api,lifecycle,refreshTimer,selection=0;
-const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false),apiView=shallowRef(null);
-let catalogRead=0,managementSelection=0;
-const section=ref('catalog'),access=ref(null),search=ref(''),tab=ref('info'),graphView=ref(null);
-const filtered=computed(()=>catalog.value.filter(item=>
-  [item.displayName,item.operatorType,item.packageId].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
-async function useOperator(){
-  const item=view.value.item;
-  if(!item||view.value.phase!=='READY'||view.value.session?.readOnly)return;
-  const session=view.value.session;
-  try{
-    const snapshot=await pane.value.readConfig();
-    if(session.sessionId!==view.value.session?.sessionId||view.value.session.readOnly)return;
-    openSection('graph');
-    graphView.value.offer(item,JSON.stringify(snapshot.config));
-  }catch(e){if(session.sessionId===view.value.session?.sessionId)diagnostic.value=message(e);}
+const session=shallowRef(null),route=shallowRef(null),space=ref(''),credential=ref('');
+const busy=ref(false),error=ref(''),destination=ref(''),switchDialog=ref(null),preferences=ref(null);
+const current=computed(()=>primary(route.value?.view));
+const collapsed=ref(false);
+const base=new URL('./',location.href).pathname;
+// 返回时由目标页面定位节点，避免浏览器用上次的局部滚动位置覆盖定位。
+history.scrollRestoration='manual';
+const positions=new Map();
+let generation=0,controller,token='',poll,checking=false;
+const themes={mixed:'浅色管理区与深色画布',light:'全浅',dark:'全深'};
+const densities={standard:'标准',compact:'紧凑'};
+function preference(key,options,fallback) {
+  try {
+    const value=localStorage.getItem('gewu.'+key);
+    if(value&&Object.hasOwn(options,value))return value;
+  } catch { /* 拒绝本地存储时只在本页使用偏好。 */ }
+  return fallback;
 }
-const preparedGraph=shallowRef(null);
-const debugGraph=shallowRef(null);
-const phaseNames={EMPTY:'请选择一个算子',OPENING:'正在准备配置页面',READY:'配置预览',UNKNOWN:'结果待确认',CLOSING:'关闭处理中',CLOSED:'预览已关闭',FAILED:'暂时无法打开'};
-const bridgeNames={WAIT_READY:'正在加载页面',WAIT_ACK:'正在初始化页面',ACTIVE:'页面已就绪',ERROR:'页面未就绪',DISPOSED:'页面已关闭'};
-function message(cause){return cause?.code??cause?.message??'REQUEST_NOT_COMPLETED';}
+const theme=ref(preference('theme',themes,'mixed'));
+const density=ref(preference('density',densities,'standard'));
+function applyAppearance(save=false){
+  document.documentElement.dataset.theme=theme.value;
+  document.documentElement.dataset.density=density.value;
+  if(save)try {
+    localStorage.setItem('gewu.theme',theme.value);
+    localStorage.setItem('gewu.density',density.value);
+  } catch { /* 本地偏好不可写不影响授权和页面操作。 */ }
+}
+applyAppearance();
+
+function targetFromAddress(){
+  try {return readRoute(location.search);}
+  catch {error.value='定位地址无效，请核对空间、规则和节点。';return null;}
+}
+const initial=targetFromAddress();
+space.value=initial?.space??'';
+
+function display(target){
+  const previous=route.value?.view;
+  route.value=target;
+  positions.set(target.view,target);
+  document.title=primary(target.view).title+' · 格物工作台';
+  if(previous!==target.view)void nextTick(()=>{
+    document.getElementById('workspace-content')?.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  });
+}
+function navigate(view,fields=positions.get(view),replace=false){
+  if(!session.value)return;
+  const search=routeSearch(session.value.space,view,fields);
+  if(search===location.search&&route.value)return;
+  const depth=replace?(history.state?.depth??0):((history.state?.depth??0)+1);
+  history[replace?'replaceState':'pushState']({visit:session.value.visit,depth},'',location.pathname+search);
+  display(readRoute(search));
+}
+function restore(){
+  const target=targetFromAddress();
+  // 历史项没有授权效力。退出或换空间后，旧访问标识不能重新激活任何页面。
+  if(!session.value||history.state?.visit!==session.value.visit||target?.space!==session.value.space){
+    if(session.value)navigate(route.value.view,route.value,true);
+    else {
+      endSession();
+      history.replaceState(null,'',location.pathname);
+    }
+    return;
+  }
+  display(target);
+}
+function back(){
+  if(history.state?.depth>0)history.back();
+  else navigate('home');
+}
+function endSession(reason=''){
+  generation++;
+  clearInterval(poll);
+  controller?.abort();
+  checking=false;
+  switchDialog.value?.close();
+  preferences.value?.close();
+  token='';credential.value='';space.value='';destination.value='';
+  session.value=null;route.value=null;positions.clear();
+  busy.value=false;error.value=reason;
+  document.title='格物 · 数据处理工作台';
+}
+function logout(reason=''){
+  endSession(reason);
+  history.replaceState(null,'',location.pathname);
+  void nextTick(()=>document.getElementById('space')?.focus());
+}
+
+async function checkAccess(){
+  const active=session.value;
+  if(!active||checking)return;
+  checking=true;
+  try{
+    const latest=await active.client.access(active.space);
+    if(active!==session.value)return;
+    if(['actorId','graphWrite','upload','manage'].some(key=>latest[key]!==active.access[key])){
+      logout('空间权限已变更，请重新连接。');
+    }
+  } catch {
+    if(active===session.value)logout('暂时无法确认空间权限，请重新连接。');
+  } finally {
+    if(active===session.value)checking=false;
+  }
+}
+function denied(status,path){
+  if(!session.value)return;
+  // 单项操作被拒绝不代表全部读取权限已撤回，交由空间授权接口复核。
+  if(status===401)logout('凭据无效或已过期，请重新连接。');
+  else if(path.endsWith('/operator-access'))logout('当前账户已无权访问这个空间。');
+  else void checkAccess();
+}
+
 async function connect(){
-  if(busy.value)return;busy.value=true;error.value='';
+  if(busy.value)return;
+  const ticket=++generation;
+  const requested=space.value.trim();
+  const target=targetFromAddress();
+  const pending=new AbortController();
+  controller=pending;
+  busy.value=true;error.value='';
   try{
-    const runtimeResponse=await fetch('/workbench-runtime.json',{cache:'no-store',credentials:'omit',redirect:'error'});
-    if(!runtimeResponse.ok)throw new Error('PLUGIN_ORIGIN_NOT_CONFIGURED');
-    const runtime=await runtimeResponse.json(),origin=new URL(runtime.pluginOrigin);
-    if(!['http:','https:'].includes(origin.protocol)||origin.origin!==runtime.pluginOrigin||origin.hostname===location.hostname)throw new Error('PLUGIN_ORIGIN_INVALID');
-    pluginOrigin.value=origin.origin;
-    const client=new WorkbenchApi({origin:location.origin,bearer:credential.value});const [page,rights]=await Promise.all([client.catalog(space.value),client.access(space.value).catch(()=>null)]);
-    access.value=rights;
-    if(rights?.graphWrite)section.value='graph';
-    api=client;apiView.value=client;catalog.value=page.items;nextAfter.value=page.nextAfter;credential.value='';connected.value=true;
-    lifecycle=new PreviewLifecycle({api,spaceId:space.value,onChange:state=>{view.value=state;},onInvalidate:()=>{pane.value?.dispose();bridgeState.value='';}});
-    refreshTimer=setInterval(()=>lifecycle.refresh(),3000);
-  }catch(cause){error.value=({UNAUTHENTICATED:'凭据无效或已过期，请使用当前空间的有效访问凭据。',FORBIDDEN:'账户未获此空间授权，请核对空间 ID。',TEST_CREDENTIAL_REQUIRED:'请使用完整的测试访问凭据。'})[message(cause)]||message(cause);}finally{busy.value=false;}
+    identity(requested);
+    const response=await fetch(base+'workbench-runtime.json',{
+      cache:'no-store',credentials:'omit',redirect:'error',
+      signal:AbortSignal.any([pending.signal,AbortSignal.timeout(15000)])
+    });
+    if(!response.ok)throw new Error('PLUGIN_ORIGIN_NOT_CONFIGURED');
+    const runtime=await response.json(),origin=new URL(runtime.pluginOrigin);
+    if(!['http:','https:'].includes(origin.protocol)||origin.origin!==runtime.pluginOrigin||origin.hostname===location.hostname)
+      throw new Error('PLUGIN_ORIGIN_INVALID');
+
+    const client=new WorkbenchApi({origin:location.origin,base,bearer:credential.value,
+      scope:pending.signal,onDenied:denied});
+    const access=await client.access(requested);
+    if(ticket!==generation)return;
+
+    token=credential.value;credential.value='';
+    session.value={client,space:requested,access:Object.freeze(access),generation:ticket,signal:pending.signal,
+      pluginOrigin:origin.origin,visit:crypto.randomUUID()};
+    history.replaceState(null,'',location.pathname);
+    const match=target?.space===requested?target:null;
+    navigate(match?.view??(access.graphWrite?'graph':'catalog'),match??{},true);
+    poll=setInterval(checkAccess,15000);
+  } catch(cause){
+    if(ticket!==generation)return;
+    if(session.value)endSession();
+    pending.abort();
+    const code=cause.status===401?'UNAUTHENTICATED':cause.status===403?'FORBIDDEN':cause.code??cause.message;
+    const message={
+      UNAUTHENTICATED:'凭据无效或已过期，请重新输入。',
+      FORBIDDEN:'账户未获此空间授权，请核对空间 ID。 (FORBIDDEN)',
+      BRIDGE_IDENTITY_INVALID:'请输入有效的空间 ID。',
+      TEST_CREDENTIAL_REQUIRED:'请使用完整的测试访问凭据。'
+    }[code]??(cause.code||'服务暂不可用，请稍后重试。');
+    error.value='连接未完成：'+message;
+  } finally {
+    if(ticket===generation)busy.value=false;
+  }
 }
-async function more(){if(busy.value||catalogRefreshing.value||!nextAfter.value)return;const read=catalogRead;busy.value=true;try{const page=await api.catalog(space.value,nextAfter.value);if(read!==catalogRead)return;catalog.value.push(...page.items);nextAfter.value=page.nextAfter;}catch(cause){if(read===catalogRead)error.value=message(cause);}finally{busy.value=false;}}
-function manage(item){tab.value="manage";void close();managementSelection++;managementItem.value=item;managementCurrent.value=true;}
-async function refreshCatalog(){
-  const read=++catalogRead,selection=managementSelection,item=managementItem.value;
-  error.value='';
-  catalogRefreshing.value=true;
-  if(item)managementCurrent.value=false;
-  // 列表游标只控制目录展示。已选包独立查询原安装记录，移除后仍可核对其墓碑和历史。
-  const list=api.catalog(space.value).then(page=>{
-    if(read!==catalogRead)return;
-    catalog.value=page.items;nextAfter.value=page.nextAfter;
-  }).catch(cause=>{if(read===catalogRead)error.value=message(cause);}).finally(()=>{if(read===catalogRead)catalogRefreshing.value=false;});
-  const selected=item&&api.catalogSelection(space.value,item).then(current=>{
-    if(read!==catalogRead||selection!==managementSelection)return;
-    if(current.state!==item.state||current.catalogGeneration!==item.catalogGeneration)managementItem.value=current;
-    managementCurrent.value=true;
-  }).catch(cause=>{if(read===catalogRead&&selection===managementSelection)error.value=message(cause);});
-  await Promise.all([list,selected,lifecycle.refresh()]);
+function switchSpace(){
+  const next=destination.value.trim();
+  if(!next||next===session.value.space)return;
+  const bearer=token;
+  logout();
+  space.value=next;credential.value=bearer;
+  void connect();
 }
-async function select(item){
-  tab.value='info';
-  const token=++selection;error.value='';diagnostic.value='';staged.value=false;
-  try{const descriptor=await api.descriptor(space.value,item.packageDigest);if(token!==selection)return;await lifecycle.open(item,descriptor);}
-  catch(cause){if(token===selection)error.value=message(cause);}
-}
-function stage(config){try{lifecycle.stage(config);staged.value=true;}catch(cause){diagnostic.value=message(cause);}}
-async function readConfig(){try{await pane.value?.readConfig();}catch(cause){diagnostic.value=message(cause);}}
-async function reload(){diagnostic.value='';await lifecycle.reload();}
-async function close(){++selection;await lifecycle.close();}
-function showImport(){tab.value='import';void close();openSection('catalog');}
-function openSection(next){
-  if(next===section.value)return;
-  if(section.value==='catalog')void close();
-  section.value=next;
-}
-function openSavedRun(graph){
-  preparedGraph.value=graph;
-  openSection('run');
-}
-function openSavedDebug(report){
-  debugGraph.value={...report};
-  openSection('debug');
-}
-function validateConfiguration(snapshot,options){
-  const session=view.value.session;
-  if(view.value.phase!=='READY'||!session||BigInt(session.deadlineMillis)<=BigInt(Date.now()))throw new Error('SESSION_NOT_ACTIVE');
-  return api.validateConfiguration(session,snapshot,options);
-}
-onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void lifecycle?.close();});
+function pageHidden(){endSession();}
+window.addEventListener('popstate',restore);
+window.addEventListener('pagehide',pageHidden);
+window.addEventListener('focus',checkAccess);
+onBeforeUnmount(()=>{
+  window.removeEventListener('popstate',restore);
+  window.removeEventListener('pagehide',pageHidden);
+  window.removeEventListener('focus',checkAccess);
+  endSession();
+});
 </script>
 <template>
   <header class="topbar">
@@ -110,15 +195,15 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
       </svg>
       <strong>格物</strong><span class="brand-sub">工业数据工作台</span>
     </div>
-    <nav v-if="connected" class="workbench-nav" aria-label="工作台功能">
-      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',debug:'隔离调试',run:'运行观察'}" :key="id"
-        :aria-current="section===id?'page':undefined" @click="openSection(id)">
-        <SignalIcon :name="id==='catalog'?'box':id"/>{{title}}
-      </button>
-    </nav>
-    <div class="environment"><i></i>隔离测试环境<span v-if="access" :title="space">{{access.actorId}}</span></div>
+    <button v-if="session" class="space-switch" aria-label="切换空间" :title="session.space"
+      @click="destination='';switchDialog.showModal()">
+      <SignalIcon name="space"/><span>{{session.space}}</span><span aria-hidden="true">⌄</span>
+    </button>
+    <div class="environment"><i/>隔离测试环境<span v-if="session">{{session.access.actorId}}</span></div>
+    <button class="shell-tool" aria-label="外观设置" title="外观设置" @click="preferences.showModal()"><SignalIcon name="tune"/><span>外观</span></button>
+    <button v-if="session" class="shell-tool" aria-label="退出工作台" title="退出工作台" @click="logout()"><SignalIcon name="logout"/><span>退出</span></button>
   </header>
-  <main v-if="!connected" class="connect-layout">
+  <main v-if="!session" class="connect-layout">
     <section class="connect-intro">
       <h1>工业时序数据<br>规则编排工作台</h1>
       <p>连接设备数据，组合处理算子，验证每一步的计算结果。</p>
@@ -129,75 +214,58 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
         <path stroke="#a598ff" stroke-width="3" d="M220 64h12V44h16v20h12"/>
       </svg></section>
     <form class="connect-card" @submit.prevent="connect"><h2>连接工作台</h2><p class="muted">当前使用受控测试账户。凭据仅在本次页面内使用。</p>
-      <label for="space">空间 ID</label><input id="space" v-model="space" required autocomplete="off" placeholder="输入已授权的空间 ID">
-      <label for="credential">测试访问凭据</label><input id="credential" v-model="credential" required type="password" autocomplete="off" placeholder="输入测试凭据">
-      <p v-if="error" class="error" role="alert">连接未完成：{{ error }}</p><button class="primary" type="submit" :disabled="busy">{{ busy?'连接中…':'连接工作台' }}</button>
+      <label for="space">空间 ID</label><input id="space" :disabled="busy" maxlength="128" v-model="space" required autocomplete="off" placeholder="输入已授权的空间 ID">
+      <label for="credential">测试访问凭据</label><input id="credential" :disabled="busy" v-model="credential" required type="password" autocomplete="off" placeholder="输入测试凭据">
+      <p v-if="error" class="error" role="alert">{{ error }}</p><button class="primary" type="submit" :disabled="busy">{{ busy?'连接中…':'连接工作台' }}</button>
       <p class="small muted">仅能访问账户已获授权的空间与算子。</p>
     </form>
   </main>
-  <template v-else>
-  <main v-show="section==='catalog'" class="workspace">
-    <aside class="catalog-panel">
-      <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
-      <button class="primary import-action" @click="showImport"><SignalIcon name="upload"/>导入算子包</button>
-      <input v-model="search" type="search" aria-label="搜索算子" placeholder="搜索名称或类型">
-      <div class="catalog-list">
-        <p v-if="!filtered.length" class="muted">{{catalog.length?'已加载的算子中没有匹配项':'本空间暂无算子，请先导入。'}}</p>
-        <div v-for="item in filtered" :key="item.operationId" class="catalog-entry" :class="{selected:tab==='info'?view.session&&view.item?.packageDigest===item.packageDigest:tab==='manage'&&managementItem?.operationId===item.operationId}">
-          <button class="operator-card" :disabled="item.state!=='AVAILABLE'" @click="select(item)">
-            <SignalIcon name="node"/><span><strong>{{item.displayName||item.packageId}}</strong>
-              <small>v{{item.packageVersion}} · {{catalogStateLabels[item.state]||item.state}}</small></span>
-          </button>
-          <button class="text-button" @click="manage(item)">管理</button>
-        </div>
-      </div>
-      <div class="actions"><button class="text-button" @click="refreshCatalog">刷新目录</button>
-        <button v-if="nextAfter" class="secondary" :disabled="busy||catalogRefreshing" @click="more">加载更多</button></div>
-    </aside>
-    <div class="catalog-main">
-      <p v-if="error" role="alert" class="error">{{error}}</p>
-      <OperatorImport v-show="tab==='import'" :client="apiView" :access="access" :space="space" @changed="refreshCatalog"/>
-      <CatalogManager v-if="apiView" v-show="tab==='manage'" :api="apiView" :space="space" :item="managementItem" :catalog-current="managementCurrent" :access="access" @changed="refreshCatalog"/>
-      <section v-show="tab==='info'" class="preview-panel">
-        <div v-if="!view.session&&['EMPTY','CLOSED','CLOSING'].includes(view.phase)" class="preview-empty">
-          <SignalIcon name="box"/><h2>查看算子与参数</h2>
-          <p>选择目录中的算子，查看参数说明、默认值和配置页面。</p>
-          <p>点“管理”可查询验证记录，或在授权范围内禁用、重验和移除算子。</p>
-          <button class="secondary" @click="openSection('graph')">打开画布 <SignalIcon name="arrow"/></button>
-        </div>
-        <template v-else>
-          <div class="section-heading"><h2>{{view.item?.displayName||view.item?.packageId||'配置预览'}}</h2>
-            <span v-if="view.session?.readOnly" class="read-only">只读</span>
-            <button v-if="access?.graphWrite" class="primary" :disabled="bridgeState!=='ACTIVE'||view.session?.readOnly" @click="useOperator">带入规则编排</button>
-          </div>
-          <p class="muted small mono">{{view.item?.operatorType}} · {{view.item?.packageVersion}}</p>
-          <div class="preview-toolbar"><span class="status-dot" :class="{ready:bridgeState==='ACTIVE'}"></span>
-            <span>{{bridgeNames[bridgeState]||phaseNames[view.phase]}}</span>
-            <div class="toolbar-actions">
-              <button class="text-button" :disabled="bridgeState!=='ACTIVE'" @click="readConfig">读取页面配置</button>
-              <button class="text-button" :disabled="!view.item||view.phase==='OPENING'" @click="reload">重新加载页面</button>
-              <button class="text-button" @click="close">关闭预览</button>
-            </div>
-          </div>
-          <p v-if="view.error||diagnostic" class="error" role="alert">{{view.error||diagnostic}}</p>
-          <div v-if="view.phase==='UNKNOWN'" class="notice">操作结果尚未确认。<button class="text-button" @click="lifecycle.resolveUnknown()">查询原操作</button><button class="text-button" @click="lifecycle.resolveUnknown({prepare:true})">接续准备</button></div>
-          <OperatorForm v-if="view.phase==='READY'&&view.session" :key="view.session.sessionId" ref="pane" :api="apiView"
-            :session="view.session" :descriptor="view.descriptor" :baseline="view.draft" :plugin-origin="pluginOrigin" :validate="validateConfiguration"
-            @change="stage" @status="bridgeState=$event" @diagnostic="diagnostic=$event" @reload="reload"/>
-          <div class="notice"><strong>{{staged?'配置已暂存于本页':'配置预览仅供本页使用'}}</strong>
-            <p>加入规则并保存草稿后，配置才会随规则保留。</p>
-            <details :open="staged||undefined"><summary>暂存内容</summary><pre data-testid="draft-json">{{JSON.stringify(view.draft,null,2)}}</pre></details>
-          </div>
+  <div v-else class="workspace-shell" :class="{collapsed}">
+    <nav class="workbench-nav" aria-label="工作台功能">
+      <button v-for="entry in entries" :key="entry.id" :title="entry.title" :aria-label="entry.title"
+        :aria-current="current.id===entry.id?'page':undefined" @click="navigate(entry.id)">
+        <SignalIcon :name="entry.icon"/><span>{{entry.title}}</span>
+      </button>
+      <button class="collapse" :aria-label="collapsed?'展开导航':'收起导航'" @click="collapsed=!collapsed">
+        <SignalIcon name="menu"/><span>收起导航</span>
+      </button>
+    </nav>
+    <div id="workspace-content" tabindex="-1" :data-layout="current.layout">
+      <div class="location-bar">
+        <button v-if="route.view!=='home'" class="text-button" aria-label="返回" @click="back"><SignalIcon name="back"/>返回</button>
+        <span>{{current.title}}</span>
+        <template v-if="current.id==='graph'">
+          <span aria-hidden="true">/</span>
+          <button class="text-button" :aria-pressed="route.view==='graph'" @click="navigate('graph')">编排画布</button>
+          <button class="text-button" :aria-pressed="route.view==='debug'" @click="navigate('debug')"><SignalIcon name="debug"/>隔离调试</button>
         </template>
-        <div v-if="view.closures.length" class="closures"><strong>资源关闭进度</strong><div v-for="row in view.closures" :key="row.requestId"><span class="small mono">{{row.sessionId||row.requestId}}</span><span>{{row.phase==='CLOSED'?'服务已确认释放':row.phase==='CLOSING'?'关闭已请求，等待服务确认':'关闭结果待确认'}}</span></div></div>
-      </section>
+      </div>
+      <WorkspacePages :key="session.generation" :session="session" :route="route"
+        @navigate="navigate" @locate="navigate(route.view,$event,true)"/>
     </div>
-  </main>
-  <GraphWorkspace ref="graphView" :access="access" :more-available="!!nextAfter" @more="more" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="apiView" :space="space"
-    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug"/>
-  <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="apiView" :space="space"
-    :binding="debugGraph" @run-saved="openSavedRun"/>
-  <TimeRunWorkspace v-show="section==='run'" :active="section==='run'" :client="apiView" :space="space"
-    :prepared-graph="preparedGraph"/>
-  </template>
+  </div>
+  <dialog ref="preferences" aria-labelledby="appearance-title">
+    <form method="dialog">
+      <h2 id="appearance-title">外观设置</h2>
+      <fieldset><legend>主题</legend>
+        <label v-for="(title,id) in themes" :key="id"><input type="radio" name="theme" v-model="theme" :value="id" @change="applyAppearance(true)">
+          <i :class="['theme-sample',id]"/>{{title}}</label>
+      </fieldset>
+      <fieldset><legend>信息密度</legend>
+        <label v-for="(title,id) in densities" :key="id"><input type="radio" name="density" v-model="density" :value="id" @change="applyAppearance(true)">{{title}}</label>
+      </fieldset>
+      <button class="primary">完成</button>
+    </form>
+  </dialog>
+  <dialog v-if="session" ref="switchDialog" aria-labelledby="switch-title">
+    <form @submit.prevent="switchSpace">
+      <h2 id="switch-title">切换空间</h2>
+      <p>切换后会关闭当前预览并清空未保存的修改。请先保存草稿，记下待查的请求 ID。</p>
+      <label>目标空间 ID<input v-model="destination" required autofocus maxlength="128" autocomplete="off"></label>
+      <div class="actions">
+        <button type="button" @click="switchDialog.close()">取消</button>
+        <button class="primary" :disabled="!destination.trim()||destination.trim()===session?.space">确认切换</button>
+      </div>
+    </form>
+  </dialog>
 </template>

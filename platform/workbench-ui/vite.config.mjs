@@ -2,6 +2,7 @@ import {defineConfig} from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
+  base:'./',
   plugins:[vue(),{name:'local-public-runtime',configureServer(server){
     if(!process.env.GEWU_PLUGIN_ORIGIN)return;
     const pluginOrigin=new URL(process.env.GEWU_PLUGIN_ORIGIN).origin;

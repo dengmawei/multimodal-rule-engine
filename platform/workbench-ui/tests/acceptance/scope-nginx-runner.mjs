@@ -34,6 +34,8 @@ async function verifyPreview(page, scope, readOnly) {
   await page.locator('.operator-card').click();
   await expect(page.getByText('页面已就绪', {exact:true})).toBeVisible({timeout:30000});
   const opened = (await sessionResponse);
+  const custom = page.getByRole('button',{name:'打开自定义页面'});
+  if (await custom.isVisible()) await custom.click();
   assert.ok(opened.ok());
   const accepted = await opened.json();
   const sessionUrl = `${config.managementOrigin}/api/workbench/spaces/${scope.space}/preview-sessions/${accepted.sessionId}`;
@@ -74,6 +76,61 @@ async function verifyPreview(page, scope, readOnly) {
   facts.sessions.push({sessionId:session.sessionId, space:scope.space, readOnly});
 }
 
+async function verifyWorkspace() {
+  const page = await browser.newPage();
+  const {left,right,sharedReader,managementOrigin} = config;
+  const response = await page.request.get(graphUrl(left), {headers:auth(sharedReader)});
+  assert.equal(response.status(),200);
+  const original = await response.json();
+  const node = JSON.parse(original.graphJson).nodes[0].nodeId;
+  const target = new URLSearchParams({space:left.space,view:'graph',graph:left.graph,revision:original.revision,node});
+  await page.goto(managementOrigin+'/?'+target);
+  for (let visit=0;visit<2;visit++) {
+    if (visit) await page.reload();
+    await expect(page.locator('#space')).toHaveValue(left.space);
+    await expect(page.locator('#credential')).toHaveValue('');
+    await page.locator('#credential').fill(sharedReader);
+    const read=page.waitForResponse(row=>row.url()===graphUrl(left));
+    await page.getByRole('button',{name:'连接工作台'}).click();
+    assert.equal((await read).status(),200);
+    await expect(page.locator('.graph-node-selected')).toHaveAttribute('data-node-id',node);
+    await expect(page.getByRole('button',{name:'保存草稿'})).toBeDisabled();
+  }
+
+  // 只延迟已由真实服务返回的响应。客户端必须在新空间显示前取消旧查询。
+  const pending=Promise.withResolvers(), release=Promise.withResolvers(), finished=Promise.withResolvers();
+  await page.route('**/graph-directory',async route=>{
+    if (!route.request().url().includes('/'+left.space+'/')) return route.continue();
+    const result=await route.fetch();
+    pending.resolve(result.status());
+    await release.promise;
+    await route.fulfill({response:result});
+    finished.resolve();
+  });
+  await page.getByRole('button',{name:'算子管理'}).click();
+  await page.getByRole('button',{name:'规则编排'}).click();
+  assert.equal(await pending.promise,200);
+  await page.getByRole('button',{name:'切换空间'}).click();
+  await page.getByLabel('目标空间 ID').fill(right.space);
+  await page.getByRole('button',{name:'确认切换'}).click();
+  await page.getByRole('button',{name:'规则编排'}).click();
+  await expect(page.locator('.rule-row')).toContainText(right.graph);
+  release.resolve();
+  await finished.promise;
+  await expect(page.locator('.rule-row')).toHaveCount(1);
+  await expect(page.locator('.rule-row')).toContainText(original.title);
+  await expect(page.locator('body')).not.toContainText(left.graph);
+  await page.locator('.rule-row').click();
+  await expect(page.locator('.graph-header .mono')).toHaveText(right.graph);
+  await page.getByRole('button',{name:'退出工作台'}).click();
+  await page.goBack();
+  await expect(page.locator('#credential')).toHaveValue('');
+  await expect(page.locator('.graph-workbench')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(original.title);
+  facts.workspace={direct:200,reload:200,sameTitle:true,delayedDirectory:200,logoutBack:true,complete:true};
+  await page.close();
+}
+
 try {
   browser = await chromium.launch({channel:'chrome', headless:true});
   const left = await browser.newPage();
@@ -94,12 +151,18 @@ try {
 
   stage = 'right-organization-writer';
   await connect(right, config.right.space, config.right.token);
+  await right.getByRole('button',{name:'算子管理'}).click();
   await expect(right.getByRole('heading', {name:'算子目录'})).toBeVisible();
   await expectGraph(right, config.right, config.right.token, 200);
   await expectGraph(right, config.left, config.right.token, 403);
   await expectGraph(right, config.right, config.left.token, 403);
   await verifyPreview(right, config.right, false);
   facts.steps.push(stage);
+  if (config.sharedReader) {
+    stage = 'shared-reader-direct-reload-switch-late-read-logout-back';
+    await verifyWorkspace();
+    facts.steps.push(stage);
+  }
 
   stage = 'unauthorized-space-connection';
   await connect(denied, config.right.space, config.left.token);
