@@ -20,8 +20,13 @@ gewu:
   time-input:
     # 受控时间入箱，先应用 V017；启用仅允许暂存有序输入。
     enabled: false
+  assets:
+    # 默认跟随采集开关。单独开启只需 run-start、包服务 run-references、独立资产库 V001 至 V003 和授权空间。
+    enabled: ${gewu.acquisition.enabled:false}
+    # 启用时必填，默认沿用 Kafka 空间，启用采集时两者必须相同。
+    space-id: ${gewu.kafka-source.space-id:}
   acquisition:
-    # 采集目录与业务资产维护默认关闭。开启需 run-start 委托授权、包服务 run-references 和独立资产库 V001 至 V003，复用下方 Kafka 绑定。
+    # 采集默认关闭。启用需资产模块和下方 Kafka 绑定。独立资产库连接文件路径由主机提供，两种模式均必需。
     enabled: false
     database-file: ${CONTROL_ACQUISITION_DATABASE_FILE:}
     # 同空间额外授权主题，逗号分隔，默认仅允许 kafka-source.topic。

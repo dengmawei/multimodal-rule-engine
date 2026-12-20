@@ -5,6 +5,7 @@ import io.gewu.platform.asset.AssetDirectory.*;
 import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.asset.AssetManagement.Access;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
+import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.client.HttpRunPreparationAuthority;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,16 +20,16 @@ import tools.jackson.databind.JsonNode;
 /** 对外只开放资产编辑和授权快照查询。运行的持有与释放由宿主使用可信身份调用。 */
 @RestController
 @RequestMapping("/api/control/spaces/{space}/assets")
-@ConditionalOnProperty(name = "gewu.acquisition.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "gewu.assets.enabled", havingValue = "true")
 public final class AssetController extends CatalogController {
   private final String configuredSpace;
   private final HttpRunPreparationAuthority authority;
   private final AssetManagement assets;
   private final AssetBindingSnapshotJsonCodec codec = new AssetBindingSnapshotJsonCodec();
 
-  public AssetController(@Value("${gewu.kafka-source.space-id}") String configuredSpace,
+  public AssetController(@Value("${gewu.assets.space-id}") String configuredSpace,
                          HttpRunPreparationAuthority authority, AssetManagement assets) {
-    this.configuredSpace = configuredSpace;
+    this.configuredSpace = new Identity(configuredSpace).value();
     this.authority = authority;
     this.assets = assets;
   }

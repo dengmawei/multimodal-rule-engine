@@ -20,7 +20,11 @@
 
 沿用采集目录的独立资产库、Nacos 配置及 OpenFeign 委托。新库依次执行 [V001 至 V003](../../asset-service/src/main/resources/db/migration)，已部署目录与引用表的库仅追加 V003。它创建编辑目录，保留原采集点、快照和持有关系。历史快照仍按原引用读取，不从历史反推当前机组。先升级包服务与数据库，再启用新版控制服务。服务启动不执行迁移。
 
-沿用默认关闭的 `gewu.acquisition.enabled`。每次请求核对当前用户和控制服务的委托、组织空间及有效期。受信控制身份需要 `RUN_CONTROL,DELEGATE`。在隔离身份文件按空间授予用户 `READ,ASSET_READ`，允许查看该空间全部业务资产及快照。维护另需 `ASSET_WRITE`。使用采集目录选择器时另授 `ACQUISITION_READ`，该权还允许查看 Kafka 原始样本。修改身份文件后按现有方式重启。旧账号不会自动得到新权限。
+仅开启资产管理时，在 Nacos 的控制服务配置中设置 `gewu.assets.enabled=true` 和已授权的 `gewu.assets.space-id`。主机通过 `CONTROL_ACQUISITION_DATABASE_FILE` 或本机引导配置的 `gewu.acquisition.database-file` 指向[资产库连接文件](../../config-examples/acquisition-database.properties.example)。无需 Kafka 凭据。此模式能维护资产和已有采集点的绑定，不提供 Kafka 采样、登记和目录选择器接口。
+
+升级前仅配置采集的部署无需改动。资产开关默认跟随 `gewu.acquisition.enabled`，空间默认继承 `gewu.kafka-source.space-id`。两者均未配置时关闭。启用采集必须同时启用资产，两个空间须一致。
+
+每次请求核对当前用户和控制服务的委托、组织空间及有效期。受信控制身份需要 `RUN_CONTROL,DELEGATE`。在隔离身份文件按空间授予用户 `READ,ASSET_READ`，允许查看该空间全部业务资产及快照。维护另需 `ASSET_WRITE`。使用采集目录选择器时另授 `ACQUISITION_READ`，该权还允许查看 Kafka 原始样本。修改身份文件后按现有方式重启。旧账号不会自动得到新权限。
 
 ## 接口
 

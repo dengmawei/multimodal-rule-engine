@@ -14,7 +14,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "gewu.acquisition.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "gewu.assets.enabled", havingValue = "true")
 public class AcquisitionConfiguration {
   /** 资产模块在控制进程内独立装配，池不向运行控制事务暴露，关闭责任随容器释放。 */
   record AssetDatabase(HikariDataSource pool) implements AutoCloseable {
@@ -38,8 +38,14 @@ public class AcquisitionConfiguration {
   }
 
   @Bean
+  @ConditionalOnProperty(name = "gewu.acquisition.enabled", havingValue = "true")
   AcquisitionService acquisitionService(Environment env, AssetCatalog catalog,
                                         HttpRunPreparationAuthority authority) throws IOException {
+    // 登记目录和资产维护共用一个空间。无 Kafka 的部署只装配资产库，不读取来源凭据。
+    var space = new Identity(env.getRequiredProperty("gewu.kafka-source.space-id"));
+    if (!space.value().equals(env.getRequiredProperty("gewu.assets.space-id")))
+      throw new IllegalArgumentException("ASSET_ACQUISITION_SPACE_MISMATCH");
+
     var credentials = RunStartConfiguration.properties(env.getRequiredProperty("gewu.kafka-source.credentials-file"));
     var broker = RunStartConfiguration.broker(env, credentials);
     if (broker.getProperty("bootstrap.servers").isBlank()) throw new IllegalArgumentException("BROKER_REQUIRED");
@@ -49,7 +55,7 @@ public class AcquisitionConfiguration {
     var extra = env.getProperty("gewu.acquisition.additional-topics", "");
     if (!extra.isBlank()) Arrays.stream(extra.split(",", -1)).map(String::trim).forEach(topics::add);
 
-    return new AcquisitionService(new Identity(env.getRequiredProperty("gewu.kafka-source.space-id")),
-        authority::authorizeAcquisition, new KafkaAcquisitionSource(broker, topics), catalog);
+    return new AcquisitionService(space, authority::authorizeAcquisition,
+        new KafkaAcquisitionSource(broker, topics), catalog);
   }
 }

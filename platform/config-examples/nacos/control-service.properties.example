@@ -3,7 +3,11 @@
 gewu.run-start.workbench-service-id=workbench-service
 gewu.run-start.packages-service-id=package-service
 
-# 采集目录默认关闭。开启需 run-start、包服务 run-references 以及独立资产库，主机注入 CONTROL_ACQUISITION_DATABASE_FILE。
+# 业务资产默认跟随采集开关。单独开启需 run-start、包服务 run-references 和资产库 V001 至 V003，主机注入 CONTROL_ACQUISITION_DATABASE_FILE。
+gewu.assets.enabled=${gewu.acquisition.enabled:false}
+# 启用时必须指定授权空间，默认沿用 Kafka 空间，采集开启时两者必须相同。
+gewu.assets.space-id=${gewu.kafka-source.space-id:}
+# 采集目录默认关闭。开启需业务资产模块和 Kafka 配置。
 # 复用 gewu.kafka-source.bootstrap-servers、space-id、topic 和主机 CONTROL_KAFKA_SOURCE_CREDENTIALS_FILE。
 gewu.acquisition.enabled=false
 # 同空间额外可预览主题，由管理员逗号分隔列出。默认仅允许上述 topic。
