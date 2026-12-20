@@ -5,6 +5,8 @@ import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {GraphApi} from '../api/graph-api.js';
 import {GraphEditor} from '../graph/graph-editor.js';
 import {identity} from '../preview/wire-values.js';
+import {snapshotRef} from '../assets/model.js';
+import {streamRef} from '../acquisition/stream.js';
 import {mismatch,restriction,sameBinding,verifyReference} from '../catalog/package-reference.js';
 import GraphNodeConfig from './GraphNodeConfig.vue';
 import SavedContractReport from './SavedContractReport.vue';
@@ -17,7 +19,7 @@ import {graphDiagnostics} from '../graph/diagnostics.js';
 const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
-const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate']);
+const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
@@ -205,7 +207,29 @@ function referenceTarget(nodeId){
   if(!graph.value?.nodes.some(row=>row.nodeId===nodeId))return;
   return {graph:draft.value.graphId,revision:draft.value.revision,node:nodeId};
 }
-defineExpose({offer,references,referenceTarget,ruleTitle:computed(()=>draft.value?.title)});
+function repairInput(node){
+  try{
+    const config=JSON.parse(node.configJson);
+    const snapshot=snapshotRef(config.snapshot,props.space,identity(config.snapshot.groupId));
+    const source=streamRef({...config,spaceId:props.space},props.space);
+    emit('repair',{base:draft.value,nodeId:node.nodeId,snapshot,source,templatePointId:identity(config.templatePointId)});
+  }catch{localError.value='请先核对输入节点的快照、测点和来源修订。';}
+}
+function invalidateInput(context){
+  if(context.base!==draft.value)return;
+  // 已落库的绑定变更无法通过返回键撤销。即使后续重读失败，也不能继续使用之前的分析结果。
+  editor.discardPreview();
+  editor.publish({analysisCurrent:false,analyzing:false});
+}
+function finishRepair(context,change){
+  // 任何本地编辑、重载或换稿都会替换草稿对象。迟到的返回不得重新打开或分析旧稿。
+  if(context.base!==draft.value||selected.value!==context.nodeId)return {};
+  if(change && change.groupId===context.snapshot.groupId){
+    explicitPreview();
+  }
+  return {graph:draft.value.graphId,revision:draft.value.revision,node:context.nodeId};
+}
+defineExpose({offer,references,referenceTarget,invalidateInput,finishRepair,ruleTitle:computed(()=>draft.value?.title)});
 
 function changeGraph(change){edit({graph:{...graph.value,...change}});}
 function selection(node){
@@ -589,6 +613,8 @@ onBeforeUnmount(()=>editor.discardPreview());
           <button class="text-button" @click="emit('references')">查看草稿引用清单</button>
           <p v-if="nodeIssues(selectedNode).length" class="notice small">{{diagnosticLabels[nodeIssues(selectedNode)[0].code]||'该节点需要调整，请查看下方诊断。'}}</p>
           <button class="primary" :disabled="!exactPackage(selectedNode)" @click="openConfig(selectedNode)"><SignalIcon name="tune"/>设置参数</button>
+          <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending"
+            @click="repairInput(selectedNode)">核对成员与补绑</button>
           <p v-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
           <h3>输入字段</h3>
           <div v-if="sources.length" class="field-list">

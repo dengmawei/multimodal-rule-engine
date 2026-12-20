@@ -1,0 +1,66 @@
+{
+  "issue": 34,
+  "date": "2026-12-20",
+  "environment": {
+    "os": "Windows",
+    "node": "24.14.1",
+    "chrome": "159.0.8154.112"
+  },
+  "frontend": "4f4ad5d87f104162df0d286ed27b84c9e6a8be1f",
+  "build": {
+    "command": "npm run build",
+    "exitCode": 0,
+    "modules": 88,
+    "js": "index-DgRya17u.js",
+    "css": "index-CcJJqIk4.css"
+  },
+  "checks": [
+    {
+      "command": "npm test",
+      "passed": 90,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "npm run test:browser",
+      "passed": 70,
+      "failed": 0,
+      "duration": "4.5m"
+    },
+    {
+      "command": "npm run test:browser -- assets.spec.mjs",
+      "passed": 11,
+      "failed": 0,
+      "duration": "1.0m"
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test assets.spec.mjs --grep '输入节点取消|补绑提交未返回'",
+      "passed": 2,
+      "failed": 0,
+      "duration": "15.1s"
+    }
+  ],
+  "proxy": {
+    "service": "1d9c17f9fb788d567567bb76e0344c60cff8564e",
+    "controlJarSha256": "2aada3d9b068c311492518cca7dae9fac72ddcb91261bc1d2a1fa4be73aec7e9",
+    "runner": "tests/acceptance/asset_browser.py",
+    "exitCode": 0,
+    "report": "proxy/results.json",
+    "snapshotRevision": "1",
+    "groupRevision": "4",
+    "oldMembers": [
+      "P101",
+      "P102"
+    ],
+    "newMembers": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "missing": []
+  },
+  "pending": [
+    "负责人实机复核",
+    "真实计划和准入联验（#16、#17、#36）"
+  ]
+}

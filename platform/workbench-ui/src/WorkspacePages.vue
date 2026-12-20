@@ -2,6 +2,7 @@
 import {computed,nextTick,ref,shallowRef,onBeforeUnmount,provide,readonly,toRef,watch} from 'vue';
 import {workspaceKey,subscribe} from './shell/workspace.js';
 import EntryPage from './shell/EntryPage.vue';
+import AssetPanel from './assets/AssetPanel.vue';
 import AcquisitionPanel from './components/AcquisitionPanel.vue';
 import {PreviewLifecycle} from './preview/preview-lifecycle.js';
 import OperatorForm from './components/OperatorForm.vue';
@@ -38,6 +39,22 @@ const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);le
 const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false);
 let catalogRead=0,managementSelection=0;
 const tab=ref('info'),graphView=ref(null);
+// 草稿基准只在当前工作台会话内传递。地址和浏览器历史均不能重建一次可写的往返。
+const repair=shallowRef(null);
+function repairInput(context){
+  repair.value=context;
+  openSection('assets',{group:context.snapshot.groupId});
+}
+function returnToInput(change){
+  const context=repair.value;
+  repair.value=null;
+  if(!context||signal.aborted)return;
+  const target=graphView.value.finishRepair(context,change);
+  openSection('graph',target);
+}
+watch(()=>props.route,next=>{
+  if(next.view!=='assets'||next.group!==repair.value?.snapshot.groupId||next.source)repair.value=null;
+});
 const catalogPhase=ref('READY');
 const catalogChoices=computed(()=>catalog.value.map(item=>({
   id:item.operationId,revision:item.catalogGeneration,label:item.displayName||item.packageId,
@@ -201,7 +218,11 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="section==='home'||(section==='assets'&&!route.source)" :view="section" @navigate="openSection"/>
+  <EntryPage v-if="section==='home'" :view="section" @navigate="openSection"/>
+  <main v-if="section==='assets'&&!route.source">
+    <AssetPanel :context="repair" @return="returnToInput" @locate="locate('assets',$event)"
+      @binding-changed="graphView.invalidateInput($event)"/>
+  </main>
   <AcquisitionPanel :session="session" :route="route" @navigate="openSection" @locate="locate('ingress',$event)"/>
   <p v-if="section==='graph'&&['FAILED','DENIED'].includes(catalogPhase)" role="alert" class="error">当前算子目录不可用。 <button class="text-button" @click="refreshCatalog">重试读取算子</button></p>
   <main v-show="section==='catalog'" class="workspace">
@@ -269,7 +290,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     </div>
   </main>
   <GraphWorkspace ref="graphView" :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
-    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug"/>
+    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"
     :binding="debugGraph" @run-saved="openSavedRun"/>
   <TimeRunWorkspace :target="route" @locate="locate('run',$event)" v-show="section==='run'" :active="section==='run'" :client="api" :space="space"

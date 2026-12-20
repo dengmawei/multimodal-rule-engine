@@ -1,5 +1,4 @@
 <script setup>
-import {primary} from './routes.js';
 import {useWorkspace} from './workspace.js';
 import SignalIcon from '../components/SignalIcon.vue';
 
@@ -25,14 +24,5 @@ const {access}=useWorkspace();
       <button @click="$emit('navigate','catalog')"><SignalIcon name="box"/>查看可用算子</button>
       <button @click="$emit('navigate','run')"><SignalIcon name="run"/>查询运行状态</button>
     </div>
-  </main>
-  <main v-else class="entry-page">
-    <h1>{{primary(view).title}}</h1>
-    <section class="resource-empty">
-      <SignalIcon :name="primary(view).icon"/>
-      <h2>资产目录尚未接入</h2>
-      <p>当前版本暂不提供设备与测点绑定查询。</p>
-      <button @click="$emit('navigate','home')">前往首页</button>
-    </section>
   </main>
 </template>

@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import ObjectList from '../shared/ObjectList.vue';
+import AssetPanel from '../assets/AssetPanel.vue';
 import {fieldName} from './stream.js';
 import {locateRows, pointTarget, targetStream} from './directory.js';
 
@@ -51,7 +52,7 @@ async function load(more = false) {
   }
 }
 
-watch([showingTarget, scope], () => load(), {immediate:true});
+watch([showingTarget, scope, () => showingTarget.value ? props.route.point : null], () => load(), {immediate:true});
 onBeforeUnmount(() => { read++; });
 
 function select(item, position) {
@@ -95,7 +96,11 @@ function bind() {
         <h3>待绑定采集点 <code>{{ selected.acquisitionPointId }}</code></h3>
         <p>{{ selected.deviceId }} · {{ fieldName(selected.fieldPath) }} · {{ selected.fieldPath }}</p>
         <p>点码 {{ selected.pointCode }} · {{ selected.type }} · {{ selected.unit }}</p>
-        <p class="muted">已核对采集点。业务资产绑定功能尚未接入，未修改现有绑定。</p>
+        <AssetPanel class="embedded" :preset="selected" :source="targetStream(api.space,route)"/>
+        <div class="actions">
+          <button @click="cancel">返回采集目录</button>
+          <button class="text-button" @click="emit('navigate','assets',{})">打开资产目录</button>
+        </div>
       </div>
     </template>
     <template v-else-if="!pending || rows.length">
