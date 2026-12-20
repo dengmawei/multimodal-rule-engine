@@ -1,7 +1,7 @@
 {
   "issue": 30,
-  "sourceCommit": "ac2b38f92fc7fb6c2a47fa0f2ad78e704a44f9f8",
-  "date": "2026-12-20T18:00:23+08:00",
+  "sourceCommit": "adda64082ab193d6a4959c5652ac3b4e4afc3858",
+  "date": "2026-12-20T18:13:30+08:00",
   "environment": {
     "os": "Windows",
     "node": "v24.14.1",
@@ -16,24 +16,24 @@
     "passed": true,
     "assets": [
       {
-        "file": "index-BHKmp_UB.css",
-        "sha256": "AA0C25B20316D18CDD8C2F1FF7763B51041109D21EEABB604463869CE9B2B5B5"
+        "file": "index-fPr3MWEW.css",
+        "sha256": "9B882042DEC4F4D208593772F4DCC428A5E275C8366817718B1C6D998AC425AD"
       },
       {
-        "file": "index-DbgN-9iy.js",
-        "sha256": "4C7C45A8AC29E311588C83440BF933D2627955D4BC78AF29C2FE899E404B3AA0"
+        "file": "index-NG2Dqbtq.js",
+        "sha256": "33A2F438A78F46C7B8FB193B94A67973F33D17921AA0BA2C7AF8E4D5B3686110"
       }
     ]
   },
   "frontend": {
     "unit": {
       "command": "npm test",
-      "passed": 72,
+      "passed": 79,
       "skipped": 0
     },
     "browser": {
       "command": "npm run test:browser",
-      "passed": 37,
+      "passed": 50,
       "sample": "Protocol fixtures",
       "viewports": [
         "1920x1080",
@@ -46,15 +46,15 @@
   },
   "realServices": {
     "scenario": "GraphPlanningApplicationsIT with workbench.sessionBrowser=true",
-    "run": "planning-applications-82d67385-1df2-4782-9339-09e953a6618f",
+    "run": "planning-applications-4a3dbd71-795e-4149-948b-c17eb038a95b",
     "complete": true,
     "packageArtifactTests": 8,
     "selectedIntegrationTests": 7,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
-    "packageServiceSHA256": "9e940d119615ddb2fdb54b5c88b702a943916502e7727dfb30c3ea56be03f409",
-    "workbenchServiceSHA256": "dbd93d08cc272145fa6f0e9d1dd766a4a231e165395cf553065309d57b1b5568",
+    "packageServiceSHA256": "061ca226e5a239f4a72903e1db5570ddd72a9cf580737a58e0d1260d0267fbab",
+    "workbenchServiceSHA256": "e104083a1f3405361593d2a96d49c721d5fbf947affdc307e7e0d755a1dbba47",
     "steps": [
       "isolated-space-and-read-only",
       "right-organization-writer",
