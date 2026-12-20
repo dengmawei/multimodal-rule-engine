@@ -39,7 +39,7 @@ final class T08InstalledFixture {
     return installArchive(env, catalog, scope, actor, temp, expected, output.toByteArray());
   }
 
-  /** ???????????????????? manifest ?????? */
+  /** 直接接纳已打包的材料，不改写 manifest 或重新压缩。 */
   static Installation installArchive(ExternalEnvironment env, InstallationStore catalog, Scope scope,
       AuditActor actor, Path temp, PackageState expected, byte[] archive) throws Exception {
     var auth=new TestIdentityRealm.Authentication(new TestIdentityRealm.Account(actor.actorId(),false,

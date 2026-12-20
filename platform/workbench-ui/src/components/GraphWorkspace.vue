@@ -7,6 +7,10 @@ import {GraphEditor} from '../graph/graph-editor.js';
 import {identity} from '../preview/wire-values.js';
 import GraphNodeConfig from './GraphNodeConfig.vue';
 import SavedContractReport from './SavedContractReport.vue';
+import ObjectList from '../shared/ObjectList.vue';
+import {readFailure} from '../shared/interaction.js';
+import DiagnosticList from '../shared/DiagnosticList.vue';
+import {graphDiagnostics} from '../graph/diagnostics.js';
 
 /** @typedef {{packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,selection?:string,displayName?:string,state:string}} CatalogItem */
 const props=defineProps({access:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
@@ -21,14 +25,16 @@ const packages=computed(()=>props.catalog.filter(item=>item.state==='AVAILABLE'
 const newTitle=ref(''),lookup=ref(''),requestId=ref(''),localError=ref(''),selected=ref(''),pendingPort=shallowRef(null);
 const manualPort=ref(''),replacement=ref(''),canvas=ref(null),config=ref(null);
 const moving=shallowRef(null);
-const search=ref(''),filter=ref(''),directory=ref([]),after=ref(null),listing=ref(false),listError=ref('');
+const search=ref(''),directory=ref([]),after=ref(null),listing=ref(false),listPhase=ref('READY');
 const offered=shallowRef(null),surface=ref(null),hint=ref(''),history=[],future=[];
 const writable=computed(()=>props.access?.graphWrite!==false);
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
 const packageTitle=item=>[item.displayName||item.packageId, 'v'+item.packageVersion,
-  item.selection==='RECOMMENDED'?'??':''].filter(Boolean).join(' ? ');
+  item.selection==='RECOMMENDED'?'推荐':''].filter(Boolean).join(' · ');
 const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId],search.value)));
-const visibleRules=computed(()=>directory.value.filter(row=>matches([row.title,row.graphId],filter.value)));
+const ruleChoices=computed(()=>directory.value.map(row=>({
+  id:row.graphId,revision:row.revision,label:row.title,data:row
+})));
 const sources=computed(()=>selected.value&&graph.value&&state.value.analysisCurrent
   ?upstreamFields(graph.value,state.value.analysis,selected.value).map(f=>({...f,source:titleOf(f.node)})):[]);
 const outputs=computed(()=>selectedNode.value&&state.value.analysisCurrent
@@ -40,12 +46,16 @@ const switcher=ref(false), zoom=ref(1), cursor=shallowRef(null);
 let previewTimer;
 async function listRules(append=false){
   if(listing.value)return;
-  listing.value=true;listError.value='';
+  listing.value=true;listPhase.value='LOADING';
   try{
     const result=await api.directory(append?after.value:null);
     directory.value=append?[...directory.value,...result.items]:result.items;
     after.value=result.nextAfter;
-  }catch{listError.value='规则列表暂不可用，可按规则 ID 打开。';}
+    listPhase.value='READY';
+  }catch(error){
+    listPhase.value=readFailure(error);
+    if(listPhase.value==='DENIED'){directory.value=[];after.value=null;}
+  }
   finally{listing.value=false;}
 }
 function offer(item,configJson){
@@ -150,6 +160,8 @@ const diagnosticLabels={
   OUTPUT_FIELD_UNIT_MISMATCH:'算子输出的字段单位与端口契约不一致。',
   OUTPUT_FIELD_TYPE_MISMATCH:'算子输出的字段类型与端口契约不一致。',
   STAGE_POINT_EVENT_TIME_CONTRACT_UNSUPPORTED:'此输入要求毫秒精度的 eventTime 和追加事件，请检查上游端口契约。'};
+const diagnostics=computed(()=>state.value.analysisCurrent
+  ?graphDiagnostics(state.value.analysis.diagnostics,graph.value,diagnosticLabels,titleOf):[]);
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
   RESULT_UNKNOWN:'请求结果待确认。若存在原保存请求，请先查询原保存。',
@@ -190,7 +202,7 @@ const size=computed(()=>{
 });
 function add(item,point,configJson='{}'){
   if(!graph.value||!writable.value)return false;
-  if(!exactPackage(item)){localError.value='??????????????????';return false;}
+  if(!exactPackage(item)){localError.value='该版本已不可用于新节点，请重新选择。';return false;}
   if(graph.value.nodes.length>=32){localError.value='当前规则已达到 32 个节点上限。';return false;}
   const node={nodeId:crypto.randomUUID(),packageDigest:item.packageDigest,operatorType:item.operatorType,
     catalogGeneration:item.catalogGeneration,configJson};
@@ -371,18 +383,18 @@ onBeforeUnmount(()=>editor.discardPreview());
         @click="editor.load(lookup.trim()||draft.graphId,{discard:true})">放弃修改并打开</button>
     </div>
     <div v-if="!draft" class="rule-directory">
-      <div class="section-heading"><h2>空间规则</h2><div class="actions">
-        <input type="search" v-model="filter" aria-label="查找规则" placeholder="按名称或 ID 查找">
-        <button class="secondary" :disabled="listing" @click="listRules()">刷新</button>
-      </div></div>
-      <div v-if="listError" class="error">{{listError}}</div>
-      <button v-for="row in visibleRules" :key="row.graphId" class="rule-row" :disabled="state.pending||!!state.creating" @click="editor.load(row.graphId)">
-        <SignalIcon name="graph"/><span><strong>{{row.title}}</strong><small class="mono">{{row.graphId}}</small></span>
-        <span class="revision">修订 {{row.revision}}</span>
-        <span class="graph-pill" :class="{warning:row.analysisState!=='VALID'}">{{statusLabels[row.analysisState]}}</span>
-        <span class="actions">打开 <SignalIcon name="arrow"/></span>
-      </button>
-      <p v-if="!visibleRules.length&&!listError" class="muted">{{listing?'正在读取规则…':filter?'已加载的规则中没有匹配项。':'输入规则名称并创建，或按 ID 打开已有规则。'}}</p>
+      <h2>空间规则</h2>
+      <ObjectList :scope="space" label="查找规则" :items="ruleChoices" :phase="listPhase" choice-class="rule-row"
+        empty="输入规则名称并创建，或按 ID 打开已有规则。" :disabled="state.pending||!!state.creating"
+        @select="editor.load($event.id)" @retry="listRules()">
+        <template #tools><button class="secondary" :disabled="listing" @click="listRules()">刷新</button></template>
+        <template #default="{item}">
+          <SignalIcon name="graph"/><span><strong>{{item.label}}</strong><small class="mono">{{item.id}}</small></span>
+          <span class="revision">修订 {{item.revision}}</span>
+          <span class="graph-pill" :class="{warning:item.data.analysisState!=='VALID'}">{{statusLabels[item.data.analysisState]}}</span>
+          <span class="actions">打开 <SignalIcon name="arrow"/></span>
+        </template>
+      </ObjectList>
       <button class="secondary" v-if="after" :disabled="listing" @click="listRules(true)">更多规则</button>
     </div>
     <div v-if="state.creating" class="notice graph-notice">
@@ -423,7 +435,7 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button v-for="item in visiblePackages" :key="item.packageDigest" class="graph-package" type="button"
           :aria-label="'添加 '+(item.displayName||item.packageId)" :draggable="writable" :disabled="!writable"
           @dragstart="$event.dataTransfer?.setData('text/plain',item.packageDigest)" @click="add(item)">
-          <SignalIcon name="node"/><strong :title="item.operatorType">{{item.displayName||item.packageId}}</strong><span>＋</span></button>
+          <SignalIcon name="node"/><strong :title="item.operatorType">{{packageTitle(item)}}</strong><span>＋</span></button>
         <button v-if="moreAvailable" class="text-button" @click="emit('more')">加载更多算子</button>
         <button class="text-button" @click="emit('catalog')">查看算子说明</button>
       </aside>
@@ -505,7 +517,7 @@ onBeforeUnmount(()=>editor.discardPreview());
             @change="configChange"></textarea></label>
           <p v-if="!exactPackage(selectedNode)" class="muted">原包绑定当前不可选。刷新目录后可更新绑定。</p>
           <label>更新包绑定<select v-model="replacement"><option value="">选择可用算子</option>
-            <option v-for="item in packages" :key="item.packageDigest" :value="item.packageDigest">{{ item.displayName||item.packageId }} · {{ item.catalogGeneration }}</option></select></label>
+            <option v-for="item in packages" :key="item.packageDigest" :value="item.packageDigest">{{ packageTitle(item) }}</option></select></label>
           <button class="text-button" :disabled="!replacement" @click="replace(selectedNode)">应用包绑定</button>
 
           <label>手动端口 ID<input v-model="manualPort" maxlength="128"></label>
@@ -543,12 +555,7 @@ onBeforeUnmount(()=>editor.discardPreview());
             <span>{{ exchange.fromPort }} → {{ exchange.toPort }}</span><code>{{ exchange.mode }}</code>
           </div>
         </template>
-        <div v-for="(issue,index) in state.analysisCurrent?state.analysis.diagnostics:[]" :key="index" class="graph-result-row">
-          <button v-if="graph.nodes.some(node=>node.nodeId===issue.nodeId)" class="text-button"
-            @click="locate(graph.nodes.find(node=>node.nodeId===issue.nodeId))">定位节点 · {{titleOf(graph.nodes.find(node=>node.nodeId===issue.nodeId))}}</button>
-          <span v-if="diagnosticLabels[issue.code]">{{ diagnosticLabels[issue.code] }}</span>
-          <code>{{ issue.code }}</code><span>{{ [issue.portId,issue.fieldPath].filter(Boolean).join(' · ') }}</span>
-        </div>
+        <DiagnosticList :rows="diagnostics" @locate="locate"/>
       </section>
     </div>
 

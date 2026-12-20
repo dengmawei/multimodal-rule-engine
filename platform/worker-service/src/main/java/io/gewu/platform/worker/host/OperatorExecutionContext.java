@@ -75,7 +75,7 @@ final class OperatorExecutionContext implements OperatorContext {
     enterKeyed(event.entityKey(), clock, workingState);
   }
 
-  /** KEY_BY ????????????????????????????????? */
+  /** KEY_BY 后按宿主分区键绑定本轮工作副本。事件的实体键仍保留原设备身份。 */
   void enterKeyed(PublicValue key, PublicValue.TimestampValue clock, Map<String,String> workingState) {
     if (active.get()!=null) throw new IllegalStateException("WORKER_CALLBACK_ALREADY_ACTIVE");
     active.set(new EventView(Objects.requireNonNull(key), clock, null, null, Kind.EVENT, workingState, null, null));

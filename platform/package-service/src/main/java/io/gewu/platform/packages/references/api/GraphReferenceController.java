@@ -47,7 +47,7 @@ public final class GraphReferenceController {
         input.get("graphId"), input.get("packageDigest"), input.get("operatorType"), Long.parseLong(new Revision(input.get("expectedGeneration")).value())));
     response.setStatus(201); return row;
   }
-  /** ??????????????????????? ID ??????? graphId ??? */
+  /** 计划与图共用关闭门和查证接口，计划 ID 占用回执中的 graphId 字段。 */
   @PostMapping("/plan-references")
   public GraphReferenceService.Receipt acquirePlan(@PathVariable String space, HttpServletRequest request,
       HttpServletResponse response) throws IOException {

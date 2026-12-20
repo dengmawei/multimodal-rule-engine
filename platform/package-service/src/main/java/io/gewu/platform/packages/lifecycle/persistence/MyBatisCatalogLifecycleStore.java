@@ -19,7 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class MyBatisCatalogLifecycleStore implements CatalogLifecycleStore {
   private final CatalogLifecycleMapper mapper;private final InstallationMapper catalog;
   private final AdmissionMapper materials;private final TransactionTemplate tx;
-  /** ?????????????????????????????????????????? */
+  /** 审核决定只追加。限制是本次验证的终态，推荐仅为新节点提示，不改变既有引用。 */
   public VersionDecision decide(Scope scope, AuditActor actor, String request, PackageDigest digest,
       long generation, VersionDecision.Action action, String reason) {
     new Identity(request);

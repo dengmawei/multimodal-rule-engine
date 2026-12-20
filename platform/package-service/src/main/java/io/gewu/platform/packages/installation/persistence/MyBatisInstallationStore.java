@@ -42,7 +42,7 @@ public final class MyBatisInstallationStore implements InstallationStore {
     if (limit < 1 || limit > 51) throw new IllegalArgumentException("bounded read page required");
   }
 
-  /** ????????????????????????????????????? */
+  /** 目录分页与推荐范围不同，先批量核对当页代次，再取空间内各类型最后一次推荐。 */
   public Map<String, VersionDecision.Selection> selections(Scope scope, List<CatalogRow> rows) {
     var generations = new HashMap<String,Long>();
     var result = new HashMap<String, VersionDecision.Selection>();

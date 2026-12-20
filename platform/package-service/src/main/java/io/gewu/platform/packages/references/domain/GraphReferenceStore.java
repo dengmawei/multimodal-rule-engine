@@ -14,7 +14,7 @@ public interface GraphReferenceStore {
       this(referenceId, requestId, graphId, digest, operatorType, expectedGeneration, null);
     }
 
-    // ??????? ID ???????????????????????????
+    // 发布计划以计划 ID 为持有者，必须绑定规划时的验证尝试。
     public PackageReference.Purpose purpose() {
       return planValidationAttempt == null ? PackageReference.Purpose.GRAPH : PackageReference.Purpose.PLAN;
     }
