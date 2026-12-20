@@ -106,9 +106,33 @@ class RunReferenceAuthorizationTest {
     verifyNoInteractions(store);
   }
 
+  private static final String ACQUISITION_USER = "fixture-acquisition-authorized-user-token";
+
+  @Test
+  void acquisitionRequiresExactSpaceAndSeparateReadAndWriteGrants() throws Exception {
+    for (var action : List.of("read", "write")) {
+      String suffix = "/acquisition/" + action;
+      mvc.perform(post(path(FIRST_SPACE) + suffix).header("Authorization", "Bearer " + ACQUISITION_USER)
+          .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.actorId").value("device-manager"));
+
+      mvc.perform(post(path(SECOND_SPACE) + suffix).header("Authorization", "Bearer " + ACQUISITION_USER)
+          .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER))
+          .andExpect(action.equals("read") ? status().isOk() : status().isForbidden());
+
+      mvc.perform(post(path(FIRST_SPACE) + suffix).header("Authorization", "Bearer " + FIRST_OPERATOR)
+          .header("X-Gewu-Service-Authorization", "Bearer " + CONTROLLER)).andExpect(status().isForbidden());
+    }
+    mvc.perform(request(FIRST_SPACE, ACQUISITION_USER, CONTROLLER)).andExpect(status().isForbidden());
+    verifyNoInteractions(store);
+  }
+
   private static final String DEBUG_USER="fixture-debug-only-authenticated-user-token";
   private MockMvc controller() {
     var identities=new TestIdentityRealm(List.of(
+        account("device-manager", ACQUISITION_USER, false, Map.of(
+            FIRST_SPACE, Set.of(Permission.READ, Permission.ACQUISITION_READ, Permission.ACQUISITION_WRITE),
+            SECOND_SPACE, Set.of(Permission.READ, Permission.ACQUISITION_READ))),
         account("operator-a",FIRST_OPERATOR,false,Map.of(FIRST_SPACE,OPERATE)),
         account("operator-b",SECOND_OPERATOR,false,Map.of(SECOND_SPACE,OPERATE)),
         account("reader",READER,false,Map.of(FIRST_SPACE,Set.of(Permission.READ))),

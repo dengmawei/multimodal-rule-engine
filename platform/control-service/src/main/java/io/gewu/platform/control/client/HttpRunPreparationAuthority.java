@@ -75,6 +75,12 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
         expiry(json));
   }
 
+  public Actor authorizeAcquisition(String bearer, String space, boolean write) {
+    var json = authorization(bearer, space, "/authorizations/acquisition/" + (write ? "write" : "read"));
+    return new Actor(text(json, "tenantId"), text(json, "orgId"), space, text(json, "actorId"),
+        serviceActor, expiry(json));
+  }
+
   private JsonNode authorization(String bearer,String spaceId,String endpoint) {
     var json=fields(packageCall("POST",path(spaceId)+endpoint,credential(bearer),"",200),
         "tenantId","orgId","spaceId","actorId","serviceActor","validUntilMillis");

@@ -12,16 +12,26 @@ import {checkDescriptor,mismatch,restriction,sameBinding,selectionLabels,stateLa
 import GraphWorkspace from './components/GraphWorkspace.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import DebugWorkspace from './components/DebugWorkspace.vue';
+import AcquisitionPanel from './components/AcquisitionPanel.vue';
+import ObjectList from './shared/ObjectList.vue';
+import {readFailure} from './shared/interaction.js';
 
 const space=ref(''),credential=ref(''),connected=ref(false),busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref(''),pluginOrigin=ref('');
 const view=shallowRef({phase:'EMPTY',session:null,item:null,descriptor:null,draft:{},error:null,closures:[]});
 const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);let api,lifecycle,refreshTimer,selection=0;
 const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false),apiView=shallowRef(null);
 let catalogRead=0,managementSelection=0;
-const section=ref('catalog'),access=ref(null),search=ref(''),tab=ref('info'),graphView=ref(null);
+const section=ref('catalog'),access=ref(null),tab=ref('info'),graphView=ref(null);
+const catalogPhase=ref('READY');
+const catalogChoices=computed(()=>catalog.value.map(item=>({
+  id:item.operationId,revision:item.catalogGeneration,label:item.displayName||item.packageId,
+  detail:[item.operatorType,item.packageId,item.packageVersion,item.packageDigest].join(' '),disabled:!!restriction(item),data:item
+})));
+const catalogSelection=computed(()=>{
+  const item=tab.value==='manage'?managementItem.value:tab.value==='info'&&view.value.session&&view.value.item;
+  return item?{id:item.operationId,revision:item.catalogGeneration}:null;
+});
 const catalogMain=ref(null),catalogSearch=ref(null),transferring=ref(false);
-const filtered=computed(()=>catalog.value.filter(item=>
-  [item.displayName,item.operatorType,item.packageId,item.packageVersion,item.packageDigest].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
 const previewBlocked=computed(()=>{
   const {item}=view.value;
   if(!item)return '';
@@ -97,20 +107,25 @@ function locate(nodeId){
   void nextTick(()=>graphView.value.locateReference(nodeId));
 }
 function backToList(){
-  catalogSearch.value.focus();
-  catalogSearch.value.scrollIntoView({block:'center'});
+  const input=catalogSearch.value.$el.querySelector('input[type=search]');
+  input.focus();
+  input.scrollIntoView({block:'center'});
 }
 async function refreshCatalog(){
   const read=++catalogRead,selection=managementSelection,item=managementItem.value;
   error.value='';
   catalogRefreshing.value=true;
+  catalogPhase.value='LOADING';
   if(item)managementCurrent.value=false;
   // 列表游标只控制目录展示。已选包独立查询原安装记录，移除后仍可核对其墓碑和历史。
   const list=api.catalog(space.value).then(page=>{
     if(read!==catalogRead)return;
-    catalog.value=page.items;nextAfter.value=page.nextAfter;
-  }).catch(cause=>{if(read===catalogRead){catalog.value=[];nextAfter.value=null;error.value=message(cause);}})
-    .finally(()=>{if(read===catalogRead)catalogRefreshing.value=false;});
+    catalog.value=page.items;nextAfter.value=page.nextAfter;catalogPhase.value='READY';
+  }).catch(cause=>{
+    if(read!==catalogRead)return;
+    catalogPhase.value=readFailure(cause);
+    catalog.value=[];nextAfter.value=null;
+  }).finally(()=>{if(read===catalogRead)catalogRefreshing.value=false;});
   const selected=item&&api.catalogSelection(space.value,item).then(async current=>{
     if(read!==catalogRead||selection!==managementSelection)return;
     // 安装记录可以证明移除，不能把旧策略携带到新的目录代次。
@@ -180,9 +195,9 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
       <strong>格物</strong><span class="brand-sub">工业数据工作台</span>
     </div>
     <nav v-if="connected" class="workbench-nav" aria-label="工作台功能">
-      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',debug:'隔离调试',run:'运行观察'}" :key="id"
+      <button v-for="(title,id) in {graph:'规则编排',catalog:'算子管理',acquisition:'数据接入',debug:'隔离调试',run:'运行观察'}" :key="id"
         :aria-current="section===id?'page':undefined" @click="openSection(id)">
-        <SignalIcon :name="id==='catalog'?'box':id"/>{{title}}
+        <SignalIcon :name="id==='catalog'?'box':id==='acquisition'?'node':id"/>{{title}}
       </button>
     </nav>
     <div class="environment"><i></i>隔离测试环境<span v-if="access" :title="space">{{access.actorId}}</span></div>
@@ -205,22 +220,24 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
     </form>
   </main>
   <template v-else>
+  <AcquisitionPanel v-if="section==='acquisition'" :client="apiView" :space="space"/>
   <main v-show="section==='catalog'" class="workspace">
     <aside class="catalog-panel">
       <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
       <button class="primary import-action" @click="showImport"><SignalIcon name="upload"/>导入算子包</button>
       <button v-if="graphView?.references.length" class="secondary" @click="showReferences">草稿引用清单 · {{graphView.references.length}}</button>
-      <input ref="catalogSearch" v-model="search" type="search" aria-label="搜索算子" placeholder="名称、类型、版本或摘要">
-      <div class="catalog-list">
-        <p v-if="!filtered.length" class="muted">{{catalog.length?'已加载的算子中没有匹配项':'本空间暂无算子，请先导入。'}}</p>
-        <div v-for="item in filtered" :key="item.operationId" class="catalog-entry" :class="{selected:tab==='info'?view.session&&view.item?.packageDigest===item.packageDigest:tab==='manage'&&managementItem?.operationId===item.operationId}">
-          <button class="operator-card" :disabled="!!restriction(item)||catalogRefreshing" @click="select(item)">
-            <SignalIcon name="node"/><span><strong>{{item.displayName||item.packageId}}</strong>
-              <small :class="{recommended:item.selection==='RECOMMENDED'}">v{{item.packageVersion}} · {{restriction(item)||selectionLabels[item.selection]||stateLabels[item.state]}}</small></span>
-          </button>
-          <button class="text-button" :disabled="catalogRefreshing" @click="manage(item)">管理</button>
-        </div>
-      </div>
+      <ObjectList ref="catalogSearch" :scope="space" label="搜索算子" placeholder="名称、类型、版本或摘要" empty="本空间暂无算子，请先导入。"
+        :items="catalogChoices" :phase="catalogPhase" :selected="catalogSelection" choice-class="operator-card"
+        @select="select($event.data)" @retry="refreshCatalog">
+        <template #default="{item}">
+          <SignalIcon name="node"/><span><strong>{{item.label}}</strong>
+            <small :class="{recommended:item.data.selection==='RECOMMENDED'}">v{{item.data.packageVersion}} · {{restriction(item.data)||selectionLabels[item.data.selection]||stateLabels[item.data.state]}}</small>
+            <small class="mono">{{item.id}} · 代次 {{item.revision}}</small></span>
+        </template>
+        <template #actions="{item}">
+          <button class="text-button" :disabled="catalogRefreshing" @click="manage(item.data)">管理</button>
+        </template>
+      </ObjectList>
       <div class="actions"><button class="text-button" @click="refreshCatalog">刷新目录</button>
         <button v-if="nextAfter" class="secondary" :disabled="busy||catalogRefreshing" @click="more">加载更多</button></div>
     </aside>

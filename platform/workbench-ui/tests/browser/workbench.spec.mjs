@@ -117,6 +117,50 @@ test.beforeAll(async()=>{
 });
 test.afterAll(async()=>{await vite?.close();for(const server of [plugin,third])if(server)await new Promise(resolve=>server.close(resolve));});
 
+test('空间规则与算子目录共用筛选选择，分别按规则 ID 和安装身份读取',async({page},info)=>{
+  await page.route('**/operator-access',route=>route.fulfill({json:{
+    spaceId:'space',actorId:'editor',graphWrite:true,upload:false,manage:false
+  }}));
+  let directoryStatus=503;
+  await page.route('**/graph-directory',route=>route.fulfill({status:directoryStatus,json:{
+    items:['rule-A','rule-B'].map(graphId=>({graphId,title:'温度监测',revision:'7',analysisState:'PARTIAL'})),
+    nextAfter:null
+  }}));
+  await page.route('**/graphs/rule-B',route=>route.fulfill({json:{
+    graphId:'rule-B',title:'温度监测',revision:'7',graphJson:'{"nodes":[],"edges":[]}',editorStateJson:'{}',
+    analysis:{status:'PARTIAL',diagnostics:[{code:'GRAPH_EMPTY'}]}
+  }}));
+  await page.goto(origin);
+  await page.getByLabel('空间 ID').fill('space');
+  await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'规则编排',exact:true}).click();
+  const rules=page.locator('.rule-directory .object-list');
+  await expect(rules.getByRole('alert')).toContainText('读取失败');
+  directoryStatus=403;
+  await rules.getByRole('button',{name:'重试读取'}).click();
+  await expect(rules.getByRole('alert')).toContainText('无权读取');
+  directoryStatus=200;
+  await rules.getByRole('button',{name:'刷新'}).click();
+  await expect(rules.getByRole('button',{name:/温度监测/})).toHaveCount(2);
+  await rules.getByRole('searchbox').fill('rule-B');
+  await expect(rules.getByRole('button',{name:/温度监测/})).toHaveCount(1);
+  await rules.screenshot({path:info.outputPath('rules.png')});
+  await rules.getByRole('button',{name:/rule-B/}).click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 7');
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
+  const catalog=page.locator('.catalog-panel .object-list');
+  await catalog.getByRole('searchbox').fill('installed');
+  await expect(catalog.getByRole('button',{name:/温度转换/})).toBeEnabled();
+  await catalog.screenshot({path:info.outputPath('catalog.png')});
+  await catalog.getByRole('button',{name:/温度转换/}).click();
+  await expect(catalog.getByRole('button',{name:/温度转换/})).toHaveAttribute('aria-pressed','true');
+  await page.route('**/catalog?limit=20',route=>route.fulfill({status:403,json:{code:'FORBIDDEN'}}));
+  await page.getByRole('button',{name:'刷新目录'}).click();
+  await expect(catalog.getByRole('alert')).toContainText('无权读取');
+  await expect(catalog.getByRole('button',{name:/温度转换/})).toHaveCount(0);
+});
+
 test('run observation renders a captured mode report with its own business fields', async ({page}, testInfo) => {
   const operation = 'mode-operation';
   const scope = 'mode-scope';

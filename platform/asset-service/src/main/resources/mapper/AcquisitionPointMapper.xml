@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensurePoints">
+    INSERT INTO acquisition_point
+      (space_id, stream_id, stream_revision, parser_revision, device_id, field_path, point_id)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{ref.spaceId.value}, #{ref.streamId.value}, #{ref.streamRevision.value}, #{ref.parserRevision.value},
+       #{row.deviceId}, #{row.path}, #{row.pointId})
+    </foreach>
+    ON DUPLICATE KEY UPDATE point_id = point_id
+  </insert>
+  <select id="selectPoints" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Row">
+    SELECT device_id, field_path, point_id FROM acquisition_point
+    WHERE space_id = #{ref.spaceId.value} AND stream_id = #{ref.streamId.value}
+      AND stream_revision = #{ref.streamRevision.value} AND parser_revision = #{ref.parserRevision.value}
+    <if test="devices != null">
+      AND device_id IN
+      <foreach collection="devices" item="device" open="(" close=")" separator=",">
+        #{device}
+      </foreach>
+    </if>
+    ORDER BY device_id, field_path
+  </select>
+</mapper>

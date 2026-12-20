@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensureStream">
+    INSERT INTO asset_stream_revision (space_id, stream_id, stream_revision, parser_revision, declaration)
+    VALUES (#{ref.spaceId.value}, #{ref.streamId.value}, #{ref.streamRevision.value}, #{ref.parserRevision.value}, #{body})
+    ON DUPLICATE KEY UPDATE stream_id = stream_id
+  </insert>
+  <select id="stream" resultType="string">
+    SELECT declaration FROM asset_stream_revision
+    WHERE space_id = #{ref.spaceId.value} AND stream_id = #{ref.streamId.value}
+      AND stream_revision = #{ref.streamRevision.value} AND parser_revision = #{ref.parserRevision.value}
+  </select>
+  <select id="declaration" resultType="string">
+    SELECT declaration FROM asset_stream_revision
+    WHERE space_id = #{space} AND stream_id = #{stream}
+      AND stream_revision = #{revision} AND parser_revision = #{parser}
+  </select>
+</mapper>

@@ -86,7 +86,7 @@ class EngineeringGuardsTest {
   @Test
   void businessTableNamesCannotContainDeliveryTaskNumbers() throws Exception {
     // 任务号属于实施记录，不属于业务数据模型。兼容迁移清单放 build-support，不能回流到 Mapper。
-    for (String module : List.of("package-service", "workbench-service", "control-service", "worker-service")) {
+    for (String module : List.of("package-service", "workbench-service", "control-service", "asset-service", "worker-service")) {
       try (var paths = Files.walk(SourcePolicy.root().resolve(module + "/src/main/resources"))) {
         for (Path path : paths.filter(Files::isRegularFile).toList()) {
           if (!path.toString().endsWith(".xml") && !path.toString().endsWith(".sql")) continue;

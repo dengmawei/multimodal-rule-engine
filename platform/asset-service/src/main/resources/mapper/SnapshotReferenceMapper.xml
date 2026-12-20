@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <sql id="exactHolder">
+    space_id = #{ref.spaceId.value} AND group_id = #{ref.groupId.value}
+      AND owner_id = #{owner} AND revision = #{ref.revision.value}
+      AND content_digest = #{ref.contentDigest.value}
+  </sql>
+  <insert id="ensureHolder">
+    INSERT INTO asset_snapshot_reference
+      (space_id, group_id, owner_id, revision, content_digest, released)
+    VALUES
+      (#{ref.spaceId.value}, #{ref.groupId.value}, #{owner},
+       #{ref.revision.value}, #{ref.contentDigest.value}, #{released})
+    ON DUPLICATE KEY UPDATE owner_id = owner_id
+  </insert>
+  <select id="released" resultType="java.lang.Boolean">
+    SELECT released FROM asset_snapshot_reference
+    WHERE <include refid="exactHolder"/> FOR UPDATE
+  </select>
+  <update id="release">
+    UPDATE asset_snapshot_reference SET released = 1
+    WHERE <include refid="exactHolder"/> AND released = 0
+  </update>
+</mapper>

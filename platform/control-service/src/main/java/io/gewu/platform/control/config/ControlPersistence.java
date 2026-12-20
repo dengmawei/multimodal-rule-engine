@@ -13,11 +13,15 @@ public final class ControlPersistence {
   private ControlPersistence() {}
 
   public static HikariDataSource dataSource(Properties properties) {
+    return dataSource(properties, "run-control");
+  }
+
+  static HikariDataSource dataSource(Properties properties, String poolName) {
     var config = new HikariConfig();
     config.setJdbcUrl(required(properties, "jdbc.url"));
     config.setUsername(required(properties, "jdbc.username"));
     config.setPassword(required(properties, "jdbc.password"));
-    config.setPoolName("run-control");
+    config.setPoolName(poolName);
     config.setMaximumPoolSize(Integer.parseInt(properties.getProperty("jdbc.pool.maximum-size", "4")));
     config.setMinimumIdle(Integer.parseInt(properties.getProperty("jdbc.pool.minimum-idle", "0")));
     config.setConnectionTimeout(Long.parseLong(properties.getProperty("jdbc.pool.connection-timeout-millis", "10000")));
