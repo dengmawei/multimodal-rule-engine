@@ -1,6 +1,7 @@
 <script setup>
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {identity} from '../preview/wire-values.js';
+import {displayValue} from '../shared/interaction.js';
 import {TimeRunApi, TimeRunMonitor, captureResult, discardLabels, phaseLabels, sourcePressureLabel, targetLabels, timestamp, waitLabels}
   from '../run/time-run.js';
 
@@ -214,11 +215,11 @@ onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
           <div><dt>分析区间</dt><dd v-if="progress.range">{{ timestamp(progress.range.startMillis) }} 至 {{ timestamp(progress.range.endMillis) }}</dd><dd v-else>{{ progress.input.continuous ? '持续输入' : '待登记' }}</dd></div>
         </dl>
         <dl class="run-meters">
-          <div><dt>来源已接管</dt><dd>{{ progress.input.admitted }}</dd></div>
-          <div><dt>来源已结算</dt><dd>{{ progress.input.settled }}</dd></div>
-          <div><dt>已提交帧</dt><dd>{{ progress.calculation.committedFrames }}</dd></div>
-          <div><dt>已确认帧（R）</dt><dd>{{ progress.calculation.confirmedFrames }}</dd></div>
-          <div><dt>已捕获结果</dt><dd>{{ progress.capture.capturedEffects }}</dd></div>
+          <div><dt>来源已接管</dt><dd>{{ displayValue(progress.input.admitted) }}</dd></div>
+          <div><dt>来源已结算</dt><dd>{{ displayValue(progress.input.settled) }}</dd></div>
+          <div><dt>已提交帧</dt><dd>{{ displayValue(progress.calculation.committedFrames) }}</dd></div>
+          <div><dt>已确认帧（R）</dt><dd>{{ displayValue(progress.calculation.confirmedFrames) }}</dd></div>
+          <div><dt>已捕获结果</dt><dd>{{ displayValue(progress.capture.capturedEffects) }}</dd></div>
         </dl>
         <div v-if="progress.input.continuous" class="run-source" aria-label="来源保管">
           <p data-testid="run-source-retention">来源保管占用
