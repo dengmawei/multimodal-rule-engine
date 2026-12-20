@@ -73,6 +73,9 @@ export function checkProjection(space,data,previous) {
   unique(data.items,keyOf);
   for (const row of data.items) {
     for (const id of [row.operationId,row.groupId,row.graphId,row.runScope,row.version]) identity(id);
+    requireValid(typeof row.observedAt==='string');
+    if (row.eventId!=null) identity(row.eventId);
+    if (row.eventExpired!=null) requireValid(typeof row.eventExpired==='boolean');
     revision(row.ownerEpoch);
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));

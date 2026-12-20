@@ -29,6 +29,10 @@ const emit=defineEmits(['navigate','locate']);
 const {space,access,client:api,pluginOrigin,generation,signal}=props.session;
 const section=computed(()=>props.route.view);
 const monitor=useObservation(props.session,section);
+const returnRun=shallowRef(null);
+watch(()=>props.route,(next,last)=>{
+  returnRun.value=next.view==='home'&&last?.view==='run'&&last.scope?last:null;
+});
 function openSection(view,target=undefined){
   if(!signal.aborted)emit('navigate',view,target);
 }
@@ -236,8 +240,9 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="section==='home'" :visits="visits" :editor="graphView" @denied="forgetGraph">
-    <RunSummary :monitor="monitor" compact/>
+  <EntryPage v-if="section==='home'" :visits="visits" :editor="graphView"
+    :has-runs="!!monitor.data?.items.length" @denied="forgetGraph">
+    <RunSummary :monitor="monitor" :origin="returnRun" compact/>
   </EntryPage>
   <main v-if="section==='assets'&&!route.source">
     <AssetPanel :context="repair" @return="returnToInput" @locate="locate('assets',$event)"

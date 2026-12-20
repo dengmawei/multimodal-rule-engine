@@ -1,5 +1,6 @@
 <script setup>
 import {computed,ref,shallowRef,watch} from 'vue';
+import {matchRun,targetNotice} from '../home/run-target.js';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import {useWorkspace} from '../shell/workspace.js';
 import {attention,causeLabel,deliveryLabel,label} from './diagnostics.js';
@@ -13,7 +14,8 @@ const m=props.monitor;
 const {route,navigate}=useWorkspace();
 const detail=computed(()=>route.value.view==='run' && !!route.value.group);
 const current=computed(()=>detail.value && m.data?.items.find(row=>
-  row.operationId===route.value.operation && row.groupId===route.value.group) || null);
+  matchRun(row,route.value)) || null);
+const notice=computed(()=>targetNotice(current.value,route.value));
 const sample=shallowRef(null),canvas=ref(null);
 const row=computed(()=>m.phase==='FROZEN' && sample.value ? sample.value : current.value);
 const selected=computed(()=>route.value.node || row.value?.nodeId);
@@ -54,7 +56,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
     <p v-else-if="m.phase!=='LIVE'" class="obs-warning" role="status">
       {{m.phase==='LOADING'?'正在重新读取':'观测不可用或停更'}}，当前状态未知。{{current?'以下是最后快照。':''}}
     </p>
-    <p v-else-if="!current" role="alert">未找到此运行与机组，请返回总览重新查询。</p>
+    <p v-else-if="notice" role="alert" class="obs-warning">{{notice}}</p>
     <template v-if="row && current">
       <p class="muted">{{m.phase==='LIVE'?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}} · 持有代次 {{current.ownerEpoch}}</p>
       <div class="obs-line obs-version">
@@ -71,6 +73,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <div class="obs-line">
         <strong :class="row.cause==='FAILED'?'obs-fail':'obs-wait'">{{causeLabel(row)}}</strong>
         <span>{{row.reason}}</span>
+        <span v-if="row.eventId">事件 {{row.eventId}}</span>
         <span v-if="row.waitMillis!=null">{{attention(row,m.threshold)?'优先关注 · ':''}}等待 {{row.waitMillis}} ms</span>
         <button v-if="row.nodeId" class="text-button" @click="canvas.locate(row.nodeId)">定位 {{row.nodeId}}</button>
       </div>
