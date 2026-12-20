@@ -1,11 +1,14 @@
 <script setup>
-import {computed,ref,shallowRef,onBeforeUnmount} from 'vue';
+import {computed,nextTick,ref,shallowRef,onBeforeUnmount} from 'vue';
 import {WorkbenchApi} from './api/workbench-api.js';
 import {PreviewLifecycle} from './preview/preview-lifecycle.js';
 import OperatorForm from './components/OperatorForm.vue';
 import SignalIcon from './components/SignalIcon.vue';
 import OperatorImport from './components/OperatorImport.vue';
 import CatalogManager from './components/CatalogManager.vue';
+import PackageDeclaration from './components/PackageDeclaration.vue';
+import CatalogReferences from './components/CatalogReferences.vue';
+import {checkDescriptor,mismatch,restriction,sameBinding,selectionLabels,stateLabels} from './catalog/package-reference.js';
 import GraphWorkspace from './components/GraphWorkspace.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import DebugWorkspace from './components/DebugWorkspace.vue';
@@ -13,36 +16,46 @@ import AcquisitionPanel from './components/AcquisitionPanel.vue';
 import ObjectList from './shared/ObjectList.vue';
 import {readFailure} from './shared/interaction.js';
 
-const selectionLabels={PENDING_REVIEW:'待审核',LISTED:'已上架',RECOMMENDED:'推荐版',RESTRICTED:'限制新引用'};
-const catalogStateLabels={AVAILABLE:'可用',DISABLED:'已禁用',UPLOADED:'等待重验',VALIDATING:'验证中',REJECTED:'验证未通过',REMOVING:'移除中',REMOVED:'已移除'};
 const space=ref(''),credential=ref(''),connected=ref(false),busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref(''),pluginOrigin=ref('');
 const view=shallowRef({phase:'EMPTY',session:null,item:null,descriptor:null,draft:{},error:null,closures:[]});
 const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);let api,lifecycle,refreshTimer,selection=0;
 const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false),apiView=shallowRef(null);
 let catalogRead=0,managementSelection=0;
-const selectable=computed(()=>catalog.value.some(item=>item.packageDigest===view.value.item?.packageDigest
-  && item.catalogGeneration===view.value.item?.catalogGeneration && item.state==='AVAILABLE'
-  && (item.selection==null||['LISTED','RECOMMENDED'].includes(item.selection))));
 const section=ref('catalog'),access=ref(null),tab=ref('info'),graphView=ref(null);
 const catalogPhase=ref('READY');
 const catalogChoices=computed(()=>catalog.value.map(item=>({
   id:item.operationId,revision:item.catalogGeneration,label:item.displayName||item.packageId,
-  detail:[item.operatorType,item.packageId].join(' '),disabled:item.state!=='AVAILABLE',data:item
+  detail:[item.operatorType,item.packageId,item.packageVersion,item.packageDigest].join(' '),disabled:!!restriction(item),data:item
 })));
 const catalogSelection=computed(()=>{
   const item=tab.value==='manage'?managementItem.value:tab.value==='info'&&view.value.session&&view.value.item;
   return item?{id:item.operationId,revision:item.catalogGeneration}:null;
 });
+const catalogMain=ref(null),catalogSearch=ref(null),transferring=ref(false);
+const readingDescriptor=ref(false);
+const previewBlocked=computed(()=>{
+  const {item}=view.value;
+  if(!item)return '';
+  if(catalogRefreshing.value)return '正在核对目录';
+  return mismatch(item,catalog.value.find(row=>row.operationId===item.operationId));
+});
+const mayOffer=computed(()=>access.value?.graphWrite===true&&view.value.phase==='READY'
+  &&!view.value.session?.readOnly&&bridgeState.value==='ACTIVE'&&!previewBlocked.value&&!transferring.value&&!readingDescriptor.value);
 async function useOperator(){
   const item=view.value.item;
-  if(!selectable.value||!item||view.value.phase!=='READY'||view.value.session?.readOnly)return;
+  if(!item||!mayOffer.value)return;
   const session=view.value.session;
+  const token=selection;
+  transferring.value=true;
   try{
     const snapshot=await pane.value.readConfig();
-    if(session.sessionId!==view.value.session?.sessionId||view.value.session.readOnly)return;
+    if(token!==selection||session.sessionId!==view.value.session?.sessionId||view.value.session.readOnly)return;
+    if(previewBlocked.value||view.value.phase!=='READY'||BigInt(view.value.session.deadlineMillis)<=BigInt(Date.now()))
+      throw new Error('包或预览已失效，请刷新目录后再选择。');
     openSection('graph');
     graphView.value.offer(item,JSON.stringify(snapshot.config));
   }catch(e){if(session.sessionId===view.value.session?.sessionId)diagnostic.value=message(e);}
+  finally{transferring.value=false;}
 }
 const preparedGraph=shallowRef(null);
 const debugGraph=shallowRef(null);
@@ -65,10 +78,42 @@ async function connect(){
     refreshTimer=setInterval(()=>lifecycle.refresh(),3000);
   }catch(cause){error.value=({UNAUTHENTICATED:'凭据无效或已过期，请使用当前空间的有效访问凭据。',FORBIDDEN:'账户未获此空间授权，请核对空间 ID。',TEST_CREDENTIAL_REQUIRED:'请使用完整的测试访问凭据。'})[message(cause)]||message(cause);}finally{busy.value=false;}
 }
-async function more(){if(busy.value||catalogRefreshing.value||!nextAfter.value)return;const read=catalogRead;busy.value=true;try{const page=await api.catalog(space.value,nextAfter.value);if(read!==catalogRead)return;catalog.value.push(...page.items);nextAfter.value=page.nextAfter;}catch(cause){if(read===catalogRead)error.value=message(cause);}finally{busy.value=false;}}
-function manage(item){tab.value="manage";void close();managementSelection++;managementItem.value=item;managementCurrent.value=true;}
+async function more(){
+  if(busy.value||catalogRefreshing.value||!nextAfter.value)return;
+  const read=catalogRead,pageAfter=nextAfter.value;
+  busy.value=true;
+  try{
+    const page=await api.catalog(space.value,pageAfter);
+    if(read!==catalogRead)return;
+    catalog.value.push(...page.items.map(item=>({...item,pageAfter})));
+    nextAfter.value=page.nextAfter;
+  }catch(cause){if(read===catalogRead)error.value=message(cause);}
+  finally{busy.value=false;}
+}
+function focusDetails(){
+  void nextTick(()=>{
+    catalogMain.value?.focus({preventScroll:true});
+    catalogMain.value?.scrollIntoView({block:'start'});
+  });
+}
+function manage(item){
+  tab.value='manage';void close();managementSelection++;
+  managementItem.value=item;managementCurrent.value=true;focusDetails();
+}
+function showReferences(){
+  openSection('catalog');tab.value='references';void close();focusDetails();
+}
+function locate(nodeId){
+  openSection('graph');
+  void nextTick(()=>graphView.value.locateReference(nodeId));
+}
+function backToList(){
+  const input=catalogSearch.value.$el.querySelector('input[type=search]');
+  input.focus();
+  input.scrollIntoView({block:'center'});
+}
 async function refreshCatalog(){
-  const read=++catalogRead,selection=managementSelection,item=managementItem.value;
+  const read=++catalogRead,selection=managementSelection,item=tab.value==='manage'?managementItem.value:null;
   error.value='';
   catalogRefreshing.value=true;
   catalogPhase.value='LOADING';
@@ -80,26 +125,52 @@ async function refreshCatalog(){
   }).catch(cause=>{
     if(read!==catalogRead)return;
     catalogPhase.value=readFailure(cause);
-    if(catalogPhase.value==='DENIED'){catalog.value=[];nextAfter.value=null;}
+    catalog.value=[];nextAfter.value=null;
   }).finally(()=>{if(read===catalogRead)catalogRefreshing.value=false;});
-  const selected=item&&api.catalogSelection(space.value,item).then(current=>{
+  const selected=item&&api.catalogSelection(space.value,item).then(async current=>{
     if(read!==catalogRead||selection!==managementSelection)return;
-    if(current.state!==item.state||current.catalogGeneration!==item.catalogGeneration)managementItem.value=current;
+    // 安装记录可以证明移除，不能把旧策略携带到新的目录代次。
+    await list;
+    if(read!==catalogRead||selection!==managementSelection)return;
+    const row=catalog.value.find(entry=>entry.operationId===item.operationId);
+    if(row&&row.packageDigest===current.packageDigest&&row.catalogGeneration===current.catalogGeneration&&row.state===current.state)
+      managementItem.value=row;
+    else if(item.selection!=null&&current.state==='AVAILABLE'){
+      error.value='请重新加载原包所在目录页并核对授权。';return;
+    }else managementItem.value={...current,selection:null};
     managementCurrent.value=true;
   }).catch(cause=>{if(read===catalogRead&&selection===managementSelection)error.value=message(cause);});
   await Promise.all([list,selected,lifecycle.refresh()]);
 }
 async function select(item){
-  tab.value='info';
-  const token=++selection;error.value='';diagnostic.value='';staged.value=false;
-  try{const descriptor=await api.descriptor(space.value,item.packageDigest);if(token!==selection)return;await lifecycle.open(item,descriptor);}
-  catch(cause){if(token===selection)error.value=message(cause);}
+  if(restriction(item)||catalogRefreshing.value)return;
+  tab.value='info';focusDetails();
+  const token=++selection;error.value='';diagnostic.value='';staged.value=false;readingDescriptor.value=true;
+  try{
+    const descriptor=checkDescriptor(item,await api.descriptor(space.value,item.packageDigest));
+    if(token!==selection)return;
+    const reason=mismatch(item,catalog.value.find(row=>row.operationId===item.operationId));
+    if(reason)throw new Error(reason);
+    await lifecycle.open(item,descriptor);
+  }
+  catch(cause){
+    if(token!==selection)return;
+    error.value=message(cause);
+    // 新清单读取失败时撤下上次预览，避免用户把旧配置误当作刚选中的包。
+    await lifecycle.close();
+  }finally{if(token===selection)readingDescriptor.value=false;}
+}
+async function tryExample(example){
+  const {item,descriptor,session,phase}=view.value;
+  if(phase!=='READY'||session?.readOnly||previewBlocked.value)return;
+  ++selection;diagnostic.value='';staged.value=true;
+  await lifecycle.open(item,descriptor,{initialDraft:example});
 }
 function stage(config){try{lifecycle.stage(config);staged.value=true;}catch(cause){diagnostic.value=message(cause);}}
 async function readConfig(){try{await pane.value?.readConfig();}catch(cause){diagnostic.value=message(cause);}}
 async function reload(){diagnostic.value='';await lifecycle.reload();}
-async function close(){++selection;await lifecycle.close();}
-function showImport(){tab.value='import';void close();openSection('catalog');}
+async function close(){++selection;readingDescriptor.value=false;await lifecycle.close();}
+function showImport(){tab.value='import';void close();openSection('catalog');focusDetails();}
 function openSection(next){
   if(next===section.value)return;
   if(section.value==='catalog')void close();
@@ -160,23 +231,26 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
     <aside class="catalog-panel">
       <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
       <button class="primary import-action" @click="showImport"><SignalIcon name="upload"/>导入算子包</button>
-      <ObjectList :scope="space" label="搜索算子" placeholder="搜索名称、类型或 ID" empty="本空间暂无算子，请先导入。"
+      <button v-if="graphView?.references.length" class="secondary" @click="showReferences">草稿引用清单 · {{graphView.references.length}}</button>
+      <ObjectList ref="catalogSearch" :scope="space" label="搜索算子" placeholder="名称、类型、版本或摘要" empty="本空间暂无算子，请先导入。"
         :items="catalogChoices" :phase="catalogPhase" :selected="catalogSelection" choice-class="operator-card"
         @select="select($event.data)" @retry="refreshCatalog">
         <template #default="{item}">
           <SignalIcon name="node"/><span><strong>{{item.label}}</strong>
-            <small>v{{item.data.packageVersion}} · {{selectionLabels[item.data.selection]||catalogStateLabels[item.data.state]||item.data.state}}</small>
+            <small :class="{recommended:item.data.selection==='RECOMMENDED'}">v{{item.data.packageVersion}} · {{restriction(item.data)||selectionLabels[item.data.selection]||stateLabels[item.data.state]}}</small>
             <small class="mono">{{item.id}} · 代次 {{item.revision}}</small></span>
         </template>
         <template #actions="{item}">
-          <button class="text-button" @click="manage(item.data)">管理</button>
+          <button class="text-button" :disabled="catalogRefreshing" @click="manage(item.data)">管理</button>
         </template>
       </ObjectList>
       <div class="actions"><button class="text-button" @click="refreshCatalog">刷新目录</button>
         <button v-if="nextAfter" class="secondary" :disabled="busy||catalogRefreshing" @click="more">加载更多</button></div>
     </aside>
-    <div class="catalog-main">
+    <div class="catalog-main" ref="catalogMain" tabindex="-1">
+      <button class="text-button catalog-return" @click="backToList">返回目录列表</button>
       <p v-if="error" role="alert" class="error">{{error}}</p>
+      <CatalogReferences v-if="tab==='references'" :rows="graphView.references" :title="graphView.ruleTitle" @locate="locate"/>
       <OperatorImport v-show="tab==='import'" :client="apiView" :access="access" :space="space" @changed="refreshCatalog"/>
       <CatalogManager v-if="apiView" v-show="tab==='manage'" :api="apiView" :space="space" :item="managementItem" :catalog-current="managementCurrent" :access="access" @changed="refreshCatalog"/>
       <section v-show="tab==='info'" class="preview-panel">
@@ -189,9 +263,12 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
         <template v-else>
           <div class="section-heading"><h2>{{view.item?.displayName||view.item?.packageId||'配置预览'}}</h2>
             <span v-if="view.session?.readOnly" class="read-only">只读</span>
-            <button v-if="access?.graphWrite" class="primary" :disabled="!selectable||bridgeState!=='ACTIVE'||view.session?.readOnly" @click="useOperator">带入规则编排</button>
+            <button v-if="access?.graphWrite" class="primary" :disabled="!mayOffer" @click="useOperator">带入规则编排</button>
           </div>
-          <p class="muted small mono">{{view.item?.operatorType}} · {{view.item?.packageVersion}}</p>
+          <p v-if="previewBlocked" class="notice">{{previewBlocked}}，不能带入规则。请重新核对原包。</p>
+          <PackageDeclaration v-if="view.descriptor" :item="view.item" :descriptor="view.descriptor"
+            :references="graphView.references.filter(row=>sameBinding(row,view.item))"
+            :editable="view.phase==='READY'&&!view.session?.readOnly&&!previewBlocked&&!readingDescriptor" @example="tryExample"/>
           <div class="preview-toolbar"><span class="status-dot" :class="{ready:bridgeState==='ACTIVE'}"></span>
             <span>{{bridgeNames[bridgeState]||phaseNames[view.phase]}}</span>
             <div class="toolbar-actions">
@@ -214,7 +291,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
       </section>
     </div>
   </main>
-  <GraphWorkspace ref="graphView" :access="access" :more-available="!!nextAfter" @more="more" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="apiView" :space="space"
+  <GraphWorkspace ref="graphView" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="apiView" :space="space"
     :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug"/>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="apiView" :space="space"
     :binding="debugGraph" @run-saved="openSavedRun"/>

@@ -1,4 +1,5 @@
 import {identity,revision} from '../preview/wire-values.js';
+import {versionActions} from './package-reference.js';
 const kinds=['disable','revalidate','remove'];
 const digest=value=>{if(typeof value!=='string'||!/^sha256:[0-9a-f]{64}$/.test(value))throw new Error('RESPONSE_INVALID');return value;};
 const queryPart={disable:'action-requests',revalidate:'revalidation-requests',remove:'removal-requests'};
@@ -6,6 +7,26 @@ const queryPart={disable:'action-requests',revalidate:'revalidation-requests',re
 export class CatalogManagement {
   constructor(api,space,requestId=()=>crypto.randomUUID()){identity(space);this.api=api;this.space=space;this.requestId=requestId;this.current=null;}
   base(kind){return `/api/${kind==='revalidate'?'t05':'t08'}/spaces/${this.space}`;}
+  async decide(action,item,reason,actor,attempt){
+    if(this.current&&['SUBMITTING','UNKNOWN','QUERYING'].includes(this.current.phase))throw new Error('QUERY_ORIGINAL_FIRST');
+    if(!versionActions(item).includes(action)||!reason.trim()||reason.length>512)throw new Error('INVALID_ACTION');
+    identity(actor);identity(attempt);digest(item.packageDigest);revision(item.catalogGeneration);
+    const requestId=identity(this.requestId());
+    const body={requestId,expectedGeneration:item.catalogGeneration,reason};
+    this.current={kind:'version',action,requestId,item:{...item},body,actor,attempt,phase:'SUBMITTING',receipt:null,error:null};
+    await this.sendDecision(this.current,false);
+  }
+  async retryDecision(){
+    const row=this.current;
+    if(row?.kind!=='version'||row.phase!=='UNKNOWN')throw new Error('INVALID_ACTION');
+    // 版本接口按主体和原请求去重，未提供按 ID 查询。仅明确重试时重放原意图，拒绝也不能否定首次提交。
+    row.phase='SUBMITTING';
+    await this.sendDecision(row,true);
+  }
+  async sendDecision(row,retry){
+    const path=this.base(row.kind)+'/catalog/'+row.item.packageDigest+'/versions/'+row.action;
+    await this.perform(row,()=>this.api.call(path,'POST',row.body),retry);
+  }
   async submit(kind,item,reason,previousAttemptId=null){
     if(this.current&&['SUBMITTING','UNKNOWN','QUERYING'].includes(this.current.phase))throw new Error('QUERY_ORIGINAL_FIRST');
     if(!kinds.includes(kind)||!reason.trim()||reason.length>512)throw new Error('REASON_REQUIRED');
@@ -30,6 +51,7 @@ export class CatalogManagement {
   }
   async query(){
     const row=this.current;if(!row||['SUBMITTING','QUERYING'].includes(row.phase))return;
+    if(row.kind==='version')throw new Error('INVALID_ACTION');
     row.phase='QUERYING';await this.perform(row,()=>this.api.call(`${this.base(row.kind)}/${queryPart[row.kind]}/${row.requestId}`,'GET'),true);
   }
   async perform(row,work,query=false){
@@ -38,6 +60,13 @@ export class CatalogManagement {
     catch(error){row.error=error.code??'RESPONSE_INVALID';row.phase=!query&&error.status>=400&&error.status<500&&error.status!==408?'REJECTED':'UNKNOWN';}
   }
   check(row,value){
+    if(row.kind==='version'){
+      // 版本决定绑定原代次和验证尝试，不套用禁用操作的代次递增规则。
+      if(value.requestId!==row.requestId||value.action!==row.action||value.actorId!==row.actor
+        ||value.digest!==row.item.packageDigest||value.operatorType!==row.item.operatorType||value.reason!==row.body.reason
+        ||value.catalogGeneration!==row.item.catalogGeneration||value.validationAttemptId!==row.attempt)throw new Error();
+      return;
+    }
     identity(value.operationId);identity(value.requestId);revision(value.acceptedGeneration);
     if(value.requestId!==row.requestId)throw new Error();
     if(row.item&&BigInt(value.acceptedGeneration)!==BigInt(row.item.catalogGeneration)+1n)throw new Error();

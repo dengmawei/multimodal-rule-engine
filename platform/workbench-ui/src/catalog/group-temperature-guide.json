@@ -1,0 +1,136 @@
+{
+  "sha256:8dbebd1dac07ee590c80d6d3a763339fbde74f78e7eae9872b65a451046b4336": {
+    "packageId": "member-association",
+    "packageVersion": "1.0.0",
+    "operatorType": "gewu.member.association",
+    "description": "为每台泵保留最近读数，成员到齐后发出集合。",
+    "condition": "同一机组内的成员必须全部有效。",
+    "ports": [
+      {
+        "portId": "sample",
+        "direction": "INPUT"
+      },
+      {
+        "portId": "members",
+        "direction": "OUTPUT"
+      }
+    ],
+    "example": {
+      "groupId": "G1",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "memberKey": "assetId",
+      "selection": "LATEST_PER_MEMBER",
+      "validForMillis": 15000,
+      "upperBound": "EXCLUSIVE",
+      "missing": "WAIT_FOR_ALL",
+      "trigger": "EACH_NEW_SAMPLE",
+      "snapshot": {
+        "spaceId": "plant-a",
+        "groupId": "G1",
+        "revision": "1",
+        "contentDigest": "sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"
+      }
+    }
+  },
+  "sha256:55e053de450a84d20263350646dc389a34d56a9523f4c5011daa65e9449cd39e": {
+    "packageId": "point-input",
+    "packageVersion": "1.0.0",
+    "operatorType": "gewu.point.input",
+    "description": "按模板测点读取设备温度。",
+    "condition": "需要数据流、解析修订和已授权的测点快照。",
+    "ports": [
+      {
+        "portId": "reading",
+        "direction": "OUTPUT"
+      }
+    ],
+    "example": {
+      "sourceInstanceId": "topic-instance-7",
+      "streamId": "pump-temperature",
+      "streamRevision": "1",
+      "parserRevision": "3",
+      "fieldPath": "properties.de",
+      "templatePointId": "pump.driveTemperature",
+      "timeField": "timestamp",
+      "timeUnit": "ms",
+      "snapshot": {
+        "spaceId": "plant-a",
+        "groupId": "G1",
+        "revision": "1",
+        "contentDigest": "sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"
+      }
+    }
+  },
+  "sha256:7dbe47e298ea8460b80254e7f006894564906611a14b2c650ea3b47c092d16a4": {
+    "packageId": "result-output",
+    "packageVersion": "1.0.0",
+    "operatorType": "gewu.result.output",
+    "description": "把每个计算结果发送至指定目标。",
+    "condition": "需要目标绑定修订和写入授权。",
+    "ports": [
+      {
+        "portId": "result",
+        "direction": "INPUT"
+      }
+    ],
+    "example": {
+      "ruleVersion": "V3",
+      "targets": [
+        {
+          "id": "A",
+          "bindingRevision": "7"
+        }
+      ],
+      "publish": "EVERY_RESULT"
+    }
+  },
+  "sha256:92f8776bed27d790187450c32fb037485cb8f21933e53a45620e41724dd2bb61": {
+    "packageId": "set-mean",
+    "packageVersion": "1.0.0",
+    "operatorType": "gewu.set.mean",
+    "description": "按成员等权计算温度均值。",
+    "condition": "只接收成员集合，每台泵计一次。",
+    "ports": [
+      {
+        "portId": "collection",
+        "direction": "INPUT"
+      },
+      {
+        "portId": "average",
+        "direction": "OUTPUT"
+      }
+    ],
+    "example": {
+      "method": "ARITHMETIC_MEAN",
+      "weight": "EQUAL_PER_ASSET",
+      "valueField": "temperature",
+      "unit": "℃"
+    }
+  },
+  "sha256:c5894ebb640973ec504f2fd21423a9246aee67be55b046e872bc154dcc854cd1": {
+    "packageId": "set-mean",
+    "packageVersion": "1.0.1",
+    "operatorType": "gewu.set.mean",
+    "description": "按成员等权计算温度均值。",
+    "condition": "只接收成员集合，每台泵计一次。",
+    "ports": [
+      {
+        "portId": "collection",
+        "direction": "INPUT"
+      },
+      {
+        "portId": "average",
+        "direction": "OUTPUT"
+      }
+    ],
+    "example": {
+      "method": "ARITHMETIC_MEAN",
+      "weight": "EQUAL_PER_ASSET",
+      "valueField": "temperature",
+      "unit": "℃"
+    }
+  }
+}

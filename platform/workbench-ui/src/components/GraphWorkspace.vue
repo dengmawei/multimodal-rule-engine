@@ -5,6 +5,7 @@ import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {GraphApi} from '../api/graph-api.js';
 import {GraphEditor} from '../graph/graph-editor.js';
 import {identity} from '../preview/wire-values.js';
+import {mismatch,restriction,sameBinding,verifyReference} from '../catalog/package-reference.js';
 import GraphNodeConfig from './GraphNodeConfig.vue';
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
@@ -12,16 +13,19 @@ import {readFailure} from '../shared/interaction.js';
 import DiagnosticList from '../shared/DiagnosticList.vue';
 import {graphDiagnostics} from '../graph/diagnostics.js';
 
-/** @typedef {{packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,selection?:string,displayName?:string,state:string}} CatalogItem */
+/** @typedef {{operationId:string,packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,displayName?:string,state:string,selection?:string}} CatalogItem */
 const props=defineProps({access:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
-const emit=defineEmits(['run-saved','debug-saved','catalog','import','more']);
+const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
-const packages=computed(()=>props.catalog.filter(item=>item.state==='AVAILABLE'
-  && (item.selection==null||['LISTED','RECOMMENDED'].includes(item.selection))));
+const packages=computed(()=>props.catalog.filter(item=>!restriction(item)));
+const checking=ref(false);
+let navigation=0;
+const canReference=computed(()=>props.access?.graphWrite===true&&!checking.value);
+const packageKey=item=>[item.operationId,item.packageDigest,item.catalogGeneration].join('/');
 const newTitle=ref(''),lookup=ref(''),requestId=ref(''),localError=ref(''),selected=ref(''),pendingPort=shallowRef(null);
 const manualPort=ref(''),replacement=ref(''),canvas=ref(null),config=ref(null);
 const moving=shallowRef(null);
@@ -29,9 +33,7 @@ const search=ref(''),directory=ref([]),after=ref(null),listing=ref(false),listPh
 const offered=shallowRef(null),surface=ref(null),hint=ref(''),history=[],future=[];
 const writable=computed(()=>props.access?.graphWrite!==false);
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
-const packageTitle=item=>[item.displayName||item.packageId, 'v'+item.packageVersion,
-  item.selection==='RECOMMENDED'?'推荐':''].filter(Boolean).join(' · ');
-const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId],search.value)));
+const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId,item.packageVersion,item.packageDigest],search.value)));
 const ruleChoices=computed(()=>directory.value.map(row=>({
   id:row.graphId,revision:row.revision,label:row.title,data:row
 })));
@@ -61,13 +63,10 @@ async function listRules(append=false){
 function offer(item,configJson){
   offered.value={item,configJson};
 }
-defineExpose({offer});
-function applyOffer(){
+async function applyOffer(){
   const request=offered.value;
   if(!request)return;
-  const current=packages.value.find(item=>item.packageDigest===request.item.packageDigest&&item.catalogGeneration===request.item.catalogGeneration);
-  if(!current){localError.value='算子已变更，请刷新目录并重新选择。';return;}
-  if(add(current,null,request.configJson))offered.value=null;
+  if(await add(request.item,null,request.configJson,request))offered.value=null;
 }
 const availableRules=computed(()=>directory.value.filter(row=>row.analysisState==='VALID'&&row.graphId!==draft.value?.graphId));
 const suggested=computed(()=>reference.value&&graph.value?matchingParameters(graph.value,reference.value):[]);
@@ -171,14 +170,52 @@ const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次�
   GRAPH_NOT_FOUND:'未找到此空间中的规则。',GRAPH_WRITE_FORBIDDEN:'当前账户没有图编辑权限。',
   GRAPH_SAVE_NOT_FOUND:'当前未查到原保存。可用原请求身份重试。',STALE_NODE_CONFIG:'节点配置或包绑定已改变，请重新打开配置。'};
 const selectedNode=computed(()=>graph.value?.nodes.find(node=>node.nodeId===selected.value));
-const titleOf=node=>props.catalog.find(item=>item.packageDigest===node.packageDigest)?.displayName||node.operatorType;
-const exactPackage=node=>packages.value.find(item=>item.packageDigest===node.packageDigest
-  &&item.operatorType===node.operatorType&&item.catalogGeneration===node.catalogGeneration);
+const titleOf=node=>props.catalog.find(item=>sameBinding(node,item))?.displayName||node.operatorType;
+const exactPackage=node=>props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
+  &&item.selection!=='PENDING_REVIEW');
 const analysisNode=node=>state.value.analysis?.nodes?.find(row=>row.nodeId===node.nodeId
   &&row.packageDigest===node.packageDigest&&row.catalogGeneration===node.catalogGeneration);
 
+// 草稿协议仅保存摘要、类型、代次。精确命中过的版本在本次打开期间保留，刷新目录不能改写原引用。
+const originals=new Map();
+const originalKey=node=>[node.nodeId,node.packageDigest,node.catalogGeneration,node.operatorType].join('/');
+watch([()=>draft.value?.graphId,graph,()=>props.catalog.slice()],([id],[previous])=>{
+  if(id!==previous)originals.clear();
+  for(const node of graph.value?.nodes??[]){
+    const item=props.catalog.find(row=>sameBinding(node,row));
+    const key=originalKey(node);
+    if(item&&!originals.has(key))originals.set(key,item);
+  }
+},{flush:'sync'});
+const references=computed(()=>(graph.value?.nodes??[]).map(node=>{
+  const original=originals.get(originalKey(node))??node;
+  const current=props.catalog.find(row=>row.packageDigest===node.packageDigest)
+    ??props.catalog.find(row=>row.operationId===original.operationId);
+  const analysis=state.value.analysisCurrent?analysisNode(node):null;
+  const reason=mismatch(original,current);
+  return {
+    ...original,nodeId:node.nodeId,reason,
+    validationAttempt:analysis?.validationAttempt,
+    ports:analysis?.ports
+  };
+}));
+function locateReference(nodeId){
+  const node=graph.value?.nodes.find(row=>row.nodeId===nodeId);
+  if(!node)return;
+  locate(node);
+  void nextTick(()=>{
+    const handle=surface.value?.querySelector('.graph-node-selected .graph-node-handle');
+    handle?.focus({preventScroll:true});
+    handle?.scrollIntoView({block:'center',inline:'nearest'});
+  });
+}
+defineExpose({offer,references,locateReference,ruleTitle:computed(()=>draft.value?.title)});
+
 function changeGraph(change){edit({graph:{...graph.value,...change}});}
-function selection(node){if(selected.value!==node.nodeId)config.value?.close();selected.value=node.nodeId;}
+function selection(node){
+  if(selected.value!==node.nodeId){config.value?.close();replacement.value='';}
+  selected.value=node.nodeId;
+}
 function bounded(position){return {x:Math.round(Math.max(12,Math.min(2400,position.x))),
   y:Math.round(Math.max(12,Math.min(2200,position.y)))};}
 function positionOf(node,index=graph.value?.nodes.indexOf(node)??0){
@@ -200,9 +237,25 @@ const size=computed(()=>{
   return {width:Math.max(730,...positions.map(point=>point.x+nodeWidth+30))+'px',
     zoom:zoom.value,height:Math.max(505,...positions.map(point=>point.y+nodeHeight+45))+'px'};
 });
-function add(item,point,configJson='{}'){
-  if(!graph.value||!writable.value)return false;
-  if(!exactPackage(item)){localError.value='该版本已不可用于新节点，请重新选择。';return false;}
+// 校验完成前允许切页、撤销或切换草稿。迟到的结果不能写入另一份草稿。
+async function confirmPackage(item){
+  if(!draft.value||!canReference.value||!props.active)return false;
+  const base=draft.value;
+  const activePage=navigation;
+  checking.value=true;localError.value='';
+  try{
+    await verifyReference(props.client,props.space,item);
+    const reason=mismatch(item,props.catalog.find(row=>row.operationId===item.operationId));
+    if(reason)throw new Error(reason);
+    if(base!==draft.value)throw new Error('草稿已变更，请重新选择');
+    return props.active&&activePage===navigation&&props.access?.graphWrite===true;
+  }catch(error){
+    if(base===draft.value)localError.value=(error.code||error.message)+'。未修改草稿，请刷新目录核对原包。';
+    return false;
+  }finally{checking.value=false;}
+}
+async function add(item,point=null,configJson='{}',request=null){
+  if(!await confirmPackage(item)||request&&offered.value!==request)return false;
   if(graph.value.nodes.length>=32){localError.value='当前规则已达到 32 个节点上限。';return false;}
   const node={nodeId:crypto.randomUUID(),packageDigest:item.packageDigest,operatorType:item.operatorType,
     catalogGeneration:item.catalogGeneration,configJson};
@@ -212,7 +265,7 @@ function add(item,point,configJson='{}'){
   selection(node);void nextTick(()=>locate(node));return true;
 }
 function drop(event){
-  const item=packages.value.find(row=>row.packageDigest===event.dataTransfer?.getData('text/plain'));
+  const item=packages.value.find(row=>packageKey(row)===event.dataTransfer?.getData('application/x-gewu-package'));
   if(!item||!canvas.value)return;
   const rect=canvas.value.getBoundingClientRect();
   add(item,{x:(event.clientX-rect.left)/zoom.value-24,y:(event.clientY-rect.top)/zoom.value-15});
@@ -255,9 +308,9 @@ function updateNode(node,change){
 }
 function titleChange(event){edit({title:event.target.value},false);}
 function configChange(event){if(selectedNode.value)updateNode(selectedNode.value,{configJson:event.target.value});}
-function replace(node){
-  const picked=packages.value.find(item=>item.packageDigest===replacement.value);
-  if(!picked)return;
+async function replace(node){
+  const picked=packages.value.find(item=>packageKey(item)===replacement.value);
+  if(!picked||!await confirmPackage(picked)||node!==selectedNode.value||replacement.value!==packageKey(picked))return;
   config.value?.close();
   // 保留原配置和端口身份，让服务端指出变化。用户可逐条修复或删除连线。
   updateNode(node,{packageDigest:picked.packageDigest,catalogGeneration:picked.catalogGeneration,operatorType:picked.operatorType});
@@ -335,6 +388,7 @@ watch(()=>draft.value?.graphId,()=>{
   config.value?.close();
 });
 watch(()=>props.active,active=>{
+  navigation++;
   if(!active){clearTimeout(previewTimer);config.value?.close();}
   else if(props.access)void listRules();
 },{immediate:true});
@@ -363,8 +417,9 @@ onBeforeUnmount(()=>editor.discardPreview());
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
     </div>
     <p v-if="!writable" class="notice">当前账户只有查看权限。请联系空间管理员开通规则编辑权限。</p>
-    <div v-if="offered" class="notice">已从算子管理带入 {{offered.item.displayName||offered.item.packageId}}。{{draft?'确认后加入当前草稿。':'请先打开或新建规则。'}}
-      <button v-if="draft" class="primary" @click="applyOffer">加入当前规则</button>
+    <div v-if="offered" class="notice">已从算子管理带入 {{offered.item.displayName||offered.item.packageId}} v{{offered.item.packageVersion}} · 目录代次 {{offered.item.catalogGeneration}}。{{draft?'确认后加入当前草稿。':'请先打开或新建规则。'}}
+      <p class="mono small">{{offered.item.packageDigest}}</p>
+      <button v-if="draft" class="primary" :disabled="!canReference" @click="applyOffer">加入当前规则</button>
       <button class="text-button" @click="offered=null">取消</button>
     </div>
     <div v-show="!draft||switcher" class="graph-open" :class="{'graph-start':!draft}">
@@ -433,9 +488,10 @@ onBeforeUnmount(()=>editor.discardPreview());
         <small class="muted">点击添加或拖至画布</small>
         <p v-if="!packages.length" class="muted">目录中暂无可用算子。</p>
         <button v-for="item in visiblePackages" :key="item.packageDigest" class="graph-package" type="button"
-          :aria-label="'添加 '+(item.displayName||item.packageId)" :draggable="writable" :disabled="!writable"
-          @dragstart="$event.dataTransfer?.setData('text/plain',item.packageDigest)" @click="add(item)">
-          <SignalIcon name="node"/><strong :title="item.operatorType">{{packageTitle(item)}}</strong><span>＋</span></button>
+          :aria-label="'添加 '+(item.displayName||item.packageId)+' v'+item.packageVersion" :draggable="canReference" :disabled="!canReference"
+          @dragstart="$event.dataTransfer?.setData('application/x-gewu-package',packageKey(item))" @click="add(item)">
+          <SignalIcon name="node"/><strong :title="item.operatorType">{{item.displayName||item.packageId}}<br>
+            v{{item.packageVersion}}{{item.selection==='RECOMMENDED'?' · 推荐':''}}</strong><span>＋</span></button>
         <button v-if="moreAvailable" class="text-button" @click="emit('more')">加载更多算子</button>
         <button class="text-button" @click="emit('catalog')">查看算子说明</button>
       </aside>
@@ -497,6 +553,7 @@ onBeforeUnmount(()=>editor.discardPreview());
         </details>
         <template v-if="selectedNode">
           <h3>{{ titleOf(selectedNode) }}</h3>
+          <button class="text-button" @click="emit('references')">查看草稿引用清单</button>
           <p v-if="nodeIssues(selectedNode).length" class="notice small">{{diagnosticLabels[nodeIssues(selectedNode)[0].code]||'该节点需要调整，请查看下方诊断。'}}</p>
           <button class="primary" :disabled="!exactPackage(selectedNode)" @click="openConfig(selectedNode)"><SignalIcon name="tune"/>设置参数</button>
           <p v-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
@@ -517,8 +574,8 @@ onBeforeUnmount(()=>editor.discardPreview());
             @change="configChange"></textarea></label>
           <p v-if="!exactPackage(selectedNode)" class="muted">原包绑定当前不可选。刷新目录后可更新绑定。</p>
           <label>更新包绑定<select v-model="replacement"><option value="">选择可用算子</option>
-            <option v-for="item in packages" :key="item.packageDigest" :value="item.packageDigest">{{ packageTitle(item) }}</option></select></label>
-          <button class="text-button" :disabled="!replacement" @click="replace(selectedNode)">应用包绑定</button>
+            <option v-for="item in packages" :key="item.packageDigest" :value="packageKey(item)">{{ item.displayName||item.packageId }} v{{item.packageVersion}} · {{ item.catalogGeneration }}</option></select></label>
+          <button class="text-button" :disabled="!replacement||!canReference" @click="replace(selectedNode)">应用包绑定</button>
 
           <label>手动端口 ID<input v-model="manualPort" maxlength="128"></label>
           <button class="text-button" :disabled="!manualPort" @click="choosePort(selectedNode,manualPort,'OUTPUT')">选择为输出</button>
