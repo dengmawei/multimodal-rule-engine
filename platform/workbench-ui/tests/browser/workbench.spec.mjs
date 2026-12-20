@@ -397,6 +397,7 @@ test('retained catalog displays revalidation states and blocks new preview until
 });
 
 test('refresh verifies a selected later-page package by its installation identity',async({page})=>{
+  await page.route('**/operator-access',r=>r.fulfill({json:{spaceId:'space',actorId:'manager',upload:false,manage:true,graphWrite:false}}));
   pagedCatalog=true;
   try {
     await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));

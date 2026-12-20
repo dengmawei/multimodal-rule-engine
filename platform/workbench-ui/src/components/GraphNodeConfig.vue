@@ -3,6 +3,7 @@ import {onBeforeUnmount,ref,shallowRef} from 'vue';
 import {PreviewLifecycle} from '../preview/preview-lifecycle.js';
 import {canonicalWireValue} from '../preview/wire-values.js';
 import {configForPage} from '../graph/configuration-wire.js';
+import {checkDescriptor} from '../catalog/package-reference.js';
 import OperatorForm from './OperatorForm.vue';
 
 const props=defineProps({sources:Array,api:{type:Object,required:true},space:{type:String,required:true},pluginOrigin:{type:String,required:true}});
@@ -21,7 +22,7 @@ async function open(target,item){
     await lifecycle.close();
     if(ticket!==intent)return;
     const baseline=configForPage(target.configJson);
-    const descriptor=await props.api.descriptor(props.space,target.packageDigest);
+    const descriptor=checkDescriptor(item,await props.api.descriptor(props.space,target.packageDigest));
     if(ticket===intent)await lifecycle.open(item,descriptor,{initialDraft:baseline});
   }catch(cause){if(ticket===intent)error.value=cause.code??cause.message;}
 }

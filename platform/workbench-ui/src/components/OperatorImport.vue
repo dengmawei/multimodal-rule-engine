@@ -6,7 +6,7 @@ const emit=defineEmits(['changed']);
 const task=shallowRef(null),busy=ref(false),error=ref(''),picker=ref(null);
 const phases={READY:'文件已选择，等待上传',REQUEST:'等待确认上传请求',CONTENT:'等待确认原包保存结果',
   CHECK_STORAGE:'存储结果待确认',RETRY_CONTENT:'原操作仍等待文件',UPLOADED:'文件已保存，可以提交安装',
-  INSTALLING:'安装结果待确认',FAILED:'未成功启用，请核对报告',AVAILABLE:'算子已可用，目录已请求刷新'};
+  INSTALLING:'安装结果待确认',FAILED:'未成功启用，请核对报告',AVAILABLE:'算子已可用，目录已请求刷新。新引用还需核对上架状态。'};
 const messages={PLUGIN_TRUST_REQUIRED:'请将下方摘要交给环境管理员完成本空间的可信包审核，再提交安装。',
   FORBIDDEN:'当前账户无上传权限，请联系空间管理员。',RESULT_UNKNOWN:'未收到回执，请按原请求确认进度。',
   RESPONSE_INVALID:'回执与当前文件不匹配或格式异常，请查询原请求。',CONTENT_MISMATCH:'文件大小或摘要不一致，请重新选择原包。'};

@@ -1,4 +1,5 @@
 import {identity,revision,exactFields,canonicalWireValue} from '../preview/wire-values.js';
+import {selectionLabels} from '../catalog/package-reference.js';
 
 export class ApiError extends Error {
   constructor(code,status=0) { super(code); this.code=code; this.status=status; }
@@ -55,11 +56,13 @@ export class WorkbenchApi {
       exactFields(value,['items','nextAfter']);if(!Array.isArray(value.items)||value.items.length>20)throw new Error();
       if(value.nextAfter!==null)identity(value.nextAfter);
       for(const item of value.items) {
-        exactFields(item,['operationId','packageDigest','state','catalogGeneration','packageId','packageVersion','operatorType'],['displayName']);
+        exactFields(item,['operationId','packageDigest','state','catalogGeneration','packageId','packageVersion','operatorType'],['displayName','selection']);
+        if(item.selection!=null&&(typeof item.selection!=='string'||!Object.hasOwn(selectionLabels,item.selection)))throw new Error();
         identity(item.operationId);digest(item.packageDigest);revision(item.catalogGeneration);
         // 曾发布的包在重验期间仍可出现在目录；仅 AVAILABLE 能建立新的预览会话。
         if(!['AVAILABLE','DISABLED','UPLOADED','VALIDATING','REJECTED','REMOVING','REMOVED'].includes(item.state))throw new Error();
-        for(const key of ['packageId','packageVersion','operatorType'])text(item[key]);if(item.displayName!=null)text(item.displayName);
+        for(const key of ['packageId','packageVersion','operatorType'])if(!text(item[key]).trim())throw new Error();
+        if(item.displayName!=null)text(item.displayName);
       }return value;
     });
   }
