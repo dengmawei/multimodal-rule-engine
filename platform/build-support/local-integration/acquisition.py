@@ -199,7 +199,8 @@ def exercise(env):
 
     if env.tools.browser:
         subprocess.run(["node", "tests/acceptance/acquisition.mjs"], cwd=PLATFORM / "workbench-ui",
-                       input=json.dumps({"number": number, "space": space, "token": tokens["writer"]}),
+                       input=json.dumps({"number": number, "space": space, "token": tokens["writer"],
+                                         "reader": tokens["reader"], "denied": tokens["denied"]}),
                        text=True, check=True, timeout=90)
         check(counts() == [1, 2, 4] and call(path) == exported, "browser replay")
     return {"source": source, "samples": rows, "catalog": exported, "conflict": rejected,

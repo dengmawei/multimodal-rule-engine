@@ -1,0 +1,290 @@
+{
+  "source": {
+    "topicId": "A9Sl2-5uQGSjH_5pTY9zHA",
+    "clusterId": "jcC8ckrIS6OJgDhXNZwt1Q",
+    "partitions": [
+      0,
+      1
+    ],
+    "topic": "temperature-3a73b7d464d6",
+    "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA"
+  },
+  "samples": [
+    {
+      "partition": 1,
+      "position": "0",
+      "rawJson": "{\"deviceId\":\"D1\",\"timestamp\":1767225600000,\"properties\":{\"de\":10,\"nde\":41}}",
+      "readings": [
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "0"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.de",
+            "pointCode": "de",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "10.0"
+            },
+            "kind": "float64"
+          }
+        },
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "0"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.nde",
+            "pointCode": "nde",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "41.0"
+            },
+            "kind": "float64"
+          }
+        }
+      ],
+      "pointer": null
+    },
+    {
+      "partition": 1,
+      "position": "1",
+      "rawJson": "{\"deviceId\":\"D2\",\"timestamp\":1767225600000,\"properties\":{\"de\":40,\"nde\":42}}",
+      "readings": [
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "1"
+          },
+          "deviceId": "D2",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.de",
+            "pointCode": "de",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "40.0"
+            },
+            "kind": "float64"
+          }
+        },
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "1"
+          },
+          "deviceId": "D2",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.nde",
+            "pointCode": "nde",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "42.0"
+            },
+            "kind": "float64"
+          }
+        }
+      ],
+      "pointer": null
+    },
+    {
+      "partition": 1,
+      "position": "2",
+      "rawJson": "{\"deviceId\":\"D1\",\"timestamp\":1767225600000,\"properties\":{\"de\":10,\"nde\":41}}",
+      "readings": [
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "2"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.de",
+            "pointCode": "de",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "10.0"
+            },
+            "kind": "float64"
+          }
+        },
+        {
+          "source": {
+            "stream": {
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+              "streamId": "pump-temperature",
+              "streamRevision": "1",
+              "parserRevision": "3"
+            },
+            "partition": 1,
+            "position": "2"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "1767225600000",
+          "field": {
+            "fieldPath": "properties.nde",
+            "pointCode": "nde",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          "value": {
+            "data": {
+              "value": "41.0"
+            },
+            "kind": "float64"
+          }
+        }
+      ],
+      "pointer": null
+    },
+    {
+      "partition": 1,
+      "position": "3",
+      "rawJson": "{\"deviceId\":\"D2\",\"timestamp\":1767225600000,\"properties\":{\"de\":40,\"nde\":\"42\"}}",
+      "readings": [],
+      "pointer": "/properties/nde"
+    }
+  ],
+  "catalog": {
+    "stream": {
+      "formatVersion": 1,
+      "ref": {
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "sourceInstanceId": "kafka.jcC8ckrIS6OJgDhXNZwt1Q.A9Sl2-5uQGSjH_5pTY9zHA",
+        "streamId": "pump-temperature",
+        "streamRevision": "1",
+        "parserRevision": "3"
+      },
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        }
+      ]
+    },
+    "points": [
+      {
+        "deviceId": "D1",
+        "fieldPath": "properties.de",
+        "acquisitionPointId": "cp1de"
+      },
+      {
+        "deviceId": "D1",
+        "fieldPath": "properties.nde",
+        "acquisitionPointId": "cp1nde"
+      },
+      {
+        "deviceId": "D2",
+        "fieldPath": "properties.de",
+        "acquisitionPointId": "cp2de"
+      },
+      {
+        "deviceId": "D2",
+        "fieldPath": "properties.nde",
+        "acquisitionPointId": "cp2nde"
+      }
+    ],
+    "nextAfter": null
+  },
+  "conflict": {
+    "code": "ACQUISITION_POINT_CONFLICT"
+  },
+  "countsAfterRollback": [
+    1,
+    2,
+    4
+  ],
+  "mysql": "8.0.46",
+  "browser": true
+}

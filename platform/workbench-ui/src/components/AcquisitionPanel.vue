@@ -1,193 +1,171 @@
 <script setup>
-import {computed, onMounted, reactive, ref, watch} from 'vue';
-import {identity, revision} from '../preview/wire-values.js';
+import {computed, ref, shallowRef, watch} from 'vue';
+import {AcquisitionApi} from '../api/acquisition-api.js';
+import {useIntake} from '../acquisition/intake.js';
+import StreamForm from '../acquisition/StreamForm.vue';
+import SamplePreview from '../acquisition/SamplePreview.vue';
+import RegistrationForm from '../acquisition/RegistrationForm.vue';
+import PointDirectory from '../acquisition/PointDirectory.vue';
 
-const props = defineProps({client: Object, space: String});
-const base = '/api/control/spaces/' + identity(props.space) + '/acquisition/';
-const call = (path, body = null) => props.client.call(base + path, body ? 'POST' : 'GET', body,
-  undefined, {timeoutMillis:30000});
-const topics = ref([]), topic = ref(''), origin = ref(null);
-const busy = ref(false), message = ref(''), error = ref('');
-const streamKey = reactive({streamId:'pump-temperature', streamRevision:'1', parserRevision:'3'});
-const field = code => ({fieldPath:'properties.' + code, pointCode:code, type:{kind:'primitive', data:'FLOAT64'}, unit:'℃'});
-const fields = ref([field('de'), field('nde')]);
-const partition = ref(0), position = ref('0'), limit = ref(2);
-const preview = ref(null), points = ref([]), page = ref(null);
-const devices = computed(() => Array.from(new Set(points.value.map(p => p.deviceId))));
-const reset = () => { preview.value = null; points.value = []; message.value = ''; error.value = ''; };
-watch([fields, streamKey, partition, position, limit], reset, {deep:true, flush:'sync'});
-watch(streamKey, () => { page.value = null; }, {flush:'sync'});
+const props = defineProps({session: Object, route: Object});
+const emit = defineEmits(['navigate','locate']);
+const api = new AcquisitionApi(props.session.client, props.session.space);
+const {topics, topic, origin, settings, samples, devices, busy, locked, validStream, error, notice,
+  conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages} =
+  useIntake(api, props.session.signal);
+const position = shallowRef(null);
+const lookup = ref(null), historyKey = ref(null), querying = ref(false), queryError = ref('');
+const sampling = computed(() => props.route.view === 'ingress' && !props.route.source);
+const directory = computed(() => props.route.source && ['ingress','assets'].includes(props.route.view));
 
-const reasons = {
-  FORBIDDEN:'当前账号没有此空间的操作权限。',
-  SOURCE_INSTANCE_CHANGED:'主题实例已更换，请重新获取来源并使用新修订。',
-  STREAM_REVISION_CONFLICT:'此修订已冻结其他声明，请核对来源和字段或更换修订。',
-  ACQUISITION_POINT_CONFLICT:'点号已被占用或设备字段已有其他点号。整批未写入，请核对目录。',
-  RESULT_UNKNOWN:'结果待确认，请查询原修订的目录。若需重试，请保持本批内容不变。',
-  STREAM_NOT_FOUND:'此流和解析修订尚未登记。', INVALID_REQUEST:'请检查字段、修订号与采样范围。',
-  BRIDGE_IDENTITY_INVALID:'请检查流 ID、点码和采集点 ID。', BRIDGE_REVISION_INVALID:'修订与位置须为非负整数。',
-  SOURCE_UNAVAILABLE:'无法读取来源，请检查 Kafka 连接和主题。'
-};
-async function run(action) {
-  if (busy.value) return;
-  busy.value = true;
-  message.value = error.value = '';
-  try { await action(); }
-  catch (cause) {
-    const code = cause.code ?? cause.message;
-    if (code === 'SOURCE_INSTANCE_CHANGED') { reset(); origin.value = null; }
-    if (cause.status === 401 || cause.status === 403) { reset(); page.value = null; }
-    error.value = reasons[code] ?? ('操作未完成，错误码 ' + code);
-  } finally { busy.value = false; }
+watch(sampling, active => {
+  if (active && !origin.value && !busy.value) void refresh();
+}, {immediate:true});
+
+function openDirectory(stream = validStream.value) {
+  if (!stream) return;
+  position.value = null;
+  emit('navigate', 'ingress', {
+    source: stream.sourceInstanceId, stream: stream.streamId,
+    streamRevision: stream.streamRevision, parserRevision: stream.parserRevision
+  });
 }
 
-async function source() {
-  reset();
-  page.value = origin.value = null;
-  topics.value = (await call('topics')).topics;
-  if (!topics.value.includes(topic.value)) topic.value = topics.value[0];
-  origin.value = await call('source?' + new URLSearchParams({topic:topic.value}));
-  partition.value = origin.value.partitions[0];
-}
-onMounted(() => run(source));
-
-function key() {
-  identity(streamKey.streamId);
-  revision(streamKey.streamRevision);
-  revision(streamKey.parserRevision);
-  return {...streamKey};
+function findStream() {
+  const current = validStream.value;
+  historyKey.value = {spaceId: api.space, streamId: current?.streamId ?? '',
+    streamRevision: current?.streamRevision ?? '', parserRevision: current?.parserRevision ?? ''};
+  queryError.value = '';
+  lookup.value.showModal();
 }
 
-async function sample() {
-  reset();
-  revision(position.value);
-  const stream = {formatVersion:1, ref:{...key(), spaceId:props.space, sourceInstanceId:origin.value.sourceInstanceId},
-    fields:fields.value};
-  const data = await call('preview', {topic:topic.value, stream, partition:partition.value,
-    position:position.value, limit:limit.value});
-  preview.value = data;
-  if (!data.samples.length) { message.value = '此位置暂无可见报文。'; return; }
-  if (data.samples.some(row => row.pointer)) { error.value = '样本含解析错误，请核对字段或调整采样范围。'; return; }
-
-  // 一台设备可能反复上报。同一路径只登记一次，位置及每次读数仍可逐条核对。
-  const seen = new Set();
-  for (const row of data.samples) for (const reading of row.readings) {
-    const {deviceId, field, value} = reading;
-    const id = deviceId + '/' + field.fieldPath;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const prior = page.value?.stream.ref.sourceInstanceId === stream.ref.sourceInstanceId
-      && page.value.points.find(p => p.deviceId === deviceId && p.fieldPath === field.fieldPath);
-    points.value.push({deviceId, fieldPath:field.fieldPath, value:value.data.value, unit:field.unit,
-      acquisitionPointId:prior?.acquisitionPointId ?? ''});
+async function findDirectory() {
+  if (querying.value) return;
+  const request = historyKey.value;
+  querying.value = true;
+  queryError.value = '';
+  try {
+    const page = await api.catalog(request);
+    if (historyKey.value !== request || !lookup.value?.open) return;
+    lookup.value.close();
+    openDirectory(page.ref);
+  } catch (cause) {
+    queryError.value = cause.code === 'STREAM_NOT_FOUND' ? '该修订尚未登记。' :
+      '无法读取目录，请核对流 ID、修订号和空间权限。';
+  } finally {
+    querying.value = false;
   }
-}
-
-async function directory(more = false) {
-  const query = new URLSearchParams(key());
-  if (more) query.set('after', page.value.nextAfter);
-  else page.value = null;
-  const next = await call('catalog?' + query);
-  if (more) next.points = [...page.value.points, ...next.points];
-  page.value = next;
-}
-
-async function register() {
-  const batch = devices.value.map(deviceId => ({deviceId,
-    points:points.value.filter(p => p.deviceId === deviceId).map(p => ({
-      fieldPath:p.fieldPath, acquisitionPointId:identity(p.acquisitionPointId)
-    }))}));
-  await call('registrations', {topic:topic.value, stream:preview.value.stream, devices:batch});
-  message.value = '登记已确认，正在回读目录。';
-  await directory();
-  message.value = '登记已确认，重复登记不增加采集点。';
 }
 </script>
 
 <template>
-  <main class="acq" :aria-busy="busy">
-    <fieldset :disabled="busy">
-      <div class="section-heading"><h2>Kafka 来源</h2>
-        <button class="text-button" @click="run(source)">刷新来源</button></div>
-      <label>授权主题<select v-model="topic" @change="run(source)">
-        <option v-for="name in topics" :key="name">{{ name }}</option>
-      </select></label>
-      <p v-if="origin" class="muted mono">{{ origin.sourceInstanceId }}</p>
-      <label>流 ID<input v-model="streamKey.streamId"></label>
-      <div class="line">
-        <label>流修订<input v-model="streamKey.streamRevision" inputmode="numeric"></label>
-        <label>解析修订<input v-model="streamKey.parserRevision" inputmode="numeric"></label>
+  <main v-if="sampling || directory" class="acquisition">
+    <div class="section-heading">
+      <h1>{{ route.view === 'assets' ? '业务资产' : '数据接入' }}</h1>
+      <div v-if="sampling" class="actions">
+        <button class="text-button" @click="findStream">查历史修订</button>
+        <button :disabled="!validStream || !!busy" @click="openDirectory()">查看采集目录</button>
       </div>
-      <div class="line">
-        <label>分区<select v-model="partition"><option v-for="n in origin?.partitions" :key="n" :value="n">{{ n }}</option></select></label>
-        <label>起始位置<input v-model="position" inputmode="numeric"></label>
-        <label>条数<input v-model.number="limit" type="number" min="1" max="32"></label>
-      </div>
-      <details><summary>JSON 字段配置（{{ fields.length }}）</summary>
-        <div v-for="(item,i) in fields" :key="i" class="definition">
-          <label>字段路径<input v-model="item.fieldPath"></label>
-          <div class="line"><label>点码<input v-model="item.pointCode"></label>
-            <label>类型<select v-model="item.type.data"><option v-for="t in ['FLOAT64','INT32','INT64','STRING','BOOLEAN']" :key="t">{{ t }}</option></select></label>
-            <label>单位<input v-model="item.unit"></label></div>
-          <button class="text-button" :disabled="fields.length===1" @click="fields.splice(i,1)">移除此字段</button>
-        </div>
-        <button :disabled="fields.length>=32" @click="fields.push(field(''))">添加字段</button>
-      </details>
-      <div class="actions"><button class="primary" :disabled="!origin" @click="run(sample)">采样预览</button>
-        <button @click="run(() => directory())">查询目录</button></div>
-    </fieldset>
-
-    <section>
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <p v-if="message || busy" role="status" class="notice">{{ busy ? '正在处理…' : message }}</p>
-      <h2>单值采集点</h2>
-      <p v-if="!preview" class="muted">选择分区并采样，核对设备和字段后填写点号。已登记的流可直接查询目录。</p>
-      <details v-for="row in preview?.samples" :key="row.position">
-        <summary>分区 {{ row.partition }} / 位置 {{ row.position }}　
-          <span v-if="row.pointer" class="danger">解析失败 {{ row.pointer }}</span>
-          <span v-else>{{ row.readings[0].deviceId }}　{{ row.readings[0].timestampMillis }} ms</span>
-        </summary>
-        <pre>{{ row.rawJson }}</pre>
-      </details>
-      <form v-if="points.length" @submit.prevent="run(register)">
-        <div class="scroll"><table>
-          <thead><tr><th>设备</th><th>字段路径</th><th>首条样本</th><th>采集点 ID</th></tr></thead>
-          <tbody><tr v-for="p in points" :key="p.deviceId+'/'+p.fieldPath">
-            <td>{{ p.deviceId }}</td><td>{{ p.fieldPath }}</td><td>{{ p.value }} {{ p.unit }}</td>
-            <td><input v-model.trim="p.acquisitionPointId" :disabled="busy" :aria-label="p.deviceId+' '+p.fieldPath" required maxlength="128"></td>
-          </tr></tbody>
-        </table></div>
-        <button class="primary" :disabled="busy">登记 {{ devices.length }} 台设备、{{ points.length }} 个采集点</button>
-      </form>
-      <section v-if="page" aria-label="已登记目录">
-        <h2>已登记目录</h2>
-        <p class="muted mono">{{ page.stream.ref.sourceInstanceId }}</p>
-        <div class="scroll"><table>
-          <thead><tr><th>设备</th><th>字段路径</th><th>采集点 ID</th></tr></thead>
-          <tbody><tr v-for="p in page.points" :key="p.acquisitionPointId">
-            <td>{{ p.deviceId }}</td><td>{{ p.fieldPath }}</td><td>{{ p.acquisitionPointId }}</td>
-          </tr></tbody>
-        </table></div>
-        <button v-if="page.nextAfter" :disabled="busy" @click="run(() => directory(true))">加载更多设备</button>
+    </div>
+    <PointDirectory v-if="directory" :api="api" :route="route" :position="position"
+      @remember="position=$event" @navigate="(view,target) => emit('navigate',view,target)" @locate="emit('locate',$event)"/>
+    <template v-else>
+      <dialog ref="lookup" aria-label="按修订查询目录">
+        <form v-if="historyKey" @submit.prevent="findDirectory">
+          <h2>按修订查询目录</h2>
+          <p class="muted">从采集目录核对已登记的来源，无需连接原主题。</p>
+          <fieldset :disabled="querying">
+            <label>流 ID<input v-model="historyKey.streamId" required maxlength="128"></label>
+            <label>流修订<input v-model="historyKey.streamRevision" required inputmode="numeric" maxlength="128"></label>
+            <label>解析修订<input v-model="historyKey.parserRevision" required inputmode="numeric" maxlength="128"></label>
+          </fieldset>
+          <p v-if="queryError" class="error" role="alert">{{ queryError }}</p>
+          <div class="actions">
+            <button type="button" @click="lookup.close()">取消</button>
+            <button type="submit" class="primary" :disabled="querying">查询目录</button>
+          </div>
+        </form>
+      </dialog>
+      <section class="intake-panel" aria-label="Kafka 来源">
+        <fieldset :disabled="locked">
+          <div class="section-heading">
+            <h2>Kafka 来源</h2>
+            <button class="text-button" @click="refresh()">刷新来源</button>
+          </div>
+          <div class="source-picker">
+            <label class="control">授权连接
+              <select aria-label="授权连接" :disabled="!topics.length">
+                <option>{{ topics.length ? '当前空间 Kafka' : '暂无可用连接' }}</option>
+              </select>
+            </label>
+            <label class="control">主题
+              <select aria-label="主题" v-model="topic" :disabled="!topics.length" @change="refresh(topic)">
+                <option v-for="name in topics" :key="name">{{ name }}</option>
+              </select>
+            </label>
+            <div v-if="origin" class="source-identity">
+              <span>来源实例</span>
+              <code>{{ origin.sourceInstanceId }}</code>
+            </div>
+          </div>
+          <p v-if="busy==='source'" role="status" class="muted">正在获取授权主题与实例…</p>
+          <template v-if="origin">
+            <div class="source-details">
+              <span>集群 <code>{{ origin.clusterId }}</code></span>
+              <span>主题实例 <code>{{ origin.topicId }}</code></span>
+              <button class="text-button" :disabled="!!busy || !validStream" @click="loadStream">读取已登记声明</button>
+            </div>
+            <StreamForm :origin="origin" :settings="settings" :busy="busy==='preview'" @sample="preview"/>
+          </template>
+        </fieldset>
       </section>
-    </section>
+      <SamplePreview v-if="samples.length" :samples="samples"/>
+      <RegistrationForm v-if="devices.length" :devices="devices" :busy="busy==='write'" :read-only="readOnly"
+        :frozen="!!unresolved || busy==='check'"
+        @edit="clearMessages" @submit="register"/>
+      <div v-if="error" class="error" role="alert">
+        {{ error }}
+        <div v-for="item of conflicts" :key="item">{{ item }}</div>
+      </div>
+      <div v-if="notice" class="notice" role="status">
+        {{ notice }}
+        <div v-if="unresolved" class="actions">
+          <button :disabled="!!busy" @click="verify()">查证原批次</button>
+          <button :disabled="!!busy || readOnly" @click="register([])">重试原批次</button>
+        </div>
+        <button v-else-if="devices.length" class="text-button" @click="openDirectory()">打开采集目录</button>
+      </div>
+    </template>
   </main>
 </template>
 
 <style scoped>
-.acq{display:grid;grid-template-columns:minmax(320px,30%) minmax(0,1fr);max-width:1440px;margin:auto}
-.acq>fieldset,.acq>section{min-width:0;padding:26px}
-.acq>fieldset{background:var(--surface);border-right:1px solid var(--line);min-height:calc(100vh - 68px)}
-.line{display:flex;gap:12px}
-label{display:grid;gap:5px;min-width:0;flex:1;color:var(--muted);margin-bottom:12px}
-input,select{width:100%;min-width:0;color:var(--ink)}
-.definition,.acq section section{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
-.scroll{overflow:auto;margin-bottom:16px}
-table{width:100%;border-collapse:collapse;text-align:left}
-th,td{padding:8px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-th{background:var(--surface);color:var(--muted);font-weight:500;white-space:nowrap}
-td{font-family:Consolas,monospace}
-td:first-child{color:var(--cyan)}
-td input{min-width:120px}
-@media(max-width:800px){.acq{display:block}.acq>fieldset{min-height:auto}.acq>fieldset,.acq>section{padding:16px}}
+.acquisition{max-width:1440px;margin:0 auto;padding:var(--gap);min-width:0;overflow-wrap:anywhere}
+h1{margin:0}
+dialog{width:min(410px,92vw);padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:#020c18aa}
+dialog label{display:grid;gap:4px;margin-bottom:14px}
+dialog .actions{justify-content:end}
+.acquisition :deep(.intake-panel){background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:var(--gap);margin-bottom:var(--gap);min-width:0}
+.acquisition :deep(.intake-panel label:not(.actions,.field-check)){display:grid;gap:5px;min-width:0;color:var(--muted);font-size:13px}
+.acquisition :deep(.intake-panel input:not([type=checkbox])),.acquisition :deep(select){width:100%;min-width:0;color:var(--ink);font-size:14px}
+.acquisition :deep(.actions select){width:auto}
+.source-picker{display:grid;grid-template-columns:1fr 1.4fr 2fr;gap:12px;align-items:end}
+.source-identity{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:13px}
+.source-identity code{color:var(--cyan);min-height:39px;display:flex;align-items:center;overflow-wrap:anywhere}
+.source-details{display:flex;margin:var(--row) 0;gap:4px 20px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px;
+  border-bottom:1px solid var(--line);padding-bottom:var(--row)}
+.source-details button{margin-left:auto}
+@media(max-width:850px){
+  .source-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .source-identity{grid-column:1/-1}
+  .source-identity code{min-height:0}
+}
+@media(max-width:540px){
+  .acquisition{padding:12px}
+  .acquisition :deep(.intake-panel){padding:14px}
+  .source-picker{grid-template-columns:minmax(0,1fr)}
+  .source-details button{margin-left:0}
+  .acquisition :deep(.actions select){width:100%}
+}
 </style>
