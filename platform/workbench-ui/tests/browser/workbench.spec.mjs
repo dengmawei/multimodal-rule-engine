@@ -384,7 +384,14 @@ test('精确版本仅允许上架项加入画布，刷新推荐后保留原节�
     ...item,operationId:'version-'+i,packageDigest:'sha256:'+String(i).repeat(64),
     packageVersion:'1.0.'+i,displayName:'均温 '+i,selection
   }));
+  await page.route('**/operator-access',route=>route.fulfill({json:{
+    spaceId:'space',actorId:'editor',upload:false,manage:false,graphWrite:true
+  }}));
   await page.route('**/catalog?limit=20',route=>route.fulfill({json:{items:packages,nextAfter:null}}));
+  await page.route('**/catalog/*/descriptor',route=>{
+    const selected=packages.find(p=>route.request().url().endsWith('/'+p.packageDigest+'/descriptor'));
+    return route.fulfill({json:{...descriptor,packageVersion:selected.packageVersion,packageDigest:selected.packageDigest}});
+  });
   await page.goto(origin);
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
@@ -404,7 +411,7 @@ test('精确版本仅允许上架项加入画布，刷新推荐后保留原节�
   packages[2].selection='RESTRICTED';
   await page.getByRole('button',{name:'算子管理',exact:true}).click();
   await page.getByRole('button',{name:'刷新目录'}).click();
-  await expect(page.locator('.operator-card').filter({hasText:'均温 2'})).toContainText('限制新引用');
+  await expect(page.locator('.operator-card').filter({hasText:'均温 2'})).toContainText('禁止新引用');
   await canvas.click();
   await expect(palette).toHaveCount(1);
   await expect(palette).toContainText('1.0.1');
