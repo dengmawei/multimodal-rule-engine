@@ -1,0 +1,36 @@
+2026-12-20 | Windows | commit 03c16da7d0561f6bb317210d478b0b8ec0dcad04 | Node 24.14.1 | Chrome 159.0.8154.112
+npm run build | vue-tsc --noEmit && vite build | exit 0 | 82 modules
+index-Bn5-zvrt.js SHA256 26ee934650a3ec0677b4f1a4ee69c7f208163a772594faa14772a9ae8814b5bb
+index-CEwEwL4Q.css SHA256 e8863e579756143360d6ba9526c0d0834ad7bf0b27997b686a90e82779fdcdcb
+
+npm test
+ℹ tests 91
+ℹ suites 0
+ℹ pass 91
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1892.1992
+
+npm run test:browser | graph-temperature through loopback Nginx to Vite HTTP fixtures
+  ok 12 tests\browser\graph-temperature.spec.mjs:123:1 › 空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复 (7.8s)
+  ok 13 tests\browser\graph-temperature.spec.mjs:184:1 › 确认前限制原包时整组拒绝 (2.0s)
+  ok 14 tests\browser\graph-temperature.spec.mjs:191:1 › 不完整草稿、本地恢复、超时后再刷新只查询原保存 (3.3s)
+  ok 15 tests\browser\graph-temperature.spec.mjs:213:1 › 断网时保留编辑和保存身份，重连后只读查证 (2.1s)
+  ok 16 tests\browser\graph-temperature.spec.mjs:228:1 › 冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容 (2.8s)
+  ok 17 tests\browser\graph-temperature.spec.mjs:246:3 › 四节点查询、定位与返回 1920×1080 (2.3s)
+  ok 18 tests\browser\graph-temperature.spec.mjs:246:3 › 四节点查询、定位与返回 1440×900 (1.9s)
+  ok 19 tests\browser\graph-temperature.spec.mjs:246:3 › 四节点查询、定位与返回 1366×768 (2.0s)
+  ok 20 tests\browser\graph-temperature.spec.mjs:246:3 › 四节点查询、定位与返回 1038×617 (2.3s)
+  ok 21 tests\browser\graph-temperature.spec.mjs:246:3 › 四节点查询、定位与返回 390×844 (2.2s)
+  69 passed (2.9m)
+
+Maven verify | selected tests | production UI build through loopback Nginx to isolated services
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.982 s -- in io.gewu.platform.packages.validation.B1PackageArtifactTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.343 s -- in io.gewu.platform.verification.ArtifactsIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 185.8 s -- in io.gewu.platform.verification.GraphPlanningApplicationsIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.613 s -- in io.gewu.platform.verification.VerifierArtifactIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

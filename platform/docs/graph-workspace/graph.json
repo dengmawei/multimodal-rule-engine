@@ -1,0 +1,68 @@
+{
+  "nodes": [
+    {
+      "nodeId": "732d6ed1-22cb-4871-a13b-90730c6aa8a2",
+      "operatorType": "gewu.point.input",
+      "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "catalogGeneration": "2",
+      "configJson": "{\"sourceInstanceId\":\"topic-instance-7\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"parserRevision\":\"3\",\"fieldPath\":\"properties.de\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\",\"snapshot\":{\"spaceId\":\"plant-a\",\"groupId\":\"G1\",\"revision\":\"1\",\"contentDigest\":\"sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d\"}}"
+    },
+    {
+      "nodeId": "63c60ab3-88b5-4444-8ac2-a60c96027f71",
+      "operatorType": "gewu.member.association",
+      "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+      "catalogGeneration": "2",
+      "configJson": "{\"groupId\":\"G1\",\"members\":[\"P101\",\"P102\"],\"memberKey\":\"assetId\",\"selection\":\"LATEST_PER_MEMBER\",\"validForMillis\":15000,\"upperBound\":\"EXCLUSIVE\",\"missing\":\"WAIT_FOR_ALL\",\"trigger\":\"EACH_NEW_SAMPLE\",\"snapshot\":{\"spaceId\":\"plant-a\",\"groupId\":\"G1\",\"revision\":\"1\",\"contentDigest\":\"sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d\"}}"
+    },
+    {
+      "nodeId": "41676935-69c8-4a39-a7f0-3a8113a38312",
+      "operatorType": "gewu.set.mean",
+      "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+      "catalogGeneration": "2",
+      "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"weight\":\"EQUAL_PER_ASSET\",\"valueField\":\"temperature\",\"unit\":\"℃\"}"
+    },
+    {
+      "nodeId": "3faa6e94-06b8-4884-b19c-ec0ea297d98c",
+      "operatorType": "gewu.result.output",
+      "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+      "catalogGeneration": "2",
+      "configJson": "{\"ruleVersion\":\"V3\",\"targets\":[{\"id\":\"A\",\"bindingRevision\":\"7\"}],\"publish\":\"EVERY_RESULT\"}"
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "98a0076a-3120-4b0f-9b39-2df1b6917b75",
+      "from": {
+        "nodeId": "732d6ed1-22cb-4871-a13b-90730c6aa8a2",
+        "portId": "reading"
+      },
+      "to": {
+        "nodeId": "63c60ab3-88b5-4444-8ac2-a60c96027f71",
+        "portId": "sample"
+      }
+    },
+    {
+      "edgeId": "771e44ef-2e12-4ea5-9405-40fca1dbe3be",
+      "from": {
+        "nodeId": "63c60ab3-88b5-4444-8ac2-a60c96027f71",
+        "portId": "members"
+      },
+      "to": {
+        "nodeId": "41676935-69c8-4a39-a7f0-3a8113a38312",
+        "portId": "collection"
+      }
+    },
+    {
+      "edgeId": "defe453e-b9c6-4246-a18e-ecd902e246dd",
+      "from": {
+        "nodeId": "41676935-69c8-4a39-a7f0-3a8113a38312",
+        "portId": "average"
+      },
+      "to": {
+        "nodeId": "3faa6e94-06b8-4884-b19c-ec0ea297d98c",
+        "portId": "result"
+      }
+    }
+  ],
+  "terminals": []
+}
