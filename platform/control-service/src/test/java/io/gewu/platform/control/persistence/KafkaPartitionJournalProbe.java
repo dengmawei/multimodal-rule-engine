@@ -86,6 +86,12 @@ class KafkaPartitionJournalProbe {
   public static void main(String[] args) throws Exception {
     var test = new KafkaPartitionJournalProbe();
     var binding = new Binding(new TopicPartition(args[0], 0), Uuid.fromString(args[1]));
+    if (args[2].equals("QUERY")) {
+      try (var control = test.open(binding)) {
+        HttpDeliveryCheck.queryWhileBlocked(control, Path.of(args[3]));
+      }
+      return;
+    }
     var coordinator = test.interrupting(binding, Cut.valueOf(args[2]));
     var candidate = WorkerPreparationCodec.read(Files.readAllBytes(Path.of(args[3])), Candidate.class);
     coordinator.submit(coordinator.owner().worker(), candidate);
@@ -94,15 +100,19 @@ class KafkaPartitionJournalProbe {
 
   private void crash(Path dir, Binding binding, Cut cut, Candidate candidate) throws Exception {
     var request = Files.writeString(dir.resolve("request.json"), WorkerPreparationCodec.write(candidate));
+    child(dir, binding, cut.name(), request, cut == Cut.BEFORE ? 73 : 74);
+  }
+
+  private void child(Path dir, Binding binding, String operation, Path request, int expected) throws Exception {
     var cp = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
     var args = Files.writeString(dir.resolve("java.args"), "-cp \"" + cp.replace('\\', '/') + "\"");
-    var log = dir.resolve(cut + ".log");
+    var log = dir.resolve(operation + ".log");
     var child = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-        "@" + args, getClass().getName(), binding.log.topic(), binding.id.toString(), cut.name(), request.toString())
+        "@" + args, getClass().getName(), binding.log.topic(), binding.id.toString(), operation, request.toString())
         .redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
       assertTrue(child.waitFor(70, SECONDS));
-      assertEquals(cut == Cut.BEFORE ? 73 : 74, child.exitValue(), () -> {
+      assertEquals(expected, child.exitValue(), () -> {
         try { return Files.readString(log); } catch (Exception error) { return error.toString(); }
       });
     } finally {
@@ -232,6 +242,11 @@ class KafkaPartitionJournalProbe {
     assertEquals(List.of(3L), new ArrayList<>(all.values()));
     evidence.put("abortedOffsets", all.keySet());
     evidence.put("committedOffsets", committed.keySet());
+    var config = System.getenv("COMMIT_RECEIPT_CONFIG");
+    if (config != null) {
+      evidence.put("httpDelivery", HttpDeliveryCheck.run(() -> open(binding), Path.of(config),
+          () -> child(dir, binding, "QUERY", Path.of(config), 0)));
+    }
     Files.writeString(Path.of("target/partition-progress.json"),
         JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(evidence) + "\n");
   }

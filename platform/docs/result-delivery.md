@@ -4,6 +4,8 @@
 
 [Java 契约](../execution-plan/src/main/java/io/gewu/platform/plan/ResultDelivery.java) · [生产方与消费方 JSON](../build-verification/src/test/resources/partition-recovery/v1/lost-second.json) · [故障处置与复跑](../build-verification/partition-recovery.md)
 
+[HTTP 交付实现与丢回执联验](http-delivery/README.md)覆盖已提交分区日志、独立目标实效和进程重启查证。
+
 ## 身份和内容
 
 | 名称 | 生成方和有序输入 | 变化规则 |
