@@ -1,0 +1,33 @@
+{
+  "G1" : [ "1 0/0 wait-P102", "2 1/0 25.0", "3 0/1 30.0", "4 0/2 35.0", "5 0/3 35.0", "6 0/4 36.0", "7 0/5 wait-P102", "8 1/2 37.0", "9 0/6 37.0", "10 0/7 37.0" ],
+  "topic" : "gewu-point-fc5df74b-ab96-436c-b839-67735c7574ca",
+  "snapshots" : [ "sha256:67a21b9ec0ab74afc306b5866cca1f53dc2c84d4e75df8b7bd4fdd8765ed1b00", "sha256:ca445ed29c3b10717fbaf821bbb0495478fa3994341997fda140f3d931269444" ],
+  "runs" : [ {
+    "maxPollRecords" : 1,
+    "threads" : 1,
+    "replayedWithoutOutput" : 16,
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "polls" : [ [ "0/0" ], [ "2/0" ], [ "1/0" ], [ "0/1" ], [ "1/1" ], [ "2/1" ], [ "0/2" ], [ "1/2" ], [ "2/2" ], [ "0/3" ], [ "2/3" ], [ "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6" ], [ "0/7" ] ]
+  }, {
+    "maxPollRecords" : 1,
+    "threads" : 2,
+    "replayedWithoutOutput" : 16,
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "polls" : [ [ "0/0" ], [ "2/0" ], [ "1/0" ], [ "0/1" ], [ "1/1" ], [ "2/1" ], [ "0/2" ], [ "1/2" ], [ "2/2" ], [ "0/3" ], [ "2/3" ], [ "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6" ], [ "0/7" ] ]
+  }, {
+    "maxPollRecords" : 4,
+    "threads" : 1,
+    "replayedWithoutOutput" : 16,
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "polls" : [ [ "0/0", "0/1", "0/2", "0/3" ], [ "2/0", "2/1", "2/2", "2/3" ], [ "1/0", "1/1", "1/2" ], [ "0/4", "0/5" ], [ "2/4" ], [ "0/6", "0/7" ] ]
+  }, {
+    "maxPollRecords" : 4,
+    "threads" : 2,
+    "replayedWithoutOutput" : 16,
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "polls" : [ [ "0/0", "0/1", "0/2", "0/3" ], [ "2/0", "2/1", "2/2", "2/3" ], [ "1/0", "1/1", "1/2" ], [ "0/4", "0/5" ], [ "2/4" ], [ "0/6", "0/7" ] ]
+  } ],
+  "G2" : [ "1 0/0 wait-P103", "2 2/0 45.0", "3 0/1 50.0", "4 2/1 52.0", "5 0/2 57.0", "6 2/2 57.0", "7 0/3 57.0", "8 2/3 59.0", "9 0/4 60.0", "10 0/5 60.0", "11 2/4 61.0", "12 0/6 61.0", "13 0/7 61.0" ],
+  "planDigest" : "sha256:fae1db4ed904336fd9d30680a37b7f4630d09392931aeecc22f57b26d5a0f355",
+  "source" : "kafka.NVxab4kvQ1eRWIlLXohA1Q.k8gN7eIVQfyuGnCCBrBDRg"
+}
