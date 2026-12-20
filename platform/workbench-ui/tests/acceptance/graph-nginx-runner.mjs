@@ -36,6 +36,8 @@ try{
       await connect.click();
     }
     await graph.click();
+    if(await target.getByRole('button',{name:'切换 / 新建'}).isVisible())
+      await target.getByRole('button',{name:'切换 / 新建'}).click();
     await target.getByLabel('规则 ID',{exact:true}).fill(config.graphId);
     await target.getByRole('button',{name:'打开规则',exact:true}).click();
     await expect(target.getByTestId('graph-revision')).toHaveText('修订 '+revision);
@@ -80,6 +82,7 @@ try{
   const originalTitle=await title.inputValue();
   facts.lateSave=await editBeforeSaveResponse(page,{submittedTitle:originalTitle,localTitle:'原保存回执返回前的本地修改',
     baseRevision:'3',resultRevision:'4'});
+  await page.getByRole('button',{name:'切换 / 新建'}).click();
   await page.getByRole('button',{name:'放弃修改并打开',exact:true}).click();
   await expect(title).toHaveValue(facts.lateSave.submittedTitle);
   await expect(page.getByTestId('graph-analysis-status')).toHaveText('需修复');
@@ -89,10 +92,18 @@ try{
   const second=await context.newPage();
   await openRule('4',second);
   await second.getByLabel('规则名称',{exact:true}).fill('第二窗口修改');
+  await second.reload();
+  await second.getByLabel('测试访问凭据').fill(config.userToken);
+  await second.getByRole('button',{name:'连接工作台',exact:true}).click();
+  await second.getByRole('button',{name:'恢复本地草稿'}).click();
+  await expect(second.getByLabel('规则名称',{exact:true})).toHaveValue('第二窗口修改');
+  await expect(second.getByTestId('graph-revision')).toHaveText('修订 4');
+  facts.localRecovery={base:'4',reauthenticated:true,localTitleRetained:true};
   await page.bringToFront();
 
   stage='repair-with-bundled-page-and-preview';
-  await configure(1,'operator');await configure(2,'operator');
+  await configure(1,'operator');
+  await configure(2,'operator');
   await page.getByRole('button',{name:'预览计划',exact:true}).click();
   await expect(page.getByText('3 个执行阶段 · 2 条阶段交换',{exact:true})).toBeVisible({timeout:35000});
   await expect(page.getByTestId('graph-edge')).toHaveCount(3);
@@ -113,8 +124,13 @@ try{
   });
   await page.getByRole('button',{name:'保存草稿',exact:true}).click();
   await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible({timeout:55000});
+  const query=page.waitForResponse(r=>r.url().endsWith('/graph-save-requests/'+facts.saveId)&&r.request().method()==='GET');
   await page.getByRole('button',{name:'查询原保存',exact:true}).click();
   await expect(page.getByTestId('graph-revision')).toHaveText('修订 5');
+  const receipt=await (await query).json();
+  assert.equal(receipt.phase,'COMMITTED');
+  assert.equal(receipt.saveId,facts.saveId);
+  facts.originalSave={writes,method:'GET',resultRevision:receipt.resultRevision};
   assert.equal(writes,1);facts.steps.push(stage);facts.saveCalls=writes;
   await page.unroute('**/graphs/*/saves');
 
@@ -123,6 +139,11 @@ try{
   await expect(second.getByText('保存未提交，服务端已有更新的修订。',{exact:true})).toBeVisible({timeout:45000});
   await expect(second.getByLabel('规则名称',{exact:true})).toHaveValue('第二窗口修改');
   await expect(second.getByTestId('graph-revision')).toHaveText('修订 4');
+  await second.getByRole('button',{name:/对比修订/}).click();
+  await expect(second.getByRole('table',{name:'修订差异'})).toContainText('第二窗口修改');
+  await expect(second.getByRole('button',{name:'保存草稿'})).toBeDisabled();
+  await expect(second.getByRole('table',{name:'修订差异'})).toContainText('原修订 5');
+  facts.conflict={base:'4',server:'5',diffVisible:true,saveDisabled:true};
   await second.close();facts.steps.push(stage);
 
   stage='stored-plan-reopened';
@@ -134,6 +155,7 @@ try{
 
   stage='unadmitted-config-keeps-saved-baseline';
   await page.getByTestId('graph-node').nth(1).locator('.graph-node-handle').click();
+  await page.getByText('高级设置',{exact:true}).click();
   const configText=page.getByLabel('配置 JSON',{exact:true});
   const validConfig=await configText.inputValue();
   const invalidConfig=JSON.stringify({role:'clean'});
@@ -152,9 +174,11 @@ try{
   await page.getByRole('button',{name:'预览计划',exact:true}).click();
   await expect(page.getByTestId('graph-analysis-status')).toHaveText('需修复',{timeout:35000});
   await expect(page.getByText('PLANNING_CONFIG_SCHEMA_REJECTED',{exact:false}).first()).toBeVisible();
+  await page.getByRole('button',{name:'切换 / 新建'}).click();
   await page.getByRole('button',{name:'放弃修改并打开',exact:true}).click();
   await expect(page.getByTestId('graph-revision')).toHaveText('修订 5');
   await page.getByTestId('graph-node').nth(1).locator('.graph-node-handle').click();
+  if(!await configText.isVisible())await page.getByText('高级设置',{exact:true}).click();
   await expect(configText).toHaveValue(validConfig);
   await expect(page.getByText('3 个执行阶段 · 2 条阶段交换',{exact:true})).toBeVisible();
   facts.configurationSaveRejected={httpStatus:422,baseRevision:'5',localEditRetained:true,savedConfigurationUnchanged:true};

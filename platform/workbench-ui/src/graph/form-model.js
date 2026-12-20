@@ -68,7 +68,10 @@ export function readForm(fields) {
 
 export function upstreamFields(graph,analysis,nodeId){
   const result=[];
+  const errors=(analysis?.diagnostics??[]).filter(issue=>issue.severity==='ERROR');
   for(const edge of graph.edges.filter(e=>e.to.nodeId===nodeId)){
+    if(errors.some(issue=>issue.edgeId===edge.edgeId
+      ||(issue.nodeId===edge.from.nodeId&&['BINDING_MISSING','SNAPSHOT_MISMATCH','MEMBERS_CHANGED','BLOCKED_BY_UPSTREAM'].includes(issue.code))))continue;
     const from=graph.nodes.find(n=>n.nodeId===edge.from.nodeId);
     const node=analysis?.nodes?.find(n=>n.nodeId===from?.nodeId&&n.packageDigest===from.packageDigest&&n.catalogGeneration===from.catalogGeneration);
     const port=node?.ports.find(p=>p.direction==='OUTPUT'&&p.portId===edge.from.portId);

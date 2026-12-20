@@ -1,0 +1,263 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'vite';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
+
+const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
+const keys=['input','associate','mean','output'];
+const titles=['数据输入','成员关联','集合均值','结果输出'];
+const items=keys.map((key,i)=>{
+  const n=plan.nodes[key];
+  const packageDigest=Object.keys(guides).find(d=>guides[d].operatorType===n.operatorType&&guides[d].packageVersion===n.packageVersion);
+  return {operationId:key,packageId:n.packageId,packageVersion:n.packageVersion,operatorType:n.operatorType,
+    displayName:titles[i],state:'AVAILABLE',selection:'LISTED',catalogGeneration:'2',packageDigest};
+});
+const evidence=process.env.GRAPH_EVIDENCE;
+const digest=items[0].packageDigest;
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const graphId='group-temperature';
+let vite,origin,state;
+const blank=()=>({nodes:[],edges:[],terminals:[]});
+const typeOf=node=>items.find(i=>i.operatorType===node.operatorType).operationId;
+function analysis(graph){
+  const nodes=graph.nodes.map(node=>{
+    const key=typeOf(node);
+    const ports=[];
+    for(const {from,to} of plan.edges){
+      if(from.nodeId===key)ports.push({direction:'OUTPUT',portId:from.portId,
+        fields:[{path:{input:'temperature',associate:'members',mean:'mean'}[key],type:key==='associate'?'ARRAY':'FLOAT64',unit:'℃'}]});
+      if(to.nodeId===key)ports.push({direction:'INPUT',portId:to.portId});
+    }
+    return {...node,normalizedConfigJson:node.configJson,validationAttempt:'checked',ports};
+  });
+  if(state.missing){
+    const diagnostics=nodes.map((node,i)=>({severity:'ERROR',nodeId:node.nodeId,
+      code:i?'BLOCKED_BY_UPSTREAM':'BINDING_MISSING',edgeId:graph.edges[i-1]?.edgeId,
+      portId:i?undefined:'reading',fieldPath:i?undefined:'properties.de'}));
+    return {status:'INVALID',nodes,diagnostics:diagnostics.reverse()};
+  }
+  if(graph.edges.length!==3)return {status:'PARTIAL',nodes,diagnostics:[]};
+  return {status:'VALID',diagnostics:[],nodes,plan:{stages:[],exchanges:[],
+    graphFingerprint:digest,planningInputFingerprint:digest,planFingerprint:digest}};
+}
+async function fixture(req,res,next){
+  const path=req.url.split('?')[0];
+  function send(body,status=200){
+    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    res.end(JSON.stringify(body));
+  }
+  if(path==='/workbench-runtime.json')return send({pluginOrigin:'http://127.0.0.1:55999'});
+  if(!path.startsWith('/api/'))return next();
+  if(req.headers.authorization!=='Bearer '+'T'.repeat(40))return send({code:'UNAUTHENTICATED'},401);
+  const chunks=[];
+  for await(const chunk of req)chunks.push(chunk);
+  const body=chunks.length?JSON.parse(Buffer.concat(chunks)):null;
+  if(path.endsWith('/operator-access'))return send({actorId:state.actor,spaceId:'plant-a',upload:false,manage:false,graphWrite:true});
+  if(path.endsWith('/catalog'))return send({items:items.map((item,i)=>state.restrict&&i===2?{...item,selection:'RESTRICTED'}:item),nextAfter:null});
+  if(path.endsWith('/descriptor')){
+    const {packageId,packageVersion,operatorType}=items.find(i=>i.packageDigest===path.split('/').at(-2));
+    return send({packageId,packageVersion,operatorType,packageFormatVersion:'1.1-candidate',
+      compatibility:{frontendBridgeMajor:1,javaRelease:17,backendSdkMajor:1,contractProfile:'wp01-candidate-1'},
+      frontend:{mode:'iframe',entry:'frontend/index.html',previewContextProfile:'PACKAGE_PREVIEW_V1',requestedCapabilities:['config.validate']}});
+  }
+  if(path.endsWith('/graph-directory'))return send({items:[{graphId,title:state.title,revision:state.revision,analysisState:'PARTIAL'}],nextAfter:null});
+  if(path.endsWith('/graphs')){
+    state.creates++;
+    state.title=body.title;
+    return send({graphId,resultRevision:'0',requestId:body.requestId});
+  }
+  if(path.endsWith('/graphs/'+graphId))return state.denied?send({code:'FORBIDDEN'},403):
+    send({graphId,title:state.title,revision:state.revision,graphJson:JSON.stringify(state.graph),
+      editorStateJson:state.positions,analysis:analysis(state.graph)});
+  if(path.endsWith('/plan-preview')){
+    const graph=JSON.parse(body.graphJson);
+    state.previews.push(graph);
+    return send({graphId,revision:body.expectedRevision,saveId:body.saveId,inputFingerprint:digest,analysis:analysis(graph)});
+  }
+  if(path.endsWith('/saves')){
+    state.writes++;
+    if(state.revision!==body.expectedRevision)return send({code:'GRAPH_REVISION_CONFLICT'},409);
+    state.graph=JSON.parse(body.graphJson);
+    state.positions=body.editorStateJson;
+    state.title=body.title;
+    state.revision=String(Number(state.revision)+1);
+    state.receipt={graphId,operationId:'save',saveId:body.saveId,expectedRevision:body.expectedRevision,
+      resultRevision:state.revision,phase:'COMMITTED',analysisState:analysis(state.graph).status,reason:null,waitingCode:null};
+    if(state.timeout)return send({code:'RESULT_UNKNOWN'},504);
+    return send(state.receipt);
+  }
+  if(path.endsWith('/graph-save-requests/'+state.receipt?.saveId)){
+    state.queries.push(req.method);
+    return send(state.receipt);
+  }
+  return send({code:'NOT_FOUND'},404);
+}
+test.beforeAll(async()=>{
+  if(evidence)await mkdir(evidence,{recursive:true});
+  vite=await createServer({server:{host:'127.0.0.1',port:Number(process.env.GRAPH_FIXTURE_PORT||0),strictPort:true,hmr:false},
+    plugins:[{name:'graph-http-fixture',configureServer(server){server.middlewares.use(fixture);}}]});
+  await vite.listen();
+  origin='http://localhost:'+Number(process.env.GRAPH_MANAGEMENT_PORT||vite.httpServer.address().port);
+});
+test.beforeEach(()=>{
+  state={actor:'editor',graph:blank(),title:'机组实时均温',revision:'0',positions:'{}',previews:[],writes:0,queries:[],creates:0};
+});
+test.afterAll(async()=>{await vite?.close();});
+async function login(page){
+  await page.getByLabel('空间 ID').fill('plant-a');
+  await page.getByLabel('测试访问凭据').fill('T'.repeat(40));
+  await button(page,'连接工作台').click();
+  await expect(button(page,'规则编排')).toBeVisible();
+}
+async function create(page){
+  await page.goto(origin);
+  await login(page);
+  await page.getByLabel('新规则名称').fill('机组实时均温');
+  await button(page,'创建规则').click();
+  await page.locator('.temperature-sample summary').click();
+}
+async function capture(page,name){
+  if(evidence)await page.screenshot({path:evidence+'/'+name+'.png',animations:'disabled'});
+}
+const selected=page=>page.locator('.graph-node-selected .graph-node-handle');
+test('空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复',async({browser})=>{
+  const viewport={width:1440,height:900};
+  const context=await browser.newContext({viewport,...(evidence?{recordVideo:{dir:evidence,size:viewport}}:{})});
+  const page=await context.newPage();
+  try{
+    await create(page);
+    await button(page,'添加四个节点').click();
+    const port=name=>button(page,name);
+    await expect(port('输出 reading')).toHaveCount(1);
+    await port('输出 reading').click();
+    await port('输入 collection').click();
+    await expect(page.getByRole('alert').filter({hasText:'缺少成员集合'})).toBeVisible();
+    await expect(page.getByTestId('graph-edge')).toHaveCount(0);
+    await capture(page,'incompatible');
+    await port('输出 reading').dragTo(port('输入 sample'));
+    await expect(page.getByTestId('graph-edge')).toHaveCount(1);
+    await port('输出 members').click();
+    await port('输入 collection').click();
+    await port('输出 average').click();
+    await button(page,'推荐连接 · 结果输出 / result').click();
+    await expect(page.getByTestId('graph-edge')).toHaveCount(3);
+    await expect(selected(page)).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(selected(page)).toHaveText('集合均值');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('graph-edge')).toHaveCount(2);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.getByTestId('graph-analysis-status')).toHaveText('校验通过');
+    const graph=state.previews.at(-1);
+    const types=Object.fromEntries(graph.nodes.map(node=>[node.nodeId,typeOf(node)]));
+    const endpoint=end=>types[end.nodeId]+'.'+end.portId;
+    const ports=edge=>[endpoint(edge.from),endpoint(edge.to)];
+    expect(graph.edges.map(ports)).toEqual(plan.edges.map(e=>[e.from.nodeId+'.'+e.from.portId,e.to.nodeId+'.'+e.to.portId]));
+    for(const [i,node] of graph.nodes.entries()){
+      const expected=plan.nodes[keys[i]].config;
+      expect(JSON.parse(node.configJson)).toEqual(i<2?{...expected,snapshot:plan.snapshot}:expected);
+    }
+    expect(graph.nodes.map(n=>n.packageDigest)).toEqual(items.map(i=>i.packageDigest));
+    await expect(page.locator('.graph-detail .field-list').first()).toContainText('members');
+    state.missing=true;
+    await button(page,'预览计划').click();
+    await page.getByRole('button',{name:/定位首个问题 · 数据输入/}).click();
+    await expect(selected(page)).toBeFocused();
+    await expect(selected(page)).toHaveText('数据输入');
+    await capture(page,'missing');
+    await button(page,'集合均值').click();
+    await expect(page.locator('.graph-detail .field-list').filter({hasText:'members'})).toHaveCount(0);
+    state.missing=false;
+    await button(page,'预览计划').click();
+    await expect(page.getByTestId('graph-analysis-status')).toHaveText('校验通过');
+    expect(state.previews.at(-1)).toEqual(graph);
+    await expect(page.locator('.graph-detail .field-list').first()).toContainText('members');
+    await button(page,'保存草稿').click();
+    await expect(page.getByTestId('graph-revision')).toHaveText('修订 1');
+    expect(state.graph).toEqual(graph);
+    if(evidence)await writeFile(evidence+'/graph.json',JSON.stringify(graph,null,2));
+  }finally{
+    await context.close();
+    if(evidence){await page.video().saveAs(evidence+'/canvas.webm');await page.video().delete();}
+  }
+});
+test('确认前限制原包时整组拒绝',async({page})=>{
+  await create(page);
+  state.restrict=true;
+  await button(page,'添加四个节点').click();
+  await expect(page.getByText(/禁止新引用.*未修改草稿/)).toBeVisible();
+  await expect(page.getByTestId('graph-node')).toHaveCount(0);
+});
+test('不完整草稿、本地恢复、超时后再刷新只查询原保存',async({page})=>{
+  await create(page);
+  await button(page,'添加四个节点').click();
+  await expect(page.getByTestId('graph-node')).toHaveCount(4);
+  await page.reload();await login(page);
+  await button(page,'恢复本地草稿').click();
+  await expect(page.getByTestId('graph-node')).toHaveCount(4);
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 0');
+  state.timeout=true;
+  await button(page,'保存草稿').click();
+  await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();
+  await page.getByLabel('规则名称',{exact:true}).fill('本地继续编辑');
+  await page.reload();await login(page);
+  await button(page,'恢复本地草稿').click();
+  await expect(button(page,'重试原保存')).toHaveCount(0);
+  await button(page,'查询原保存').click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 1');
+  await expect(page.getByLabel('规则名称',{exact:true})).toHaveValue('本地继续编辑');
+  expect([state.creates,state.writes,state.queries]).toEqual([1,1,['GET']]);
+  await button(page,'退出工作台').click();
+  expect(await page.evaluate(()=>Object.keys(sessionStorage))).toEqual([]);
+});
+test('断网时保留编辑和保存身份，重连后只读查证',async({page,context})=>{
+  await create(page);
+  await page.getByLabel('规则名称',{exact:true}).fill('断网保留');
+  await context.setOffline(true);
+  await button(page,'保存草稿').click();
+  await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();
+  const id=await page.locator('.graph-notice code').innerText();
+  await context.setOffline(false);
+  const query=page.waitForRequest(r=>r.url().endsWith('/graph-save-requests/'+id));
+  await button(page,'查询原保存').click();
+  expect((await query).method()).toBe('GET');
+  await expect(button(page,'保存草稿')).toBeDisabled();
+  await expect(page.getByLabel('规则名称',{exact:true})).toHaveValue('断网保留');
+  expect(state.writes).toBe(0);
+});
+test('冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容',async({page})=>{
+  await create(page);
+  await page.getByLabel('规则名称',{exact:true}).fill('未提交名称');
+  state.title='其他用户提交';state.revision='1';
+  await button(page,'保存草稿').click();
+  await page.getByRole('button',{name:/对比修订/}).click();
+  await expect(button(page,'保存草稿')).toBeDisabled();
+  await expect(page.getByRole('table',{name:'修订差异'})).toContainText('其他用户提交');
+  await capture(page,'conflict');
+  state.actor='another';await page.reload();await login(page);
+  await expect(button(page,'恢复本地草稿')).toHaveCount(0);
+  state.actor='editor';state.denied=true;await page.reload();await login(page);
+  await button(page,'恢复本地草稿').click();
+  await expect(page.getByText(/当前账户无权查看此规则/)).toBeVisible();
+  await expect(page.getByText('未提交名称')).toHaveCount(0);
+  expect(state.writes).toBe(1);
+});
+for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,844]]){
+  test('四节点查询、定位与返回 '+width+'×'+height,async({page})=>{
+    state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+      catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+    state.positions=JSON.stringify({positions:Object.fromEntries(keys.map((key,i)=>[key,{x:36+i%2*260,y:42+Math.floor(i/2)*186}]))});
+    await page.setViewportSize({width,height});
+    await page.goto(origin);await login(page);
+    await page.getByLabel('查找规则').fill('机组');
+    await page.locator('.rule-row').click();
+    await button(page,'集合均值').click();
+    await button(page,'算子管理').click();
+    await button(page,'返回').click();
+    await expect(selected(page)).toBeFocused();
+    await expect(selected(page)).toHaveText('集合均值');
+    await expect(button(page,'输出 average')).toBeInViewport({ratio:0.95});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await capture(page,'canvas-'+width);
+  });
+}

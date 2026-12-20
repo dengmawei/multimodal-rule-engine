@@ -1,5 +1,6 @@
 <script setup>
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef} from 'vue';
+import {forgetLocal} from './graph/local-draft.js';
 import {WorkbenchApi} from './api/workbench-api.js';
 import {identity} from './preview/wire-values.js';
 import {entries,primary,readRoute,routeSearch} from './shell/routes.js';
@@ -91,7 +92,10 @@ function endSession(reason=''){
   busy.value=false;error.value=reason;
   document.title='格物 · 数据处理工作台';
 }
-function logout(reason=''){
+function logout(reason='',keepDraft=false){
+  const current=session.value;
+  if(current&&!keepDraft)
+    forgetLocal(current.client.base,current.space,current.access.actorId);
   endSession(reason);
   history.replaceState(null,'',location.pathname);
   void nextTick(()=>document.getElementById('space')?.focus());
@@ -108,7 +112,7 @@ async function checkAccess(){
       logout('空间权限已变更，请重新连接。');
     }
   } catch {
-    if(active===session.value)logout('暂时无法确认空间权限，请重新连接。');
+    if(active===session.value)logout('暂时无法确认空间权限，请重新连接。',true);
   } finally {
     if(active===session.value)checking=false;
   }

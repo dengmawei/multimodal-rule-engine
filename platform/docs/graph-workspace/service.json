@@ -1,0 +1,122 @@
+{
+  "scope": "real-Chrome-Nginx-graph-two-services-MySQL-MinIO",
+  "browser": "159.0.8154.112",
+  "steps": [
+    "open-saved-rule",
+    "canvas-move",
+    "restore-port-on-existing-edge",
+    "updated-port-keeps-invalid-edge",
+    "invalid-edge-saved-and-reopened",
+    "repair-with-bundled-page-and-preview",
+    "lost-save-receipt-recovered",
+    "second-window-stale-save",
+    "stored-plan-reopened",
+    "unadmitted-config-keeps-saved-baseline"
+  ],
+  "snapshots": [
+    [
+      "0",
+      "PARTIAL"
+    ],
+    [
+      "1",
+      "VALID"
+    ],
+    [
+      "2",
+      "PARTIAL"
+    ],
+    [
+      "3",
+      "INVALID"
+    ],
+    [
+      "4",
+      "INVALID"
+    ],
+    [
+      "5",
+      "VALID"
+    ]
+  ],
+  "intents": [
+    {
+      "id": "714014714a1879a2",
+      "base": "0",
+      "phase": "COMMITTED",
+      "reason": null,
+      "analysis": "VALID"
+    },
+    {
+      "id": "f24e07c40356a3c3",
+      "base": "0",
+      "phase": "ABORTED",
+      "reason": "CAS_CONFLICT",
+      "analysis": "PARTIAL"
+    },
+    {
+      "id": "a5c12517371778a7",
+      "base": "1",
+      "phase": "COMMITTED",
+      "reason": null,
+      "analysis": "PARTIAL"
+    },
+    {
+      "id": "da58f0811f983d57",
+      "base": "2",
+      "phase": "COMMITTED",
+      "reason": null,
+      "analysis": "INVALID"
+    },
+    {
+      "id": "cf7b4dd664eb9b5a",
+      "base": "3",
+      "phase": "COMMITTED",
+      "reason": null,
+      "analysis": "INVALID"
+    },
+    {
+      "id": "747d1ec8c9a13d2e",
+      "base": "4",
+      "phase": "COMMITTED",
+      "reason": null,
+      "analysis": "VALID"
+    },
+    {
+      "id": "d9f4d91da83090e8",
+      "base": "4",
+      "phase": "ABORTED",
+      "reason": "CAS_CONFLICT",
+      "analysis": "INVALID"
+    }
+  ],
+  "lateSave": {
+    "baseRevision": "3",
+    "resultRevision": "4",
+    "saveIdHash": "cf7b4dd664eb9b5a"
+  },
+  "localRecovery": {
+    "base": "4",
+    "reauthenticated": true,
+    "localTitleRetained": true
+  },
+  "originalSave": {
+    "writes": 1,
+    "method": "GET",
+    "resultRevision": "5",
+    "saveIdHash": "747d1ec8c9a13d2e"
+  },
+  "conflict": {
+    "base": "4",
+    "server": "5",
+    "diffVisible": true,
+    "saveDisabled": true
+  },
+  "configurationSaveRejected": {
+    "httpStatus": 422,
+    "baseRevision": "5",
+    "localEditRetained": true,
+    "savedConfigurationUnchanged": true
+  },
+  "closedSessionCount": 4
+}

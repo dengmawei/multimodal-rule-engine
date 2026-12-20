@@ -1,6 +1,6 @@
 import {identity} from '../preview/wire-values.js';
 
-const blank=()=>({draft:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
+const blank=()=>({draft:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
   pending:false,analyzing:false,error:null});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
 const rejected=new Set(['INVALID_GRAPH_REQUEST','GRAPH_REQUEST_LIMIT','GRAPH_SNAPSHOT_LIMIT','UNAUTHENTICATED',
@@ -31,7 +31,36 @@ export class GraphEditor {
     const layoutOnly=!change.graph&&this.state.analysis!=null;
     this.discardPreview();
     this.sequence++;
-    this.publish({draft:{...this.state.draft,...change},dirty:true,analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
+    this.publish({localRevision:this.state.localRevision+1,draft:{...this.state.draft,...change},dirty:true,analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
+  }
+  // 仅在服务端重读成功后展示本地内容。不同基准只允许比对，不能把本地内容套到新修订提交。
+  async restoreLocal(copy){
+    if(this.state.pending||this.state.saving||this.state.creating||this.state.dirty)return;
+    const {draft,localRevision,save}=copy;
+    const ticket=this.sequence;
+    this.publish({pending:true,error:null});
+    try{
+      const server=await this.api.get(draft.graphId);
+      if(ticket!==this.sequence)return;
+      this.discardPreview();
+      this.sequence++;
+      const conflict=server.revision!==draft.revision;
+      const saving=save?{graphId:draft.graphId,revision:draft.revision,operationId:save.operationId,
+        sequence:save.submittedRevision===localRevision?this.sequence:-1,localRevision:save.submittedRevision,
+        input:{saveId:save.saveId},phase:'UNKNOWN'}:null;
+      this.publish({...blank(),draft,localRevision,dirty:true,conflict,comparison:server,saving});
+    }catch(error){this.publish({error:failed(error)});}
+    finally{this.publish({pending:false});}
+  }
+  async compare(){
+    const {draft,pending,saving}=this.state;
+    if(!draft||pending||saving)return;
+    this.publish({pending:true});
+    try{
+      const server=await this.api.get(draft.graphId);
+      this.publish({comparison:server,conflict:server.revision!==draft.revision});
+    }catch(error){this.publish({error:failed(error)});}
+    finally{this.publish({pending:false});}
   }
   async load(graph,{discard=false,target=undefined,current=undefined}={}){
     if(this.state.pending||this.state.saving||this.state.creating)return;
@@ -56,7 +85,7 @@ export class GraphEditor {
     await this.createRequest(Object.freeze({requestId:this.id(),title:title.trim()}),'submit',false);
   }
   async recoverCreate(action){
-    if(!this.state.pending&&this.state.creating)await this.createRequest(this.state.creating,action,true);
+    if(action==='query'&&!this.state.pending&&this.state.creating)await this.createRequest(this.state.creating,action,true);
   }
   async createRequest(input,action,retry){
     this.publish({pending:true,creating:input,error:null});
@@ -75,7 +104,7 @@ export class GraphEditor {
   }
   async preview(){
     const draft=this.state.draft;
-    if(!draft||this.state.pending)return;
+    if(!draft||this.state.pending||this.state.saving||this.state.conflict)return;
     this.discardPreview();
     const ticket=new AbortController(),sequence=this.sequence;this.analysisAbort=ticket;
     this.publish({analyzing:true,error:null});
@@ -90,13 +119,14 @@ export class GraphEditor {
     finally{if(this.analysisAbort===ticket){this.analysisAbort=null;this.publish({analyzing:false});}}
   }
   async save(){
-    if(!this.state.draft||this.state.saving||this.state.creating||this.state.pending)return;
+    if(!this.state.draft||this.state.conflict||this.state.saving||this.state.creating||this.state.pending)return;
     const draft=this.state.draft;
-    const operation={graphId:draft.graphId,revision:draft.revision,sequence:this.sequence,input:this.input(draft),phase:'UNKNOWN'};
+    const operation={graphId:draft.graphId,revision:draft.revision,sequence:this.sequence,localRevision:this.state.localRevision,input:this.input(draft),phase:'UNKNOWN'};
     await this.saveRequest(operation,'submit',false);
   }
   async recoverSave(action){
     if(this.state.pending||!this.state.saving)return;
+    if(action!=='query'&&(this.state.saving.phase==='UNKNOWN'||!['resume','cancel'].includes(action)))return;
     await this.saveRequest(this.state.saving,action,true);
   }
   async saveRequest(operation,action,retry){
@@ -112,7 +142,9 @@ export class GraphEditor {
       if(record.phase==='COMMITTED'){
         this.discardPreview();
         const includesAllEdits=this.sequence===operation.sequence;
-        this.publish({saving:null,receipt:record,draft:{...this.state.draft,revision:record.resultRevision},
+        const latest=this.state.comparison;
+        const conflict=latest&&BigInt(latest.revision)>BigInt(record.resultRevision);
+        this.publish({saving:null,receipt:record,conflict:!!conflict,comparison:conflict?latest:null,draft:{...this.state.draft,revision:record.resultRevision},
           dirty:!includesAllEdits,analysisCurrent:false,analyzing:false});
         if(includesAllEdits){
           try{
@@ -122,12 +154,15 @@ export class GraphEditor {
           }catch(error){this.publish({error:failed(error)});}
         }
       }else if(record.phase==='ABORTED'){
-        this.publish({saving:null,receipt:record,error:record.reason});
+        this.publish({saving:null,receipt:record,error:record.reason,
+          conflict:this.state.conflict||['CAS_CONFLICT','GRAPH_REVISION_CONFLICT'].includes(record.reason)});
       }else this.publish({saving:{...operation,phase:record.phase,operationId:record.operationId},receipt:record});
     }catch(error){
       // 服务端先查询原意图，再拒绝未准入的配置。这种明确拒绝可结束原保存的结果未知状态。
       const unadmitted=error.status===422&&error.code==='GRAPH_CONFIGURATION_NOT_ADMITTED';
-      if(unadmitted||(!retry&&error.status>=400&&error.status<500&&rejected.has(error.code)))
+      if(!retry&&error.status===409&&['CAS_CONFLICT','GRAPH_REVISION_CONFLICT'].includes(error.code))
+        this.publish({saving:null,error:failed(error),conflict:true});
+      else if(unadmitted||(!retry&&error.status>=400&&error.status<500&&rejected.has(error.code)))
         this.publish({saving:null,error:failed(error)});
       else this.publish({saving:{...operation,phase:'UNKNOWN'},error:failed(error)});
     }finally{this.publish({pending:false});}

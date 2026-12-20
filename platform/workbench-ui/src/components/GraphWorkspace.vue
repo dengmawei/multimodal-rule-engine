@@ -1,4 +1,9 @@
 <script setup>
+import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
+import RevisionDiff from '../shared/RevisionDiff.vue';
+import GraphCanvas from '../graph/GraphCanvas.vue';
+import TemperatureSample from '../graph/TemperatureSample.vue';
+import {connectionError,recommendations,sampleNodes} from '../graph/temperature.js';
 import SignalIcon from './SignalIcon.vue';
 import {upstreamFields,matchingParameters} from '../graph/form-model.js';
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
@@ -26,14 +31,40 @@ const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph
 const packages=computed(()=>props.catalog.filter(item=>!restriction(item)));
 const checking=ref(false);
 let navigation=0;
-const canReference=computed(()=>props.access?.graphWrite===true&&!checking.value);
+const canReference=computed(()=>writable.value&&!checking.value);
 const packageKey=item=>[item.operationId,item.packageDigest,item.catalogGeneration].join('/');
 const newTitle=ref(''),lookup=ref(''),requestId=ref(''),localError=ref(''),selected=ref(''),pendingPort=shallowRef(null);
 const manualPort=ref(''),replacement=ref(''),canvas=ref(null),config=ref(null);
-const moving=shallowRef(null);
+
 const search=ref(''),directory=ref([]),after=ref(null),listing=ref(false),listPhase=ref('READY');
-const offered=shallowRef(null),surface=ref(null),hint=ref(''),history=[],future=[];
-const writable=computed(()=>props.access?.graphWrite===true);
+const offered=shallowRef(null),hint=ref(''),history=[],future=[];
+const cache=localDraft(props.client,props.space,props.access.actorId);
+const recovery=shallowRef(null),storageError=ref(false);
+const writable=computed(()=>props.access?.graphWrite===true&&!recovery.value);
+if(props.access.graphWrite)try{recovery.value=cache.read();}catch{storageError.value=true;}
+function discardCopy(){
+  try{cache.write(null);recovery.value=null;storageError.value=false;}
+  catch{storageError.value=true;}
+}
+async function recover(){
+  const copy=recovery.value;
+  await editor.restoreLocal(copy);
+  if(draft.value!==copy.draft)return;
+  recovery.value=null;
+  resetEditing();
+  const target=props.target;
+  if(target.graph===copy.draft.graphId&&target.revision===copy.draft.revision&&target.node){
+    await nextTick();
+    canvas.value?.locate(target.node);
+  }
+  if(!state.value.conflict&&!state.value.saving)schedulePreview();
+}
+watch(state,(current,previous)=>{
+  if(!writable.value)return;
+  if(current.draft===previous.draft&&current.saving===previous.saving)return;
+  try{cache.write(checkpoint(current));storageError.value=false;}
+  catch{storageError.value=true;}
+},{flush:'sync'});
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
 const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId,item.packageVersion,item.packageDigest],search.value)));
 const ruleChoices=computed(()=>directory.value.map(row=>({
@@ -43,10 +74,10 @@ const sources=computed(()=>selected.value&&graph.value&&state.value.analysisCurr
   ?upstreamFields(graph.value,state.value.analysis,selected.value).map(f=>({...f,source:titleOf(f.node)})):[]);
 const outputs=computed(()=>selectedNode.value&&state.value.analysisCurrent
   ?(analysisNode(selectedNode.value)?.ports??[]).flatMap(p=>(p.fields??[]).map(field=>({...field,port:p.portId}))):[]);
-const hasPlan=computed(()=>!state.value.dirty&&state.value.analysisCurrent&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
+const hasPlan=computed(()=>!state.value.conflict&&!state.value.dirty&&state.value.analysisCurrent&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
 const canUndo=ref(false),canRedo=ref(false);
 const referenceId=ref(''),reference=shallowRef(null),readingReference=ref(false),referenceError=ref('');
-const switcher=ref(false), zoom=ref(1), cursor=shallowRef(null);
+const switcher=ref(false), zoom=ref(1);
 let previewTimer;
 async function listRules(append=false){
   if(listing.value)return;
@@ -97,10 +128,10 @@ function reuseParameters(){
   reference.value=null;referenceId.value='';
   hint.value='已复用 '+updates.size+' 个节点的参数，正在按当前规则重新校验。';
 }
-function schedulePreview(){
+function schedulePreview(delay=650){
   clearTimeout(previewTimer);
-  if(!props.access?.graphWrite||!props.active)return;
-  previewTimer=setTimeout(()=>{if(!state.value.pending&&!state.value.saving&&!state.value.analyzing)void editor.preview();},650);
+  if(!writable.value||!props.active||state.value.conflict)return;
+  previewTimer=setTimeout(()=>{if(!state.value.pending&&!state.value.saving&&!state.value.analyzing)void editor.preview();},delay);
 }
 function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
@@ -113,6 +144,13 @@ function edit(change,preview=true){
   editor.edit(change);
   if(preview||!state.value.analysisCurrent)schedulePreview();
 }
+function shortcut(event){
+  if(!writable.value||!draft.value||event.target.closest('input,textarea,select,[contenteditable],[role=dialog]'))return;
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){
+    event.preventDefault();
+    restore(!event.shiftKey);
+  }
+}
 function restore(back){
   const from=back?history:future,to=back?future:history;
   if(!from.length||!draft.value||!writable.value)return;
@@ -121,12 +159,12 @@ function restore(back){
   to.push(draft.value);syncHistory();
   // 撤销只还原画布编辑内容，服务端修订和在途保存身份保持不变。
   editor.edit({title:old.title,graph:old.graph,editor:old.editor});
-  selected.value='';pendingPort.value=null;schedulePreview();
+  pendingPort.value=null;localError.value='';
+  if(!old.graph.nodes.some(node=>node.nodeId===selected.value))selected.value='';
+  schedulePreview();
 }
 function locate(node){
-  selection(node);
-  const pos=positionOf(node);
-  surface.value?.scrollTo({left:Math.max(0,pos.x*zoom.value-70),top:Math.max(0,pos.y*zoom.value-65)});
+  canvas.value?.locate(node.nodeId);
 }
 function run(){
   if(hasPlan.value)emit('run-saved',{graphId:draft.value.graphId,graphRevision:draft.value.revision,planFingerprint:hasPlan.value.planFingerprint});
@@ -147,9 +185,13 @@ function save(){
   clearTimeout(previewTimer);void editor.save();
 }
 
-const nodeWidth=186,nodeHeight=120;
+
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
+  INPUT_EVENT_INCOMPATIBLE:'输入事件不兼容，请检查上游是否提供所需字段或成员集合。',
+  BINDING_MISSING:'机组成员缺少测点绑定。请补齐绑定后重新预览。',
+  SNAPSHOT_MISMATCH:'资产快照已变化，请核对原修订后重新选点。',
+  MEMBERS_CHANGED:'机组成员已变化，请核对成员配置和快照。',
   NODE_EXECUTION_EVIDENCE_REQUIRED:'此包与参数组合尚未获准运行。可复用已校验规则的参数，或联系管理员核对运行许可。',
   PLAN_NODE_PROOF_MISSING:'节点还没有完成解析，请先检查输入连线和配置。',
   NODE_RESOLUTION_UNAVAILABLE:'上游字段解析超时或不可用，稍后重新预览计划。',
@@ -163,16 +205,18 @@ const diagnosticLabels={
   STAGE_POINT_EVENT_TIME_CONTRACT_UNSUPPORTED:'此输入要求毫秒精度的 eventTime 和追加事件，请检查上游端口契约。'};
 const diagnostics=computed(()=>state.value.analysisCurrent
   ?graphDiagnostics(state.value.analysis.diagnostics,graph.value,diagnosticLabels,titleOf):[]);
+const firstIssue=computed(()=>diagnostics.value.find(row=>row.id===row.rootId&&row.target
+  &&nodeIssues(row.target).some(issue=>issue.code===row.code)));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
   RESULT_UNKNOWN:'请求结果待确认。若存在原保存请求，请先查询原保存。',
   GRAPH_RESULT_UNKNOWN:'保存结果待确认。请先查询原保存。',
-  GRAPH_ANALYSIS_UNAVAILABLE:'规划暂不可用。请查询或重试原保存。',
+  GRAPH_ANALYSIS_UNAVAILABLE:'规划暂不可用。请查询原保存。',
   GRAPH_CONFIGURATION_NOT_ADMITTED:'本次配置未保存。当前编辑仍保留，可用校验预览定位需要修复的配置。',
   GRAPH_NOT_FOUND:'未找到此空间中的规则。',GRAPH_WRITE_FORBIDDEN:'当前账户没有图编辑权限。',
-  GRAPH_SAVE_NOT_FOUND:'当前未查到原保存。可用原请求身份重试。',STALE_NODE_CONFIG:'节点配置或包绑定已改变，请重新打开配置。'};
+  GRAPH_SAVE_NOT_FOUND:'当前未查到原保存。请稍后继续查询原请求。',STALE_NODE_CONFIG:'节点配置或包绑定已改变，请重新打开配置。'};
 const selectedNode=computed(()=>graph.value?.nodes.find(node=>node.nodeId===selected.value));
 const titleOf=node=>props.catalog.find(item=>sameBinding(node,item))?.displayName||node.operatorType;
 const exactPackage=node=>props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
@@ -229,44 +273,30 @@ function finishRepair(context,change){
   }
   return {graph:draft.value.graphId,revision:draft.value.revision,node:context.nodeId};
 }
-defineExpose({offer,references,referenceTarget,invalidateInput,finishRepair,ruleTitle:computed(()=>draft.value?.title)});
+defineExpose({
+  offer,references,referenceTarget,
+  locateNode:id=>canvas.value?.locate(id)??false,
+  invalidateInput,finishRepair,
+  ruleTitle:computed(()=>draft.value?.title)
+});
 
 function changeGraph(change){edit({graph:{...graph.value,...change}});}
 function selection(node){
   if(selected.value!==node.nodeId){config.value?.close();replacement.value='';}
   selected.value=node.nodeId;
 }
-function bounded(position){return {x:Math.round(Math.max(12,Math.min(2400,position.x))),
-  y:Math.round(Math.max(12,Math.min(2200,position.y)))};}
-function positionOf(node,index=graph.value?.nodes.indexOf(node)??0){
-  if(moving.value?.nodeId===node.nodeId)return moving.value.position;
-  const value=draft.value.editor.positions?.[node.nodeId];
-  if(value&&typeof value.x==='number'&&typeof value.y==='number'&&Number.isFinite(value.x)&&Number.isFinite(value.y))return bounded(value);
-  return {x:30+(index%3)*234,y:38+Math.floor(index/3)*166};
-}
-function defaultPosition(){
-  const occupied=graph.value.nodes.map(positionOf);
-  for(let index=0;index<=occupied.length;++index){
-    const candidate={x:30+(index%3)*234,y:38+Math.floor(index/3)*166};
-    if(!occupied.some(point=>Math.abs(point.x-candidate.x)<nodeWidth+8&&Math.abs(point.y-candidate.y)<nodeHeight+8))return candidate;
-  }
-  return {x:30,y:38+Math.ceil(occupied.length/3)*166};
-}
-const size=computed(()=>{
-  const positions=graph.value?.nodes.map(positionOf)??[];
-  return {width:Math.max(730,...positions.map(point=>point.x+nodeWidth+30))+'px',
-    zoom:zoom.value,height:Math.max(505,...positions.map(point=>point.y+nodeHeight+45))+'px'};
-});
 // 校验完成前允许切页、撤销或切换草稿。迟到的结果不能写入另一份草稿。
-async function confirmPackage(item){
+async function confirmPackages(items){
   if(!draft.value||!canReference.value||!props.active)return false;
   const base=draft.value;
   const activePage=navigation;
   checking.value=true;localError.value='';
   try{
-    await verifyReference(props.client,props.space,item);
-    const reason=mismatch(item,props.catalog.find(row=>row.operationId===item.operationId));
-    if(reason)throw new Error(reason);
+    await Promise.all(items.map(item=>verifyReference(props.client,props.space,item)));
+    for(const item of items){
+      const reason=mismatch(item,props.catalog.find(row=>row.operationId===item.operationId));
+      if(reason)throw new Error(reason);
+    }
     if(base!==draft.value)throw new Error('草稿已变更，请重新选择');
     return props.active&&activePage===navigation&&props.access?.graphWrite===true;
   }catch(error){
@@ -274,63 +304,65 @@ async function confirmPackage(item){
     return false;
   }finally{checking.value=false;}
 }
+async function addSample(items){
+  if(graph.value.nodes.length||!await confirmPackages(items))return;
+  const nodes=sampleNodes(items,props.space);
+  const positions=Object.fromEntries(nodes.map(({nodeId},i)=>[nodeId,{x:36+i%2*260,y:42+Math.floor(i/2)*186}]));
+  edit({graph:{...graph.value,nodes},editor:{...draft.value.editor,positions}});
+  await nextTick();
+  locate(nodes[0]);
+}
 async function add(item,point=null,configJson='{}',request=null){
-  if(!await confirmPackage(item)||request&&offered.value!==request)return false;
+  if(!await confirmPackages([item])||request&&offered.value!==request)return false;
   if(graph.value.nodes.length>=32){localError.value='当前规则已达到 32 个节点上限。';return false;}
   const node={nodeId:crypto.randomUUID(),packageDigest:item.packageDigest,operatorType:item.operatorType,
     catalogGeneration:item.catalogGeneration,configJson};
-  const position=point?bounded(point):defaultPosition();
+  const position=point??canvas.value.defaultPosition();
   edit({graph:{...graph.value,nodes:[...graph.value.nodes,node]},
     editor:{...draft.value.editor,positions:{...draft.value.editor.positions,[node.nodeId]:position}}});
   selection(node);void nextTick(()=>locate(node));return true;
 }
-function drop(event){
-  const item=packages.value.find(row=>packageKey(row)===event.dataTransfer?.getData('application/x-gewu-package'));
-  if(!item||!canvas.value)return;
-  const rect=canvas.value.getBoundingClientRect();
-  add(item,{x:(event.clientX-rect.left)/zoom.value-24,y:(event.clientY-rect.top)/zoom.value-15});
+function drop(key,position){
+  const item=packages.value.find(row=>packageKey(row)===key);
+  if(item)void add(item,position);
 }
-function beginMove(event,node){
-  if(event.button!==0||!writable.value)return;
-  selection(node);
-  const position=positionOf(node);
-  moving.value={nodeId:node.nodeId,position,origin:position,x:event.clientX,y:event.clientY,pointer:event.pointerId};
-  event.currentTarget.setPointerCapture(event.pointerId);
+function moveNode(id,position){
+  edit({editor:{...draft.value.editor,positions:{...draft.value.editor.positions,[id]:position}}},false);
 }
-function move(event){
-  const drag=moving.value;
-  if(drag?.pointer!==event.pointerId)return;
-  moving.value={...drag,position:bounded({x:drag.origin.x+(event.clientX-drag.x)/zoom.value,y:drag.origin.y+(event.clientY-drag.y)/zoom.value})};
-}
-function endMove(event){
-  const drag=moving.value;
-  if(drag?.pointer!==event.pointerId)return;
-  moving.value=null;
-  if(event.type==='pointercancel'||(drag.position.x===drag.origin.x&&drag.position.y===drag.origin.y))return;
-  edit({editor:{...draft.value.editor,positions:{...draft.value.editor.positions,[drag.nodeId]:drag.position}}},false);
+// 拖动期间只更新连线，不收起错误栏或改变工具条高度，避免目标端口在指针下方跳动。
+const draggingPort=ref(false);
+function beginWire(event,node,port){
+  draggingPort.value=true;
+  choosePort(node,port,'OUTPUT');
+  event.dataTransfer.setData('application/x-gewu-port',port);
 }
 function choosePort(node,port,direction){
   if(!writable.value)return;
   try{identity(port);}catch{localError.value='端口 ID 无效。';return;}
-  localError.value='';
-  if(direction==='OUTPUT'){cursor.value=null;pendingPort.value={nodeId:node.nodeId,portId:port};return;}
+  if(!draggingPort.value||direction==='INPUT')localError.value='';
+  if(direction==='OUTPUT'){pendingPort.value={nodeId:node.nodeId,portId:port};return;}
   const from=pendingPort.value;
   if(!from){localError.value='请先选择上游算子的输出端口。';return;}
   if(from.nodeId===node.nodeId){localError.value='请选择另一个节点的输入端口。';return;}
   if(graph.value.edges.length>=128){localError.value='已达到连线数量上限。';return;}
   if(graph.value.edges.some(edge=>edge.from.nodeId===from.nodeId&&edge.from.portId===from.portId
       &&edge.to.nodeId===node.nodeId&&edge.to.portId===port)){localError.value='这两个端口已经连接。';return;}
+  const reason=connectionError(graph.value,from,{nodeId:node.nodeId,portId:port});
+  if(reason){localError.value=reason;pendingPort.value=null;return;}
   changeGraph({edges:[...graph.value.edges,{edgeId:crypto.randomUUID(),from,to:{nodeId:node.nodeId,portId:port}}]});
   pendingPort.value=null;
 }
+const recommended=computed(()=>!draggingPort.value&&pendingPort.value&&state.value.analysisCurrent
+  ?recommendations(graph.value,state.value.analysis,pendingPort.value):[]);
 function updateNode(node,change){
+  pendingPort.value=null;
   changeGraph({nodes:graph.value.nodes.map(item=>item.nodeId===node.nodeId?{...item,...change}:item)});
 }
 function titleChange(event){edit({title:event.target.value},false);}
 function configChange(event){if(selectedNode.value)updateNode(selectedNode.value,{configJson:event.target.value});}
 async function replace(node){
   const picked=packages.value.find(item=>packageKey(item)===replacement.value);
-  if(!picked||!await confirmPackage(picked)||node!==selectedNode.value||replacement.value!==packageKey(picked))return;
+  if(!picked||!await confirmPackages([picked])||node!==selectedNode.value||replacement.value!==packageKey(picked))return;
   config.value?.close();
   // 保留原配置和端口身份，让服务端指出变化。用户可逐条修复或删除连线。
   updateNode(node,{packageDigest:picked.packageDigest,catalogGeneration:picked.catalogGeneration,operatorType:picked.operatorType});
@@ -346,24 +378,6 @@ function remove(node){
     editor:{...draft.value.editor,positions}});
   selected.value='';if(pendingPort.value?.nodeId===node.nodeId)pendingPort.value=null;
 }
-function line(edge){
-  const from=graph.value.nodes.find(n=>n.nodeId===edge.from.nodeId);
-  const to=graph.value.nodes.find(n=>n.nodeId===edge.to?.nodeId);
-  if(!from||(!to&&edge.to))return '';
-  const a=positionOf(from),x=a.x+nodeWidth,y=a.y+72;
-  const b=to?positionOf(to):cursor.value,end=b.y+(to?72:0);
-  if(b.x>x+30){
-    const bend=(b.x+x)/2;
-    return `M${x},${y} C${bend},${y} ${bend},${end} ${b.x},${end}`;
-  }
-  const mid=Math.abs(y-end)<120?Math.max(y,end)+52:Math.min(y,end)+56;
-  return `M${x},${y} h18 V${mid} H${Math.max(2,b.x-18)} V${end} H${b.x}`;
-}
-function track(event){
-  if(!pendingPort.value)return;
-  const rect=canvas.value.getBoundingClientRect();
-  cursor.value={x:(event.clientX-rect.left)/zoom.value,y:(event.clientY-rect.top)/zoom.value};
-}
 function arrange(){
   // 只整理可视位置。未连接节点和临时环路保留，交由正式规划服务诊断。
   const remaining=new Set(graph.value.nodes.map(node=>node.nodeId)),order=[];
@@ -374,7 +388,7 @@ function arrange(){
   }
   const positions=Object.fromEntries(order.map((id,i)=>[id,{x:30+i%3*234,y:38+Math.floor(i/3)*166}]));
   edit({editor:{...draft.value.editor,positions}},false);
-  surface.value?.scrollTo({left:0,top:0});
+  canvas.value?.reset();
 }
 function issueFor(edge){
   for(const [end,direction] of [[edge.from,'OUTPUT'],[edge.to,'INPUT']]){
@@ -389,6 +403,8 @@ function issueFor(edge){
 function openConfig(node){
   const item=exactPackage(node);
   if(!item)return;
+  // 连续配置时合并中间预览。若停留在表单，仍要解析刚连好的上游字段。
+  if(!state.value.analysisCurrent&&!state.value.analyzing)schedulePreview(1600);
   selection(node);localError.value='';
   void config.value.open({...node,graphId:draft.value.graphId,revision:draft.value.revision},item);
 }
@@ -401,11 +417,15 @@ function applyConfig(binding,json){
   updateNode(node,{configJson:json});
   hint.value=titleOf(node)+' 已更新，保存草稿后生效。';
 }
-watch(()=>draft.value?.graphId,()=>{
+function resetEditing(){
   history.length=0;future.length=0;syncHistory();localError.value='';hint.value='';clearTimeout(previewTimer);
   referenceTicket++;referenceId.value='';reference.value=null;referenceError.value='';readingReference.value=false;
   switcher.value=false;selected.value='';pendingPort.value=null;zoom.value=1;
   config.value?.close();
+}
+// 重新载入同一规则也要清空撤销历史，不能把已放弃的编辑套回新基准。
+watch(()=>state.value.draft,(current,previous)=>{
+  if(current?.graphId!==previous?.graphId||(!state.value.dirty&&state.value.localRevision===0))resetEditing();
 });
 watch(()=>props.active,active=>{
   navigation++;
@@ -437,9 +457,6 @@ watch(()=>props.target,async(target,previous,onCleanup)=>{
       await nextTick();
       if(active){
         locate(node);
-        const card=canvas.value?.querySelector('.graph-node-selected');
-        card?.querySelector('.graph-node-handle')?.focus({preventScroll:true});
-        card?.scrollIntoView({block:'nearest',inline:'nearest'});
       }
     }else selected.value='';
   }
@@ -454,7 +471,7 @@ onBeforeUnmount(()=>editor.discardPreview());
 </script>
 
 <template>
-  <section class="graph-workbench">
+  <section class="graph-workbench" @keydown="shortcut">
     <div class="graph-header">
       <div><h1>{{draft?.title||'规则编排'}}</h1><p v-if="draft" class="muted mono">{{draft.graphId}}</p>
         <p v-else class="muted">从设备输入到结果输出，在画布上连接算子并验证数据流。</p>
@@ -463,16 +480,23 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" :aria-expanded="switcher" @click="switcher=!switcher">{{switcher?'收起':'切换 / 新建'}}</button>
         <span data-testid="graph-revision" class="graph-pill">修订 {{draft.revision}}</span>
         <span v-if="state.dirty" class="graph-pill warning">有未保存修改</span>
+        <button v-if="state.dirty&&!state.saving" class="text-button" :disabled="state.pending" @click="editor.compare">本地 {{state.localRevision}} · 对比修订</button>
         <button class="secondary" :disabled="!canUndo" @click="restore(true)">撤销</button>
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
-        <button class="secondary" :disabled="!writable||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
-        <button class="primary" :disabled="!writable||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
+        <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
+        <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
         <button v-if="hasPlan" class="secondary" @click="debugSaved">调试规则</button>
         <button v-if="hasPlan" class="primary" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
     </div>
-    <p v-if="!writable" class="notice">当前账户只有查看权限。请联系空间管理员开通规则编辑权限。</p>
+    <div v-if="recovery" class="notice graph-notice">
+      此标签页有未保存的草稿，基准修订 {{recovery.draft.revision}}，本地修改 {{recovery.localRevision}}。
+      <button class="secondary" :disabled="state.pending" @click="recover">恢复本地草稿</button>
+      <button v-if="!recovery.save" class="text-button" :disabled="state.pending" @click="discardCopy">丢弃本地暂存</button>
+    </div>
+    <p v-if="storageError" role="alert">本地暂存不可用。请保留此页面并记下待查请求 ID。</p>
+    <p v-if="!access?.graphWrite" class="notice">当前账户只有查看权限。请联系空间管理员开通规则编辑权限。</p>
     <div v-if="offered" class="notice">已从算子管理带入 {{offered.item.displayName||offered.item.packageId}} v{{offered.item.packageVersion}} · 目录代次 {{offered.item.catalogGeneration}}。{{draft?'确认后加入当前草稿。':'请先打开或新建规则。'}}
       <p class="mono small">{{offered.item.packageDigest}}</p>
       <button v-if="draft" class="primary" :disabled="!canReference" @click="applyOffer">加入当前规则</button>
@@ -511,24 +535,37 @@ onBeforeUnmount(()=>editor.discardPreview());
     <div v-if="state.creating" class="notice graph-notice">
       <span>创建结果待确认</span> <code>{{ state.creating.requestId }}</code>
       <button class="text-button" :disabled="state.pending" @click="editor.recoverCreate('query')">查询原创建</button>
-      <button class="text-button" :disabled="state.pending" @click="editor.recoverCreate('submit')">重试原创建</button>
     </div>
     <div v-if="state.saving" class="notice graph-notice">
       <span>{{ state.saving.phase==='UNKNOWN'?'保存结果待确认':'保存处理中' }}</span> <code>{{ state.saving.input.saveId }}</code>
       <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('query')">查询原保存</button>
-      <button v-if="state.saving.phase==='UNKNOWN'" class="text-button" :disabled="state.pending" @click="editor.recoverSave('submit')">重试原保存</button>
-      <button v-else class="text-button" :disabled="state.pending" @click="editor.recoverSave('resume')">接续原保存</button>
-      <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('cancel')">取消原保存</button>
+      <template v-if="state.saving.phase!=='UNKNOWN'">
+        <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('resume')">接续原保存</button>
+        <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('cancel')">取消原保存</button>
+      </template>
     </div>
     <p v-if="state.error||localError" class="error graph-notice" role="alert">{{ errorLabels[state.error||localError]||state.error||localError }}</p>
+    <div v-if="state.conflict&&!state.saving" class="notice graph-notice">
+      服务端修订已变化，本地修改仍保留。请对比修订，或放弃本地修改后打开最新版本。
+      <button class="text-button" :disabled="state.pending" @click="editor.load(draft.graphId,{discard:true})">放弃本地修改并读取最新修订</button>
+    </div>
+    <details v-if="state.comparison&&!state.saving" class="graph-notice" :open="state.conflict">
+      <summary>服务端修订 {{state.comparison.revision}} 与本地修改 {{state.localRevision}}</summary>
+      <RevisionDiff :before="state.comparison.revision" :after="'本地 '+state.localRevision"
+        :changes="differences(state.comparison,draft)"/>
+    </details>
     <div v-if="draft" class="flow-hint" role="status">
       <SignalIcon name="run"/>
-      <span v-if="pendingPort">已选择输出 {{pendingPort.portId}}，点击另一个节点的输入完成连线。</span>
+      <span v-if="pendingPort&&!draggingPort">已选择输出 {{pendingPort.portId}}，点击另一个节点的输入完成连线。</span>
       <span v-else-if="state.analyzing">正在解析当前算子与端口…</span>
       <span v-else-if="approvalNeeded" class="approval-hint">部分参数未获运行许可。请在右侧复用已校验参数，或联系管理员核对。</span>
       <span v-else-if="state.analysisCurrent&&state.analysis?.status==='VALID'">{{state.dirty?'校验通过，保存草稿后可调试和运行。':'规则已通过校验。调试与启动需相应空间权限。'}}</span>
       <span v-else>{{hint||'拖入算子并配置参数。拖动输出到输入，或依次点击两个端口。'}}</span>
-      <button v-if="pendingPort" class="text-button" @click="pendingPort=null">取消连线</button>
+      <button v-for="{node,port} in recommended" :key="node.nodeId" class="secondary"
+        @click="choosePort(node,port,'INPUT');locate(node)">推荐连接 · {{titleOf(node)}} / {{port}}</button>
+      <button v-if="pendingPort&&!draggingPort" class="text-button" @click="pendingPort=null">取消连线</button>
+      <button v-if="firstIssue" class="text-button approval-hint" @click="locate(firstIssue.target)">
+        定位首个问题 · {{titleOf(firstIssue.target)}} {{firstIssue.message}}</button>
       <a v-if="state.analysisCurrent&&state.analysis?.diagnostics.length" href="#plan-diagnostics">查看 {{state.analysis.diagnostics.length}} 条提示</a>
       <div class="canvas-tools">
         <button class="text-button" :disabled="!writable||!graph.nodes.length" @click="arrange">自动排列</button>
@@ -540,6 +577,8 @@ onBeforeUnmount(()=>editor.discardPreview());
     <div v-if="draft" class="graph-layout">
       <aside class="graph-palette">
         <div class="section-heading"><h2>可用算子</h2><button class="text-button" @click="emit('import')">导入</button></div>
+        <TemperatureSample v-if="writable&&space==='plant-a'&&!graph.nodes.length" :catalog="packages"
+          :busy="!canReference" @apply="addSample"/>
         <input type="search" aria-label="筛选可用算子" placeholder="搜索算子" v-model="search">
         <small class="muted">点击添加或拖至画布</small>
         <p v-if="!packages.length" class="muted">目录中暂无可用算子。</p>
@@ -551,41 +590,26 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button v-if="moreAvailable" class="text-button" @click="emit('more')">加载更多算子</button>
         <button class="text-button" @click="emit('catalog')">查看算子说明</button>
       </aside>
-      <div class="graph-surface" ref="surface">
-        <div ref="canvas" class="graph-canvas" :style="size" data-testid="graph-canvas" @dragover.prevent="track" @mousemove="track"
-            @click.self="pendingPort=null" @drop.prevent="drop">
-          <div v-if="!graph.nodes.length" class="graph-empty">
-            <div class="signal-route"><SignalIcon name="run"/><i/><SignalIcon name="node"/><i/><SignalIcon name="box"/></div>
-            <h2>从输入算子开始</h2><p>添加数据来源，再连接处理算子和结果输出。</p>
-          </div>
-          <svg class="connections" width="100%" height="100%" aria-hidden="true">
-            <defs><marker id="route-tip" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path fill="context-stroke" d="M0 0L6 3L0 6Z"/></marker></defs>
-            <path v-for="edge in graph.edges" :key="edge.edgeId" :d="line(edge)" class="wire"
-              marker-end="url(#route-tip)" :class="{'broken':issueFor(edge)}" />
-            <path v-if="pendingPort&&cursor" class="wire drawing" :d="line({from:pendingPort})"/>
-          </svg>
-          <article v-for="(node,index) in graph.nodes" :key="node.nodeId+'-'+index" class="graph-node"
-            :data-node-id="node.nodeId"
-            :class="{'graph-node-selected':selected===node.nodeId,'needs-review':nodeIssues(node).length}" data-testid="graph-node"
-            :style="{left:positionOf(node,index).x+'px',top:positionOf(node,index).y+'px'}">
-            <button class="graph-node-handle" type="button" @click="selection(node)" @pointerdown="beginMove($event,node)"
-              @pointermove="move" @pointerup="endMove" @pointercancel="endMove">{{ titleOf(node) }}</button>
+      <GraphCanvas ref="canvas" :graph="graph" :positions="draft.editor.positions" :zoom="zoom"
+        :selected="selected" :pending-port="pendingPort" :writable="writable" :title-of="titleOf"
+        :has-issue="node=>nodeIssues(node).length" :issue-for="issueFor"
+        @select="selection" @move="moveNode" @drop="drop" @cancel="pendingPort=null">
+        <template #default="{node}">
             <button class="text-button" :disabled="!exactPackage(node)" @click="openConfig(node)">配置</button>
             <small v-if="!analysisNode(node)" class="port-help">{{state.analyzing?'解析端口中…':!exactPackage(node)?'原包不可用':state.analysisCurrent?'检查参数与诊断':'配置后预览端口'}}</small>
             <div v-else class="graph-ports">
               <button v-for="port in analysisNode(node)?.ports||[]" :key="port.portId" class="graph-port"
                 :class="{'graph-port-selected':pendingPort?.nodeId===node.nodeId&&pendingPort.portId===port.portId}"
-                :disabled="!writable" :data-direction="port.direction"
+                :disabled="!writable" :data-direction="port.direction" :data-port-id="port.portId"
                 :draggable="writable&&port.direction==='OUTPUT'"
-                @dragstart.stop="choosePort(node,port.portId,'OUTPUT');$event.dataTransfer.setData('application/x-gewu-port',port.portId)"
-                @dragend="pendingPort=null" @dragover.prevent
+                @dragstart.stop="beginWire($event,node,port.portId)"
+                @dragend="draggingPort=false;pendingPort=null" @dragover.prevent
                 @drop.prevent.stop="port.direction==='INPUT'&&$event.dataTransfer.types.includes('application/x-gewu-port')&&choosePort(node,port.portId,'INPUT')"
                 @click="choosePort(node,port.portId,port.direction)">
                 {{ port.direction==='INPUT'?'输入':'输出' }} {{ port.portId }}</button>
             </div>
-          </article>
-        </div>
-      </div>
+        </template>
+      </GraphCanvas>
       <aside class="graph-detail">
         <h2>规则详情</h2>
         <label>规则名称<input :disabled="!writable" :value="draft.title" maxlength="256" @input="titleChange"></label>
