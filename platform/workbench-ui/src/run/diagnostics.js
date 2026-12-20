@@ -9,7 +9,7 @@ export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停�
 const labels = {
   RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
-  GAP:'材料不足', COMMITTED:'已提交', UNCONFIRMED:'待核实', PENDING:'等待发送',
+  GAP:'材料不足', COMMITTED:'已提交', NOT_COMMITTED:'未提交', UNCONFIRMED:'待核实', PENDING:'等待发送',
   ACKNOWLEDGED:'已确认', BACKPRESSURE:'积压', NORMAL:'正常'
 };
 export function label(value) {
@@ -61,6 +61,7 @@ function checkSample(row) {
     identity(f.stageId);
     identity(f.partitionId);
     revision(f.commitSeq);
+    revision(f.nextPosition);
     requireValid(/^sha256:[a-f0-9]{64}$/.test(f.frameDigest));
   }
 }
@@ -106,7 +107,7 @@ const scopeKeys=['operationId','runScope','version','ownerEpoch','groupId'];
 const pick=(row,keys)=>Object.fromEntries(keys.map(k=>[k,row[k]]));
 const matches=(actual,expected)=>Object.entries(expected).every(([k,v])=>actual?.[k]===v);
 const checks={
-  frames:['stageId','partitionId','commitSeq','frameDigest'],
+  frames:['stageId','partitionId','commitSeq','nextPosition','frameDigest'],
   deliveries:['outputId','effectId','targetId','bindingVersion','attemptId','payloadDigest']
 };
 export const evidenceKey=(row,kind,item)=>JSON.stringify([pick(row,scopeKeys),kind,pick(item,checks[kind]),item.state]);
@@ -125,6 +126,7 @@ export class RunApi {
     const result=await this.client.call(this.base+'/'+identity(row.operationId)+'/'+kind+'?'+params,'GET',null,signal);
     requireValid(matches(result,expected));
     if (kind==='frames' && result.state==='COMMITTED') return '原帧已提交';
+    if (kind==='frames' && result.state==='NOT_COMMITTED') return '原帧未提交';
     if (kind==='deliveries' && result.state==='ACKNOWLEDGED') return '已确认回执 '+identity(result.receiptId);
     return '仍待核实';
   }

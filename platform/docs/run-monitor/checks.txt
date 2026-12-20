@@ -1,0 +1,45 @@
+2026-12-20 · platform/workbench-ui · Windows · Node 24.14.1 · Chrome 159.0.8154.112
+构建 a40ce40 · npm run build
+> vue-tsc --noEmit
+✓ 104 modules transformed.
+dist/index.html                   0.42 kB │ gzip:   0.32 kB
+dist/assets/index-CA1fmGxL.css   44.84 kB │ gzip:   9.99 kB
+dist/assets/index-FggD_j5O.js   381.01 kB │ gzip: 128.21 kB
+✓ built in 2.70s
+构建产物 SHA-256
+12163ED9776F558D2E8DFEA69A0627E0ECC8046A725D6144DD13112E0080B049 index-CA1fmGxL.css
+4EF1F92D81095A132339AE28E004EF8E62DEC036E2F4121EF30E9239588971FE index-FggD_j5O.js
+
+单元测试 · npm test
+✔ 正式运行定位绑定操作和机组，不能与样例启动混用 (8.0617ms)
+✔ 投影拒绝串空间、重复行、无效节点、过期代次及重复快照 (25.044ms)
+✔ 等待阈值只参与排序，不影响成员有效性 (3.2577ms)
+✔ 帧与回执只读核验原代次、分区和逐目标身份，拒绝错配证明 (22.0786ms)
+✔ 正式命令绑定运行门和请求，核验失败只保留未知 (2.2891ms)
+✔ 接管前后同序号不同帧，按日志原引用区分未知、未提交与已提交 (2.8649ms)
+ℹ tests 101
+ℹ suites 0
+ℹ pass 101
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5219.2593
+
+全量回归 · npm run test:browser · 监控用例执行后补充了阶段位置和未提交结论，更新部分另行复测见下
+Running 89 tests using 1 worker
+  ok 22 tests\browser\debug-workspace.spec.mjs:71:1 › fixed revision, ordered steps, original commands, stale reads and restricted reports (4.6s)
+  89 passed (5.5m)
+
+分区引用更新后 · npm run test:browser -- run-monitor · Chrome 经 Nginx 访问样本
+Running 9 tests using 1 worker
+  ok 1 tests\browser\run-monitor.spec.mjs:89:3 › 1920 查询、节点定位、样本冻结和返回 (8.9s)
+  ok 2 tests\browser\run-monitor.spec.mjs:89:3 › 1440 查询、节点定位、样本冻结和返回 (3.5s)
+  ok 3 tests\browser\run-monitor.spec.mjs:89:3 › 1366 查询、节点定位、样本冻结和返回 (3.4s)
+  ok 4 tests\browser\run-monitor.spec.mjs:89:3 › 1038 查询、节点定位、样本冻结和返回 (3.5s)
+  ok 5 tests\browser\run-monitor.spec.mjs:89:3 › 390 查询、节点定位、样本冻结和返回 (3.4s)
+  ok 6 tests\browser\run-monitor.spec.mjs:125:1 › causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应 (5.6s)
+  ok 7 tests\browser\run-monitor.spec.mjs:165:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (4.6s)
+  ok 8 tests\browser\run-monitor.spec.mjs:200:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (3.6s)
+  ok 9 tests\browser\run-monitor.spec.mjs:234:1 › reconnect 阈值、首页共用摘要、停更、失联和重连、拒读清除 (3.0s)
+  9 passed (50.6s)

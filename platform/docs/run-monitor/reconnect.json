@@ -1,0 +1,13 @@
+{
+  "seq": 3,
+  "reads": 6,
+  "epoch": "7",
+  "instance": "RUNNING",
+  "posts": [],
+  "verified": [],
+  "checks": [],
+  "errors": [],
+  "stalled": false,
+  "failed": false,
+  "denied": true
+}

@@ -136,6 +136,7 @@ test('causes 四类首因独立筛选，原帧与回执查证不追加发送，�
   await expect(page.locator('.obs-evidence')).toContainText('缺口 3 增量缺失');
   await expect(page.locator('.obs-evidence')).toContainText('占用 32 / 32');
   await expect(page.locator('.obs-evidence')).toContainText('偏移 702');
+  await expect(page.locator('.obs-evidence')).toContainText('阶段下一位置 23');
   await button(page,'查询原帧').click();
   await expect(page.locator('.obs-evidence')).toContainText('原帧已提交');
   state.noReceipt=true;

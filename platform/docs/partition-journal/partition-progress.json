@@ -1,0 +1,184 @@
+{
+  "cluster" : "VS1jY-eARZmy0KPXl4H7og",
+  "topicId" : "YqgS59DATGinuj_5DTKRsw",
+  "staleProducer" : "InvalidProducerEpochException",
+  "beforeCommit" : {
+    "afterTransfer" : "NOT_COMMITTED",
+    "original" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "run-g1"
+        },
+        "version" : {
+          "value" : "V3"
+        },
+        "stageId" : {
+          "value" : "mean"
+        },
+        "partitionId" : {
+          "value" : "G1"
+        }
+      },
+      "commitSeq" : 3,
+      "nextPosition" : 23,
+      "frameDigest" : {
+        "value" : "sha256:5207c1bd909bcd4d3ea334e15cce5fa713609b9e119f5847c8c322bca101a626"
+      }
+    },
+    "head" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "run-g1"
+        },
+        "version" : {
+          "value" : "V3"
+        },
+        "stageId" : {
+          "value" : "mean"
+        },
+        "partitionId" : {
+          "value" : "G1"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 22,
+      "frameDigest" : {
+        "value" : "sha256:286bd2aa31da1047ad6e0ba04583f36d799215b9cf037c60b9492c507d86e179"
+      }
+    },
+    "exit" : 73,
+    "beforeTransfer" : "UNKNOWN"
+  },
+  "takeover" : {
+    "newEpoch" : 2,
+    "rejections" : [ "PARTITION_FENCED", "PARTITION_FENCED", "PARTITION_FENCED", "PARTITION_FENCED" ],
+    "old" : {
+      "value" : "worker-a"
+    },
+    "inherited" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "run-g1"
+        },
+        "version" : {
+          "value" : "V3"
+        },
+        "stageId" : {
+          "value" : "mean"
+        },
+        "partitionId" : {
+          "value" : "G1"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 22,
+      "frameDigest" : {
+        "value" : "sha256:286bd2aa31da1047ad6e0ba04583f36d799215b9cf037c60b9492c507d86e179"
+      }
+    },
+    "oldEpoch" : 1,
+    "new" : {
+      "value" : "worker-b"
+    }
+  },
+  "afterCommit" : {
+    "exit" : 74,
+    "lookup" : {
+      "requested" : {
+        "partition" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "runScope" : {
+            "value" : "run-g1"
+          },
+          "version" : {
+            "value" : "V3"
+          },
+          "stageId" : {
+            "value" : "mean"
+          },
+          "partitionId" : {
+            "value" : "G1"
+          }
+        },
+        "commitSeq" : 3,
+        "nextPosition" : 23,
+        "frameDigest" : {
+          "value" : "sha256:87b7ddbd01685d3927885fee679264cd70ad308b7fa12468dc132ea1257067cf"
+        }
+      },
+      "outcome" : "COMMITTED"
+    }
+  },
+  "lostReply" : {
+    "initial" : "UNKNOWN",
+    "recovered" : {
+      "requested" : {
+        "partition" : {
+          "spaceId" : {
+            "value" : "plant-a"
+          },
+          "runScope" : {
+            "value" : "run-g1"
+          },
+          "version" : {
+            "value" : "V3"
+          },
+          "stageId" : {
+            "value" : "mean"
+          },
+          "partitionId" : {
+            "value" : "G1"
+          }
+        },
+        "commitSeq" : 4,
+        "nextPosition" : 24,
+        "frameDigest" : {
+          "value" : "sha256:44a67c6964bbec22c759d809ab6f61e769aa419b77855daad4b69711b962f705"
+        }
+      },
+      "outcome" : "COMMITTED"
+    }
+  },
+  "frames" : [ {
+    "epoch" : 1,
+    "pending" : [ ],
+    "next" : 21,
+    "delta" : "{\"partition\":0,\"position\":700,\"asset\":{\"value\":\"P101\"},\"time\":1767225600000,\"value\":10.0}",
+    "source" : 700,
+    "seq" : 1
+  }, {
+    "epoch" : 1,
+    "pending" : [ "effect-e547c8fb451fd76f6f0596c0fc5168e4760a6f6d955f07d4ec2d658ce199e5f5" ],
+    "next" : 22,
+    "delta" : "{\"partition\":0,\"position\":701,\"asset\":{\"value\":\"P102\"},\"time\":1767225600000,\"value\":40.0}",
+    "source" : 701,
+    "seq" : 2
+  }, {
+    "epoch" : 2,
+    "pending" : [ "effect-84d6a9d5bb585f71f1944db65d6f6843cc4d607c19ed80453784a1f9006bf3cb" ],
+    "next" : 23,
+    "delta" : "{\"partition\":0,\"position\":702,\"asset\":{\"value\":\"P101\"},\"time\":1767225605000,\"value\":20.0}",
+    "source" : 702,
+    "seq" : 3
+  }, {
+    "epoch" : 2,
+    "pending" : [ "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9" ],
+    "next" : 24,
+    "delta" : "{\"partition\":0,\"position\":703,\"asset\":{\"value\":\"P101\"},\"time\":1767225609000,\"value\":30.0}",
+    "source" : 703,
+    "seq" : 4
+  } ],
+  "abortedOffsets" : [ 6 ],
+  "committedOffsets" : [ 2, 4, 10, 12 ]
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {attention,checkProjection,intentFor,label,permits,RunApi} from '../../src/run/diagnostics.js';
 import {readRoute,routeSearch} from '../../src/shell/routes.js';
 import {projection} from '../run-fixture.mjs';
+import journal from '../../../docs/partition-journal/partition-progress.json' with {type:'json'};
 
 test('正式运行定位绑定操作和机组，不能与样例启动混用',()=>{
   const target={operation:'op-1',group:'G1',node:'associate'};
@@ -68,4 +69,28 @@ test('正式命令绑定运行门和请求，核验失败只保留未知',async(
   assert.equal(await api.command(intent,true),null);
   assert.deepEqual(calls,[['/api/control/spaces/plant/runs/op-3/commands','POST'],
     ['/api/control/spaces/plant/runs/op-3/commands/req','GET']]);
+});
+test('接管前后同序号不同帧，按日志原引用区分未知、未提交与已提交',async()=>{
+  const {beforeCommit,afterCommit,lostReply,takeover}=journal;
+  const {spaceId,version,runScope}=beforeCommit.original.partition;
+  const row={operationId:'run-operation',groupId:'G1',runScope:runScope.value,version:version.value,
+    ownerEpoch:String(takeover.newEpoch)};
+  function frame(ref) {
+    return {stageId:ref.partition.stageId.value,partitionId:ref.partition.partitionId.value,
+      commitSeq:String(ref.commitSeq),nextPosition:String(ref.nextPosition),frameDigest:ref.frameDigest.value};
+  }
+  const original=frame(beforeCommit.original);
+  const replacement=frame(afterCommit.lookup.requested);
+  const recovered=frame(lostReply.recovered.requested);
+  const read=(item,proof,state)=>new RunApi({call:async(path,method)=>{
+    assert.equal(method,'GET');
+    const query=new URL(path,'http://localhost').searchParams;
+    assert.equal(query.get('nextPosition'),item.nextPosition);
+    return {spaceId:spaceId.value,...row,...proof,state};
+  }},spaceId.value).inspect(row,'frames',item);
+  assert.equal(await read(original,original,beforeCommit.beforeTransfer),'仍待核实');
+  assert.equal(await read(original,original,beforeCommit.afterTransfer),'原帧未提交');
+  await assert.rejects(read(original,replacement,afterCommit.lookup.outcome));
+  assert.equal(await read(replacement,replacement,afterCommit.lookup.outcome),'原帧已提交');
+  assert.equal(await read(recovered,recovered,lostReply.recovered.outcome),'原帧已提交');
 });

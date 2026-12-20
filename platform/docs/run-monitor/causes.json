@@ -1,0 +1,67 @@
+{
+  "seq": 2,
+  "reads": 2,
+  "epoch": "8",
+  "instance": "RUNNING",
+  "posts": [],
+  "verified": [],
+  "checks": [
+    {
+      "spaceId": "plant",
+      "operationId": "op-3",
+      "runScope": "run-3",
+      "version": "V4",
+      "ownerEpoch": "7",
+      "groupId": "G3",
+      "stageId": "mean",
+      "partitionId": "p0",
+      "commitSeq": "3",
+      "nextPosition": "23",
+      "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "spaceId": "plant",
+      "operationId": "op-3",
+      "runScope": "run-3",
+      "version": "V4",
+      "ownerEpoch": "7",
+      "groupId": "G3",
+      "outputId": "out-102",
+      "effectId": "effect-A",
+      "targetId": "A",
+      "bindingVersion": "7",
+      "attemptId": "try-A",
+      "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "spaceId": "plant",
+      "operationId": "op-3",
+      "runScope": "run-3",
+      "version": "V4",
+      "ownerEpoch": "7",
+      "groupId": "G3",
+      "outputId": "out-102",
+      "effectId": "effect-A",
+      "targetId": "A",
+      "bindingVersion": "7",
+      "attemptId": "try-A",
+      "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "spaceId": "plant",
+      "operationId": "op-3",
+      "runScope": "run-3",
+      "version": "V4",
+      "ownerEpoch": "7",
+      "groupId": "G3",
+      "stageId": "mean",
+      "partitionId": "p0",
+      "commitSeq": "3",
+      "nextPosition": "23",
+      "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "errors": [],
+  "noReceipt": false,
+  "delay": true
+}
