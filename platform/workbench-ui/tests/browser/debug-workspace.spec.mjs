@@ -33,6 +33,8 @@ test('an incomplete source revision selects registered ports from another revisi
   await page.route('**/workbench-runtime.json',route=>route.fulfill({json:{pluginOrigin:'http://localhost:59101'}}));
   await page.route(origin+'/api/**',async route=>{
     const path = new URL(route.request().url()).pathname, json=value=>route.fulfill({json:value});
+    if (path==='/api/control/spaces/space/runs' && route.request().method()==='GET')
+      return json({spaceId:'space',sequence:'1',observedAt:new Date().toISOString(),fresh:true,items:[]});
     if (path.endsWith('/operator-access')) return json({spaceId:'space',actorId:'writer',upload:false,manage:false,graphWrite:true});
     if (path.endsWith('/graph-directory')) return json({items:[],nextAfter:null});
     if (path.endsWith('/catalog')) return json({items:[],nextAfter:null});
