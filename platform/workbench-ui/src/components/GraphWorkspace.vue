@@ -3,13 +3,15 @@ import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
 import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
+import PointPicker from '../graph/PointPicker.vue';
+import {configForPage} from '../graph/configuration-wire.js';
 import {connectionError,recommendations,sampleNodes} from '../graph/temperature.js';
 import SignalIcon from './SignalIcon.vue';
 import {upstreamFields,matchingParameters} from '../graph/form-model.js';
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {GraphApi} from '../api/graph-api.js';
 import {GraphEditor} from '../graph/graph-editor.js';
-import {identity} from '../preview/wire-values.js';
+import {canonicalWireValue,identity} from '../preview/wire-values.js';
 import {snapshotRef} from '../assets/model.js';
 import {streamRef} from '../acquisition/stream.js';
 import {mismatch,restriction,sameBinding,verifyReference} from '../catalog/package-reference.js';
@@ -18,7 +20,7 @@ import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
 import {readFailure} from '../shared/interaction.js';
 import DiagnosticList from '../shared/DiagnosticList.vue';
-import {graphDiagnostics} from '../graph/diagnostics.js';
+import {firstProblem,graphDiagnostics} from '../graph/diagnostics.js';
 
 /** @typedef {{operationId:string,packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,displayName?:string,state:string,selection?:string}} CatalogItem */
 const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
@@ -73,7 +75,8 @@ const ruleChoices=computed(()=>directory.value.map(row=>({
 const sources=computed(()=>selected.value&&graph.value&&state.value.analysisCurrent
   ?upstreamFields(graph.value,state.value.analysis,selected.value).map(f=>({...f,source:titleOf(f.node)})):[]);
 const outputs=computed(()=>selectedNode.value&&state.value.analysisCurrent
-  ?(analysisNode(selectedNode.value)?.ports??[]).flatMap(p=>(p.fields??[]).map(field=>({...field,port:p.portId}))):[]);
+  ?(analysisNode(selectedNode.value)?.ports??[]).filter(p=>p.direction==='OUTPUT')
+    .flatMap(p=>(p.fields??[]).map(field=>({...field,port:p.portId}))):[]);
 const hasPlan=computed(()=>!state.value.conflict&&!state.value.dirty&&state.value.analysisCurrent&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
 const canUndo=ref(false),canRedo=ref(false);
 const referenceId=ref(''),reference=shallowRef(null),readingReference=ref(false),referenceError=ref('');
@@ -192,6 +195,7 @@ const diagnosticLabels={
   BINDING_MISSING:'机组成员缺少测点绑定。请补齐绑定后重新预览。',
   SNAPSHOT_MISMATCH:'资产快照已变化，请核对原修订后重新选点。',
   MEMBERS_CHANGED:'机组成员已变化，请核对成员配置和快照。',
+  PLANNER_CALLBACK_FAILED:'算子解析失败，请核对参数与资源授权。',
   NODE_EXECUTION_EVIDENCE_REQUIRED:'此包与参数组合尚未获准运行。可复用已校验规则的参数，或联系管理员核对运行许可。',
   PLAN_NODE_PROOF_MISSING:'节点还没有完成解析，请先检查输入连线和配置。',
   NODE_RESOLUTION_UNAVAILABLE:'上游字段解析超时或不可用，稍后重新预览计划。',
@@ -205,8 +209,7 @@ const diagnosticLabels={
   STAGE_POINT_EVENT_TIME_CONTRACT_UNSUPPORTED:'此输入要求毫秒精度的 eventTime 和追加事件，请检查上游端口契约。'};
 const diagnostics=computed(()=>state.value.analysisCurrent
   ?graphDiagnostics(state.value.analysis.diagnostics,graph.value,diagnosticLabels,titleOf):[]);
-const firstIssue=computed(()=>diagnostics.value.find(row=>row.id===row.rootId&&row.target
-  &&nodeIssues(row.target).some(issue=>issue.code===row.code)));
+const firstIssue=computed(()=>graph.value&&firstProblem(diagnostics.value,graph.value));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
@@ -304,9 +307,9 @@ async function confirmPackages(items){
     return false;
   }finally{checking.value=false;}
 }
-async function addSample(items){
+async function addSample(items,point){
   if(graph.value.nodes.length||!await confirmPackages(items))return;
-  const nodes=sampleNodes(items,props.space);
+  const nodes=sampleNodes(items,props.space,point);
   const positions=Object.fromEntries(nodes.map(({nodeId},i)=>[nodeId,{x:36+i%2*260,y:42+Math.floor(i/2)*186}]));
   edit({graph:{...graph.value,nodes},editor:{...draft.value.editor,positions}});
   await nextTick();
@@ -357,6 +360,19 @@ const recommended=computed(()=>!draggingPort.value&&pendingPort.value&&state.val
 function updateNode(node,change){
   pendingPort.value=null;
   changeGraph({nodes:graph.value.nodes.map(item=>item.nodeId===node.nodeId?{...item,...change}:item)});
+}
+const inputConfig=computed(()=>{
+  if(selectedNode.value?.operatorType!=='gewu.point.input')return null;
+  try{return configForPage(selectedNode.value.configJson);}catch{return null;}
+});
+function bindPoint(point){
+  if(!inputConfig.value||!writable.value)return;
+  const next={...inputConfig.value};
+  // 仅移除本地快照引用，保留来源及下游参数以便重选。资产目录和历史快照归控制服务所有。
+  if(point)Object.assign(next,{timeField:'timestamp',timeUnit:'ms'},point.input);
+  else delete next.snapshot;
+  try{updateNode(selectedNode.value,{configJson:canonicalWireValue(next)});}
+  catch{localError.value='测点配置超出限制，请核对原配置。';}
 }
 function titleChange(event){edit({title:event.target.value},false);}
 function configChange(event){if(selectedNode.value)updateNode(selectedNode.value,{configJson:event.target.value});}
@@ -577,7 +593,8 @@ onBeforeUnmount(()=>editor.discardPreview());
     <div v-if="draft" class="graph-layout">
       <aside class="graph-palette">
         <div class="section-heading"><h2>可用算子</h2><button class="text-button" @click="emit('import')">导入</button></div>
-        <TemperatureSample v-if="writable&&space==='plant-a'&&!graph.nodes.length" :catalog="packages"
+        <TemperatureSample v-if="writable&&!graph.nodes.length" :catalog="packages" :client="client" :space="space"
+          :key="draft.graphId"
           :busy="!canReference" @apply="addSample"/>
         <input type="search" aria-label="筛选可用算子" placeholder="搜索算子" v-model="search">
         <small class="muted">点击添加或拖至画布</small>
@@ -637,7 +654,15 @@ onBeforeUnmount(()=>editor.discardPreview());
           <button class="text-button" @click="emit('references')">查看草稿引用清单</button>
           <p v-if="nodeIssues(selectedNode).length" class="notice small">{{diagnosticLabels[nodeIssues(selectedNode)[0].code]||'该节点需要调整，请查看下方诊断。'}}</p>
           <button class="primary" :disabled="!exactPackage(selectedNode)" @click="openConfig(selectedNode)"><SignalIcon name="tune"/>设置参数</button>
-          <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending"
+          <template v-if="inputConfig">
+            <p v-if="inputConfig.snapshot" class="small">{{inputConfig.snapshot.groupId}} · R{{inputConfig.snapshot.revision}} · {{inputConfig.fieldPath}}</p>
+            <p v-else class="notice">当前草稿缺少测点绑定，请重新选点。</p>
+            <PointPicker v-if="writable" :key="selectedNode.nodeId+selectedNode.configJson" :client="client" :space="space"
+              :busy="!!state.saving||state.pending" @select="point=>point&&bindPoint(point)"/>
+            <button v-if="writable&&inputConfig.snapshot" class="text-button danger"
+              :disabled="!!state.saving||state.pending" @click="bindPoint(null)">移除草稿绑定</button>
+          </template>
+          <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending || !inputConfig?.snapshot"
             @click="repairInput(selectedNode)">核对成员与补绑</button>
           <p v-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
           <h3>输入字段</h3>

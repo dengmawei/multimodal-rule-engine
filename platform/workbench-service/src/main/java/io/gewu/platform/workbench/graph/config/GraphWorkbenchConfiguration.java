@@ -4,6 +4,8 @@ import io.gewu.platform.workbench.admission.PackageServiceLocator;
 import io.gewu.platform.workbench.graph.application.*;
 import io.gewu.platform.workbench.graph.client.HttpPackageGraphClient;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
+import io.gewu.platform.workbench.graph.client.HttpPointSnapshots;
+import io.gewu.platform.servicehttp.ServiceEndpoint;
 import io.gewu.platform.workbench.graph.domain.GraphDraftStore;
 import io.gewu.platform.workbench.graph.domain.GraphSaveStore;
 import io.gewu.platform.workbench.graph.persistence.*;
@@ -117,7 +119,8 @@ public class GraphWorkbenchConfiguration {
   @Bean
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   GraphWorkbenchService graphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator coordinator,
-      HttpPackagePlanningClient client,GraphSemanticAnalyzer analyzer,StagePlanner planner,Environment env) throws IOException {
+      HttpPackagePlanningClient client,GraphSemanticAnalyzer analyzer,StagePlanner planner,Environment env,
+      ObjectProvider<LoadBalancerClient> balancer) throws IOException {
     var path = Path.of(env.getRequiredProperty("gewu.graph-workbench.profile-file"));
     if (!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) || Files.size(path) > GraphDocuments.MAX_BYTES)
       throw new IOException("GRAPH_PLANNING_PROFILE_REQUIRED");
@@ -128,7 +131,11 @@ public class GraphWorkbenchConfiguration {
     var raw = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
     var settings = GraphDocuments.decode(raw,GraphPlanningProfile.Settings.class);
     var budget = Duration.ofMillis(env.getProperty("gewu.graph-workbench.planning-budget-millis",Long.class,30_000L));
-    return new GraphWorkbenchService(drafts,intents,coordinator,client,analyzer,planner,new GraphPlanningProfile(settings),budget);
+    var service = env.getProperty("gewu.graph-workbench.asset-service-id", "");
+    GraphPointBindings.Reader reader = service.isBlank() ? (bearer, ref, remaining) -> null
+        : new HttpPointSnapshots(ServiceEndpoint.configured(null, service, balancer.getIfAvailable()), timeout);
+    return new GraphWorkbenchService(drafts, intents, coordinator, client, analyzer, planner,
+        new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader));
   }
 
   @Bean(initMethod = "start", destroyMethod = "close")

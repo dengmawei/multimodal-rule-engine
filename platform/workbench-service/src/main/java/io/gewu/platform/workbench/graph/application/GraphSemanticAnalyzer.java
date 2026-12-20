@@ -76,6 +76,10 @@ public final class GraphSemanticAnalyzer {
   private enum PortStatus { KNOWN, UNKNOWN, INVALID }
 
   public Result analyze(LogicalGraph graph, NodePlanner planner) throws InterruptedException {
+    return analyze(graph, planner, Map.of());
+  }
+
+  Result analyze(LogicalGraph graph, NodePlanner planner, Map<String, Issue> failures) throws InterruptedException {
     var topology = structure.analyze(graph);
     var issues = new LinkedHashSet<Issue>();
     for (var issue : topology.issues())
@@ -90,6 +94,10 @@ public final class GraphSemanticAnalyzer {
     // 配置准入与拓扑解析独立。即使草稿存在环，也要校验各唯一节点的配置，随后仍只按拓扑顺序解析契约。
     var frozen = new LinkedHashMap<String, Frozen>();
     for (var node : nodes.values()) {
+      if (failures.containsKey(node.nodeId())) {
+        issues.add(failures.get(node.nodeId()));
+        continue;
+      }
       var proof = discover(node, planner, issues);
       if (proof != null) frozen.put(node.nodeId(), proof);
     }

@@ -4,3 +4,5 @@ gewu.t05.package-service-mode=discovery
 gewu.t05.package-service-id=package-service
 # gewu.graph-planning.enabled=true
 # gewu.graph-workbench.enabled=true
+# 编排测点时通过 Nacos 发现提供资产读取接口的控制服务。默认空，拒绝测点引用。
+# gewu.graph-workbench.asset-service-id=control-service
