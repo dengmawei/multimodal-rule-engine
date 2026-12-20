@@ -11,7 +11,10 @@ public interface CatalogMapper {
 
   void ensureStream(@Param("ref") StreamRef ref, @Param("body") String body);
   String stream(@Param("ref") StreamRef ref);
-  void ensureDevice(@Param("ref") StreamRef ref, @Param("device") String device);
+  String declaration(@Param("space") String space, @Param("stream") String stream,
+                     @Param("revision") String revision, @Param("parser") String parser);
+  void ensureDevices(@Param("ref") StreamRef ref, @Param("devices") List<String> devices);
+  List<String> devices(@Param("ref") StreamRef ref, @Param("after") String after, @Param("limit") int limit);
   void ensurePoints(@Param("ref") StreamRef ref, @Param("rows") List<Row> rows);
   List<Row> selectPoints(@Param("ref") StreamRef ref, @Param("devices") List<String> devices);
   void ensureSnapshot(@Param("space") String space, @Param("groupId") String group,

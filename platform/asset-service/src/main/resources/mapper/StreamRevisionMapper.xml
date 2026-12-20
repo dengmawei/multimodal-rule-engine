@@ -11,4 +11,9 @@
     WHERE space_id = #{ref.spaceId.value} AND stream_id = #{ref.streamId.value}
       AND stream_revision = #{ref.streamRevision.value} AND parser_revision = #{ref.parserRevision.value}
   </select>
+  <select id="declaration" resultType="string">
+    SELECT declaration FROM asset_stream_revision
+    WHERE space_id = #{space} AND stream_id = #{stream}
+      AND stream_revision = #{revision} AND parser_revision = #{parser}
+  </select>
 </mapper>
