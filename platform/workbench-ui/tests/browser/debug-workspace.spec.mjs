@@ -83,6 +83,8 @@ test('fixed revision, ordered steps, original commands, stale reads and restrict
     const request = route.request(),path = new URL(request.url()).pathname;
     calls.push([request.method(),path]);
     const json = value => route.fulfill({json:value});
+    if (path==='/api/control/spaces/space/runs' && request.method()==='GET')
+      return json({spaceId:'space',sequence:'1',observedAt:new Date().toISOString(),fresh:true,items:[]});
     if (path.endsWith('/operator-access')) return json({spaceId:'space',actorId:'writer',upload:false,manage:false,graphWrite:true});
     if (path.endsWith('/graph-directory')) return json({items:[],nextAfter:null});
     if (path.endsWith('/catalog')) return json({items:[],nextAfter:null});
@@ -158,5 +160,6 @@ test('fixed revision, ordered steps, original commands, stale reads and restrict
   await expect(panel).toContainText('已取消');
   await page.getByRole('button',{name:'从此图修订准备正式运行'}).click();
   await expect(page.getByText('本次启动绑定已保存的修订 3。')).toBeVisible();
+  await expect(page.getByText('暂无可见运行。')).toBeVisible();
   expect(calls.some(([method,path])=>method==='POST' && (path.includes('/sample-starts') || path.includes('/saves')))).toBe(false);
 });

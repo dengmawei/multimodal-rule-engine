@@ -164,7 +164,7 @@ async function inspect(effect) {
 }
 
 watch(() => props.preparedGraph, graph => {if (!pending.value && graph) task.value = graph.graphId;}, {immediate:true});
-watch(() => props.active, active => {
+watch(() => props.active && !props.target.group, active => {
   if (!active || selected.value) return;
   request.value = props.target.runRequest || '';
   const operation = props.target.operation;
@@ -174,7 +174,9 @@ onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
 </script>
 
 <template>
-  <main class="run-workspace" aria-labelledby="run-title">
+  <main class="run-workspace" aria-label="运行监控">
+    <slot/>
+    <template v-if="!target.group">
     <section class="run-panel">
       <h1 id="run-title">运行观察</h1>
       <form class="run-form" @submit.prevent="querySelected">
@@ -325,6 +327,7 @@ onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
           · Worker {{ progress.release.worker || '未登记' }} · 运行门 {{ progress.release.gate || '未登记' }}
           · 已关闭引用 {{ progress.release.closedReferences }}/{{ progress.release.references }}</p>
       </section>
+    </template>
     </template>
   </main>
 </template>

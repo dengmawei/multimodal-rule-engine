@@ -14,6 +14,10 @@ import CatalogReferences from './components/CatalogReferences.vue';
 import {checkDescriptor,mismatch,restriction,sameBinding,selectionLabels,stateLabels} from './catalog/package-reference.js';
 import GraphWorkspace from './components/GraphWorkspace.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
+import {useObservation} from './run/observation.js';
+import RunSummary from './run/RunSummary.vue';
+import RunMonitor from './run/RunMonitor.vue';
+import './run/observations.css';
 import DebugWorkspace from './components/DebugWorkspace.vue';
 
 import ObjectList from './shared/ObjectList.vue';
@@ -23,6 +27,7 @@ const props=defineProps({session:{type:Object,required:true},route:{type:Object,
 const emit=defineEmits(['navigate','locate']);
 const {space,access,client:api,pluginOrigin,generation,signal}=props.session;
 const section=computed(()=>props.route.view);
+const monitor=useObservation(props.session,section);
 function openSection(view,target=undefined){
   if(!signal.aborted)emit('navigate',view,target);
 }
@@ -204,7 +209,7 @@ async function close(){++selection;readingDescriptor.value=false;await lifecycle
 function showImport(){tab.value='import';void close();openSection('catalog');focusDetails();}
 function openSavedRun(graph){
   preparedGraph.value=graph;
-  openSection('run');
+  openSection('run',{});
 }
 function openSavedDebug(report){
   debugGraph.value={...report};
@@ -218,7 +223,9 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="section==='home'" :view="section" @navigate="openSection"/>
+  <EntryPage v-if="section==='home'" :view="section" @navigate="openSection">
+    <RunSummary :monitor="monitor" compact/>
+  </EntryPage>
   <main v-if="section==='assets'&&!route.source">
     <AssetPanel :context="repair" @return="returnToInput" @locate="locate('assets',$event)"
       @binding-changed="graphView.invalidateInput($event)"/>
@@ -294,5 +301,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"
     :binding="debugGraph" @run-saved="openSavedRun"/>
   <TimeRunWorkspace :target="route" @locate="locate('run',$event)" v-show="section==='run'" :active="section==='run'" :client="api" :space="space"
-    :prepared-graph="preparedGraph"/>
+    :prepared-graph="preparedGraph">
+    <RunMonitor :monitor="monitor" @locate="locate('run',$event)"/>
+  </TimeRunWorkspace>
 </template>
