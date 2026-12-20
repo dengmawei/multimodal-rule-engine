@@ -117,6 +117,23 @@ export class GraphApi {
       return row;
     });
   }
+  admission(phase,input){
+    if(!['PUBLISH','START'].includes(phase))throw new Error('INVALID_PHASE');
+    const path=`/api/control/spaces/${this.space}/sample-starts/admission/${phase}`;
+    return this.client.checked(this.client.call(path,'POST',input,undefined,{timeoutMillis:previewTimeout}),value=>{
+      exactFields(value,['phase','graphId','graphRevision','planFingerprint','decision']);
+      if(value.phase!==phase||value.graphId!==input.graphId||value.graphRevision!==input.graphRevision
+        ||value.planFingerprint!==input.planFingerprint)throw new Error('RESPONSE_INVALID');
+      const result=value.decision;
+      const lists=['nodeIds','added','removed','missing','bindingChanges'];
+      exactFields(result,['code','trafficWarning',...lists]);
+      for(const key of lists)array(result[key],10000).forEach(identity);
+      if(typeof result.trafficWarning!=='boolean'||!['MEMBERS_CHANGED','SNAPSHOT_MISMATCH','BINDING_MISSING',
+        'SCOPE_DENIED','SDK_MISMATCH','CAPABILITY_MISSING',...(phase==='PUBLISH'?['PUBLISHABLE']:['STARTABLE','WAITING_CAPACITY'])]
+        .includes(result.code))throw new Error('RESPONSE_INVALID');
+      return result;
+    });
+  }
   get(graph){
     return this.client.checked(this.client.call(graphPath(this.space,graph)),value=>{
       exactFields(value,['graphId','revision','title','graphJson','editorStateJson','analysis']);

@@ -74,6 +74,12 @@ async function fixture(req,res,next){
     state.previews.push(graph);
     return send({graphId,revision:body.expectedRevision,saveId:body.saveId,inputFingerprint:digest,analysis:analysis(graph)});
   }
+  if(path.includes('/sample-starts/admission/')){
+    const phase=path.split('/').at(-1);
+    const changed=state.verdict==='MEMBERS_CHANGED';
+    return send({...body,phase,decision:{code:state.verdict,nodeIds:changed?keys:state.verdict==='CAPABILITY_MISSING'?['associate']:[],
+      added:changed?['P103']:[],removed:[],bindingChanges:changed?['P103']:[],missing:changed?['P103']:[],trafficWarning:state.verdict==='STARTABLE'}});
+  }
   if(path.endsWith('/saves')){
     state.writes++;
     if(state.revision!==body.expectedRevision)return send({code:'GRAPH_REVISION_CONFLICT'},409);
@@ -261,3 +267,38 @@ for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,8
     await capture(page,'canvas-'+width);
   });
 }
+
+test('均温计划按保存修订重查成员、能力和资源',async({page})=>{
+  state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+    catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+  await page.goto(origin);await login(page);
+  await page.locator('.rule-row').click();
+  const preview=page.getByTestId('point-preview');
+  for(const label of ['G1','P101','P102','分母 2','逐泵等权','15 秒','每次新采样','目标 A','1.0.0']){
+    await expect(preview).toContainText(label);
+  }
+  await preview.locator('summary').click();
+  await expect(preview).toContainText('pump-temperature');
+  if(evidence)await preview.screenshot({path:evidence+'/preview.png',animations:'disabled'});
+  await preview.locator('summary').click();
+  state.verdict='MEMBERS_CHANGED';
+  await button(page,'发布检查').click();
+  await expect(preview).toContainText('新增 P103');
+  await expect(preview).toContainText('重新确认');
+  if(evidence)await preview.screenshot({path:evidence+'/members.png',animations:'disabled'});
+  await preview.getByRole('button',{name:'定位成员关联'}).click();
+  await expect(selected(page)).toHaveText('成员关联');
+  for(const [code,message] of [['SCOPE_DENIED','失权'],['CAPABILITY_MISSING','能力不足'],
+      ['WAITING_CAPACITY','等待资源'],['STARTABLE','吞吐未知']]){
+    state.verdict=code;
+    await button(page,'启动检查').click();
+    await expect(preview).toContainText(message);
+    await expect(preview).not.toContainText('新增 P103');
+    if(evidence)await preview.screenshot({path:evidence+'/'+code+'.png',animations:'disabled'});
+  }
+  await page.getByLabel('有效期（秒）').fill('90');
+  await page.getByLabel('有效期（秒）').blur();
+  await expect(preview).toHaveCount(0);
+  await expect.poll(()=>state.previews.at(-1)?.nodes[1].configJson).toContain('90000');
+  expect(state.writes).toBe(0);
+});

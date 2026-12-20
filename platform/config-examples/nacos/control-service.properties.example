@@ -42,3 +42,6 @@ gewu.debug-run.retirement-group=control-service
 # 默认关闭。仅控制库 V037 和受控 Worker 根地址都已准备的隔离环境启用。
 gewu.stage-placement.enabled=false
 # gewu.stage-placement.worker-origins.worker-b=http://127.0.0.1:18086
+
+# 均温准入必需，Nacos 授予空间/Worker标识/SDK摘要，默认空，拒绝启动。更换 SDK 后重新核对。
+gewu.run-start.point-worker-grant=

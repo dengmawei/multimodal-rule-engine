@@ -1,5 +1,7 @@
 package io.gewu.platform.worker.api;
 
+import org.springframework.core.env.Environment;
+import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.plan.InitialUnitPreparation;
@@ -30,11 +32,26 @@ public final class PreparationController {
   private final PreparationLedger ledger;
   private final PassiveOperatorLoader loader;
   private final byte[] token;
+  private final Environment environment;
 
-  public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local) {
+  public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local,
+      Environment environment) {
+    this.environment = environment;
     this.ledger=ledger;
     this.loader=loader;
     token=local.controlToken().getBytes(StandardCharsets.UTF_8);
+  }
+
+  /** 固定 Worker 会话的当次证据。读取不创建命令，不预留槽位。 */
+  @GetMapping("/point-admission")
+  public ResponseEntity<?> pointAdmission(HttpServletRequest request) throws IOException {
+    authorize(request);
+    empty(request);
+
+    var capabilities = environment.getProperty("gewu.worker-preparation.point-capabilities", "");
+    var enabled = capabilities.isBlank() ? Set.<String>of() : Set.of(capabilities.split(","));
+    return reply(200, new PointAdmission.Host(
+        ledger.identity(), enabled, ledger.availableSlots()));
   }
 
   @GetMapping("/identity")

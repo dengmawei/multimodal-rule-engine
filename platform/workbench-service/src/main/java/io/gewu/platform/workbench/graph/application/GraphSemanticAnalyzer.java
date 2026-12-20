@@ -95,8 +95,10 @@ public final class GraphSemanticAnalyzer {
     var frozen = new LinkedHashMap<String, Frozen>();
     for (var node : nodes.values()) {
       if (failures.containsKey(node.nodeId())) {
-        issues.add(failures.get(node.nodeId()));
-        continue;
+        var failure = failures.get(node.nodeId());
+        issues.add(failure);
+        // 目标失权不影响静态端口发现，保留连线和上游字段，禁止执行依赖目标授权的解析。
+        if (!"TARGET_SCOPE_DENIED".equals(failure.code())) continue;
       }
       var proof = discover(node, planner, issues);
       if (proof != null) frozen.put(node.nodeId(), proof);
@@ -109,7 +111,7 @@ public final class GraphSemanticAnalyzer {
       if (proof == null) continue;
       var incoming = connections.incoming().getOrDefault(node, List.of());
       var inputs = inputs(node, proof, incoming, resolved, edgeContracts, issues);
-      if (inputs == null || connections.blocked().contains(node)) continue;
+      if (inputs == null || connections.blocked().contains(node) || failures.containsKey(node)) continue;
       var value = resolve(node, proof, inputs, planner, issues);
       if (value != null) resolved.put(node, value);
     }

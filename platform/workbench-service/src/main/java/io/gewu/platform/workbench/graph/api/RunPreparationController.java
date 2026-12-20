@@ -1,5 +1,7 @@
 package io.gewu.platform.workbench.graph.api;
 
+import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
@@ -31,9 +33,12 @@ public final class RunPreparationController {
   private final PackageGraphClient packages;
   private final byte[] controlToken;
   private final ObjectProvider<DebugSessions> debug;
+  private final ObjectProvider<GraphWorkbenchService> workbench;
 
   public RunPreparationController(GraphRunPreparation preparation, PackageGraphClient packages, Environment environment,
-      ObjectProvider<DebugSessions> debug) {
+      ObjectProvider<DebugSessions> debug,
+      ObjectProvider<GraphWorkbenchService> workbench) {
+    this.workbench = workbench;
     String token = environment.getRequiredProperty("gewu.run-preparation.control-token");
     if (!token.matches("[A-Za-z0-9_-]{32,256}")) throw new IllegalArgumentException("RUN_PREPARATION_TOKEN_REQUIRED");
     this.controlToken = token.getBytes(StandardCharsets.UTF_8);
@@ -74,7 +79,13 @@ public final class RunPreparationController {
     var fingerprint = new PackageDigest(GraphDocuments.string(input,"planFingerprint"));
     GraphRunPreparation.Prepared value;
     if (session == null) {
-      value = preparation.forRun(packages.authorize(user.get(0),space),graph,revision,fingerprint);
+      var actor = packages.authorize(user.get(0),space);
+      value = preparation.forRun(actor,graph,revision,fingerprint);
+      if (PointAdmission.uses(value.plan())) {
+        var planner = workbench.getIfAvailable();
+        if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+        planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
+      }
     } else {
       var sessions = debug.getIfAvailable();
       if (sessions == null) throw new GraphException("DEBUG_DISABLED",404);

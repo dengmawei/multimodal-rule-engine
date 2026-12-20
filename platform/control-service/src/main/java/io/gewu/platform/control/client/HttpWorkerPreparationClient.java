@@ -1,5 +1,6 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.application.WorkerPreparationAuthority;
 import io.gewu.platform.plan.InitialUnitPreparation;
@@ -34,6 +35,10 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
     this.token = token;
     this.timeout = timeout;
     client = new FeignJsonTransport(timeout);
+  }
+
+  @Override public PointAdmission.Host pointHost() {
+    return exchange("GET", "/internal/worker/point-admission", "", PointAdmission.Host.class);
   }
 
   public IdentityProof identity() {

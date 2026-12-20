@@ -245,8 +245,17 @@ public class RunStartConfiguration {
   }
 
   @Bean
+  @ConditionalOnProperty(name="gewu.assets.enabled", havingValue="true")
+  PointAdmissionService pointAdmissionService(HttpRunPreparationAuthority authority,
+      io.gewu.platform.asset.AssetManagement assets, Environment env) {
+    return new PointAdmissionService(authority::authorizeAssets, assets, env.getRequiredProperty("gewu.assets.space-id"),
+        () -> env.getProperty("gewu.run-start.point-worker-grant", ""));
+  }
+
+  @Bean
   RunStartCoordinator runStartCoordinator(RunStartStore store,RunPreparationAuthority authority,Environment environment,
-      ObjectProvider<SampleAttemptTelemetry> telemetry, ObjectProvider<StageReplicaDriver> stageReplicas) throws IOException {
+      ObjectProvider<SampleAttemptTelemetry> telemetry, ObjectProvider<StageReplicaDriver> stageReplicas,
+      ObjectProvider<PointAdmissionService> points) throws IOException {
     var profile = ControlJson.read(read(required("sample.profile-file")), SamplePlanAdmission.Profile.class);
     var worker = environment.getProperty("gewu.run-start.worker-enabled",Boolean.class,false)
         ? new HttpWorkerPreparationClient(required("worker.origin"),required("worker.token"),
@@ -255,7 +264,7 @@ public class RunStartConfiguration {
     return new RunStartCoordinator(store, authority, profile, worker, telemetry.getIfAvailable(), results,
         environment.getProperty("gewu.time-execution.enabled", Boolean.class, false),
         environment.getProperty("gewu.time-execution.bounded-stages-enabled", Boolean.class, false),
-        environment.getProperty("gewu.strict-async.enabled", Boolean.class, false), stageReplicas.getIfAvailable());
+        environment.getProperty("gewu.strict-async.enabled", Boolean.class, false), stageReplicas.getIfAvailable(), points.getIfAvailable());
   }
 
   @Bean

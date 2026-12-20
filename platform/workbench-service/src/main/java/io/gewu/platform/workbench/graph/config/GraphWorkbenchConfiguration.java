@@ -135,7 +135,8 @@ public class GraphWorkbenchConfiguration {
     GraphPointBindings.Reader reader = service.isBlank() ? (bearer, ref, remaining) -> null
         : new HttpPointSnapshots(ServiceEndpoint.configured(null, service, balancer.getIfAvailable()), timeout);
     return new GraphWorkbenchService(drafts, intents, coordinator, client, analyzer, planner,
-        new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader));
+        new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader,
+            () -> env.getProperty("gewu.graph-workbench.result-target-grants", "")));
   }
 
   @Bean(initMethod = "start", destroyMethod = "close")

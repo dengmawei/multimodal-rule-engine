@@ -16,6 +16,7 @@ class PreparationLedgerTest {
     var opened = new AtomicInteger();
     var closed = new AtomicInteger();
     try (var ledger = new PreparationLedger(identity,16)) {
+      assertEquals(16, ledger.availableSlots());
       var first = ledger.prepare("command-a","session-a","run-a",fingerprint,() -> {
         opened.incrementAndGet();
         return closed::incrementAndGet;
@@ -23,8 +24,11 @@ class PreparationLedgerTest {
       assertEquals(Receipt.OPERATORS_PREPARED,first.state());
       assertEquals(first,ledger.prepare("command-a","session-a","run-a",fingerprint,() -> fail("must not reopen")));
       assertEquals(1,opened.get());
+      assertEquals(15, ledger.availableSlots());
       assertEquals(Receipt.CLOSED,ledger.close("command-a","session-a","run-a",fingerprint).state());
       assertEquals(1,closed.get());
+      // 关闭回执仍需去重，不能把它占用的槽位算作可用。
+      assertEquals(15, ledger.availableSlots());
       assertEquals(Receipt.CLOSED,ledger.prepare("command-a","session-a","run-a",fingerprint,() -> fail("closed command")).state());
       assertThrows(IllegalStateException.class,()->ledger.prepare("command-a","session-new","run-a",fingerprint,() -> fail("stale target")));
       assertThrows(IllegalStateException.class,()->ledger.prepare("command-a","session-a","run-other",fingerprint,() -> fail("changed run")));

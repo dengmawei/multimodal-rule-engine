@@ -63,6 +63,9 @@ public final class PreparationLedger implements AutoCloseable {
     this.capacity = capacity;
   }
 
+  /** 已关闭的命令仍保留幂等回执，按实际接单条件计算余量。此读不预留资源。 */
+  public synchronized int availableSlots() { return capacity - slots.size(); }
+
   public IdentityProof identity() { return identity; }
 
   public synchronized Receipt prepare(String key, String session, String run, String digest, Open open) throws Exception {

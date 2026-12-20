@@ -1,5 +1,7 @@
 # G1 实时均温的执行计划与准入契约 v1
 
+[工作台预览、差异与准入记录](point-admission/README.md)提供四个算子规划器生成的计划、授权样例及控制服务复跑方法。下文保留 v1 离线基线。
+
 [Kafka 多分区与常驻 Worker 验证](point-routing/README.md)记录同一冻结均温规则下的三分区归并、双机组分发、并发调度与逐条对账。
 
 [固定规划输入](../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json) · [独立宿主样例](../workbench-service/src/test/resources/group-temperature-plan/v1/host.json) · [端口声明](../workbench-service/src/test/java/io/gewu/platform/workbench/graph/temperature/TemperaturePorts.java) · [规划、事件与准入测试](../workbench-service/src/test/java/io/gewu/platform/workbench/graph/temperature) · [七个业务分支](../build-verification/README.md)

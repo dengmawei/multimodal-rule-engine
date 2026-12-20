@@ -6,3 +6,6 @@ gewu.t05.package-service-id=package-service
 # gewu.graph-workbench.enabled=true
 # 编排测点时通过 Nacos 发现提供资产读取接口的控制服务。默认空，拒绝测点引用。
 # gewu.graph-workbench.asset-service-id=control-service
+
+# 均温规划必需，Nacos 按空间/目标/绑定修订授权，逗号分隔，如 plant-a/A/7。默认空，拒绝所有目标。
+gewu.graph-workbench.result-target-grants=
