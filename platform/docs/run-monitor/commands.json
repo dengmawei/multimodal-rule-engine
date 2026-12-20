@@ -1,0 +1,52 @@
+{
+  "seq": 5,
+  "reads": 5,
+  "epoch": "7",
+  "instance": "RUNNING",
+  "posts": [
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "controlRevision": "4",
+      "action": "PAUSE",
+      "requestId": "2d3ef465-94af-4cdb-ba3c-931971ce11df"
+    },
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "controlRevision": "4",
+      "action": "RESUME",
+      "requestId": "42922a93-52c1-4286-996e-4aef9b423766"
+    },
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "controlRevision": "4",
+      "action": "STOP",
+      "requestId": "ffbd43cd-7dd4-463a-9582-fc6bbc84cf45"
+    },
+    {
+      "operationId": "op-1",
+      "runScope": "run-1",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "controlRevision": "4",
+      "action": "PAUSE",
+      "requestId": "567bfaf7-0203-4448-98b7-2ddbe91dc32e"
+    }
+  ],
+  "verified": [
+    "2d3ef465-94af-4cdb-ba3c-931971ce11df"
+  ],
+  "checks": [],
+  "errors": [],
+  "lost": false,
+  "conflict": true,
+  "revoked": true
+}

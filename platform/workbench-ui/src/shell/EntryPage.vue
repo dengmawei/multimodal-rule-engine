@@ -9,6 +9,7 @@ const {access}=useWorkspace();
 <template>
   <main v-if="view==='home'" class="entry-page">
     <h1>工作台首页</h1>
+    <slot/>
     <section class="home-guide">
       <svg viewBox="0 0 420 90" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M0 45H38L48 24 60 62 77 10 91 75 105 45H158M247 45H304V22H350V55H420"/>

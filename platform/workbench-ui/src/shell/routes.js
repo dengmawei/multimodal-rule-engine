@@ -14,7 +14,7 @@ const acquisition = ['source','stream','streamRevision','parserRevision','point'
 const fields = {
   home:[], ingress:acquisition, assets:['asset','member','group','template',...acquisition],
   catalog:['installation'], graph:['graph','revision','node'], debug:['graph','revision','node'],
-  run:['operation','runRequest','node']
+  run:['operation','runRequest','group','node']
 };
 
 // 仅接受可在当前空间重新鉴权的定位字段。拒绝重复身份和孤立的节点、修订，不继承其他页的参数。
@@ -32,6 +32,7 @@ export function readRoute(search) {
     route[key] = value;
   }
   if ((route.revision || route.node) && !(route.graph || route.operation)) throw new Error('INVALID_TARGET');
+  if (view==='run' && route.group && (!route.operation || route.runRequest)) throw new Error('INVALID_TARGET');
   if (view==='assets' && [route.asset,route.group,route.template].filter(Boolean).length>1)
     throw new Error('INVALID_TARGET');
   // 采集点必须携带完整来源与两种修订，不能用同名流的当前版本补齐。

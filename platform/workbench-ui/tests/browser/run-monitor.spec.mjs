@@ -1,0 +1,266 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'vite';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {projection} from '../run-fixture.mjs';
+
+let server,origin,state;
+const evidence=process.env.RUN_EVIDENCE;
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const rows=page=>page.locator('button.obs-row:visible');
+const capture=async(page,name)=>{
+  if (evidence) await page.screenshot({path:evidence+'/'+name+'.png',fullPage:true});
+};
+async function fixture(req,res,next) {
+  const {pathname,searchParams}=new URL(req.url,'http://localhost');
+  function send(body,status=200) {
+    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    res.end(JSON.stringify(body));
+  }
+  if (pathname==='/workbench-runtime.json') return send({pluginOrigin:'http://localhost:54000'});
+  if (!pathname.startsWith('/api/')) return next();
+  if (req.headers.authorization!=='Bearer '+'M'.repeat(40)) return send({code:'UNAUTHENTICATED'},401);
+  if (pathname.endsWith('/operator-access')) return send({spaceId:'plant',actorId:'observer',graphWrite:false,upload:false,manage:false});
+  const base='/api/control/spaces/plant/runs';
+  if (!pathname.startsWith(base)) return send({code:'NOT_FOUND'},404);
+  const s=state;
+  if (req.method!=='GET') {
+    let json='';
+    for await (const chunk of req) json+=chunk;
+    const intent=JSON.parse(json);
+    s.posts.push(intent);
+    if (s.revoked) return send({code:'FORBIDDEN'},403);
+    if (s.conflict) return send({code:'CONTROL_REVISION_CONFLICT'},409);
+    if (s.lost) return send({code:'RESULT_UNKNOWN'},504);
+    s.instance=intent.action==='RESUME'?'RUNNING':intent.action==='STOP'?'STOPPED':'PAUSED';
+    return send({...intent,phase:'CONFIRMED'});
+  }
+  if (pathname===base) {
+    s.reads++;
+    if (s.denied) return send({code:'FORBIDDEN'},403);
+    if (s.failed) return send({code:'UNAVAILABLE'},503);
+    const data=projection(s.stalled?s.seq:++s.seq);
+    for (const item of data.items) {
+      item.ownerEpoch=s.epoch;
+      item.instance=s.instance;
+      item.actions=s.revoked||s.instance==='STOPPED'?[]:s.instance==='PAUSED'?['RESUME']:item.actions;
+    }
+    return send(data);
+  }
+  const intent=s.posts.at(-1);
+  if (intent && pathname===base+'/'+intent.operationId+'/commands/'+intent.requestId) {
+    s.verified.push(intent.requestId);
+    s.instance='PAUSED';
+    return send({...intent,phase:'CONFIRMED'});
+  }
+  const query=Object.fromEntries(searchParams);
+  s.checks.push(query);
+  if (pathname.endsWith('/frames')) {
+    if (s.delay) await new Promise(resolve=>s.release=resolve);
+    return send({...query,state:'COMMITTED'});
+  }
+  if (s.noReceipt) return send({code:'UNAVAILABLE'},503);
+  return send({...query,state:'ACKNOWLEDGED',receiptId:'receipt-A'});
+}
+test.beforeAll(async()=>{
+  if (evidence) await mkdir(evidence,{recursive:true});
+  server=await createServer({server:{host:'127.0.0.1',hmr:false,port:Number(process.env.RUN_FIXTURE_PORT||0),strictPort:true},
+    plugins:[{name:'run-http-fixture',configureServer(vite){vite.middlewares.use(fixture);}}]});
+  await server.listen();
+  origin='http://127.0.0.1:'+(process.env.RUN_PROXY_PORT||server.httpServer.address().port);
+});
+test.afterAll(async()=>{await server?.close();});
+test.beforeEach(({page})=>{
+  state={seq:0,reads:0,epoch:'7',instance:'RUNNING',posts:[],verified:[],checks:[],errors:[]};
+  const s=state;
+  page.on('pageerror',error=>s.errors.push(error.message));
+});
+test.afterEach(async({},info)=>{
+  state.release?.();
+  expect(state.errors).toEqual([]);
+  if (evidence) await writeFile(evidence+'/'+info.title.split(' ')[0]+'.json',JSON.stringify(state,null,2));
+});
+async function login(page,target='run') {
+  await page.goto(origin+'/?space=plant&view='+target);
+  await page.locator('#credential').fill('M'.repeat(40));
+  await button(page,'连接工作台').click();
+  await expect(page.locator('.observations:visible')).toContainText('机组实时均温');
+}
+for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,844]]) {
+  test(width+' 查询、节点定位、样本冻结和返回',async({page})=>{
+    await page.setViewportSize({width,height});
+    await login(page);
+    await expect(rows(page)).toHaveCount(4);
+    await capture(page,'overview-'+width);
+    await page.getByLabel('查询正式运行').fill('G1');
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).click();
+    await expect(page).toHaveURL(/operation=op-1&group=G1&node=associate/);
+    await expect(page.locator('.observations .graph-node-selected button')).toBeFocused();
+    if (width===390) {
+      const node=await page.locator('.observations .graph-node-selected').boundingBox();
+      const nav=await page.locator('.workbench-nav').boundingBox();
+      expect(node.y+node.height).toBeLessThanOrEqual(nav.y);
+    }
+    await expect(page.locator('.obs-version')).toContainText('新增成员 P103');
+    await expect(page.locator('.obs-version')).toContainText('最新发布版 V4');
+    await button(page,'暂停观察').click();
+    const reads=state.reads;
+    for (const [time,label] of [['14.999','有效'],['15','到期'],['16','已恢复']]) {
+      await button(page,time+' 秒').click();
+      await expect(page.locator('.obs-members')).toContainText('P101 · '+label);
+      await expect(button(page,'暂停规则')).toHaveCount(0);
+      if (time==='15') await capture(page,'frozen-'+width);
+    }
+    expect(state.reads).toBe(reads);
+    await button(page,'返回实时').click();
+    await expect(button(page,'暂停规则')).toBeVisible();
+    await expect(page.locator('.obs-members')).toContainText('P101 · 到期');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await button(page,'返回').click();
+    await expect(page.getByLabel('查询正式运行')).toHaveValue('G1');
+    await expect(rows(page)).toHaveCount(1);
+    expect(state.posts).toEqual([]);
+  });
+}
+test('causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应',async({page})=>{
+  await login(page);
+  for (const cause of ['MISSING','PENDING','FAILED','UNKNOWN']) {
+    await page.getByLabel('按首因筛选').selectOption(cause);
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).click();
+    await expect(page.locator('.observations .graph-node-selected')).toHaveAttribute('data-node-id',
+      cause==='MISSING'?'associate':cause==='FAILED'?'mean':'output');
+    await capture(page,cause);
+    if (cause!=='UNKNOWN') await button(page,'返回运行总览').click();
+  }
+  await expect(page.locator('.obs-evidence')).toContainText('缺口 3 增量缺失');
+  await expect(page.locator('.obs-evidence')).toContainText('占用 32 / 32');
+  await expect(page.locator('.obs-evidence')).toContainText('偏移 702');
+  await expect(page.locator('.obs-evidence')).toContainText('阶段下一位置 23');
+  await button(page,'查询原帧').click();
+  await expect(page.locator('.obs-evidence')).toContainText('原帧已提交');
+  state.noReceipt=true;
+  await button(page,'查询原回执').click();
+  await expect(page.locator('.obs-targets')).toContainText('结果未知');
+  state.noReceipt=false;
+  await button(page,'查询原回执').click();
+  await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-A');
+  expect(state.checks[1]).toEqual(state.checks[2]);
+  await capture(page,'receipt');
+  state.delay=true;
+  await button(page,'查询原帧').click();
+  await expect.poll(()=>!!state.release).toBe(true);
+  state.epoch='8';
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.observations:visible')).toContainText('持有代次 8');
+  state.release();
+  await expect(page.locator('.obs-evidence')).not.toContainText('原帧已提交');
+  expect(state.posts).toEqual([]);
+});
+async function confirm(page,action) {
+  await button(page,action).click();
+  await button(page,'核对并'+action).click();
+  await button(page,'确认提交').click();
+}
+test('commands 确认后单写，按原请求查证，授权变化和竞争拒绝',async({page})=>{
+  await login(page);
+  await rows(page).first().click();
+  await button(page,'停止规则').click();
+  await button(page,'核对并停止规则').click();
+  await button(page,'取消').click();
+  expect(state.posts).toEqual([]);
+  state.lost=true;
+  await confirm(page,'暂停规则');
+  await expect(button(page,'查证原请求')).toBeVisible();
+  await capture(page,'unconfirmed');
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('操作已确认');
+  expect(state.verified).toEqual([state.posts[0].requestId]);
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  await expect(page.locator('.obs-states')).toContainText('已暂停');
+  state.lost=false;
+  await confirm(page,'恢复规则');
+  await expect(page.getByRole('dialog')).toContainText('操作已确认');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  state.conflict=true;
+  await confirm(page,'停止规则');
+  await expect(page.getByRole('dialog')).toContainText('已拒绝');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  state.revoked=true;
+  await confirm(page,'暂停规则');
+  await expect(page.getByRole('dialog')).toContainText('已拒绝');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  await expect(page.locator('.obs-commands')).toContainText('当前仅可观察');
+  expect(state.posts.map(p=>p.action)).toEqual(['PAUSE','RESUME','STOP','PAUSE']);
+});
+test('controlScope 失效意图不再可提交，离页后仍按原运行核对',async({page})=>{
+  await login(page,'run&operation=op-1&group=G1&node=mean');
+  await expect(page.locator('.observations .graph-node-selected')).toHaveAttribute('data-node-id','mean');
+  await button(page,'暂停规则').click();
+  state.epoch='8';
+  await button(page,'刷新观测').click();
+  await expect(button(page,'核对并暂停规则')).toHaveCount(0);
+  expect(state.posts).toHaveLength(0);
+  state.lost=true;
+  await confirm(page,'暂停规则');
+  await expect(button(page,'查证原请求')).toBeVisible();
+  await button(page,'关闭').click();
+  await button(page,'返回运行总览').click();
+  await rows(page).nth(1).click();
+  await expect(button(page,'停止规则')).toBeVisible();
+  await button(page,'返回运行总览').click();
+  await rows(page).first().click();
+  await page.getByRole('button',{name:/查看请求/}).click();
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('操作已确认');
+  expect(state.posts).toHaveLength(1);
+  expect(state.verified).toEqual([state.posts[0].requestId]);
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  await button(page,'返回运行总览').click();
+  state.instance='RUNNING';
+  state.lost=false;
+  await button(page,'刷新观测').click();
+  await expect(rows(page).first()).toContainText('运行中');
+  await rows(page).first().click();
+  await confirm(page,'停止规则');
+  await expect(page.locator('.obs-states')).toContainText('已停止');
+  expect(state.posts.map(p=>p.action)).toEqual(['PAUSE','STOP']);
+});
+test('reconnect 阈值、首页共用摘要、停更、失联和重连、拒读清除',async({page})=>{
+  await page.clock.install();
+  await login(page,'home');
+  await expect(rows(page).first()).toContainText('G1');
+  await button(page,'运行监控').click();
+  await page.getByLabel(/关注阈值/).fill('10');
+  await expect(rows(page).first()).toContainText('优先关注');
+  await button(page,'首页').click();
+  await expect(rows(page).first()).toContainText('G3');
+  await rows(page).first().click();
+  await expect(page.locator('.observations:visible')).toContainText('优先关注');
+  await button(page,'返回').click();
+  state.stalled=true;
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.obs-warning:visible')).toContainText('当前状态未知');
+  await capture(page,'stale');
+  state.stalled=false;
+  state.failed=true;
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.observations:visible')).toContainText('最后快照');
+  await page.context().setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  state.failed=false;
+  const before=state.reads;
+  await page.context().setOffline(false);
+  await expect(page.locator('.observations:visible')).toContainText('观测时间');
+  await page.clock.fastForward(5100);
+  await expect.poll(()=>state.reads).toBe(before+2);
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.observations:visible')).toContainText('没有运行观测权限');
+  await expect(rows(page)).toHaveCount(0);
+});
