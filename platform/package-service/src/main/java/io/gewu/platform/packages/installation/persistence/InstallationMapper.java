@@ -5,11 +5,21 @@ import io.gewu.platform.packages.installation.domain.CancellationReceipt;
 import io.gewu.platform.packages.installation.domain.Installation;
 import io.gewu.platform.packages.installation.domain.InstallationAttempt;
 import io.gewu.platform.packages.installation.domain.RevalidationReceipt;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /** 算子包安装持久化接口。SQL 按业务表分文件，同一安装事务可协调多张表。 */
 public interface InstallationMapper {
+  record Listing(String digest, long catalogGeneration, String operatorType, int restricted, long recommended) {}
+  record Recommendation(String operatorType, long decisionId) {}
+
+  int recordDecision(@Param("s") Scope scope, @Param("d") VersionDecision decision);
+  VersionDecision decision(@Param("s") Scope scope, @Param("actor") String actor, @Param("request") String request);
+  String lockListing(@Param("s") Scope scope, @Param("row") Installation row);
+  List<Listing> listings(@Param("s") Scope scope, @Param("digests") List<String> digests);
+  List<Recommendation> recommendations(@Param("s") Scope scope);
+
   List<io.gewu.platform.packages.installation.domain.InstallationStore.CatalogRow> catalogEntries(
       @Param("s") Scope scope, @Param("after") String after, @Param("limit") int limit);
 

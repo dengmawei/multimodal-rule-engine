@@ -40,6 +40,15 @@ class AdmissionProxyTest {
         var unknown=new MockHttpServletResponse();proxy.forward(next,unknown);assertEquals(503,unknown.getStatus());
       }
       assertEquals(5,calls.get());
+      for (String action : java.util.List.of("LIST","RECOMMEND","RESTRICT","UNKNOWN")) {
+        var version = new MockHttpServletRequest("POST", route.replace("disable", "versions/" + action));
+        version.addHeader("Authorization","Bearer user-token");
+        version.setContent("{\"requestId\":\"original\"}".getBytes());
+        var receipt = new MockHttpServletResponse();
+        proxy.forward(version, receipt);
+        assertEquals(action.equals("UNKNOWN") ? 400 : 503, receipt.getStatus());
+      }
+      assertEquals(8,calls.get());
     } finally{server.stop(0);}
   }
 

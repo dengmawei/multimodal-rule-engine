@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sourceInstanceId",
+    "streamId",
+    "streamRevision",
+    "parserRevision",
+    "fieldPath",
+    "templatePointId",
+    "timeField",
+    "timeUnit",
+    "snapshot"
+  ],
+  "properties": {
+    "sourceInstanceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "streamId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "streamRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[0-9]{1,128}$"
+    },
+    "parserRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[0-9]{1,128}$"
+    },
+    "fieldPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "templatePointId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "timeField": { "const": "timestamp" },
+    "timeUnit": { "const": "ms" },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spaceId",
+        "groupId",
+        "revision",
+        "contentDigest"
+      ],
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[0-9]{1,128}$"
+        },
+        "contentDigest": {
+          "type": "string",
+          "minLength": 71, "maxLength": 71
+        }
+      }
+    }
+  }
+}

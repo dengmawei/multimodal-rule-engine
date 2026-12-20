@@ -10,6 +10,18 @@ test('catalog exposes retained packages during revalidation without treating the
   }
   item.state='UNKNOWN_NEW_STATE';await assert.rejects(api.catalog('space'),/RESPONSE_INVALID/);
 });
+test('catalog preserves exact version eligibility and rejects unknown decisions',async()=>{
+  const item={operationId:'operation',packageDigest:digest,state:'AVAILABLE',catalogGeneration:'2',
+    packageId:'set-mean',packageVersion:'1.0.0',operatorType:'gewu.set.mean'};
+  const api=new WorkbenchApi({origin:'http://localhost:8100',bearer:'T'.repeat(40),
+    fetch:async()=>Response.json({items:[item],nextAfter:null})});
+  for(const selection of ['PENDING_REVIEW','LISTED','RECOMMENDED','RESTRICTED']){
+    item.selection=selection;
+    assert.deepEqual((await api.catalog('space')).items[0],item);
+  }
+  item.selection='LATEST';
+  await assert.rejects(api.catalog('space'),/RESPONSE_INVALID/);
+});
 test('management calls keep bearer out of URLs and reject redirects/oversized replies',async()=>{
   const calls=[];
   const api=new WorkbenchApi({origin:'http://localhost:8100',bearer:'T'.repeat(40),fetch:async(url,options)=>{calls.push({url,options});return new Response('{"items":[],"nextAfter":null}');}});

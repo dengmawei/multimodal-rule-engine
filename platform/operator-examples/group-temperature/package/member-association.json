@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "groupId",
+    "members",
+    "memberKey",
+    "selection",
+    "validForMillis",
+    "upperBound",
+    "missing",
+    "trigger",
+    "snapshot"
+  ],
+  "properties": {
+    "groupId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "members": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "memberKey": { "const": "assetId" },
+    "selection": { "const": "LATEST_PER_MEMBER" },
+    "validForMillis": { "const": 15000 },
+    "upperBound": { "const": "EXCLUSIVE" },
+    "missing": { "const": "WAIT_FOR_ALL" },
+    "trigger": { "const": "EACH_NEW_SAMPLE" },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spaceId",
+        "groupId",
+        "revision",
+        "contentDigest"
+      ],
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[0-9]{1,128}$"
+        },
+        "contentDigest": {
+          "type": "string",
+          "minLength": 71, "maxLength": 71
+        }
+      }
+    }
+  }
+}

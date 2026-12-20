@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "method",
+    "weight",
+    "valueField",
+    "unit"
+  ],
+  "properties": {
+    "method": { "const": "ARITHMETIC_MEAN" },
+    "weight": { "const": "EQUAL_PER_ASSET" },
+    "valueField": { "const": "temperature" },
+    "unit": { "const": "℃" }
+  }
+}

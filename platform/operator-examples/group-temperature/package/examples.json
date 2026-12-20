@@ -1,0 +1,53 @@
+{
+  "input": {
+    "sourceInstanceId": "topic-instance-7",
+    "streamId": "pump-temperature",
+    "streamRevision": "1",
+    "parserRevision": "3",
+    "fieldPath": "properties.de",
+    "templatePointId": "pump.driveTemperature",
+    "timeField": "timestamp",
+    "timeUnit": "ms",
+    "snapshot": {
+      "spaceId": "plant-a",
+      "groupId": "G1",
+      "revision": "1",
+      "contentDigest": "sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"
+    }
+  },
+  "associate": {
+    "groupId": "G1",
+    "members": [
+      "P101",
+      "P102"
+    ],
+    "memberKey": "assetId",
+    "selection": "LATEST_PER_MEMBER",
+    "validForMillis": 15000,
+    "upperBound": "EXCLUSIVE",
+    "missing": "WAIT_FOR_ALL",
+    "trigger": "EACH_NEW_SAMPLE",
+    "snapshot": {
+      "spaceId": "plant-a",
+      "groupId": "G1",
+      "revision": "1",
+      "contentDigest": "sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"
+    }
+  },
+  "mean": {
+    "method": "ARITHMETIC_MEAN",
+    "weight": "EQUAL_PER_ASSET",
+    "valueField": "temperature",
+    "unit": "℃"
+  },
+  "output": {
+    "ruleVersion": "V3",
+    "targets": [
+      {
+        "id": "A",
+        "bindingRevision": "7"
+      }
+    ],
+    "publish": "EVERY_RESULT"
+  }
+}

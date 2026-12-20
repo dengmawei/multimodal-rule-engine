@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.packages.installation.persistence.InstallationMapper">
+  <sql id="decisionFields">actor_id,service_actor,request_id,operator_type,digest,catalog_generation,validation_attempt_id,action,reason</sql>
+  <insert id="recordDecision">
+    INSERT INTO operator_version_decision (tenant_id,org_id,space_id,<include refid="decisionFields"/>)
+    VALUES (#{s.tenantId},#{s.orgId},#{s.spaceId},#{d.actorId},#{d.serviceActor},#{d.requestId},#{d.operatorType},
+            #{d.digest},#{d.catalogGeneration},#{d.validationAttemptId},#{d.action},#{d.reason})
+  </insert>
+  <select id="decision" resultType="io.gewu.platform.packages.installation.domain.VersionDecision">
+    SELECT <include refid="decisionFields"/> FROM operator_version_decision
+    WHERE <include refid="scope"/> AND actor_id=#{actor} AND request_id=#{request} FOR UPDATE
+  </select>
+  <select id="lockListing" resultType="string">
+    SELECT action FROM operator_version_decision
+    WHERE <include refid="scope"/> AND digest=#{row.digest} AND catalog_generation=#{row.catalogGeneration}
+      AND validation_attempt_id=#{row.attemptId} AND action IN ('LIST','RESTRICT')
+    ORDER BY decision_id DESC LIMIT 1 FOR UPDATE
+  </select>
+  <select id="listings" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$Listing">
+    SELECT digest,catalog_generation,operator_type,
+      MAX(CASE WHEN action='RESTRICT' THEN 1 ELSE 0 END) AS restricted,
+      MAX(CASE WHEN action='RECOMMEND' THEN decision_id ELSE 0 END) AS recommended
+    FROM operator_version_decision WHERE <include refid="scope"/> AND digest IN
+    <foreach collection="digests" item="digest" open="(" separator="," close=")">#{digest}</foreach>
+    GROUP BY digest,catalog_generation,operator_type
+  </select>
+  <select id="recommendations" resultType="io.gewu.platform.packages.installation.persistence.InstallationMapper$Recommendation">
+    SELECT operator_type,MAX(decision_id) AS decision_id FROM operator_version_decision
+    WHERE <include refid="scope"/> AND action='RECOMMEND' GROUP BY operator_type
+  </select>
+</mapper>

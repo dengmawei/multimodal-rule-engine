@@ -27,6 +27,8 @@ public interface InstallationStore {
       boolean resourcesReleased,
       String errorCode) {}
 
+  java.util.Map<String, VersionDecision.Selection> selections(Scope scope, List<CatalogRow> rows);
+
   List<CatalogRow> catalogEntries(Scope scope, String afterOperation, int fetchLimit);
 
   List<AttemptSummary> attempts(

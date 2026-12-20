@@ -3,6 +3,7 @@ package io.gewu.platform.packages.references.persistence;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.InstallContracts.PackageState;
 import io.gewu.platform.json.ManifestJsonCodec;
+import io.gewu.platform.packages.installation.persistence.VersionAdmission;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.*;
 import io.gewu.platform.packages.admission.persistence.AdmissionMapper;
@@ -53,6 +54,8 @@ public final class MyBatisGraphReferenceStore implements GraphReferenceStore {
     holder(row, actor.serviceActor());
     if (!row.actorId().equals(actor.actorId())) throw new AdmissionException("GRAPH_REFERENCE_HOLDER_MISMATCH", 403);
     if (!row.referenceId().equals(request.referenceId()) || !row.requestId().equals(request.requestId())
+        || request.purpose() != row.purpose()
+        || (request.planValidationAttempt() != null && !request.planValidationAttempt().equals(row.validationAttemptId()))
         || !row.graphId().equals(request.graphId()) || !row.digest().equals(request.digest())
         || !row.operatorType().equals(request.operatorType()) || row.catalogGeneration() != request.expectedGeneration())
       throw conflict("GRAPH_REFERENCE_REQUEST_CONFLICT");
@@ -89,12 +92,16 @@ public final class MyBatisGraphReferenceStore implements GraphReferenceStore {
         if (materials.removalRequested(scope, source.operationId()) != null) throw conflict("PACKAGE_REMOVAL_REQUESTED");
         var manifest = new ManifestJsonCodec().read(installed.manifestJson());
         if (!manifest.operatorType().equals(request.operatorType())) throw conflict("OPERATOR_TYPE_MISMATCH");
+        if (request.planValidationAttempt() != null && !request.planValidationAttempt().equals(installed.attemptId()))
+          throw conflict("CATALOG_VALIDATION_ATTEMPT_CONFLICT");
+        VersionAdmission.requireListed(catalog, installed, manifest);
+        authorized(deadline);
         var row = new GraphPackageReference(request.referenceId(), scope.tenantId(), scope.orgId(), scope.spaceId(),
             actor.actorId(), actor.serviceActor(), request.requestId(), request.graphId(), installed.digest(), manifest.operatorType(),
-            installed.catalogGeneration(), installed.operationId(), source.operationId(), installed.attemptId(), UUID.randomUUID().toString(), "ACTIVE");
+            installed.catalogGeneration(), installed.operationId(), source.operationId(), installed.attemptId(), UUID.randomUUID().toString(), "ACTIVE", request.purpose());
         changed(mapper.insert(row));
-        changed(materials.acquire(scope, source.operationId(), row.materialUseId(), row.graphId(), "GRAPH", row.actorId()));
-        audit(scope, row.referenceId(), actor, "GRAPH_REFERENCE_ACQUIRED", row.graphId());
+        changed(materials.acquire(scope, source.operationId(), row.materialUseId(), row.graphId(), row.purpose().name(), row.actorId()));
+        audit(scope, row.referenceId(), actor, row.purpose() + "_REFERENCE_ACQUIRED", row.graphId());
         return row;
       });
     } catch (DuplicateKeyException collision) {
@@ -131,11 +138,11 @@ public final class MyBatisGraphReferenceStore implements GraphReferenceStore {
       found(catalog.lockCatalog(scope, observed.digest()), "CATALOG_NOT_FOUND");
       var row = found(mapper.lock(scope, id), "GRAPH_REFERENCE_NOT_FOUND"); holder(row, service);
       var use = materials.findUse(scope, row.sourceOperationId(), row.materialUseId());
-      if (use == null || use.released() || !use.purpose().equals("GRAPH") || !use.holderId().equals(row.graphId())
+      if (use == null || use.released() || !use.purpose().equals(row.purpose().name()) || !use.holderId().equals(row.graphId())
           || !use.actorId().equals(row.actorId())) throw conflict("MATERIAL_PROTECTION_MISSING");
       changed(materials.release(scope, row.sourceOperationId(), row.materialUseId(), row.actorId()));
       changed(mapper.release(scope, id));
-      audit(scope, id, AuditActor.user(service), "GRAPH_REFERENCE_RELEASED", row.graphId());
+      audit(scope, id, AuditActor.user(service), row.purpose() + "_REFERENCE_RELEASED", row.graphId());
       return new CloseReceipt(id, "RELEASED");
     });
   }

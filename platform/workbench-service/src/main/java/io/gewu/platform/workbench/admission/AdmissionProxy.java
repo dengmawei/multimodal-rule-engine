@@ -78,6 +78,7 @@ public final class AdmissionProxy {
         "/api/t05/spaces/{space}/catalog/{digest}",
         "/api/t05/spaces/{space}/catalog/{digest}/descriptor",
         "/api/t08/spaces/{space}/catalog/{digest}/disable",
+        "/api/t08/spaces/{space}/catalog/{digest}/versions/{action}",
         "/api/t08/spaces/{space}/catalog/{digest}/remove",
         "/api/t08/spaces/{space}/removal-requests/{request}",
         "/api/t08/spaces/{space}/removals/{operation}",
@@ -118,7 +119,7 @@ public final class AdmissionProxy {
     response.setHeader("X-Content-Type-Options", "nosniff");
     if(lifecycleEnabled){
       String scoped="/api/t08/spaces/[A-Za-z0-9._:-]{1,128}/";
-      allowed=allowed||(method.equals("POST")&&path.matches(scoped+"catalog/sha256:[0-9a-f]{64}/(disable|remove)"))
+      allowed=allowed||(method.equals("POST")&&path.matches(scoped+"catalog/sha256:[0-9a-f]{64}/(disable|remove|versions/(LIST|RECOMMEND|RESTRICT))"))
           ||(method.equals("GET")&&path.matches(scoped+"(action-requests|removal-requests|removals)/[A-Za-z0-9._:-]{1,128}"));
     }
     String querySuffix = "";

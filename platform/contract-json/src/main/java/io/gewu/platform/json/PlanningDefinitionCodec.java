@@ -16,6 +16,22 @@ public final class PlanningDefinitionCodec {
     public Definition { fixedOutputs = Map.copyOf(fixedOutputs); }
   }
 
+  /** 构建固定端口包时复用规划协议的类型编码，避免随包声明与实际规划回执分叉。 */
+  public String write(String operatorType, String displayName, Definition definition) {
+    var ports = definition.fixedPorts().ports();
+    var result = new LinkedHashMap<String, Object>();
+    result.put("operatorType", operatorType);
+    result.put("displayName", displayName);
+    result.put("inputPorts", RecordWire.writeStable(ports.stream()
+        .filter(p -> p.direction() == PortContract.Direction.INPUT).toList()));
+    result.put("outputPorts", RecordWire.writeStable(ports.stream()
+        .filter(p -> p.direction() == PortContract.Direction.OUTPUT).toList()));
+    result.put("fixedOutputContracts", RecordWire.writeStable(definition.fixedOutputs()));
+    String json = JsonSupport.write(result);
+    read(json, operatorType, false);
+    return json;
+  }
+
   public Definition read(String json, String operatorType, boolean dynamic) {
     var root = JsonSupport.parse(json);
     if (!root.isObject()) throw new WireException("", "operator definition object required");

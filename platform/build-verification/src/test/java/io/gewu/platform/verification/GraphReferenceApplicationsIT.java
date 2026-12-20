@@ -73,7 +73,7 @@ class GraphReferenceApplicationsIT {
       preparePreviewSchema();
       try (var connection = connection()) {
         var runner = new org.apache.ibatis.jdbc.ScriptRunner(connection); runner.setLogWriter(null); runner.setErrorLogWriter(null); runner.setStopOnError(true);
-        for (String name : List.of("V012__wp01_t08_catalog_action.sql", "V013__package_validation_inventory.sql", "V014__package_removal.sql", "V015__package_graph_references.sql", "V016__graph_reference_operator_type_length.sql"))
+        for (String name : List.of("V012__wp01_t08_catalog_action.sql", "V013__package_validation_inventory.sql", "V014__package_removal.sql", "V015__package_graph_references.sql", "V016__graph_reference_operator_type_length.sql", "V021__operator_version_decisions.sql"))
           try (var script = Files.newBufferedReader(SourcePolicy.root().resolve("package-service/src/main/resources/db/migration/" + name))) { runner.runScript(script); }
         if (checkRun) for (String name : List.of("V018__package_run_references.sql","V020__package_run_recovery_origin.sql"))
           try (var script = Files.newBufferedReader(SourcePolicy.root().resolve("package-service/src/main/resources/db/migration/" + name))) { runner.runScript(script); }

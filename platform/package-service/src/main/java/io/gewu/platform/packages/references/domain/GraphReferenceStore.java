@@ -8,9 +8,20 @@ import java.util.*;
 /** 包服务权威端口；不读写工作台图表，不以租约到期替代持有者的明确释放。 */
 public interface GraphReferenceStore {
   record Acquire(String referenceId, String requestId, String graphId, String digest,
-                 String operatorType, long expectedGeneration) {
+                 String operatorType, long expectedGeneration, String planValidationAttempt) {
+    public Acquire(String referenceId, String requestId, String graphId, String digest,
+        String operatorType, long expectedGeneration) {
+      this(referenceId, requestId, graphId, digest, operatorType, expectedGeneration, null);
+    }
+
+    // 发布计划以计划 ID 为持有者，必须绑定规划时的验证尝试。
+    public PackageReference.Purpose purpose() {
+      return planValidationAttempt == null ? PackageReference.Purpose.GRAPH : PackageReference.Purpose.PLAN;
+    }
+
     public Acquire {
       for (String value : List.of(referenceId, requestId, graphId)) new Identity(value);
+      if (planValidationAttempt != null) new Identity(planValidationAttempt);
       new PackageDigest(digest); validateType(operatorType);
       if (expectedGeneration < 0) throw new IllegalArgumentException("negative catalog generation");
     }
