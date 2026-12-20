@@ -23,6 +23,7 @@ const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
 const packages=computed(()=>props.catalog.filter(item=>!restriction(item)));
 const checking=ref(false);
+let navigation=0;
 const canReference=computed(()=>props.access?.graphWrite===true&&!checking.value);
 const packageKey=item=>[item.operationId,item.packageDigest,item.catalogGeneration].join('/');
 const newTitle=ref(''),lookup=ref(''),requestId=ref(''),localError=ref(''),selected=ref(''),pendingPort=shallowRef(null);
@@ -240,13 +241,14 @@ const size=computed(()=>{
 async function confirmPackage(item){
   if(!draft.value||!canReference.value||!props.active)return false;
   const base=draft.value;
+  const activePage=navigation;
   checking.value=true;localError.value='';
   try{
     await verifyReference(props.client,props.space,item);
     const reason=mismatch(item,props.catalog.find(row=>row.operationId===item.operationId));
     if(reason)throw new Error(reason);
     if(base!==draft.value)throw new Error('草稿已变更，请重新选择');
-    return props.active&&props.access?.graphWrite===true;
+    return props.active&&activePage===navigation&&props.access?.graphWrite===true;
   }catch(error){
     if(base===draft.value)localError.value=(error.code||error.message)+'。未修改草稿，请刷新目录核对原包。';
     return false;
@@ -386,6 +388,7 @@ watch(()=>draft.value?.graphId,()=>{
   config.value?.close();
 });
 watch(()=>props.active,active=>{
+  navigation++;
   if(!active){clearTimeout(previewTimer);config.value?.close();}
   else if(props.access)void listRules();
 },{immediate:true});

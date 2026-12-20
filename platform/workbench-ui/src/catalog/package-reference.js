@@ -1,5 +1,6 @@
 import {identity} from '../preview/wire-values.js';
 import {configForPage} from '../graph/configuration-wire.js';
+import guides from './group-temperature-guide.json' with {type:'json'};
 
 export const stateLabels={
   AVAILABLE:'可用',DISABLED:'已禁用',UPLOADED:'等待重验',VALIDATING:'验证中',
@@ -16,7 +17,7 @@ export function versionActions(item){
 }
 
 export function restriction(item){
-  if(!item)return '目录中未找到原摘要，请加载更多或刷新目录。';
+  if(!item)return '目录中未找到原摘要，请加载更多或刷新目录';
   if(item.state!=='AVAILABLE')return stateLabels[item.state]||'状态未知';
   if(item.selection!=null&&!['LISTED','RECOMMENDED'].includes(item.selection))return selectionLabels[item.selection]||'上架状态未知';
   return '';
@@ -47,9 +48,14 @@ export function checkDescriptor(item,descriptor){
   return descriptor;
 }
 
-export function declaration(descriptor){
+export function declaration(descriptor,digest=''){
   const annotations=descriptor.annotations??{};
-  const result={condition:annotations['gewu:applicability'],ports:null,example:null,warning:''};
+  // 老版目录不返回 definition.json。离线说明只补充完全匹配的原包，不按名称、类型或推荐版兜底。
+  const candidate=guides[digest];
+  const guide=candidate&&['packageId','packageVersion','operatorType'].every(key=>candidate[key]===descriptor[key])
+    ?candidate:null;
+  const result={description:descriptor.description||guide?.description,
+    condition:annotations['gewu:applicability']??guide?.condition,ports:guide?.ports??null,example:guide?.example??null,warning:''};
   try{
     if(annotations['gewu:ports']!=null){
       const ports=JSON.parse(annotations['gewu:ports']);

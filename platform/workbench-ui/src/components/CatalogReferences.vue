@@ -1,7 +1,7 @@
 <script setup>
 import {computed,ref} from 'vue';
 /** @typedef {{nodeId:string,operatorType:string,packageDigest:string,catalogGeneration:string,
- * packageId?:string,packageVersion?:string,displayName?:string,reason?:string,detail?:string,
+ * packageId?:string,packageVersion?:string,displayName?:string,reason?:string,
  * validationAttempt?:string,ports?:{portId:string,direction:string}[]}} Reference */
 const props=defineProps({
   rows:{type:/** @type {import('vue').PropType<Reference[]>} */(Array),required:true},
@@ -27,7 +27,7 @@ const visible=computed(()=>props.rows.filter(row=>[
         <strong>{{row.displayName||row.operatorType}} {{row.packageVersion?'v'+row.packageVersion:'版本待核对'}}</strong>
         <button class="secondary" @click="$emit('locate',row.nodeId)">定位节点</button>
       </div>
-      <p v-if="row.reason" class="notice">{{row.reason}}，保留原引用。{{row.detail}}</p>
+      <p v-if="row.reason" class="notice">{{row.reason}}。保留原引用。</p>
       <p v-else class="verified">与当前目录一致</p>
       <p>节点 <code>{{row.nodeId}}</code></p>
       <p class="small">{{row.packageId}} · {{row.operatorType}} · 目录代次 {{row.catalogGeneration}}

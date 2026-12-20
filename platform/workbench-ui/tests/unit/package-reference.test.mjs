@@ -3,9 +3,23 @@ import assert from 'node:assert/strict';
 import {WorkbenchApi} from '../../src/api/workbench-api.js';
 import {checkDescriptor,declaration,mismatch,restriction,verifyReference,versionActions} from '../../src/catalog/package-reference.js';
 import {CatalogManagement} from '../../src/catalog/catalog-management.js';
+import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
 
 const item={packageDigest:'sha256:'+'3'.repeat(64),operatorType:'supplier.any',packageId:'any',packageVersion:'1',
   operationId:'install-7',catalogGeneration:'9007199254740993',state:'AVAILABLE',selection:'LISTED'};
+
+test('归档说明必须同时匹配原包摘要、类型、版本和包 ID',()=>{
+  assert.equal(new Set(Object.values(guides).map(row=>row.packageId)).size,4);
+  for(const [digest,row] of Object.entries(guides)){
+    const {packageId,operatorType,packageVersion}=row;
+    const manifest={packageId,operatorType,packageVersion};
+    const result=declaration(manifest,digest);
+    assert.deepEqual(result.ports,row.ports);
+    assert.deepEqual(result.example,row.example);
+    assert.equal(declaration(manifest,item.packageDigest).ports,null);
+    for(const key of Object.keys(manifest))assert.equal(declaration({...manifest,[key]:'other'},digest).example,null);
+  }
+});
 
 test('旧目录沿用可用状态，推荐标识不能代替审核、宿主验证或新增授权',()=>{
   assert.equal(restriction({state:'AVAILABLE'}),'');
@@ -53,15 +67,15 @@ test('目录复查使用原游标和安装记录，拒绝身份、版本、上�
 
 test('版本回执绑定原代次与验证尝试，响应失配只能按原意图显式重试',async()=>{
   const calls=[];
-  const receipt={actorId:'manager',requestId:'original',digest:item.packageDigest,operatorType:item.operatorType,
-    catalogGeneration:item.catalogGeneration,validationAttemptId:'check-7',action:'RESTRICT',reason:'停止新增'};
+  const receipt={requestId:'original',packageDigest:item.packageDigest,operatorType:item.operatorType,
+    catalogGeneration:item.catalogGeneration,validationAttemptId:'check-7',action:'RESTRICT'};
   const model=new CatalogManagement({call:async(...args)=>{
     calls.push(args);
     if(calls.length===1)return {...receipt,validationAttemptId:'other'};
     if(calls.length===2)return {...receipt,catalogGeneration:Number(item.catalogGeneration)};
     return receipt;
   }},'space',()=> 'original');
-  await model.decide('RESTRICT',item,receipt.reason,'manager','check-7');
+  await model.decide('RESTRICT',item,'停止新增','check-7');
   assert.equal(model.current.phase,'UNKNOWN');
   await assert.rejects(model.submit('disable',item,'other'),/QUERY_ORIGINAL_FIRST/);
   await model.retryDecision();

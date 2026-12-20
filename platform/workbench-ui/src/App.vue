@@ -32,6 +32,7 @@ const catalogSelection=computed(()=>{
   return item?{id:item.operationId,revision:item.catalogGeneration}:null;
 });
 const catalogMain=ref(null),catalogSearch=ref(null),transferring=ref(false);
+const readingDescriptor=ref(false);
 const previewBlocked=computed(()=>{
   const {item}=view.value;
   if(!item)return '';
@@ -39,7 +40,7 @@ const previewBlocked=computed(()=>{
   return mismatch(item,catalog.value.find(row=>row.operationId===item.operationId));
 });
 const mayOffer=computed(()=>access.value?.graphWrite===true&&view.value.phase==='READY'
-  &&!view.value.session?.readOnly&&bridgeState.value==='ACTIVE'&&!previewBlocked.value&&!transferring.value);
+  &&!view.value.session?.readOnly&&bridgeState.value==='ACTIVE'&&!previewBlocked.value&&!transferring.value&&!readingDescriptor.value);
 async function useOperator(){
   const item=view.value.item;
   if(!item||!mayOffer.value)return;
@@ -112,7 +113,7 @@ function backToList(){
   input.scrollIntoView({block:'center'});
 }
 async function refreshCatalog(){
-  const read=++catalogRead,selection=managementSelection,item=managementItem.value;
+  const read=++catalogRead,selection=managementSelection,item=tab.value==='manage'?managementItem.value:null;
   error.value='';
   catalogRefreshing.value=true;
   catalogPhase.value='LOADING';
@@ -144,7 +145,7 @@ async function refreshCatalog(){
 async function select(item){
   if(restriction(item)||catalogRefreshing.value)return;
   tab.value='info';focusDetails();
-  const token=++selection;error.value='';diagnostic.value='';staged.value=false;
+  const token=++selection;error.value='';diagnostic.value='';staged.value=false;readingDescriptor.value=true;
   try{
     const descriptor=checkDescriptor(item,await api.descriptor(space.value,item.packageDigest));
     if(token!==selection)return;
@@ -152,7 +153,12 @@ async function select(item){
     if(reason)throw new Error(reason);
     await lifecycle.open(item,descriptor);
   }
-  catch(cause){if(token===selection)error.value=message(cause);}
+  catch(cause){
+    if(token!==selection)return;
+    error.value=message(cause);
+    // 新清单读取失败时撤下上次预览，避免用户把旧配置误当作刚选中的包。
+    await lifecycle.close();
+  }finally{if(token===selection)readingDescriptor.value=false;}
 }
 async function tryExample(example){
   const {item,descriptor,session,phase}=view.value;
@@ -163,7 +169,7 @@ async function tryExample(example){
 function stage(config){try{lifecycle.stage(config);staged.value=true;}catch(cause){diagnostic.value=message(cause);}}
 async function readConfig(){try{await pane.value?.readConfig();}catch(cause){diagnostic.value=message(cause);}}
 async function reload(){diagnostic.value='';await lifecycle.reload();}
-async function close(){++selection;await lifecycle.close();}
+async function close(){++selection;readingDescriptor.value=false;await lifecycle.close();}
 function showImport(){tab.value='import';void close();openSection('catalog');focusDetails();}
 function openSection(next){
   if(next===section.value)return;
@@ -262,7 +268,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
           <p v-if="previewBlocked" class="notice">{{previewBlocked}}，不能带入规则。请重新核对原包。</p>
           <PackageDeclaration v-if="view.descriptor" :item="view.item" :descriptor="view.descriptor"
             :references="graphView.references.filter(row=>sameBinding(row,view.item))"
-            :editable="view.phase==='READY'&&!view.session?.readOnly&&!previewBlocked" @example="tryExample"/>
+            :editable="view.phase==='READY'&&!view.session?.readOnly&&!previewBlocked&&!readingDescriptor" @example="tryExample"/>
           <div class="preview-toolbar"><span class="status-dot" :class="{ready:bridgeState==='ACTIVE'}"></span>
             <span>{{bridgeNames[bridgeState]||phaseNames[view.phase]}}</span>
             <div class="toolbar-actions">

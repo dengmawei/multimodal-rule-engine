@@ -113,7 +113,7 @@ svg{flex-shrink:0}
  .connect-layout,.workspace{grid-template-columns:minmax(0,1fr);padding:14px;gap:14px}
  .catalog-panel{position:static}.catalog-panel .object-results{max-height:215px}.catalog-main{min-height:0}
  .catalog-return{display:inline-flex;margin:8px 8px 0;min-height:36px}
- .object-entry .text-button{min-height:42px}
+ .catalog-panel .object-entry .text-button{min-height:42px}
  .connect-intro{margin:24px 10px 0}.connect-card{padding:20px}.scope{display:none}
  .operator-form .config-row{grid-template-columns:minmax(0,1fr);gap:6px}.preview-panel,.import-box{padding:15px}
 }

@@ -1,5 +1,6 @@
 <script setup>
-import {computed} from 'vue';
+import {computed,ref,watch} from 'vue';
+import {configForPage} from '../graph/configuration-wire.js';
 import {declaration,selectionLabels} from '../catalog/package-reference.js';
 
 const props=defineProps({
@@ -7,7 +8,19 @@ const props=defineProps({
   references:{type:/** @type {import('vue').PropType<{nodeId:string,ports?:{portId:string,direction:string,description?:string}[]}[]>} */(Array),required:true}
 });
 const emit=defineEmits(['example']);
-const info=computed(()=>declaration(props.descriptor));
+const info=computed(()=>declaration(props.descriptor,props.item.packageDigest));
+const example=ref(''),error=ref('');
+function reset(){
+  example.value=JSON.stringify(info.value.example,null,2);
+  error.value='';
+}
+watch(info,reset,{immediate:true});
+function tryExample(){
+  try{
+    const config=configForPage(example.value);
+    error.value='';emit('example',config);
+  }catch{error.value='请填写完整的 JSON 对象，避免重复字段或精度丢失。';}
+}
 const compatibility=computed(()=>props.descriptor.compatibility);
 const directions={INPUT:'输入',OUTPUT:'输出'};
 // 动态端口随节点配置变化。仅展示同摘要、同代次的当前分析，不合并不同节点的端口。
@@ -24,7 +37,7 @@ const sources=computed(()=>{
       <span v-if="item.selection" class="count">{{selectionLabels[item.selection]}}</span>
       <span>目录代次 {{item.catalogGeneration}}</span>
     </div>
-    <p v-if="descriptor.description">{{descriptor.description}}</p>
+    <p v-if="info.description">{{info.description}}</p>
     <p v-if="info.condition" class="muted">适用条件　{{info.condition}}</p>
     <template v-for="source in sources" :key="source.nodeId">
       <small v-if="source.nodeId">草稿节点 {{source.nodeId}} 的当前解析</small>
@@ -55,9 +68,14 @@ const sources=computed(()=>{
       </details>
       <details v-if="info.example">
         <summary>查看配置示例</summary>
-        <pre>{{JSON.stringify(info.example,null,2)}}</pre>
-        <button v-if="editable" class="secondary" @click="emit('example',info.example)">用示例替换预览配置</button>
-        <small> 仅影响本页预览，草稿中的节点保持不变。</small>
+        <textarea v-model="example" :readonly="!editable" maxlength="65536" aria-label="配置示例 JSON" spellcheck="false"
+          :rows="Math.min(9,example.split('\n').length)" class="mono"></textarea>
+        <div v-if="editable" class="actions">
+          <button class="secondary" @click="tryExample">用示例替换预览配置</button>
+          <button class="text-button" @click="reset">还原示例</button>
+        </div>
+        <small>仅影响本页预览，草稿中的节点保持不变。请核对当前空间的资源授权。</small>
+        <p v-if="error" class="error" role="alert">{{error}}</p>
       </details>
     </div>
   </section>
@@ -75,6 +93,7 @@ const sources=computed(()=>{
 .port-map>div+div code{color:var(--violet)}
 details{margin:8px 0;min-width:0;font-size:13px}
 details[open]{flex-basis:100%}
+textarea{display:block;width:100%;margin:8px 0;resize:vertical}
 .actions{gap:0 24px}
 @media(max-width:510px){.port-map>div{padding:9px}.actions{gap:0 12px}}
 </style>

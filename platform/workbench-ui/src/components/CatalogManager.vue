@@ -35,7 +35,7 @@ async function run(kind){
     // 固定当前展示的目录代次；不会自动用较新代次重试管理员的旧意图。
     const version=Object.hasOwn(decisions,kind);
     const promise=version
-      ?model.decide(kind,props.item,reason.value,props.access.actorId,resources.value.attemptId)
+      ?model.decide(kind,props.item,reason.value,resources.value.attemptId)
       :model.submit(kind,props.item,reason.value,resources.value?.attemptId);
     sync();await promise;sync();
     if(!version){lookupKind.value=kind;lookupId.value=model.current.requestId;}

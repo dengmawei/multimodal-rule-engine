@@ -4,6 +4,7 @@ import {createServer} from 'vite';
 
 // 身份、固定配置与连线取自离线验收基线。展示文案、审核与验证结果均为可变协议样本。
 const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
+const guides=JSON.parse(await readFile(new URL('../../src/catalog/group-temperature-guide.json',import.meta.url)));
 const samples={
   input:['数据输入','将设备读数映射到模板测点。','需要已授权的数据流和测点快照。','fieldPath','读数字段'],
   associate:['成员关联','为每台泵保留最近读数，成员到齐后发出集合。','同一机组内的成员必须全部有效。','validForMillis','有效期（毫秒）'],
@@ -31,8 +32,8 @@ function descriptor(item){
   const [id]=entries.find(([,n])=>n.packageId===item.packageId);
   const [,description,condition,key]=samples[id];
   return {packageFormatVersion:'1.1-candidate',packageId:item.packageId,packageVersion:broken?'other':item.packageVersion,
-    operatorType:item.operatorType,description,annotations:{'gewu:applicability':condition,
-      'gewu:ports':JSON.stringify(ports(id)),'gewu:example':JSON.stringify({[key]:plan.nodes[id].config[key]})},
+    operatorType:item.operatorType,...(guides[item.packageDigest]?{}:{description,annotations:{'gewu:applicability':condition,
+      'gewu:ports':JSON.stringify(ports(id)),'gewu:example':JSON.stringify({[key]:plan.nodes[id].config[key]})}}),
     compatibility:{frontendBridgeMajor:1,javaRelease:17,backendSdkMajor:1,contractProfile:'wp01-candidate-1'},
     frontend:{mode:'iframe',entry:'frontend/index.html',previewContextProfile:'PACKAGE_PREVIEW_V1',requestedCapabilities:['config.validate']}};
 }
@@ -76,13 +77,13 @@ async function fixture(req,res,next){
     const action=path.split('/').at(-1);
     const item=items.find(i=>i.packageDigest===path.split('/').at(-3));
     item.selection={LIST:'LISTED',RECOMMEND:'RECOMMENDED',RESTRICT:'RESTRICTED'}[action];
-    return send({actorId:role,requestId:body.requestId,operatorType:item.operatorType,digest:item.packageDigest,
-      catalogGeneration:Number(body.expectedGeneration),validationAttemptId:'check',action,reason:body.reason});
+    return send({requestId:body.requestId,operatorType:item.operatorType,packageDigest:item.packageDigest,
+      catalogGeneration:body.expectedGeneration,validationAttemptId:'check',action});
   }
   if(path.endsWith('/graph-directory'))return send({items:[],nextAfter:null});
   const analysis=rows=>({status:'PARTIAL',diagnostics:[],nodes:rows.map(row=>{
     const [id,n]=entries.find(([,n])=>n.operatorType===row.operatorType);
-    return {...row,normalizedConfigJson:row.configJson,validationAttempt:n.validationAttempt,ports:ports(id)};
+    return {...row,normalizedConfigJson:row.configJson,validationAttempt:row.packageDigest===n.digest?n.validationAttempt:'check-9',ports:ports(id)};
   })});
   if(path.endsWith('/graphs/group'))return send({graphId:'group',title:'机组实时均温',revision:'7',editorStateJson:'{}',
     graphJson:JSON.stringify({nodes,edges:plan.edges}),analysis:analysis(nodes)});
@@ -152,7 +153,31 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const card=(page,name)=>page.locator('.operator-card').filter({hasText:name});
 const overflow=page=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
 
-for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
+test('五份构建材料按精确摘要展示声明，端口与独立规划基线逐项对照',async({page},info)=>{
+  items=Object.entries(guides).map(([digest,g],i)=>{
+    const row=catalog().find(row=>row.packageId===g.packageId);
+    return {...row,operationId:'package-'+i,packageDigest:digest,packageVersion:g.packageVersion,
+      selection:g.packageId==='set-mean'&&g.packageVersion==='1.0.0'?'LISTED':'RECOMMENDED'};
+  });
+  await connect(page);
+  await button(page,'算子管理').click();
+  for(const [i,item] of items.entries()){
+    const [id]=entries.find(([,n])=>n.packageId===item.packageId);
+    await page.locator('.operator-card').nth(i).click();
+    const panel=page.getByRole('region',{name:'包声明'});
+    await expect(panel).toContainText(guides[item.packageDigest].description);
+    await expect(panel).toContainText(item.packageVersion);
+    await expect(panel.locator('.port-map code')).toHaveText(ports(id).map(port=>port.portId));
+    await panel.getByText('查看配置示例').click();
+    await expect(panel.getByLabel('配置示例 JSON')).toHaveValue(JSON.stringify(guides[item.packageDigest].example,null,2));
+    await panel.getByText('查看配置示例').click();
+  }
+  expect(sessions.size).toBe(5);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:info.outputPath('package-guides.png')});
+});
+
+for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1024,768],[390,844]]){
   test('目录声明、精确引用、节点定位与返回 '+width,async({page},info)=>{
     await page.setViewportSize({width,height});
     await connect(page);
@@ -169,7 +194,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
       await expect(details).toContainText(n.digest);
       await details.getByText('精确包引用与宿主要求').click();
       await details.getByText('查看配置示例').click();
-      await expect(details.locator('pre')).toBeVisible();
+      await expect(details.getByLabel('配置示例 JSON')).toHaveValue(JSON.stringify({[samples[id][3]]:n.config[samples[id][3]]},null,2));
       await details.getByText('查看配置示例').click();
       expect(await overflow(page)).toBe(0);
     }
@@ -185,6 +210,10 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
     const field=page.getByLabel('有效期（毫秒）',{exact:true});
     await expect(field).toHaveValue('9000');
     await page.getByText('查看配置示例').click();
+    await page.getByLabel('配置示例 JSON').fill('{"a":1,"a":2}');
+    await button(page,'用示例替换预览配置').click();
+    await expect(page.getByRole('alert')).toContainText('重复字段');
+    await button(page,'还原示例').click();
     await button(page,'用示例替换预览配置').click();
     await expect(field).toHaveValue('15000');
     await field.fill('20000');
@@ -252,6 +281,7 @@ test('推荐版改变和禁用新引用不替换原节点，确认时重查，�
   await expect(row).toContainText(/未找到原摘要|包摘要不符/);
   for(const value of ['1.0.0','目录代次 1',old.packageDigest])await expect(row).toContainText(value);
   await page.getByLabel('查找草稿引用').fill('set-mean');
+  await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('version-drift.png')});
   await row.getByRole('button',{name:'定位节点'}).click();
   await expect(page.locator('.graph-node-selected .graph-node-handle')).toHaveText(old.operatorType);
