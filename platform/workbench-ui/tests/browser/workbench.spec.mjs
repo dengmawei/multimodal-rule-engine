@@ -378,6 +378,38 @@ test('a late save receipt advances the baseline while Chrome retains newer edits
   }
 });
 
+test('精确版本仅允许上架项加入画布，刷新推荐后保留原节点',async({page})=>{
+  const packages=['PENDING_REVIEW','LISTED','RECOMMENDED','RESTRICTED'].map((selection,i)=>({
+    ...item,operationId:'version-'+i,packageDigest:'sha256:'+String(i).repeat(64),
+    packageVersion:'1.0.'+i,displayName:'均温 '+i,selection
+  }));
+  await page.route('**/catalog?limit=20',route=>route.fulfill({json:{items:packages,nextAfter:null}}));
+  await page.goto(origin);
+  await page.getByLabel('空间 ID').fill('space');
+  await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  const canvas=page.getByRole('button',{name:'规则编排',exact:true});
+  await canvas.click();
+  await page.getByLabel('新规则名称').fill('版本切换');
+  await page.getByRole('button',{name:'创建规则'}).click();
+  const palette=page.locator('.graph-package');
+  await expect(palette).toHaveCount(2);
+  await expect(palette.nth(1)).toContainText('1.0.2');
+  await expect(palette.nth(1)).toContainText('推荐');
+  await palette.nth(1).click();
+  await expect(page.getByTestId('graph-node')).toContainText('均温 2');
+
+  packages[1].selection='RECOMMENDED';
+  packages[2].selection='RESTRICTED';
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
+  await page.getByRole('button',{name:'刷新目录'}).click();
+  await expect(page.locator('.operator-card').filter({hasText:'均温 2'})).toContainText('限制新引用');
+  await canvas.click();
+  await expect(palette).toHaveCount(1);
+  await expect(palette).toContainText('1.0.1');
+  await expect(page.getByTestId('graph-node')).toContainText('均温 2');
+});
+
 test('retained catalog displays revalidation states and blocks new preview until available',async({page})=>{
   try {
     for(const [state,label] of [['UPLOADED','等待重验'],['VALIDATING','验证中'],['REJECTED','验证未通过']]) {
