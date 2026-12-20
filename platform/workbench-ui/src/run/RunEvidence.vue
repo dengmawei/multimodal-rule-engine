@@ -48,13 +48,13 @@ async function inspect(kind,item) {
     </section>
     <section><h3>来源位置</h3>
       <p v-for="s in row.sources" :key="s.sourceInstance+'-'+s.sourcePartition">
-        {{s.sourceInstance}} / {{s.sourcePartition}} · 偏移 {{s.offset}} · 下一位置 {{s.nextPosition}}
+        {{s.sourceInstance}} / {{s.sourcePartition}} · 偏移 {{s.offset}}
       </p>
       <p v-if="!row.sources.length">未提供</p>
     </section>
     <section><h3>分区提交</h3>
       <div v-for="f in row.frames" :key="frameKey(f)">
-        <p>{{f.stageId}} / {{f.partitionId}} · 序号 {{f.commitSeq}} · {{label(f.state)}}</p>
+        <p>{{f.stageId}} / {{f.partitionId}} · 序号 {{f.commitSeq}} · 阶段下一位置 {{f.nextPosition}} · {{label(f.state)}}</p>
         <small class="mono">{{f.frameDigest}}</small>
         <button v-if="f.state==='UNCONFIRMED'" class="text-button" :disabled="monitor.phase!=='LIVE'||!!checks.get(key('frames',f))?.request"
           @click="inspect('frames',f)">查询原帧</button>
