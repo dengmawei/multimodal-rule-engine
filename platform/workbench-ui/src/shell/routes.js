@@ -12,7 +12,7 @@ export const primary = view => entries.find(item => item.id === (view === 'debug
 
 const acquisition = ['source','stream','streamRevision','parserRevision','point'];
 const fields = {
-  home:[], ingress:acquisition, assets:['asset','member',...acquisition],
+  home:[], ingress:acquisition, assets:['asset','member','group','template',...acquisition],
   catalog:['installation'], graph:['graph','revision','node'], debug:['graph','revision','node'],
   run:['operation','runRequest','node']
 };
@@ -32,6 +32,8 @@ export function readRoute(search) {
     route[key] = value;
   }
   if ((route.revision || route.node) && !(route.graph || route.operation)) throw new Error('INVALID_TARGET');
+  if (view==='assets' && [route.asset,route.group,route.template].filter(Boolean).length>1)
+    throw new Error('INVALID_TARGET');
   // 采集点必须携带完整来源与两种修订，不能用同名流的当前版本补齐。
   if (acquisition.some(key => params.has(key)) &&
       (!route.source || !route.stream || !route.streamRevision || !route.parserRevision ||
