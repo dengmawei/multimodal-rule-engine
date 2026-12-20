@@ -9,6 +9,11 @@
   <artifactId>asset-service</artifactId>
   <dependencies>
     <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>io.gewu.platform</groupId>
       <artifactId>contract-json</artifactId>
       <version>${project.version}</version>

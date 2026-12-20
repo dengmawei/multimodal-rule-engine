@@ -18,7 +18,7 @@ public final class CatalogSessions {
   public CatalogSessions(DataSource source) {
     var config = new Configuration(new Environment("asset", new JdbcTransactionFactory(), source));
     for (String name : List.of("StreamRevision", "AcquisitionDevice", "AcquisitionPoint",
-        "BindingSnapshot", "SnapshotReference")) {
+        "BindingSnapshot", "SnapshotReference", "AssetDirectory")) {
       String resource = "mapper/" + name + "Mapper.xml";
       try (var input = Resources.getResourceAsStream(resource)) {
         new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();

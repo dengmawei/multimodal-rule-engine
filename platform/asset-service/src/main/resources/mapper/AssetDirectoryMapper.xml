@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensureDirectory">
+    INSERT INTO asset_directory (space_id, directory_body) VALUES (#{space}, #{body})
+    ON DUPLICATE KEY UPDATE space_id = space_id
+  </insert>
+  <select id="directory" resultType="string">
+    SELECT directory_body FROM asset_directory WHERE space_id = #{space}
+    <if test="lock">FOR UPDATE</if>
+  </select>
+  <update id="saveDirectory">
+    UPDATE asset_directory SET directory_body = #{body} WHERE space_id = #{space}
+  </update>
+</mapper>

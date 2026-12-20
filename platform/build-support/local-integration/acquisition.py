@@ -203,6 +203,10 @@ def exercise(env):
                                          "reader": tokens["reader"], "denied": tokens["denied"]}),
                        text=True, check=True, timeout=90)
         check(counts() == [1, 2, 4] and call(path) == exported, "browser replay")
+    if env.tools.assets:
+        from asset_bindings import verify_assets
+        call("registrations", base | {"devices": [device(3)]})
+        return verify_assets(env, number, tokens, asset, stream)
     return {"source": source, "samples": rows, "catalog": exported, "conflict": rejected,
             "countsAfterRollback": counts(), "mysql": env.facts["mysql"]["version"], "browser": env.tools.browser}
 
@@ -212,6 +216,7 @@ def main():
     for name in ("mysql", "kafka", "nacos", "nginx", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--assets", action="store_true")
     args = parser.parse_args()
     check(not args.report.exists(), "use a new report path")
     with tempfile.TemporaryDirectory(prefix="acquisition-") as root:

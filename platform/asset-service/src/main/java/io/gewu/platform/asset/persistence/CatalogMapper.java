@@ -9,6 +9,10 @@ import org.apache.ibatis.annotations.Param;
 public interface CatalogMapper {
   record Row(String deviceId, String path, String pointId) {}
 
+  void ensureDirectory(@Param("space") String space, @Param("body") String body);
+  String directory(@Param("space") String space, @Param("lock") boolean lock);
+  void saveDirectory(@Param("space") String space, @Param("body") String body);
+
   void ensureStream(@Param("ref") StreamRef ref, @Param("body") String body);
   String stream(@Param("ref") StreamRef ref);
   String declaration(@Param("space") String space, @Param("stream") String stream,

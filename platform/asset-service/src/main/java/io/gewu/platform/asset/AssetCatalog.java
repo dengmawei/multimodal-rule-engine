@@ -123,25 +123,36 @@ public final class AssetCatalog {
   public SnapshotRef freeze(Grant grant, Identity group, Revision revision, DataStreamContract stream,
                             TemplatePoint template, List<Identity> members, Map<Identity, Binding> bindings) {
     if (grant == null || !grant.manageBindings() || !grant.scope().groupIds().contains(group)
-        || !grant.scope().spaceId().equals(stream.ref().spaceId())) throw denied();
+        || !grant.scope().spaceId().equals(stream.ref().spaceId())
+        || System.currentTimeMillis() >= grant.validUntilMillis()) throw denied();
 
     var snapshot = snapshots.freeze(group, revision, stream, template, members, bindings);
+    return sessions.transaction(mapper -> {
+      persist(mapper, snapshot);
+      if (System.currentTimeMillis() >= grant.validUntilMillis()) throw denied();
+      return snapshot.ref();
+    });
+  }
+
+  /** 在调用方的资产事务内核对登记目录。相同引用仅允许正文完全相同的重试。 */
+  void persist(CatalogMapper mapper, AssetBindingSnapshot snapshot) {
     var expected = snapshot.bindings().values().stream().map(binding -> new Row(
         binding.deviceId().value(), binding.fieldPath(), binding.acquisitionPointId().value())).toList();
     String body = snapshots.write(snapshot);
 
-    return sessions.transaction(mapper -> {
-      requireStream(mapper, stream);
-      var devices = expected.stream().map(Row::deviceId).toList();
-      var registered = new HashSet<>(mapper.selectPoints(stream.ref(), devices));
-      if (!registered.containsAll(expected)) throw new IllegalArgumentException("UNREGISTERED_BINDING");
+    requireStream(mapper, snapshot.stream());
+    var devices = expected.stream().map(Row::deviceId).toList();
+    var registered = new HashSet<>(mapper.selectPoints(snapshot.stream().ref(), devices));
+    if (!registered.containsAll(expected)) throw new IllegalArgumentException("UNREGISTERED_BINDING");
 
-      var ref = snapshot.ref();
-      mapper.ensureSnapshot(ref.spaceId().value(), group.value(), revision.value(), body);
-      if (!body.equals(mapper.snapshot(ref.spaceId().value(), group.value(), revision.value())))
-        throw new IllegalArgumentException("SNAPSHOT_REVISION_CONFLICT");
-      return ref;
-    });
+    var ref = snapshot.ref();
+    mapper.ensureSnapshot(ref.spaceId().value(), ref.groupId().value(), ref.revision().value(), body);
+    if (!body.equals(mapper.snapshot(ref.spaceId().value(), ref.groupId().value(), ref.revision().value())))
+      throw new IllegalArgumentException("SNAPSHOT_REVISION_CONFLICT");
+  }
+
+  public AssetManagement management() {
+    return new AssetManagement(sessions, this);
   }
 
   public AssetBindingSnapshot read(ReadScope scope, SnapshotRef ref) {

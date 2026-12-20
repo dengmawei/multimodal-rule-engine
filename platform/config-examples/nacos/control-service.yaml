@@ -21,7 +21,7 @@ gewu:
     # 受控时间入箱，先应用 V017；启用仅允许暂存有序输入。
     enabled: false
   acquisition:
-    # 默认关闭。开启需 run-start 委托授权、包服务 run-references 和独立资产库，复用下方 Kafka 绑定。
+    # 采集目录与业务资产维护默认关闭。开启需 run-start 委托授权、包服务 run-references 和独立资产库 V001 至 V003，复用下方 Kafka 绑定。
     enabled: false
     database-file: ${CONTROL_ACQUISITION_DATABASE_FILE:}
     # 同空间额外授权主题，逗号分隔，默认仅允许 kafka-source.topic。
