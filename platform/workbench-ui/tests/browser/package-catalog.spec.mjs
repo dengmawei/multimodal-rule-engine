@@ -77,8 +77,8 @@ async function fixture(req,res,next){
     const action=path.split('/').at(-1);
     const item=items.find(i=>i.packageDigest===path.split('/').at(-3));
     item.selection={LIST:'LISTED',RECOMMEND:'RECOMMENDED',RESTRICT:'RESTRICTED'}[action];
-    return send({requestId:body.requestId,operatorType:item.operatorType,packageDigest:item.packageDigest,
-      catalogGeneration:body.expectedGeneration,validationAttemptId:'check',action});
+    return send({actorId:role,requestId:body.requestId,operatorType:item.operatorType,digest:item.packageDigest,
+      catalogGeneration:body.expectedGeneration,validationAttemptId:'check',action,reason:body.reason});
   }
   if(path.endsWith('/graph-directory'))return send({items:[],nextAfter:null});
   const analysis=rows=>({status:'PARTIAL',diagnostics:[],nodes:rows.map(row=>{

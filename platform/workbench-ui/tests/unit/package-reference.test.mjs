@@ -67,15 +67,15 @@ test('目录复查使用原游标和安装记录，拒绝身份、版本、上�
 
 test('版本回执绑定原代次与验证尝试，响应失配只能按原意图显式重试',async()=>{
   const calls=[];
-  const receipt={requestId:'original',packageDigest:item.packageDigest,operatorType:item.operatorType,
-    catalogGeneration:item.catalogGeneration,validationAttemptId:'check-7',action:'RESTRICT'};
+  const receipt={actorId:'manager',requestId:'original',digest:item.packageDigest,operatorType:item.operatorType,
+    catalogGeneration:item.catalogGeneration,validationAttemptId:'check-7',action:'RESTRICT',reason:'停止新增'};
   const model=new CatalogManagement({call:async(...args)=>{
     calls.push(args);
     if(calls.length===1)return {...receipt,validationAttemptId:'other'};
     if(calls.length===2)return {...receipt,catalogGeneration:Number(item.catalogGeneration)};
     return receipt;
   }},'space',()=> 'original');
-  await model.decide('RESTRICT',item,'停止新增','check-7');
+  await model.decide('RESTRICT',item,'停止新增','manager','check-7');
   assert.equal(model.current.phase,'UNKNOWN');
   await assert.rejects(model.submit('disable',item,'other'),/QUERY_ORIGINAL_FIRST/);
   await model.retryDecision();

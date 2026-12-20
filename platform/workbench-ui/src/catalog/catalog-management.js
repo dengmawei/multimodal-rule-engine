@@ -7,13 +7,13 @@ const queryPart={disable:'action-requests',revalidate:'revalidation-requests',re
 export class CatalogManagement {
   constructor(api,space,requestId=()=>crypto.randomUUID()){identity(space);this.api=api;this.space=space;this.requestId=requestId;this.current=null;}
   base(kind){return `/api/${kind==='revalidate'?'t05':'t08'}/spaces/${this.space}`;}
-  async decide(action,item,reason,attempt){
+  async decide(action,item,reason,actor,attempt){
     if(this.current&&['SUBMITTING','UNKNOWN','QUERYING'].includes(this.current.phase))throw new Error('QUERY_ORIGINAL_FIRST');
     if(!versionActions(item).includes(action)||!reason.trim()||reason.length>512)throw new Error('INVALID_ACTION');
-    identity(attempt);digest(item.packageDigest);revision(item.catalogGeneration);
+    identity(actor);identity(attempt);digest(item.packageDigest);revision(item.catalogGeneration);
     const requestId=identity(this.requestId());
     const body={requestId,expectedGeneration:item.catalogGeneration,reason};
-    this.current={kind:'version',action,requestId,item:{...item},body,attempt,phase:'SUBMITTING',receipt:null,error:null};
+    this.current={kind:'version',action,requestId,item:{...item},body,actor,attempt,phase:'SUBMITTING',receipt:null,error:null};
     await this.sendDecision(this.current,false);
   }
   async retryDecision(){
@@ -62,8 +62,8 @@ export class CatalogManagement {
   check(row,value){
     if(row.kind==='version'){
       // 版本决定绑定原代次和验证尝试，不套用禁用操作的代次递增规则。
-      if(value.requestId!==row.requestId||value.action!==row.action
-        ||value.packageDigest!==row.item.packageDigest||value.operatorType!==row.item.operatorType
+      if(value.requestId!==row.requestId||value.action!==row.action||value.actorId!==row.actor
+        ||value.digest!==row.item.packageDigest||value.operatorType!==row.item.operatorType||value.reason!==row.body.reason
         ||value.catalogGeneration!==row.item.catalogGeneration||value.validationAttemptId!==row.attempt)throw new Error();
       return;
     }
