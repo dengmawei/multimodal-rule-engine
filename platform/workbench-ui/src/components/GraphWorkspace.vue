@@ -201,17 +201,11 @@ const references=computed(()=>(graph.value?.nodes??[]).map(node=>{
     ports:analysis?.ports
   };
 }));
-function locateReference(nodeId){
-  const node=graph.value?.nodes.find(row=>row.nodeId===nodeId);
-  if(!node)return;
-  locate(node);
-  void nextTick(()=>{
-    const handle=surface.value?.querySelector('.graph-node-selected .graph-node-handle');
-    handle?.focus({preventScroll:true});
-    handle?.scrollIntoView({block:'center',inline:'nearest'});
-  });
+function referenceTarget(nodeId){
+  if(!graph.value?.nodes.some(row=>row.nodeId===nodeId))return;
+  return {graph:draft.value.graphId,revision:draft.value.revision,node:nodeId};
 }
-defineExpose({offer,references,locateReference,ruleTitle:computed(()=>draft.value?.title)});
+defineExpose({offer,references,referenceTarget,ruleTitle:computed(()=>draft.value?.title)});
 
 function changeGraph(change){edit({graph:{...graph.value,...change}});}
 function selection(node){

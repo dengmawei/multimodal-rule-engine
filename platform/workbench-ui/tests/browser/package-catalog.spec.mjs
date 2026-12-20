@@ -287,6 +287,8 @@ test('推荐版改变和禁用新引用不替换原节点，确认时重查，�
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('version-drift.png')});
   await row.getByRole('button',{name:'定位节点'}).click();
+  await expect(page.locator('.graph-node-selected')).toHaveAttribute('data-node-id','mean');
+  expect(new URL(page.url()).searchParams.get('node')).toBe('mean');
   await expect(page.locator('.graph-node-selected .graph-node-handle')).toHaveText(old.operatorType);
   await expect(button(page,'设置参数')).toBeDisabled();
   expect(changes).toEqual([]);

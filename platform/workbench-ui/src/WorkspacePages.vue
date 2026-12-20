@@ -112,8 +112,9 @@ function showReferences(){
   openSection('catalog');tab.value='references';void close();focusDetails();
 }
 function locateReference(nodeId){
-  openSection('graph');
-  void nextTick(()=>graphView.value?.locateReference(nodeId));
+  // 以引用清单的精确节点生成本次地址，避免画布恢复上次选中项时覆盖新定位。
+  const target=graphView.value?.referenceTarget(nodeId);
+  if(target)openSection('graph',target);
 }
 function backToList(){
   const input=catalogSearch.value.$el.querySelector('input[type=search]');
