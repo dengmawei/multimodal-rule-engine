@@ -154,7 +154,7 @@ async function connect(bearer=credential.value){
       pluginOrigin:origin.origin,visit:crypto.randomUUID()};
     history.replaceState(null,'',location.pathname);
     const match=target?.space===requested?target:null;
-    navigate(match?.view??(access.graphWrite?'graph':'catalog'),match??{},true);
+    navigate(match?.view??'home',match??{},true);
     poll=setInterval(checkAccess,15000);
   } catch(cause){
     if(ticket!==generation)return;

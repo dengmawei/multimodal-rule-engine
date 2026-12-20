@@ -52,14 +52,20 @@ export class GraphEditor {
     }catch(error){this.publish({error:failed(error)});}
     finally{this.publish({pending:false});}
   }
-  async compare(){
+  async compare(current=undefined,denied=undefined){
     const {draft,pending,saving}=this.state;
     if(!draft||pending||saving)return;
-    this.publish({pending:true});
+    this.publish({pending:true,error:null});
     try{
       const server=await this.api.get(draft.graphId);
-      this.publish({comparison:server,conflict:server.revision!==draft.revision});
-    }catch(error){this.publish({error:failed(error)});}
+      if(current?.()===false)return;
+      const conflict=server.revision!==draft.revision;
+      this.publish({comparison:current&&!conflict?null:server,conflict});
+    }catch(error){
+      if(current?.()===false)return;
+      if([401,403,404].includes(error.status))denied?.();
+      this.publish({error:failed(error)});
+    }
     finally{this.publish({pending:false});}
   }
   async load(graph,{discard=false,target=undefined,current=undefined}={}){

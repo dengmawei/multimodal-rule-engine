@@ -107,7 +107,7 @@ async function login(page){
   await page.getByLabel('空间 ID').fill('plant-a');
   await page.getByLabel('测试访问凭据').fill('T'.repeat(40));
   await button(page,'连接工作台').click();
-  await expect(button(page,'规则编排')).toBeVisible();
+  await button(page,'规则编排').click();
 }
 async function create(page){
   await page.goto(origin);

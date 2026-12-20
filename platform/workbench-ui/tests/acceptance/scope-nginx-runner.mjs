@@ -158,6 +158,7 @@ try {
 
   stage = 'isolated-space-and-read-only';
   await connect(left, config.left.space, config.left.readerToken);
+  await left.getByRole('button',{name:'算子管理',exact:true}).click();
   await expect(left.getByRole('heading', {name:'算子目录'})).toBeVisible();
   await expectGraph(left, config.left, config.left.readerToken, 200);
   await expectGraph(left, config.right, config.left.readerToken, 403);

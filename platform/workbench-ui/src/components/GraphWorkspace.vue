@@ -24,7 +24,7 @@ import {graphDiagnostics} from '../graph/diagnostics.js';
 const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
-const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair']);
+const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair','visit','denied']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
@@ -277,6 +277,8 @@ defineExpose({
   offer,references,referenceTarget,
   locateNode:id=>canvas.value?.locate(id)??false,
   invalidateInput,finishRepair,
+  currentGraph:computed(()=>draft.value?.graphId),
+  currentRevision:computed(()=>draft.value?.revision),
   ruleTitle:computed(()=>draft.value?.title)
 });
 
@@ -442,6 +444,14 @@ watch(()=>props.target,async(target,previous,onCleanup)=>{
   const same=draft.value?.graphId===target.graph;
   if(same&&previous?.view==='graph'&&selected.value===(target.node??'')&&draft.value.revision===target.revision)return;
   restoring=true;
+  // 首页的引用不能证明缓存仍是最新修订。重新鉴权并复用画布差异视图，保留本地编辑。
+  if(same&&previous?.view==='home'&&!state.value.saving){
+    await editor.compare(()=>active,()=>emit('denied',target.graph));
+    if(!active||state.value.error||state.value.conflict){
+      if(active)restoring=false;
+      return;
+    }
+  }
   if(!same){
     await editor.load(target.graph,{target,current:()=>active});
     if(!active)return;
@@ -459,11 +469,16 @@ watch(()=>props.target,async(target,previous,onCleanup)=>{
         locate(node);
       }
     }else selected.value='';
+    if(active&&!localError.value)rememberDraft();
   }
   if(active)restoring=false;
 },{immediate:true,flush:'post'});
+function rememberDraft(){
+  emit('visit',{graph:draft.value.graphId,revision:draft.value.revision,node:selected.value});
+}
 watch([()=>draft.value?.graphId,()=>draft.value?.revision,selected],()=>{
   if(!props.active||restoring||!draft.value)return;
+  rememberDraft();
   emit('locate',{graph:draft.value.graphId,revision:draft.value.revision,node:selected.value});
 },{flush:'post'});
 onBeforeUnmount(()=>clearTimeout(previewTimer));
@@ -480,7 +495,7 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" :aria-expanded="switcher" @click="switcher=!switcher">{{switcher?'收起':'切换 / 新建'}}</button>
         <span data-testid="graph-revision" class="graph-pill">修订 {{draft.revision}}</span>
         <span v-if="state.dirty" class="graph-pill warning">有未保存修改</span>
-        <button v-if="state.dirty&&!state.saving" class="text-button" :disabled="state.pending" @click="editor.compare">本地 {{state.localRevision}} · 对比修订</button>
+        <button v-if="state.dirty&&!state.saving" class="text-button" :disabled="state.pending" @click="editor.compare()">本地 {{state.localRevision}} · 对比修订</button>
         <button class="secondary" :disabled="!canUndo" @click="restore(true)">撤销</button>
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>

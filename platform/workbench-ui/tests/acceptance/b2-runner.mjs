@@ -36,6 +36,7 @@ try{
   });
   stage='connect';await page.goto(config.managementOrigin);await page.getByLabel('空间 ID').fill(config.spaceId);
   await page.getByLabel('测试访问凭据').fill(config.userToken);await page.getByRole('button',{name:'连接工作台',exact:true}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
   await expect(page.getByRole('heading',{name:'算子目录'})).toBeVisible();facts.steps.push(stage);
   stage='real-page';await page.locator('.operator-card').first().click();await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible({timeout:30000});facts.steps.push(stage);
   const frame=page.frameLocator('iframe[title="算子配置页面"]');

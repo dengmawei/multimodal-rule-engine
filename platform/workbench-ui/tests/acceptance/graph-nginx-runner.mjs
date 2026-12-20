@@ -99,6 +99,28 @@ try{
   await expect(second.getByLabel('规则名称',{exact:true})).toHaveValue('第二窗口修改');
   await expect(second.getByTestId('graph-revision')).toHaveText('修订 4');
   facts.localRecovery={base:'4',reauthenticated:true,localTitleRetained:true};
+  const homeVideo=process.env.HOME_GRAPH_VIDEO;
+  const homeButton=name=>second.getByRole('button',{name,exact:true});
+  let homeNode;
+  if(homeVideo){
+    stage='home-return';
+    const node=second.getByTestId('graph-node').nth(1);
+    homeNode=await node.getAttribute('data-node-id');
+    await node.locator('.graph-node-handle').click();
+    // 只在隔离夹具完成认证后采集，录制期间不打开配置页。
+    await second.screencast.start({path:homeVideo,size:{width:1440,height:1080}});
+    await homeButton('首页').click();
+    await expect(second.locator('.draft')).toContainText('修订 4');
+    await homeButton('定位节点').click();
+    await expect(second.locator('.graph-node-selected')).toHaveAttribute('data-node-id',homeNode);
+    await expect(second.getByLabel('规则名称',{exact:true})).toHaveValue('第二窗口修改');
+    await homeButton('返回').click();
+    await expect(homeButton('定位节点')).toBeVisible();
+    await homeButton('定位节点').click();
+    await expect(node.locator('.graph-node-handle')).toBeFocused();
+    await second.screencast.stop();
+    facts.home={node:homeNode,base:'4',returned:true};
+  }
   await page.bringToFront();
 
   stage='repair-with-bundled-page-and-preview';
@@ -144,6 +166,18 @@ try{
   await expect(second.getByRole('button',{name:'保存草稿'})).toBeDisabled();
   await expect(second.getByRole('table',{name:'修订差异'})).toContainText('原修订 5');
   facts.conflict={base:'4',server:'5',diffVisible:true,saveDisabled:true};
+  if(homeVideo){
+    stage='home-conflict';
+    await second.screencast.start({path:homeVideo+'.conflict.webm',size:{width:1440,height:1080}});
+    await homeButton('首页').click();
+    await expect(second.locator('.draft')).toContainText('服务端已更新至修订 5');
+    await homeButton('比较修订').click();
+    await expect(second.getByRole('table',{name:'修订差异'})).toContainText('第二窗口修改');
+    await expect(second.getByTestId('graph-revision')).toHaveText('修订 4');
+    await expect(homeButton('保存草稿')).toBeDisabled();
+    await second.screencast.stop();
+    facts.home.compared='5';
+  }
   await second.close();facts.steps.push(stage);
 
   stage='stored-plan-reopened';

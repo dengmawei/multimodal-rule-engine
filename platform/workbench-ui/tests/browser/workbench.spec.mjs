@@ -268,6 +268,7 @@ test('导入界面按原文件上传，安装仅在查询到可用后展示成�
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
   await page.getByRole('button',{name:'导入算子包'}).click();
   await page.getByLabel('选择本地算子包').setInputFiles({name:'example.zip',mimeType:'application/zip',buffer:raw});
   await page.getByRole('button',{name:'上传原包'}).click();
@@ -295,6 +296,7 @@ test('任意算子从上游契约选择字段，能撤销恢复且无上传权�
   await page.getByLabel('空间 ID').fill('space');
   await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'规则编排',exact:true}).click();
   await page.getByLabel('新规则名称').fill('字段选择验证');
   await page.getByRole('button',{name:'创建规则'}).click();
   const palette=page.getByRole('button',{name:'添加 温度转换'});
@@ -428,6 +430,7 @@ test('retained catalog displays revalidation states and blocks new preview until
       item.state=state;
       await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
       await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
       const card=page.getByRole('button',{name:'温度转换'});
       await expect(card).toContainText(label);await expect(card).toBeDisabled();
       await expect(page.locator('iframe')).toHaveCount(0);
@@ -441,6 +444,7 @@ test('refresh verifies a selected later-page package by its installation identit
   try {
     await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
     await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
     await page.getByRole('button',{name:'加载更多'}).click();
     await page.getByRole('button',{name:'管理',exact:true}).nth(1).click();
     const manager=page.getByRole('region',{name:'算子包管理'});
@@ -471,7 +475,8 @@ test('refresh verifies a selected later-page package by its installation identit
 
 test('host blocks ordinary iframe navigation to a third origin before any request',async({page})=>{
   await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
-  await page.getByRole('button',{name:'连接工作台'}).click();await page.getByRole('button',{name:'温度转换'}).click();
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();await page.getByRole('button',{name:'温度转换'}).click();
   await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible();
   await page.evaluate(()=>{window.blockedFrames=0;addEventListener('securitypolicyviolation',event=>{if(event.effectiveDirective==='frame-src')window.blockedFrames++;});});
   await page.frameLocator('iframe[title="算子配置页面"]').locator('#help').click();
@@ -483,6 +488,7 @@ test('Vue workbench opens actual custom page, stages exact values and reloads wi
   await page.goto(origin);
   await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
   await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();
   await expect(page.getByRole('heading',{name:'算子目录'})).toBeVisible();
   await page.getByRole('button',{name:'温度转换'}).click();
   await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible();
@@ -510,7 +516,8 @@ test('Vue workbench opens actual custom page, stages exact values and reloads wi
 
 test('poll failure retires the frame and recovery uses a fresh page with the host draft',async({page})=>{
   await page.goto(origin);await page.getByLabel('空间 ID').fill('space');await page.getByLabel('测试访问凭据').fill('U'.repeat(40));
-  await page.getByRole('button',{name:'连接工作台'}).click();await page.getByRole('button',{name:'温度转换'}).click();
+  await page.getByRole('button',{name:'连接工作台'}).click();
+  await page.getByRole('button',{name:'算子管理',exact:true}).click();await page.getByRole('button',{name:'温度转换'}).click();
   await expect(page.getByText('页面已就绪',{exact:true})).toBeVisible();
   const frame=page.frameLocator('iframe[title="算子配置页面"]');
   await frame.locator('#factor').fill('0.000000000000000003');await frame.locator('#apply').click();
