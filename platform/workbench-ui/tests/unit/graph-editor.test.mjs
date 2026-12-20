@@ -51,14 +51,21 @@ test('a confirmed configuration rejection after an unknown result preserves loca
   const submitted=[];
   const editor=fixture({save:async (graph,input)=>{
     submitted.push(input);
-    if(submitted.length===1)throw new Error('GRAPH_RESULT_UNKNOWN');
+    throw new Error('GRAPH_RESULT_UNKNOWN');
+  },querySave:async (id,operation)=>{
+    assert.equal(id,submitted[0].saveId);
+    assert.equal(operation.input,submitted[0]);
     throw Object.assign(new Error('GRAPH_CONFIGURATION_NOT_ADMITTED'),{status:422,code:'GRAPH_CONFIGURATION_NOT_ADMITTED'});
   }});
   editor.edit({title:'提交时'});
   await editor.save();
   editor.edit({title:'需要修复的本地编辑'});
   await editor.recoverSave('submit');
-  assert.equal(submitted[0],submitted[1]);
+  await editor.recoverSave('cancel');
+  await editor.recoverSave('resume');
+  assert.equal(submitted.length,1);
+  assert.equal(editor.state.saving.input,submitted[0]);
+  await editor.recoverSave('query');
   assert.equal(editor.state.saving,null);
   assert.equal(editor.state.receipt,null);
   assert.equal(editor.state.error,'GRAPH_CONFIGURATION_NOT_ADMITTED');

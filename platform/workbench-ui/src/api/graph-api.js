@@ -16,7 +16,7 @@ function binding(value){
   if(typeof value.configJson!=='string'||value.configJson.length>65536)throw new Error('RESPONSE_INVALID');
 }
 
-function graphDocument(value){
+export function graphDocument(value){
   exactFields(value,['nodes','edges'],['terminals']);
   array(value.nodes,32).forEach(node=>{
     exactFields(node,['nodeId','packageDigest','operatorType','catalogGeneration','configJson']);binding(node);
