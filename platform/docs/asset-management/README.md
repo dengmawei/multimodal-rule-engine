@@ -2,6 +2,20 @@
 
 [资产服务](../../asset-service/src/main/java/io/gewu/platform/asset/AssetManagement.java) · [控制接口](../../control-service/src/main/java/io/gewu/platform/control/api/AssetController.java) · [快照契约](../asset-binding-snapshot.md) · [采集目录](../acquisition/README.md)
 
+## 2026-12-20 验收结果
+
+[#14 · C09](https://github.com/dengmawei/multimodal-rule-engine/issues/14) 通过。[两份快照、未绑候选与差异](results.json)来自提交 `1d9c17f` 的本机独占环境。使用 Java 17、MySQL 8.0.46、Kafka、Nacos 和 Nginx，控制服务向包服务委托隔离用户身份。独立连接回读的两份数据库正文与授权接口返回一致。
+
+| 阶段 | G1 成员 | 实测 |
+| --- | --- | --- |
+| R1 | P101、P102 | 泵模板定义驱动端温度 de，D1、D2 的 properties.de 分别通过 cp1de、cp2de 绑定 bp101de、bp102de |
+| 加入 P103，未绑 | P101、P102、P103 | added、missing 和 bindingChanges 均为 P103。冻结拒绝，BINDING_MISSING 定位 /bindings/P103，无新增快照 |
+| R2 | P101、P102、P103 | D3 的 cp3de 绑定 bp103de。相对 R1 只新增 P103，无移除、无缺绑。原 R1 持有者仍读回两泵 |
+
+只读用户写入、跨空间引用和无权读取均被拒绝。过时机组修订和覆盖原快照返回 409。非驱动端误选返回 FIELD_MISMATCH，类型与单位冲突分别定位 /type、/unit。撤权后读取失败，原持有者重复释放安全，迟到的持有被拒绝。
+
+任务分支全量 Maven verify 通过 20 个模块，700 项 Surefire 和 7 项 Failsafe 用例无失败或跳过。工作台构建和 3 项联调工具测试通过。上述真实持久化及代理检查独立执行。
+
 ## 部署和授权
 
 沿用采集目录的独立资产库、Nacos 配置及 OpenFeign 委托。新库依次执行 [V001 至 V003](../../asset-service/src/main/resources/db/migration)，已部署目录与引用表的库仅追加 V003。它创建编辑目录，保留原采集点、快照和持有关系。历史快照仍按原引用读取，不从历史反推当前机组。先升级包服务与数据库，再启用新版控制服务。服务启动不执行迁移。
