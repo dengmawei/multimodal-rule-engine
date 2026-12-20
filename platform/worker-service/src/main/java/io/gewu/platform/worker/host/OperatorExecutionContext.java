@@ -72,8 +72,13 @@ final class OperatorExecutionContext implements OperatorContext {
   @Override public void diagnose(Diagnostic diagnostic) { java.util.Objects.requireNonNull(diagnostic); }
 
   void enter(EventRecord event,PublicValue.TimestampValue clock,Map<String,String> workingState) {
+    enterKeyed(event.entityKey(), clock, workingState);
+  }
+
+  /** KEY_BY ????????????????????????????????? */
+  void enterKeyed(PublicValue key, PublicValue.TimestampValue clock, Map<String,String> workingState) {
     if (active.get()!=null) throw new IllegalStateException("WORKER_CALLBACK_ALREADY_ACTIVE");
-    active.set(new EventView(event.entityKey(), clock, null, null, Kind.EVENT, workingState, null, null));
+    active.set(new EventView(Objects.requireNonNull(key), clock, null, null, Kind.EVENT, workingState, null, null));
   }
 
   void enterTime(PublicValue key, PublicValue.TimestampValue clock, PublicValue.TimestampValue watermark,
@@ -141,7 +146,12 @@ final class OperatorExecutionContext implements OperatorContext {
       SampleState.requireDescriptor(descriptor);
       return new ValueHandle(descriptor);
     }
-    @Override public MapState map(StateDescriptor descriptor) { throw new UnsupportedOperationException("WORKER_STATE_KIND_UNSUPPORTED"); }
+    @Override public MapState map(StateDescriptor descriptor) {
+      if (!node.stateDescriptors().contains(descriptor) || !node.requiredCapabilities().contains("KEYED_STATE_V1")
+          || !descriptor.keySemantics().equals(node.requirements().partition().keySemantics()))
+        throw new IllegalArgumentException("WORKER_STATE_UNDECLARED");
+      return new ManagedMapState(descriptor, OperatorExecutionContext.this::workingState);
+    }
     @Override public ListState list(StateDescriptor descriptor) { throw new UnsupportedOperationException("WORKER_STATE_KIND_UNSUPPORTED"); }
   }
 

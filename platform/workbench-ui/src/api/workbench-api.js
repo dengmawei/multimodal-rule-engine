@@ -43,7 +43,8 @@ export class WorkbenchApi {
       exactFields(value,['items','nextAfter']);if(!Array.isArray(value.items)||value.items.length>20)throw new Error();
       if(value.nextAfter!==null)identity(value.nextAfter);
       for(const item of value.items) {
-        exactFields(item,['operationId','packageDigest','state','catalogGeneration','packageId','packageVersion','operatorType'],['displayName']);
+        exactFields(item,['operationId','packageDigest','state','catalogGeneration','packageId','packageVersion','operatorType'],['displayName','selection']);
+        if(item.selection!=null&&!['PENDING_REVIEW','LISTED','RECOMMENDED','RESTRICTED'].includes(item.selection))throw new Error();
         identity(item.operationId);digest(item.packageDigest);revision(item.catalogGeneration);
         // 曾发布的包在重验期间仍可出现在目录；仅 AVAILABLE 能建立新的预览会话。
         if(!['AVAILABLE','DISABLED','UPLOADED','VALIDATING','REJECTED','REMOVING','REMOVED'].includes(item.state))throw new Error();

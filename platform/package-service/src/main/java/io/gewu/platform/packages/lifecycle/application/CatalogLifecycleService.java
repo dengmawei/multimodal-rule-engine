@@ -1,6 +1,7 @@
 package io.gewu.platform.packages.lifecycle.application;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.AuditActor;
 import io.gewu.platform.packages.admission.security.*;
@@ -15,6 +16,14 @@ public final class CatalogLifecycleService {
   private final Clock clock;
   public CatalogLifecycleService(CatalogLifecycleStore store,Clock clock){this.store=Objects.requireNonNull(store);this.clock=Objects.requireNonNull(clock);}
   /** 主体来自已验证身份上下文，MANAGE 权限只对当前空间生效；请求体不能自行指定可信 actor。 */
+  public VersionDecision decide(TestIdentityRealm.Authentication auth, String space, String request, PackageDigest digest,
+      long generation, VersionDecision.Action action, String reason) {
+    var scope = auth.require(space, Permission.MANAGE, clock.instant());
+
+    return store.decide(scope, new AuditActor(auth.actorId(), auth.serviceActor()), request, digest,
+        generation, Objects.requireNonNull(action), reason);
+  }
+
   public Receipt disable(TestIdentityRealm.Authentication auth,String space,String request,PackageDigest digest,long generation,String reason) {
     var scope=auth.require(space,Permission.MANAGE,clock.instant());new Identity(request);Objects.requireNonNull(digest);
     if(generation<0||generation==Long.MAX_VALUE)throw new IllegalArgumentException("invalid generation");

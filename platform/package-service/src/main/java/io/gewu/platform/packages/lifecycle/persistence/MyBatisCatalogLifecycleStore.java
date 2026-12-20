@@ -1,6 +1,9 @@
 package io.gewu.platform.packages.lifecycle.persistence;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.json.ManifestJsonCodec;
+import io.gewu.platform.packages.installation.domain.VersionDecision;
+import io.gewu.platform.packages.installation.persistence.VersionAdmission;
 import io.gewu.platform.contracts.InstallContracts.PackageState;
 import io.gewu.platform.packages.admission.AdmissionException;
 import io.gewu.platform.packages.admission.domain.*;
@@ -16,6 +19,48 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class MyBatisCatalogLifecycleStore implements CatalogLifecycleStore {
   private final CatalogLifecycleMapper mapper;private final InstallationMapper catalog;
   private final AdmissionMapper materials;private final TransactionTemplate tx;
+  /** ?????????????????????????????????????????? */
+  public VersionDecision decide(Scope scope, AuditActor actor, String request, PackageDigest digest,
+      long generation, VersionDecision.Action action, String reason) {
+    new Identity(request);
+    CatalogAction.validateReason(reason);
+    return tx.execute(status -> {
+      var observed = catalog.catalog(scope, digest.value());
+      if (observed == null) throw new AdmissionException("CATALOG_NOT_FOUND", 404);
+      var source = materials.lock(scope, observed.sourceOperationId());
+      var row = catalog.lockCatalog(scope, digest.value());
+
+      var prior = catalog.decision(scope, actor.actorId(), request);
+      if (prior != null) {
+        if (!Objects.equals(actor.serviceActor(), prior.serviceActor()) || action != prior.action()
+            || !digest.value().equals(prior.digest()) || prior.catalogGeneration() != generation
+            || !reason.equals(prior.reason())) throw conflict("VERSION_REQUEST_CONFLICT");
+        return prior;
+      }
+      if (row == null || row.state() != PackageState.AVAILABLE || row.catalogGeneration() != generation)
+        throw conflict("CATALOG_NOT_AVAILABLE");
+      if (source == null || !Admission.READY.equals(source.phase()) || !row.digest().equals(source.digest())
+          || !row.sourceOperationId().equals(source.operationId())
+          || materials.removalRequested(scope, source.operationId()) != null)
+        throw conflict("MATERIAL_NOT_READY");
+
+      var manifest = new ManifestJsonCodec().read(row.manifestJson());
+      if (!VersionDecision.matches(manifest)) throw conflict("VERSION_TYPE_MISMATCH");
+      VersionAdmission.requireEvidence(catalog, row);
+      var current = catalog.lockListing(scope, row);
+      if (action == VersionDecision.Action.LIST ? current != null : !"LIST".equals(current))
+        throw conflict("VERSION_TRANSITION_CONFLICT");
+
+      var decision = new VersionDecision(actor.actorId(), actor.serviceActor(), request, manifest.operatorType(),
+          row.digest(), generation, row.attemptId(), action, reason);
+      if (catalog.recordDecision(scope, decision) != 1) throw conflict("VERSION_WRITE_CONFLICT");
+      if (materials.audit(new AdmissionStore.AuditEvent(UUID.randomUUID().toString(), scope.tenantId(), scope.orgId(),
+          row.operationId(), actor.actorId(), actor.serviceActor(), "VERSION_" + action.name(), request)) != 1)
+        throw new IllegalStateException("AUDIT_NOT_PERSISTED");
+      return decision;
+    });
+  }
+
   public MyBatisCatalogLifecycleStore(CatalogLifecycleMapper mapper,InstallationMapper catalog,AdmissionMapper materials,TransactionTemplate tx){
     this.mapper=Objects.requireNonNull(mapper);this.catalog=Objects.requireNonNull(catalog);this.materials=Objects.requireNonNull(materials);this.tx=Objects.requireNonNull(tx);
   }

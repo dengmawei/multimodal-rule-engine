@@ -8,7 +8,7 @@ import {identity} from '../preview/wire-values.js';
 import GraphNodeConfig from './GraphNodeConfig.vue';
 import SavedContractReport from './SavedContractReport.vue';
 
-/** @typedef {{packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,displayName?:string,state:string}} CatalogItem */
+/** @typedef {{packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,selection?:string,displayName?:string,state:string}} CatalogItem */
 const props=defineProps({access:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
@@ -16,7 +16,8 @@ const emit=defineEmits(['run-saved','debug-saved','catalog','import','more']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
-const packages=computed(()=>props.catalog.filter(item=>item.state==='AVAILABLE'));
+const packages=computed(()=>props.catalog.filter(item=>item.state==='AVAILABLE'
+  && (item.selection==null||['LISTED','RECOMMENDED'].includes(item.selection))));
 const newTitle=ref(''),lookup=ref(''),requestId=ref(''),localError=ref(''),selected=ref(''),pendingPort=shallowRef(null);
 const manualPort=ref(''),replacement=ref(''),canvas=ref(null),config=ref(null);
 const moving=shallowRef(null);
@@ -24,6 +25,8 @@ const search=ref(''),filter=ref(''),directory=ref([]),after=ref(null),listing=re
 const offered=shallowRef(null),surface=ref(null),hint=ref(''),history=[],future=[];
 const writable=computed(()=>props.access?.graphWrite!==false);
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
+const packageTitle=item=>[item.displayName||item.packageId, 'v'+item.packageVersion,
+  item.selection==='RECOMMENDED'?'??':''].filter(Boolean).join(' ? ');
 const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId],search.value)));
 const visibleRules=computed(()=>directory.value.filter(row=>matches([row.title,row.graphId],filter.value)));
 const sources=computed(()=>selected.value&&graph.value&&state.value.analysisCurrent
@@ -187,6 +190,7 @@ const size=computed(()=>{
 });
 function add(item,point,configJson='{}'){
   if(!graph.value||!writable.value)return false;
+  if(!exactPackage(item)){localError.value='??????????????????';return false;}
   if(graph.value.nodes.length>=32){localError.value='当前规则已达到 32 个节点上限。';return false;}
   const node={nodeId:crypto.randomUUID(),packageDigest:item.packageDigest,operatorType:item.operatorType,
     catalogGeneration:item.catalogGeneration,configJson};

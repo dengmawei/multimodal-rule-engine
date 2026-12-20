@@ -36,7 +36,7 @@ class GraphReferenceHttpTest {
     mvc = MockMvcBuilders.standaloneSetup(new GraphReferenceController(new GraphReferenceService(store, clock), realm, clock)).build();
   }
   GraphReferenceStore.Acquire request() { return new GraphReferenceStore.Acquire("ref-1", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L); }
-  GraphPackageReference row() { return new GraphPackageReference("ref-1", scope.tenantId(), scope.orgId(), scope.spaceId(), "author", "workbench", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L, "installation", "source", "attempt", "use", "ACTIVE"); }
+  GraphPackageReference row() { return new GraphPackageReference("ref-1", scope.tenantId(), scope.orgId(), scope.spaceId(), "author", "workbench", "request-1", "graph-1", digest, "gewu.convert", 9007199254740993L, "installation", "source", "attempt", "use", "ACTIVE", io.gewu.platform.contracts.PackageReference.Purpose.GRAPH); }
   String body() { return "{\"referenceId\":\"ref-1\",\"requestId\":\"request-1\",\"graphId\":\"graph-1\",\"packageDigest\":\"" + digest + "\",\"operatorType\":\"gewu.convert\",\"expectedGeneration\":\"9007199254740993\"}"; }
   @Test void acquireAndQueryExposeExactReferenceNotCurrentCatalogAvailability() throws Exception {
     when(store.acquire(eq(scope), eq(new AuditActor("author", "workbench")), eq(request()), anyLong())).thenReturn(row());

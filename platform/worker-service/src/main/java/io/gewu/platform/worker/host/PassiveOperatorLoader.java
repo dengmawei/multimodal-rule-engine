@@ -249,7 +249,7 @@ public final class PassiveOperatorLoader {
     });
   }
 
-  private static Manifest manifest(ZipFile zip) throws IOException {
+  static Manifest manifest(ZipFile zip) throws IOException {
     var entry = zip.getEntry("manifest.json");
     if (entry==null || entry.isDirectory()) throw new IOException("WORKER_MANIFEST_MISSING");
     try (var input = zip.getInputStream(entry)) {
@@ -259,7 +259,7 @@ public final class PassiveOperatorLoader {
     }
   }
 
-  private static OperatorFactory factory(ZipFile zip, Manifest.Backend backend, OwnedPreparation resources) throws Exception {
+  static OperatorFactory factory(ZipFile zip, Manifest.Backend backend, OwnedPreparation resources) throws Exception {
     var urls = new ArrayList<URL>();
     urls.add(copyJar(zip,zip.getEntry(backend.entryJar().value()),resources));
     if (backend.dependencyDirectory()!=null) {
@@ -300,11 +300,11 @@ public final class PassiveOperatorLoader {
     return target.toUri().toURL();
   }
 
-  private static final class OwnedPreparation implements AutoCloseable {
+  static final class OwnedPreparation implements AutoCloseable {
     private final Deque<AutoCloseable> releases = new ArrayDeque<>();
     private final Path directory;
 
-    private OwnedPreparation(Path directory) {
+    OwnedPreparation(Path directory) {
       this.directory=directory;
       hold(() -> Files.deleteIfExists(directory));
     }

@@ -53,7 +53,7 @@ class GraphReferenceExternalIT {
     env = new ExternalEnvironment(Path.of(Objects.requireNonNull(System.getProperty("t02.connections"))));
     try (var connection = env.ds.getConnection()) {
       var runner = new ScriptRunner(connection); runner.setLogWriter(null); runner.setErrorLogWriter(null); runner.setStopOnError(true);
-      for (String migration : List.of("V015__package_graph_references.sql", "V016__graph_reference_operator_type_length.sql",
+      for (String migration : List.of("V015__package_graph_references.sql", "V016__graph_reference_operator_type_length.sql", "V021__operator_version_decisions.sql",
           "V017__package_planning_read.sql", "V018__package_run_references.sql", "V019__package_recovery_references.sql",
           "V020__package_run_recovery_origin.sql"))
         try (var reader = new InputStreamReader(getClass().getResourceAsStream("/db/migration/" + migration), StandardCharsets.UTF_8)) { runner.runScript(reader); }

@@ -10,6 +10,7 @@ import GraphWorkspace from './components/GraphWorkspace.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import DebugWorkspace from './components/DebugWorkspace.vue';
 
+const selectionLabels={PENDING_REVIEW:'???',LISTED:'???',RECOMMENDED:'???',RESTRICTED:'?????'};
 const catalogStateLabels={AVAILABLE:'可用',DISABLED:'已禁用',UPLOADED:'等待重验',VALIDATING:'验证中',REJECTED:'验证未通过',REMOVING:'移除中',REMOVED:'已移除'};
 const space=ref(''),credential=ref(''),connected=ref(false),busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref(''),pluginOrigin=ref('');
 const view=shallowRef({phase:'EMPTY',session:null,item:null,descriptor:null,draft:{},error:null,closures:[]});
@@ -19,9 +20,12 @@ let catalogRead=0,managementSelection=0;
 const section=ref('catalog'),access=ref(null),search=ref(''),tab=ref('info'),graphView=ref(null);
 const filtered=computed(()=>catalog.value.filter(item=>
   [item.displayName,item.operatorType,item.packageId].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
+const selectable=computed(()=>catalog.value.some(item=>item.packageDigest===view.value.item?.packageDigest
+  && item.catalogGeneration===view.value.item?.catalogGeneration && item.state==='AVAILABLE'
+  && (item.selection==null||['LISTED','RECOMMENDED'].includes(item.selection))));
 async function useOperator(){
   const item=view.value.item;
-  if(!item||view.value.phase!=='READY'||view.value.session?.readOnly)return;
+  if(!selectable.value||!item||view.value.phase!=='READY'||view.value.session?.readOnly)return;
   const session=view.value.session;
   try{
     const snapshot=await pane.value.readConfig();
@@ -146,7 +150,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
         <div v-for="item in filtered" :key="item.operationId" class="catalog-entry" :class="{selected:tab==='info'?view.session&&view.item?.packageDigest===item.packageDigest:tab==='manage'&&managementItem?.operationId===item.operationId}">
           <button class="operator-card" :disabled="item.state!=='AVAILABLE'" @click="select(item)">
             <SignalIcon name="node"/><span><strong>{{item.displayName||item.packageId}}</strong>
-              <small>v{{item.packageVersion}} · {{catalogStateLabels[item.state]||item.state}}</small></span>
+              <small>v{{item.packageVersion}} · {{selectionLabels[item.selection]||catalogStateLabels[item.state]||item.state}}</small></span>
           </button>
           <button class="text-button" @click="manage(item)">管理</button>
         </div>
@@ -168,7 +172,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);pane.value?.dispose();void life
         <template v-else>
           <div class="section-heading"><h2>{{view.item?.displayName||view.item?.packageId||'配置预览'}}</h2>
             <span v-if="view.session?.readOnly" class="read-only">只读</span>
-            <button v-if="access?.graphWrite" class="primary" :disabled="bridgeState!=='ACTIVE'||view.session?.readOnly" @click="useOperator">带入规则编排</button>
+            <button v-if="access?.graphWrite" class="primary" :disabled="!selectable||bridgeState!=='ACTIVE'||view.session?.readOnly" @click="useOperator">带入规则编排</button>
           </div>
           <p class="muted small mono">{{view.item?.operatorType}} · {{view.item?.packageVersion}}</p>
           <div class="preview-toolbar"><span class="status-dot" :class="{ready:bridgeState==='ACTIVE'}"></span>
