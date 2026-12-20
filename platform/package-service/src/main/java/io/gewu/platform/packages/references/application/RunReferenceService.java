@@ -42,6 +42,15 @@ public final class RunReferenceService {
     return authorization(auth,delegated(auth,space,Permission.SAMPLE_RESULT_READ));
   }
 
+  /** 目录读权包含原始 Kafka 样本。写入另需专门授权，启动运行的权限不能替代。 */
+  public Authorization authorizeAcquisition(TestIdentityRealm.Authentication auth, String space, boolean write) {
+    var scope = delegated(auth, space, Permission.ACQUISITION_READ);
+    if (write && !scope.equals(auth.require(space, Permission.ACQUISITION_WRITE, clock.instant())))
+      throw AdmissionException.forbidden();
+
+    return authorization(auth, scope);
+  }
+
   private static Authorization authorization(TestIdentityRealm.Authentication auth,Scope scope) {
     return new Authorization(scope.tenantId(),scope.orgId(),scope.spaceId(),auth.actorId(),auth.serviceActor(),
         Long.toString(deadline(auth)));

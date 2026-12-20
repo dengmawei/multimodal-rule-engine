@@ -8,14 +8,17 @@ from fixture import HOST, check, digest, port, properties, request, secret, stop
 from registry import Registry
 
 
-def identities(env):
+def identities(env, *, acquisition=False):
     roles = {"writer": "UPLOAD,READ", "reader": "READ", "other": "READ", "proxy": "DELEGATE"}
+    if acquisition:
+        roles.update(writer="READ,ACQUISITION_READ,ACQUISITION_WRITE", reader="READ,ACQUISITION_READ",
+                     control="RUN_CONTROL,DELEGATE", denied="READ,RUN_START")
     tokens = {role: secret() for role in roles}
     realm = {"mode": "ISOLATED_TEST", "accounts": ",".join(roles)}
     expiry = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
     for role, permissions in roles.items():
         tenant = "other" if role == "other" else "local"
-        values = {"service": str(role == "proxy").lower(), "tokenHash": digest(tokens[role].encode()),
+        values = {"service": str(role in ("proxy", "control")).lower(), "tokenHash": digest(tokens[role].encode()),
                   "expiresAt": expiry, "grantCount": 1, "grant.0.tenant": tenant,
                   "grant.0.org": "lab", "grant.0.permissions": permissions}
         realm.update({f"account.{role}.{key}": value for key, value in values.items()})

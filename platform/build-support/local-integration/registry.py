@@ -88,6 +88,10 @@ nacos.core.auth.enabled=true
             try:
                 content = self.api("cs/configs", **params).decode()
             except UnexpectedStatus as exc:
+                # 发布成功到缓存落盘之间，Nacos 可能返回 409。仅读取重试，仍须精确核对发布正文。
+                if exc.actual == 409:
+                    time.sleep(.25)
+                    continue
                 if exc.actual != 404 or b"config data not exist" not in exc.data:
                     raise
                 content = None
