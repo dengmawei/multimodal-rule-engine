@@ -1,0 +1,1352 @@
+{
+  "snapshot": {
+    "contentDigest": "sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb",
+    "groupId": "G1",
+    "revision": "1",
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+  },
+  "members": [
+    "P101",
+    "P102"
+  ],
+  "previews": [
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": "members",
+          "fieldPath": null
+        },
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": "sample",
+          "fieldPath": null
+        },
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": "result",
+          "fieldPath": null
+        },
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": "average",
+          "fieldPath": null
+        },
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": "collection",
+          "fieldPath": null
+        },
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": "reading",
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT"
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT"
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": "members",
+          "fieldPath": null
+        },
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": "result",
+          "fieldPath": null
+        },
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": "average",
+          "fieldPath": null
+        },
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": "collection",
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+            "from": {
+              "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+              "portId": "reading"
+            },
+            "to": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "sample"
+            }
+          }
+        ],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "members",
+                  "type": "ARRAY",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT"
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "INPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": "result",
+          "fieldPath": null
+        },
+        {
+          "code": "OUTPUT_CARDINALITY",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": "average",
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+            "from": {
+              "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+              "portId": "reading"
+            },
+            "to": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "sample"
+            }
+          },
+          {
+            "edgeId": "16e691bf-a3b6-4969-bb1d-a6647fa4334f",
+            "from": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "members"
+            },
+            "to": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "collection"
+            }
+          }
+        ],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "members",
+                  "type": "ARRAY",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "mean",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                },
+                {
+                  "path": "memberCount",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "PLANNER_CALLBACK_FAILED",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+            "from": {
+              "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+              "portId": "reading"
+            },
+            "to": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "sample"
+            }
+          },
+          {
+            "edgeId": "16e691bf-a3b6-4969-bb1d-a6647fa4334f",
+            "from": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "members"
+            },
+            "to": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "collection"
+            }
+          },
+          {
+            "edgeId": "a42f8b88-8c66-4083-a0ca-a37a2f0837b9",
+            "from": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "average"
+            },
+            "to": {
+              "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+              "portId": "result"
+            }
+          }
+        ],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "members",
+                  "type": "ARRAY",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "mean",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                },
+                {
+                  "path": "memberCount",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "BINDING_MISSING",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": "reading",
+          "fieldPath": "properties.de"
+        },
+        {
+          "code": "BLOCKED_BY_UPSTREAM",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+          "portId": "sample",
+          "fieldPath": null
+        },
+        {
+          "code": "BLOCKED_BY_UPSTREAM",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": "16e691bf-a3b6-4969-bb1d-a6647fa4334f",
+          "portId": "collection",
+          "fieldPath": null
+        },
+        {
+          "code": "BLOCKED_BY_UPSTREAM",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": "a42f8b88-8c66-4083-a0ca-a37a2f0837b9",
+          "portId": "result",
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+            "from": {
+              "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+              "portId": "reading"
+            },
+            "to": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "sample"
+            }
+          },
+          {
+            "edgeId": "16e691bf-a3b6-4969-bb1d-a6647fa4334f",
+            "from": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "members"
+            },
+            "to": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "collection"
+            }
+          },
+          {
+            "edgeId": "a42f8b88-8c66-4083-a0ca-a37a2f0837b9",
+            "from": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "average"
+            },
+            "to": {
+              "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+              "portId": "result"
+            }
+          }
+        ],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT"
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT"
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "PLANNER_CALLBACK_FAILED",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+            "operatorType": "gewu.point.input",
+            "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+            "catalogGeneration": "2",
+            "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.kGXxSPF5RUa0f7YgI8omMQ._LS4HeOnQhKMSHyZ7pXJYA\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}"
+          },
+          {
+            "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+            "operatorType": "gewu.member.association",
+            "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+            "catalogGeneration": "2",
+            "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:79532407f7405e6d7cf79b00b29b5cff0071c61267390c2903993e010534f9bb\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":15000}"
+          },
+          {
+            "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+            "operatorType": "gewu.set.mean",
+            "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+            "catalogGeneration": "2",
+            "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}"
+          },
+          {
+            "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+            "operatorType": "gewu.result.output",
+            "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+            "catalogGeneration": "2",
+            "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "ce33511c-be83-4a25-b5d5-f11ec06248fc",
+            "from": {
+              "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+              "portId": "reading"
+            },
+            "to": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "sample"
+            }
+          },
+          {
+            "edgeId": "16e691bf-a3b6-4969-bb1d-a6647fa4334f",
+            "from": {
+              "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+              "portId": "members"
+            },
+            "to": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "collection"
+            }
+          },
+          {
+            "edgeId": "a42f8b88-8c66-4083-a0ca-a37a2f0837b9",
+            "from": {
+              "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+              "portId": "average"
+            },
+            "to": {
+              "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+              "portId": "result"
+            }
+          }
+        ],
+        "terminals": []
+      },
+      "ports": [
+        {
+          "nodeId": "39de8e56-e652-4a6a-a802-2fc871cf4987",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "members",
+                  "type": "ARRAY",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "52bceb64-1533-4052-afb4-9c5435882c8c",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "b391eba4-81f6-4b8b-ad71-f89ae181a765",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "mean",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                },
+                {
+                  "path": "memberCount",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                }
+              ]
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "bab21cb4-c9b5-4b97-90cc-1ddb26ee4b42",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

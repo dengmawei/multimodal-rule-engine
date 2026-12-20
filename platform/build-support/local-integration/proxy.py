@@ -14,6 +14,8 @@ def identities(env, *, acquisition=False):
         roles.update(writer="READ,ACQUISITION_READ,ACQUISITION_WRITE", reader="READ,ACQUISITION_READ",
                      control="RUN_CONTROL,DELEGATE", denied="READ,RUN_START",
                      assets="READ,ASSET_READ,ASSET_WRITE,ACQUISITION_READ", viewer="READ,ASSET_READ")
+    if getattr(env.tools, "graph_minio", None):
+        roles["editor"] = "READ,UPLOAD,MANAGE,GRAPH_WRITE,ASSET_READ"
     tokens = {role: secret() for role in roles}
     realm = {"mode": "ISOLATED_TEST", "accounts": ",".join(roles)}
     expiry = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
