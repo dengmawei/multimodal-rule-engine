@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.PartitionDelivery.*;
 import io.gewu.platform.plan.PartitionCommit;
 import io.gewu.platform.plan.PartitionCommit.*;
+import io.gewu.platform.plan.PartitionHistory;
 import io.gewu.platform.plan.PartitionUpdate.Candidate;
 import io.gewu.platform.plan.ResultDelivery.Attempt;
 import io.gewu.platform.plan.ResultDelivery.State;
@@ -46,6 +47,7 @@ public final class PartitionCoordinator implements AutoCloseable {
 
   private final Journal journal;
   private final Access access;
+  private final Boundary start;
   private final Map<Long, Grant> grants = new HashMap<>();
   private final Map<Long, Candidate> frames = new HashMap<>();
   private final PartitionDelivery deliveries = new PartitionDelivery();
@@ -58,9 +60,13 @@ public final class PartitionCoordinator implements AutoCloseable {
     if (start.commitSeq() != 0) throw new IllegalArgumentException("PARTITION_START_REQUIRED");
     this.access = Objects.requireNonNull(access);
     this.journal = Objects.requireNonNull(journal);
+    this.start = start;
     head = start;
     try {
       journal.recover(entry -> {
+        // 只有日志重开时，后继引用才是缺帧证据。拒绝普通跳号提交不能冒充日志损坏。
+        if (entry.grant() != null) checkPrefix(entry.grant().inherited());
+        if (entry.candidate() != null) checkPrefix(entry.candidate().frame().predecessor());
         validate(entry);
         install(entry);
       });
@@ -196,8 +202,55 @@ public final class PartitionCoordinator implements AutoCloseable {
     return new Authority(head, owner == null ? null : owner.permit());
   }
 
+  private void checkPrefix(Boundary before) {
+    if (before.partition().equals(head.partition()) && before.commitSeq() > head.commitSeq()) {
+      throw new PartitionHistory.Paused(new PartitionHistory.Pause(
+          head.partition(), head.commitSeq() + 1, before.commitSeq(), "PARTITION_REPLAY_GAP"));
+    }
+  }
+
   private long epoch() {
     return owner == null ? 0 : owner.permit().ownerEpoch();
+  }
+
+  /** 跨代次读取已提交增量。每次取证和最终放行都在同一分区锁下重查许可及冻结头。 */
+  public synchronized PartitionHistory history(Identity worker, Permit permit) {
+    requireLive();
+    requireHolder(worker, permit);
+    var frozen = head;
+    return new PartitionHistory() {
+      public Boundary head() { return frozen; }
+
+      private void check() {
+        requireLive();
+        requireHolder(worker, permit);
+        if (!frozen.equals(head)) throw new IllegalStateException("PARTITION_HEAD_CHANGED");
+      }
+
+      public Candidate committed(long sequence) {
+        synchronized (PartitionCoordinator.this) {
+          check();
+          return PartitionCoordinator.this.committed(sequence);
+        }
+      }
+
+      public Confirmation confirm(Boundary at) {
+        synchronized (PartitionCoordinator.this) {
+          check();
+          var actual = at.commitSeq() == 0 ? start : committed(at.commitSeq()).frame().reference();
+          if (!actual.equals(at)) throw new IllegalStateException("PARTITION_PREFIX_MISMATCH");
+          return new Confirmation(actual, frozen);
+        }
+      }
+
+      public Authority resume(Boundary applied) {
+        synchronized (PartitionCoordinator.this) {
+          check();
+          if (!frozen.equals(applied)) throw new IllegalStateException("PARTITION_RESUME_DENIED");
+          return new Authority(frozen, permit);
+        }
+      }
+    };
   }
 
   private void requireLive() {

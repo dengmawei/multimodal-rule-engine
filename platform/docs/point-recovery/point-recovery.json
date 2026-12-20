@@ -1,0 +1,201 @@
+{
+  "cluster": "SNt1QzqMSJ2UC7GoGgGyyA",
+  "topicId": "bC3YgWbfTFKisks_KJYT8Q",
+  "checkpoint": {
+    "checkpoint": {
+      "at": {
+        "partition": {
+          "spaceId": {
+            "value": "plant-a"
+          },
+          "runScope": {
+            "value": "run-g1"
+          },
+          "version": {
+            "value": "V3"
+          },
+          "stageId": {
+            "value": "mean"
+          },
+          "partitionId": {
+            "value": "G1"
+          }
+        },
+        "commitSeq": 1,
+        "nextPosition": 21,
+        "frameDigest": {
+          "value": "sha256:1a032169b9b3514ce49b5292fa4e7f16b778f824488f171c26eef9d90e11ec68"
+        }
+      },
+      "snapshotDigest": {
+        "value": "sha256:3bd84620952ffe41464a63e8c258aebe17508206cab2f00b19d83253e04b8ba1"
+      }
+    },
+    "snapshot": {
+      "format": "point-latest-v1",
+      "plan": {
+        "value": "sha256:734b7bade7057183435b8c9799f6ee44694b98f9c2f72d288869ba757b6ddb2b"
+      },
+      "state": {
+        "sequence": 1,
+        "latest": [
+          {
+            "partition": 0,
+            "position": 700,
+            "asset": {
+              "value": "P101"
+            },
+            "time": 1767225600000,
+            "value": 10.0
+          }
+        ]
+      },
+      "offsets": {
+        "0": 700
+      }
+    }
+  },
+  "damagedLog": {
+    "redisUnchanged": true,
+    "pause": {
+      "partition": {
+        "spaceId": {
+          "value": "plant-a"
+        },
+        "runScope": {
+          "value": "run-g1"
+        },
+        "version": {
+          "value": "V3"
+        },
+        "stageId": {
+          "value": "mean"
+        },
+        "partitionId": {
+          "value": "G1"
+        }
+      },
+      "fromSeq": 2,
+      "toSeq": 2,
+      "reason": "PARTITION_REPLAY_GAP"
+    }
+  },
+  "replayed": [
+    2,
+    3
+  ],
+  "restored": {
+    "checkpoint": {
+      "at": {
+        "partition": {
+          "spaceId": {
+            "value": "plant-a"
+          },
+          "runScope": {
+            "value": "run-g1"
+          },
+          "version": {
+            "value": "V3"
+          },
+          "stageId": {
+            "value": "mean"
+          },
+          "partitionId": {
+            "value": "G1"
+          }
+        },
+        "commitSeq": 3,
+        "nextPosition": 23,
+        "frameDigest": {
+          "value": "sha256:c13f5587adb20ede0d629f2156b306b66c6ae43b058cd86702c34bdd4895c42a"
+        }
+      },
+      "snapshotDigest": {
+        "value": "sha256:b351714ed9f9f334dac837be4429c987ec4d1ccd9cca3983816ef2ff0e68a092"
+      }
+    },
+    "snapshot": {
+      "format": "point-latest-v1",
+      "plan": {
+        "value": "sha256:734b7bade7057183435b8c9799f6ee44694b98f9c2f72d288869ba757b6ddb2b"
+      },
+      "state": {
+        "sequence": 3,
+        "latest": [
+          {
+            "partition": 0,
+            "position": 702,
+            "asset": {
+              "value": "P101"
+            },
+            "time": 1767225605000,
+            "value": 20.0
+          },
+          {
+            "partition": 0,
+            "position": 701,
+            "asset": {
+              "value": "P102"
+            },
+            "time": 1767225600000,
+            "value": 40.0
+          }
+        ]
+      },
+      "offsets": {
+        "0": 702
+      }
+    }
+  },
+  "next": {
+    "partition": {
+      "spaceId": {
+        "value": "plant-a"
+      },
+      "runScope": {
+        "value": "run-g1"
+      },
+      "version": {
+        "value": "V3"
+      },
+      "stageId": {
+        "value": "mean"
+      },
+      "partitionId": {
+        "value": "G1"
+      }
+    },
+    "commitSeq": 4,
+    "nextPosition": 24,
+    "frameDigest": {
+      "value": "sha256:0b07991fb0acd3875c54c590c9a8fc7e6e7f7bb36e32035e28c22eccd88ba515"
+    }
+  },
+  "orderedEffects": [
+    "effect-e547c8fb451fd76f6f0596c0fc5168e4760a6f6d955f07d4ec2d658ce199e5f5",
+    "effect-84d6a9d5bb585f71f1944db65d6f6843cc4d607c19ed80453784a1f9006bf3cb",
+    "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9"
+  ],
+  "outputId": "output-cd29189e3d7a5bf4d2730cc02d30bfa5e4aca4526d4d55cbfb6eade33972aac0",
+  "effectId": "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9",
+  "attemptId": "attempt-59925273da93c3262fa1a8bc9de80f1f5569fed45a46c848ea175c36cfd0691a",
+  "receiptId": "receipt-c4a40ab2529461efdacc538edbe39c6c35c57221387588ad27817bc7fe8108e9",
+  "payload": "{\"groupId\":\"G1\",\"meanC\":35.0}",
+  "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+  "receipt": {
+    "targetId": "A",
+    "effectId": "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9",
+    "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+    "receiptId": "receipt-c4a40ab2529461efdacc538edbe39c6c35c57221387588ad27817bc7fe8108e9"
+  },
+  "applied": [
+    "effect-e547c8fb451fd76f6f0596c0fc5168e4760a6f6d955f07d4ec2d658ce199e5f5",
+    "effect-84d6a9d5bb585f71f1944db65d6f6843cc4d607c19ed80453784a1f9006bf3cb",
+    "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9"
+  ],
+  "putsBeforeRetry": [
+    "effect-e547c8fb451fd76f6f0596c0fc5168e4760a6f6d955f07d4ec2d658ce199e5f5 attempt-43756f83c75caff1878d779ee4cd5556e238cd2e8c9a3b100ff60761acaec57a",
+    "effect-84d6a9d5bb585f71f1944db65d6f6843cc4d607c19ed80453784a1f9006bf3cb attempt-2cd30e9de36748623c80c492729255d450cc4bfb8606e7f96476ead43ed263e2",
+    "effect-bfeafa358bd8da638e71a455d61aa11d2a84ef9e47e256e3827aacd9840815c9 attempt-59925273da93c3262fa1a8bc9de80f1f5569fed45a46c848ea175c36cfd0691a"
+  ]
+}
