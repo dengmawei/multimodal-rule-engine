@@ -201,8 +201,8 @@ function validateConfiguration(snapshot,options){
 onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.value?.dispose();void lifecycle.close();});
 </script>
 <template>
-  <EntryPage v-if="['home','assets'].includes(section)" :view="section" @navigate="openSection"/>
-  <AcquisitionPanel v-if="section==='ingress'" :client="api" :space="space"/>
+  <EntryPage v-if="section==='home'||(section==='assets'&&!route.source)" :view="section" @navigate="openSection"/>
+  <AcquisitionPanel :session="session" :route="route" @navigate="openSection" @locate="locate('ingress',$event)"/>
   <p v-if="section==='graph'&&['FAILED','DENIED'].includes(catalogPhase)" role="alert" class="error">当前算子目录不可用。 <button class="text-button" @click="refreshCatalog">重试读取算子</button></p>
   <main v-show="section==='catalog'" class="workspace">
     <aside class="catalog-panel">

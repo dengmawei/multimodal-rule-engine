@@ -47,7 +47,15 @@ python -B platform/build-support/local-integration/acquisition.py --mysql "$lab/
 2. 使用当前平台的隔离身份环境 `t02-isolated-test`。包服务启用已有的准入、安装及 `gewu.run-references.enabled`，控制服务启用 `gewu.run-start.enabled`。复用发往包服务的 OpenFeign 委托和 Nacos 服务发现。控制身份在目标组织具备 `DELEGATE,RUN_CONTROL`，用户需 `READ,ACQUISITION_READ` 才能查看原始样本及目录，登记另需 `ACQUISITION_WRITE`。只向允许读取对应主题完整报文的用户授予读权。旧账号不自动获权。按现有身份文件加载方式更新并重启。
 3. 在控制服务的 [Nacos 配置](../../config-examples/nacos/control-service.yaml)中显式指定 `gewu.kafka-source.bootstrap-servers`、`space-id`、`topic`。一个连接绑定一个由租户和组织确定的空间，额外可选主题由 `gewu.acquisition.additional-topics` 逐项授权。开启 `gewu.acquisition.enabled`。预览不依赖 `gewu.kafka-source.enabled`，不占用运行的消费组。
 4. 主机注入 `CONTROL_ACQUISITION_DATABASE_FILE` 指向[独立资产库配置](../../config-examples/acquisition-database.properties.example)，`CONTROL_KAFKA_SOURCE_CREDENTIALS_FILE` 指向[现有安全文件](../../config-examples/kafka-source-credentials.properties.example)。仅预览时只读 security、sasl、ssl 前缀的属性，正式消费另需原有 source.bearer。两个普通 Properties 文件均不展开 Spring 占位符。地址、口令、委托令牌不下发到页面。
-5. 工作台沿用 [Nginx 同源代理](../../config-examples/README.md) 的 `/api/control/` 入口。连接已授权的空间，打开「数据接入」，选择主题与分区，填写起始位置和条数。按需修改流 ID、流修订、解析修订及字段。采样后展开报文核对设备时间，填写各设备的采集点 ID，一次提交并查询目录。
+5. 工作台沿用 [Nginx 同源代理](../../config-examples/README.md) 的 `/api/control/` 入口。连接已授权的空间，打开「数据接入」，选择主题与分区，填写起始位置和条数。按需修改流 ID、流修订、解析修订及字段。已有修订可点「读取已登记声明」。采样后切换报文核对设备时间和字段，填写各设备的采集点 ID，确认整批登记后打开目录。
+
+## 采集点定位与返回
+
+工作台按当前空间展示服务授权的一个 Kafka 连接。流 ID 和两种修订按精确值查询，初值沿用单值点样本。登记前可取消勾选某台设备。保留的每台设备须填写所有声明字段的点号。若 Kafka 不可用，可通过「查历史修订」直接读取目录。
+
+目录按设备加载，筛选范围为已加载的采集点。选中一行后点「进入绑定」，可打开带原引用的业务资产入口。例如测试空间的 `?space=plant-a&view=assets&source=kafka.lab.tempA&stream=pump-temperature&streamRevision=1&parserRevision=3&point=cp1de`。刷新需重新登录。接收页按空间、来源和双修订复查目录，取回设备 ID、字段路径、类型及单位。仅凭名称或类型不能代选。引用失效时不显示绑定候选。
+
+「取消并返回目录」恢复同次会话中的筛选、滚动位置和选中行。直达链接没有原列表时按同一引用重新定位。链接不含筛选词、原报文或凭据。此入口只预选采集点，业务点用途确认、泵实例维护与绑定写入由资产页面负责。
 
 ## 接口与恢复
 

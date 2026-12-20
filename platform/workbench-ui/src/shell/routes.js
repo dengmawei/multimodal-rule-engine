@@ -10,8 +10,9 @@ export const entries = [
 ];
 export const primary = view => entries.find(item => item.id === (view === 'debug' ? 'graph' : view));
 
+const acquisition = ['source','stream','streamRevision','parserRevision','point'];
 const fields = {
-  home:[], ingress:['source','stream','point'], assets:['asset','member','point'],
+  home:[], ingress:acquisition, assets:['asset','member',...acquisition],
   catalog:['installation'], graph:['graph','revision','node'], debug:['graph','revision','node'],
   run:['operation','runRequest','node']
 };
@@ -26,11 +27,15 @@ export function readRoute(search) {
   const allowed = new Set(['view','space',...fields[view]]);
   for (const [key,value] of params) {
     if (!allowed.has(key) || params.getAll(key).length !== 1) throw new Error('INVALID_TARGET');
-    if (key === 'revision') revision(value);
+    if (['revision','streamRevision','parserRevision'].includes(key)) revision(value);
     else identity(value);
     route[key] = value;
   }
   if ((route.revision || route.node) && !(route.graph || route.operation)) throw new Error('INVALID_TARGET');
+  // 采集点必须携带完整来源与两种修订，不能用同名流的当前版本补齐。
+  if (acquisition.some(key => params.has(key)) &&
+      (!route.source || !route.stream || !route.streamRevision || !route.parserRevision ||
+        (view === 'assets' && !route.point))) throw new Error('INVALID_TARGET');
   return route;
 }
 
