@@ -178,6 +178,14 @@ class PointRuleTest {
     verifyNoInteractions(sessions);
   }
 
+  @Test void invalidPointBatchFailsBeforeOpeningSource() {
+    for (int size : List.of(0, 33)) {
+      var failure = assertThrows(IllegalArgumentException.class,
+          () -> new PointSessions(null, null, null, null, "topic", "plant", Map.of(), size));
+      assertEquals("POINT_BATCH_SIZE_INVALID", failure.getMessage());
+    }
+  }
+
   @Test void unknownAuthorityStopsBeforeSamplingOrAppending() {
     var running = new State(scope, "g", 2, v3, run, Status.RUNNING, null, 1, "worker", "s");
     var db = mock(PointRuleMapper.class);

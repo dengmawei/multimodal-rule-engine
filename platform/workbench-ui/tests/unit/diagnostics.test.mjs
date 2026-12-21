@@ -26,6 +26,17 @@ test('投影拒绝串空间、重复行、无效节点、过期代次及重复�
   assert.equal(label('FUTURE'),'未知');
   assert.equal(label('constructor'),'未知');
 });
+test('交付积压独立于可见队首，旧快照保留缺省，非法计数拒绝展示',()=>{
+  const snapshot=projection();
+  const row=snapshot.items[2];
+  assert.equal(checkProjection('plant',snapshot).items[2].deliveryBacklog,undefined);
+  row.deliveryBacklog='17';
+  assert.equal(checkProjection('plant',snapshot).items[2].deliveryBacklog,'17');
+  for(const count of ['-1',1,'1.5']){
+    row.deliveryBacklog=count;
+    assert.throws(()=>checkProjection('plant',snapshot));
+  }
+});
 test('缺失原尝试身份时不能向目标查证，未决状态保持不变',async()=>{
   const row=projection().items[2];
   const missing={...row.deliveries[0],attemptId:null};

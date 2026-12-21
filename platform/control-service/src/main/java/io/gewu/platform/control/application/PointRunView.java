@@ -198,6 +198,7 @@ final class PointRunView {
     row.put("edges", nodes.edges());
     row.put("members", members);
     row.put("deliveries", deliveries);
+    row.put("deliveryBacklog", Long.toString(observed.outstanding()));
     if (trigger != null) row.put("eventId", trigger.triggerId().value());
     row.put("sources", trigger == null ? List.of() : List.of(Map.of("sourceInstance", trigger.sourceInstance().value(),
         "sourcePartition", trigger.sourcePartition(), "offset", Long.toString(trigger.offset()))));

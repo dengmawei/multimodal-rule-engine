@@ -63,7 +63,8 @@ public class PointLifecycleConfiguration {
         if (sinks.putIfAbsent(target, sink) != null) throw new IllegalArgumentException("POINT_TARGET_DUPLICATE");
       }
     }
-    return new PointSessions(db, tx, protection, source, topic, space, sinks);
+    return new PointSessions(db, tx, protection, source, topic, space, sinks,
+        env.getProperty("gewu.run-start.point-batch-size", Integer.class, 16));
   }
 
   @Bean

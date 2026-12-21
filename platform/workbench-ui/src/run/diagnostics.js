@@ -66,6 +66,7 @@ function checkSample(row) {
   requireValid(Number.isFinite(Date.parse(row.observedAt)));
   for (const key of ['instance','calculation','commit','delivery','cause']) requireValid(typeof row[key]==='string');
   if (row.waitMillis!=null) revision(row.waitMillis);
+  if (row.deliveryBacklog!=null) revision(row.deliveryBacklog);
   unique(row.nodes,n=>identity(n.nodeId));
   const nodes = new Set(row.nodes.map(n=>n.nodeId));
   if (row.nodeId!=null) requireValid(nodes.has(row.nodeId));

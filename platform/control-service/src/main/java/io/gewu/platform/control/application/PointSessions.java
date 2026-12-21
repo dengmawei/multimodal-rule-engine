@@ -30,6 +30,7 @@ public final class PointSessions {
   private final PointProtection protection;
   private final KafkaAcquisitionSource source;
   private final String topic;
+  private final int batchSize;
   private final Map<Target, Sink> sinks;
   private final String space;
   private final Map<String, Session> active = new ConcurrentHashMap<>();
@@ -42,6 +43,15 @@ public final class PointSessions {
 
   public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
                        KafkaAcquisitionSource source, String topic, String space, Map<Target, Sink> sinks) {
+    this(db, tx, protection, source, topic, space, sinks, 16);
+  }
+
+  public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
+                       KafkaAcquisitionSource source, String topic, String space,
+                       Map<Target, Sink> sinks, int batchSize) {
+    // 只调整单次持锁取数的上限，逐帧授权、日志事务和目标交付顺序保持不变。
+    if (batchSize < 1 || batchSize > 32) throw new IllegalArgumentException("POINT_BATCH_SIZE_INVALID");
+    this.batchSize = batchSize;
     this.sinks = Map.copyOf(sinks);
     this.db = db;
     this.tx = tx;
@@ -321,7 +331,7 @@ public final class PointSessions {
         // 规则行锁覆盖本次有界取数，暂停回执返回后旧任务不能再取下一批。
         var batch = tx.execute(status -> {
           if (db.lock(space, state.graph()) != state.revision()) throw conflict();
-          return source.sample(topic, sourceId, partition, positions.getOrDefault(partition, 0L), 16);
+          return source.sample(topic, sourceId, partition, positions.getOrDefault(partition, 0L), batchSize);
         });
         for (var sample : batch) {
           long offset = Long.parseLong(sample.position());

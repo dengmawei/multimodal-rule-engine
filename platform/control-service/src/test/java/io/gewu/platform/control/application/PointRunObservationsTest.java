@@ -100,9 +100,11 @@ class PointRunObservationsTest {
     service.track(run, control, () -> running, List.of());
     commit("P101", 0, false);
     assertEquals("MISSING", read().get("cause"));
+    assertEquals("0", read().get("deliveryBacklog"));
     commit("P102", 14999, true);
     var pending = read();
     assertEquals("PENDING", pending.get("cause"));
+    assertEquals("1", pending.get("deliveryBacklog"));
     commit("P102", 15000, false);
     var expired = read();
     assertEquals("MISSING", expired.get("cause"));
@@ -110,6 +112,7 @@ class PointRunObservationsTest {
     assertEquals(new Member("P101", "EXPIRED", "1970-01-01T00:00:00Z"), ((List<?>) expired.get("members")).get(0));
     commit("P101", 16000, true);
     assertEquals(pending.get("deliveries"), read().get("deliveries"));
+    assertEquals("2", read().get("deliveryBacklog"));
   }
 
   @Test void failureMustMatchAcceptedInputAndCannotOutlivePermitOrCommit() {
