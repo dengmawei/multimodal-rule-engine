@@ -1,0 +1,40 @@
+{
+  "stage": "pause",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "d1268cf5-d055-4850-851c-1b82f73c18b4",
+        "action": "PAUSE",
+        "controlRevision": "2",
+        "operationId": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "runScope": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "PAUSED",
+        "revision": "3",
+        "effectiveOperation": "run-f46429fe-4187-4ead-bc30-a6c93bed83da"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    }
+  ],
+  "stale": {
+    "requestId": "475c95d5-262e-43ae-a093-3d7e4de35a00",
+    "action": "PAUSE",
+    "controlRevision": "2",
+    "operationId": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+    "runScope": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+    "version": "V3",
+    "ownerEpoch": "1",
+    "phase": "REJECTED",
+    "reason": "CONTROL_REVISION_CONFLICT",
+    "instance": null,
+    "revision": null,
+    "effectiveOperation": null
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "stage": "monitor-home",
+  "target": {
+    "space": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "view": "run",
+    "operation": "run-be2e5e7a-c137-47c9-87b1-12c420d6aa97",
+    "group": "G1",
+    "node": "a93a1807-5c91-4e57-abd2-d46906d6d3ed",
+    "graph": "f3c3cda4-3a98-43f8-a4db-7fc0da3aa541",
+    "version": "V3",
+    "scope": "run-be2e5e7a-c137-47c9-87b1-12c420d6aa97",
+    "observedAt": "2026-12-21T07:19:20.650514700Z",
+    "event": "trigger-1097f9b49b98b8dc336f2f1c9e96069a71335118454d5f12037ed54cec87fe41"
+  },
+  "recovered": "trigger-5953e45522062b26c11913af63bd3fe27652e8a5469d9b6850338ec5b0f15803",
+  "logoutBack": true
+}

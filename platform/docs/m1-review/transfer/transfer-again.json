@@ -1,0 +1,142 @@
+{
+  "stage": "transfer-again",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "334757a0-2538-449c-8107-902c840fa190",
+        "action": "ACTIVATE",
+        "controlRevision": "8",
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "4",
+        "effectiveVersion": "V4",
+        "nextPosition": "4",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "9",
+        "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "9",
+    "published": {
+      "snapshotRevision": "1",
+      "graphRevision": "3",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-2d0060b8-d56a-4f8f-bdba-07dc67ed35b5",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "1",
+      "graphRevision": "3",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "run-2f8eea96-0f05-494c-9ee8-972914a0f6d1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "5",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "transfer": {
+      "nextPosition": "4",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        },
+        {
+          "deliveries": [
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+              "targetId": "A",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+            },
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+              "targetId": "B",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+              "bindingVersion": "1",
+              "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+            }
+          ],
+          "version": "V4",
+          "nextPosition": "4",
+          "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+          "commitSeq": "1",
+          "epoch": "3"
+        },
+        {
+          "deliveries": [],
+          "version": "V3",
+          "nextPosition": "4",
+          "frameDigest": "sha256:78f140fa935a11cbc3340cf5197e8d9c9c9f395b3f1270735d59f73c5b9d2dca",
+          "commitSeq": "0",
+          "epoch": "4"
+        }
+      ],
+      "commitSeq": "0",
+      "frameDigest": "sha256:a8a52e07e92afc9d5878d086b0fcb5af03b28c5ed6f85a7842ff50ab408f3918"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "stage": "transfer-new-run",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "dbde0dc1-6f17-4d32-a44c-72b66e6b028d",
+        "action": "START",
+        "controlRevision": "14",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "4",
+        "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "15",
+        "effectiveOperation": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "15",
+    "published": {
+      "snapshotRevision": "2",
+      "graphRevision": "4",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+      "version": "V5",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-fe1136da-45af-4e00-9cdb-e0bcb981fb07",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "2",
+      "graphRevision": "4",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+      "version": "V5",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+    "transfer": {
+      "nextPosition": "0",
+      "segments": [],
+      "commitSeq": "0",
+      "frameDigest": "sha256:a08368b4b17110327edd0dc057333b574763d2e0ac8847ad1b4edc09a48ba9a6"
+    }
+  }
+}

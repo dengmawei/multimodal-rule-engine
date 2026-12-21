@@ -1,0 +1,543 @@
+{
+  "stage": "commission",
+  "decisions": [
+    {
+      "phase": "PUBLISH",
+      "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+      "graphRevision": "1",
+      "decision": {
+        "code": "PUBLISHABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6"
+    },
+    {
+      "phase": "START",
+      "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+      "graphRevision": "1",
+      "decision": {
+        "code": "STARTABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6"
+    }
+  ],
+  "previews": [
+    {
+      "status": "INVALID",
+      "codes": [
+        "OUTPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "VALID",
+      "codes": []
+    }
+  ],
+  "packages": [
+    {
+      "operationId": "9afcff62-326c-400f-8c6f-41ee869f5c3d",
+      "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+      "state": "AVAILABLE",
+      "catalogGeneration": "2",
+      "packageId": "result-output",
+      "packageVersion": "1.0.0",
+      "operatorType": "gewu.result.output",
+      "displayName": "结果输出",
+      "selection": "LISTED",
+      "description": "每个均值按规则版本和目标绑定修订交付，由宿主核对回执。",
+      "ports": [
+        {
+          "portId": "result",
+          "direction": "INPUT",
+          "description": "group-mean"
+        }
+      ]
+    },
+    {
+      "operationId": "b0d73fba-346c-4165-b0b8-c4851ec3be76",
+      "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+      "state": "AVAILABLE",
+      "catalogGeneration": "2",
+      "packageId": "member-association",
+      "packageVersion": "1.0.0",
+      "operatorType": "gewu.member.association",
+      "displayName": "成员关联",
+      "selection": "LISTED",
+      "description": "每台泵保留最近采样。两台泵均在 15 秒内有效才输出集合。",
+      "ports": [
+        {
+          "portId": "sample",
+          "direction": "INPUT",
+          "description": "reading"
+        },
+        {
+          "portId": "members",
+          "direction": "OUTPUT",
+          "description": "complete-set"
+        }
+      ]
+    },
+    {
+      "operationId": "b49846bf-59f1-4e8a-a7ce-890ef06d2565",
+      "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "state": "AVAILABLE",
+      "catalogGeneration": "2",
+      "packageId": "point-input",
+      "packageVersion": "1.0.0",
+      "operatorType": "gewu.point.input",
+      "displayName": "数据输入",
+      "selection": "LISTED",
+      "description": "从授权流选择驱动端温度，按冻结快照将设备读数映射到泵。",
+      "ports": [
+        {
+          "portId": "reading",
+          "direction": "OUTPUT",
+          "description": "reading"
+        }
+      ]
+    },
+    {
+      "operationId": "de407300-801d-44bb-b3e9-5f6c563a62c9",
+      "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+      "state": "AVAILABLE",
+      "catalogGeneration": "2",
+      "packageId": "set-mean",
+      "packageVersion": "1.0.0",
+      "operatorType": "gewu.set.mean",
+      "displayName": "集合均值",
+      "selection": "LISTED",
+      "description": "对完整集合逐泵等权求算术均值，单位为 ℃。",
+      "ports": [
+        {
+          "portId": "collection",
+          "direction": "INPUT",
+          "description": "complete-set"
+        },
+        {
+          "portId": "average",
+          "direction": "OUTPUT",
+          "description": "group-mean"
+        }
+      ]
+    }
+  ],
+  "graph": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+  "draft": {
+    "edges": [
+      {
+        "edgeId": "64d71cd8-9d84-4ef9-b325-1c39c9ed45fd",
+        "from": {
+          "nodeId": "083dc91e-8fd2-4ec5-b316-b0c5f58a7568",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "9ec53d75-19e1-4711-bfe7-a9061eeb8636",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "1ef2ce5e-8914-4af2-997f-27564502fb9e",
+        "from": {
+          "nodeId": "9ec53d75-19e1-4711-bfe7-a9061eeb8636",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "605bd8b0-5b7f-46f5-85ec-b7303845512b",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "1d127e70-b5a2-46d3-8855-aec7036891fe",
+        "from": {
+          "nodeId": "605bd8b0-5b7f-46f5-85ec-b7303845512b",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "a1d48a91-90eb-4f88-843f-e02509ae7c8a",
+          "portId": "result"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:c2d6b3894aca36921d920f3db23617a5215513f607a93ab13e4df7a30835c287\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.uhfNOkL2R7-sDt-mU8WD-g.KcXHaHonTCmVN4BqP2Rglg\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}",
+        "nodeId": "083dc91e-8fd2-4ec5-b316-b0c5f58a7568",
+        "operatorType": "gewu.point.input",
+        "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:c2d6b3894aca36921d920f3db23617a5215513f607a93ab13e4df7a30835c287\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":1.5E+4}",
+        "nodeId": "9ec53d75-19e1-4711-bfe7-a9061eeb8636",
+        "operatorType": "gewu.member.association",
+        "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}",
+        "nodeId": "605bd8b0-5b7f-46f5-85ec-b7303845512b",
+        "operatorType": "gewu.set.mean",
+        "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}",
+        "nodeId": "a1d48a91-90eb-4f88-843f-e02509ae7c8a",
+        "operatorType": "gewu.result.output",
+        "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d"
+      }
+    ],
+    "terminals": []
+  },
+  "trial": {
+    "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+    "graphRevision": "1",
+    "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+    "selectedNodeId": null,
+    "groupId": "G1",
+    "snapshotDigest": "sha256:c2d6b3894aca36921d920f3db23617a5215513f607a93ab13e4df7a30835c287",
+    "steps": [
+      {
+        "position": 0,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225600000,\"properties\":{\"de\":10,\"nde\":41}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 0,
+          "sampleTime": "1767225600000",
+          "temperature": 10
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 0,
+              "sampleTime": "1767225600000",
+              "temperature": 10
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "NOT_SEEN",
+            "sample": null
+          }
+        ],
+        "complete": false,
+        "meanC": null,
+        "output": null
+      },
+      {
+        "position": 1,
+        "raw": "{\"deviceId\":\"D2\",\"timestamp\":1767225600000,\"properties\":{\"de\":40,\"nde\":42}}",
+        "reading": {
+          "deviceId": "D2",
+          "assetId": "P102",
+          "businessPointId": "bp102de",
+          "pointCode": "de",
+          "position": 1,
+          "sampleTime": "1767225600000",
+          "temperature": 40
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 0,
+              "sampleTime": "1767225600000",
+              "temperature": 10
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 25,
+        "output": {
+          "groupId": "G1",
+          "meanC": 25,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      },
+      {
+        "position": 2,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225605000,\"properties\":{\"de\":20,\"nde\":43}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 2,
+          "sampleTime": "1767225605000",
+          "temperature": 20
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 2,
+              "sampleTime": "1767225605000",
+              "temperature": 20
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 30,
+        "output": {
+          "groupId": "G1",
+          "meanC": 30,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      },
+      {
+        "position": 3,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225609000,\"properties\":{\"de\":30,\"nde\":44}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 3,
+          "sampleTime": "1767225609000",
+          "temperature": 30
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 3,
+              "sampleTime": "1767225609000",
+              "temperature": 30
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 35,
+        "output": {
+          "groupId": "G1",
+          "meanC": 35,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "commands": [
+    {
+      "requestId": "bac72d57-aead-43a5-a05b-8ff76b1725fb",
+      "action": "PUBLISH",
+      "controlRevision": "0",
+      "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+      "graphRevision": "1",
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "IDLE",
+      "revision": "1",
+      "effectiveOperation": null
+    },
+    {
+      "requestId": "14ac2d60-a93d-4c18-b8f0-415c71893146",
+      "action": "START",
+      "controlRevision": "1",
+      "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+      "graphRevision": "1",
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "2",
+      "effectiveOperation": "run-8a7f4020-b1a6-4df7-b49f-ae5dbac31de2"
+    }
+  ],
+  "PUBLISH": {
+    "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+    "controlRevision": "1",
+    "published": {
+      "changes": [],
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "release-d3181dc2-c23a-4d37-919f-62ebb94743bd",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1"
+    },
+    "run": null,
+    "instance": "IDLE",
+    "reason": null,
+    "ownerEpoch": "0",
+    "actions": []
+  },
+  "beforeStart": [],
+  "START": {
+    "graphId": "71a3271c-f7e2-4522-8d04-670ff1198d76",
+    "controlRevision": "2",
+    "published": {
+      "changes": [],
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "release-d3181dc2-c23a-4d37-919f-62ebb94743bd",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1"
+    },
+    "run": {
+      "changes": [],
+      "planFingerprint": "sha256:ebf4a9096935fe348bb211c81d4451c1dacde6714cd4522fee292a4811e6ebf6",
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "run-8a7f4020-b1a6-4df7-b49f-ae5dbac31de2",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-8a7f4020-b1a6-4df7-b49f-ae5dbac31de2",
+    "transfer": {
+      "segments": [],
+      "commitSeq": "0",
+      "frameDigest": "sha256:bd59d96e0b54b9669dfb28fbbd43eb6dd0a346604e040c91afd6135beceff173",
+      "nextPosition": "0"
+    }
+  }
+}

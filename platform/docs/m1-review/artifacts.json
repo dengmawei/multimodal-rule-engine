@@ -1,0 +1,14 @@
+{
+  "control-service/target/control-service-0.1.0-SNAPSHOT.jar": "6a8bde48476dec5cfe0fa265b3ca90044b68c65ed93d0a966192e327ceba0aa9",
+  "operator-examples/group-temperature/target/packages/member-association-1.0.0.zip": "65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+  "operator-examples/group-temperature/target/packages/point-input-1.0.0.zip": "8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+  "operator-examples/group-temperature/target/packages/result-output-1.0.0.zip": "18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+  "operator-examples/group-temperature/target/packages/set-mean-1.0.0.zip": "9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+  "package-service/target/package-service-0.1.0-SNAPSHOT.jar": "906347b3b940c3890567a4ffa3a2645490cd8efbd5ca90432c6e7a75f9d5a9cf",
+  "workbench-service/target/workbench-service-0.1.0-SNAPSHOT.jar": "6d0644b131ebcd10e86080e096dea106a41cd8e6c20de00b49854309c58b1497",
+  "workbench-ui/dist/assets/index-C_4oS47g.js": "cb9b7c3b1557e745f8a9e52353679893a776b38f790aa8a1d94c013826406391",
+  "workbench-ui/dist/assets/index-DJ44M-R5.css": "4d95757d2a650be3aaedaf3d87c32c4aeb25138ec34f8cf85b005686c7afbf90",
+  "workbench-ui/dist/index.html": "67ebbe865be9a6e388796fed5d83972fdf7425d1c9951e7aac6f36e81f1593ec",
+  "worker-service/target/worker-service-0.1.0-SNAPSHOT.jar": "54e56d9a3f3cce11052041581dc2246f92b969f2f9fa06d5ea366c485627f0b6",
+  "asset-service/target/asset-service-0.1.0-SNAPSHOT.jar": "41be95236d0559f0304805d66fd44cca2b45c7000f6c60cb8f5dd3f1d0e01cc4"
+}

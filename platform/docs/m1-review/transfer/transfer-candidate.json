@@ -1,0 +1,81 @@
+{
+  "stage": "transfer-candidate",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "3f09e836-5663-4b35-bc48-0e45c54d1bb1",
+        "action": "PUBLISH",
+        "controlRevision": "3",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "3",
+        "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "4",
+        "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "4",
+    "published": {
+      "snapshotRevision": "1",
+      "graphRevision": "3",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-2d0060b8-d56a-4f8f-bdba-07dc67ed35b5",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:f015bc8a4a7553f57c3824501aab8fb56861adf282a13103e378628028e508f4",
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "transfer": {
+      "nextPosition": "3",
+      "segments": [],
+      "commitSeq": "3",
+      "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

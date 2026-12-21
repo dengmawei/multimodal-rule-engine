@@ -1,6 +1,7 @@
 """从空白工作台启动正式规则。每个分支只使用本轮 Kafka、MySQL 和独立目标 A。"""
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from confluent_kafka import Producer
 
@@ -47,7 +48,7 @@ def verify_commission(env, output):
         send(100)
         send(101)
         browser(dict(number=number, space=space, token=token), output, "register", source=source,
-                samples=[r["raw"] for r in records])
+                samples=[r["raw"] for r in records], review=branch == "normal")
 
         def read(path):
             return json.loads(request(number, f"/api/control/spaces/{space}/assets" + path,
@@ -97,6 +98,22 @@ def verify_commission(env, output):
             after = wait()
             for key in ("frames", "eventId", "sources", "deliveries", "members"):
                 check(row[key] == after[key], "reread changed " + key)
+        elif alias == 107:
+            # 必须先在首页按原事件进入详情，才允许投递补齐报文。浏览器只读真实代理。
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                page = pool.submit(browser, data, output, "monitor-home", space=space, row=row)
+                deadline = time.monotonic() + 90
+                while not (output / "home-detail.png").exists():
+                    if page.done():
+                        page.result()
+                        raise AssertionError("missing home diagnosis")
+                    check(time.monotonic() < deadline, "home diagnosis timeout")
+                    time.sleep(.2)
+                send(alias)
+                row = wait()
+                home = page.result()
+                check(home["recovered"] == row["eventId"] and row["calculation"] == "NORMAL",
+                      "home did not return to the recovered event")
         else:
             send(alias)
             row = wait()

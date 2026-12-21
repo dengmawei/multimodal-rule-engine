@@ -1,0 +1,82 @@
+{
+  "stage": "transfer-concurrent-release",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "355be4d2-3b6f-410c-9fd3-db75016a3ecc",
+        "action": "PUBLISH",
+        "controlRevision": "15",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "5",
+        "planFingerprint": "sha256:8d5a41adf89fc942dd4f1a39fc5a438243d7a0d7a3e008640dafd44150212283",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "16",
+        "effectiveOperation": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "16",
+    "published": {
+      "snapshotRevision": "2",
+      "graphRevision": "5",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:8d5a41adf89fc942dd4f1a39fc5a438243d7a0d7a3e008640dafd44150212283",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-7b05a2ae-0cc9-4a21-b001-ce75b39192f7",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "2",
+      "graphRevision": "4",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+      "version": "V5",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+    "transfer": {
+      "nextPosition": "1",
+      "segments": [],
+      "commitSeq": "1",
+      "frameDigest": "sha256:545ec667926a0c75cb24b490b535498dc7d4294031e6280597fbc514d7121d51"
+    },
+    "ACTIVATE": {
+      "from": "V5",
+      "to": "V4",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

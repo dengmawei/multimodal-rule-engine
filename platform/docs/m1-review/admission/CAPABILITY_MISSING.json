@@ -1,0 +1,23 @@
+{
+  "stage": "CAPABILITY_MISSING",
+  "decisions": [
+    {
+      "planFingerprint": "sha256:a3a75289d346e8c8b5bd6ed7ecb83939cc837c236663b5ddef31116b90fea36e",
+      "decision": {
+        "code": "CAPABILITY_MISSING",
+        "nodeIds": [
+          "73ab81a5-6192-42f2-8300-71ea6787b094"
+        ],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": false
+      },
+      "graphRevision": "1",
+      "graphId": "64f796ff-581c-4f72-ad1c-22cb90fc08cc",
+      "phase": "START"
+    }
+  ],
+  "previews": []
+}

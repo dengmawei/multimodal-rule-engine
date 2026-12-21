@@ -1,0 +1,44 @@
+{
+  "full": {
+    "identity": {
+      "workerId": "pump-host",
+      "sessionId": "fafeb0b9-0b3a-452b-9258-8af3326da8ff",
+      "sdkDigest": "sha256:a742fb619ae5f115aa4ebc2425b3fd464c9d51b723687b6d276e40e0b760c4d6"
+    },
+    "capabilities": [
+      "KEYED_STATE_V1"
+    ],
+    "availableSlots": 0
+  },
+  "denied": {
+    "identity": {
+      "workerId": "outside-scope",
+      "sessionId": "de73c85e-faf0-4e4e-b9de-f2d0f31aeb67",
+      "sdkDigest": "sha256:a742fb619ae5f115aa4ebc2425b3fd464c9d51b723687b6d276e40e0b760c4d6"
+    },
+    "capabilities": [
+      "KEYED_STATE_V1"
+    ],
+    "availableSlots": 1
+  },
+  "missing": {
+    "identity": {
+      "workerId": "pump-host",
+      "sessionId": "61538fc8-b6ba-4f8b-8b7b-1970b7aeaf5c",
+      "sdkDigest": "sha256:a742fb619ae5f115aa4ebc2425b3fd464c9d51b723687b6d276e40e0b760c4d6"
+    },
+    "capabilities": [],
+    "availableSlots": 1
+  },
+  "ready": {
+    "identity": {
+      "workerId": "pump-host",
+      "sessionId": "400d4141-5720-4d0d-9b61-532b0d25c6bc",
+      "sdkDigest": "sha256:a742fb619ae5f115aa4ebc2425b3fd464c9d51b723687b6d276e40e0b760c4d6"
+    },
+    "capabilities": [
+      "KEYED_STATE_V1"
+    ],
+    "availableSlots": 1
+  }
+}

@@ -14,7 +14,8 @@ from redis.retry import Retry
 from fixture import HOST, PLATFORM, check, port, secret, write
 
 
-def mysql(env, *, acquisition=False):
+def start_mysql(env):
+    """只初始化临时卷。管理连接仅供本轮建库、升级与恢复探针使用。"""
     number, password = port(), secret()
     data = env.root / "mysql"
     base = env.tools.mysql.resolve().parents[1]
@@ -31,6 +32,11 @@ def mysql(env, *, acquisition=False):
                                client_flag=pymysql.constants.CLIENT.MULTI_STATEMENTS,
                                connect_timeout=5, read_timeout=30)
 
+    return number, password, connect
+
+
+def mysql(env, *, acquisition=False):
+    number, password, connect = start_mysql(env)
     roles = ("package", "control", "workbench") + (("asset",) if acquisition else ())
     names = {role: "gewu" + role for role in roles}
     passwords = {role: secret() for role in roles}

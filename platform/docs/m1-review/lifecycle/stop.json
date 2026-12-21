@@ -1,0 +1,26 @@
+{
+  "stage": "stop",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "6b546e70-2dea-408f-844e-8a5e00dd8597",
+        "action": "STOP",
+        "controlRevision": "5",
+        "operationId": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "runScope": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "version": "V3",
+        "ownerEpoch": "2",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "STOPPED",
+        "revision": "6",
+        "effectiveOperation": "run-f46429fe-4187-4ead-bc30-a6c93bed83da"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    }
+  ]
+}
