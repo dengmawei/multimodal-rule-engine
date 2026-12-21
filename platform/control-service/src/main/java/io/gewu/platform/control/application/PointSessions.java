@@ -11,6 +11,8 @@ import io.gewu.platform.control.persistence.*;
 import io.gewu.platform.json.DataStreamJsonCodec;
 import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.ResultDelivery.Target;
+import io.gewu.platform.control.application.PartitionDelivery.Sink;
 import io.gewu.platform.plan.PartitionCommit.Partition;
 import io.gewu.platform.plan.PartitionCommit.Permit;
 import io.gewu.platform.plan.PartitionCommit.Boundary;
@@ -28,12 +30,19 @@ public final class PointSessions {
   private final PointProtection protection;
   private final KafkaAcquisitionSource source;
   private final String topic;
+  private final Map<Target, Sink> sinks;
   private final String space;
   private final Map<String, Session> active = new ConcurrentHashMap<>();
   private final Map<String, PartitionRun> local = new ConcurrentHashMap<>();
 
   public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
                        KafkaAcquisitionSource source, String topic, String space) {
+    this(db, tx, protection, source, topic, space, Map.of());
+  }
+
+  public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
+                       KafkaAcquisitionSource source, String topic, String space, Map<Target, Sink> sinks) {
+    this.sinks = Map.copyOf(sinks);
     this.db = db;
     this.tx = tx;
     this.protection = protection;
@@ -47,6 +56,33 @@ public final class PointSessions {
       var state = ControlJson.read(body.getBytes(UTF_8), State.class);
       if (state.status() == Status.RUNNING) fence(state, "SESSION_EXPIRED");
     }
+  }
+
+  private PointRunObservations.Run describe(State state, Material material) {
+    return PointProtection.run(state.scope(), state.operation() == null ? material.owner() : state.operation(),
+        state.graph(), material.frozen(), material.snapshot(space));
+  }
+
+  void checkTargets(State state, Material material) {
+    if (!sinks.isEmpty() && !sinks.keySet().containsAll(describe(state, material).running().targets())) {
+      throw new RunStartException("TARGET_BINDING_UNAVAILABLE", 409);
+    }
+  }
+
+  /** 调用者已锁定规则。直接重读事务日志，避免依赖尚未安装到内存的最后一帧。 */
+  Segment seal(State state, Material candidate) {
+    var current = new PartitionRun(state, false);
+    var targets = describe(state, candidate).running().targets();
+    for (var partition : current.partitions) {
+      for (var status : partition.observe().deliveries()) {
+        var progress = status.progress();
+        if (progress.state() != ResultDelivery.State.ACKNOWLEDGED && !targets.contains(progress.delivery().target())) {
+          throw new RunStartException("PREVIOUS_TARGET_UNSETTLED", 409);
+        }
+      }
+    }
+    var observed = current.control.observe();
+    return new Segment(state.run().owner(), state.baseEpoch(), state.epoch(), observed.start(), observed.head());
   }
 
   void grant(State state) {
@@ -99,6 +135,10 @@ public final class PointSessions {
     }
   }
 
+  Map<String,Object> progress(State state) {
+    return local(state).transferReport();
+  }
+
   public List<Map<String,Object>> observations(String bearer, PointRunObservations.Scope location) {
     if (!space.equals(location.space())) return List.of();
     var scope = new Scope(location.tenant(), location.org(), space, location.service());
@@ -111,7 +151,15 @@ public final class PointSessions {
     var rows = new ArrayList<Map<String,Object>>();
     for (var body : db.runs(space)) {
       var state = PointLifecycle.decode(body, scope);
-      var row = local(state).view.snapshot();
+      var partition = local(state);
+      var row = partition.view.snapshot();
+      row.put("transfer", partition.transferReport());
+      for (var action : state.actions()) {
+        if (action.transfer()) {
+          row.put(action.name(), io.gewu.platform.control.domain.PointCompatibility.compare(
+              state.run(), state.destination(action), space));
+        }
+      }
       row.put("instance", state.status().name());
       row.put("controlRevision", Long.toString(state.revision()));
       row.put("actions", permitted ? state.actions() : List.of());
@@ -124,6 +172,7 @@ public final class PointSessions {
   private final class PartitionRun implements PartitionCoordinator.Access {
     private final State state;
     private final PartitionCoordinator control;
+    private final List<PartitionCoordinator> partitions = new ArrayList<>();
     private final PointRunView view;
     private final PointRunObservations.Run run;
     private final Map<Integer, Long> positions = new HashMap<>();
@@ -136,14 +185,18 @@ public final class PointSessions {
       this.state = state;
       var material = state.run();
       var snapshot = material.snapshot(space);
-      this.run = PointProtection.run(state.scope(), material.owner(), state.graph(), material.frozen(), snapshot);
+      this.run = describe(state, material);
       var release = run.running();
       var ref = snapshot.ref();
       var partition = new Partition(ref.spaceId(), new Identity(state.operation()), release.version(),
           new Identity(run.nodes().associate()), ref.groupId());
       var digest = PlanningFingerprint.of("point-group-mean-v1", List.of(List.of(ref, release.validityMillis())));
-      var start = new Boundary(partition, 0, 0, digest);
-      this.control = new PartitionCoordinator(start, this, new PointPartitionJournal(db, tx, state));
+      var previous = state.previous();
+      var start = previous == null ? new Boundary(partition, 0, 0, digest)
+          : new Boundary(partition, 0, previous.end().nextPosition(),
+              PlanningFingerprint.of("point-transfer-v1", List.of(digest, material.digest(),
+                  previous.end().frameDigest(), previous.end().nextPosition(), previous.epoch())));
+      this.control = new PartitionCoordinator(start, this, new PointPartitionJournal(db, tx, state), state.baseEpoch());
       // 首次接管还没有可观察的许可，只有控制决定提交后才能创建读投影。
       if (granting) {
         view = null;
@@ -152,16 +205,71 @@ public final class PointSessions {
       var published = state.published();
       var latest = PointProtection.run(state.scope(), published.owner(), state.graph(), published.frozen(),
           published.snapshot(space)).running();
-      this.view = new PointRunView(run, control, () -> latest);
+      if (control.owner() == null || control.owner().permit().ownerEpoch() != state.epoch()
+          || !control.owner().worker().value().equals(state.worker())) {
+        throw new RunStartException("POINT_OWNER_UNKNOWN", 409);
+      }
 
-      // 只从已提交增量恢复泵贡献和各来源位置，不能由浏览器或消费组的游标覆盖。
+      // 封存段按原许可和前驱逐帧校验，只恢复贡献及来源游标，不重新执行算子或生成输出。
       group = new PointGroup(snapshot, release.validityMillis());
-      for (long n = 1; n <= control.head().commitSeq(); n++) {
-        var update = control.committed(n).update();
+      for (var segment : state.history()) {
+        var archived = new PartitionCoordinator(segment.start(), new SettlementAccess(segment),
+            new PointPartitionJournal(db, tx, state, segment.journal()), segment.baseEpoch());
+        if (!archived.head().equals(segment.end()) || archived.owner().permit().ownerEpoch() != segment.epoch()
+            || segment.start().nextPosition() != group.state().sequence()) {
+          throw new RunStartException("POINT_BOUNDARY_MISMATCH", 409);
+        }
+        restore(archived);
+        partitions.add(archived);
+      }
+      this.view = new PointRunView(run, control, () -> latest, previous == null ? null : start, group.state().latest());
+      restore(control);
+      partitions.add(control);
+    }
+
+    private void restore(PartitionCoordinator journal) {
+      for (long n = 1; n <= journal.head().commitSeq(); n++) {
+        var update = journal.committed(n).update();
         var sample = WorkerPreparationCodec.read(PartitionUpdate.decode(update.delta()), PointGroup.Sample.class);
+        var trigger = update.input().trigger();
+        if (sample.position() != trigger.offset() || sample.partition() != trigger.sourcePartition()
+            || sample.position() < positions.getOrDefault(sample.partition(), 0L)
+            || !trigger.sourceInstance().equals(run.running().snapshot().stream().ref().sourceInstanceId())) {
+          throw new RunStartException("POINT_SOURCE_MISMATCH", 409);
+        }
         group.replace(group.restore(sample));
         positions.put(sample.partition(), sample.position() + 1);
       }
+    }
+
+    // 旧版只有交付结算权。当前会话复核目标许可，日志层禁止向旧段追加计算和授权。
+    private final class SettlementAccess implements PartitionCoordinator.Access {
+      private final Segment segment;
+      SettlementAccess(Segment segment) { this.segment = segment; }
+      public boolean canRead(Identity worker, Partition partition) {
+        return segment.end().partition().equals(partition) && state.operation().equals(partition.runScope().value());
+      }
+      public boolean canWrite(Identity worker, Permit permit) {
+        return state.status() == Status.RUNNING && permit.ownerEpoch() == segment.epoch()
+            && System.currentTimeMillis() < expiry;
+      }
+      public Input accepted(Boundary predecessor) { return null; }
+    }
+
+    Map<String,Object> transferReport() {
+      var rows = new ArrayList<Map<String,Object>>();
+      for (int i = 0; i < state.history().size(); i++) {
+        var segment = state.history().get(i);
+        var end = segment.end();
+        var deliveries = partitions.get(i).observe().deliveries().stream()
+            .map(item -> PointRunView.deliveryIdentity(item)).toList();
+        rows.add(Map.of("version", end.partition().version().value(), "epoch", Long.toString(segment.epoch()),
+            "commitSeq", Long.toString(end.commitSeq()), "nextPosition", Long.toString(end.nextPosition()),
+            "frameDigest", end.frameDigest().value(), "deliveries", deliveries));
+      }
+      var head = control.head();
+      return Map.of("segments", rows, "commitSeq", Long.toString(head.commitSeq()),
+          "nextPosition", Long.toString(head.nextPosition()), "frameDigest", head.frameDigest().value());
     }
 
     @Override public boolean canRead(Identity worker, Partition partition) {
@@ -183,6 +291,23 @@ public final class PointSessions {
         throw new RunStartException("WORKER_SESSION_CHANGED", 409);
       }
       expiry = actor.validUntilMillis();
+    }
+
+    /** 同一目标先结旧责任，丢失响应只 GET 原尝试。不同目标不相互阻塞。 */
+    private void deliver(Session session) {
+      if (sinks.isEmpty()) return;
+      for (var target : run.running().targets()) {
+        var sink = sinks.get(target);
+        if (sink == null) throw new RunStartException("TARGET_BINDING_UNAVAILABLE", 409);
+        for (var partition : partitions) {
+          if (partition.observe().deliveries().stream().noneMatch(item ->
+              item.progress().delivery().target().equals(target)
+                  && item.progress().state() != ResultDelivery.State.ACKNOWLEDGED)) continue;
+          verify(session);
+          partition.deliverNext(partition.owner(), sink);
+          break;
+        }
+      }
     }
 
     void consume(Session session) {
@@ -217,6 +342,7 @@ public final class PointSessions {
           positions.put(partition, offset + 1);
         }
       }
+      deliver(session);
     }
   }
 }

@@ -1,0 +1,9 @@
+Windows · JDK 17.0.19 · Maven 3.9.10 · Node 24.14.1 · Chrome 159.0.8154.112
+Maven verify -o | b03de07 | BUILD SUCCESS | 759 tests, 0 failed, 0 errors, 0 skipped
+npm run build | c90a68c | vue-tsc + Vite success
+npm test | 109 passed, 0 failed
+npm run test:browser | 103 passed, 0 failed
+
+SHA-256
+e58795f36b1a4c3c82c1202ebed341031d52751750e731e5d0ca8a71df05ea8a  index-BLnkdt4Q.js
+4d95757d2a650be3aaedaf3d87c32c4aeb25138ec34f8cf85b005686c7afbf90  index-DJ44M-R5.css

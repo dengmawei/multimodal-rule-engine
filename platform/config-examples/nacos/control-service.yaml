@@ -71,6 +71,10 @@ gewu:
     point-worker-grant: ""
     # Nacos 单机均温生命周期，默认关闭。启用需运行控制、资产库、固定 Worker 授权与同空间 Kafka 来源。
     point-lifecycle-enabled: false
+    # 启用生命周期后换版最长等待毫秒，默认 30000，超时拒绝。
+    point-transfer-wait-millis: 30000
+    # 固定回执目标，默认空不外发。标识/修订/HTTP源站，逗号分隔，需运行文件中的对应令牌。
+    point-targets: ""
     enabled: true
     workbench-service-id: workbench-service
     packages-service-id: package-service

@@ -1,3 +1,4 @@
+import {checkTransfer} from '../run/diagnostics.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
 
 const statusNames=['PARTIAL','INVALID','VALID','FAILED'];
@@ -159,6 +160,8 @@ export class GraphApi {
       if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
         ||(row.instance==='IDLE')!==(row.run===null))throw new Error('RESPONSE_INVALID');
       revision(row.controlRevision);revision(row.ownerEpoch);
+      if(row.transfer)identity(row.operationId);
+      checkTransfer(row);
       for(const value of [row.published,row.run]){
         if(value===null)continue;
         identity(value.id);identity(value.version);identity(value.groupId);

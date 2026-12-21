@@ -48,7 +48,7 @@ public final class PointLifecycleController {
     } else {
       var data = fields(body, "action", "requestId", "operationId", "runScope", "version", "ownerEpoch", "controlRevision");
       var action = Action.valueOf(text(data,"action"));
-      if (!Set.of(Action.PAUSE, Action.RESUME, Action.STOP).contains(action)
+      if (!Set.of(Action.PAUSE, Action.RESUME, Action.STOP, Action.ACTIVATE, Action.ROLLBACK).contains(action)
           || !identity(operation).equals(text(data,"operationId"))) throw new IllegalArgumentException();
       intent = new Intent(text(data,"requestId"), action, text(data,"controlRevision"), null, null, null,
           operation, text(data,"runScope"), text(data,"version"), text(data,"ownerEpoch"));
@@ -80,6 +80,10 @@ public final class PointLifecycleController {
       row.put("runScope", intent.runScope());
       row.put("version", intent.version());
       row.put("ownerEpoch", intent.ownerEpoch());
+    }
+    if (intent.action().transfer()) {
+      row.put("effectiveVersion", result.effectiveVersion());
+      row.put("nextPosition", result.nextPosition());
     }
     row.put("phase", result.phase());
     row.put("reason", result.reason());

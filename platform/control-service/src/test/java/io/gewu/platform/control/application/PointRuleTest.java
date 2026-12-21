@@ -12,6 +12,12 @@ import io.gewu.platform.control.persistence.PointRuleMapper.Ticket;
 import io.gewu.platform.plan.WorkerPreparation;
 import io.gewu.platform.control.ingress.KafkaAcquisitionSource;
 import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.Revision;
+import io.gewu.platform.plan.PartitionCommit.Boundary;
+import io.gewu.platform.plan.PartitionCommit.Partition;
+import io.gewu.platform.plan.ResultDelivery.Target;
+import io.gewu.platform.control.domain.PointCompatibility;
 import io.gewu.platform.plan.ExecutionPlanCodec;
 import java.nio.file.*;
 import java.util.*;
@@ -55,6 +61,27 @@ class PointRuleTest {
     assertSame(v3, stopped.published());
   }
 
+  @Test void transferKeepsScopeButFencesOldCommandsAndStoppedRuns() {
+    var release = new Material("candidate", "operator", "g", "2", digest, digest, "", "", "V4");
+    var running = new State(scope, "g", 3, release, run, Status.RUNNING, null, 1, "worker", "s");
+    var partition = new Partition(new Identity("plant"), new Identity(run.owner()), new Identity("V3"),
+        new Identity("associate"), new Identity("G1"));
+    var segment = new Segment(run.owner(), 0, 1, new Boundary(partition, 0, 0, new PackageDigest(digest)),
+        new Boundary(partition, 3, 3, new PackageDigest(digest)));
+    var activate = control(Action.ACTIVATE, "3", "1");
+    var next = running.transfer(activate, release.forRun("operator"), host, segment);
+    assertEquals(run.owner(), next.operation());
+    assertNotEquals(next.operation(), next.run().owner());
+    assertEquals(2, next.epoch());
+    assertEquals(run, next.rollback());
+    assertEquals(3, next.previous().end().nextPosition());
+    assertTrue(next.actions().contains(Action.ROLLBACK));
+    assertThrows(RunStartException.class, () -> next.require(activate));
+    var stopped = running.transition(control(Action.STOP, "3", "1"), null, null);
+    assertThrows(RunStartException.class, () -> stopped.transfer(activate, release.forRun("operator"), host, segment));
+    assertEquals(next, PointLifecycle.decode(ControlJson.write(next), scope));
+  }
+
   @Test void firstGrantPrecedesObservationAndRevocationBetweenReadAndCommitPreventsAppend() throws Exception {
     var db = mock(PointRuleMapper.class);
     var protection = mock(PointProtection.class);
@@ -79,6 +106,17 @@ class PointRuleTest {
     var instance = release.forRun("operator");
     var state = new State(location, "g", 2, release, instance, Status.RUNNING, null, 1, "worker", "s");
     var sessions = new PointSessions(db, tx, protection, source, "topic", space);
+    var initial = new State(location, "g", 1, release, null, Status.IDLE, null, 0, null, null);
+    var sink = mock(PartitionDelivery.Sink.class);
+    var receiver = new Target(new Identity("A"), new Revision("7"));
+    var enabled = new PointSessions(db, tx, protection, source, "topic", space, Map.of(receiver, sink));
+    enabled.checkTargets(initial, instance);
+    var wrong = new PointSessions(db, tx, protection, source, "topic", space,
+        Map.of(new Target(new Identity("A"), new Revision("8")), sink));
+    assertEquals("TARGET_BINDING_UNAVAILABLE",
+        assertThrows(RunStartException.class, () -> wrong.checkTargets(initial, instance)).code());
+    assertTrue(PointCompatibility.compare(release, instance, space).compatible());
+    verifyNoInteractions(sink);
     var entries = new ArrayList<String>();
     var revision = new AtomicLong(1);
     when(db.lock(space, "g")).thenAnswer(call -> revision.get());
@@ -110,6 +148,56 @@ class PointRuleTest {
     verify(source, times(1)).sample("topic", origin.sourceInstanceId(), 0, 0, 16);
     verify(db).update(space, "g", instance.owner(), 3, ControlJson.write(state.pause("SCOPE_DENIED")));
     assertEquals(1, entries.size());
+  }
+
+  @Test void concurrentStopWinsEvenIfOriginalReferencesHaveAlreadyBeenReleased() throws Exception {
+    var db = mock(PointRuleMapper.class);
+    var protection = mock(PointProtection.class);
+    var sessions = mock(PointSessions.class);
+    var actor = new Actor("tenant", "org", "plant-a", "operator", "service", Long.MAX_VALUE);
+    var body = Files.readAllBytes(Path.of("../docs/point-admission/frozen.json"));
+    var payload = new String(body, java.nio.charset.StandardCharsets.UTF_8);
+    var snapshot = Files.readString(Path.of("../build-verification/src/test/resources/point-contracts/v1/snapshot-1.json"));
+    var hash = PackageDigest.ofBytes(body).value();
+    var current = new Material("run", "operator", "g", "1", digest, hash, payload, snapshot, "V3");
+    var candidate = new Material("candidate", "operator", "g", "2", digest, hash, payload, snapshot, "V4");
+    var before = new State(Scope.of(actor), "g", 3, candidate, current, Status.RUNNING, null, 1, "worker", "s");
+    var stopped = new State(Scope.of(actor), "g", 4, candidate, current, Status.STOPPED, null, 1, "worker", "s");
+    var intent = new Intent("late", Action.ACTIVATE, "3", null, null, null, "run", "run", "V3", "1");
+    when(protection.authorize("token", "plant-a")).thenReturn(actor);
+    when(db.byOperation("plant-a", "run")).thenReturn(ControlJson.write(before));
+    when(db.state("plant-a", "g")).thenReturn(ControlJson.write(stopped));
+    when(db.finish(eq("plant-a"), eq("late"), anyString(), anyString())).thenReturn(1);
+
+    var service = new PointLifecycle(db, null, protection, sessions, "plant-a");
+    var rejected = service.submit("token", "plant-a", intent);
+    assertEquals("REJECTED", rejected.phase());
+    assertEquals("CONTROL_REVISION_CONFLICT", rejected.reason());
+    verify(protection, never()).check(anyString(), any(), eq(current), any());
+    verify(protection, never()).acquire(anyString(), any(), any());
+    verifyNoInteractions(sessions);
+  }
+
+  @Test void unknownAuthorityStopsBeforeSamplingOrAppending() {
+    var running = new State(scope, "g", 2, v3, run, Status.RUNNING, null, 1, "worker", "s");
+    var db = mock(PointRuleMapper.class);
+    var source = mock(KafkaAcquisitionSource.class);
+    var protection = mock(PointProtection.class);
+    var tx = mock(TransactionTemplate.class);
+    doAnswer(call -> {
+      call.getArgument(0, java.util.function.Consumer.class).accept(null);
+      return null;
+    }).when(tx).executeWithoutResult(any());
+    when(db.state("plant", "g")).thenReturn(ControlJson.write(running))
+        .thenThrow(new IllegalStateException("authority unavailable"));
+    when(db.lock("plant", "g")).thenReturn(2L);
+    var sessions = new PointSessions(db, tx, protection, source, "topic", "plant");
+    sessions.changed(running, Action.START, "token");
+    sessions.advance();
+    sessions.advance();
+    verify(db).update("plant", "g", run.owner(), 3, ControlJson.write(running.pause("POINT_PROGRESS_UNKNOWN")));
+    verify(db, never()).append(anyString(), anyLong(), anyString());
+    verifyNoInteractions(source, protection);
   }
 
   @Test void replayIsReadOnlyAndBoundToActorSpaceAndOriginalIntent() {

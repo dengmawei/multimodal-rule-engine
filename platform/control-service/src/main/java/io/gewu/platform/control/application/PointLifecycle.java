@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.domain.RunStart.Actor;
+import io.gewu.platform.control.domain.PointCompatibility;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.persistence.PointRuleMapper;
 import io.gewu.platform.control.persistence.PointRuleMapper.Ticket;
@@ -19,16 +20,29 @@ public final class PointLifecycle {
   record Cleanup(Scope scope, Material material) {}
   record Request(Scope scope, Intent intent) {}
   public record Receipt(Intent intent, String phase, String reason, String instance, String revision,
-                        String effectiveOperation) {}
+                        String effectiveOperation, String effectiveVersion, String nextPosition) {
+    public Receipt(Intent intent, String phase, String reason, String instance, String revision,
+                   String effectiveOperation) {
+      this(intent, phase, reason, instance, revision, effectiveOperation, null, null);
+    }
+  }
 
   private final PointRuleMapper db;
   private final TransactionTemplate tx;
   private final PointProtection protection;
   private final PointSessions sessions;
   private final String space;
+  private final long waitNanos;
 
   public PointLifecycle(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
                         PointSessions sessions, String space) {
+    this(db, tx, protection, sessions, space, 30000);
+  }
+
+  public PointLifecycle(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
+                        PointSessions sessions, String space, long waitMillis) {
+    if (waitMillis < 100 || waitMillis > 240000) throw new IllegalArgumentException("POINT_WAIT_INVALID");
+    this.waitNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(waitMillis);
     this.db = db;
     this.tx = tx;
     this.protection = protection;
@@ -66,6 +80,15 @@ public final class PointLifecycle {
     result.put("reason", state.reason());
     result.put("ownerEpoch", Long.toString(state.epoch()));
     result.put("actions", state.actions());
+    if (state.run() != null) {
+      result.put("operationId", state.operation());
+      result.put("transfer", sessions.progress(state));
+      for (var action : state.actions()) {
+        if (action.transfer()) {
+          result.put(action.name(), PointCompatibility.compare(state.run(), state.destination(action), space));
+        }
+      }
+    }
     return result;
   }
 
@@ -105,6 +128,7 @@ public final class PointLifecycle {
   public Receipt submit(String bearer, String requested, Intent intent) {
     var actor = authorize(bearer, requested);
     var scope = Scope.of(actor);
+    long started = System.nanoTime();
     var prior = db.ticket(space, intent.requestId());
     if (prior != null) return replay(actor, prior, intent);
 
@@ -117,6 +141,12 @@ public final class PointLifecycle {
       acquired = switch (intent.action()) {
         case PUBLISH -> protection.publish(bearer, actor, intent);
         case START -> before.published().forRun(actor.actorId());
+        case ACTIVATE, ROLLBACK -> {
+          var destination = before.destination(intent.action());
+          var report = PointCompatibility.compare(before.run(), destination, space);
+          if (!report.compatible()) throw new RunStartException("POINT_STATE_INCOMPATIBLE", 409);
+          yield destination.forRun(actor.actorId());
+        }
         default -> null;
       };
     } catch (RunStartException refused) {
@@ -134,51 +164,94 @@ public final class PointLifecycle {
 
     State next;
     try {
+      if (intent.action().transfer()) {
+        // 候选独立持有包和快照。旧发布可能已经释放，反向交接必须重新准入。
+        if (intent.action() == Action.ACTIVATE) {
+          protection.check(bearer, actor, before.published(), PointProtection.Check.ACTIVE);
+        }
+        // 等待期间停止可能已经释放原持有者。先查控制修订，避免将已停止误报为快照故障。
+        requireCurrent(before);
+        var origin = protection.check(bearer, actor, before.run(), PointProtection.Check.ACTIVE);
+        if (!before.worker().equals(origin.workerId()) || !before.session().equals(origin.sessionId())) {
+          throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+        }
+      }
+      if (acquired != null && intent.action() != Action.PUBLISH) sessions.checkTargets(before, acquired);
       if (acquired != null) protection.acquire(bearer, scope, acquired);
       WorkerPreparation.IdentityProof host = null;
       if (acquired != null || intent.action() == Action.RESUME) {
         var check = intent.action() == Action.PUBLISH ? PointProtection.Check.PUBLISH : PointProtection.Check.START;
         host = protection.check(bearer, actor, acquired == null ? before.run() : acquired, check);
       }
-      next = before.transition(intent, acquired, host);
+      if (intent.action().transfer() && (!before.worker().equals(host.workerId())
+          || !before.session().equals(host.sessionId()))) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
       if (before.revision() == 0) db.ensure(space, before.graph(), ControlJson.write(before));
 
       var refreshed = authorize(bearer, requested);
       if (!scope.equals(Scope.of(refreshed)) || !actor.actorId().equals(refreshed.actorId())) {
         throw new RunStartException("SCOPE_DENIED", 403);
       }
-      apply(ticket, intent, before, next, refreshed);
+      next = apply(ticket, intent, before, acquired, host, refreshed, started);
     } catch (RunStartException failure) {
-      return reject(ticket, intent, failure.code());
+      return rejectPreparation(ticket, intent, before, failure.code());
     } catch (RuntimeException uncertain) {
       // 即使提交响应丢失，条件结算也不能把已生效命令改判为失败或释放其保护。
       var frames = uncertain.getStackTrace();
       LoggerFactory.getLogger(getClass()).warn("均温命令未完成 {} {}", uncertain.getClass().getSimpleName(),
           frames.length == 0 ? "" : frames[0]);
-      return reject(ticket, intent, "POINT_PREPARATION_FAILED");
+      return rejectPreparation(ticket, intent, before, "POINT_PREPARATION_FAILED");
     }
 
     sessions.changed(next, intent.action(), bearer);
     return replay(actor, db.ticket(space, intent.requestId()), intent);
   }
 
-  private void apply(Ticket ticket, Intent intent, State before, State next, Actor actor) {
+  private void requireCurrent(State before) {
+    if (state(before.scope(), before.graph()).revision() != before.revision()) throw conflict();
+  }
+
+  private Receipt rejectPreparation(Ticket ticket, Intent intent, State before, String reason) {
+    if (intent.action().transfer()) {
+      // 远程准备与停止可以并发。修订变化优先解释失败，已提交的原回执仍由条件结算保护。
+      try {
+        requireCurrent(before);
+      } catch (RunStartException failure) {
+        reason = failure.code();
+      }
+    }
+    return reject(ticket, intent, reason);
+  }
+
+  private State apply(Ticket ticket, Intent intent, State before, Material acquired,
+                      WorkerPreparation.IdentityProof host, Actor actor, long started) {
     var retired = switch (intent.action()) {
-      case STOP -> before.run();
+      case STOP, ACTIVATE, ROLLBACK -> before.run();
       case PUBLISH -> before.published();
       default -> null;
     };
-    var receipt = new Receipt(intent, "CONFIRMED", null, next.status().name(),
-        Long.toString(next.revision()), next.operation());
-    tx.executeWithoutResult(status -> {
+    return tx.execute(status -> {
       if (db.lock(space, before.graph()) != before.revision()) throw conflict();
       if (actor.validUntilMillis() <= System.currentTimeMillis()) throw new RunStartException("SCOPE_DENIED", 403);
-      if (intent.action() == Action.START || intent.action() == Action.RESUME) sessions.grant(next);
+      // 所有远程准备都在锁外。停止先提交则修订不再匹配，等待超时不会强切。
+      boolean transfer = intent.action().transfer();
+      var next = transfer ? before.transfer(intent, acquired, host, sessions.seal(before, acquired))
+          : before.transition(intent, acquired, host);
+      if (transfer || intent.action() == Action.START || intent.action() == Action.RESUME) sessions.grant(next);
+
+      var receipt = new Receipt(intent, "CONFIRMED", null, next.status().name(),
+          Long.toString(next.revision()), next.operation(), transfer ? next.run().version() : null,
+          transfer ? Long.toString(next.previous().end().nextPosition()) : null);
 
       if (db.update(space, next.graph(), next.operation(), next.revision(), ControlJson.write(next)) != 1
           || db.finish(space, ticket.requestId(), ControlJson.write(receipt), cleanup(next.scope(), retired)) != 1) {
         throw conflict();
       }
+      // 许可、规则头和命令结算必须一起回滚，包含等待行锁期间到期的请求。
+      if (actor.validUntilMillis() <= System.currentTimeMillis()) throw new RunStartException("SCOPE_DENIED", 403);
+      if (transfer && System.nanoTime() - started >= waitNanos) {
+        throw new RunStartException("POINT_TRANSFER_TIMEOUT", 409);
+      }
+      return next;
     });
   }
 

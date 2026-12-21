@@ -12,9 +12,15 @@ public final class PointPartitionJournal implements Journal {
   private final PointRuleMapper db;
   private final TransactionTemplate tx;
   private final State state;
+  private final String journal;
   private long number;
 
   public PointPartitionJournal(PointRuleMapper db, TransactionTemplate tx, State state) {
+    this(db, tx, state, state.run().owner());
+  }
+
+  public PointPartitionJournal(PointRuleMapper db, TransactionTemplate tx, State state, String journal) {
+    this.journal = journal;
     this.db = db;
     this.tx = tx;
     this.state = state;
@@ -22,7 +28,7 @@ public final class PointPartitionJournal implements Journal {
 
   @Override public void recover(Consumer<Entry> reader) {
     while (true) {
-      var page = db.entries(state.operation(), number);
+      var page = db.entries(journal, number);
       for (String body : page) {
         reader.accept(WorkerPreparationCodec.read(body.getBytes(UTF_8), Entry.class));
         number++;
@@ -40,7 +46,11 @@ public final class PointPartitionJournal implements Journal {
       if (revision != expected || state.status() != Status.RUNNING) {
         throw new IllegalStateException("PARTITION_FENCED");
       }
-      db.append(state.operation(), number + 1, body);
+      // 封存日志仅允许按原帧结算交付，任何计算和新许可都必须落在当前版本。
+      if (!journal.equals(state.run().owner()) && entry.delivery() == null) {
+        throw new IllegalStateException("SEGMENT_SEALED");
+      }
+      db.append(journal, number + 1, body);
       beforeCommit.run();
     });
     number++;

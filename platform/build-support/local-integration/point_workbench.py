@@ -119,14 +119,20 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
     sdk = worker.original["identity"]["sdkDigest"]
     bridge = secret()
     options = ""
+    targets = {}
+    transfer = getattr(env.tools, "case", None) == "transfer"
     if lifecycle is not None:
         lifecycle.update(endpoint=endpoint, topic=topic, pkg=pkg, control=tokens["control"], asset=asset,
                          reader=tokens["reader"], database=db["control"])
         options = "gewu.run-start.point-lifecycle-enabled=true\n"
+    if transfer:
+        from point_transfer import receivers
+        extra, targets = receivers(env)
+        options += extra
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
                         options + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
                         {"workbench.token": bridge, "worker.token": worker.token,
-                         "worker.origin": f"http://{HOST}:{worker.number}", "request.timeout-millis": 60000})
+                         "worker.origin": f"http://{HOST}:{worker.number}", "request.timeout-millis": 60000} | targets)
     snapshot = prepare_assets(env, api, space, tokens, topic, asset)
 
     # 仅为独立样例批准本轮实际来源与 R1 快照。沿用样例连接器描述，不授予任何外发权限。
@@ -139,15 +145,26 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
         if "sourceInstanceId" in config:
             config["sourceInstanceId"] = snapshot["stream"]["ref"]["sourceInstanceId"]
         binding["configJson"] = json.dumps(config, separators=(",", ":"))
+    grants = f"{space}/A/7"
+    if transfer:
+        grants += f",{space}/B/1"
+        sink, = [item for item in profile["bindings"] if item["role"] == "SINK"]
+        for version in ("V4", "V4-denied", "V5"):
+            config = json.loads(sink["configJson"])
+            config.update(ruleVersion=version, targets=config["targets"] + [dict(id="B", bindingRevision="1")])
+            profile["bindings"].append(sink | dict(configJson=json.dumps(config)))
     write(Path(files["gewu.graph-workbench.profile-file"]), json.dumps(profile))
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
-    _, wb = registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
+    workbench, wb = registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
 gewu.t05.proxy-enabled=true
 gewu.t05.package-service-mode=discovery
 gewu.t05.package-service-id=package-service
-gewu.graph-workbench.result-target-grants={space}/A/7
+gewu.graph-workbench.result-target-grants={grants}
 gewu.run-preparation.enabled=true
 """, files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
+    if transfer:
+        lifecycle.update(assets=tokens["assets"], workbench=workbench, wb=wb, registry=registry,
+                         profile=Path(files["gewu.graph-workbench.profile-file"]))
     if observation is not None:
         observation.update(endpoint=endpoint, cluster=cluster, port=port())
     if diagnosis is not None:
@@ -160,6 +177,8 @@ def browser(data, output, stage, **params):
     script = "point-observation" if stage == "observation" else "point-admission"
     if stage in ("publish", "pause", "resume", "stop"):
         script = "point-lifecycle"
+    if stage.startswith("transfer-"):
+        script = "point-transfer"
     subprocess.run(["node", f"tests/acceptance/{script}.mjs"], cwd=UI, check=True, timeout=360,
                    text=True, input=json.dumps(data | params | dict(output=str(output), stage=stage)))
     return json.loads((output / (stage + ".json")).read_bytes())
@@ -223,6 +242,9 @@ def observe(env, cp, broker, data, graph, output, trial=False):
 
 
 def verify(env, output, late):
+    if env.tools.case == "transfer":
+        from point_transfer import verify_transfer
+        return verify_transfer(env, output)
     if env.tools.case == "lifecycle":
         from point_lifecycle import verify_lifecycle
         return verify_lifecycle(env, output)
@@ -252,7 +274,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle"), default="all")
+    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer"), default="all")
     args = parser.parse_args()
     args.graph_minio = args.minio
     args.output.mkdir(parents=True, exist_ok=False)
@@ -260,7 +282,7 @@ def main():
     extended = "\\\\?\\"
     if sys.platform == "win32" and not parent.startswith("\\\\"):
         parent = extended + parent
-    for case in ((args.case,) if args.case in ("trial", "lifecycle") else ("late", "normal")):
+    for case in ((args.case,) if args.case in ("trial", "lifecycle", "transfer") else ("late", "normal")):
         if args.case not in ("all", case):
             continue
         output = args.output / case

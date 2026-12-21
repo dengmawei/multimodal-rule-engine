@@ -11,7 +11,10 @@ import java.util.*;
 public final class PointRule {
   private PointRule() {}
 
-  public enum Action { PUBLISH, START, PAUSE, RESUME, STOP }
+  public enum Action { PUBLISH, START, PAUSE, RESUME, STOP, ACTIVATE, ROLLBACK;
+
+    public boolean transfer() { return this == ACTIVATE || this == ROLLBACK; }
+  }
   public enum Status { IDLE, RUNNING, PAUSED, STOPPED }
 
   public record Intent(String requestId, Action action, String controlRevision, String graphId,
@@ -79,13 +82,47 @@ public final class PointRule {
     }
   }
 
+  /** 旧日志永久按原版本解释。切点引用包含完整前驱摘要，换版只接续位置，不跨版本复用许可。 */
+  public record Segment(String journal, long baseEpoch, long epoch,
+                        PartitionCommit.Boundary start, PartitionCommit.Boundary end) {}
+
   public record State(Scope scope, String graph, long revision, Material published, Material run,
-                      Status status, String reason, long epoch, String worker, String session) {
-    public String operation() { return run == null ? null : run.owner(); }
+                      Status status, String reason, long epoch, String worker, String session,
+                      List<Segment> history, Material rollback) {
+    public State {
+      history = history == null ? List.of() : List.copyOf(history);
+    }
+
+    public State(Scope scope, String graph, long revision, Material published, Material run,
+                 Status status, String reason, long epoch, String worker, String session) {
+      this(scope, graph, revision, published, run, status, reason, epoch, worker, session, List.of(), null);
+    }
+
+    public String operation() {
+      return history.isEmpty() ? run == null ? null : run.owner() : history.get(0).journal();
+    }
+
+    public Segment previous() { return history.isEmpty() ? null : history.get(history.size() - 1); }
+    public long baseEpoch() { return previous() == null ? 0 : previous().epoch(); }
+    public Material destination(Action action) { return action == Action.ROLLBACK ? rollback : published; }
+
+    public State transfer(Intent intent, Material acquired, WorkerPreparation.IdentityProof host, Segment sealed) {
+      require(intent);
+      var segments = new ArrayList<>(history);
+      segments.add(sealed);
+      return new State(scope, graph, revision + 1, published, acquired, Status.RUNNING, null,
+          Math.incrementExact(epoch), host.workerId(), host.sessionId(), segments,
+          intent.action() == Action.ROLLBACK ? null : run);
+    }
 
     public List<Action> actions() {
       return switch (status) {
-        case RUNNING -> List.of(Action.PAUSE, Action.STOP);
+        case RUNNING -> {
+          var allowed = new ArrayList<>(List.of(Action.PAUSE, Action.STOP));
+          if (!run.version().equals(published.version())) allowed.add(Action.ACTIVATE);
+          if (rollback != null) allowed.add(Action.ROLLBACK);
+          yield List.copyOf(allowed);
+        }
         case PAUSED -> List.of(Action.RESUME, Action.STOP);
         default -> List.of();
       };
@@ -118,22 +155,23 @@ public final class PointRule {
               || (run != null && acquired.version().equals(run.version()))) {
             throw new RunStartException("VERSION_ALREADY_PUBLISHED", 409);
           }
-          yield new State(scope, graph, revision + 1, acquired, run, status, reason, epoch, worker, session);
+          yield new State(scope, graph, revision + 1, acquired, run, status, reason, epoch, worker, session, history, rollback);
         }
         case START -> new State(scope, graph, revision + 1, published, acquired, Status.RUNNING,
             null, 1, host.workerId(), host.sessionId());
         case RESUME -> new State(scope, graph, revision + 1, published, run, Status.RUNNING,
-            null, epoch + 1, host.workerId(), host.sessionId());
+            null, epoch + 1, host.workerId(), host.sessionId(), history, rollback);
+        case ACTIVATE, ROLLBACK -> throw new IllegalStateException("SEALED_BOUNDARY_REQUIRED");
         case PAUSE -> pause(null);
         case STOP -> new State(scope, graph, revision + 1, published, run, Status.STOPPED,
-            null, epoch, worker, session);
+            null, epoch, worker, session, history, rollback);
       };
     }
 
     public State pause(String failure) {
       if (status != Status.RUNNING) throw conflict();
       return new State(scope, graph, revision + 1, published, run, Status.PAUSED,
-          failure, epoch, worker, session);
+          failure, epoch, worker, session, history, rollback);
     }
   }
 

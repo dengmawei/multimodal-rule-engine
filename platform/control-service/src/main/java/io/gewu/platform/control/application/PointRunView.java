@@ -29,6 +29,11 @@ final class PointRunView {
   private Rejection rejected;
 
   PointRunView(Run run, PartitionCoordinator control, Supplier<Release> latest) {
+    this(run, control, latest, null, List.of());
+  }
+
+  PointRunView(Run run, PartitionCoordinator control, Supplier<Release> latest,
+               Boundary inheritedStart, List<PointGroup.Sample> samples) {
     this.run = run;
     this.control = control;
     this.latest = Objects.requireNonNull(latest);
@@ -38,9 +43,14 @@ final class PointRunView {
     var ref = release.snapshot().ref();
     var digest = PlanningFingerprint.of("point-group-mean-v1", List.of(List.of(ref, release.validityMillis())));
     if (!key.spaceId().equals(ref.spaceId()) || !key.partitionId().equals(ref.groupId())
-        || !key.version().equals(release.version()) || !start.frameDigest().equals(digest)
+        || !key.version().equals(release.version())
+        || !(inheritedStart == null ? start.frameDigest().equals(digest) : start.equals(inheritedStart))
         || io.gewu.platform.control.domain.RunStart.isDebugIdentity(key.runScope().value())) {
       throw new IllegalArgumentException("POINT_RUN_MISMATCH");
+    }
+    for (var sample : samples) {
+      times.put(sample.asset(), sample.time());
+      eventTime = Math.max(eventTime, sample.time());
     }
   }
 
@@ -91,9 +101,14 @@ final class PointRunView {
     return result;
   }
 
-  private Map<String, String> delivery(Status status) {
+  Map<String, String> delivery(Status status) {
     var p = status.progress();
     if (!run.running().targets().contains(p.delivery().target())) throw new IllegalStateException("POINT_TARGET_MISMATCH");
+    return deliveryIdentity(status);
+  }
+
+  static Map<String, String> deliveryIdentity(Status status) {
+    var p = status.progress();
     var item = identity(p);
     item.put("state", status.hold() == Hold.NONE ? p.state().name() : status.hold().name());
     if (p.receiptId() != null) {

@@ -52,11 +52,19 @@ public final class PartitionCoordinator implements AutoCloseable {
   private final Map<Long, Candidate> frames = new HashMap<>();
   private final PartitionDelivery deliveries = new PartitionDelivery();
   private final Set<Identity> inFlight = new HashSet<>();
+  private final long baseEpoch;
   private Boundary head;
   private Grant owner;
   private boolean stopped;
 
   public PartitionCoordinator(Boundary start, Access access, Journal journal) {
+    this(start, access, journal, 0);
+  }
+
+  /** 新版本的帧序号从零开始，写权代次则接续上一个已封存分区，不能回到第一代。 */
+  PartitionCoordinator(Boundary start, Access access, Journal journal, long baseEpoch) {
+    if (baseEpoch < 0) throw new IllegalArgumentException("PARTITION_EPOCH_INVALID");
+    this.baseEpoch = baseEpoch;
     if (start.commitSeq() != 0) throw new IllegalArgumentException("PARTITION_START_REQUIRED");
     this.access = Objects.requireNonNull(access);
     this.journal = Objects.requireNonNull(journal);
@@ -227,7 +235,7 @@ public final class PartitionCoordinator implements AutoCloseable {
   }
 
   private long epoch() {
-    return owner == null ? 0 : owner.permit().ownerEpoch();
+    return owner == null ? baseEpoch : owner.permit().ownerEpoch();
   }
 
   /** 跨代次读取已提交增量。每次取证和最终放行都在同一分区锁下重查许可及冻结头。 */

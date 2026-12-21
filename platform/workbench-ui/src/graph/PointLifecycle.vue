@@ -5,7 +5,8 @@ const bySession=new WeakMap();
 <script setup>
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {useWorkspace} from '../shell/workspace.js';
-import {RunApi,label} from '../run/diagnostics.js';
+import TransferReport from '../run/TransferReport.vue';
+import {RunApi,label,transfers,transferable,intentFor} from '../run/diagnostics.js';
 import {createCommand} from '../shared/command.js';
 import CommandConfirmation from '../shared/CommandConfirmation.vue';
 import {readFailure} from '../shared/interaction.js';
@@ -27,7 +28,8 @@ const terminal=computed(()=>['CONFIRMED','REJECTED'].includes(pending.value?.com
 const canSubmit=computed(()=>props.active&&data.value&&!loading.value&&pending.value&&
   data.value.controlRevision===pending.value.intent.controlRevision&&
   (pending.value.intent.action==='PUBLISH'?publishable.value&&pending.value.intent.graphRevision===props.draft.revision&&
-    pending.value.intent.planFingerprint===props.fingerprint:startable.value));
+    pending.value.intent.planFingerprint===props.fingerprint:pending.value.destination?
+      transferable(data.value,pending.value.intent.action):startable.value));
 
 async function refresh(){
   if(!props.active||signal.aborted)return;
@@ -52,14 +54,17 @@ function clear(){
 function prepare(action){
   if(!data.value||pending.value||!props.active||loading.value)return;
   const publish=action==='PUBLISH';
-  if(publish?!publishable.value:!startable.value)return;
+  const transfer=Object.hasOwn(transfers,action);
+  if(transfer?!transferable(data.value,action):publish?!publishable.value:!startable.value)return;
   const version=data.value.published;
-  const intent=Object.freeze({action,graphId:graph,requestId:crypto.randomUUID(),
+  const intent=transfer?intentFor({...data.value,runScope:data.value.operationId,version:data.value.run.version},
+    action,crypto.randomUUID()):Object.freeze({action,graphId:graph,requestId:crypto.randomUUID(),
     graphRevision:publish?props.draft.revision:version.graphRevision,
     planFingerprint:publish?props.fingerprint:version.planFingerprint,controlRevision:data.value.controlRevision});
+  const destination=data.value[action]?.to;
   const command=createCommand({requestId:intent.requestId,signal,timeoutMs:85000,
-    submit:()=>canSubmit.value?api.command(intent,false):null,verify:()=>api.command(intent,true)});
-  pending.value={intent,command,version:publish?null:version};
+    submit:()=>canSubmit.value?api.command(intent,false,destination):null,verify:()=>api.command(intent,true,destination)});
+  pending.value={intent,command,version:publish?null:version,destination};
   requests.set(graph,pending.value);
 }
 watch(terminal,done=>{if(done)refresh();});
@@ -107,19 +112,26 @@ defineExpose({async open(){
         </div>
       </div>
       <p v-if="data.published&&(dirty||draft.revision!==data.published.graphRevision)">草稿已变化，启动仍使用已发布修订。</p>
+      <TransferReport :row="data"/>
       <template v-if="!pending">
+        <template v-for="(name,action) in transfers" :key="action">
+          <button class="primary" v-if="transferable(data,action)" :disabled="loading" @click="prepare(action)">{{name}}</button>
+        </template>
         <button v-if="publishable" class="secondary" :disabled="loading" @click="prepare('PUBLISH')">发布此修订</button>
         <button v-if="startable" class="primary" :disabled="loading" @click="prepare('START')">启动已发布版</button>
-        <button v-if="data.run" class="secondary" @click="navigate('run',{operation:data.run.id,group:data.run.groupId})">查看进度与运维操作</button>
+        <button v-if="data.run" class="secondary" @click="navigate('run',{operation:data.operationId??data.run.id,group:data.run.groupId})">查看进度与运维操作</button>
       </template>
     </template>
     <template v-if="pending">
       <CommandConfirmation :command="pending.command" :allow-submit="!!canSubmit" :allow-verify="active"
-        :title="pending.version?'核对并启动':'核对并发布'" @cancel="clear">
-        <p v-if="pending.version">启动 {{pending.version.version}}，按快照 R{{pending.version.snapshotRevision}}
+        :title="pending.destination?'核对并'+transfers[pending.intent.action]:pending.version?'核对并启动':'核对并发布'" @cancel="clear">
+        <p v-if="pending.destination">{{pending.intent.version}} → {{pending.destination}} · 持有代次 {{pending.intent.ownerEpoch}}。
+          按生效时的最新提交接续，保留旧交付责任，不补发历史结果。即使没有输出也继承已提交的成员状态。</p>
+        <p v-else-if="pending.version">启动 {{pending.version.version}}，按快照 R{{pending.version.snapshotRevision}}
           消费正式来源。{{pending.version.members.join('、')}} → {{pending.version.targets.join('、')}}</p>
         <p v-else>冻结保存的修订、包、快照与目标。发布不会启动或替换正在运行的实例。</p>
-        <p>规则 {{graph}} · 修订 R{{pending.intent.graphRevision}}</p>
+        <p v-if="pending.destination">规则 {{graph}} · 控制修订 {{pending.intent.controlRevision}} · {{pending.intent.operationId}}</p>
+        <p v-else>规则 {{graph}} · 修订 R{{pending.intent.graphRevision}}</p>
         <code>{{pending.intent.planFingerprint}}</code>
       </CommandConfirmation>
       <button v-if="pending.command.state.phase==='READY'" @click="clear">取消操作</button>

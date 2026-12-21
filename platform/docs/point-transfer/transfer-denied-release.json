@@ -1,0 +1,81 @@
+{
+  "stage": "transfer-denied-release",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "3e3829d2-1dac-4526-b501-ad6ecbfaf761",
+        "action": "PUBLISH",
+        "controlRevision": "2",
+        "graphId": "8f128835-4b23-4704-a8ea-8b8de3c8c410",
+        "graphRevision": "2",
+        "planFingerprint": "sha256:597593e7656b23dfce55bf518f5839253ea9ec6fb949ab883c6ceb3ad6ac1425",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "3",
+        "effectiveOperation": "run-81281673-157f-44bf-8e1a-48db439a12f9"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "8f128835-4b23-4704-a8ea-8b8de3c8c410",
+    "controlRevision": "3",
+    "published": {
+      "id": "release-d05b3ac2-4cc3-4e46-9f58-3aa20cb3a2a5",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V4-denied",
+      "planFingerprint": "sha256:597593e7656b23dfce55bf518f5839253ea9ec6fb949ab883c6ceb3ad6ac1425",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "2",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "id": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:023d58a52942342b0db61701a1c2708e20d1f02d28654fd1b37227da175f2022",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+    "transfer": {
+      "frameDigest": "sha256:f1c8692e494e5614703bc102ad82a321fd69f5c9794d61027e890867b0e745f4",
+      "commitSeq": "2",
+      "segments": [],
+      "nextPosition": "2"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4-denied",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

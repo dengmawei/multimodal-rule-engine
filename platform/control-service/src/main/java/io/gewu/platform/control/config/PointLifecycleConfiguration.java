@@ -6,7 +6,12 @@ import io.gewu.platform.control.client.HttpRunPreparationAuthority;
 import io.gewu.platform.control.ingress.KafkaAcquisitionSource;
 import io.gewu.platform.control.persistence.PointRuleMapper;
 import java.io.IOException;
-import java.util.Set;
+import java.util.*;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.Revision;
+import io.gewu.platform.control.client.HttpResultSink;
+import io.gewu.platform.plan.ResultDelivery.Target;
+import java.time.Duration;
 import java.util.concurrent.*;
 import javax.sql.DataSource;
 import org.mybatis.spring.SqlSessionTemplate;
@@ -45,12 +50,26 @@ public class PointLifecycleConfiguration {
     var credentials = RunStartConfiguration.properties(env.getRequiredProperty("gewu.kafka-source.credentials-file"));
     var topic = env.getRequiredProperty("gewu.kafka-source.topic");
     var source = new KafkaAcquisitionSource(RunStartConfiguration.broker(env, credentials), Set.of(topic));
-    return new PointSessions(db, tx, protection, source, topic, space);
+    var sinks = new HashMap<Target, PartitionDelivery.Sink>();
+    var runtime = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
+    var bindings = env.getProperty("gewu.run-start.point-targets", "");
+    if (!bindings.isBlank()) {
+      for (var entry : bindings.split(",", -1)) {
+        var parts = entry.split("/", 3);
+        if (parts.length != 3) throw new IllegalArgumentException("POINT_TARGET_INVALID");
+        var target = new Target(new Identity(parts[0]), new Revision(parts[1]));
+        var token = ControlPersistence.required(runtime, "point.target." + parts[0] + "." + parts[1] + ".token");
+        var sink = new HttpResultSink(target, parts[2], token, Duration.ofSeconds(5));
+        if (sinks.putIfAbsent(target, sink) != null) throw new IllegalArgumentException("POINT_TARGET_DUPLICATE");
+      }
+    }
+    return new PointSessions(db, tx, protection, source, topic, space, sinks);
   }
 
   @Bean
-  PointLifecycle pointLifecycle(PointProtection protection, PointSessions sessions) {
-    return new PointLifecycle(db, tx, protection, sessions, space);
+  PointLifecycle pointLifecycle(PointProtection protection, PointSessions sessions, Environment env) {
+    return new PointLifecycle(db, tx, protection, sessions, space,
+        env.getProperty("gewu.run-start.point-transfer-wait-millis", Long.class, 30000L));
   }
 
   @Bean(destroyMethod="shutdownNow")

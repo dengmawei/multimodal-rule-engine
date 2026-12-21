@@ -1,0 +1,82 @@
+{
+  "stage": "transfer-previous",
+  "commands": [],
+  "after": {
+    "graphId": "8f128835-4b23-4704-a8ea-8b8de3c8c410",
+    "controlRevision": "5",
+    "published": {
+      "id": "release-2edca2b1-2f97-4ef8-9133-6d54a133f29f",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V4",
+      "planFingerprint": "sha256:ec655a68821a6849a0226fefe94572f47041940f2263545e167c533c8818a571",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "3",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "id": "run-1d10c4c2-ebca-46a8-bc75-e5ac23561873",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V4",
+      "planFingerprint": "sha256:ec655a68821a6849a0226fefe94572f47041940f2263545e167c533c8818a571",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "3",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "2",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "operationId": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+    "transfer": {
+      "frameDigest": "sha256:44ccbd4a871e3bb77f99a8dfc2a395ea19cc3c9d0b461e9daeff95d4150683f1",
+      "commitSeq": "0",
+      "segments": [
+        {
+          "commitSeq": "3",
+          "frameDigest": "sha256:13d3fc87286c8b40ba535aca09ce94ce8dbface853645fa89a5016f555a2496a",
+          "nextPosition": "3",
+          "version": "V3",
+          "deliveries": [
+            {
+              "effectId": "effect-e83f2129c647c1791a054aaff4b2a6ecd673ba06ec628f8610a89e839545e469",
+              "outputId": "output-57cd73d57835159b61da6fba9a37478a2243a552520b18fef1acb19e0c7a0f3b",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "UNKNOWN",
+              "bindingVersion": "7",
+              "attemptId": "attempt-b3ec624a1c08e6191f5fa7ad7557c4ec343b6c4db2d65b6a48db24e707fcd5b0"
+            }
+          ],
+          "epoch": "1"
+        }
+      ],
+      "nextPosition": "3"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  }
+}
