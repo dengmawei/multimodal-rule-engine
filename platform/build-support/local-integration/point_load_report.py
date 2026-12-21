@@ -8,7 +8,7 @@ import sys
 
 from fixture import PLATFORM, check
 from point_accounts import reconcile_entries
-from point_load import HOLD_US, LOST, PHASES, message
+from point_load import HOLD_US, LOST, PHASES, SUSTAINED, message
 
 
 def latency(values):
@@ -29,9 +29,27 @@ def legacy(name):
     return dict(result=result["event"], deadlineUs=deadline, last=last)
 
 
+def sustained_metrics(start, inputs, samples):
+    # 使用固定计划边界，禁止把停发后的排空时间折入供给窗口或只检查最后一次读数。
+    rate = (len(inputs)-1)*1e6/(inputs[-1]["broker"]-inputs[0]["broker"])
+    windows = []
+    for second in range(10, 61, 10):
+        cutoff = start + second*1_000_000
+        sent = sum(row["broker"] < cutoff for row in inputs)
+        ack = sum(row["ack"] < cutoff for row in inputs)
+        windows.append(dict(second=second, broker=sent, acknowledged=ack, outstanding=sent-ack))
+    peak = max(sent-1-ack for _, sent, _, _, _, ack in samples)
+    check(4.95 <= rate <= 5.05 and all(w["broker"] == w["second"]*5 for w in windows),
+          "sustained input missed schedule")
+    check(peak <= 5 and all(w["outstanding"] <= 2 for w in windows), "sustained backlog")
+    return dict(windows=windows, peakOutstanding=peak)
+
+
 def analyze(proof, monitors):
     records, timings = proof["records"], proof["timings"]
-    size = sum(count for _, count, _ in PHASES)
+    check(proof.get("profile", "baseline") in ("baseline", "sustained"), "unexpected profile")
+    phases = SUSTAINED if proof.get("profile") == "sustained" else PHASES
+    size = sum(count for _, count, _ in phases)
     check(len(records) == len(timings) == size, "incomplete load")
     check(proof["sourceInstance"] == proof["snapshot"]["stream"]["ref"]["sourceInstanceId"], "wrong source")
     for index, record in enumerate(records):
@@ -86,7 +104,7 @@ def analyze(proof, monitors):
     summary = {}
     first = 0
     previous = [0]*6
-    for period, (name, count, interval) in zip(proof["periods"], PHASES, strict=True):
+    for period, (name, count, interval) in zip(proof["periods"], phases, strict=True):
         end = first + count
         start, drain = period["start"], period["drained"]
         check((period["name"], period["count"], period["intervalMs"], period["first"]) == (name, count, interval, first)
@@ -128,6 +146,8 @@ def analyze(proof, monitors):
             latencyUs={a+"To"+b.title(): latency([t[b]-t[a] for t in rows]) for a,b,rows in
                        (("send","broker",inputs), ("broker","commit",inputs), ("commit","reserve",outputs),
                         ("reserve","ack",outputs), ("send","ack",outputs))})
+        if name == "sustained":
+            summary[name].update(sustained_metrics(start, inputs, samples))
         first = end
     check(all(0 < s[1] <= size for s in proof["samples"])
           and all(a[0] <= b[0] and a[1] <= b[1] for a,b in zip(proof["samples"], proof["samples"][1:])),
@@ -141,18 +161,22 @@ def analyze(proof, monitors):
 
 def chart(runs):
     """按原采样时刻画阶梯线。各列独立从供给开始对时，保留同一纵轴。"""
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 528" role="img">',
+    titles = ["突发 · 5 条/秒", "故障 · 5 条/秒", "降速 · 0.5 条/秒"]
+    if runs[0].get("profile") == "sustained":
+        titles.append("持续 · 5 条/秒")
+    width = 99 + 327*len(titles)
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 528" role="img">',
              '<title>两档取数的未提交输入和待结清交付，阴影为回执不可查期间</title>',
-             '<rect width="1080" height="528" fill="#fff"/>',
+             f'<rect width="{width}" height="528" fill="#fff"/>',
              '<g font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#233b4d">',
              '<text x="30" y="34" font-size="20" font-weight="bold">积压随时间变化</text>',
              '<text x="410" y="32" fill="#006a97">━  已收 Kafka 回执、未提交</text>',
              '<text x="640" y="32" fill="#b14512">━  已提交、待结清</text>',
              '<rect x="845" y="18" width="24" height="15" fill="#ebe5fb"/>',
              '<text x="878" y="32">回执不可查</text>']
-    limit = max(20, math.ceil(max(max(s[1]-s[2], s[2]-1-s[5])
+    limit = max(4, math.ceil(max(max(s[1]-s[2], s[2]-1-s[5])
                 for run in runs for s in run["samples"])/4)*4)
-    for col, title in enumerate(("突发 · 5 条/秒", "故障 · 5 条/秒", "降速 · 0.5 条/秒")):
+    for col, title in enumerate(titles):
         x = 94 + 327*col
         span = max(run["periods"][col]["drained"]-run["periods"][col]["start"] for run in runs)
         seconds = math.ceil(span/10_000_000)*10
@@ -215,6 +239,7 @@ def review(root):
         proof = json.loads((path / "run.json").read_bytes())
         check(proof["batch"] == batch, "wrong batch")
         if previous:
+            check(previous.get("profile") == proof.get("profile"), "different workloads")
             check(previous["artifacts"] == proof["artifacts"] and all(previous[key] != proof[key] for key in
                   ("operation", "sourceInstance", "topic", "graph")), "different build or reused resources")
         previous = proof

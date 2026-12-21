@@ -92,16 +92,18 @@ public final class RunPreparationController {
     var revision = new Revision(GraphDocuments.string(input,"graphRevision"));
     var fingerprint = new PackageDigest(GraphDocuments.string(input,"planFingerprint"));
     GraphRunPreparation.Prepared value;
+    GraphRunPreparation.Verified active = null;
     if (session == null) {
       var actor = packages.authorize(user.get(0),space);
       boolean published = mode != Mode.CURRENT;
-      value = published ? preparation.pinned(actor,graph,revision,fingerprint)
+      if (mode == Mode.ACTIVE) active = preparation.active(actor,graph,revision,fingerprint);
+      value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
           : preparation.forRun(actor,graph,revision,fingerprint);
       if (published && !PointAdmission.uses(value.plan())) throw new GraphException("PLAN_MISMATCH",409);
       if (PointAdmission.uses(value.plan())) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-        if (mode == Mode.ACTIVE) planner.recheckPointAccess(user.get(0), actor, graph, revision);
+        if (active != null) planner.recheckPointAccess(user.get(0), actor, active.graph());
         else if (published) planner.recheckPublishedPointPlan(user.get(0), actor, graph, revision, value.plan());
         else planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
       }
@@ -110,7 +112,7 @@ public final class RunPreparationController {
       if (sessions == null) throw new GraphException("DEBUG_DISABLED",404);
       value = sessions.preparation(user.get(0),space,session,graph,revision,fingerprint,preparation);
     }
-    var frozen = ExecutionPlanCodec.freeze(value.plan());
+    var frozen = active == null ? ExecutionPlanCodec.freeze(value.plan()) : active.frozen();
     return reply(200,Map.of("tenantId",value.tenantId(),"orgId",value.orgId(),"spaceId",value.spaceId(),
         "graphId",value.graphId(),"graphRevision",value.revision().value(),"planFingerprint",value.plan().planFingerprint().value(),
         "payloadDigest",frozen.digest().value(),"payload",frozen.payload()));

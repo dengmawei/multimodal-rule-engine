@@ -19,16 +19,19 @@ import io.gewu.platform.plan.PartitionCommit.Boundary;
 import io.gewu.platform.plan.PartitionCommit.Input;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 单机均温执行。委托身份只在当前进程内有效，重启必须显式恢复。观测读取不驱动执行。 */
-public final class PointSessions {
+public final class PointSessions implements AutoCloseable {
   private record Session(State state, String bearer) {}
 
   private final PointRuleMapper db;
   private final TransactionTemplate tx;
   private final PointProtection protection;
   private final KafkaAcquisitionSource source;
+  private KafkaAcquisitionSource.Reader reader;
+  private String readerOrigin;
   private final String topic;
   private final int batchSize;
   private final Map<Target, Sink> sinks;
@@ -49,7 +52,7 @@ public final class PointSessions {
   public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
                        KafkaAcquisitionSource source, String topic, String space,
                        Map<Target, Sink> sinks, int batchSize) {
-    // 只调整单次持锁取数的上限，逐帧授权、日志事务和目标交付顺序保持不变。
+    // 取数和每个目标的交付都有上限，逐帧授权、日志事务和目标交付顺序保持不变。
     if (batchSize < 1 || batchSize > 32) throw new IllegalArgumentException("POINT_BATCH_SIZE_INVALID");
     this.batchSize = batchSize;
     this.sinks = Map.copyOf(sinks);
@@ -129,10 +132,24 @@ public final class PointSessions {
         run != null && run.state.revision() == state.revision() ? run : new PartitionRun(state, false));
   }
 
-  public void advance() {
+  /** 客户端只归串行驱动所有。规则全部退出、进度异常或容器销毁时释放，不由观测线程关闭。 */
+  @Override public synchronized void close() {
+    var current = reader;
+    reader = null;
+    readerOrigin = null;
+    if (current != null) current.close();
+  }
+
+  public synchronized void advance() {
+    if (active.isEmpty()) {
+      close();
+      return;
+    }
     for (var session : active.values()) {
       var state = session.state();
       try {
+        var cached = local.get(state.graph());
+        if (cached != null && cached.state.revision() == state.revision() && cached.idle()) continue;
         if (PointLifecycle.decode(db.state(space, state.graph()), state.scope()).revision() != state.revision()) continue;
         var run = local(state);
         run.consume(session);
@@ -140,7 +157,11 @@ public final class PointSessions {
         local.remove(state.graph());
         String reason = failure instanceof RunStartException known ? known.code()
             : failure instanceof SecurityException ? "SCOPE_DENIED" : "POINT_PROGRESS_UNKNOWN";
-        fence(state, reason);
+        try {
+          fence(state, reason);
+        } finally {
+          close();
+        }
       }
     }
   }
@@ -190,6 +211,13 @@ public final class PointSessions {
     private PointGroup group;
     private Input accepted;
     private long expiry = Long.MAX_VALUE;
+    private final PointDelivery delivery = new PointDelivery(System::nanoTime);
+    private long lastPoll;
+    private int idleMillis;
+
+    boolean idle() {
+      return idleMillis > 0 && System.nanoTime() - lastPoll < TimeUnit.MILLISECONDS.toNanos(idleMillis);
+    }
 
     PartitionRun(State state, boolean granting) {
       this.state = state;
@@ -303,36 +331,27 @@ public final class PointSessions {
       expiry = actor.validUntilMillis();
     }
 
-    /** 同一目标先结旧责任，丢失响应只 GET 原尝试。不同目标不相互阻塞。 */
-    private void deliver(Session session) {
-      if (sinks.isEmpty()) return;
-      for (var target : run.running().targets()) {
-        var sink = sinks.get(target);
-        if (sink == null) throw new RunStartException("TARGET_BINDING_UNAVAILABLE", 409);
-        for (var partition : partitions) {
-          if (partition.observe().deliveries().stream().noneMatch(item ->
-              item.progress().delivery().target().equals(target)
-                  && item.progress().state() != ResultDelivery.State.ACKNOWLEDGED)) continue;
-          verify(session);
-          partition.deliverNext(partition.owner(), sink);
-          break;
-        }
-      }
-    }
-
     void consume(Session session) {
       verify(session);
       var snapshot = run.running().snapshot();
       String sourceId = snapshot.stream().ref().sourceInstanceId().value();
-      var origin = source.inspect(topic);
+      // 同名主题重建后不能复用旧来源的预取缓存。每轮仍向 broker 核对实际来源。
+      if (!sourceId.equals(readerOrigin)) {
+        close();
+        reader = source.open(batchSize);
+        readerOrigin = sourceId;
+      }
+      var origin = reader.inspect(topic);
       if (!origin.sourceInstanceId().equals(sourceId)) throw new RunStartException("SOURCE_INSTANCE_CHANGED", 409);
 
+      boolean received = false;
       for (int partition : origin.partitions()) {
         // 规则行锁覆盖本次有界取数，暂停回执返回后旧任务不能再取下一批。
         var batch = tx.execute(status -> {
           if (db.lock(space, state.graph()) != state.revision()) throw conflict();
-          return source.sample(topic, sourceId, partition, positions.getOrDefault(partition, 0L), batchSize);
+          return reader.sample(topic, sourceId, partition, positions.getOrDefault(partition, 0L));
         });
+        received |= !batch.isEmpty();
         for (var sample : batch) {
           long offset = Long.parseLong(sample.position());
           var readings = codec.parse(snapshot.stream(), partition, offset, sample.rawJson());
@@ -352,7 +371,10 @@ public final class PointSessions {
           positions.put(partition, offset + 1);
         }
       }
-      deliver(session);
+      boolean advanced = delivery.drain(partitions, run.running().targets(), sinks, batchSize, () -> verify(session));
+      // 空轮逐步退让，降低无输入时的远程鉴权和元数据请求频率。有进展立即恢复快轮。
+      idleMillis = received || advanced ? 0 : Math.min(500, Math.max(40, idleMillis * 2));
+      lastPoll = System.nanoTime();
     }
   }
 }

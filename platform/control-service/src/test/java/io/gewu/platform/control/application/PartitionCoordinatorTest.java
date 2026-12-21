@@ -98,6 +98,68 @@ class PartitionCoordinatorTest {
     return outputs.get(0).delivery();
   }
 
+  private void queued(int count, Endpoint... targets) {
+    var outputs = new ArrayList<PartitionUpdate.Output>();
+    for (int i = 0; i < count; i++) {
+      var result = new ResultDelivery.Result(a, b, a, input.trigger(), b, i);
+      for (var sink : targets) {
+        outputs.add(new PartitionUpdate.Output(new ResultDelivery(result, sink.target, input.inputDigest()), encoded));
+      }
+    }
+    control.submit(a, new PartitionUpdate(input, encoded, encoded, outputs).prepare(permit, start));
+  }
+
+  @Test void boundedDrainRechecksAuthorizationBeforeEveryAttempt() {
+    var sink = new Endpoint();
+    queued(4, sink);
+    var pump = new PointDelivery(System::nanoTime);
+    var checks = new ArrayList<Integer>();
+    Runnable verify = () -> {
+      checks.add(sink.puts.size());
+      if (checks.size() == 4) throw new SecurityException();
+    };
+    var targets = List.of(sink.target);
+    var sinks = Map.<Target, Sink>of(sink.target, sink);
+    assertTrue(pump.drain(List.of(control), targets, sinks, 2, verify));
+    assertEquals(2, control.observe().outstanding());
+    assertThrows(SecurityException.class, () -> pump.drain(List.of(control), targets, sinks, 2, verify));
+    assertEquals(List.of(0, 1, 2, 3), checks);
+    assertEquals(3, sink.puts.size());
+    assertEquals(1, control.observe().outstanding());
+    assertEquals(State.PENDING, control.observe().deliveries().get(0).progress().state());
+  }
+
+  @Test void unknownWaitsForOriginalLookupWhileOtherTargetDrainsInOrder() {
+    var delayed = new Endpoint();
+    var other = new Endpoint();
+    other.target = new Target(b, new Revision("7"));
+    delayed.finding = Finding.UNKNOWN;
+    queued(3, delayed, other);
+    var time = new java.util.concurrent.atomic.AtomicLong();
+    var pump = new PointDelivery(time::get);
+    var targets = List.of(delayed.target, other.target);
+    var sinks = Map.<Target, Sink>of(delayed.target, delayed, other.target, other);
+    other.duringPut = () -> assertEquals(1, delayed.puts.size());
+    Runnable drain = () -> pump.drain(List.of(control), targets, sinks, 16, () -> {});
+    drain.run();
+    assertEquals(3, other.puts.size());
+    assertEquals(3, control.observe().outstanding());
+    time.set(999_999_999L);
+    drain.run();
+    assertTrue(delayed.queries.isEmpty());
+    time.incrementAndGet();
+    drain.run();
+    drain.run();
+    assertEquals(delayed.puts, delayed.queries);
+    assertEquals(1, delayed.puts.size());
+    delayed.finding = Finding.APPLIED;
+    time.addAndGet(1_000_000_000L);
+    drain.run();
+    assertEquals(List.of(delayed.puts.get(0), delayed.puts.get(0)), delayed.queries);
+    assertEquals(3, delayed.puts.size());
+    assertEquals(0, control.observe().outstanding());
+  }
+
   @Test void takeoverRejectsLateReceiptAndQueriesOnlyOriginalBinding() {
     var sink = new Endpoint();
     var sender = control.owner();

@@ -1,0 +1,600 @@
+{
+  "2": {
+    "burst": {
+      "inputs": 20,
+      "expected": 19,
+      "acknowledged": 19,
+      "unconfirmed": 0,
+      "sendSpanUs": 3813000,
+      "drainUs": 4641000,
+      "afterLastUs": 828000,
+      "inputPerSecond": 5.025,
+      "commitsPerSecond": 4.459,
+      "confirmedPerSecond": 4.094,
+      "atLastBroker": [
+        3969000,
+        20,
+        16,
+        15,
+        15,
+        15
+      ],
+      "confirmedInWindow": 15,
+      "peakUncommitted": 4,
+      "peakUnsettled": 2,
+      "maxSampleGapUs": 94000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 32000
+        },
+        "brokerToCommit": {
+          "p50": 641000,
+          "p99": 797000
+        },
+        "commitToReserve": {
+          "p50": 141000,
+          "p99": 203000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 109000
+        },
+        "sendToAck": {
+          "p50": 797000,
+          "p99": 953000
+        }
+      },
+      "commitsBeforeEachReservation": [
+        2,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+      ]
+    },
+    "fault": {
+      "inputs": 12,
+      "expected": 12,
+      "acknowledged": 12,
+      "unconfirmed": 0,
+      "sendSpanUs": 2203000,
+      "drainUs": 27391000,
+      "afterLastUs": 25188000,
+      "inputPerSecond": 4.993,
+      "commitsPerSecond": 4.86,
+      "confirmedPerSecond": 0.438,
+      "atLastBroker": [
+        7000000,
+        32,
+        30,
+        22,
+        22,
+        21
+      ],
+      "confirmedInWindow": 2,
+      "peakUncommitted": 2,
+      "peakUnsettled": 10,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 0
+        },
+        "brokerToCommit": {
+          "p50": 203000,
+          "p99": 391000
+        },
+        "commitToReserve": {
+          "p50": 25125000,
+          "p99": 25578000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 25406000
+        },
+        "sendToAck": {
+          "p50": 25453000,
+          "p99": 25969000
+        }
+      }
+    },
+    "paced": {
+      "inputs": 24,
+      "expected": 24,
+      "acknowledged": 24,
+      "unconfirmed": 0,
+      "sendSpanUs": 46000000,
+      "drainUs": 46735000,
+      "afterLastUs": 735000,
+      "inputPerSecond": 0.5,
+      "commitsPerSecond": 0.519,
+      "confirmedPerSecond": 0.514,
+      "atLastBroker": [
+        81953000,
+        56,
+        55,
+        54,
+        54,
+        54
+      ],
+      "confirmedInWindow": 24,
+      "peakUncommitted": 1,
+      "peakUnsettled": 1,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 0
+        },
+        "brokerToCommit": {
+          "p50": 359000,
+          "p99": 688000
+        },
+        "commitToReserve": {
+          "p50": 531000,
+          "p99": 532000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 63000
+        },
+        "sendToAck": {
+          "p50": 890000,
+          "p99": 1219000
+        }
+      }
+    },
+    "sustained": {
+      "inputs": 300,
+      "expected": 300,
+      "acknowledged": 300,
+      "unconfirmed": 0,
+      "sendSpanUs": 59812000,
+      "drainUs": 60515000,
+      "afterLastUs": 703000,
+      "inputPerSecond": 5.0,
+      "commitsPerSecond": 5.007,
+      "confirmedPerSecond": 4.957,
+      "atLastBroker": [
+        142500000,
+        356,
+        354,
+        353,
+        353,
+        353
+      ],
+      "confirmedInWindow": 298,
+      "peakUncommitted": 2,
+      "peakUnsettled": 2,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 15000
+        },
+        "brokerToCommit": {
+          "p50": 250000,
+          "p99": 313000
+        },
+        "commitToReserve": {
+          "p50": 203000,
+          "p99": 250000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 63000
+        },
+        "sendToAck": {
+          "p50": 375000,
+          "p99": 516000
+        }
+      },
+      "windows": [
+        {
+          "second": 10,
+          "broker": 50,
+          "acknowledged": 48,
+          "outstanding": 2
+        },
+        {
+          "second": 20,
+          "broker": 100,
+          "acknowledged": 98,
+          "outstanding": 2
+        },
+        {
+          "second": 30,
+          "broker": 150,
+          "acknowledged": 148,
+          "outstanding": 2
+        },
+        {
+          "second": 40,
+          "broker": 200,
+          "acknowledged": 198,
+          "outstanding": 2
+        },
+        {
+          "second": 50,
+          "broker": 250,
+          "acknowledged": 248,
+          "outstanding": 2
+        },
+        {
+          "second": 60,
+          "broker": 300,
+          "acknowledged": 298,
+          "outstanding": 2
+        }
+      ],
+      "peakOutstanding": 3
+    },
+    "recovery": {
+      "blocked": 19,
+      "queries": 20,
+      "unavailableUs": 25047000,
+      "originalAckUs": 359000,
+      "catchUpUs": 1375000
+    }
+  },
+  "16": {
+    "burst": {
+      "inputs": 20,
+      "expected": 19,
+      "acknowledged": 19,
+      "unconfirmed": 0,
+      "sendSpanUs": 3813000,
+      "drainUs": 4657000,
+      "afterLastUs": 844000,
+      "inputPerSecond": 5.025,
+      "commitsPerSecond": 4.848,
+      "confirmedPerSecond": 4.08,
+      "atLastBroker": [
+        4000000,
+        20,
+        18,
+        16,
+        16,
+        16
+      ],
+      "confirmedInWindow": 17,
+      "peakUncommitted": 3,
+      "peakUnsettled": 3,
+      "maxSampleGapUs": 93000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 32000
+        },
+        "brokerToCommit": {
+          "p50": 391000,
+          "p99": 594000
+        },
+        "commitToReserve": {
+          "p50": 203000,
+          "p99": 532000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 109000
+        },
+        "sendToAck": {
+          "p50": 687000,
+          "p99": 984000
+        }
+      },
+      "commitsBeforeEachReservation": [
+        2,
+        2,
+        0,
+        3,
+        0,
+        0,
+        3,
+        0,
+        0,
+        3,
+        0,
+        0,
+        2,
+        0,
+        3,
+        0,
+        0,
+        2,
+        0
+      ]
+    },
+    "fault": {
+      "inputs": 12,
+      "expected": 12,
+      "acknowledged": 12,
+      "unconfirmed": 0,
+      "sendSpanUs": 2203000,
+      "drainUs": 26781000,
+      "afterLastUs": 24578000,
+      "inputPerSecond": 4.993,
+      "commitsPerSecond": 4.988,
+      "confirmedPerSecond": 0.448,
+      "atLastBroker": [
+        7047000,
+        32,
+        30,
+        22,
+        22,
+        21
+      ],
+      "confirmedInWindow": 2,
+      "peakUncommitted": 2,
+      "peakUnsettled": 10,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 15000
+        },
+        "brokerToCommit": {
+          "p50": 156000,
+          "p99": 312000
+        },
+        "commitToReserve": {
+          "p50": 24657000,
+          "p99": 25438000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 25235000
+        },
+        "sendToAck": {
+          "p50": 24969000,
+          "p99": 25750000
+        }
+      }
+    },
+    "paced": {
+      "inputs": 24,
+      "expected": 24,
+      "acknowledged": 24,
+      "unconfirmed": 0,
+      "sendSpanUs": 46000000,
+      "drainUs": 47110000,
+      "afterLastUs": 1110000,
+      "inputPerSecond": 0.5,
+      "commitsPerSecond": 0.515,
+      "confirmedPerSecond": 0.509,
+      "atLastBroker": [
+        80984000,
+        56,
+        55,
+        54,
+        54,
+        54
+      ],
+      "confirmedInWindow": 24,
+      "peakUncommitted": 1,
+      "peakUnsettled": 1,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 0
+        },
+        "brokerToCommit": {
+          "p50": 422000,
+          "p99": 641000
+        },
+        "commitToReserve": {
+          "p50": 531000,
+          "p99": 532000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 62000
+        },
+        "sendToAck": {
+          "p50": 953000,
+          "p99": 1172000
+        }
+      }
+    },
+    "sustained": {
+      "inputs": 300,
+      "expected": 300,
+      "acknowledged": 300,
+      "unconfirmed": 0,
+      "sendSpanUs": 59812000,
+      "drainUs": 60625000,
+      "afterLastUs": 813000,
+      "inputPerSecond": 5.0,
+      "commitsPerSecond": 4.988,
+      "confirmedPerSecond": 4.948,
+      "atLastBroker": [
+        141906000,
+        356,
+        355,
+        352,
+        352,
+        352
+      ],
+      "confirmedInWindow": 299,
+      "peakUncommitted": 2,
+      "peakUnsettled": 2,
+      "maxSampleGapUs": 63000,
+      "latencyUs": {
+        "sendToBroker": {
+          "p50": 0,
+          "p99": 15000
+        },
+        "brokerToCommit": {
+          "p50": 250000,
+          "p99": 313000
+        },
+        "commitToReserve": {
+          "p50": 187000,
+          "p99": 266000
+        },
+        "reserveToAck": {
+          "p50": 0,
+          "p99": 63000
+        },
+        "sendToAck": {
+          "p50": 360000,
+          "p99": 516000
+        }
+      },
+      "windows": [
+        {
+          "second": 10,
+          "broker": 50,
+          "acknowledged": 48,
+          "outstanding": 2
+        },
+        {
+          "second": 20,
+          "broker": 100,
+          "acknowledged": 99,
+          "outstanding": 1
+        },
+        {
+          "second": 30,
+          "broker": 150,
+          "acknowledged": 149,
+          "outstanding": 1
+        },
+        {
+          "second": 40,
+          "broker": 200,
+          "acknowledged": 199,
+          "outstanding": 1
+        },
+        {
+          "second": 50,
+          "broker": 250,
+          "acknowledged": 249,
+          "outstanding": 1
+        },
+        {
+          "second": 60,
+          "broker": 300,
+          "acknowledged": 299,
+          "outstanding": 1
+        }
+      ],
+      "peakOutstanding": 3
+    },
+    "recovery": {
+      "blocked": 19,
+      "queries": 20,
+      "unavailableUs": 25016000,
+      "originalAckUs": 219000,
+      "catchUpUs": 844000
+    }
+  },
+  "legacy": {
+    "smoke": {
+      "result": "VERIFIED",
+      "deadlineUs": 90126124,
+      "last": {
+        "startMs": 8093,
+        "endMs": 8141,
+        "groupOffset": 9,
+        "admitted": 9,
+        "settled": 9,
+        "outside": 0,
+        "unsettled": 0,
+        "retained": 9,
+        "full": false,
+        "keys": 8,
+        "batchCalls": 1,
+        "candidates": 8,
+        "singleData": 0,
+        "batchUs": 265940,
+        "committed": 40,
+        "confirmed": 40,
+        "produced": 8,
+        "captured": 8,
+        "released": 6,
+        "puts": 8,
+        "applied": 8,
+        "acknowledged": 8,
+        "unknown": 0,
+        "lookups": 9
+      }
+    },
+    "rate5000": {
+      "result": "FAILED",
+      "deadlineUs": 92030372,
+      "last": {
+        "startMs": 90099,
+        "endMs": 90410,
+        "groupOffset": 5376,
+        "admitted": 5376,
+        "settled": 1328,
+        "outside": 4625,
+        "unsettled": 4048,
+        "retained": 4096,
+        "full": true,
+        "keys": 5376,
+        "batchCalls": 166,
+        "candidates": 1328,
+        "singleData": 0,
+        "batchUs": 2893873,
+        "committed": 1328,
+        "confirmed": 1320,
+        "produced": 0,
+        "captured": 0,
+        "released": 0,
+        "puts": 0,
+        "applied": 0,
+        "acknowledged": 0,
+        "unknown": 0,
+        "lookups": 0
+      }
+    },
+    "rate10000": {
+      "result": "FAILED",
+      "deadlineUs": 91279749,
+      "last": {
+        "startMs": 88417,
+        "endMs": 89398,
+        "groupOffset": 5312,
+        "admitted": 5312,
+        "settled": 1264,
+        "outside": 4689,
+        "unsettled": 4048,
+        "retained": 4048,
+        "full": false,
+        "keys": 5312,
+        "batchCalls": 158,
+        "candidates": 1264,
+        "singleData": 0,
+        "batchUs": 2869535,
+        "committed": 1264,
+        "confirmed": 1264,
+        "produced": 0,
+        "captured": 0,
+        "released": 0,
+        "puts": 0,
+        "applied": 0,
+        "acknowledged": 0,
+        "unknown": 0,
+        "lookups": 0
+      }
+    }
+  }
+}

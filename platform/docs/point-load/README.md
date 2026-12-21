@@ -1,5 +1,7 @@
 # G1 实时均温的吞吐、积压和回执恢复
 
+> [查看优化后的 5 条/秒持续压测和同口径对照](sustained/README.md)。下文保留优化前的 C32 基线，调度说明和数据均对应当时的版本。
+
 [性能与故障基线 #28](https://github.com/dengmawei/multimodal-rule-engine/issues/28) · [运行监控 #37](https://github.com/dengmawei/multimodal-rule-engine/issues/37) · [复跑与计量](replay.md) · [逐笔时间表](events.csv) · [统计与旧版截止点](summary.json)
 
 **C32 单机基线已复现。每秒 5 条无法持续跟上。** 两轮共 112 帧，首帧各缺一名成员，独立预期 110 笔。逐笔核对得到 110 次 PUT、110 次生效、110 次确认，没有重复写入或遗留未决。降到每秒 0.5 条后，48 秒观察期未见持续积压。每档只运行一次，不作生产容量承诺。

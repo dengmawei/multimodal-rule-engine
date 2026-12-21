@@ -9,6 +9,7 @@ from point_workbench import setup, browser
 
 # 同一序列在各档独占环境重放。第一次仅建成员，后续每条均应生成一笔 A。
 PHASES = (("burst", 20, 200), ("fault", 12, 200), ("paced", 24, 2000))
+SUSTAINED = PHASES + (("sustained", 300, 200),)
 LOST = 22
 HOLD_US = 25_000_000
 
@@ -37,7 +38,7 @@ def measure(env, output):
     snapshot = data["snapshot"]
     space = snapshot["ref"]["spaceId"]
     target = env.root / "A"
-    proof = dict(batch=batch, operation=run, graph=graph, snapshot=snapshot, artifacts=hashes,
+    proof = dict(profile="sustained", batch=batch, operation=run, graph=graph, snapshot=snapshot, artifacts=hashes,
                  sourceInstance=snapshot["stream"]["ref"]["sourceInstanceId"], topic=resources["topic"],
                  records=[], entries=[], samples=[], periods=[], fault={})
     records, entries, fault = proof["records"], proof["entries"], proof["fault"]
@@ -77,7 +78,7 @@ def measure(env, output):
     committed = reserved = confirmed = 0
     future = None
     with journal_connection(resources) as db, ThreadPoolExecutor(max_workers=1) as pool:
-        for name, count, interval in PHASES:
+        for name, count, interval in SUSTAINED:
             first = len(records)
             end = first + count
             start = now()
@@ -106,6 +107,9 @@ def measure(env, output):
                 # 目标写入另有独立证据。数据库与文件顺序读取，不能假定二者处于同一事务。
                 applied = len(list(target.glob("*.effect")))
                 proof["samples"].append([stamp, len(records), committed, reserved, applied, confirmed])
+                if name == "sustained" and (len(records)-first) % 50 == 0 and len(records) != end:
+                    if proof["samples"][-2][1] < len(records):
+                        print("progress", name, proof["samples"][-1], flush=True)
                 if name == "fault":
                     if not fault and (target / "lost-receipt").exists():
                         fault.update(lost=now(), effect=(target / "lost-receipt").read_text())

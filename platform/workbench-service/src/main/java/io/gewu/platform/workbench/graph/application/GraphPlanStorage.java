@@ -39,18 +39,25 @@ final class GraphPlanStorage {
   }
 
   static ExecutionPlan plan(String analysis) {
+    var value = stored(analysis);
+    return value == null ? null : value.plan();
+  }
+
+  record Stored(ExecutionPlan plan, ExecutionPlanCodec.Frozen frozen) {}
+
+  static Stored stored(String analysis) {
     try {
       var report = GraphDocuments.read(analysis);
       var stored = report.get(EXECUTION);
       if (stored == null) return null; // 历史 UI 摘要没有完整计划，需要按当前图重新显式保存。
       GraphDocuments.exact(stored,"payloadDigest","payload");
-      var frozen = new ExecutionPlanCodec.Frozen(new PackageDigest(GraphDocuments.string(stored,"payloadDigest")),
+      var frozen = ExecutionPlanCodec.fromStored(new PackageDigest(GraphDocuments.string(stored,"payloadDigest")),
           GraphDocuments.string(stored,"payload"));
       var plan = ExecutionPlanCodec.read(frozen);
       if (!"VALID".equals(report.path("status").asText())
           || !plan.planFingerprint().value().equals(report.path("plan").path("planFingerprint").asText()))
         throw new IllegalArgumentException("plan projection does not identify payload");
-      return plan;
+      return new Stored(plan, frozen);
     } catch (RuntimeException invalid) {
       throw new GraphException("GRAPH_STORED_PLAN_INVALID",502);
     }

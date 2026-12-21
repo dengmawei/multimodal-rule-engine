@@ -6,6 +6,7 @@ import io.gewu.platform.workbench.graph.client.HttpPackageGraphClient;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
 import io.gewu.platform.workbench.graph.client.HttpPointSnapshots;
 import io.gewu.platform.servicehttp.ServiceEndpoint;
+import io.gewu.platform.servicehttp.ParallelReads;
 import io.gewu.platform.workbench.graph.domain.GraphDraftStore;
 import io.gewu.platform.workbench.graph.domain.GraphSaveStore;
 import io.gewu.platform.workbench.graph.persistence.*;
@@ -95,8 +96,14 @@ public class GraphWorkbenchConfiguration {
   }
 
   @Bean
-  GraphRunPreparation graphRunPreparation(GraphDraftStore drafts, GraphSaveStore saves, PackageGraphClient packages) {
-    return new GraphRunPreparation(drafts,saves,packages);
+  ParallelReads graphChecks() {
+    return new ParallelReads();
+  }
+
+  @Bean
+  GraphRunPreparation graphRunPreparation(GraphDraftStore drafts, GraphSaveStore saves,
+                                          PackageGraphClient packages, ParallelReads checks) {
+    return new GraphRunPreparation(drafts, saves, packages, checks);
   }
 
   @Bean

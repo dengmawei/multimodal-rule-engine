@@ -200,13 +200,10 @@ public final class GraphWorkbenchService {
   }
 
   /** 运行期间只复核已冻结图请求的资源许可，不为每条输入启动新的规划进程。调用方先验证原计划和图用途。 */
-  public void recheckPointAccess(String bearer, GraphActor actor, String graph, Revision revision) {
-    var snapshot = drafts.snapshot(actor, graph, revision);
-    var input = GraphDocuments.input("point-access", revision.value(), snapshot.title(),
-        snapshot.graphJson(), snapshot.editorStateJson());
+  public void recheckPointAccess(String bearer, GraphActor actor, LogicalGraph graph) {
     var space = new Identity(actor.spaceId());
     try {
-      var result = points.prepare(bearer, space, input.graph(), profile.context(space),
+      var result = points.prepare(bearer, space, graph, profile.context(space),
           System.nanoTime() + budget.toNanos());
       if (!result.failures().isEmpty()) {
         throw new GraphException(result.failures().values().iterator().next().code(), 403);
