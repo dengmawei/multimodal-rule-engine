@@ -119,6 +119,8 @@ public final class RunStartCoordinator {
     return checkPoints(bearer, actor, plan, phase);
   }
 
+  PointAdmission.Host pointHost() { return requireWorker().pointHost(); }
+
   private PointAdmission.Decision checkPoints(String bearer, Actor actor, ExecutionPlan plan, PointAdmission.Phase phase) {
     if (points == null) throw new RunStartException("ASSET_SERVICE_UNAVAILABLE", 503);
     return points.check(bearer, actor, plan, phase, () -> requireWorker().pointHost());

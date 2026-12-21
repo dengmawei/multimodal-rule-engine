@@ -69,6 +69,8 @@ gewu:
   run-start:
     # 均温准入必需，Nacos 授予空间/Worker标识/SDK摘要，默认空，拒绝启动。更换 SDK 后重新核对。
     point-worker-grant: ""
+    # Nacos 单机均温生命周期，默认关闭。启用需运行控制、资产库、固定 Worker 授权与同空间 Kafka 来源。
+    point-lifecycle-enabled: false
     enabled: true
     workbench-service-id: workbench-service
     packages-service-id: package-service

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.PointRuleMapper">
+  <select id="entries" resultType="string">
+    SELECT entry_body FROM point_partition_entry WHERE operation_id=#{operation} AND entry_no > #{after}
+    ORDER BY entry_no LIMIT 128
+  </select>
+  <insert id="append">
+    INSERT INTO point_partition_entry(operation_id,entry_no,entry_body) VALUES(#{operation},#{number},#{body})
+  </insert>
+</mapper>

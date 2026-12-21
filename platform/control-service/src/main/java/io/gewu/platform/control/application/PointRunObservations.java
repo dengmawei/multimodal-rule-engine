@@ -72,7 +72,14 @@ public final class PointRunObservations {
   private final BiFunction<String, String, Viewer> authorize;
   private final AtomicLong sequence = new AtomicLong();
 
+  private final PointSessions sessions;
+
   public PointRunObservations(BiFunction<String, String, Viewer> authorize) {
+    this(authorize, null);
+  }
+
+  public PointRunObservations(BiFunction<String, String, Viewer> authorize, PointSessions sessions) {
+    this.sessions = sessions;
     this.authorize = authorize;
   }
 
@@ -133,6 +140,8 @@ public final class PointRunObservations {
       rows.add(registration.view.snapshot());
       registration.requireCurrent();
     }
+    if (sessions != null) rows.addAll(sessions.observations(bearer, scope));
+    if (rows.size() > 128) throw new RunStartException("OBSERVATION_LIMIT", 503);
     rows.sort(Comparator.comparing((Map<String, Object> item) -> item.get("operationId").toString())
         .thenComparing(item -> item.get("groupId").toString()));
 

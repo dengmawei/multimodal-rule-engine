@@ -193,9 +193,34 @@ public final class GraphWorkbenchService {
   /** 发布和启动每次重取包规划回执、目标许可和冻结快照。任何代次漂移均不得以新计划替换原计划。 */
   public Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> recheckPointPlan(
       String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
-    var draft = drafts.get(actor, graph);
-    if (!revision.value().equals(draft.revision())) throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
-    var snapshot = draft.snapshot();
+    current(actor, graph, revision);
+    var result = recheckPublishedPointPlan(bearer, actor, graph, revision, frozen);
+    current(actor, graph, revision);
+    return result;
+  }
+
+  /** 运行期间只复核已冻结图请求的资源许可，不为每条输入启动新的规划进程。调用方先验证原计划和图用途。 */
+  public void recheckPointAccess(String bearer, GraphActor actor, String graph, Revision revision) {
+    var snapshot = drafts.snapshot(actor, graph, revision);
+    var input = GraphDocuments.input("point-access", revision.value(), snapshot.title(),
+        snapshot.graphJson(), snapshot.editorStateJson());
+    var space = new Identity(actor.spaceId());
+    try {
+      var result = points.prepare(bearer, space, input.graph(), profile.context(space),
+          System.nanoTime() + budget.toNanos());
+      if (!result.failures().isEmpty()) {
+        throw new GraphException(result.failures().values().iterator().next().code(), 403);
+      }
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    }
+  }
+
+  /** 受控发布端口只重编译已保存的指定修订，包、精确资产和目标权限仍按本次调用核对。 */
+  public Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> recheckPublishedPointPlan(
+      String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
+    var snapshot = drafts.snapshot(actor, graph, revision);
     var input = GraphDocuments.input("point-check", revision.value(), snapshot.title(),
         snapshot.graphJson(), snapshot.editorStateJson());
 
@@ -211,7 +236,6 @@ public final class GraphWorkbenchService {
       throw new GraphException("TARGET_SCOPE_DENIED", 403);
     }
     if (!frozen.equals(current.plan())) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
-    current(actor, graph, revision);
 
     // 试算使用本次重编译已核权的同一份快照，不能再次读取最新绑定。
     return Map.copyOf(current.snapshots());

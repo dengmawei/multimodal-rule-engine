@@ -1,0 +1,138 @@
+package io.gewu.platform.control.application;
+
+import static io.gewu.platform.control.domain.PointRule.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import io.gewu.platform.control.client.ControlJson;
+import io.gewu.platform.control.domain.RunStart.Actor;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.persistence.PointRuleMapper;
+import io.gewu.platform.control.persistence.PointRuleMapper.Ticket;
+import io.gewu.platform.plan.WorkerPreparation;
+import io.gewu.platform.control.ingress.KafkaAcquisitionSource;
+import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.plan.ExecutionPlanCodec;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.junit.jupiter.api.Test;
+
+class PointRuleTest {
+  private final String digest = "sha256:" + "a".repeat(64);
+  private final Scope scope = new Scope("tenant", "org", "plant", "service");
+  private final WorkerPreparation.IdentityProof host = new WorkerPreparation.IdentityProof("worker", "s", digest);
+  private final Material v3 = new Material("release", "operator", "g", "1", digest, digest, "", "", "V3");
+  private final Material run = v3.forRun("operator");
+  private final State empty = new State(scope, "g", 0, null, null, Status.IDLE, null, 0, null, null);
+
+  private Intent graph(Action action, String revision) {
+    return new Intent("request", action, revision, "g", "1", digest, null, null, null, null);
+  }
+
+  private Intent control(Action action, String revision, String epoch) {
+    return new Intent("control", action, revision, null, null, null, run.owner(), run.owner(), "V3", epoch);
+  }
+
+  @Test void frozenReleaseAndActiveInstanceHaveDistinctOwnersAndRevisions() {
+    var published = empty.transition(graph(Action.PUBLISH, "0"), v3, host);
+    assertNull(published.run());
+    var running = published.transition(graph(Action.START, "1"), run, host);
+    assertNotEquals(running.run().owner(), published.published().owner());
+    assertThrows(RunStartException.class, () -> running.require(graph(Action.START, "2")));
+    assertThrows(RunStartException.class, () -> running.require(control(Action.PAUSE, "2", "2")));
+    var paused = running.transition(control(Action.PAUSE, "2", "1"), null, null);
+    assertEquals(List.of(Action.RESUME, Action.STOP), paused.actions());
+    var resumed = paused.transition(control(Action.RESUME, "3", "1"), null, host);
+    assertEquals(2, resumed.epoch());
+    assertSame(run, resumed.run());
+    assertThrows(RunStartException.class, () -> resumed.require(control(Action.STOP, "4", "1")));
+    var denied = resumed.pause("SCOPE_DENIED");
+    var stopped = denied.transition(control(Action.STOP, "5", "2"), null, null);
+    assertTrue(stopped.actions().isEmpty());
+    assertThrows(RunStartException.class, () -> stopped.require(control(Action.RESUME, "6", "2")));
+    assertSame(v3, stopped.published());
+  }
+
+  @Test void firstGrantPrecedesObservationAndRevocationBetweenReadAndCommitPreventsAppend() throws Exception {
+    var db = mock(PointRuleMapper.class);
+    var protection = mock(PointProtection.class);
+    var source = mock(KafkaAcquisitionSource.class);
+    var tx = mock(TransactionTemplate.class);
+    doAnswer(call -> {
+      call.getArgument(0, java.util.function.Consumer.class).accept(null);
+      return null;
+    }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any())).thenAnswer(call ->
+        call.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(null));
+
+    var folder = Path.of("../build-verification/src/test/resources");
+    var bytes = Files.readAllBytes(Path.of("../docs/point-admission/frozen.json"));
+    var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(bytes),
+        new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+    var release = new Material("publication", "operator", "g", "1",
+        ExecutionPlanCodec.read(frozen).planFingerprint().value(), frozen.digest().value(), frozen.payload(),
+        Files.readString(folder.resolve("point-contracts/v1/snapshot-1.json")), "V3");
+    var space = "plant-a";
+    var location = new Scope("tenant", "org", space, "service");
+    var instance = release.forRun("operator");
+    var state = new State(location, "g", 2, release, instance, Status.RUNNING, null, 1, "worker", "s");
+    var sessions = new PointSessions(db, tx, protection, source, "topic", space);
+    var entries = new ArrayList<String>();
+    var revision = new AtomicLong(1);
+    when(db.lock(space, "g")).thenAnswer(call -> revision.get());
+    when(db.entries(instance.owner(), 0L)).thenAnswer(call -> List.copyOf(entries));
+    doAnswer(call -> entries.add(call.getArgument(2, String.class))).when(db).append(eq(instance.owner()), anyLong(), anyString());
+
+    sessions.grant(state);
+    assertEquals(1, entries.size());
+    revision.set(2);
+    when(db.state(space, "g")).thenReturn(ControlJson.write(state));
+    when(db.runs(space)).thenReturn(List.of(ControlJson.write(state)));
+    var actor = new Actor("tenant", "org", space, "operator", "service", Long.MAX_VALUE);
+    when(protection.authorize("token", space)).thenReturn(actor);
+    when(protection.check("token", actor, instance, PointProtection.Check.ACTIVE))
+        .thenReturn(host).thenThrow(new RunStartException("SCOPE_DENIED", 403));
+    var origin = mock(KafkaAcquisitionSource.Origin.class);
+    when(origin.sourceInstanceId()).thenReturn(release.snapshot(space).stream().ref().sourceInstanceId().value());
+    when(origin.partitions()).thenReturn(List.of(0));
+    when(source.inspect("topic")).thenReturn(origin);
+    var sample = Files.readAllLines(folder.resolve("group-temperature/v1/readings.jsonl")).get(0);
+    when(source.sample("topic", origin.sourceInstanceId(), 0, 0, 16))
+        .thenReturn(List.of(new KafkaAcquisitionSource.Sample(0, "0", sample)));
+
+    sessions.changed(state, Action.START, "token");
+    var visible = sessions.observations("token", new PointRunObservations.Scope("tenant","org",space,"service"));
+    assertEquals("RUNNING", visible.get(0).get("instance"));
+    sessions.advance();
+    sessions.advance();
+    verify(source, times(1)).sample("topic", origin.sourceInstanceId(), 0, 0, 16);
+    verify(db).update(space, "g", instance.owner(), 3, ControlJson.write(state.pause("SCOPE_DENIED")));
+    assertEquals(1, entries.size());
+  }
+
+  @Test void replayIsReadOnlyAndBoundToActorSpaceAndOriginalIntent() {
+    var db = mock(PointRuleMapper.class);
+    var protection = mock(PointProtection.class);
+    var sessions = mock(PointSessions.class);
+    var service = new PointLifecycle(db, null, protection, sessions, "plant");
+    var actor = new Actor("tenant", "org", "plant", "operator", "service", Long.MAX_VALUE);
+    when(protection.authorize("token", "plant")).thenReturn(actor);
+    var intent = graph(Action.START, "1");
+    var receipt = new PointLifecycle.Receipt(intent, "CONFIRMED", null, "RUNNING", "2", run.owner());
+    var request = ControlJson.write(new PointLifecycle.Request(scope, intent));
+    when(db.ticket("plant", "request")).thenReturn(new Ticket("plant", "request", "operator",
+        request, ControlJson.write(receipt), null));
+    assertEquals(receipt, service.submit("token", "plant", intent));
+    assertEquals(receipt, service.query("token", "plant", "request", null, "g"));
+    assertThrows(RunStartException.class, () -> service.query("token", "plant", "request", null, "other"));
+    assertThrows(RunStartException.class, () -> service.submit("token", "other", intent));
+    assertThrows(RunStartException.class, () -> service.submit("token", "plant", graph(Action.PUBLISH, "1")));
+    when(protection.authorize("token", "plant")).thenReturn(
+        new Actor("tenant", "org", "plant", "other", "service", Long.MAX_VALUE));
+    assertThrows(RunStartException.class, () -> service.submit("token", "plant", intent));
+    verify(db, never()).reserve(any());
+    verifyNoInteractions(sessions);
+  }
+}

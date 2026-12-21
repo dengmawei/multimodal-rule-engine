@@ -38,6 +38,11 @@ public final class GraphRunPreparation {
 
   /** 调试会话持有显式修订。读取历史计划也必须核实原图用途与包验证代次。 */
   public Prepared forDebug(GraphActor actor,String graph,Revision revision,PackageDigest planFingerprint) {
+    return pinned(actor,graph,revision,planFingerprint);
+  }
+
+  /** 发布和调试分别授权，共用原修订的保存证明与包保护核对。 */
+  public Prepared pinned(GraphActor actor, String graph, Revision revision, PackageDigest planFingerprint) {
     return prepare(actor,graph,revision,planFingerprint,null,true);
   }
 

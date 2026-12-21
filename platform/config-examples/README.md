@@ -427,3 +427,9 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 | Worker | gewu.worker-preparation.point-capabilities | 逗号分隔的已验证能力，关联包要求 `KEYED_STATE_V1`，只声明已部署并符合计划要求的能力 |
 
 启动前启用 `gewu.assets.enabled`、`gewu.run-start.worker-enabled` 和 `gewu.worker-preparation.enabled`。固定会话继续使用受控 `worker.origin` 和内部凭据，内部证据接口不代理到公网。更改授权后确认对应服务配置已生效，再按原修订复查。检查通过不授予目标调用凭据。
+
+### 单机均温发布与启停
+
+控制服务从 Nacos 读取 `gewu.run-start.point-lifecycle-enabled`，默认 `false`。在隔离联调环境启用前，先对控制库按序执行到 [V044](../control-service/src/main/resources/db/migration/V044__point_rule_lifecycle.sql)，确认包服务的运行引用、工作台的运行准备和上述均温准入依赖可用。使用已配置的 `gewu.kafka-source.bootstrap-servers`、`topic`、`space-id` 与 `credentials-file`，资产和 Kafka 必须同空间。指定的单个主题从位置 0 读取，须保留本轮所需输入。当前仅支持单个控制实例驱动，禁止多个副本共同接管同一控制库。
+
+浏览器沿用工作台同源 `/api/control/` 路由。发布与启动分别确认，等待超时按原请求查询。控制进程重启丢弃用户委托，原运行暂停，需重新授权并显式恢复。该入口提交分区帧及逐目标交付责任，不启用外部目标发送。详见[运行边界与复跑](../docs/point-lifecycle/README.md)。

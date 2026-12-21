@@ -21,7 +21,7 @@ public final class AssetManagement {
         throw new SecurityException("SCOPE_DENIED");
     }
 
-    ReadScope scope(SnapshotRef ref) {
+    public ReadScope scope(SnapshotRef ref) {
       check(false);
       if (!space.equals(ref.spaceId())) throw new SecurityException("SCOPE_DENIED");
       return new ReadScope(space, Set.of(ref.groupId()));
