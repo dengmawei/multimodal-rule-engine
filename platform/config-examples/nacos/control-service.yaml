@@ -71,7 +71,7 @@ gewu:
     point-worker-grant: ""
     # Nacos 单机均温生命周期，默认关闭。启用需运行控制、资产库、固定 Worker 授权与同空间 Kafka 来源。
     point-lifecycle-enabled: false
-    # Nacos 可选，启用均温生命周期后每分区每轮最多读取 1～32 条，默认 16，仍受 128 KiB 限制。
+    # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
     point-batch-size: 16
     # 启用生命周期后换版最长等待毫秒，默认 30000，超时拒绝。
     point-transfer-wait-millis: 30000

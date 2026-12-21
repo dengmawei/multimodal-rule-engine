@@ -13,7 +13,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.Uuid;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 
-/** 管理面按需抽样。客户端只活在本次请求内，不持有正式分区、不加入组、不提交进度。 */
+/** 管理面按请求抽样，单机执行器可独占复用连接。两者都不加入组、不提交进度。 */
 public final class KafkaAcquisitionSource {
   public record Origin(String topic, String clusterId, String topicId, List<Integer> partitions) {
     public String sourceInstanceId() {
@@ -70,10 +70,62 @@ public final class KafkaAcquisitionSource {
 
   /** 分区、位置均来自 Kafka 回执。事务标记、已中止交易可能造成位置不连续。 */
   public List<Sample> sample(String topic, String expected, int partition, long start, int limit) {
+    validate(topic, partition, start, limit);
+    try (var reader = open(limit)) {
+      return reader.sample(topic, expected, partition, start);
+    }
+  }
+
+  private void validate(String topic, int partition, long start, int limit) {
     if (!topics.contains(topic)) throw new SecurityException();
     if (partition < 0 || start < 0 || limit < 1 || limit > 32)
       throw new RunStartException("INVALID_SAMPLE_RANGE", 400);
+  }
 
+  public Reader open(int limit) {
+    if (limit < 1 || limit > 32) throw new RunStartException("INVALID_SAMPLE_RANGE", 400);
+    try {
+      return new Reader(limit);
+    } catch (org.apache.kafka.common.KafkaException unavailable) {
+      throw new RunStartException("SOURCE_UNAVAILABLE", 503);
+    }
+  }
+
+  /** 只允许串行驱动持有。每批按日志游标重新定位，不能沿用其他规则或上次预取的位置。 */
+  public final class Reader implements AutoCloseable {
+    private final Admin admin;
+    private final KafkaConsumer<byte[], byte[]> consumer;
+    private final int limit;
+
+    private Reader(int limit) {
+      this.limit = limit;
+      admin = Admin.create(broker);
+      try {
+        consumer = createConsumer(limit);
+      } catch (RuntimeException failure) {
+        admin.close();
+        throw failure;
+      }
+    }
+
+    public Origin inspect(String topic) {
+      if (!topics.contains(topic)) throw new SecurityException();
+      return metadata(admin, topic);
+    }
+
+    public List<Sample> sample(String topic, String expected, int partition, long start) {
+      validate(topic, partition, start, limit);
+      return read(admin, consumer, topic, expected, partition, start, limit);
+    }
+
+    @Override public void close() {
+      try (admin) {
+        consumer.close();
+      }
+    }
+  }
+
+  private KafkaConsumer<byte[], byte[]> createConsumer(int limit) {
     var settings = new Properties();
     settings.putAll(broker);
     settings.setProperty("enable.auto.commit", "false");
@@ -81,9 +133,12 @@ public final class KafkaAcquisitionSource {
     settings.setProperty("isolation.level", "read_committed");
     settings.setProperty("auto.offset.reset", "none");
     settings.setProperty("max.poll.records", Integer.toString(limit));
+    return new KafkaConsumer<>(settings, new ByteArrayDeserializer(), new ByteArrayDeserializer());
+  }
 
-    try (var admin = Admin.create(broker);
-         var consumer = new KafkaConsumer<>(settings, new ByteArrayDeserializer(), new ByteArrayDeserializer())) {
+  private static List<Sample> read(Admin admin, KafkaConsumer<byte[], byte[]> consumer,
+                                   String topic, String expected, int partition, long start, int limit) {
+    try {
       var origin = metadata(admin, topic);
       origin.require(expected);
       if (!origin.partitions().contains(partition)) throw new RunStartException("INVALID_PARTITION", 400);

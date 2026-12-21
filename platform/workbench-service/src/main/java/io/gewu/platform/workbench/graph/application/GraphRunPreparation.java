@@ -2,6 +2,8 @@ package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.servicehttp.ParallelReads;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.plan.SamplePlanAdmission;
 import io.gewu.platform.plan.StrictAsyncPlan;
@@ -18,22 +20,25 @@ public final class GraphRunPreparation {
   private final GraphDraftStore drafts;
   private final GraphSaveStore saves;
   private final PackageGraphClient packages;
+  private final ParallelReads checks;
 
-  public GraphRunPreparation(GraphDraftStore drafts,GraphSaveStore saves,PackageGraphClient packages) {
+  public GraphRunPreparation(GraphDraftStore drafts, GraphSaveStore saves, PackageGraphClient packages,
+                             ParallelReads checks) {
     this.drafts=drafts;
     this.saves=saves;
     this.packages=packages;
+    this.checks=checks;
   }
 
   public Prepared sample(GraphActor actor,String graph,Revision revision,PackageDigest planFingerprint,
       SamplePlanAdmission.Profile profile) {
     if (!actor.writable()) throw new GraphException("GRAPH_WRITE_FORBIDDEN",403);
-    return prepare(actor,graph,revision,planFingerprint,Objects.requireNonNull(profile),false);
+    return prepare(actor,graph,revision,planFingerprint,Objects.requireNonNull(profile),false,false).prepared();
   }
 
   /** 内部控制服务读取冻结材料。独立的运行准入仍由控制面负责。 */
   public Prepared forRun(GraphActor actor,String graph,Revision revision,PackageDigest planFingerprint) {
-    return prepare(actor,graph,revision,planFingerprint,null,false);
+    return prepare(actor,graph,revision,planFingerprint,null,false,false).prepared();
   }
 
   /** 调试会话持有显式修订。读取历史计划也必须核实原图用途与包验证代次。 */
@@ -43,17 +48,25 @@ public final class GraphRunPreparation {
 
   /** 发布和调试分别授权，共用原修订的保存证明与包保护核对。 */
   public Prepared pinned(GraphActor actor, String graph, Revision revision, PackageDigest planFingerprint) {
-    return prepare(actor,graph,revision,planFingerprint,null,true);
+    return prepare(actor,graph,revision,planFingerprint,null,true,false).prepared();
   }
 
-  private Prepared prepare(GraphActor actor,String graph,Revision revision,PackageDigest planFingerprint,
-      SamplePlanAdmission.Profile profile,boolean pinned) {
+  /** 图结构、原始规范文本和用途证明来自本次读取的同一修订，不能跨请求复用授权。 */
+  public record Verified(Prepared prepared, LogicalGraph graph, ExecutionPlanCodec.Frozen frozen) {}
+
+  public Verified active(GraphActor actor, String graph, Revision revision, PackageDigest planFingerprint) {
+    return prepare(actor, graph, revision, planFingerprint, null, true, true);
+  }
+
+  private Verified prepare(GraphActor actor,String graph,Revision revision,PackageDigest planFingerprint,
+      SamplePlanAdmission.Profile profile,boolean pinned,boolean active) {
     var snapshot=pinned ? drafts.snapshot(actor,graph,revision) : current(actor,graph,revision);
     if (!snapshot.analysisState().equals("VALID")) throw new GraphException("GRAPH_PLAN_NOT_VALID",409);
-    var plan=GraphPlanStorage.plan(snapshot.analysisJson());
-    if (plan==null) throw new GraphException("GRAPH_SAVED_PLAN_REQUIRED",409);
+    var stored=GraphPlanStorage.stored(snapshot.analysisJson());
+    if (stored==null) throw new GraphException("GRAPH_SAVED_PLAN_REQUIRED",409);
+    var plan=stored.plan();
     if (!plan.planFingerprint().equals(planFingerprint)) throw new GraphException("GRAPH_PLAN_CHANGED",409);
-    verifyGraph(snapshot,revision,plan);
+    var logical = verifyGraph(snapshot,revision,plan);
     try {
       if (profile != null) {
         if (StrictAsyncPlan.uses(plan)) StrictAsyncPlan.verifyHost(plan, profile);
@@ -67,21 +80,28 @@ public final class GraphRunPreparation {
     if (intent==null || !intent.prepared().equals(snapshot))
       throw new GraphException("GRAPH_PLAN_SAVE_PROOF_MISSING",409);
     var missing=new HashMap<>(GraphPlanStorage.attempts(plan));
-    var proofs=new ArrayList<GraphReferenceProof>();
-    for (var ref : saves.references(intent.operationId(),actor.serviceActor())) {
+    var references = saves.references(intent.operationId(),actor.serviceActor());
+    for (var ref : references) {
       String expected=missing.remove(ref.bindingKey());
       if (expected==null || !expected.equals(ref.validationAttemptId()) || !ref.state().equals("ACQUIRED"))
         throw new GraphException("GRAPH_PLAN_PACKAGE_PROOF_MISMATCH",409);
-      var proof=packages.get(intent,ref);
-      if (proof==null || !proof.state().equals("ACTIVE") || !expected.equals(proof.validationAttemptId()))
-        throw new GraphException("GRAPH_PLAN_PACKAGE_UNPROTECTED",409);
-      proof.matches(intent,ref);
-      proofs.add(proof);
     }
     if (!missing.isEmpty()) throw new GraphException("GRAPH_PLAN_PACKAGE_UNPROTECTED",409);
+    // 仅运行态并发读取本次已核对过的图引用。逐项匹配原持有者与验证代次，任一未知均不能放行。
+    var proofs = active ? checks.map(references, ref -> proof(intent, ref))
+        : references.stream().map(ref -> proof(intent, ref)).toList();
     // 远端查询期间允许编辑；出现新修订时本次准备应重来。固定材料本身不授予执行权。
     if (!pinned) current(actor,graph,revision);
-    return new Prepared(actor.tenantId(),actor.orgId(),actor.spaceId(),graph,revision,plan,proofs);
+    var prepared = new Prepared(actor.tenantId(),actor.orgId(),actor.spaceId(),graph,revision,plan,proofs);
+    return new Verified(prepared, logical, stored.frozen());
+  }
+
+  private GraphReferenceProof proof(GraphSaveIntent intent, GraphSaveReference ref) {
+    var proof=packages.get(intent,ref);
+    if (proof==null || !proof.state().equals("ACTIVE") || !ref.validationAttemptId().equals(proof.validationAttemptId()))
+      throw new GraphException("GRAPH_PLAN_PACKAGE_UNPROTECTED",409);
+    proof.matches(intent,ref);
+    return proof;
   }
 
   private PreparedGraphSnapshot current(GraphActor actor,String graph,Revision revision) {
@@ -90,7 +110,7 @@ public final class GraphRunPreparation {
     return draft.snapshot();
   }
 
-  static void verifyGraph(PreparedGraphSnapshot snapshot,Revision revision,ExecutionPlan plan) {
+  static LogicalGraph verifyGraph(PreparedGraphSnapshot snapshot,Revision revision,ExecutionPlan plan) {
     var input=GraphDocuments.input("stored-graph",revision.value(),snapshot.title(),snapshot.graphJson(),snapshot.editorStateJson());
     var nodes=new HashMap<String,GraphPackageBinding>();
     for (var node : plan.nodes()) {
@@ -107,6 +127,7 @@ public final class GraphRunPreparation {
     if (input.graph().edges().size()!=edges.size() || !Set.copyOf(input.graph().edges()).equals(Set.copyOf(edges))
         || input.terminals().size()!=plan.terminals().size() || !Set.copyOf(input.terminals()).equals(Set.copyOf(plan.terminals())))
       throw new GraphException("GRAPH_PLAN_TOPOLOGY_MISMATCH",409);
+    return input.graph();
   }
 
   private static LogicalGraph.Edge edge(EdgeSpec edge) {

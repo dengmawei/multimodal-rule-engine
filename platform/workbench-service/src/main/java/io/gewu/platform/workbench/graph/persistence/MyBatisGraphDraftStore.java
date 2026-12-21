@@ -126,7 +126,9 @@ public final class MyBatisGraphDraftStore implements GraphDraftStore {
   }
   public PreparedGraphSnapshot snapshot(GraphActor who, String graph, Revision revision) {
     access(who, false); new Identity(graph); Objects.requireNonNull(revision);
-    found(mapper.find(who, graph));
+    // 已按组织和空间读取并校验图头，恰为目标修订时直接使用其不可变快照。
+    var current = found(mapper.find(who, graph));
+    if (revision.value().equals(current.revision())) return current.content();
     var row = mapper.snapshot(who, graph, revision.value());
     if (row == null) throw new GraphException("GRAPH_SNAPSHOT_NOT_FOUND", 404);
     return row.content();

@@ -11,6 +11,7 @@ import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.control.client.HttpResultSink;
 import io.gewu.platform.plan.ResultDelivery.Target;
+import io.gewu.platform.servicehttp.ParallelReads;
 import java.time.Duration;
 import java.util.concurrent.*;
 import javax.sql.DataSource;
@@ -39,13 +40,19 @@ public class PointLifecycleConfiguration {
   }
 
   @Bean
-  PointProtection pointProtection(HttpRunPreparationAuthority authority, AssetCatalog catalog,
-                                  AssetManagement assets, RunStartCoordinator coordinator, Environment env) {
-    return new PointProtection(authority, catalog, assets, coordinator,
-        () -> env.getProperty("gewu.run-start.point-worker-grant", ""));
+  ParallelReads pointChecks() {
+    return new ParallelReads();
   }
 
-  @Bean(initMethod="recover")
+  @Bean
+  PointProtection pointProtection(HttpRunPreparationAuthority authority, AssetCatalog catalog,
+                                  AssetManagement assets, RunStartCoordinator coordinator,
+                                  Environment env, ParallelReads checks) {
+    return new PointProtection(authority, catalog, assets, coordinator,
+        () -> env.getProperty("gewu.run-start.point-worker-grant", ""), checks);
+  }
+
+  @Bean(initMethod="recover", destroyMethod="close")
   PointSessions pointSessions(PointProtection protection, Environment env) throws IOException {
     var credentials = RunStartConfiguration.properties(env.getRequiredProperty("gewu.kafka-source.credentials-file"));
     var topic = env.getRequiredProperty("gewu.kafka-source.topic");
@@ -76,15 +83,19 @@ public class PointLifecycleConfiguration {
   @Bean(destroyMethod="shutdownNow")
   ScheduledExecutorService pointDriver(PointLifecycle lifecycle, PointSessions sessions) {
     var executor = Executors.newScheduledThreadPool(2);
-    for (Runnable task : new Runnable[]{lifecycle::settle, sessions::advance}) {
-      executor.scheduleWithFixedDelay(() -> {
-        try {
-          task.run();
-        } catch (RuntimeException unavailable) {
-          LoggerFactory.getLogger(getClass()).warn("均温进度待重新核验 {}", unavailable.getClass().getSimpleName());
-        }
-      }, 1, 1, TimeUnit.SECONDS);
-    }
+    // 清理维持秒级节奏。取数和交付由同一串行任务驱动，慢轮结束前不会调度下一轮。
+    schedule(executor, lifecycle::settle, 1000);
+    schedule(executor, sessions::advance, 20);
     return executor;
+  }
+
+  private void schedule(ScheduledExecutorService executor, Runnable task, long delayMillis) {
+    executor.scheduleWithFixedDelay(() -> {
+      try {
+        task.run();
+      } catch (RuntimeException unavailable) {
+        LoggerFactory.getLogger(getClass()).warn("均温进度待重新核验 {}", unavailable.getClass().getSimpleName());
+      }
+    }, 1000, delayMillis, TimeUnit.MILLISECONDS);
   }
 }

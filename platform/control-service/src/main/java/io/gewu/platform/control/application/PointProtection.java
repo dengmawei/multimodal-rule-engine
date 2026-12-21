@@ -8,6 +8,7 @@ import io.gewu.platform.control.domain.RunStart.*;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.plan.*;
+import io.gewu.platform.servicehttp.ParallelReads;
 import java.util.*;
 import java.util.function.Supplier;
 
@@ -18,14 +19,16 @@ public final class PointProtection {
   private final AssetManagement assets;
   private final RunStartCoordinator coordinator;
   private final Supplier<String> grant;
+  private final ParallelReads checks;
 
   public PointProtection(HttpRunPreparationAuthority authority, AssetCatalog catalog, AssetManagement assets,
-                         RunStartCoordinator coordinator, Supplier<String> grant) {
+                         RunStartCoordinator coordinator, Supplier<String> grant, ParallelReads checks) {
     this.authority = authority;
     this.catalog = catalog;
     this.assets = assets;
     this.coordinator = coordinator;
     this.grant = grant;
+    this.checks = checks;
   }
 
   Actor authorize(String bearer, String space) {
@@ -90,16 +93,19 @@ public final class PointProtection {
     var scope = Scope.of(actor);
     boolean publish = check == Check.PUBLISH;
     var command = material.command();
-    var frozen = publish ? authority.plan(bearer, actor, command)
-        : authority.published(bearer, actor, command, check == Check.ACTIVE);
-    if (!material.frozen().equals(frozen)) throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
-
-    var access = authority.authorizeAssets(bearer, scope.space());
-    var ref = material.ref(scope.space());
-    catalog.held(access.scope(ref), ref, holder(scope, material));
-    var row = material.row(scope);
-    for (var reference : material.references()) {
-      if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);
+    var frozen = material.frozen();
+    Runnable plan = () -> {
+      var current = publish ? authority.plan(bearer, actor, command)
+          : authority.published(bearer, actor, command, check == Check.ACTIVE);
+      if (!frozen.equals(current)) throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
+    };
+    AssetManagement.Access access;
+    if (check == Check.ACTIVE) {
+      // 调用者已复核当前身份。图用途与本实例持有的资产、运行包分别查权威端，全部成功才检查 Worker。
+      access = checks.verified(plan, () -> checkReferences(bearer, scope, material));
+    } else {
+      plan.run();
+      access = checkReferences(bearer, scope, material);
     }
     if (publish) {
       var difference = drift(bearer, scope, material);
@@ -117,5 +123,16 @@ public final class PointProtection {
     }
     access.check(false);
     return host.identity();
+  }
+
+  private AssetManagement.Access checkReferences(String bearer, Scope scope, Material material) {
+    var access = authority.authorizeAssets(bearer, scope.space());
+    var ref = material.ref(scope.space());
+    catalog.held(access.scope(ref), ref, holder(scope, material));
+    var row = material.row(scope);
+    for (var reference : material.references()) {
+      if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);
+    }
+    return access;
   }
 }

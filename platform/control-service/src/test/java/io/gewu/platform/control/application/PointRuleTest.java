@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import io.gewu.platform.control.client.ControlJson;
+import io.gewu.platform.control.client.HttpRunPreparationAuthority;
+import io.gewu.platform.asset.AssetCatalog;
+import io.gewu.platform.asset.AssetManagement;
+import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.servicehttp.ParallelReads;
 import io.gewu.platform.control.domain.RunStart.Actor;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.persistence.PointRuleMapper;
@@ -82,6 +87,41 @@ class PointRuleTest {
     assertEquals(next, PointLifecycle.decode(ControlJson.write(next), scope));
   }
 
+  @Test void activeChecksReadFreshGraphAndReferencesBeforeConsultingWorker() throws Exception {
+    var authority = mock(HttpRunPreparationAuthority.class);
+    var coordinator = mock(RunStartCoordinator.class);
+    var catalog = mock(AssetCatalog.class);
+    var space = "plant-a";
+    var actor = new Actor("tenant", "org", space, "operator", "service", Long.MAX_VALUE);
+    var bytes = Files.readAllBytes(Path.of("../docs/point-admission/frozen.json"));
+    var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(bytes),
+        new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+    var plan = ExecutionPlanCodec.read(frozen);
+    var material = new Material("run", "operator", "g", "1", plan.planFingerprint().value(),
+        frozen.digest().value(), frozen.payload(), "", "V3");
+    var capabilities = new HashSet<String>();
+    plan.nodes().forEach(node -> capabilities.addAll(node.resolved().requiredCapabilities()));
+    when(coordinator.pointHost()).thenReturn(new PointAdmission.Host(host, capabilities, 0));
+    when(authority.authorizeAssets("token", space))
+        .thenReturn(new AssetManagement.Access(new Identity(space), false, Long.MAX_VALUE));
+    when(authority.published("token", actor, material.command(), true))
+        .thenReturn(frozen, frozen).thenThrow(new RunStartException("TARGET_SCOPE_DENIED", 403));
+    when(authority.acquired(any(), any())).thenReturn(true);
+
+    try (var reads = new ParallelReads()) {
+      var protection = new PointProtection(authority, catalog, mock(AssetManagement.class),
+          coordinator, () -> space + "/worker/" + digest, reads);
+      assertEquals(host, protection.check("token", actor, material, PointProtection.Check.ACTIVE));
+      when(authority.acquired(any(), eq(material.references().get(0)))).thenReturn(false);
+      assertEquals("RUN_PACKAGE_REFERENCE_INACTIVE", assertThrows(RunStartException.class,
+          () -> protection.check("token", actor, material, PointProtection.Check.ACTIVE)).code());
+      assertEquals("TARGET_SCOPE_DENIED", assertThrows(RunStartException.class,
+          () -> protection.check("token", actor, material, PointProtection.Check.ACTIVE)).code());
+    }
+    verify(catalog, times(3)).held(any(), any(), any());
+    verify(coordinator, times(1)).pointHost();
+  }
+
   @Test void firstGrantPrecedesObservationAndRevocationBetweenReadAndCommitPreventsAppend() throws Exception {
     var db = mock(PointRuleMapper.class);
     var protection = mock(PointProtection.class);
@@ -135,9 +175,11 @@ class PointRuleTest {
     var origin = mock(KafkaAcquisitionSource.Origin.class);
     when(origin.sourceInstanceId()).thenReturn(release.snapshot(space).stream().ref().sourceInstanceId().value());
     when(origin.partitions()).thenReturn(List.of(0));
-    when(source.inspect("topic")).thenReturn(origin);
+    var reader = mock(KafkaAcquisitionSource.Reader.class);
+    when(source.open(16)).thenReturn(reader);
+    when(reader.inspect("topic")).thenReturn(origin);
     var sample = Files.readAllLines(folder.resolve("group-temperature/v1/readings.jsonl")).get(0);
-    when(source.sample("topic", origin.sourceInstanceId(), 0, 0, 16))
+    when(reader.sample("topic", origin.sourceInstanceId(), 0, 0))
         .thenReturn(List.of(new KafkaAcquisitionSource.Sample(0, "0", sample)));
 
     sessions.changed(state, Action.START, "token");
@@ -145,7 +187,8 @@ class PointRuleTest {
     assertEquals("RUNNING", visible.get(0).get("instance"));
     sessions.advance();
     sessions.advance();
-    verify(source, times(1)).sample("topic", origin.sourceInstanceId(), 0, 0, 16);
+    verify(reader, times(1)).sample("topic", origin.sourceInstanceId(), 0, 0);
+    verify(reader).close();
     verify(db).update(space, "g", instance.owner(), 3, ControlJson.write(state.pause("SCOPE_DENIED")));
     assertEquals(1, entries.size());
   }
