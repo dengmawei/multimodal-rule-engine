@@ -153,6 +153,26 @@ export class GraphApi {
       return report;
     });
   }
+  pointVersions(graph){
+    const path='/api/control/spaces/'+this.space+'/point-rules/'+identity(graph);
+    return this.client.checked(this.client.call(path),row=>{
+      if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
+        ||(row.instance==='IDLE')!==(row.run===null))throw new Error('RESPONSE_INVALID');
+      revision(row.controlRevision);revision(row.ownerEpoch);
+      for(const value of [row.published,row.run]){
+        if(value===null)continue;
+        identity(value.id);identity(value.version);identity(value.groupId);
+        revision(value.graphRevision);revision(value.snapshotRevision);
+        if(!digest.test(value.planFingerprint)||!Array.isArray(value.targets)||!value.targets.length
+          ||!value.targets.every(t=>typeof t==='string'))throw new Error('RESPONSE_INVALID');
+        array(value.members,10000).forEach(identity);
+        array(value.changes,1).forEach(change=>{
+          for(const key of ['added','removed','missing','bindingChanges'])array(change[key],10000).forEach(identity);
+        });
+      }
+      return row;
+    });
+  }
   admission(phase,input){
     if(!['PUBLISH','START'].includes(phase))throw new Error('INVALID_PHASE');
     const path=`/api/control/spaces/${this.space}/sample-starts/admission/${phase}`;
