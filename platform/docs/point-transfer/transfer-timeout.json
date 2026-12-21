@@ -1,0 +1,84 @@
+{
+  "stage": "transfer-timeout",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "95928b0f-df5b-4dc1-a8b3-4382bdadff13",
+        "action": "ACTIVATE",
+        "controlRevision": "4",
+        "operationId": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+        "runScope": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "effectiveVersion": null,
+        "nextPosition": null,
+        "phase": "REJECTED",
+        "reason": "POINT_TRANSFER_TIMEOUT",
+        "instance": null,
+        "revision": null,
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "8f128835-4b23-4704-a8ea-8b8de3c8c410",
+    "controlRevision": "4",
+    "published": {
+      "id": "release-2edca2b1-2f97-4ef8-9133-6d54a133f29f",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V4",
+      "planFingerprint": "sha256:ec655a68821a6849a0226fefe94572f47041940f2263545e167c533c8818a571",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "3",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "id": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:023d58a52942342b0db61701a1c2708e20d1f02d28654fd1b37227da175f2022",
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-81281673-157f-44bf-8e1a-48db439a12f9",
+    "transfer": {
+      "frameDigest": "sha256:13d3fc87286c8b40ba535aca09ce94ce8dbface853645fa89a5016f555a2496a",
+      "commitSeq": "3",
+      "segments": [],
+      "nextPosition": "3"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

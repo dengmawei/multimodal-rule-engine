@@ -1,6 +1,7 @@
 """独占 Kafka、控制库和双回执进程的换版联验。所有控制操作经 Nginx。"""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import hashlib
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,6 +31,27 @@ def receivers(env):
         credentials[f"point.target.{name}.{revision}.token"] = token
     return ("gewu.run-start.point-transfer-wait-millis=30000\ngewu.run-start.point-targets="
             + ",".join(targets) + "\n"), credentials
+
+
+def receiver_proof(root, output, evidence):
+    """逐笔核对目标实效和 PUT 尝试，丢回执后必须只查询原效果。"""
+    proof = {}
+    for name in ("A", "B"):
+        folder = root / name
+        rows = []
+        for line in (folder / "put-requests.log").read_text().splitlines():
+            effect, attempt = line.split()
+            payload = (folder / (effect + ".effect")).read_bytes()
+            rows.append(dict(effectId=effect, attemptId=attempt, payload=json.loads(payload),
+                             payloadDigest="sha256:" + hashlib.sha256(payload).hexdigest()))
+        check([row["effectId"] for row in rows] == evidence[name]["effects"], "unmatched delivery")
+        proof[name] = dict(writes=rows)
+        if name == "A":
+            lookups = (folder / "lookup-requests.log").read_text().splitlines()
+            blocked = (folder / "blocked.log").read_text().splitlines()
+            check(set(lookups) == {rows[1]["effectId"]} and len(lookups) == len(blocked) + 1, "unexpected lookup")
+            proof[name].update(queryEffectId=lookups[0], queries=len(lookups), blocked=len(blocked))
+    write(output / "receivers.json", json.dumps(proof, ensure_ascii=False, indent=2))
 
 
 def verify_transfer(env, output):
@@ -221,5 +243,6 @@ def verify_transfer(env, output):
     commands = control("SELECT result_body FROM point_rule_command WHERE space_id=%s", (space,))
     check(all(commands) and len({item["intent"]["requestId"] for item in commands}) == len(commands),
           "unresolved or duplicate ticket")
+    receiver_proof(env.root, output, evidence)
     evidence["commands"] = commands
     write(output / "results.json", json.dumps(evidence, ensure_ascii=False, indent=2))
