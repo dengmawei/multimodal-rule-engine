@@ -44,3 +44,7 @@ audit.projection.batch-size=16
 audit.projection.retry-millis=30000
 # 上一轮结束至下一轮开始的间隔 100–60000 毫秒，默认 1000。
 audit.projection.poll-millis=1000
+
+# Nacos point-targets 非空时，每个目标使用仓库外的对应原文令牌，无默认值，不展开 Spring 占位符。
+# point.target.A.7.token=
+# point.target.B.1.token=

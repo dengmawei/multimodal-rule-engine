@@ -47,3 +47,8 @@ gewu.stage-placement.enabled=false
 gewu.run-start.point-worker-grant=
 # Nacos 单机均温生命周期，默认关闭。启用需运行控制、资产库、固定 Worker 授权与同空间 Kafka 来源。
 gewu.run-start.point-lifecycle-enabled=false
+
+# Nacos 均温换版最大等待毫秒，默认 30000，启用生命周期时有效。到期拒绝，按原请求查证。
+gewu.run-start.point-transfer-wait-millis=30000
+# Nacos 固定回执目标，默认空只登记责任。外发需逐项配置 标识/修订/HTTP源站（逗号分隔）及运行文件中的对应令牌。
+gewu.run-start.point-targets=

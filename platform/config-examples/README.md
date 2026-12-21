@@ -433,3 +433,12 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 控制服务从 Nacos 读取 `gewu.run-start.point-lifecycle-enabled`，默认 `false`。在隔离联调环境启用前，先对控制库按序执行到 [V044](../control-service/src/main/resources/db/migration/V044__point_rule_lifecycle.sql)，确认包服务的运行引用、工作台的运行准备和上述均温准入依赖可用。使用已配置的 `gewu.kafka-source.bootstrap-servers`、`topic`、`space-id` 与 `credentials-file`，资产和 Kafka 必须同空间。指定的单个主题从位置 0 读取，须保留本轮所需输入。当前仅支持单个控制实例驱动，禁止多个副本共同接管同一控制库。
 
 浏览器沿用工作台同源 `/api/control/` 路由。发布与启动分别确认，等待超时按原请求查询。控制进程重启丢弃用户委托，原运行暂停，需重新授权并显式恢复。该入口提交分区帧及逐目标交付责任，不启用外部目标发送。详见[运行边界与复跑](../docs/point-lifecycle/README.md)。
+
+### 单机均温换版和固定回执目标
+
+沿用上述单机生命周期及 V044。控制服务从 Nacos 读取以下两项。服务启动时装配，不在运行中把同一修订改指另一个地址。
+
+- `gewu.run-start.point-targets` 默认空，只登记交付责任。做双端交接前，按 `标识/绑定修订/源站` 配置，例如 `A/7/http://127.0.0.1:18081,B/1/http://127.0.0.1:18082`。地址只用于说明格式。启用后，启动和交接的全部目标必须命中配置。工作台 Nacos 的 `gewu.graph-workbench.result-target-grants` 也须分别授权空间、目标、修订，编译配置须获原包精确批准。
+- `gewu.run-start.point-transfer-wait-millis` 默认 30000，范围 100 至 240000 毫秒。覆盖准备和争用控制行的时间。到期不能强行激活，浏览器超时只查原请求。
+
+每个目标的令牌在仓库外 `gewu.run-start.runtime-file` 指向的普通 Properties 文件中按 `point.target.<标识>.<修订>.token` 提供。无默认值，直接填写原始令牌，不解析 Spring 占位符。启用前核实原有积压责任，保留原目标、原绑定与查证地址。改变接收端时另发绑定修订。独占环境的复跑步骤见[均温交接](../docs/point-transfer/README.md)。
