@@ -117,6 +117,42 @@ export class GraphApi {
       return row;
     });
   }
+  pointTrial(graph,input,signal){
+    const path=graphPath(this.space,graph)+'/point-trial';
+    return this.client.checked(this.client.call(path,'POST',input,signal,{timeoutMillis:previewTimeout}),report=>{
+      exactFields(report,['graphId','graphRevision','planFingerprint','selectedNodeId','groupId','snapshotDigest','steps']);
+      if(report.graphId!==graph||report.graphRevision!==input.graphRevision||report.planFingerprint!==input.planFingerprint
+        ||report.selectedNodeId!==input.selectedNodeId||!digest.test(report.snapshotDigest)
+        ||array(report.steps,32).length!==input.messages.length)throw new Error('RESPONSE_INVALID');
+      identity(report.groupId);
+      const sample=(item,index)=>{
+        identity(item.assetId);identity(item.deviceId);identity(item.businessPointId);identity(item.pointCode);
+        if(!Number.isInteger(item.position)||item.position<0||item.position>index||!Number.isFinite(item.temperature)
+          ||typeof item.sampleTime!=='string'||!(/^-?\d+$/).test(item.sampleTime))throw new Error('RESPONSE_INVALID');
+      };
+      report.steps.forEach((step,index)=>{
+        if(step.position!==index||step.raw!==input.messages[index]||typeof step.complete!=='boolean'
+          ||(step.meanC!==null&&(!step.complete||!Number.isFinite(step.meanC))))throw new Error('RESPONSE_INVALID');
+        if(step.reading!==null)sample(step.reading,index);
+        array(step.members,2).forEach(member=>{
+          identity(member.assetId);
+          if(!['VALID','NOT_SEEN','EXPIRED'].includes(member.status)
+            ||(member.status==='NOT_SEEN')!==(member.sample===null))throw new Error('RESPONSE_INVALID');
+          if(member.sample!==null){
+            sample(member.sample,index);
+            if(member.assetId!==member.sample.assetId)throw new Error('RESPONSE_INVALID');
+          }
+        });
+        if(step.output!==null){
+          const {groupId,ruleVersion,meanC,targets}=step.output;
+          if(groupId!==report.groupId||!Number.isFinite(meanC)||meanC!==step.meanC)throw new Error('RESPONSE_INVALID');
+          identity(ruleVersion);
+          array(targets,32).forEach(t=>{identity(t.id);revision(t.bindingRevision);});
+        }
+      });
+      return report;
+    });
+  }
   admission(phase,input){
     if(!['PUBLISH','START'].includes(phase))throw new Error('INVALID_PHASE');
     const path=`/api/control/spaces/${this.space}/sample-starts/admission/${phase}`;

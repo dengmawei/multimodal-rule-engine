@@ -1,5 +1,6 @@
 package io.gewu.platform.worker.ingress;
 
+import io.gewu.platform.plan.PointGroup;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.contracts.DataStreamContract.*;

@@ -4,6 +4,7 @@ import guides from '../../src/catalog/group-temperature-guide.json' with {type:'
 import {connectionError,recommendations,sampleNodes,sampleOptions,temperaturePoint} from '../../src/graph/temperature.js';
 import {readFileSync} from 'node:fs';
 import {checkpoint,differences,parseCheckpoint} from '../../src/graph/local-draft.js';
+import {GraphApi} from '../../src/api/graph-api.js';
 import {GraphEditor} from '../../src/graph/graph-editor.js';
 import {upstreamFields} from '../../src/graph/form-model.js';
 import {firstProblem,graphDiagnostics} from '../../src/graph/diagnostics.js';
@@ -116,4 +117,33 @@ test('创建结果未知时只查原创建，不另建规则',async()=>{
   assert.equal(calls.length,2);
   assert.equal(calls[1],calls[0].requestId);
   assert.equal(editor.state.draft.graphId,'g');
+});
+
+test('试算只接收本修订、节点和输入对应的报告，拒绝错位的成员采样',async()=>{
+  const raw='{"deviceId":"D1","timestamp":100,"properties":{"de":10,"nde":41}}';
+  const request={graphRevision:'8',planFingerprint:items[0].packageDigest,selectedNodeId:to.nodeId,messages:[raw]};
+  const reading={deviceId:'D1',pointCode:'de',businessPointId:'bp101de',assetId:'P101',
+    position:0,sampleTime:'100',temperature:10};
+  const step={position:0,raw,reading,complete:false,meanC:null,output:null,members:[
+    {assetId:'P101',status:'VALID',sample:reading},{assetId:'P102',status:'NOT_SEEN',sample:null}
+  ]};
+  const report={graphId:'g',graphRevision:'8',planFingerprint:request.planFingerprint,selectedNodeId:to.nodeId,
+    groupId:'G1',snapshotDigest:JSON.parse(nodes[0].configJson).snapshot.contentDigest,steps:[step]};
+  let response=report;
+  const api=new GraphApi({
+    call(path,method,body){
+      assert.equal(path,'/api/workbench/spaces/plant-a/graphs/g/point-trial');
+      assert.equal(method,'POST');
+      assert.deepEqual(body,request);
+      return response;
+    },
+    checked:async(value,check)=>check(value)
+  },'plant-a');
+  assert.deepEqual(await api.pointTrial('g',request),report);
+  for(const mismatch of [{graphRevision:'9'},{selectedNodeId:null},{planFingerprint:items[1].packageDigest},
+    {steps:[]},{steps:[{...step,raw:'{}'}]},{steps:[{...step,meanC:10}]},
+    {steps:[{...step,members:[{...step.members[0],sample:{...reading,position:2}}]}]}]){
+    response={...report,...mismatch};
+    await assert.rejects(api.pointTrial('g',request),/RESPONSE_INVALID/);
+  }
 });

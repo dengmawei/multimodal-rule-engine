@@ -139,6 +139,13 @@ public class GraphWorkbenchConfiguration {
             () -> env.getProperty("gewu.graph-workbench.result-target-grants", "")));
   }
 
+  @Bean
+  @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
+  PointTrials pointTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
+                         GraphWorkbenchService workbench) {
+    return new PointTrials(permissions, preparation, workbench, Clock.systemUTC());
+  }
+
   @Bean(initMethod = "start", destroyMethod = "close")
   @ConditionalOnProperty(name = "gewu.graph-saves.recovery-enabled", havingValue = "true")
   GraphSaveRecoveryPump graphSaveRecoveryPump(GraphSaveStore store, GraphSaveCoordinator coordinator,

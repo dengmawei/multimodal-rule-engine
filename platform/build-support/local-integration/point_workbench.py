@@ -156,7 +156,7 @@ def browser(data, output, stage, **params):
     return json.loads((output / (stage + ".json")).read_bytes())
 
 
-def observe(env, cp, broker, data, graph, output):
+def observe(env, cp, broker, data, graph, output, trial=False):
     number, password = port(), secret()
     config = write(env.root / "redis.conf", f'bind {HOST}\nport {number}\nsave ""\nappendonly no\nrequirepass {password}\n')
     env.start("redis", [env.tools.redis, config.name], number)
@@ -171,6 +171,32 @@ def observe(env, cp, broker, data, graph, output):
                  "OBSERVATION_DIGEST": snapshot["ref"]["contentDigest"],
                  "OBSERVATION_SOURCE": snapshot["stream"]["ref"]["sourceInstanceId"]}
     cmd = env.java + ["@" + str(cp), "io.gewu.platform.worker.ingress.PointRecoveryProbe"]
+    if trial:
+        env.start("trial-seed", cmd + ["trial-seed", env.root], extra=variables, cwd=PLATFORM)
+
+        def audit():
+            env.start("audit", cmd + ["audit", env.root], extra=variables, cwd=PLATFORM)
+            record = json.loads((env.root / "audit.json").read_bytes())
+            store = env.root / "target"
+            effects = (store / "applied.log").read_text().splitlines()
+            puts = (store / "put-requests.log").read_text().splitlines()
+            check(len(effects) == 2 and [line.split()[0] for line in puts] == effects, "unexpected PUTs")
+            payloads = [json.loads((store / (effect + ".effect")).read_bytes()) for effect in effects]
+            check([p["meanC"] for p in payloads] == [25, 30], "formal outputs")
+            record["receiver"] = dict(puts=puts, effects=effects, payloads=payloads,
+                                      files={p.name: digest(p.read_bytes()) for p in store.iterdir() if p.is_file()})
+            return record
+
+        readings = (PLATFORM / "build-verification/src/test/resources/group-temperature/v1/readings.jsonl")
+        samples = readings.read_text().splitlines()[:4]
+        comparison = {"before": audit()}
+        for stage in ("whole", "associate"):
+            browser(data, output, stage, graph=graph, samples=samples)
+            comparison[stage] = audit()
+            check(comparison[stage] == comparison["before"], "trial modified formal partition or target")
+        write(output / "comparison.json", json.dumps(comparison, ensure_ascii=False, indent=2))
+        return
+
     env.start("seed", cmd + ["seed", env.root], extra=variables, cwd=PLATFORM)
     worker = env.start("restart", cmd + ["restart", env.root], broker["port"], extra=variables, cwd=PLATFORM)
     seen = browser(data, output, "observation", root=str(env.root))
@@ -192,6 +218,9 @@ def verify(env, output, late):
     cp = None if late else compile_probe(env)
     worker, data = setup(env, broker)
     graph = browser(data, output, "create")["graph"]
+    if env.tools.case == "trial":
+        observe(env, cp, broker, data, graph, output, trial=True)
+        return
     if late:
         # 迟到的回执对应真实已提交的绑定。使用另一套独占库验证正常返回，避免复用已绑定的 P103。
         browser(data, output, "late", graph=graph)
@@ -211,7 +240,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--case", choices=("all", "late", "normal"), default="all")
+    parser.add_argument("--case", choices=("all", "late", "normal", "trial"), default="all")
     args = parser.parse_args()
     args.graph_minio = args.minio
     args.output.mkdir(parents=True, exist_ok=False)
@@ -219,7 +248,7 @@ def main():
     extended = "\\\\?\\"
     if sys.platform == "win32" and not parent.startswith("\\\\"):
         parent = extended + parent
-    for case in ("late", "normal"):
+    for case in (("trial",) if args.case == "trial" else ("late", "normal")):
         if args.case not in ("all", case):
             continue
         output = args.output / case

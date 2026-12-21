@@ -1,4 +1,4 @@
-package io.gewu.platform.worker.ingress;
+package io.gewu.platform.plan;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
@@ -24,14 +24,14 @@ public final class PointGroup {
   private long lastTime = Long.MIN_VALUE;
   private long sequence;
 
-  PointGroup(AssetBindingSnapshot snapshot, long validityMillis) {
+  public PointGroup(AssetBindingSnapshot snapshot, long validityMillis) {
     if (validityMillis <= 0 || snapshot.template().type() != ValueType.Primitive.FLOAT64)
       throw new IllegalArgumentException("均值要求正有效期和浮点测点");
     this.snapshot = snapshot;
     this.validityMillis = validityMillis;
   }
 
-  PointGroup copy() {
+  public PointGroup copy() {
     var copy = new PointGroup(snapshot, validityMillis);
     copy.latest.putAll(latest);
     copy.lastTime = lastTime;
@@ -40,31 +40,31 @@ public final class PointGroup {
   }
 
   /** 只在工作副本上替换本泵贡献。迟到的旧事件不能覆盖已观察到的更新。 */
-  Result evaluate(List<DataStreamContract.Reading> readings) {
+  public Result evaluate(List<DataStreamContract.Reading> readings) {
     return associate(resolve(readings)).finish();
   }
 
-  BusinessReading resolve(List<Reading> readings) {
+  public BusinessReading resolve(List<Reading> readings) {
     return readings.stream().map(snapshot::resolve).flatMap(Optional::stream)
         .findFirst().orElseThrow();
   }
 
   /** 关联阶段只产生完整成员集合。缺员仍占关联序号，但不消费均值阶段的位置。 */
-  record Association(long sequence, BusinessReading reading, List<Identity> missing,
+  public record Association(long sequence, BusinessReading reading, List<Identity> missing,
                      List<BusinessReading> members) {
-    Result finish() {
+    public Result finish() {
       return new Result(sequence, reading, missing, members,
           missing.isEmpty() ? OptionalDouble.of(average(members)) : OptionalDouble.empty());
     }
   }
 
-  Association associate(BusinessReading update) {
+  public Association associate(BusinessReading update) {
     replace(update);
     return current(update);
   }
 
   /** 已提交增量只替换贡献，不重新执行集合关联、均温或输出。 */
-  void replace(BusinessReading update) {
+  public void replace(BusinessReading update) {
     long time = update.reading().timestampMillis();
     if (time < lastTime) throw new IllegalStateException("EVENT_TIME_REGRESSION");
 
@@ -75,7 +75,7 @@ public final class PointGroup {
   }
 
   /** 下游重开时从已接管的最近值读取原集合，不能再次覆盖成员或增加关联序号。 */
-  Association current(BusinessReading update) {
+  public Association current(BusinessReading update) {
     long time = update.reading().timestampMillis();
     if (time != lastTime || !update.equals(latest.get(update.assetId())))
       throw new IllegalStateException("TRIGGER_MISMATCH");
@@ -93,25 +93,30 @@ public final class PointGroup {
         missing.isEmpty() ? List.copyOf(members) : List.of());
   }
 
+  /** 诊断只读本次关联后的贡献，包括已过期但尚未被覆盖的采样。 */
+  public BusinessReading latest(Identity asset) {
+    return latest.get(asset);
+  }
+
   /** 本地恢复只保留每泵一个采样。流、测点和绑定从已核对摘要的同一计划还原。 */
-  record Sample(int partition, long position, Identity asset, long time, double value) {
-    static Sample of(BusinessReading member) {
+  public record Sample(int partition, long position, Identity asset, long time, double value) {
+    public static Sample of(BusinessReading member) {
       var reading = member.reading();
       return new Sample(reading.source().partition(), reading.source().position(), member.assetId(),
           reading.timestampMillis(), ((PublicValue.Float64Value) reading.value()).value());
     }
   }
 
-  record State(long sequence, List<Sample> latest) {
-    State { latest = List.copyOf(latest); }
+  public record State(long sequence, List<Sample> latest) {
+    public State { latest = List.copyOf(latest); }
   }
 
-  State state() {
+  public State state() {
     return new State(sequence, snapshot.members().stream().map(latest::get)
         .filter(Objects::nonNull).map(Sample::of).toList());
   }
 
-  BusinessReading restore(Sample sample) {
+  public BusinessReading restore(Sample sample) {
     var binding = snapshot.bindings().get(sample.asset());
     var field = snapshot.stream().fields().stream()
         .filter(f -> f.fieldPath().equals(binding.fieldPath())).findFirst().orElseThrow();
@@ -120,7 +125,7 @@ public final class PointGroup {
         new PublicValue.Float64Value(sample.value()))).orElseThrow();
   }
 
-  PointGroup restore(State state) {
+  public PointGroup restore(State state) {
     var group = new PointGroup(snapshot, validityMillis);
     for (var sample : state.latest()) {
       group.latest.put(sample.asset(), restore(sample));

@@ -1,0 +1,213 @@
+{
+  "stage": "whole",
+  "decisions": [],
+  "previews": [],
+  "trial": {
+    "graphId": "81297b40-3db5-4fa0-8345-241bfc5a25dd",
+    "graphRevision": "1",
+    "planFingerprint": "sha256:7920a20b13ca6d00b4883ee7acd0f9d81ede68f03383cba357a5d20b0217a53e",
+    "selectedNodeId": null,
+    "groupId": "G1",
+    "snapshotDigest": "sha256:02c14bbb1026577004d65a15576c013e456e794ddf191147f879ee0aabfcbd8f",
+    "steps": [
+      {
+        "position": 0,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225600000,\"properties\":{\"de\":10,\"nde\":41}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 0,
+          "sampleTime": "1767225600000",
+          "temperature": 10
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 0,
+              "sampleTime": "1767225600000",
+              "temperature": 10
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "NOT_SEEN",
+            "sample": null
+          }
+        ],
+        "complete": false,
+        "meanC": null,
+        "output": null
+      },
+      {
+        "position": 1,
+        "raw": "{\"deviceId\":\"D2\",\"timestamp\":1767225600000,\"properties\":{\"de\":40,\"nde\":42}}",
+        "reading": {
+          "deviceId": "D2",
+          "assetId": "P102",
+          "businessPointId": "bp102de",
+          "pointCode": "de",
+          "position": 1,
+          "sampleTime": "1767225600000",
+          "temperature": 40
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 0,
+              "sampleTime": "1767225600000",
+              "temperature": 10
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 25,
+        "output": {
+          "groupId": "G1",
+          "meanC": 25,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      },
+      {
+        "position": 2,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225605000,\"properties\":{\"de\":20,\"nde\":43}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 2,
+          "sampleTime": "1767225605000",
+          "temperature": 20
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 2,
+              "sampleTime": "1767225605000",
+              "temperature": 20
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 30,
+        "output": {
+          "groupId": "G1",
+          "meanC": 30,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      },
+      {
+        "position": 3,
+        "raw": "{\"deviceId\":\"D1\",\"timestamp\":1767225609000,\"properties\":{\"de\":30,\"nde\":44}}",
+        "reading": {
+          "deviceId": "D1",
+          "assetId": "P101",
+          "businessPointId": "bp101de",
+          "pointCode": "de",
+          "position": 3,
+          "sampleTime": "1767225609000",
+          "temperature": 30
+        },
+        "members": [
+          {
+            "assetId": "P101",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D1",
+              "assetId": "P101",
+              "businessPointId": "bp101de",
+              "pointCode": "de",
+              "position": 3,
+              "sampleTime": "1767225609000",
+              "temperature": 30
+            }
+          },
+          {
+            "assetId": "P102",
+            "status": "VALID",
+            "sample": {
+              "deviceId": "D2",
+              "assetId": "P102",
+              "businessPointId": "bp102de",
+              "pointCode": "de",
+              "position": 1,
+              "sampleTime": "1767225600000",
+              "temperature": 40
+            }
+          }
+        ],
+        "complete": true,
+        "meanC": 35,
+        "output": {
+          "groupId": "G1",
+          "meanC": 35,
+          "ruleVersion": "V3",
+          "targets": [
+            {
+              "id": "A",
+              "bindingRevision": "7"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

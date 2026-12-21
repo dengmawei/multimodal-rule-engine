@@ -35,7 +35,8 @@ public final class GraphPointBindings {
     this.targetGrants = targetGrants;
   }
 
-  record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures) {}
+  record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures,
+                Map<SnapshotRef, AssetBindingSnapshot> snapshots) {}
 
   Result prepare(String bearer, Identity space, LogicalGraph graph, Context base, long deadline)
       throws InterruptedException {
@@ -125,7 +126,7 @@ public final class GraphPointBindings {
             edge.edgeId(), "sample", "snapshot", null));
       }
     }
-    return new Result(contexts, failures);
+    return new Result(contexts, failures, loaded);
   }
 
   /** 目标权限由空间授予，禁止从图配置推导权限。只向输出包提供本节点请求的已授权修订。 */

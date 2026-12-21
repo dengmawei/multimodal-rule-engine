@@ -2,6 +2,7 @@ package io.gewu.platform.worker.ingress;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.gewu.platform.plan.PointGroup;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.json.*;
