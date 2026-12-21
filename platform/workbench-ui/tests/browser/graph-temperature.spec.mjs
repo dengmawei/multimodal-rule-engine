@@ -381,3 +381,51 @@ test('发布回执丢失后切换草稿，重开原图仅能查原命令',async(
   await expect(page.getByRole('dialog')).toContainText('发布已确认');
   expect(methods).toEqual(['POST','GET']);
 });
+
+test('交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例',async({page})=>{
+  state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+    catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+  const release={groupId:'G1',graphRevision:'1',snapshotRevision:'1',members:['P101','P102'],
+    targets:['A R7'],changes:[],planFingerprint:digest};
+  const row={graphId,controlRevision:'3',ownerEpoch:'1',instance:'RUNNING',actions:['ACTIVATE'],operationId:'run',
+    run:{...release,id:'run',version:'V3'},published:{...release,id:'pub',version:'V4',targets:['A R7','B R1']},
+    ACTIVATE:{from:'V3',to:'V4',affected:['associate'],differences:['绑定变化']},
+    transfer:{segments:[],commitSeq:'3',nextPosition:'3'}};
+  let submitted;
+  const methods=[];
+  await page.route('**/point-rules/'+graphId,route=>route.fulfill({json:row}));
+  await page.route('**/runs/run/commands**',route=>{
+    const request=route.request();
+    methods.push(request.method());
+    if(request.method()==='POST'){
+      submitted=request.postDataJSON();
+      return route.abort();
+    }
+    expect(request.url()).toContain('/commands/'+submitted.requestId);
+    row.instance='STOPPED';
+    row.controlRevision='5';
+    row.ownerEpoch='2';
+    row.actions=[];
+    row.run={...row.published,id:'current'};
+    delete row.ACTIVATE;
+    return route.fulfill({json:{...submitted,phase:'CONFIRMED',instance:'RUNNING',revision:'4',
+      effectiveVersion:'V4',effectiveOperation:'run',nextPosition:'3'}});
+  });
+  await page.goto(origin);await login(page);
+  await page.locator('.rule-row').click();
+  const panel=page.getByTestId('point-versions');
+  await panel.locator('summary').click();
+  await expect(panel).toContainText('受影响节点 associate');
+  await expect(button(page,'切换版本')).toHaveCount(0);
+  row.ACTIVATE.affected=[];
+  await button(page,'重查版本').click();
+  for(const name of ['切换版本','核对并切换版本','确认提交'])await button(page,name).click();
+  await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('已确认交接到 V4');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  await expect(panel).toContainText('已停止');
+  await expect(button(page,'切换版本')).toHaveCount(0);
+  expect(methods).toEqual(['POST','GET']);
+});

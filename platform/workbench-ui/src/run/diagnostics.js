@@ -6,7 +6,39 @@ export const causes = {
   REJECTED:'目标拒绝', CONFLICT:'回执冲突',
   BACKPRESSURE:'阶段积压', UNCONFIRMED:'提交待核实', GAP:'恢复材料不足'
 };
-export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停止规则'};
+export const transfers = {ACTIVATE:'切换版本',ROLLBACK:'回退版本'};
+export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停止规则',...transfers};
+
+// 运行身份不随版本改变，目标由服务器按原控制修订选择。缺少差异报告时禁止确认。
+export function transferable(row,action){
+  const report=row?.[action];
+  return row?.instance==='RUNNING'&&row.actions?.includes(action)&&report?.from===(row.version??row.run?.version)
+    &&!!report?.to&&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer;
+}
+export function checkTransfer(row){
+  for(const action of Object.keys(transfers)){
+    const report=row[action];
+    if(!report)continue;
+    requireValid(identity(report.from)===(row.version??row.run?.version)&&identity(report.to)!==report.from);
+    if(action==='ACTIVATE')requireValid(report.to===(row.latestVersion??row.published?.version));
+    requireValid(Array.isArray(report.affected)&&Array.isArray(report.differences)
+      &&report.differences.every(v=>typeof v==='string'));
+    report.affected.forEach(identity);
+  }
+  if(!row.transfer)return;
+  revision(row.transfer.commitSeq);
+  revision(row.transfer.nextPosition);
+  for(const segment of row.transfer.segments){
+    identity(segment.version);
+    revision(segment.epoch);
+    revision(segment.nextPosition);
+    for(const item of segment.deliveries){
+      identity(item.effectId);
+      identity(item.targetId);
+      if(item.attemptId)identity(item.attemptId);
+    }
+  }
+}
 const labels = {
   RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
@@ -83,6 +115,7 @@ export function checkProjection(space,data,previous) {
     revision(row.ownerEpoch);
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
+    checkTransfer(row);
     checkSample(row);
     requireValid(Date.parse(row.observedAt)<=Date.parse(data.observedAt));
     unique(row.history,s=>s.observedAt);
@@ -139,7 +172,7 @@ export class RunApi {
     return '仍待核实';
   }
   // 命令作用于整个规则实例。确认后只按原请求 GET，网络失败或竞争结果不明时不生成第二次写入。
-  async command(intent,verify) {
+  async command(intent,verify,destination) {
     const graphCommand=['PUBLISH','START'].includes(intent.action);
     const path=graphCommand ? '/api/control/spaces/'+this.space+'/point-rules/'+identity(intent.graphId)+'/commands'
       : this.base+'/'+identity(intent.operationId)+'/commands';
@@ -150,6 +183,15 @@ export class RunApi {
       if (graphCommand && receipt.phase==='CONFIRMED' &&
           (revision(receipt.revision)!==revision(intent.controlRevision)+1n ||
             (intent.action==='START' && (receipt.instance!=='RUNNING'||!identity(receipt.effectiveOperation))))) return null;
+      if (Object.hasOwn(transfers,intent.action) && receipt.phase==='CONFIRMED') {
+        if(receipt.instance!=='RUNNING'||receipt.effectiveOperation!==intent.operationId||
+          revision(receipt.revision)!==revision(intent.controlRevision)+1n||
+          identity(receipt.effectiveVersion)===intent.version||
+          (destination&&receipt.effectiveVersion!==destination))return null;
+        revision(receipt.nextPosition);
+        return {requestId:intent.requestId,phase:receipt.phase,
+          message:'已确认交接到 '+receipt.effectiveVersion+'，接续位置 '+receipt.nextPosition+'。当前状态请看最新观测。'};
+      }
       const reason=receipt.reason && /^[A-Z0-9_]+$/.test(receipt.reason) ? ' · '+receipt.reason : '';
       return {requestId:intent.requestId,phase:receipt.phase,
         message:receipt.phase==='REJECTED'?'操作被拒绝，请重新核对权限和运行状态。'+reason:
@@ -169,6 +211,7 @@ export function intentFor(row,action,requestId) {
     action,requestId:identity(requestId)});
 }
 export function permits(row,intent) {
-  return !!row && row.actions.includes(intent.action) && matches(row,
+  return !!row && row.actions.includes(intent.action) &&
+    (!Object.hasOwn(transfers,intent.action)||transferable(row,intent.action)) && matches(row,
     pick(intent,['operationId','runScope','version','ownerEpoch','controlRevision']));
 }
