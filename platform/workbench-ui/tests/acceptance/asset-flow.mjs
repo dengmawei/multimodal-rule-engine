@@ -26,7 +26,7 @@ async function save(page,title='保存') {
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('.asset-panel>.notice')).toContainText('已保存');
 }
-export async function definitions(page) {
+export async function definitions(page, includeThird=true) {
   await button(page,'模板').click();
   await button(page,'新建模板').click();
   const box = dialog(page);
@@ -36,7 +36,7 @@ export async function definitions(page) {
   await save(page);
   await capture(page,'template');
   await button(page,'实例').click();
-  for (const i of [1,2,3]) {
+  for (const i of includeThird?[1,2,3]:[1,2]) {
     await button(page,'新建实例').click();
     await field(box,'实例 ID').fill('P10'+i);
     await field(box,'名称').fill('循环泵 '+i);
@@ -44,6 +44,7 @@ export async function definitions(page) {
     await save(page);
     await expect(page.locator('.detail')).toContainText('驱动端温度');
   }
+  if (!includeThird) return;
   await button(page,'扩展业务点').click();
   await point(page,'bp103nde','非驱动端温度','de');
   await button(box,'保存').click();
@@ -77,7 +78,7 @@ export async function fromDirectory(page,i,suffix) {
   await expect(field(page,'筛选采集点')).toHaveValue('D'+i);
   if (suffix) await capture(page,'return-'+suffix);
 }
-export async function group(page) {
+export async function group(page, includeThird=true) {
   await button(page,'机组').click();
   await button(page,'新建机组').click();
   const box = dialog(page);
@@ -87,6 +88,7 @@ export async function group(page) {
   await button(page,'冻结新快照').click();
   await field(box,'快照修订').fill('1');
   await save(page,'确认冻结');
+  if (!includeThird) return;
   await button(page,'编辑成员').click();
   await box.getByLabel(/P103/).check();
   await save(page,'保存完整清单');

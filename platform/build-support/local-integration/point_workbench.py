@@ -103,7 +103,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
+def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -113,7 +113,8 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
     space = "space-" + digest(b"5:local3:lab")
     registry = Registry(env)
     identity, tokens = identities(env, acquisition=True, admission=True)
-    pkg, settings, files = start_package(env, registry, db, space, identity)
+    preview = (port(), port()) if register else None
+    pkg, settings, files = start_package(env, registry, db, space, identity, preview)
     install(env, pkg, tokens["editor"], space)
     worker = Worker(env, registry, tokens)
     sdk = worker.original["identity"]["sdkDigest"]
@@ -125,17 +126,36 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
         lifecycle.update(endpoint=endpoint, topic=topic, pkg=pkg, control=tokens["control"], asset=asset,
                          reader=tokens["reader"], database=db["control"])
         options = "gewu.run-start.point-lifecycle-enabled=true\n"
-    if transfer:
+    if transfer or register:
         from point_transfer import receivers
-        extra, targets = receivers(env)
+        extra, targets = receivers(env) if transfer else receivers(env, [("A", "7", 0)])
         options += extra
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
                         options + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
                         {"workbench.token": bridge, "worker.token": worker.token,
                          "worker.origin": f"http://{HOST}:{worker.number}", "request.timeout-millis": 60000} | targets)
-    snapshot = prepare_assets(env, api, space, tokens, topic, asset)
+    proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
+    grants = f"{space}/A/7" + (f",{space}/B/1" if transfer else "")
 
-    # 仅为独立样例批准本轮实际来源与 R1 快照。沿用样例连接器描述，不授予任何外发权限。
+    def start_workbench():
+        return registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
+gewu.t05.proxy-enabled=true
+gewu.t05.package-service-mode=discovery
+gewu.t05.package-service-id=package-service
+gewu.graph-workbench.result-target-grants={grants}
+gewu.run-preparation.enabled=true
+""", files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
+
+    if register:
+        # 先通过实际代理登记来源和资产。只有浏览器冻结了 R1，管理员才可批准这份快照。
+        workbench, wb = start_workbench()
+        number = gateway(env, api, wb, preview=(*preview, pkg))
+        snapshot = register(number, space, tokens["reviewer"], cluster)
+        stop(workbench)
+    else:
+        snapshot = prepare_assets(env, api, space, tokens, topic, asset)
+
+    # 仅为独立样例批准本轮实际来源与 R1 快照。实际外发仍要求控制端绑定独占接收进程。
     profile = json.loads((PLATFORM / "config-examples/graph-temperature-profile.json.example").read_bytes())
     for binding in profile["bindings"]:
         binding["spaceId"] = space
@@ -145,23 +165,18 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
         if "sourceInstanceId" in config:
             config["sourceInstanceId"] = snapshot["stream"]["ref"]["sourceInstanceId"]
         binding["configJson"] = json.dumps(config, separators=(",", ":"))
-    grants = f"{space}/A/7"
     if transfer:
-        grants += f",{space}/B/1"
         sink, = [item for item in profile["bindings"] if item["role"] == "SINK"]
         for version in ("V4", "V4-denied", "V5"):
             config = json.loads(sink["configJson"])
             config.update(ruleVersion=version, targets=config["targets"] + [dict(id="B", bindingRevision="1")])
             profile["bindings"].append(sink | dict(configJson=json.dumps(config)))
     write(Path(files["gewu.graph-workbench.profile-file"]), json.dumps(profile))
-    proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
-    workbench, wb = registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
-gewu.t05.proxy-enabled=true
-gewu.t05.package-service-mode=discovery
-gewu.t05.package-service-id=package-service
-gewu.graph-workbench.result-target-grants={grants}
-gewu.run-preparation.enabled=true
-""", files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
+    if register:
+        env.start("workbench-service", workbench.args, wb, cwd=env.root / "workbench-service")
+        registry.registered("workbench-service", wb)
+        return worker, dict(number=number, token=tokens["reviewer"], snapshot=snapshot)
+    workbench, wb = start_workbench()
     if transfer:
         lifecycle.update(assets=tokens["assets"], workbench=workbench, wb=wb, registry=registry,
                          profile=Path(files["gewu.graph-workbench.profile-file"]))
@@ -179,6 +194,8 @@ def browser(data, output, stage, **params):
         script = "point-lifecycle"
     if stage.startswith("transfer-"):
         script = "point-transfer"
+    if stage == "register" or stage.startswith("monitor-"):
+        script = "point-commission"
     subprocess.run(["node", f"tests/acceptance/{script}.mjs"], cwd=UI, check=True, timeout=360,
                    text=True, input=json.dumps(data | params | dict(output=str(output), stage=stage)))
     return json.loads((output / (stage + ".json")).read_bytes())
@@ -242,6 +259,9 @@ def observe(env, cp, broker, data, graph, output, trial=False):
 
 
 def verify(env, output, late):
+    if env.tools.case == "commission":
+        from point_commission import verify_commission
+        return verify_commission(env, output)
     if env.tools.case == "transfer":
         from point_transfer import verify_transfer
         return verify_transfer(env, output)
@@ -274,17 +294,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer"), default="all")
+    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer", "commission"), default="all")
+    parser.add_argument("--branch", choices=("normal", "replay", "beforeExpiry", "expiryRefill"))
     args = parser.parse_args()
+    if args.branch and args.case != "commission":
+        parser.error("--branch 仅用于从空白工作台联验")
     args.graph_minio = args.minio
     args.output.mkdir(parents=True, exist_ok=False)
     parent = str(args.output.parent)
     extended = "\\\\?\\"
     if sys.platform == "win32" and not parent.startswith("\\\\"):
         parent = extended + parent
-    for case in ((args.case,) if args.case in ("trial", "lifecycle", "transfer") else ("late", "normal")):
-        if args.case not in ("all", case):
-            continue
+    cases = ("late", "normal") if args.case == "all" else (args.case,)
+    if args.case == "commission":
+        cases = (args.branch,) if args.branch else ("normal", "replay", "beforeExpiry", "expiryRefill")
+    for case in cases:
         output = args.output / case
         output.mkdir()
         with tempfile.TemporaryDirectory(prefix="workbench-", dir=parent) as root:
