@@ -13,7 +13,7 @@ const notice=computed(()=>props.origin&&m.phase==='LIVE'?targetNotice(previous.v
 const rows=computed(()=>{
   const term=m.query.trim().toLowerCase();
   const list=(m.data?.items??[]).filter(row=>props.compact || ((!m.filter||row.cause===m.filter) &&
-    [row.graphId,row.title,row.operationId,row.groupId,row.nodeId,...row.nodes.map(n=>n.nodeId)]
+    [row.graphId,row.title,row.operationId,row.groupId,row.nodeId,...row.nodes.flatMap(n=>[n.nodeId,n.operatorType])]
       .some(v=>v?.toLowerCase().includes(term))));
   list.sort((a,b)=>Number(attention(b,m.threshold))-Number(attention(a,m.threshold)));
   if(previous.value&&list.indexOf(previous.value)>=4)
@@ -21,7 +21,7 @@ const rows=computed(()=>{
   return list;
 });
 function open(row) {
-  navigate('run',props.compact?runTarget(row):{operation:row.operationId,group:row.groupId,node:row.nodeId});
+  navigate('run',runTarget(row));
 }
 function threshold(event) {
   const input=event.target;
@@ -59,13 +59,15 @@ function threshold(event) {
         </div>
         <button v-for="row in compact?rows.slice(0,4):rows" :key="keyOf(row)" class="obs-row" @click="open(row)">
           <span><strong>{{row.title}} · {{row.groupId}}</strong><small>{{row.operationId}} · {{row.version}}</small>
-            <small v-if="compact">{{row.graphId}} · {{row.runScope}}</small></span>
+            <small v-if="compact">{{row.graphId}} · {{row.runScope}}</small>
+            <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small></span>
           <span data-label="实例">{{label(row.instance)}}</span>
           <span data-label="计算">{{label(row.calculation)}}</span>
           <span data-label="提交">{{label(row.commit)}}</span>
           <span data-label="交付">{{deliveryLabel(row.delivery)}}</span>
           <span :class="{'obs-fail':row.cause==='FAILED','obs-wait':row.cause!=='FAILED'&&row.cause!=='NONE'}">
-            <strong>{{causeLabel(row)}}</strong> {{row.nodeId}}
+            <strong>{{causeLabel(row)}}</strong> {{row.nodes.find(n=>n.nodeId===row.nodeId)?.operatorType}}
+            <small v-if="row.nodeId">{{row.nodeId}}</small>
             <template v-if="compact">
               <small>{{row.reason}}</small>
               <small v-if="row.eventId">事件 {{row.eventId}} <strong v-if="row.eventExpired&&!notice">原事件已失效</strong></small>

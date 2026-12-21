@@ -553,7 +553,7 @@ public final class RunStartController {
     return new PagedCaller(caller, after, limit);
   }
 
-  private static String bearer(String space, HttpServletRequest request) {
+  static String bearer(String space, HttpServletRequest request) {
     identity(space);
     // 已选路由的原请求身份禁止经公开启动、续跑、结果或投递入口修改调试范围。
     var variables = request.getAttribute(org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);

@@ -2,14 +2,16 @@ import {identity,revision} from '../preview/wire-values.js';
 import {readFailure} from '../shared/interaction.js';
 
 export const causes = {
-  MISSING:'缺少成员', PENDING:'等待发送', UNKNOWN:'回执待确认', FAILED:'执行失败',
+  MISSING:'缺少成员', PENDING:'等待发布', UNKNOWN:'回执待确认', FAILED:'执行失败',
+  REJECTED:'目标拒绝', CONFLICT:'回执冲突',
   BACKPRESSURE:'阶段积压', UNCONFIRMED:'提交待核实', GAP:'恢复材料不足'
 };
 export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停止规则'};
 const labels = {
   RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
-  GAP:'材料不足', COMMITTED:'已提交', NOT_COMMITTED:'未提交', UNCONFIRMED:'待核实', PENDING:'等待发送',
+  GAP:'材料不足', COMMITTED:'已提交', NOT_COMMITTED:'未提交', UNCONFIRMED:'待核实', PENDING:'等待发布',
+  REJECTED:'目标拒绝', CONFLICT:'回执冲突', NONE:'暂无记录',
   ACKNOWLEDGED:'已确认', BACKPRESSURE:'积压', NORMAL:'正常'
 };
 export function label(value) {
@@ -74,6 +76,7 @@ export function checkProjection(space,data,previous) {
   unique(data.items,keyOf);
   for (const row of data.items) {
     for (const id of [row.operationId,row.groupId,row.graphId,row.runScope,row.version]) identity(id);
+    if (row.latestVersion!=null) identity(row.latestVersion);
     requireValid(typeof row.observedAt==='string');
     if (row.eventId!=null) identity(row.eventId);
     if (row.eventExpired!=null) requireValid(typeof row.eventExpired==='boolean');

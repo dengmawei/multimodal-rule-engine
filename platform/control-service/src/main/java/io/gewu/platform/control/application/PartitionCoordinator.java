@@ -148,6 +148,23 @@ public final class PartitionCoordinator implements AutoCloseable {
     return deliveries.status(effect);
   }
 
+  record Observation(Boundary start, Boundary head, Permit permit, List<Status> deliveries) {}
+
+  /** 在同一分区锁下取得不可变的头、许可和交付进度。只读方不取得写权或负载。 */
+  synchronized Observation observe() {
+    requireLive();
+    if (owner == null) throw new IllegalStateException("PARTITION_OWNER_REQUIRED");
+    return new Observation(start, head, owner.permit(), deliveries.observed());
+  }
+
+  synchronized void verifyFailure(Identity worker, Permit permit, Boundary before, Input input) {
+    requireLive();
+    requireHolder(worker, permit);
+    if (!head.equals(before) || !input.equals(access.accepted(head))) {
+      throw new IllegalStateException("PARTITION_INPUT_UNCONFIRMED");
+    }
+  }
+
   /** 每次仅处理指定目标的队首。预留提交成功的调用者独占一次 PUT，恢复和后续轮询只有 GET 权限。 */
   public Optional<Status> deliverNext(Grant sender, Sink sink) {
     var target = sink.target();

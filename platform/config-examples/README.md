@@ -211,6 +211,8 @@ Vue 中“规则编排”与“算子配置”共用管理入口。Nginx 保持�
 
 受控测试账户可在私有身份文件中显式授予 `READ,RUN_VIEW`，用于 `GET /api/control/spaces/{space}/sample-starts/observations/{operationId}`。该操作按授权组织空间、控制服务归属和精确操作 ID 查询现有计数与进度。控制服务使用既有委托凭据访问包服务的独立概况授权入口。应先部署支持该入口的包服务，再启用配套控制服务和查看账户配置。概况响应仅返回运行身份、计数、进度及交付摘要。
 
+[均温运行诊断](../docs/run-diagnosis/README.md)复用 `gewu.run-start.enabled`、`READ,RUN_VIEW` 和同源控制服务代理。`GET /api/control/spaces/{space}/runs` 只读取当前控制实例已登记的分区，部署时须路由到实际持有者。未登记的分区不会自动发现。原回执查证使用宿主提供的冻结绑定，无需向浏览器配置目标地址或密钥。
+
 查看样本结果须在同一组织空间授予 `READ,SAMPLE_RESULT_READ`，并在控制服务的仓库外运行配置中填写 `sample.result-fields`。留空关闭结果读取。字段以逗号分隔，支持具体的 `payload.<字段>`、`trace.<字段>` 以及 `entityKey`、`eventTime`、`quality`、`recordKind`、`change`。载荷只支持逐个投影标量字段，原始业务身份、追踪、事件时间及质量字段分别明确准入。字段策略在当前控制服务部署范围内生效，账户授权仍按精确组织空间校验。
 
 工业模板结果按 `recordKind` 展示。需要在已有白名单中保留 `recordKind,entityKey,eventTime,quality`，并按本环境允许查看的业务字段合并下面各项。缺少授权的字段在页面显示未知。
