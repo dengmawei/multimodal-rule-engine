@@ -1,0 +1,158 @@
+{
+  "stage": "backlog",
+  "views": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1366,
+      768
+    ],
+    [
+      1038,
+      617
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "writes": [],
+  "row": {
+    "version": "V3",
+    "ownerEpoch": "1",
+    "operationId": "run-3410ef8b-1e44-47b3-962b-65e7b0726928",
+    "groupId": "G1",
+    "runScope": "run-3410ef8b-1e44-47b3-962b-65e7b0726928",
+    "observedAt": "2026-12-21T06:43:23.501839400Z",
+    "title": "3680ca50-a6a2-405d-9d8d-788ae83ab597",
+    "graphId": "3680ca50-a6a2-405d-9d8d-788ae83ab597",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "UNKNOWN",
+    "cause": "UNKNOWN",
+    "reason": "目标 A 尚未确认原尝试，请查证回执",
+    "nodeId": "c2775866-2023-4177-b21b-5415d51be044",
+    "nodes": [
+      {
+        "nodeId": "b94c60f8-e538-44a0-8512-7066db89afa5",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "cc29dc44-ad38-4a55-b354-4d54722ecdbe",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5c982065-2c5b-4bfe-b712-b007908319c5",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "c2775866-2023-4177-b21b-5415d51be044",
+        "operatorType": "结果输出",
+        "state": "UNKNOWN"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "b94c60f8-e538-44a0-8512-7066db89afa5",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "cc29dc44-ad38-4a55-b354-4d54722ecdbe",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "cc29dc44-ad38-4a55-b354-4d54722ecdbe",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "5c982065-2c5b-4bfe-b712-b007908319c5",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "5c982065-2c5b-4bfe-b712-b007908319c5",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "c2775866-2023-4177-b21b-5415d51be044",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:30Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:31Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "effectId": "effect-5aec29f2ad183c83f9d5fcb348be50b67b9f7eda78e23ef2a13005feb08c6653",
+        "outputId": "output-2096862b849b4a374be29e880f5a9fa3a30c18c3536ad38a2b0b87c750e2fc38",
+        "targetId": "A",
+        "payloadDigest": "sha256:1e593d20249758be9008ab7681bfd3ec9595e40abc24b5724504b34a068900ba",
+        "state": "UNKNOWN",
+        "bindingVersion": "7",
+        "attemptId": "attempt-48258a827eec656708d0acd8cc15a1d686de952a16f4bbeb3e8ed7949e49ca6f"
+      }
+    ],
+    "deliveryBacklog": "10",
+    "eventId": "trigger-23d63b3a00e1021def7ef9b2bcdc9249aa7fbc19742553a597dad73f793bf77c",
+    "sources": [
+      {
+        "sourceInstance": "kafka.msJpYzrPSo26AGqvdVe17A.CnW2SG_FRXWdZI0FKJSrsA",
+        "sourcePartition": 0,
+        "offset": "31"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "stageId": "cc29dc44-ad38-4a55-b354-4d54722ecdbe",
+        "commitSeq": "32",
+        "frameDigest": "sha256:b58f125b56b7af9f336432d01bd24b807a2a70c84f9844d46b4ca369537f71e1",
+        "nextPosition": "32",
+        "state": "COMMITTED"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V3",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "32",
+      "frameDigest": "sha256:b58f125b56b7af9f336432d01bd24b807a2a70c84f9844d46b4ca369537f71e1",
+      "commitSeq": "32",
+      "segments": []
+    }
+  }
+}

@@ -432,7 +432,9 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 
 控制服务从 Nacos 读取 `gewu.run-start.point-lifecycle-enabled`，默认 `false`。在隔离联调环境启用前，先对控制库按序执行到 [V044](../control-service/src/main/resources/db/migration/V044__point_rule_lifecycle.sql)，确认包服务的运行引用、工作台的运行准备和上述均温准入依赖可用。使用已配置的 `gewu.kafka-source.bootstrap-servers`、`topic`、`space-id` 与 `credentials-file`，资产和 Kafka 必须同空间。指定的单个主题从位置 0 读取，须保留本轮所需输入。当前仅支持单个控制实例驱动，禁止多个副本共同接管同一控制库。
 
-浏览器沿用工作台同源 `/api/control/` 路由。发布与启动分别确认，等待超时按原请求查询。控制进程重启丢弃用户委托，原运行暂停，需重新授权并显式恢复。该入口提交分区帧及逐目标交付责任，不启用外部目标发送。详见[运行边界与复跑](../docs/point-lifecycle/README.md)。
+控制服务在启用均温生命周期时从 Nacos 读取可选项 `gewu.run-start.point-batch-size`，默认 16。每轮每个 Kafka 分区最多取 1～32 条，总量仍受单批 128 KiB 限制。超出条数范围拒绝启动。配置在重启后生效，不改变每帧的授权和提交边界。每个目标每轮最多推进一笔，调大取数批量可能增加交付积压。见[批量与回执故障实测](../docs/point-load/README.md)。
+
+浏览器沿用工作台同源 `/api/control/` 路由。发布与启动分别确认，等待超时按原请求查询。控制进程重启丢弃用户委托，原运行暂停，需重新授权并显式恢复。该入口提交分区帧及逐目标交付责任，默认不启用外部目标发送。详见[运行边界与复跑](../docs/point-lifecycle/README.md)。
 
 ### 单机均温换版和固定回执目标
 
