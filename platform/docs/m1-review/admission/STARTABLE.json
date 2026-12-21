@@ -1,0 +1,21 @@
+{
+  "stage": "STARTABLE",
+  "decisions": [
+    {
+      "planFingerprint": "sha256:a3a75289d346e8c8b5bd6ed7ecb83939cc837c236663b5ddef31116b90fea36e",
+      "decision": {
+        "code": "STARTABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "graphRevision": "1",
+      "graphId": "64f796ff-581c-4f72-ad1c-22cb90fc08cc",
+      "phase": "START"
+    }
+  ],
+  "previews": []
+}

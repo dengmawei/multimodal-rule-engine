@@ -1,0 +1,81 @@
+{
+  "stage": "repair",
+  "decisions": [
+    {
+      "phase": "PUBLISH",
+      "planFingerprint": "sha256:50c76840f58e815b2e5e0203a83ccc00ad92c183e1c3e0e6df8688b626b95649",
+      "decision": {
+        "code": "MEMBERS_CHANGED",
+        "nodeIds": [
+          "9336bf25-7dcc-467e-a0d7-f422e4c15826",
+          "f4026d27-1658-4b4b-9fc2-794320f3db1a",
+          "39cea8d9-d6f1-459b-9140-804fc1b4fab4",
+          "f2af4dda-9db8-4870-874b-1b6a0f563c12"
+        ],
+        "added": [
+          "P103"
+        ],
+        "removed": [],
+        "missing": [
+          "P103"
+        ],
+        "bindingChanges": [
+          "P103"
+        ],
+        "trafficWarning": false
+      },
+      "graphRevision": "1",
+      "graphId": "2f575ae0-61ad-4a98-b03a-1ab8de9451f8"
+    },
+    {
+      "phase": "PUBLISH",
+      "planFingerprint": "sha256:50c76840f58e815b2e5e0203a83ccc00ad92c183e1c3e0e6df8688b626b95649",
+      "decision": {
+        "code": "MEMBERS_CHANGED",
+        "nodeIds": [
+          "9336bf25-7dcc-467e-a0d7-f422e4c15826",
+          "f4026d27-1658-4b4b-9fc2-794320f3db1a",
+          "39cea8d9-d6f1-459b-9140-804fc1b4fab4",
+          "f2af4dda-9db8-4870-874b-1b6a0f563c12"
+        ],
+        "added": [
+          "P103"
+        ],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [
+          "P103"
+        ],
+        "trafficWarning": false
+      },
+      "graphRevision": "1",
+      "graphId": "2f575ae0-61ad-4a98-b03a-1ab8de9451f8"
+    }
+  ],
+  "previews": [
+    {
+      "status": "VALID",
+      "codes": []
+    }
+  ],
+  "retained": {
+    "revision": "1",
+    "planFingerprint": "sha256:50c76840f58e815b2e5e0203a83ccc00ad92c183e1c3e0e6df8688b626b95649",
+    "snapshot": {
+      "contentDigest": "sha256:f9cf60d0129a4f47addd6f54b32ed947dec8da502f3dc79e7f2b7b251fd7fc56",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    },
+    "originalMembers": [
+      "P101",
+      "P102"
+    ],
+    "currentMembers": [
+      "P101",
+      "P102",
+      "P103"
+    ],
+    "inputId": "9336bf25-7dcc-467e-a0d7-f422e4c15826"
+  }
+}

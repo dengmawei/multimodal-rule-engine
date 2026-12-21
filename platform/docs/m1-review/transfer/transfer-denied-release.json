@@ -1,0 +1,81 @@
+{
+  "stage": "transfer-denied-release",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "ad616622-c94e-43dc-8739-b3ce9cc8683f",
+        "action": "PUBLISH",
+        "controlRevision": "2",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "2",
+        "planFingerprint": "sha256:904c53c3fdbd546e1d32cc41e8796cc8f23508fcad0514a406e42e4a4667d942",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "3",
+        "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "3",
+    "published": {
+      "snapshotRevision": "1",
+      "graphRevision": "2",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:904c53c3fdbd546e1d32cc41e8796cc8f23508fcad0514a406e42e4a4667d942",
+      "version": "V4-denied",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-b6c71eb2-c90f-41e2-b268-a77417e9f3b3",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:f015bc8a4a7553f57c3824501aab8fb56861adf282a13103e378628028e508f4",
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "transfer": {
+      "nextPosition": "2",
+      "segments": [],
+      "commitSeq": "2",
+      "frameDigest": "sha256:65b393d2d3b03f16d89f44771b5a5b5d37e088f4499cdbed75bbec779893f1b2"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4-denied",
+      "affected": [],
+      "differences": []
+    }
+  }
+}

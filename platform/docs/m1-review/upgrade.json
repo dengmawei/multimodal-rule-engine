@@ -1,0 +1,54 @@
+{
+  "mysql": "8.0.46",
+  "reference": [
+    "ref",
+    "graph",
+    "material",
+    "ACTIVE",
+    "GRAPH"
+  ],
+  "package": {
+    "baseline": 20,
+    "upgrade": [
+      "V021__operator_version_decisions.sql"
+    ],
+    "tables": 25,
+    "before": "6fad16550021e1259e90d68943c14d4b06b2e1e82ad1a5e4f63dfe5f5aee820c",
+    "after": "1f4a2131c9f5f8a1e5f58a0896992dd3431a9696c44bb814095866b853bce9a0",
+    "restore": true,
+    "reapply": true
+  },
+  "control": {
+    "baseline": 43,
+    "upgrade": [
+      "V044__point_rule_lifecycle.sql"
+    ],
+    "tables": 73,
+    "before": "07958476fce6cb5d0088481429cf397d863882a5c0e730f7b3101f74dd8f0324",
+    "after": "8ac8eb8e9ab7483470555a919e56a3a8818d07e9ace0646cc9548315cd0abf6c",
+    "restore": true,
+    "reapply": true
+  },
+  "workbench": {
+    "baseline": 6,
+    "upgrade": [],
+    "tables": 12,
+    "before": "f4570f60068c53941ee42f208e636ede10ad90d85b34b3ecebbeeec29085afe0",
+    "after": "f4570f60068c53941ee42f208e636ede10ad90d85b34b3ecebbeeec29085afe0",
+    "restore": true,
+    "reapply": true
+  },
+  "asset": {
+    "baseline": 0,
+    "upgrade": [
+      "V001__acquisition_and_binding.sql",
+      "V002__snapshot_references.sql",
+      "V003__asset_directory.sql"
+    ],
+    "tables": 6,
+    "before": "008f4671981ed1866b90d7fa432f57e36ac29ec4c8f62d75a5246e44dd1de867",
+    "after": "7db26c6d2ab13f653ee8f72e828e48682dbd903f57eaf7af397c823f2348bd38",
+    "restore": true,
+    "reapply": true
+  }
+}

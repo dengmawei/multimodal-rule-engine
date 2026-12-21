@@ -1,0 +1,33 @@
+{
+  "snapshots" : [ "sha256:cddc9c66fea05e656d6528ff74f6f1f8e826e043bc8af9057636e0608dbae8d5", "sha256:62f56ba94a7d110c61bf28f2767b87a86d100c043ddcd54548c2907d0bfd1f9c" ],
+  "topic" : "gewu-point-5fec87c0-3b47-47cd-b3cd-59d49b479a65",
+  "G1" : [ "1 0/0 wait-P102", "2 1/0 25.0", "3 0/1 30.0", "4 0/2 35.0", "5 0/3 35.0", "6 0/4 36.0", "7 0/5 wait-P102", "8 1/2 37.0", "9 0/6 37.0", "10 0/7 37.0" ],
+  "source" : "kafka.MwVLoUPwR1m6XoGl_jvc1w.IuF5AABSRUG0hFK6zhz0dg",
+  "planDigest" : "sha256:f5cbc1dd56422028123a292bbbf2506ca177981d3a404708de0e03d6035ccc3a",
+  "G2" : [ "1 0/0 wait-P103", "2 2/0 45.0", "3 0/1 50.0", "4 2/1 52.0", "5 0/2 57.0", "6 2/2 57.0", "7 0/3 57.0", "8 2/3 59.0", "9 0/4 60.0", "10 0/5 60.0", "11 2/4 61.0", "12 0/6 61.0", "13 0/7 61.0" ],
+  "runs" : [ {
+    "threads" : 1,
+    "maxPollRecords" : 1,
+    "polls" : [ [ "2/0" ], [ "1/0" ], [ "0/0" ], [ "0/1" ], [ "1/1" ], [ "2/1" ], [ "0/2" ], [ "1/2" ], [ "2/2" ], [ "0/3" ], [ "2/3" ], [ "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6" ], [ "0/7" ] ],
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "replayedWithoutOutput" : 16
+  }, {
+    "threads" : 2,
+    "maxPollRecords" : 1,
+    "polls" : [ [ "2/0" ], [ "1/0" ], [ "0/0" ], [ "0/1" ], [ "1/1" ], [ "2/1" ], [ "0/2" ], [ "1/2" ], [ "2/2" ], [ "0/3" ], [ "2/3" ], [ "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6" ], [ "0/7" ] ],
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "replayedWithoutOutput" : 16
+  }, {
+    "threads" : 1,
+    "maxPollRecords" : 4,
+    "polls" : [ [ "2/0", "2/1", "2/2", "2/3" ], [ "0/0", "1/0", "1/1", "1/2" ], [ "0/1", "0/2", "0/3", "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6", "0/7" ] ],
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "replayedWithoutOutput" : 16
+  }, {
+    "threads" : 2,
+    "maxPollRecords" : 4,
+    "polls" : [ [ "2/0", "2/1", "2/2", "2/3" ], [ "0/0", "1/0", "1/1", "1/2" ], [ "0/1", "0/2", "0/3", "0/4" ], [ "2/4" ], [ "0/5" ], [ "0/6", "0/7" ] ],
+    "resultsDigest" : "sha256:dd882a5880564a2f72dade56628d07254d76e9d22ac65f68fddc1fd65ddca48c",
+    "replayedWithoutOutput" : 16
+  } ]
+}

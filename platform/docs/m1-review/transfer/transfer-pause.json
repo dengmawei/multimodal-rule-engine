@@ -1,0 +1,96 @@
+{
+  "stage": "transfer-pause",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "e02cb92d-a21b-4a70-9024-4cc1be0e6f64",
+        "action": "PAUSE",
+        "controlRevision": "5",
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V4",
+        "ownerEpoch": "2",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "PAUSED",
+        "revision": "6",
+        "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "6",
+    "published": {
+      "snapshotRevision": "1",
+      "graphRevision": "3",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-2d0060b8-d56a-4f8f-bdba-07dc67ed35b5",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "snapshotRevision": "1",
+      "graphRevision": "3",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "run-89744ca1-d064-4419-a9e1-4ca7b28e2e96",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "PAUSED",
+    "reason": null,
+    "ownerEpoch": "2",
+    "actions": [
+      "RESUME",
+      "STOP"
+    ],
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "transfer": {
+      "nextPosition": "4",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        }
+      ],
+      "commitSeq": "1",
+      "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005"
+    }
+  }
+}

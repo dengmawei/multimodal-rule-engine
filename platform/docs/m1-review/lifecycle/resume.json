@@ -1,0 +1,26 @@
+{
+  "stage": "resume",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "55dccf25-0c97-4d01-83e5-7830b9768b7d",
+        "action": "RESUME",
+        "controlRevision": "3",
+        "operationId": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "runScope": "run-f46429fe-4187-4ead-bc30-a6c93bed83da",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "4",
+        "effectiveOperation": "run-f46429fe-4187-4ead-bc30-a6c93bed83da"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": true,
+      "duplicate": "same",
+      "collision": 409
+    }
+  ]
+}

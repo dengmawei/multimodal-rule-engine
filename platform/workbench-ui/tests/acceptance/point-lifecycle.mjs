@@ -47,8 +47,20 @@ async function command(name,lose=false){
   if(lose){
     await expect(dialog).toContainText('结果待核实');
     await shot('unknown',dialog);
-    await click('查证原请求');
+  }else{
+    await expect(dialog).toContainText(/已确认|结果待核实/);
   }
+  // 恢复可能先达到页面等待上限。只查原请求，必须得到与实际写回完全相同的终局回执。
+  const verified=await button(dialog,'查证原请求').isVisible();
+  if(verified){
+    await expect(dialog).toContainText(body.requestId);
+    const lookup=page.waitForResponse(r=>r.request().method()==='GET'&&r.url()===path+'/'+body.requestId);
+    await click('查证原请求');
+    const response=await lookup;
+    assert.equal(response.status(),200);
+    assert.deepEqual(await response.json(),receipt);
+  }
+  if(lose)assert.ok(verified);
   await expect(dialog).toContainText('已确认');
   assert.equal(writes,1);
   await click('关闭');
@@ -68,7 +80,7 @@ async function command(name,lose=false){
     assert.deepEqual(await read(path+'/'+stale.requestId),rejected);
     report.stale=rejected;
   }
-  report.commands.push({receipt,writes,lose,duplicate:'same',collision:409});
+  report.commands.push({receipt,writes,lose,verified,duplicate:'same',collision:409});
   return receipt;
 }
 async function publish(){

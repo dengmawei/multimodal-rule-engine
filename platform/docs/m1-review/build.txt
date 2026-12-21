@@ -1,0 +1,348 @@
+31aa5729007ed0f6ca49e4ab9f9040e0c1dcb551  2026-12-21  UTC+08:00
+Windows 11 x64 / Temurin 17.0.19 / Maven 3.9.10 / Python 3.11.9 / Node 24.14.1 / npm 11.11.0 / Playwright 1.65.1 / Chrome 159.0.8154.112
+
+mvn.cmd -o -B -ntp -gs $settings -s $settings -Dmaven.repo.local=$cache -f platform/pom.xml verify
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/20]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/20]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/20]
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/20]
+[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/20]
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/20]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/20]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/20]
+[INFO] Tests run: 213, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT               [9/20]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [10/20]
+[INFO] Tests run: 142, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [11/20]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [12/20]
+[INFO] Tests run: 136, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [13/20]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [14/20]
+[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT        [15/20]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building grid-alignment-operators 0.1.0-SNAPSHOT                 [16/20]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [17/20]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building mode-duration-operators 0.1.0-SNAPSHOT                  [18/20]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building device-area-lookup-operator 0.1.0-SNAPSHOT              [19/20]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building build-verification 0.1.0-SNAPSHOT                       [20/20]
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.551 s]
+[INFO] contracts .......................................... SUCCESS [ 11.163 s]
+[INFO] operator-sdk ....................................... SUCCESS [  4.216 s]
+[INFO] contract-json ...................................... SUCCESS [  6.078 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 37.094 s]
+[INFO] execution-plan ..................................... SUCCESS [  9.309 s]
+[INFO] service-http ....................................... SUCCESS [  6.939 s]
+[INFO] package-service .................................... SUCCESS [01:46 min]
+[INFO] group-temperature-operators ........................ SUCCESS [  5.093 s]
+[INFO] workbench-service .................................. SUCCESS [ 44.055 s]
+[INFO] asset-service ...................................... SUCCESS [  3.042 s]
+[INFO] control-service .................................... SUCCESS [ 43.787 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.301 s]
+[INFO] worker-service ..................................... SUCCESS [ 24.079 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  3.055 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  3.482 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  3.690 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  2.688 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.859 s]
+[INFO] build-verification ................................. SUCCESS [01:07 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  06:28 min
+[INFO] Finished at: 2026-12-21T15:13:25+08:00
+
+npm.cmd ci --prefer-offline --no-audit --no-fund
+added 53 packages in 6s
+
+npm.cmd test
+ℹ tests 110
+ℹ suites 0
+ℹ pass 110
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3035.8173
+
+npm.cmd run build
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+✓ 116 modules transformed.
+dist/index.html                   0.42 kB │ gzip:   0.32 kB
+dist/assets/index-DJ44M-R5.css   49.75 kB │ gzip:  10.88 kB
+dist/assets/index-C_4oS47g.js   425.36 kB │ gzip: 143.15 kB
+✓ built in 1.21s
+
+npm.cmd run test:browser
+Running 103 tests using 1 worker
+  ok   1 tests\browser\acquisition.spec.mjs:97:1 › 授权来源、同名重建、读取迟到与声明变化均隔离旧预览 (4.3s)
+  ok   2 tests\browser\acquisition.spec.mjs:126:1 › 异常定位到 nde，拒绝无权写入，结果未知按原目录查证 (1.8s)
+  ok   3 tests\browser\acquisition.spec.mjs:148:1 › 单批登记、重入、冲突与过时目标拒绝 (1.9s)
+  ok   4 tests\browser\acquisition.spec.mjs:171:1 › 同名主题重建后按原修订查历史，绑定地址刷新后重新授权定位 (2.1s)
+  ok   5 tests\browser\acquisition.spec.mjs:197:3 › 采集点预选与原位返回 1920×1080 (1.8s)
+  ok   6 tests\browser\acquisition.spec.mjs:197:3 › 采集点预选与原位返回 1440×900 (2.2s)
+  ok   7 tests\browser\acquisition.spec.mjs:197:3 › 采集点预选与原位返回 1366×768 (1.9s)
+  ok   8 tests\browser\acquisition.spec.mjs:197:3 › 采集点预选与原位返回 1038×617 (1.7s)
+  ok   9 tests\browser\acquisition.spec.mjs:197:3 › 采集点预选与原位返回 390×844 (1.8s)
+  ok  10 tests\browser\assets.spec.mjs:106:1 › 模板继承、受控扩展、两泵绑定、冻结、增加成员与重查原修订 (6.9s)
+  ok  11 tests\browser\assets.spec.mjs:122:3 › 目录预选、确认、返回与缺绑定位 1920×1080 (2.9s)
+  ok  12 tests\browser\assets.spec.mjs:122:3 › 目录预选、确认、返回与缺绑定位 1440×900 (3.1s)
+  ok  13 tests\browser\assets.spec.mjs:122:3 › 目录预选、确认、返回与缺绑定位 1366×768 (3.0s)
+  ok  14 tests\browser\assets.spec.mjs:122:3 › 目录预选、确认、返回与缺绑定位 1038×617 (2.9s)
+  ok  15 tests\browser\assets.spec.mjs:122:3 › 目录预选、确认、返回与缺绑定位 390×844 (2.7s)
+  ok  16 tests\browser\assets.spec.mjs:139:1 › 同型异义、过时差异与撤权不展示原清单 (2.1s)
+  ok  17 tests\browser\assets.spec.mjs:158:44 › 写入未确认时清空待写基准且不自动重试 unknown (2.0s)
+  ok  18 tests\browser\assets.spec.mjs:158:44 › 写入未确认时清空待写基准且不自动重试 stale (1.7s)
+  ok  19 tests\browser\assets.spec.mjs:172:1 › 输入节点取消保留阻断，补绑重查全员和原稿计划，不改写 R1 (2.4s)
+  ok  20 tests\browser\assets.spec.mjs:197:1 › 补绑提交未返回时切换规则，迟到的回执不能更新新草稿 (2.3s)
+  ok  21 tests\browser\debug-workspace.spec.mjs:27:1 › an incomplete source revision selects registered ports from another revision, and only certifies the node (3.9s)
+  ok  22 tests\browser\debug-workspace.spec.mjs:73:1 › fixed revision, ordered steps, original commands, stale reads and restricted reports (3.8s)
+  ok  23 tests\browser\graph-temperature.spec.mjs:137:1 › 空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复 (6.5s)
+  ok  24 tests\browser\graph-temperature.spec.mjs:198:1 › 确认前限制原包时整组拒绝 (1.9s)
+  ok  25 tests\browser\graph-temperature.spec.mjs:205:1 › 不完整草稿、本地恢复、超时后再刷新只查询原保存 (3.4s)
+  ok  26 tests\browser\graph-temperature.spec.mjs:227:1 › 断网时保留编辑和保存身份，重连后只读查证 (2.1s)
+  ok  27 tests\browser\graph-temperature.spec.mjs:242:1 › 冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容 (2.8s)
+  ok  28 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1920×1080 (2.2s)
+  ok  29 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1440×900 (2.3s)
+  ok  30 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1366×768 (2.4s)
+  ok  31 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1038×617 (2.0s)
+  ok  32 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 390×844 (1.8s)
+  ok  33 tests\browser\graph-temperature.spec.mjs:279:1 › 均温计划按保存修订重查成员、能力和资源 (3.6s)
+  ok  34 tests\browser\graph-temperature.spec.mjs:322:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (2.1s)
+  ok  35 tests\browser\graph-temperature.spec.mjs:347:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (2.1s)
+  ok  36 tests\browser\graph-temperature.spec.mjs:385:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (2.0s)
+  ok  37 tests\browser\home.spec.mjs:65:33 › 首次进入只提供有权入口 编辑 (2.1s)
+  ok  38 tests\browser\home.spec.mjs:65:33 › 首次进入只提供有权入口 只读 (1.3s)
+  ok  39 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1920×1080 (1.5s)
+  ok  40 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1440×900 (1.6s)
+  ok  41 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1366×768 (1.8s)
+  ok  42 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 1038×617 (1.7s)
+  ok  43 tests\browser\home.spec.mjs:81:3 › 首页搜索、精确修订节点与返回 390×844 (1.9s)
+  ok  44 tests\browser\home.spec.mjs:107:1 › 点击时修订已变，保留未保存输入并先对比 (1.8s)
+  ok  45 tests\browser\home.spec.mjs:125:1 › 切换空间和主体隔离收藏，服务拒读撤下引用与旧画布 (2.5s)
+  ok  46 tests\browser\home.spec.mjs:151:1 › 返回同一运行后刷新结果，断流标时，原事件失效与撤权 (1.8s)
+  ok  47 tests\browser\origin-policy.spec.mjs:74:1 › V04: real Chrome separates management credentials, DOM and undeclared network activity (955ms)
+  ok  48 tests\browser\package-catalog.spec.mjs:160:1 › 五份构建材料按精确摘要展示声明，端口与独立规划基线逐项对照 (3.2s)
+  ok  49 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1920 (4.3s)
+  ok  50 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1440 (4.2s)
+  ok  51 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1366 (4.4s)
+  ok  52 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1024 (4.1s)
+  ok  53 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 390 (3.9s)
+  ok  54 tests\browser\package-catalog.spec.mjs:254:1 › 推荐版改变和禁用新引用不替换原节点，确认时重查，摘要失配可定位 (3.6s)
+  ok  55 tests\browser\package-catalog.spec.mjs:298:1 › 空间授权不可用时禁止进入目录、读取包或发起管理操作 (1.2s)
+  ok  56 tests\browser\package-catalog.spec.mjs:315:3 › 验证拒绝与管理权限 · reader (1.8s)
+  ok  57 tests\browser\package-catalog.spec.mjs:315:3 › 验证拒绝与管理权限 · manager (2.1s)
+  ok  58 tests\browser\package-catalog.spec.mjs:341:1 › 授权管理员按原代次审核上架、推荐和限制新引用 (2.2s)
+  ok  59 tests\browser\package-catalog.spec.mjs:358:1 › 清单身份失配不创建会话，隔离插件不携带管理身份 (2.3s)
+  ok  60 tests\browser\period-aggregate.spec.mjs:18:1 › 随包页面通过专用来源编辑原点并交回宿主暂存 (1.2s)
+  ok  61 tests\browser\run-monitor.spec.mjs:89:3 › 1920 查询、节点定位、样本冻结和返回 (2.9s)
+  ok  62 tests\browser\run-monitor.spec.mjs:89:3 › 1440 查询、节点定位、样本冻结和返回 (1.8s)
+  ok  63 tests\browser\run-monitor.spec.mjs:89:3 › 1366 查询、节点定位、样本冻结和返回 (1.7s)
+  ok  64 tests\browser\run-monitor.spec.mjs:89:3 › 1038 查询、节点定位、样本冻结和返回 (1.6s)
+  ok  65 tests\browser\run-monitor.spec.mjs:89:3 › 390 查询、节点定位、样本冻结和返回 (2.0s)
+  ok  66 tests\browser\run-monitor.spec.mjs:125:1 › causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应 (2.0s)
+  ok  67 tests\browser\run-monitor.spec.mjs:166:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (2.7s)
+  ok  68 tests\browser\run-monitor.spec.mjs:201:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (2.8s)
+  ok  69 tests\browser\run-monitor.spec.mjs:235:1 › reconnect 阈值、首页共用摘要、停更、失联和重连、拒读清除 (2.6s)
+  ok  70 tests\browser\shared-interaction.spec.mjs:21:1 › 列表分别呈现空目录、无匹配、拒绝和失败，重试与乱序响应互不覆盖 (2.3s)
+  ok  71 tests\browser\shared-interaction.spec.mjs:60:1 › 切换会话代次清除筛选，旧请求迟到不能显示旧对象 (1.2s)
+  ok  72 tests\browser\shared-interaction.spec.mjs:82:1 › 取消返回发现修订已变化时不自动选中新版 (1.2s)
+  ok  73 tests\browser\shared-interaction.spec.mjs:95:1 › 上游同名字段用键盘选取，修订失效与非精确数值都保留原文 (1.6s)
+  ok  74 tests\browser\shared-interaction.spec.mjs:127:1 › 先给根因再展开影响，未知观测可区分零值并定位 (1.2s)
+  ok  75 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1920×1080 (3.1s)
+  ok  76 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1440×900 (3.2s)
+  ok  77 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1366×768 (3.4s)
+  ok  78 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1024×768 (2.7s)
+  ok  79 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 390×844 (2.4s)
+  ok  80 tests\browser\shared-interaction.spec.mjs:209:1 › 明确拒绝时保留原因，不提示已完成或再次提交 (1.0s)
+  ok  81 tests\browser\workbench.spec.mjs:123:1 › 空间规则与算子目录共用筛选选择，分别按规则 ID 和安装身份读取 (3.0s)
+  ok  82 tests\browser\workbench.spec.mjs:167:1 › run observation renders a captured mode report with its own business fields (2.8s)
+  ok  83 tests\browser\workbench.spec.mjs:207:1 › shift coverage displays unknown intervals and out-of-report duration separately (1.6s)
+  ok  84 tests\browser\workbench.spec.mjs:248:1 › 导入界面按原文件上传，安装仅在查询到可用后展示成功 (1.6s)
+  ok  85 tests\browser\workbench.spec.mjs:284:1 › 任意算子从上游契约选择字段，能撤销恢复且无上传权限不可导入 (5.4s)
+  ok  86 tests\browser\workbench.spec.mjs:327:1 › rule canvas stages bundled configuration, connects stable ports and queries a lost save (2.8s)
+  ok  87 tests\browser\workbench.spec.mjs:361:1 › a late save receipt advances the baseline while Chrome retains newer edits (2.6s)
+  ok  88 tests\browser\workbench.spec.mjs:388:1 › 精确版本仅允许上架项加入画布，刷新推荐后保留原节点 (2.1s)
+  ok  89 tests\browser\workbench.spec.mjs:427:1 › retained catalog displays revalidation states and blocks new preview until available (3.1s)
+  ok  90 tests\browser\workbench.spec.mjs:441:1 › refresh verifies a selected later-page package by its installation identity (2.6s)
+  ok  91 tests\browser\workbench.spec.mjs:476:1 › host blocks ordinary iframe navigation to a third origin before any request (2.2s)
+  ok  92 tests\browser\workbench.spec.mjs:487:1 › Vue workbench opens actual custom page, stages exact values and reloads with a fresh page (3.2s)
+  ok  93 tests\browser\workbench.spec.mjs:517:1 › poll failure retires the frame and recovery uses a fresh page with the host draft (5.3s)
+  ok  94 tests\browser\workbench.spec.mjs:535:1 › 退出释放预览并停止轮询，后退不恢复插件或目录 (2.2s)
+  ok  95 tests\browser\workspace.spec.mjs:81:1 › 六入口、三类布局、主题密度、键盘焦点与带前缀的刷新返回 (5.2s)
+  ok  96 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1920×1080 (1.9s)
+  ok  97 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1440×900 (1.9s)
+  ok  98 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1366×768 (2.3s)
+  ok  99 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1038×617 (2.3s)
+  ok 100 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 390×844 (2.1s)
+  ok 101 tests\browser\workspace.spec.mjs:165:1 › 失权、退出和后退不会重新发起旧查询 (2.3s)
+  ok 102 tests\browser\workspace.spec.mjs:192:1 › 授权拒绝、对象拒绝、过期修订及 401 均不显示无权对象 (1.7s)
+  ok 103 tests\browser\workspace.spec.mjs:214:1 › 同名规则跨空间隔离，迟到响应与旧历史项无法覆盖新空间 (2.1s)
+  103 passed (4.5m)
+
+python -B -m unittest discover -s platform/build-support/local-integration -v
+Ran 16 tests in 0.551s
+OK
+
+附加联验 · 重复用例不累加到全量测试数
+python -B -m unittest discover -s platform/build-support/local-integration -v
+test_expired_event_cannot_prove_recovery (test_review.HomeEvidenceTest.test_expired_event_cannot_prove_recovery) ... ok
+test_other_run_of_same_group (test_review.HomeEvidenceTest.test_other_run_of_same_group) ... ok
+test_wait_and_return (test_review.HomeEvidenceTest.test_wait_and_return) ... ok
+test_wrong_observation_time (test_review.HomeEvidenceTest.test_wrong_observation_time) ... ok
+test_wrong_terminal_state_with_same_request_id (test_review.TransferEvidenceTest.test_wrong_terminal_state_with_same_re
+Ran 21 tests in 0.618s
+OK
+
+npm.cmd run test:browser -- tests/browser/home.spec.mjs tests/browser/workspace.spec.mjs tests/browser/assets.spec.mjs
+Running 30 tests using 1 worker
+  30 passed (1.6m)
+
+point_routing.py
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.20 s -- in io.gewu.platform.worker.ingress.KafkaPointReaderIT
+[INFO] BUILD SUCCESS
+
+partition_commit.py --http
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.194 s -- in io.gewu.platform.worker.ingress.PointCommitTest
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.54 s -- in io.gewu.platform.control.persistence.KafkaPartitionJournalProbe
+[INFO] BUILD SUCCESS
+
+point_recovery.py
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.171 s -- in io.gewu.platform.worker.ingress.PointCommitTest
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.896 s -- in io.gewu.platform.control.application.PartitionCoordinatorTest
+[INFO] BUILD SUCCESS
+
+upgrade_rehearsal.py    MySQL 8.0.46
+package: baseline V020, +1, 25 InnoDB, restore=True, reapply=True
+control: baseline V043, +1, 73 InnoDB, restore=True, reapply=True
+workbench: baseline V006, +0, 12 InnoDB, restore=True, reapply=True
+asset: baseline V000, +3, 6 InnoDB, restore=True, reapply=True
+
+point_workbench.py --case commission --branch normal
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+Kafka 100 0
+Kafka 101 1
+PUBLISH PUBLISHABLE
+START STARTABLE
+Kafka 102 2
+Kafka 103 3
+PASS normal
+
+point_workbench.py --case commission --branch replay
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+Kafka 100 0
+Kafka 101 1
+PUBLISH PUBLISHABLE
+START STARTABLE
+Kafka 102 2
+Kafka 103 3
+Kafka 104 4
+PASS replay
+
+point_workbench.py --case commission --branch beforeExpiry
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+Kafka 100 0
+Kafka 101 1
+PUBLISH PUBLISHABLE
+START STARTABLE
+Kafka 102 2
+Kafka 103 3
+Kafka 105 4
+PASS beforeExpiry
+
+point_workbench.py --case commission --branch expiryRefill
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+Kafka 100 0
+Kafka 101 1
+PUBLISH PUBLISHABLE
+START STARTABLE
+Kafka 102 2
+Kafka 103 3
+Kafka 106 4
+Kafka 107 5
+PASS expiryRefill
+
+point_workbench.py --case normal
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+PUBLISH PUBLISHABLE
+START STARTABLE
+START WAITING_CAPACITY
+START SCOPE_DENIED
+START CAPABILITY_MISSING
+START STARTABLE
+PUBLISH MEMBERS_CHANGED
+PASS normal
+
+point_workbench.py --case lifecycle
+首次复跑未通过，恢复请求服务端 CONFIRMED，页面处于待核实，旧脚本要求立即确认。
+补入同一请求 GET 与原回执逐字段核实后，整轮复跑如下。
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+PUBLISH PUBLISHABLE
+START STARTABLE
+发布此修订 200 CONFIRMED undefined
+启动已发布版 200 CONFIRMED undefined
+暂停规则 200 CONFIRMED undefined
+恢复规则 200 CONFIRMED undefined
+停止规则 200 CONFIRMED undefined
+PASS lifecycle
+
+point_workbench.py --case transfer
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+PUBLISH PUBLISHABLE
+START STARTABLE
+initial PUBLISH 200 CONFIRMED undefined
+initial START 200 CONFIRMED undefined
+denied-release PUBLISH 200 CONFIRMED undefined
+denied ACTIVATE 200 REJECTED RUN_PACKAGE_REFERENCE_INACTIVE
+candidate PUBLISH 200 CONFIRMED undefined
+timeout ACTIVATE 200 REJECTED POINT_TRANSFER_TIMEOUT
+switch ACTIVATE 200 CONFIRMED V4
+pause PAUSE 200 CONFIRMED undefined
+resume RESUME 200 CONFIRMED undefined
+back ROLLBACK 200 CONFIRMED V3
+again ACTIVATE 200 CONFIRMED V4
+reverse ROLLBACK 200 CONFIRMED V3
+paused-binding PAUSE 200 CONFIRMED undefined
+resume-binding RESUME 200 CONFIRMED undefined
+incompatible PUBLISH 200 CONFIRMED undefined
+finish-old STOP 200 CONFIRMED undefined
+new-run START 200 CONFIRMED undefined
+concurrent-release PUBLISH 200 CONFIRMED undefined
+stop STOP 200 CONFIRMED undefined
+race ACTIVATE 200 REJECTED CONTROL_REVISION_CONFLICT
+PASS transfer
+
+run_diagnosis.py
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 44, "tables": 73}, "workbench": {"migrations": 6, "tables": 12}, "asset": {"migrations": 3, "tables": 6}}, "denied1142": 24}
+Nacos startup 4 loopback listeners
+PUBLISH PUBLISHABLE
+START STARTABLE
+PUBLISH MEMBERS_CHANGED
+PASS run diagnosis
+
+run.py · 两轮复建
+3e3835c96340  2026-12-21T07:50:10+00:00 .. 2026-12-21T07:53:28+00:00  PASS  {'processesExited': 18, 'processesStarted': 18, 'privateDirectoryRemoved': True}
+127f0629d55d  2026-12-21T07:53:28+00:00 .. 2026-12-21T07:56:14+00:00  PASS  {'processesExited': 18, 'processesStarted': 18, 'privateDirectoryRemoved': True}

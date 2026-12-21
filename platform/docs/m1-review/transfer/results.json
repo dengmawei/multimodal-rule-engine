@@ -1,0 +1,1935 @@
+{
+  "first": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "observedAt": "2026-12-21T07:27:28.263690500Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "ACKNOWLEDGED",
+    "cause": "NONE",
+    "reason": "",
+    "nodeId": null,
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "ACKNOWLEDGED"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-f4d455d39d4c73a7f333c75916bf2fa9da66907c5828ab269317ba14fdef7a47",
+        "effectId": "effect-aeeb6d24af81060465a298e6409a4764a35a7d63c822f49978f018bed2cb4f18",
+        "targetId": "A",
+        "payloadDigest": "sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-e8e72275b12b13af51674e82b235b5dbbc2d8c4d6448f8fc5022f534d82bcd29",
+        "bindingVersion": "7",
+        "attemptId": "attempt-5fe585213fd1a77ed083a41610dc816f5d03af7fcf99623853ae732e42762b8e"
+      }
+    ],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-9d86aef82b5fec3579c10cbf9bbc25806092048f793f69d8f6ac3e12c3277c50",
+    "sources": [
+      {
+        "offset": "1",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "2",
+        "frameDigest": "sha256:65b393d2d3b03f16d89f44771b5a5b5d37e088f4499cdbed75bbec779893f1b2",
+        "commitSeq": "2",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V3",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "2",
+      "segments": [],
+      "commitSeq": "2",
+      "frameDigest": "sha256:65b393d2d3b03f16d89f44771b5a5b5d37e088f4499cdbed75bbec779893f1b2"
+    }
+  },
+  "old": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "observedAt": "2026-12-21T07:28:38.836947800Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "3",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "UNKNOWN",
+    "cause": "UNKNOWN",
+    "reason": "目标 A 尚未确认原尝试，请查证回执",
+    "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "UNKNOWN"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:05Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+        "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+        "targetId": "A",
+        "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+        "state": "UNKNOWN",
+        "bindingVersion": "7",
+        "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+      }
+    ],
+    "deliveryBacklog": "1",
+    "eventId": "trigger-f1e5784e3d712bb66713a733a7ccfbe56f1dbe23f3ac5565ae343319c16a1d94",
+    "sources": [
+      {
+        "offset": "2",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "3",
+        "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+        "commitSeq": "3",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4-denied",
+    "changes": [
+      "新增目标 B 绑定 1"
+    ],
+    "transfer": {
+      "nextPosition": "3",
+      "segments": [],
+      "commitSeq": "3",
+      "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4-denied",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "timeout": {
+    "pending": {
+      "requestId": "145e60b4-87d4-4494-905f-aa8cdbfbf832",
+      "action": "ACTIVATE",
+      "controlRevision": "4",
+      "graphId": null,
+      "graphRevision": null,
+      "planFingerprint": null,
+      "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "version": "V3",
+      "ownerEpoch": "1"
+    },
+    "elapsed": 52.7,
+    "final": {
+      "requestId": "145e60b4-87d4-4494-905f-aa8cdbfbf832",
+      "action": "ACTIVATE",
+      "controlRevision": "4",
+      "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "version": "V3",
+      "ownerEpoch": "1",
+      "effectiveVersion": null,
+      "nextPosition": null,
+      "phase": "REJECTED",
+      "reason": "POINT_TRANSFER_TIMEOUT",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null
+    },
+    "instance": "RUNNING",
+    "epoch": "1"
+  },
+  "both": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "2",
+    "version": "V4",
+    "observedAt": "2026-12-21T07:31:02.491874300Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "5",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "PENDING",
+    "cause": "PENDING",
+    "reason": "目标 A 的结果已提交，等待发布",
+    "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "PENDING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:09Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+        "state": "PENDING",
+        "targetId": "A",
+        "bindingVersion": "7",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1"
+      },
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+        "targetId": "B",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+        "bindingVersion": "1",
+        "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+      }
+    ],
+    "deliveryBacklog": "1",
+    "eventId": "trigger-700d6760a9aa5fd24438b413cccbb37c32cf1de2283d50e3f6641a13916dd157",
+    "sources": [
+      {
+        "offset": "3",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "4",
+        "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+        "commitSeq": "1",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "4",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "UNKNOWN",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        }
+      ],
+      "commitSeq": "1",
+      "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "settled": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "2",
+    "version": "V4",
+    "observedAt": "2026-12-21T07:31:05.496726800Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "5",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "ACKNOWLEDGED",
+    "cause": "NONE",
+    "reason": "",
+    "nodeId": null,
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "ACKNOWLEDGED"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:09Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+        "targetId": "A",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+        "bindingVersion": "7",
+        "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+      },
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+        "targetId": "B",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+        "bindingVersion": "1",
+        "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+      }
+    ],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-700d6760a9aa5fd24438b413cccbb37c32cf1de2283d50e3f6641a13916dd157",
+    "sources": [
+      {
+        "offset": "3",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "4",
+        "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+        "commitSeq": "1",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "4",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        }
+      ],
+      "commitSeq": "1",
+      "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "replay": {
+    "requested": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "run-1fd46835-a744-4997-a338-e7cbeac1e575"
+        },
+        "version": {
+          "value": "V4"
+        },
+        "stageId": {
+          "value": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+        },
+        "partitionId": {
+          "value": "G1"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 4,
+      "frameDigest": {
+        "value": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005"
+      }
+    },
+    "outcome": "COMMITTED"
+  },
+  "recovered": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "3",
+    "version": "V4",
+    "observedAt": "2026-12-21T07:31:36.031545600Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "7",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "ACKNOWLEDGED",
+    "cause": "NONE",
+    "reason": "",
+    "nodeId": null,
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "ACKNOWLEDGED"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:09Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+        "targetId": "A",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+        "bindingVersion": "7",
+        "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+      },
+      {
+        "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+        "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+        "targetId": "B",
+        "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+        "bindingVersion": "1",
+        "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+      }
+    ],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-700d6760a9aa5fd24438b413cccbb37c32cf1de2283d50e3f6641a13916dd157",
+    "sources": [
+      {
+        "offset": "3",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "4",
+        "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+        "commitSeq": "1",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "4",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        }
+      ],
+      "commitSeq": "1",
+      "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "A": {
+    "puts": [
+      "effect-aeeb6d24af81060465a298e6409a4764a35a7d63c822f49978f018bed2cb4f18 attempt-5fe585213fd1a77ed083a41610dc816f5d03af7fcf99623853ae732e42762b8e",
+      "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2",
+      "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2 attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+    ],
+    "effects": [
+      "effect-aeeb6d24af81060465a298e6409a4764a35a7d63c822f49978f018bed2cb4f18",
+      "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+      "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2"
+    ],
+    "values": [
+      25.0,
+      30.0,
+      35.0
+    ]
+  },
+  "B": {
+    "puts": [
+      "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132 attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+    ],
+    "effects": [
+      "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132"
+    ],
+    "values": [
+      35.0
+    ]
+  },
+  "silent": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "5",
+    "version": "V4",
+    "observedAt": "2026-12-21T07:32:17.807547800Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "9",
+    "instance": "RUNNING",
+    "calculation": "WAITING",
+    "commit": "COMMITTED",
+    "delivery": "NONE",
+    "cause": "MISSING",
+    "reason": "等待 P102 的有效采样，全员有效后计算均温",
+    "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "WAITING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "EXPIRED",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-c631eab81248e4b3dc5b87e4ecbdd1e36abb31b334fb542d7aa5c1d325e4dd9c",
+    "sources": [
+      {
+        "offset": "4",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.6kDUIzzRRkuUX7exJPWdvQ.dtEPFwr_TyietRQMP2VjYw"
+      }
+    ],
+    "frames": [
+      {
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "5",
+        "frameDigest": "sha256:c6305a62f35068f69d3bc873ba811515f8bdb9f0c811752a64536525651262fd",
+        "commitSeq": "1",
+        "stageId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ROLLBACK"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "5",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        },
+        {
+          "deliveries": [
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+              "targetId": "A",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+            },
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+              "targetId": "B",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+              "bindingVersion": "1",
+              "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+            }
+          ],
+          "version": "V4",
+          "nextPosition": "4",
+          "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+          "commitSeq": "1",
+          "epoch": "3"
+        },
+        {
+          "deliveries": [],
+          "version": "V3",
+          "nextPosition": "4",
+          "frameDigest": "sha256:78f140fa935a11cbc3340cf5197e8d9c9c9f395b3f1270735d59f73c5b9d2dca",
+          "commitSeq": "0",
+          "epoch": "4"
+        }
+      ],
+      "commitSeq": "1",
+      "frameDigest": "sha256:c6305a62f35068f69d3bc873ba811515f8bdb9f0c811752a64536525651262fd"
+    },
+    "ROLLBACK": {
+      "from": "V4",
+      "to": "V3",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "inherited": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "6",
+    "version": "V3",
+    "observedAt": "2026-12-21T07:32:36.752460600Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "10",
+    "instance": "RUNNING",
+    "calculation": "WAITING",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "cause": "MISSING",
+    "reason": "等待 P102 的有效采样，全员有效后计算均温",
+    "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "WAITING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "EXPIRED",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [],
+    "deliveryBacklog": "0",
+    "sources": [],
+    "frames": [],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [
+      "新增目标 B 绑定 1"
+    ],
+    "transfer": {
+      "nextPosition": "5",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        },
+        {
+          "deliveries": [
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+              "targetId": "A",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+            },
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+              "targetId": "B",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+              "bindingVersion": "1",
+              "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+            }
+          ],
+          "version": "V4",
+          "nextPosition": "4",
+          "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+          "commitSeq": "1",
+          "epoch": "3"
+        },
+        {
+          "deliveries": [],
+          "version": "V3",
+          "nextPosition": "4",
+          "frameDigest": "sha256:78f140fa935a11cbc3340cf5197e8d9c9c9f395b3f1270735d59f73c5b9d2dca",
+          "commitSeq": "0",
+          "epoch": "4"
+        },
+        {
+          "deliveries": [],
+          "version": "V4",
+          "nextPosition": "5",
+          "frameDigest": "sha256:c6305a62f35068f69d3bc873ba811515f8bdb9f0c811752a64536525651262fd",
+          "commitSeq": "1",
+          "epoch": "5"
+        }
+      ],
+      "commitSeq": "0",
+      "frameDigest": "sha256:c32fa25f302e491bebd8f5df8d6f6fdcb24504c19f4c3c74c612c5b17145ac3c"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4",
+      "affected": [],
+      "differences": []
+    }
+  },
+  "operation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+  "incompatible": {
+    "report": {
+      "from": "V3",
+      "to": "V5",
+      "affected": [
+        "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      ],
+      "differences": [
+        "输入快照 R1 → R2",
+        "P101 的测点绑定已变化",
+        "3ca0e027-9f1a-4102-a9f6-883eecece888 上游依赖或配置变化",
+        "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f 上游依赖或配置变化"
+      ]
+    },
+    "refusal": {
+      "requestId": "7fbf8e29-3216-4c20-ac12-3c5ad9b59606",
+      "action": "ACTIVATE",
+      "controlRevision": "13",
+      "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "effectiveVersion": null,
+      "nextPosition": null,
+      "phase": "REJECTED",
+      "reason": "POINT_STATE_INCOMPATIBLE",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null
+    }
+  },
+  "unchanged": {
+    "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "groupId": "G1",
+    "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+    "ownerEpoch": "7",
+    "version": "V3",
+    "observedAt": "2026-12-21T07:34:59.137870500Z",
+    "title": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+    "controlRevision": "13",
+    "instance": "RUNNING",
+    "calculation": "WAITING",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "cause": "MISSING",
+    "reason": "等待 P102 的有效采样，全员有效后计算均温",
+    "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+    "nodes": [
+      {
+        "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+        "operatorType": "成员关联",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+        "operatorType": "集合均值",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+        "operatorType": "结果输出",
+        "state": "WAITING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ca0e027-9f1a-4102-a9f6-883eecece888",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "146d12f4-6c33-4a4a-85bf-b5e4e9868973",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "5229bd1b-fdb1-4cee-affe-d1a47627e274",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "EXPIRED",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "deliveries": [],
+    "deliveryBacklog": "0",
+    "sources": [],
+    "frames": [],
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V5",
+    "changes": [
+      "P101 绑定变更 cp1de / 1 → cp3de / 2",
+      "新增目标 B 绑定 1"
+    ],
+    "transfer": {
+      "nextPosition": "5",
+      "segments": [
+        {
+          "deliveries": [
+            {
+              "outputId": "output-238733e9aca0f118a38f140dd8066f50099f80ccc8b54e61b5c25cfd4db7ba83",
+              "effectId": "effect-df920e1966e9ee417b272faef264f16f138685e6ad5aa08591ae265efdb225ee",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8fdb96ed6d74a14844fb627c5891f9cd2a14785a3f7949a6725e8ca459d0895c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-5764b9fa0c93f458f7d5228533787a0f538f3c3117abe74c10f6ac0ed031e2c2"
+            }
+          ],
+          "version": "V3",
+          "nextPosition": "3",
+          "frameDigest": "sha256:ed51e0c24d6b0a37b6fb30088139aea8a2b8971dd18d6ec552647df7018030ad",
+          "commitSeq": "3",
+          "epoch": "1"
+        },
+        {
+          "deliveries": [
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-2e70aa23722c2c549ec3db9c116372c786144f912d9c3dcd08d65f10920c0cb2",
+              "targetId": "A",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-1f42cffa3661bd8530912a2927983d8c6c4a5c1faa1719ea93f8e2f2391b462c",
+              "bindingVersion": "7",
+              "attemptId": "attempt-cd606e27c194d6d760e268b3d4d9503e6e2c33a12bdbe877799af511b68d1d87"
+            },
+            {
+              "outputId": "output-237c52bcbfd546a27c8ce587dc4e6c58888ae33f5e9d3a36090a7680a9cf6078",
+              "effectId": "effect-75566c0a40e6342cb7f2b6806b3c3b81b87f698d929f0bee63e892f4dbc33132",
+              "targetId": "B",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-7ebc0bac66ba9aa46dfb1829d6bc602f37cb75758f6bab94a754d810a7f17fc6",
+              "bindingVersion": "1",
+              "attemptId": "attempt-78b8bbd1c6d63f4a5f4f7ab81ffc7239c30fb7a068cba971cb2016f727c8aaac"
+            }
+          ],
+          "version": "V4",
+          "nextPosition": "4",
+          "frameDigest": "sha256:bd6cd32f3270a9c8949765bbe9b980d930f5300472538be9d39a19d94abe7005",
+          "commitSeq": "1",
+          "epoch": "3"
+        },
+        {
+          "deliveries": [],
+          "version": "V3",
+          "nextPosition": "4",
+          "frameDigest": "sha256:78f140fa935a11cbc3340cf5197e8d9c9c9f395b3f1270735d59f73c5b9d2dca",
+          "commitSeq": "0",
+          "epoch": "4"
+        },
+        {
+          "deliveries": [],
+          "version": "V4",
+          "nextPosition": "5",
+          "frameDigest": "sha256:c6305a62f35068f69d3bc873ba811515f8bdb9f0c811752a64536525651262fd",
+          "commitSeq": "1",
+          "epoch": "5"
+        }
+      ],
+      "commitSeq": "0",
+      "frameDigest": "sha256:c32fa25f302e491bebd8f5df8d6f6fdcb24504c19f4c3c74c612c5b17145ac3c"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V5",
+      "affected": [
+        "3ca0e027-9f1a-4102-a9f6-883eecece888",
+        "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f"
+      ],
+      "differences": [
+        "输入快照 R1 → R2",
+        "P101 的测点绑定已变化",
+        "3ca0e027-9f1a-4102-a9f6-883eecece888 上游依赖或配置变化",
+        "1b0dbb44-da8d-4afd-8aeb-b1ac03e1745f 上游依赖或配置变化"
+      ]
+    }
+  },
+  "race": {
+    "pending": {
+      "requestId": "0d4b70d7-b87c-4d3e-89ba-5a62c6f8d791",
+      "action": "ACTIVATE",
+      "controlRevision": "16",
+      "graphId": null,
+      "graphRevision": null,
+      "planFingerprint": null,
+      "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "runScope": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "version": "V5",
+      "ownerEpoch": "1"
+    },
+    "elapsed": 9.49,
+    "final": {
+      "requestId": "0d4b70d7-b87c-4d3e-89ba-5a62c6f8d791",
+      "action": "ACTIVATE",
+      "controlRevision": "16",
+      "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "runScope": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "version": "V5",
+      "ownerEpoch": "1",
+      "effectiveVersion": null,
+      "nextPosition": null,
+      "phase": "REJECTED",
+      "reason": "CONTROL_REVISION_CONFLICT",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null
+    },
+    "instance": "STOPPED",
+    "epoch": "1"
+  },
+  "commands": [
+    {
+      "intent": {
+        "requestId": "0b343896-ba05-44ee-a664-ab08e3fdc065",
+        "action": "PUBLISH",
+        "controlRevision": "12",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "4",
+        "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "13",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "0d4b70d7-b87c-4d3e-89ba-5a62c6f8d791",
+        "action": "ACTIVATE",
+        "controlRevision": "16",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+        "runScope": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+        "version": "V5",
+        "ownerEpoch": "1"
+      },
+      "phase": "REJECTED",
+      "reason": "CONTROL_REVISION_CONFLICT",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "1089b26a-7640-4327-8cd6-b3912e7dabd6",
+        "action": "PAUSE",
+        "controlRevision": "10",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "6"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "PAUSED",
+      "revision": "11",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "145e60b4-87d4-4494-905f-aa8cdbfbf832",
+        "action": "ACTIVATE",
+        "controlRevision": "4",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "1"
+      },
+      "phase": "REJECTED",
+      "reason": "POINT_TRANSFER_TIMEOUT",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "25c2301e-99a3-4454-bb49-3fc0cf0cbfc5",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:f015bc8a4a7553f57c3824501aab8fb56861adf282a13103e378628028e508f4",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "2",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "334757a0-2538-449c-8107-902c840fa190",
+        "action": "ACTIVATE",
+        "controlRevision": "8",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "4"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "9",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": "V4",
+      "nextPosition": "4"
+    },
+    {
+      "intent": {
+        "requestId": "355be4d2-3b6f-410c-9fd3-db75016a3ecc",
+        "action": "PUBLISH",
+        "controlRevision": "15",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "5",
+        "planFingerprint": "sha256:8d5a41adf89fc942dd4f1a39fc5a438243d7a0d7a3e008640dafd44150212283",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "16",
+      "effectiveOperation": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "3f09e836-5663-4b35-bc48-0e45c54d1bb1",
+        "action": "PUBLISH",
+        "controlRevision": "3",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "3",
+        "planFingerprint": "sha256:238468b829498c6b7021cd6decfbd38bf7538a889aaa11407f3200dcc3a56405",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "4",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "461f8541-4277-498e-820d-3c42fb2c1dc9",
+        "action": "ACTIVATE",
+        "controlRevision": "3",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "1"
+      },
+      "phase": "REJECTED",
+      "reason": "RUN_PACKAGE_REFERENCE_INACTIVE",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "4e3b341e-ed71-4856-bf08-09fa22d0ad37",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:f015bc8a4a7553f57c3824501aab8fb56861adf282a13103e378628028e508f4",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "IDLE",
+      "revision": "1",
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "56480db1-9496-4038-b531-5ac42bb0a68a",
+        "action": "ACTIVATE",
+        "controlRevision": "4",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "1"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "5",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": "V4",
+      "nextPosition": "3"
+    },
+    {
+      "intent": {
+        "requestId": "6f59edad-96ce-4af2-a2bd-8afce902d697",
+        "action": "ROLLBACK",
+        "controlRevision": "9",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V4",
+        "ownerEpoch": "5"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "10",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": "V3",
+      "nextPosition": "5"
+    },
+    {
+      "intent": {
+        "requestId": "71632034-9481-4145-9ade-fe4d42e01212",
+        "action": "RESUME",
+        "controlRevision": "11",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "6"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "12",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "74e77fde-fd72-40bf-8359-aa85e73d490b",
+        "action": "STOP",
+        "controlRevision": "16",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+        "runScope": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+        "version": "V5",
+        "ownerEpoch": "1"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "STOPPED",
+      "revision": "17",
+      "effectiveOperation": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "780c0d59-87c0-45e2-8551-095b66f00599",
+        "action": "ROLLBACK",
+        "controlRevision": "7",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V4",
+        "ownerEpoch": "3"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "8",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": "V3",
+      "nextPosition": "4"
+    },
+    {
+      "intent": {
+        "requestId": "7fbf8e29-3216-4c20-ac12-3c5ad9b59606",
+        "action": "ACTIVATE",
+        "controlRevision": "13",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "7"
+      },
+      "phase": "REJECTED",
+      "reason": "POINT_STATE_INCOMPATIBLE",
+      "instance": null,
+      "revision": null,
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "939aaa76-ad05-46c0-a373-537ddee1153d",
+        "action": "STOP",
+        "controlRevision": "13",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V3",
+        "ownerEpoch": "7"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "STOPPED",
+      "revision": "14",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "ad616622-c94e-43dc-8739-b3ce9cc8683f",
+        "action": "PUBLISH",
+        "controlRevision": "2",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "2",
+        "planFingerprint": "sha256:904c53c3fdbd546e1d32cc41e8796cc8f23508fcad0514a406e42e4a4667d942",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "3",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "b58beb4c-d71c-46c9-8d66-659af1ca0f14",
+        "action": "RESUME",
+        "controlRevision": "6",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V4",
+        "ownerEpoch": "2"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "7",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "dbde0dc1-6f17-4d32-a44c-72b66e6b028d",
+        "action": "START",
+        "controlRevision": "14",
+        "graphId": "9a5b9482-4c27-406c-9878-117530d0e579",
+        "graphRevision": "4",
+        "planFingerprint": "sha256:6c421a743ac2ec7b97ce4529df17b50c0b33dcefa5951deec9756e10906a5ced",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "15",
+      "effectiveOperation": "run-12dfdc81-7f0a-4166-b67e-7f2c301dada5",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "e02cb92d-a21b-4a70-9024-4cc1be0e6f64",
+        "action": "PAUSE",
+        "controlRevision": "5",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "runScope": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+        "version": "V4",
+        "ownerEpoch": "2"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "PAUSED",
+      "revision": "6",
+      "effectiveOperation": "run-1fd46835-a744-4997-a338-e7cbeac1e575",
+      "effectiveVersion": null,
+      "nextPosition": null
+    }
+  ]
+}

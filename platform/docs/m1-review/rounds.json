@@ -1,0 +1,231 @@
+{
+  "status": "PASS",
+  "rounds": [
+    {
+      "round": "3e3835c96340",
+      "startedUtc": "2026-12-21T07:50:10+00:00",
+      "stage": "PASS",
+      "mysql": {
+        "version": "8.0.46",
+        "schemas": {
+          "package": {
+            "migrations": 20,
+            "tables": 25
+          },
+          "control": {
+            "migrations": 44,
+            "tables": 73
+          },
+          "workbench": {
+            "migrations": 6,
+            "tables": 12
+          }
+        },
+        "denied1142": 12
+      },
+      "minio": {
+        "prefix": "packages-3e3835c96340/",
+        "readback": true,
+        "accessDenied": 2
+      },
+      "redis": {
+        "version": "5.0.14.1",
+        "dedicatedInstances": 2,
+        "sameKeyIndependent": true,
+        "peerAuthDenied": 4,
+        "keysLeft": 0
+      },
+      "kafka": {
+        "cluster": "0Cw_vgbUQZKybi8ZjtujYA",
+        "topic": "gewu-source-3e3835c96340",
+        "topicId": "ov3_XQwZQMSw3XTuAzmo6w",
+        "partition": 1,
+        "sent": [
+          0,
+          2,
+          4
+        ],
+        "readUncommitted": [
+          0,
+          2,
+          4
+        ],
+        "readCommitted": [
+          0,
+          4
+        ],
+        "eof": 6
+      },
+      "targetA": {
+        "applied": 1,
+        "restarted": true,
+        "sameReceipt": true,
+        "peerAvailable": true,
+        "wrongToken": 403,
+        "conflict": 409
+      },
+      "targetB": {
+        "applied": 1,
+        "restarted": true,
+        "sameReceipt": true,
+        "peerAvailable": true,
+        "wrongToken": 403,
+        "conflict": 409
+      },
+      "nacosLoopbackListeners": {
+        "startup": 4,
+        "withdrawn": 4
+      },
+      "proxy": {
+        "methodStatusUpstream": [
+          "POST 401 401",
+          "POST 403 403",
+          "POST 202 202",
+          "POST 202 202",
+          "PUT 200 200",
+          "GET 200 200",
+          "GET 403 403",
+          "GET 503 503"
+        ],
+        "bytes": 147,
+        "sha256": "0b02dcb506d247af58d9ca6a21cff84829029fa0dd46d8ddcaa0ff6b8a07c459"
+      },
+      "nacos": {
+        "group": "GEWU_3e3835c96340",
+        "anonymousRead": 403,
+        "configsReadAndRemoved": 5,
+        "servicesRegisteredAndWithdrawn": 4
+      },
+      "cleanup": {
+        "processesExited": 18,
+        "processesStarted": 18,
+        "privateDirectoryRemoved": true
+      },
+      "finishedUtc": "2026-12-21T07:53:28+00:00"
+    },
+    {
+      "round": "127f0629d55d",
+      "startedUtc": "2026-12-21T07:53:28+00:00",
+      "stage": "PASS",
+      "mysql": {
+        "version": "8.0.46",
+        "schemas": {
+          "package": {
+            "migrations": 20,
+            "tables": 25
+          },
+          "control": {
+            "migrations": 44,
+            "tables": 73
+          },
+          "workbench": {
+            "migrations": 6,
+            "tables": 12
+          }
+        },
+        "denied1142": 12
+      },
+      "minio": {
+        "prefix": "packages-127f0629d55d/",
+        "readback": true,
+        "accessDenied": 2
+      },
+      "redis": {
+        "version": "5.0.14.1",
+        "dedicatedInstances": 2,
+        "sameKeyIndependent": true,
+        "peerAuthDenied": 4,
+        "keysLeft": 0
+      },
+      "kafka": {
+        "cluster": "JyBNJN-RToKgxK_gVGy7Pw",
+        "topic": "gewu-source-127f0629d55d",
+        "topicId": "ib-LblDDT9yiyy9fS4TSkg",
+        "partition": 1,
+        "sent": [
+          0,
+          2,
+          4
+        ],
+        "readUncommitted": [
+          0,
+          2,
+          4
+        ],
+        "readCommitted": [
+          0,
+          4
+        ],
+        "eof": 6
+      },
+      "targetA": {
+        "applied": 1,
+        "restarted": true,
+        "sameReceipt": true,
+        "peerAvailable": true,
+        "wrongToken": 403,
+        "conflict": 409
+      },
+      "targetB": {
+        "applied": 1,
+        "restarted": true,
+        "sameReceipt": true,
+        "peerAvailable": true,
+        "wrongToken": 403,
+        "conflict": 409
+      },
+      "nacosLoopbackListeners": {
+        "startup": 4,
+        "withdrawn": 4
+      },
+      "proxy": {
+        "methodStatusUpstream": [
+          "POST 401 401",
+          "POST 403 403",
+          "POST 202 202",
+          "POST 202 202",
+          "PUT 200 200",
+          "GET 200 200",
+          "GET 403 403",
+          "GET 503 503"
+        ],
+        "bytes": 147,
+        "sha256": "7e029e3cb930c8a8713117988778dfb6c4dce94efc487cb12f82fbb21de10d3a"
+      },
+      "nacos": {
+        "group": "GEWU_127f0629d55d",
+        "anonymousRead": 403,
+        "configsReadAndRemoved": 5,
+        "servicesRegisteredAndWithdrawn": 4
+      },
+      "cleanup": {
+        "processesExited": 18,
+        "processesStarted": 18,
+        "privateDirectoryRemoved": true
+      },
+      "finishedUtc": "2026-12-21T07:56:14+00:00"
+    }
+  ],
+  "tools": {
+    "os": "Windows 10.0.26300",
+    "python": "3.11.9",
+    "java": "openjdk version \"17.0.19\" 2026-04-21",
+    "nacos": "2.5.2",
+    "kafka": "4.1.2",
+    "nginx": "nginx version: nginx/1.31.10",
+    "minio": "minio.exe version DEVELOPMENT.GOGET (commit-id=DEVELOPMENT.GOGET)",
+    "sha256": {
+      "package-service": "906347b3b940c3890567a4ffa3a2645490cd8efbd5ca90432c6e7a75f9d5a9cf",
+      "workbench-service": "6d0644b131ebcd10e86080e096dea106a41cd8e6c20de00b49854309c58b1497",
+      "worker-service": "54e56d9a3f3cce11052041581dc2246f92b969f2f9fa06d5ea366c485627f0b6",
+      "control-service": "6a8bde48476dec5cfe0fa265b3ca90044b68c65ed93d0a966192e327ceba0aa9",
+      "receipt-target": "8f4be099d4c60d7d09dbe631fc357ce3d8a151b0e949c9ebe3d92f4ca8fdf08e",
+      "mysql": "47ffd2c32f36e5cb79f78bed0ff5272d7559c383f88c43c753470d5a5dfbe8a0",
+      "minio": "a1a0d03a5152b83577e1f6590eafaefb4a98112c55d5c99077a3f2654f882b95",
+      "nginx": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+      "redis": "79cd623a9999d75e944e8d2509547ddeee67a2c6c7b88d11d1137eb57fec10a0",
+      "nacos": "9e15f01e04032cc4b27b656ff8859075686c03e506d14fed7bf2aa0343bc5378",
+      "kafka": "965af2d9c19be0c169110eb18468a0bee24e24d14071a57c7f8a57bc4d3f990e"
+    }
+  }
+}

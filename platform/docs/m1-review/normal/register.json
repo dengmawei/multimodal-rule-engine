@@ -1,0 +1,297 @@
+{
+  "stage": "register",
+  "preview": {
+    "stream": {
+      "formatVersion": 1,
+      "ref": {
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+        "streamId": "pump-temperature",
+        "streamRevision": "1",
+        "parserRevision": "3"
+      },
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        }
+      ]
+    },
+    "samples": [
+      {
+        "partition": 0,
+        "position": "0",
+        "rawJson": "{\"deviceId\":\"D1\",\"timestamp\":1767225600000,\"properties\":{\"de\":10,\"nde\":41}}",
+        "readings": [
+          {
+            "source": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3"
+              },
+              "partition": 0,
+              "position": "0"
+            },
+            "deviceId": "D1",
+            "timestampMillis": "1767225600000",
+            "field": {
+              "fieldPath": "properties.de",
+              "pointCode": "de",
+              "type": {
+                "kind": "primitive",
+                "data": "FLOAT64"
+              },
+              "unit": "℃"
+            },
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "10.0"
+              }
+            }
+          },
+          {
+            "source": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3"
+              },
+              "partition": 0,
+              "position": "0"
+            },
+            "deviceId": "D1",
+            "timestampMillis": "1767225600000",
+            "field": {
+              "fieldPath": "properties.nde",
+              "pointCode": "nde",
+              "type": {
+                "kind": "primitive",
+                "data": "FLOAT64"
+              },
+              "unit": "℃"
+            },
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "41.0"
+              }
+            }
+          }
+        ],
+        "pointer": null
+      },
+      {
+        "partition": 0,
+        "position": "1",
+        "rawJson": "{\"deviceId\":\"D2\",\"timestamp\":1767225600000,\"properties\":{\"de\":40,\"nde\":42}}",
+        "readings": [
+          {
+            "source": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3"
+              },
+              "partition": 0,
+              "position": "1"
+            },
+            "deviceId": "D2",
+            "timestampMillis": "1767225600000",
+            "field": {
+              "fieldPath": "properties.de",
+              "pointCode": "de",
+              "type": {
+                "kind": "primitive",
+                "data": "FLOAT64"
+              },
+              "unit": "℃"
+            },
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "40.0"
+              }
+            }
+          },
+          {
+            "source": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+                "streamId": "pump-temperature",
+                "streamRevision": "1",
+                "parserRevision": "3"
+              },
+              "partition": 0,
+              "position": "1"
+            },
+            "deviceId": "D2",
+            "timestampMillis": "1767225600000",
+            "field": {
+              "fieldPath": "properties.nde",
+              "pointCode": "nde",
+              "type": {
+                "kind": "primitive",
+                "data": "FLOAT64"
+              },
+              "unit": "℃"
+            },
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "42.0"
+              }
+            }
+          }
+        ],
+        "pointer": null
+      }
+    ]
+  },
+  "first": {
+    "stream": {
+      "formatVersion": 1,
+      "ref": {
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+        "streamId": "pump-temperature",
+        "streamRevision": "1",
+        "parserRevision": "3"
+      },
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        }
+      ]
+    },
+    "devices": [
+      {
+        "deviceId": "D1",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp1de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp1nde"
+          }
+        ]
+      },
+      {
+        "deviceId": "D2",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp2de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp2nde"
+          }
+        ]
+      }
+    ]
+  },
+  "repeat": {
+    "stream": {
+      "formatVersion": 1,
+      "ref": {
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "sourceInstanceId": "kafka.YQOZMutDQ_SyK0xDtIEZ5Q.ry_b44HGTcOiO_rBtsPjIQ",
+        "streamId": "pump-temperature",
+        "streamRevision": "1",
+        "parserRevision": "3"
+      },
+      "fields": [
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "de",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.nde",
+          "pointCode": "nde",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        }
+      ]
+    },
+    "devices": [
+      {
+        "deviceId": "D1",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp1de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp1nde"
+          }
+        ]
+      },
+      {
+        "deviceId": "D2",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp2de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp2nde"
+          }
+        ]
+      }
+    ]
+  },
+  "conflict": {
+    "code": "ACQUISITION_POINT_CONFLICT"
+  },
+  "cancelAndMismatchWrites": []
+}
