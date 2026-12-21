@@ -16,11 +16,11 @@ from fixture import HOST, PLATFORM, check, port, properties, request, secret, st
 from point_workbench import browser, setup
 
 
-def receivers(env):
+def receivers(env, bindings=(("A", "7", 2), ("B", "1", 0))):
     source = PLATFORM / "build-verification/src/test/java/io/gewu/platform/verification/ReceiptTargetProcess.java"
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", env.root, source], check=True)
     targets, credentials = [], {}
-    for name, revision, lost in [("A", "7", 2), ("B", "1", 0)]:
+    for name, revision, lost in bindings:
         folder = env.root / name
         folder.mkdir()
         number, token = port(), secret()
@@ -31,6 +31,19 @@ def receivers(env):
         credentials[f"point.target.{name}.{revision}.token"] = token
     return ("gewu.run-start.point-transfer-wait-millis=30000\ngewu.run-start.point-targets="
             + ",".join(targets) + "\n"), credentials
+
+
+def replay_frame(env, entries, *source):
+    """在独立 JVM 恢复提交前缀。传入 broker 和主题时按帧内来源身份重读原文。"""
+    report = PLATFORM / "control-service/target/surefire-reports/TEST-io.gewu.platform.control.application.PointRuleTest.xml"
+    cp = ET.parse(report).find(".//property[@name='surefire.test.class.path']").attrib["value"]
+    args = write(env.root / "replay.args", '-cp "' + cp.replace(chr(92), "/") + ';' + env.root.as_posix() + '"')
+    subprocess.run(["javac", "-encoding", "UTF-8", "@" + str(args), "-d", env.root,
+                    Path(__file__).with_name("PointReplay.java")], check=True)
+    exported = write(env.root / "original.jsonl", "\n".join(entries))
+    result = subprocess.check_output(env.java + ["@" + str(args), "io.gewu.platform.control.application.PointReplay",
+                                                exported, *source], timeout=60)
+    return json.loads(result.splitlines()[-1])
 
 
 def receiver_proof(root, output, evidence):
@@ -170,16 +183,9 @@ def verify_transfer(env, output):
     write(env.root / "A/lookup-resumed", "ready")
     wait("settled", 4, "V4", lambda row: row["delivery"] == "ACKNOWLEDGED")
     # 直接导出分区日志的原字节。重放原候选，不能把重新生产的另一个 Kafka 偏移当成原记录。
-    report = PLATFORM / "control-service/target/surefire-reports/TEST-io.gewu.platform.control.application.PointRuleTest.xml"
-    cp = ET.parse(report).find(".//property[@name='surefire.test.class.path']").attrib["value"]
-    args = write(env.root / "replay.args", '-cp "' + cp.replace(chr(92), "/") + ';' + env.root.as_posix() + '"')
-    subprocess.run(["javac", "-encoding", "UTF-8", "@" + str(args), "-d", env.root,
-                    Path(__file__).with_name("PointReplay.java")], check=True)
     entries = control("SELECT JSON_QUOTE(entry_body) FROM point_partition_entry WHERE operation_id=%s ORDER BY entry_no",
                       (active["run"]["id"],))
-    exported = write(env.root / "original.jsonl", "\n".join(entries))
-    proof = subprocess.check_output(env.java + ["@" + str(args), "io.gewu.platform.control.application.PointReplay", exported])
-    evidence["replay"] = json.loads(proof)
+    evidence["replay"] = replay_frame(env, entries)
     check(evidence["replay"]["requested"]["frameDigest"]["value"] ==
           evidence["settled"]["frames"][0]["frameDigest"], "wrong original frame")
     perform("pause", "PAUSE", monitor=True)

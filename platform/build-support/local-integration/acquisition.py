@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import secrets
 import shutil
 import subprocess
 import sys
@@ -17,8 +18,26 @@ from registry import Registry
 from storage import mysql
 
 
-def gateway(env, control, workbench, observation=None):
-    number = port()
+def gateway(env, control, workbench, observation=None, preview=None):
+    number = preview[0] if preview else port()
+    plugin = preview[1] if preview else number
+    resources = ""
+    if preview:
+        # 随包页面仅能向独立来源取资源，不转发管理身份，也不向插件开放业务 API。
+        resources = f"""
+    server {{
+        listen {HOST}:{plugin};
+        server_name localhost;
+        location / {{ return 404; }}
+        location /plugin/t06/ {{
+            proxy_pass http://{HOST}:{preview[2]};
+            proxy_set_header Host $http_host;
+            proxy_set_header Authorization "";
+            proxy_set_header X-Gewu-Service-Authorization "";
+            proxy_set_header Cookie "";
+            proxy_hide_header Set-Cookie;
+        }}
+    }}"""
     folder = env.root / "gateway"
     (folder / "logs").mkdir(parents=True)
     (folder / "temp").mkdir()
@@ -35,6 +54,7 @@ events {{ worker_connections 128; }}
 http {{
     types {{ text/html html; text/css css; application/javascript js; }}
     access_log off;
+    {resources}
     server {{
         listen {HOST}:{number};
         root "{dist.as_posix()}";
@@ -46,7 +66,7 @@ http {{
         location /api/workbench/ {{ proxy_read_timeout 120s; proxy_pass http://{HOST}:{workbench}; }}
         location = /workbench-runtime.json {{
             default_type application/json;
-            return 200 '{{"pluginOrigin":"http://localhost:{number}"}}';
+            return 200 '{{"pluginOrigin":"http://localhost:{plugin}"}}';
         }}
     }}
 }}
@@ -57,7 +77,7 @@ http {{
     return number
 
 
-def start_package(env, registry, db, space, identity):
+def start_package(env, registry, db, space, identity, preview=None):
 
     def jar(name):
         return (PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar").as_posix()
@@ -77,6 +97,18 @@ def start_package(env, registry, db, space, identity):
     if env.tools.graph_minio:
         from graph_points import configure
         storage, package_settings, graph_settings, graph_files, package_files = configure(env, db, space, runtime)
+    if preview:
+        origins = {"management.origin": f"http://{HOST}:{preview[0]}", "plugin.origin": f"http://localhost:{preview[1]}"}
+        key = env.root / "resource.key"
+        key.write_bytes(secrets.token_bytes(32))
+        folder = env.root / "resources"
+        folder.mkdir()
+        package_settings += "gewu.t06.enabled=true\n"
+        package_files["gewu.t06.runtime-file"] = properties(env.root / "preview.properties", origins | {
+            "resource.key-file": key.as_posix(), "resource.temp-directory": folder.as_posix()}).as_posix()
+        graph_settings += "gewu.t06.workbench-enabled=true\n"
+        graph_files["gewu.t06.workbench-file"] = properties(env.root / "sessions.properties", origins | {
+            "connections.file": (env.root / "graph-db.properties").as_posix(), "service.actor": "proxy"}).as_posix()
     package = properties(env.root / "package.properties", db["package"] | storage)
     _, package_port = registry.service("package", "gewu.t02.enabled=true\ngewu.t05.enabled=true\ngewu.run-references.enabled=true\n" + package_settings, {
         "gewu.t02.connections-file": package.as_posix(), "gewu.t02.identity-file": identity.as_posix(),
