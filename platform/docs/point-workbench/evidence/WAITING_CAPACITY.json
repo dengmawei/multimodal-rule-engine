@@ -1,0 +1,21 @@
+{
+  "stage": "WAITING_CAPACITY",
+  "decisions": [
+    {
+      "planFingerprint": "sha256:0862ac7cbb33aa14a1827a925a7353cdf6839c21fb70679e6ffcd00e6aaa0c11",
+      "phase": "START",
+      "graphId": "2f9bf710-74c1-4fe6-8459-d4969f616c6e",
+      "graphRevision": "1",
+      "decision": {
+        "code": "WAITING_CAPACITY",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": false
+      }
+    }
+  ],
+  "previews": []
+}

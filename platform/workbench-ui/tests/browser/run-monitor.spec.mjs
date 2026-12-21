@@ -145,6 +145,7 @@ test('causes 四类首因独立筛选，原帧与回执查证不追加发送，�
   state.noReceipt=false;
   await button(page,'查询原回执').click();
   await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-A');
+  await expect(page.locator('.obs-targets')).toContainText('不会重新发送');
   expect(state.checks[1]).toEqual(state.checks[2]);
   await capture(page,'receipt');
   state.delay=true;

@@ -24,15 +24,15 @@ import redis.clients.jedis.*;
 /** 独占回环联验。两个 JVM 只共享受控的原检查点、日志绑定、Kafka 和 Redis。 */
 public final class PointRecoveryProbe {
   private final Identity worker = new Identity("worker-recovery");
-  private final Identity space = new Identity("plant-a");
+  private final boolean observe = System.getenv("OBSERVATION_PORT") != null;
+  private final Identity space = new Identity(observe ? System.getenv("OBSERVATION_SPACE") : "plant-a");
   private final Identity group = new Identity("G1");
   private final Partition key = new Partition(space, new Identity("run-g1"), new Identity("V3"),
       new Identity("mean"), group);
   private final ReadScope scope = new ReadScope(space, Set.of(group));
   private final Path fixtures = Path.of("build-verification/src/test/resources");
   private final List<String> samples = Files.readAllLines(fixtures.resolve("group-temperature/v1/readings.jsonl"));
-  private final PartitionUpdate[] baseline = WorkerPreparationCodec.read(
-      Files.readAllBytes(Path.of("worker-service/target/point-updates.json")), PartitionUpdate[].class);
+  private final PartitionUpdate[] baseline;
   private final String cluster = System.getenv("COMMIT_CLUSTER_ID");
   private final Map<String, Object> settings = Map.of("bootstrap.servers",
       "127.0.0.1:" + Integer.parseInt(System.getenv("COMMIT_KAFKA_PORT")));
@@ -51,7 +51,8 @@ public final class PointRecoveryProbe {
     public boolean canWrite(Identity id, Permit permit) { return canRead(id, permit.partition()); }
     public Input accepted(Boundary before) {
       int index = Math.toIntExact(before.commitSeq());
-      var trigger = new ResultDelivery.Trigger(new Identity("topic-instance-7"), 0, 700 + index, new Identity("de"), group);
+      var source = new Identity(observe ? System.getenv("OBSERVATION_SOURCE") : "topic-instance-7");
+      var trigger = new ResultDelivery.Trigger(source, 0, 700 + index, new Identity("de"), group);
       return new Input(20 + index, 21 + index, trigger, PackageDigest.ofBytes(samples.get(index).getBytes(UTF_8)));
     }
   };
@@ -59,9 +60,12 @@ public final class PointRecoveryProbe {
   private PointRecoveryProbe(UnifiedJedis client, Path root) throws Exception {
     this.root = root;
     store = new RedisPointStore(client);
-    var snapshot = Files.readString(fixtures.resolve("point-contracts/v1/snapshot-1.json"));
+    var snapshot = Files.readString(observe ? root.resolve("r1.json") : fixtures.resolve("point-contracts/v1/snapshot-1.json"));
     var ref = new SnapshotRef(space, group, new Revision("1"),
-        new PackageDigest("sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"));
+        new PackageDigest(observe ? System.getenv("OBSERVATION_DIGEST") :
+            "sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"));
+    baseline = observe ? PointCommitTest.freeze(ref, snapshot, samples).toArray(PartitionUpdate[]::new) :
+        WorkerPreparationCodec.read(Files.readAllBytes(Path.of("worker-service/target/point-updates.json")), PartitionUpdate[].class);
     var router = new PointRouter(List.of(new PointRouter.Selection(snapshot, ref, 15_000)), scope);
     start = new Boundary(key, 0, 20, router.planDigest());
     recovery = new PointRecovery(router, key, store);
@@ -104,6 +108,8 @@ public final class PointRecoveryProbe {
         }
       }
       var atThree = store.read(key);
+      if (observe) Files.writeString(root.resolve("boundary.json"),
+          WorkerPreparationCodec.write(new PointObservation.Origin(grant.permit(), control.head())));
       assertEquals(control.head(), WorkerPreparationCodec.read(atThree, Image.class).checkpoint().at());
       var atOne = Files.readAllBytes(root.resolve("checkpoint.json"));
       assertThrows(IllegalStateException.class, () -> store.replace(key, atOne, atOne));
@@ -113,7 +119,7 @@ public final class PointRecoveryProbe {
     }
   }
 
-  private void restart() throws Exception {
+  private void restart(PointObservation view) throws Exception {
     var evidence = new LinkedHashMap<String, Object>();
     var original = Files.readAllBytes(root.resolve("checkpoint.json"));
     var base = WorkerPreparationCodec.read(original, Image.class);
@@ -127,6 +133,7 @@ public final class PointRecoveryProbe {
     assertEquals(new PartitionHistory.Pause(key, 2, 2, "PARTITION_REPLAY_GAP"), failure.detail());
     assertArrayEquals(original, store.read(key));
     evidence.put("damagedLog", Map.of("pause", failure.detail(), "redisUnchanged", true));
+    if (observe) view.pause(failure.detail(), base.checkpoint().at());
 
     try (var control = new PartitionCoordinator(start, access, journal(0))) {
       var permit = control.owner().permit();
@@ -167,6 +174,14 @@ public final class PointRecoveryProbe {
       assertEquals(new PointCommit.Mean("G1", 35), WorkerPreparationCodec.read(payload, PointCommit.Mean.class));
       var delivery = output.delivery();
       var progress = control.deliverNext(control.owner(), sink).orElseThrow().progress();
+      if (observe) {
+        assertEquals(ResultDelivery.State.UNKNOWN, progress.state());
+        view.lost(control.owner().permit(), control.head(), progress, sink);
+        // 浏览器只能 GET。协调器按日志中的原尝试独立查证，并负责持久化确认。
+        progress = control.deliverNext(control.owner(), sink).orElseThrow().progress();
+        assertEquals(ResultDelivery.State.ACKNOWLEDGED, progress.state());
+        view.acknowledged(progress);
+      }
       assertEquals(delivery, progress.delivery());
       assertEquals(ResultDelivery.State.ACKNOWLEDGED, progress.state());
       assertEquals(1L, progress.attemptNo());
@@ -199,7 +214,9 @@ public final class PointRecoveryProbe {
     try (var client = new UnifiedJedis(endpoint, config)) {
       var probe = new PointRecoveryProbe(client, Path.of(args[1]));
       if ("seed".equals(args[0])) probe.seed();
-      else probe.restart();
+      else try (var view = probe.observe ? new PointObservation(probe.root) : null) {
+        probe.restart(view);
+      }
     }
   }
 }

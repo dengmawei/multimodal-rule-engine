@@ -76,11 +76,13 @@ async function inspect(kind,item) {
         <strong>目标 {{d.targetId}} · 绑定 {{d.bindingVersion}}</strong>
         <span>{{deliveryLabel(d.state)}}</span>
         <span v-if="d.receiptId">回执 {{d.receiptId}}</span>
-        <button v-if="d.state==='UNKNOWN'" class="text-button" :disabled="monitor.phase!=='LIVE'||!!checks.get(key('deliveries',d))?.request"
+        <button v-if="d.state==='UNKNOWN'&&d.attemptId" class="text-button" :disabled="monitor.phase!=='LIVE'||!!checks.get(key('deliveries',d))?.request"
           @click="inspect('deliveries',d)">查询原回执</button>
+        <span v-else-if="d.state==='UNKNOWN'" class="obs-wait">缺少原尝试标识，无法查证。</span>
         <strong role="status">{{checks.get(key('deliveries',d))?.result}}</strong>
       </div>
-      <p>输出 {{d.outputId}} · 效果 {{d.effectId}} · 尝试 {{d.attemptId??'尚未发送'}}</p>
+      <p v-if="d.state==='UNKNOWN'&&d.attemptId">查证只读取目标回执，不会重新发送。交付状态以最新运行记录为准。</p>
+      <p>输出 {{d.outputId}} · 效果 {{d.effectId}} · 尝试 {{d.attemptId??(d.state==='PENDING'?'尚未发送':'未提供')}}</p>
       <small class="mono">{{d.payloadDigest}}</small>
     </div>
     <p v-if="!row.deliveries.length">未提供交付记录</p>

@@ -16,14 +16,22 @@ class PointCommitTest {
     var fixtures = Path.of("../build-verification/src/test/resources");
     var space = new Identity("plant-a");
     var group = new Identity("G1");
-    var scope = new ReadScope(space, Set.of(group));
     var snapshot = Files.readString(fixtures.resolve("point-contracts/v1/snapshot-1.json"));
     var ref = new SnapshotRef(space, group, new Revision("1"),
         new PackageDigest("sha256:e3bf197b23fc418f84d507d741ec1c60ae957ae70afda7ff033c8a53e49d5c9d"));
+    var samples = Files.readAllLines(fixtures.resolve("group-temperature/v1/readings.jsonl"));
+    var updates = freeze(ref, snapshot, samples);
+    Files.writeString(Path.of("target/point-updates.json"), WorkerPreparationCodec.write(updates));
+  }
+
+  // 联验宿主复用同一组接管断言，快照、空间和接入来源来自该轮已冻结的资产目录。
+  static List<PartitionUpdate> freeze(SnapshotRef ref, String snapshot, List<String> samples) {
+    var space = ref.spaceId();
+    var group = ref.groupId();
+    var scope = new ReadScope(space, Set.of(group));
     var plan = List.of(new PointRouter.Selection(snapshot, ref, 15_000));
     var router = new PointRouter(plan, scope);
     var partition = new Partition(space, new Identity("run-g1"), new Identity("V3"), new Identity("mean"), group);
-    var samples = Files.readAllLines(fixtures.resolve("group-temperature/v1/readings.jsonl"));
     var targets = List.of(new ResultDelivery.Target(new Identity("A"), new Revision("7")));
     var updates = new ArrayList<PartitionUpdate>();
     var progress = PointHandoff.Progress.initial(partition.runScope(), router.planDigest(), Map.of(0, 700L));
@@ -59,6 +67,6 @@ class PointCommitTest {
       updates.add(update);
       progress = slot.acknowledge(batch);
     }
-    Files.writeString(Path.of("target/point-updates.json"), WorkerPreparationCodec.write(updates));
+    return updates;
   }
 }

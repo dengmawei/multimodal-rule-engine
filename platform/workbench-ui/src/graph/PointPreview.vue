@@ -4,7 +4,7 @@ import {stages} from './temperature.js';
 import guides from '../catalog/group-temperature-guide.json' with {type:'json'};
 import {configForPage} from './configuration-wire.js';
 
-const props=defineProps({draft:Object,analysis:Object,saved:Boolean,api:Object,catalog:{
+const props=defineProps({draft:Object,analysis:Object,saved:Boolean,active:Boolean,api:Object,catalog:{
   type:/** @type {import('vue').PropType<{packageDigest:string,catalogGeneration:string,operatorType:string,packageVersion:string}[]>} */(Array),
   required:true
 }});
@@ -43,7 +43,16 @@ const messages={
 const result=ref(null),busy=ref(false);
 let ticket=0;
 watch(()=>[props.analysis,props.draft,props.saved],()=>{ticket++;busy.value=false;result.value=null;});
+watch(()=>props.active,active=>{
+  if(active)return;
+  // 取消补绑时保留本稿的成员差异。离开画布即作废在途检查和此前的启动许可。
+  ticket++;
+  busy.value=false;
+  if(!['MEMBERS_CHANGED','SNAPSHOT_MISMATCH','BINDING_MISSING'].includes(result.value?.code))result.value=null;
+});
+defineExpose({recheck:()=>check('PUBLISH')});
 async function check(phase){
+  if(!props.active||!props.saved||busy.value)return;
   const id=++ticket;
   busy.value=true;
   result.value=null;

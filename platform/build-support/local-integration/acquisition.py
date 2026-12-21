@@ -17,13 +17,17 @@ from registry import Registry
 from storage import mysql
 
 
-def gateway(env, control, workbench):
+def gateway(env, control, workbench, observation=None):
     number = port()
     folder = env.root / "gateway"
     (folder / "logs").mkdir(parents=True)
     (folder / "temp").mkdir()
     dist = PLATFORM / "workbench-ui/dist"
     check((dist / "index.html").is_file(), "build workbench-ui first")
+    observe = ""
+    if observation:
+        space, upstream = observation
+        observe = f"location /api/control/spaces/{space}/runs {{ proxy_pass http://{HOST}:{int(upstream)}; }}"
     config = write(folder / "nginx.conf", f"""
 daemon off;
 master_process off;
@@ -36,6 +40,7 @@ http {{
         root "{dist.as_posix()}";
         proxy_set_header X-Gewu-Service-Authorization "";
         proxy_next_upstream off;
+        {observe}
         location /api/control/ {{ proxy_pass http://{HOST}:{control}; }}
         location /api/t05/ {{ proxy_pass http://{HOST}:{workbench}; }}
         location /api/workbench/ {{ proxy_read_timeout 120s; proxy_pass http://{HOST}:{workbench}; }}
@@ -52,9 +57,7 @@ http {{
     return number
 
 
-def services(env, db, space, endpoint, topic):
-    registry = Registry(env)
-    identity, tokens = identities(env, acquisition=True)
+def start_package(env, registry, db, space, identity):
 
     def jar(name):
         return (PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar").as_posix()
@@ -78,6 +81,13 @@ def services(env, db, space, endpoint, topic):
     _, package_port = registry.service("package", "gewu.t02.enabled=true\ngewu.t05.enabled=true\ngewu.run-references.enabled=true\n" + package_settings, {
         "gewu.t02.connections-file": package.as_posix(), "gewu.t02.identity-file": identity.as_posix(),
         "gewu.t02.temp-directory": (env.root / "materials").as_posix(), "gewu.t05.runtime-file": runtime.as_posix()} | package_files)
+    return package_port, graph_settings, graph_files
+
+
+def services(env, db, space, endpoint, topic):
+    registry = Registry(env)
+    identity, tokens = identities(env, acquisition=True)
+    package_port, graph_settings, graph_files = start_package(env, registry, db, space, identity)
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
     _, workbench = registry.service("workbench", "gewu.t02.proxy-enabled=true\ngewu.t05.proxy-enabled=true\n"
         "gewu.t05.package-service-mode=discovery\ngewu.t05.package-service-id=package-service\n" + graph_settings,
@@ -86,10 +96,15 @@ def services(env, db, space, endpoint, topic):
         from graph_points import install
         install(env, package_port, tokens["editor"], space)
 
+    api = start_control(env, registry, db, space, endpoint, topic, tokens)
+    return gateway(env, api, workbench), tokens
+
+
+def start_control(env, registry, db, space, endpoint, topic, tokens, extra_settings="", runtime=None):
     control = properties(env.root / "control.properties", {
         "connections.file": properties(env.root / "run.properties", db["control"]).as_posix(),
         "service.actor": "control", "packages.token": tokens["control"], "workbench.token": secret(),
-        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
+        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()} | (runtime or {}))
     _, api = registry.service("control", f"""gewu.run-start.enabled=true
 gewu.run-start.packages-service-id=package-service
 gewu.run-start.workbench-service-id=workbench-service
@@ -97,11 +112,11 @@ gewu.acquisition.enabled=true
 gewu.kafka-source.bootstrap-servers={endpoint}
 gewu.kafka-source.topic={topic}
 gewu.kafka-source.space-id={space}
-""", {"gewu.run-start.runtime-file": control.as_posix(),
+""" + extra_settings, {"gewu.run-start.runtime-file": control.as_posix(),
       "gewu.acquisition.database-file": properties(env.root / "asset.properties", db["asset"]).as_posix(),
       "gewu.kafka-source.credentials-file": properties(env.root / "broker-client.properties",
                                                        {"security.protocol": "PLAINTEXT"}).as_posix()})
-    return gateway(env, api, workbench), tokens
+    return api
 
 
 def exercise(env):

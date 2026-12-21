@@ -121,6 +121,11 @@ export class RunApi {
     return this.client.call(this.base,'GET',null,signal,{timeoutMillis:8000});
   }
   async inspect(row,kind,item,signal) {
+    // 未决责任只能按原尝试查证。缺少标识时禁止退化成按目标或效果查询。
+    if (kind==='deliveries') {
+      requireValid(item.state==='UNKNOWN');
+      identity(item.attemptId);
+    }
     const expected={spaceId:this.space,...pick(row,scopeKeys),...pick(item,checks[kind])};
     const params=new URLSearchParams(Object.entries(expected).filter(([,v])=>v!=null));
     const result=await this.client.call(this.base+'/'+identity(row.operationId)+'/'+kind+'?'+params,'GET',null,signal);

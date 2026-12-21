@@ -8,7 +8,7 @@ import zipfile
 from fixture import PLATFORM, check, request
 
 
-def verify_assets(env, number, tokens, asset, stream):
+def verify_assets(env, number, tokens, asset, stream, *, prepare_only=False):
     space = stream["ref"]["spaceId"]
     base = f"/api/control/spaces/{space}/assets"
 
@@ -70,6 +70,9 @@ def verify_assets(env, number, tokens, asset, stream):
     for i in (1, 2):
         expected = {k: v for k, v in binding(i).items() if k not in {"stream", "id", "expectedRevision"}}
         check(r1["bindings"][f"P10{i}"] == expected | {"bindingRevision": "1"}, "first binding")
+    if prepare_only:
+        create(3)
+        return r1
     if env.tools.graph_minio:
         from graph_points import browser
         result = browser(env, number, tokens["editor"], r1)

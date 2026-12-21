@@ -119,7 +119,10 @@ export class GraphEditor {
       if(this.analysisAbort===ticket&&this.sequence===sequence){
         if(result.analysis.status==='FAILED'&&this.state.analysisCurrent&&this.state.analysis?.status==='VALID'){
           this.publish({error:'PREVIEW_UNAVAILABLE'});
-        }else this.publish({analysis:result.analysis,analysisCurrent:true});
+        }else{
+          this.publish({analysis:result.analysis,analysisCurrent:true});
+          return result.analysis;
+        }
       }
     }catch(error){if(this.analysisAbort===ticket)this.publish({error:failed(error)});}
     finally{if(this.analysisAbort===ticket){this.analysisAbort=null;this.publish({analyzing:false});}}

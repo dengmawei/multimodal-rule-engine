@@ -285,6 +285,9 @@ test('均温计划按保存修订重查成员、能力和资源',async({page})=>
   await button(page,'发布检查').click();
   await expect(preview).toContainText('新增 P103');
   await expect(preview).toContainText('重新确认');
+  await button(page,'算子管理').click();
+  await button(page,'返回').click();
+  await expect(preview).toContainText('缺绑 P103');
   if(evidence)await preview.screenshot({path:evidence+'/members.png',animations:'disabled'});
   await preview.getByRole('button',{name:'定位成员关联'}).click();
   await expect(selected(page)).toHaveText('成员关联');
@@ -296,6 +299,11 @@ test('均温计划按保存修订重查成员、能力和资源',async({page})=>
     await expect(preview).not.toContainText('新增 P103');
     if(evidence)await preview.screenshot({path:evidence+'/'+code+'.png',animations:'disabled'});
   }
+  await expect(button(page,'运行此修订')).toBeVisible();
+  await button(page,'算子管理').click();
+  await button(page,'返回').click();
+  await expect(preview).toBeVisible();
+  await expect(button(page,'运行此修订')).toHaveCount(0);
   await page.getByLabel('有效期（秒）').fill('90');
   await page.getByLabel('有效期（秒）').blur();
   await expect(preview).toHaveCount(0);

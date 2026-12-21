@@ -22,22 +22,23 @@ def compile_probe(env):
     args = write(env.root / "classes.args", '-cp "' + cp.replace("\\", "/") + '"')
     target = PLATFORM / "build-verification/src/test/java/io/gewu/platform/verification/ReceiptTargetProcess.java"
     subprocess.run(["javac", "-encoding", "UTF-8", "@" + str(args), "-d", env.root,
-                    Path(__file__).with_name("PointRecoveryProbe.java"), target], check=True)
+                    Path(__file__).with_name("PointRecoveryProbe.java"),
+                    Path(__file__).with_name("PointObservation.java"), target], check=True)
     return args
 
 
-def start_target(env):
+def start_target(env, lose_on_delivery=0):
     token, number = secret(), port()
     store = env.root / "target"
     store.mkdir()
     config = properties(env.root / "target.properties", {
-        "store": store.as_posix(), "target-id": "A", "token": token, "lose-on-delivery": 0, "port": number})
+        "store": store.as_posix(), "target-id": "A", "token": token, "lose-on-delivery": lose_on_delivery, "port": number})
     env.start("target", env.java + ["-cp", env.root, "io.gewu.platform.verification.ReceiptTargetProcess", config],
               number)
     return number, token
 
 
-def verify_effect(env, number, token, evidence):
+def verify_effect(env, number, token, evidence, retry=True):
     store = env.root / "target"
     effect = evidence["effectId"]
     path = "/effects/" + effect
@@ -52,7 +53,8 @@ def verify_effect(env, number, token, evidence):
     puts = (store / "put-requests.log").read_text().splitlines()
     check([line.split()[0] for line in puts] == evidence["orderedEffects"]
           and puts[-1] == effect + " " + evidence["attemptId"], "unexpected delivery order or duplicate")
-    check(json.loads(request(number, path, "PUT", payload, headers)) == receipt, "duplicate receipt")
+    if retry:
+        check(json.loads(request(number, path, "PUT", payload, headers)) == receipt, "duplicate receipt")
     check(json.loads(request(number, path, headers=headers)) == receipt, "lookup")
     check((store / "applied.log").read_text().splitlines() == evidence["orderedEffects"]
           and evidence["orderedEffects"].count(effect) == 1

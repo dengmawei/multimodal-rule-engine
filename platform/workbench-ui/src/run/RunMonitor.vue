@@ -83,6 +83,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
           @click="freeze(point)">{{point.elapsedMillis/1000}} 秒</button>
       </div>
       <div class="obs-members">
+          <p v-if="!row.members.length">本次观测未提供成员读数。</p>
         <div v-for="member in row.members" :key="member.assetId">
           <strong>{{member.assetId}} · {{label(member.state)}}</strong>
           <span>最后有效 {{member.lastValidAt??'未知'}}</span>

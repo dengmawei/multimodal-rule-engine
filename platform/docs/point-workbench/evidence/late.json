@@ -1,0 +1,38 @@
+{
+  "stage": "late",
+  "decisions": [
+    {
+      "graphId": "10ca48f4-8cad-43c3-bd99-f8cbed035ed7",
+      "graphRevision": "1",
+      "decision": {
+        "code": "MEMBERS_CHANGED",
+        "nodeIds": [
+          "2f4ec28c-ae40-4a0d-9e43-6a47170fae14",
+          "cf910333-66f6-4778-a9c9-53fddb8d79e5",
+          "a783addf-4b48-47c9-932c-b1ad7b5929a7",
+          "7c49b259-7ee1-4998-bfd2-d5e52ebbf5c7"
+        ],
+        "added": [
+          "P103"
+        ],
+        "removed": [],
+        "missing": [
+          "P103"
+        ],
+        "bindingChanges": [
+          "P103"
+        ],
+        "trafficWarning": false
+      },
+      "planFingerprint": "sha256:2f28b1f5438c9ee30af556a28fef4d21f2e6d9fb0c1e169add9f9018f7e20bae",
+      "phase": "PUBLISH"
+    }
+  ],
+  "previews": [],
+  "switch": {
+    "from": "10ca48f4-8cad-43c3-bd99-f8cbed035ed7",
+    "to": "479d37e1-e0fa-47f3-ba67-71d60da6e0a1",
+    "previews": 0,
+    "bound": "cp3de"
+  }
+}

@@ -54,6 +54,9 @@ def start_broker(env):
     broker, controller = port(), port()
     endpoint = f"{HOST}:{broker}"
     cluster = base64.urlsafe_b64encode(uuid.uuid4().bytes).decode().rstrip("=")
+    # Kafka StorageTool 会把以连字符开头的 UUID 当成下一个命令行选项。
+    while cluster.startswith("-"):
+        cluster = base64.urlsafe_b64encode(uuid.uuid4().bytes).decode().rstrip("=")
     config = properties(env.root / "broker.properties", {
         "process.roles": "broker,controller", "node.id": 1,
         "controller.quorum.bootstrap.servers": f"{HOST}:{controller}",

@@ -272,11 +272,21 @@ function invalidateInput(context){
   editor.discardPreview();
   editor.publish({analysisCurrent:false,analyzing:false});
 }
+const pointPreview=ref(null);
+async function refreshAfterBinding(context){
+  clearTimeout(previewTimer);
+  const analysis=await editor.preview();
+  await nextTick();
+  // 预览验证原快照。仅对同一份已保存修订再核对当前成员，不能把编译成功视为准入通过。
+  if(props.active&&context.base===draft.value&&analysis===state.value.analysis&&hasPlan.value){
+    await pointPreview.value?.recheck();
+  }
+}
 function finishRepair(context,change){
   // 任何本地编辑、重载或换稿都会替换草稿对象。迟到的返回不得重新打开或分析旧稿。
   if(context.base!==draft.value||selected.value!==context.nodeId)return {};
   if(change && change.groupId===context.snapshot.groupId){
-    explicitPreview();
+    void refreshAfterBinding(context);
   }
   return {graph:draft.value.graphId,revision:draft.value.revision,node:context.nodeId};
 }
@@ -746,7 +756,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
         <p v-else class="graph-pill" data-testid="graph-analysis-status">{{ statusLabels[state.analysis.status] }}</p>
         <template v-if="state.analysisCurrent&&state.analysis.plan">
-          <PointPreview v-if="active&&graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
+          <PointPreview v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
+            ref="pointPreview" :active="active"
             :api="api" :draft="draft" :analysis="state.analysis" :saved="Boolean(hasPlan)"
             :catalog="catalog" @locate="locate" @run="run"/>
           <p>{{ state.analysis.plan.stages.length }} 个执行阶段 · {{ state.analysis.plan.exchanges.length }} 条阶段交换</p>

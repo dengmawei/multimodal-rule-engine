@@ -1,0 +1,206 @@
+{
+  "cluster": "eVFaY9CWTPqOv7GROg5zog",
+  "topicId": "GKX_ZLkBTeiG0f8qOO8PNw",
+  "checkpoint": {
+    "checkpoint": {
+      "at": {
+        "partition": {
+          "spaceId": {
+            "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+          },
+          "runScope": {
+            "value": "run-g1"
+          },
+          "version": {
+            "value": "V3"
+          },
+          "stageId": {
+            "value": "mean"
+          },
+          "partitionId": {
+            "value": "G1"
+          }
+        },
+        "commitSeq": 1,
+        "nextPosition": 21,
+        "frameDigest": {
+          "value": "sha256:7035bd2f39d382203cfcd37556254e738ccf11a7a42d9e34ca0519d540f44aeb"
+        }
+      },
+      "snapshotDigest": {
+        "value": "sha256:06688f247c53123a52159708f5d517f1e96040a1d42764a317a123d4958dbcd9"
+      }
+    },
+    "snapshot": {
+      "format": "point-latest-v1",
+      "plan": {
+        "value": "sha256:eb45dfafe99218cd2bbb011d6261a8d01d635833791e629edbed79e577a45a8e"
+      },
+      "state": {
+        "sequence": 1,
+        "latest": [
+          {
+            "partition": 0,
+            "position": 700,
+            "asset": {
+              "value": "P101"
+            },
+            "time": 1767225600000,
+            "value": 10.0
+          }
+        ]
+      },
+      "offsets": {
+        "0": 700
+      }
+    }
+  },
+  "damagedLog": {
+    "redisUnchanged": true,
+    "pause": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "run-g1"
+        },
+        "version": {
+          "value": "V3"
+        },
+        "stageId": {
+          "value": "mean"
+        },
+        "partitionId": {
+          "value": "G1"
+        }
+      },
+      "fromSeq": 2,
+      "toSeq": 2,
+      "reason": "PARTITION_REPLAY_GAP"
+    }
+  },
+  "replayed": [
+    2,
+    3
+  ],
+  "restored": {
+    "checkpoint": {
+      "at": {
+        "partition": {
+          "spaceId": {
+            "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+          },
+          "runScope": {
+            "value": "run-g1"
+          },
+          "version": {
+            "value": "V3"
+          },
+          "stageId": {
+            "value": "mean"
+          },
+          "partitionId": {
+            "value": "G1"
+          }
+        },
+        "commitSeq": 3,
+        "nextPosition": 23,
+        "frameDigest": {
+          "value": "sha256:795efc0b0a99ed8ee144e4ddec929fc975b50ed9780f4ac147c7a9c0b27eaf06"
+        }
+      },
+      "snapshotDigest": {
+        "value": "sha256:8485bd5204bc67c6979ebc7af55bcc9467f0a26b78bc3465efc8279d1202526f"
+      }
+    },
+    "snapshot": {
+      "format": "point-latest-v1",
+      "plan": {
+        "value": "sha256:eb45dfafe99218cd2bbb011d6261a8d01d635833791e629edbed79e577a45a8e"
+      },
+      "state": {
+        "sequence": 3,
+        "latest": [
+          {
+            "partition": 0,
+            "position": 702,
+            "asset": {
+              "value": "P101"
+            },
+            "time": 1767225605000,
+            "value": 20.0
+          },
+          {
+            "partition": 0,
+            "position": 701,
+            "asset": {
+              "value": "P102"
+            },
+            "time": 1767225600000,
+            "value": 40.0
+          }
+        ]
+      },
+      "offsets": {
+        "0": 702
+      }
+    }
+  },
+  "next": {
+    "partition": {
+      "spaceId": {
+        "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "runScope": {
+        "value": "run-g1"
+      },
+      "version": {
+        "value": "V3"
+      },
+      "stageId": {
+        "value": "mean"
+      },
+      "partitionId": {
+        "value": "G1"
+      }
+    },
+    "commitSeq": 4,
+    "nextPosition": 24,
+    "frameDigest": {
+      "value": "sha256:b0ea55c27df51443973db32d529b95880ba3418f5da1b0f11992ea46ca10ba04"
+    }
+  },
+  "orderedEffects": [
+    "effect-d426b4d43a3cec016c5ef6bd35ca209c44c2e664f66870071a66653495d804cc",
+    "effect-80f86d1573878be4814c546788315db80739135442ae2636c75ed42158edaa17",
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf"
+  ],
+  "outputId": "output-db18b03b0b44f5dc626afaef03f9b1feaa9ced7e812e0ba785913cfe600bc561",
+  "effectId": "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf",
+  "attemptId": "attempt-e7072c3030c071d4cbb3cbb198f5669471916c177481082bd2a9215d7f6fff18",
+  "receiptId": "receipt-08b2bd2d728427a6508273b5750893aaea8014af9c867d413629c3a2b6e3c69c",
+  "payload": "{\"groupId\":\"G1\",\"meanC\":35.0}",
+  "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+  "receipt": {
+    "targetId": "A",
+    "effectId": "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf",
+    "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+    "receiptId": "receipt-08b2bd2d728427a6508273b5750893aaea8014af9c867d413629c3a2b6e3c69c"
+  },
+  "applied": [
+    "effect-d426b4d43a3cec016c5ef6bd35ca209c44c2e664f66870071a66653495d804cc",
+    "effect-80f86d1573878be4814c546788315db80739135442ae2636c75ed42158edaa17",
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf"
+  ],
+  "putsBeforeRetry": [
+    "effect-d426b4d43a3cec016c5ef6bd35ca209c44c2e664f66870071a66653495d804cc attempt-c4802f42b44902d2a8d75cd7a85e618354d28dbe80ecf91b52da46ae491f1826",
+    "effect-80f86d1573878be4814c546788315db80739135442ae2636c75ed42158edaa17 attempt-e7a8b6287e824729d420be859df666967647507bec5053f5f3d364a6c44abcc7",
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf attempt-e7072c3030c071d4cbb3cbb198f5669471916c177481082bd2a9215d7f6fff18"
+  ],
+  "lookupsBeforeAudit": [
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf",
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf",
+    "effect-57ccc1ab609a391fcc81d702481f74e3aa8e3b3e27ac0eb474f65fd29e930bdf"
+  ]
+}

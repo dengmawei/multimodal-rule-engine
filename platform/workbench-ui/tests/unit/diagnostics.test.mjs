@@ -26,6 +26,15 @@ test('投影拒绝串空间、重复行、无效节点、过期代次及重复�
   assert.equal(label('FUTURE'),'未知');
   assert.equal(label('constructor'),'未知');
 });
+test('缺失原尝试身份时不能向目标查证，未决状态保持不变',async()=>{
+  const row=projection().items[2];
+  const missing={...row.deliveries[0],attemptId:null};
+  let reads=0;
+  const api=new RunApi({call:async()=>{reads++;return {}; }},'plant');
+  await assert.rejects(api.inspect(row,'deliveries',missing));
+  assert.equal(reads,0);
+  assert.equal(missing.state,'UNKNOWN');
+});
 test('等待阈值只参与排序，不影响成员有效性',()=>{
   const row=projection().items[0];
   const waiting=projection().items[2];
