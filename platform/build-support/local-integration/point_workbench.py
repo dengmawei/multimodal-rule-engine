@@ -103,7 +103,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None):
+def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -126,9 +126,11 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
         lifecycle.update(endpoint=endpoint, topic=topic, pkg=pkg, control=tokens["control"], asset=asset,
                          reader=tokens["reader"], database=db["control"])
         options = "gewu.run-start.point-lifecycle-enabled=true\n"
-    if transfer or register:
+    if transfer or register or load:
         from point_transfer import receivers
-        extra, targets = receivers(env) if transfer else receivers(env, [("A", "7", 0)])
+        if load:
+            options += f"gewu.run-start.point-batch-size={load['batch']}\n"
+        extra, targets = receivers(env) if transfer else receivers(env, [("A", "7", load["lost"] if load else 0)])
         options += extra
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
                         options + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
@@ -196,6 +198,8 @@ def browser(data, output, stage, **params):
         script = "point-transfer"
     if stage == "register" or stage.startswith("monitor-"):
         script = "point-commission"
+    if stage in ("backlog", "drained"):
+        script = "point-load"
     subprocess.run(["node", f"tests/acceptance/{script}.mjs"], cwd=UI, check=True, timeout=360,
                    text=True, input=json.dumps(data | params | dict(output=str(output), stage=stage)))
     return json.loads((output / (stage + ".json")).read_bytes())
@@ -259,6 +263,9 @@ def observe(env, cp, broker, data, graph, output, trial=False):
 
 
 def verify(env, output, late):
+    if env.tools.case == "load":
+        from point_load import measure
+        return measure(env, output)
     if env.tools.case == "commission":
         from point_commission import verify_commission
         return verify_commission(env, output)
@@ -294,9 +301,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer", "commission"), default="all")
+    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer",
+                                            "commission", "load"), default="all")
+    parser.add_argument("--batch", type=int, choices=(2, 16))
     parser.add_argument("--branch", choices=("normal", "replay", "beforeExpiry", "expiryRefill"))
     args = parser.parse_args()
+    if args.batch and args.case != "load":
+        parser.error("--batch 仅用于负载联验")
     if args.branch and args.case != "commission":
         parser.error("--branch 仅用于从空白工作台联验")
     args.graph_minio = args.minio
@@ -306,6 +317,8 @@ def main():
     if sys.platform == "win32" and not parent.startswith("\\\\"):
         parent = extended + parent
     cases = ("late", "normal") if args.case == "all" else (args.case,)
+    if args.case == "load":
+        cases = (f"batch-{args.batch}",) if args.batch else ("batch-2", "batch-16")
     if args.case == "commission":
         cases = (args.branch,) if args.branch else ("normal", "replay", "beforeExpiry", "expiryRefill")
     for case in cases:
