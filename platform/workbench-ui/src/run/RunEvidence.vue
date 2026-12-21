@@ -71,6 +71,7 @@ async function inspect(kind,item) {
     </section>
   </div>
   <section class="obs-targets"><h3>逐目标交付</h3>
+    <p v-if="row.deliveryBacklog!=null">当前运行段待结清 {{row.deliveryBacklog}} 笔（含回执待确认）</p>
     <div v-for="d in row.deliveries" :key="d.effectId">
       <div class="obs-line">
         <strong>目标 {{d.targetId}} · 绑定 {{d.bindingVersion}}</strong>

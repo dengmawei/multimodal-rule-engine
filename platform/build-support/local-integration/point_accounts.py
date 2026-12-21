@@ -9,14 +9,28 @@ import pymysql
 from fixture import PLATFORM, check, digest
 
 
-def journal(resources, run):
+def journal_connection(resources):
     settings = resources["database"]
     url = urlsplit(settings["jdbc.url"].removeprefix("jdbc:"))
-    with pymysql.connect(host=url.hostname, port=url.port, database=url.path[1:],
-                         user=settings["jdbc.username"], password=settings["jdbc.password"]) as db:
-        with db.cursor() as cursor:
-            cursor.execute("SELECT entry_body FROM point_partition_entry WHERE operation_id=%s ORDER BY entry_no", (run,))
-            return [json.loads(row[0]) for row in cursor.fetchall()]
+    return pymysql.connect(host=url.hostname, port=url.port, database=url.path[1:], autocommit=True,
+                           user=settings["jdbc.username"], password=settings["jdbc.password"])
+
+
+def read_entries(db, run, after):
+    # 仅用于独占验证库。按追加位置读取新确认的日志，避免采样事务长期持有旧快照。
+    with db.cursor() as cursor:
+        cursor.execute("SELECT entry_no,entry_body FROM point_partition_entry WHERE operation_id=%s AND entry_no>%s "
+                       "ORDER BY entry_no", (run, after))
+        entries = []
+        for number, body in cursor.fetchall():
+            check(number == after + len(entries) + 1, "journal gap")
+            entries.append(json.loads(body))
+        return entries
+
+
+def journal(resources, run):
+    with journal_connection(resources) as db:
+        return read_entries(db, run, 0)
 
 
 def identity(prefix, domain, *fields):
@@ -76,7 +90,7 @@ def account(proof, record, candidate, latest):
     return payload
 
 
-def reconcile(proof, folder=None):
+def reconcile_entries(proof, folder=None):
     """在线从独立进程读取实效，离线仅核对归档内容与冻结基准。"""
     entries = proof["entries"]
     frames = [entry["candidate"] for entry in entries if entry.get("candidate")]
@@ -128,6 +142,11 @@ def reconcile(proof, folder=None):
               and end["reply"]["receipt"] == expected_receipt, "wrong acknowledgement")
         index += 1
     check(len(changes) == 2*index and index == len(writes), "extra or missing effects")
+    return frame_digests
+
+
+def reconcile(proof, folder=None):
+    frame_digests = reconcile_entries(proof, folder)
     baseline(proof)
     for row in proof["observations"]:
         record = proof["records"][int(row["sources"][0]["offset"])]
