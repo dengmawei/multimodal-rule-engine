@@ -3,6 +3,7 @@ package io.gewu.platform.worker.ingress;
 import static io.gewu.platform.plan.PartitionUpdate.encode;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import io.gewu.platform.plan.PointGroup;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.plan.PartitionCommit.*;

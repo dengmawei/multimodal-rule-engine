@@ -143,6 +143,7 @@
         <directory>../build-verification/src/test/resources</directory>
         <includes>
           <include>point-contracts/v1/**</include>
+          <include>group-temperature/v1/readings.jsonl</include>
         </includes>
       </testResource>
     </testResources>

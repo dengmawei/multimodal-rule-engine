@@ -1,6 +1,9 @@
 package io.gewu.platform.workbench.graph.api;
 
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.contracts.Revision;
+import io.gewu.platform.workbench.graph.application.PointTrials;
 import io.gewu.platform.json.WireException;
 import io.gewu.platform.workbench.graph.application.GraphDocuments;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
@@ -24,7 +27,28 @@ import tools.jackson.databind.JsonNode;
 public final class GraphWorkbenchController {
   private final GraphWorkbenchService workbench;
 
-  public GraphWorkbenchController(GraphWorkbenchService workbench) { this.workbench=workbench; }
+  private final PointTrials trials;
+
+  public GraphWorkbenchController(GraphWorkbenchService workbench, PointTrials trials) {
+    this.workbench = workbench;
+    this.trials = trials;
+  }
+
+  @PostMapping(path="/graphs/{graph}/point-trial", consumes="application/json")
+  public PointTrials.Report trial(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    var fields = body(request);
+    GraphDocuments.exact(fields, "graphRevision", "planFingerprint", "selectedNodeId", "messages");
+    var messages = fields.get("messages");
+    if (!messages.isArray() || messages.size() > 32 || !messages.valueStream().allMatch(JsonNode::isString))
+      throw new GraphException("TRIAL_INPUT_LIMIT", 400);
+    var selected = fields.get("selectedNodeId").isNull() ? null : GraphDocuments.string(fields, "selectedNodeId");
+
+    return trials.run(bearer, space, graph, new Revision(GraphDocuments.string(fields, "graphRevision")),
+        new PackageDigest(GraphDocuments.string(fields, "planFingerprint")), selected,
+        messages.valueStream().map(JsonNode::stringValue).toList());
+  }
 
   @PostMapping(path="/graphs",consumes="application/json")
   public ResponseEntity<Created> create(@PathVariable String space,HttpServletRequest request,HttpServletResponse response)

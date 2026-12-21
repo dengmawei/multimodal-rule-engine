@@ -1,5 +1,6 @@
 <script setup>
 import {computed,ref,watch} from 'vue';
+import PointTrial from './PointTrial.vue';
 import {stages} from './temperature.js';
 import guides from '../catalog/group-temperature-guide.json' with {type:'json'};
 import {configForPage} from './configuration-wire.js';
@@ -81,6 +82,8 @@ async function check(phase){
     </details>
     <p v-if="!saved">保存此修订后可检查发布和启动条件。</p>
     <template v-else>
+      <PointTrial v-if="active" :key="draft.graphId+'-'+draft.revision+'-'+analysis.plan.planFingerprint"
+        :api="api" :draft="draft" :preview="preview" :fingerprint="analysis.plan.planFingerprint"/>
       <button class="secondary" :disabled="busy" @click="check('PUBLISH')">发布检查</button>
       <button class="secondary" :disabled="busy" @click="check('START')">启动检查</button>
       <div role="status">

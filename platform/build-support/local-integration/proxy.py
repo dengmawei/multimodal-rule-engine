@@ -18,6 +18,8 @@ def identities(env, *, acquisition=False, admission=False):
         roles["editor"] = "READ,UPLOAD,MANAGE,GRAPH_WRITE,ASSET_READ"
     if admission:
         roles["reviewer"] = "READ,GRAPH_WRITE,ASSET_READ,ASSET_WRITE,ACQUISITION_READ,RUN_START,RUN_VIEW"
+        if getattr(env.tools, "case", None) == "trial":
+            roles["reviewer"] += ",DEBUG_RUN,SAMPLE_RESULT_READ"
         roles["worker"] = "RUN_MATERIAL_READ"
     tokens = {role: secret() for role in roles}
     realm = {"mode": "ISOLATED_TEST", "accounts": ",".join(roles)}

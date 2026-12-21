@@ -76,7 +76,7 @@ public final class PointRecoveryProbe {
     return new KafkaPartitionJournal(settings, new TopicPartition(topic, partition), cluster, id);
   }
 
-  private void seed() throws Exception {
+  private void seed(boolean trial) throws Exception {
     try (var admin = Admin.create(settings)) {
       assertEquals(cluster, admin.describeCluster().clusterId().get(15, SECONDS));
       var created = admin.createTopics(List.of(new NewTopic(topic, 2, (short) 1)
@@ -111,6 +111,8 @@ public final class PointRecoveryProbe {
       if (observe) Files.writeString(root.resolve("boundary.json"),
           WorkerPreparationCodec.write(new PointObservation.Origin(grant.permit(), control.head())));
       assertEquals(control.head(), WorkerPreparationCodec.read(atThree, Image.class).checkpoint().at());
+      // 试算对照保留三次更新、两次已确认交付，不注入恢复场景的旧镜像。
+      if (trial) return;
       var atOne = Files.readAllBytes(root.resolve("checkpoint.json"));
       assertThrows(IllegalStateException.class, () -> store.replace(key, atOne, atOne));
       assertArrayEquals(atThree, store.read(key));
@@ -208,12 +210,40 @@ public final class PointRecoveryProbe {
     }
   }
 
+  /** 独立重读正式分区日志及 Redis。禁止恢复、投影修补或重新交付掩盖差异。 */
+  private void audit() throws Exception {
+    try (var control = new PartitionCoordinator(start, access, journal(0))) {
+      var bytes = store.read(key);
+      var image = WorkerPreparationCodec.read(bytes, Image.class);
+      assertEquals(control.head(), image.checkpoint().at());
+      assertEquals(3, control.head().commitSeq());
+      assertEquals(23, control.head().nextPosition());
+      assertEquals(Map.of(0, 702L), image.snapshot().offsets());
+      var deliveries = new ArrayList<ResultDelivery.Progress>();
+      for (long seq = 1; seq <= 3; seq++) {
+        var candidate = control.committed(seq);
+        assertEquals(baseline[(int) seq - 1], candidate.update());
+        for (var item : candidate.frame().outbox()) {
+          var progress = control.delivery(item.effectId()).progress();
+          assertEquals(ResultDelivery.State.ACKNOWLEDGED, progress.state());
+          deliveries.add(progress);
+        }
+      }
+      assertEquals(2, deliveries.size());
+      Files.writeString(root.resolve("audit.json"), WorkerPreparationCodec.write(Map.of(
+          "head", control.head(), "state", image.snapshot(), "redisDigest", PackageDigest.ofBytes(bytes),
+          "deliveries", deliveries)));
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     var endpoint = new HostAndPort("127.0.0.1", Integer.parseInt(System.getenv("PROJECTION_REDIS_PORT")));
     var config = DefaultJedisClientConfig.builder().password(System.getenv("PROJECTION_REDIS_PASSWORD")).build();
     try (var client = new UnifiedJedis(endpoint, config)) {
       var probe = new PointRecoveryProbe(client, Path.of(args[1]));
-      if ("seed".equals(args[0])) probe.seed();
+      if ("seed".equals(args[0])) probe.seed(false);
+      else if ("trial-seed".equals(args[0])) probe.seed(true);
+      else if ("audit".equals(args[0])) probe.audit();
       else try (var view = probe.observe ? new PointObservation(probe.root) : null) {
         probe.restart(view);
       }

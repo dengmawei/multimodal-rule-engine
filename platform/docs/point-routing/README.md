@@ -42,7 +42,7 @@ Windows 本机使用 Java 17、Kafka 4.1.2 单节点 KRaft。四个独立 Worker
 
 - [KafkaPointReader](../../worker-service/src/main/java/io/gewu/platform/worker/ingress/KafkaPointReader.java) 由宿主传入已授权连接、主题、分区起点和当前读权。手动分配，关闭自动建主题与自动提交，按 `read_committed` 拉取。打开和计算前核对集群与主题实例。来源不符、报文损坏或计算失败时停止本次读取，禁止越过错误。
 - [PointMerge](../../worker-service/src/main/java/io/gewu/platform/worker/ingress/PointMerge.java) 在首个非空批次后固定各分区可见末端，首轮为 6、3、5，均不含末端。各分区沿 offset 推进，未读完的分区须先取得队首，再按事件毫秒、分区号、位置归并。某分区需要补齐队首时暂停已有缓存的分区。以消费游标判断到达末端，覆盖中止事务和控制记录留下的空位。越界追加留给下一轮。
-- [PointRouter](../../worker-service/src/main/java/io/gewu/platform/worker/ingress/PointRouter.java) 从快照正文、独立引用与有效期固定路由。每条报文解析一次。每组一个串行任务，组间可并行。全部成功才一起替换[逐泵最近值](../../worker-service/src/main/java/io/gewu/platform/worker/ingress/PointGroup.java)、组内序号和会话游标。每次更新先覆盖该泵，全员年龄满足 `0 ≤ age < 15000 ms` 才按泵等权计算。组内序号包含等待，独立于来源位置。
+- [PointRouter](../../worker-service/src/main/java/io/gewu/platform/worker/ingress/PointRouter.java) 从快照正文、独立引用与有效期固定路由。每条报文解析一次。每组一个串行任务，组间可并行。全部成功才一起替换[逐泵最近值](../../execution-plan/src/main/java/io/gewu/platform/plan/PointGroup.java)、组内序号和会话游标。每次更新先覆盖该泵，全员年龄满足 `0 ≤ age < 15000 ms` 才按泵等权计算。组内序号包含等待，独立于来源位置。
 - 顺序保证针对相同的已提交输入前缀。输入应在分区内按事件时间有序。Kafka 没有跨分区全局时钟，归并不会等待未来追加的更早事件。触发时间在组内倒退时拒绝推进。重读识别依赖同一主题实例、按位置连续消费及已消费前缀不可变，游标处还会比对完整读数。
 - 本次执行[固定均温规则](../group-temperature-plan.md)的计算部分。宿主在测试 JVM 内构造授权和冻结快照，计划摘要绑定有序快照引用和各组有效期。未启动工作台发布、远程调度或外部交付，不提交 Kafka 消费组进度。跨进程恢复、阶段交接与事务提交分别由后续议题验证。
 

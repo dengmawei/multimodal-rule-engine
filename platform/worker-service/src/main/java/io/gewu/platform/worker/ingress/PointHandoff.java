@@ -1,8 +1,9 @@
 package io.gewu.platform.worker.ingress;
 
+import io.gewu.platform.plan.PointGroup;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.DataStreamContract.RecordPosition;
-import io.gewu.platform.worker.ingress.PointGroup.Sample;
+import io.gewu.platform.plan.PointGroup.Sample;
 import java.util.*;
 
 /** 固定均温计划的单槽交接。每次转换只构造候选，宿主原子替换整份进度后才释放前驱。 */

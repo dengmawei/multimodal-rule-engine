@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {button,confirmBinding} from './asset-flow.mjs';
 
 // 浏览器只连本轮 Nginx。调用控制 API 准备外部成员变更，不替换任何业务响应。
-const {number,snapshot,token,output,stage,graph}=JSON.parse(readFileSync(0,'utf8'));
+const {number,snapshot,token,output,stage,graph,samples}=JSON.parse(readFileSync(0,'utf8'));
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:960}});
 page.setDefaultTimeout(15000);
@@ -93,6 +93,46 @@ async function create(){
   await expect(button(page,'发布检查')).toBeEnabled({timeout:30000});
   await check('PUBLISH','PUBLISHABLE');
   await check('START','STARTABLE');
+}
+async function trial(){
+  const saved=await request(graphs+'/'+graph);
+  const nodes=JSON.parse(saved.graphJson).nodes;
+  const associate=nodes.find(n=>n.operatorType==='gewu.member.association').nodeId;
+  const whole=stage==='whole';
+  await click('隔离试算');
+  const dialog=page.getByRole('dialog');
+  if(!whole)await dialog.getByLabel('执行范围').selectOption(associate);
+  const result=await responseTo('/point-trial',()=>click('开始试算'));
+  assert.equal(result.graphId,graph);
+  assert.equal(result.graphRevision,saved.revision);
+  assert.equal(result.planFingerprint,saved.analysis.plan.planFingerprint);
+  assert.equal(result.snapshotDigest,snapshot.ref.contentDigest);
+  assert.equal(result.selectedNodeId,whole?null:associate);
+  assert.deepEqual(result.steps.map(s=>s.raw),samples);
+  assert.deepEqual(result.steps.map(s=>s.position),[0,1,2,3]);
+  assert.deepEqual(result.steps.map(s=>s.members.map(m=>[m.assetId,m.status,m.sample?.position??null])),
+    [[0,null],[0,1],[2,1],[3,1]].map(([a,b])=>[['P101','VALID',a],['P102',b===null?'NOT_SEEN':'VALID',b]]));
+  assert.deepEqual(result.steps.map(s=>s.meanC),whole?[null,25,30,35]:[null,null,null,null]);
+  assert.deepEqual(result.steps.flatMap(s=>s.output?[s.output]:[]),whole?[25,30,35].map(meanC=>({
+    groupId:'G1',meanC,ruleVersion:'V3',targets:[{id:'A',bindingRevision:'7'}]
+  })):[]);
+  const table=dialog.getByTestId('trial-report');
+  await expect(table).toContainText('尚未采样');
+  await expect(table).toContainText('P101');
+  await expect(table).toContainText('P102');
+  await expect(table).toContainText('1767225609000');
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  if(whole){
+    await expect(table).toContainText('拟输出 3 次');
+    for(const value of [25,30,35])await expect(table).toContainText('A R7 · '+value+' ℃');
+  }else{
+    await expect(table).not.toContainText('均温');
+    await expect(table).not.toContainText('拟输出');
+  }
+  await table.locator('summary').first().click();
+  await expect(table.locator('pre').first()).toHaveText(samples[0]);
+  await shot(stage,dialog);
+  report.trial=result;
 }
 async function repair(late){
   const before=await request(graphs+'/'+graph);
@@ -183,6 +223,7 @@ try{
   await page.locator('#credential').fill(token);
   await click('连接工作台');
   if(stage==='create')await create();
+  else if(stage==='whole'||stage==='associate')await trial();
   else if(stage==='repair'||stage==='late')await repair(stage==='late');
   else await check('START',stage);
   writeFileSync(join(output,stage+'.json'),JSON.stringify(report,null,2));
