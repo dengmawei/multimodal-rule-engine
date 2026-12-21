@@ -1,0 +1,36 @@
+2026-12-21 北京时间 · Windows x64 独占回环实例
+服务与工作台生产源码 916de5ae8a3590c5ffc6cf4cbfa2a7662ef2e3d6
+联验驱动 bedad01f578ef709426265fd312cf5dc1de71d4b
+Java 17.0.19 · Maven 3.9.10 · Node 24.14.1 · Chrome 159.0.8154.112
+MySQL 8.0.46 · Kafka 4.1.2 · MinIO · Nacos 2.5.2 · Nginx 1.31.10
+每轮 MySQL 迁移数  package 20 / control 44 / workbench 6 / asset 3
+本地空间 reviewer 通过 Nginx 操作，editor 仅在环境准备时安装并上架四个包。
+
+构建与离线回归
+mvn.cmd -B -ntp verify                   BUILD SUCCESS · 20 模块 · 759 项 · 失败、错误、跳过均为 0
+npm.cmd ci                               53 packages
+npm.cmd run build                        vue-tsc + Vite 成功
+npm.cmd test                             109 passed, 0 failed, 0 skipped
+npm.cmd run test:browser                 103 passed, 0 failed
+npm.cmd run test:browser -- tests/browser/assets.spec.mjs   共享辅助方法调整后复跑，11 passed，已包含在 103 个用例范围内
+test_runner.py                           3 passed
+test_point_accounts.py                   6 passed
+
+逐轮复核（独立运行标识、Kafka 新记录数、A 生效顺序，单位 ℃）
+normal        run-d5c1c710-8819-4ac0-9ec9-1ff89307de9c  4  25 30 35
+replay        run-81d503d0-8d7d-4f43-83aa-dac6e02bdd43  5  25 30 35 35
+beforeExpiry  run-e5493726-de67-42ae-8db4-157bf4b6b4f1  5  25 30 35 36
+expiryRefill  run-d8a2c972-7ccf-435d-b93d-b8767cdbd6da  6  25 30 35 37
+重读原偏移 3 不计入新记录。replay 归档采用已开启预览的独占环境复跑结果。
+
+生产构建和录像 SHA-256
+e58795f36b1a4c3c82c1202ebed341031d52751750e731e5d0ca8a71df05ea8a  index-BLnkdt4Q.js
+4d95757d2a650be3aaedaf3d87c32c4aeb25138ec34f8cf85b005686c7afbf90  index-DJ44M-R5.css
+bcc824f4917584f84fd03285d02c10d9bede429464c83384a66c9a24261ffb9a  录制原件 commission.webm（本机保留，1440×960，25 fps）
+3c9b6672aab6487f4eeaa367c65a219e2c852ad455122dcaa4164140b669ce67  归档 normal/commission.mp4（全程转码，1440×960，10 fps）
+
+联验范围
+录像从进入工作台、查看四个包到建图、试算、发布、启动及首笔确认，最后两条入站和逐笔交付另见 results.json。
+四轮各使用相同生产构建，按分支分别执行。各轮完成后另用最终核账程序检查全部归档。
+初次走查误用了离线说明文字且未开启预览，修正为按实际包声明验收并开启独立来源。
+一次并行运行的 expiryRefill 在保存时报告规划暂不可用，未计入验收。新环境独立复跑，不修改业务超时或判据。
