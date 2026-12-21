@@ -150,6 +150,34 @@ class PointRuleTest {
     assertEquals(1, entries.size());
   }
 
+  @Test void concurrentStopWinsEvenIfOriginalReferencesHaveAlreadyBeenReleased() throws Exception {
+    var db = mock(PointRuleMapper.class);
+    var protection = mock(PointProtection.class);
+    var sessions = mock(PointSessions.class);
+    var actor = new Actor("tenant", "org", "plant-a", "operator", "service", Long.MAX_VALUE);
+    var body = Files.readAllBytes(Path.of("../docs/point-admission/frozen.json"));
+    var payload = new String(body, java.nio.charset.StandardCharsets.UTF_8);
+    var snapshot = Files.readString(Path.of("../build-verification/src/test/resources/point-contracts/v1/snapshot-1.json"));
+    var hash = PackageDigest.ofBytes(body).value();
+    var current = new Material("run", "operator", "g", "1", digest, hash, payload, snapshot, "V3");
+    var candidate = new Material("candidate", "operator", "g", "2", digest, hash, payload, snapshot, "V4");
+    var before = new State(Scope.of(actor), "g", 3, candidate, current, Status.RUNNING, null, 1, "worker", "s");
+    var stopped = new State(Scope.of(actor), "g", 4, candidate, current, Status.STOPPED, null, 1, "worker", "s");
+    var intent = new Intent("late", Action.ACTIVATE, "3", null, null, null, "run", "run", "V3", "1");
+    when(protection.authorize("token", "plant-a")).thenReturn(actor);
+    when(db.byOperation("plant-a", "run")).thenReturn(ControlJson.write(before));
+    when(db.state("plant-a", "g")).thenReturn(ControlJson.write(stopped));
+    when(db.finish(eq("plant-a"), eq("late"), anyString(), anyString())).thenReturn(1);
+
+    var service = new PointLifecycle(db, null, protection, sessions, "plant-a");
+    var rejected = service.submit("token", "plant-a", intent);
+    assertEquals("REJECTED", rejected.phase());
+    assertEquals("CONTROL_REVISION_CONFLICT", rejected.reason());
+    verify(protection, never()).check(anyString(), any(), eq(current), any());
+    verify(protection, never()).acquire(anyString(), any(), any());
+    verifyNoInteractions(sessions);
+  }
+
   @Test void unknownAuthorityStopsBeforeSamplingOrAppending() {
     var running = new State(scope, "g", 2, v3, run, Status.RUNNING, null, 1, "worker", "s");
     var db = mock(PointRuleMapper.class);

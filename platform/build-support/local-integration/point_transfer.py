@@ -105,7 +105,8 @@ def verify_transfer(env, output):
                     time.sleep(.15)
                 intent = pending[0]["intent"]
                 query = f"/runs/{run}/commands/" + intent["requestId"]
-                check(api(query)["phase"] == "PENDING", "pending lookup")
+                reply = json.loads(request(data["number"], base + query, headers=headers, expected=202))
+                check(reply["phase"] == "PENDING" and reply["requestId"] == intent["requestId"], "pending lookup")
                 if concurrent:
                     stopped = perform("stop", "STOP", monitor=True)
                     check(stopped["instance"] == "STOPPED", "stop lost")

@@ -58,8 +58,9 @@ async function command(action){
   if(lose){
     await expect(dialog).toContainText('结果待核实');
     await shot('activation-unknown',dialog);
-    await click('查证原请求');
   }
+  // 恢复也需按原修订规划。若页面先达到等待上限，拿到终局回执后仅查原命令。
+  if(lose||await button(page,'查证原请求').isVisible())await click('查证原请求');
   await expect(dialog).toContainText(expected||'已确认',{timeout:25000});
   await shot(name+'-'+action,dialog);
   await click('关闭');

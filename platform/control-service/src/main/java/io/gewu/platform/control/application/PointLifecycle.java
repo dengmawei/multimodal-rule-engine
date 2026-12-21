@@ -169,6 +169,8 @@ public final class PointLifecycle {
         if (intent.action() == Action.ACTIVATE) {
           protection.check(bearer, actor, before.published(), PointProtection.Check.ACTIVE);
         }
+        // 等待期间停止可能已经释放原持有者。先查控制修订，避免将已停止误报为快照故障。
+        requireCurrent(before);
         var origin = protection.check(bearer, actor, before.run(), PointProtection.Check.ACTIVE);
         if (!before.worker().equals(origin.workerId()) || !before.session().equals(origin.sessionId())) {
           throw new RunStartException("WORKER_SESSION_CHANGED", 409);
@@ -191,17 +193,33 @@ public final class PointLifecycle {
       }
       next = apply(ticket, intent, before, acquired, host, refreshed, started);
     } catch (RunStartException failure) {
-      return reject(ticket, intent, failure.code());
+      return rejectPreparation(ticket, intent, before, failure.code());
     } catch (RuntimeException uncertain) {
       // 即使提交响应丢失，条件结算也不能把已生效命令改判为失败或释放其保护。
       var frames = uncertain.getStackTrace();
       LoggerFactory.getLogger(getClass()).warn("均温命令未完成 {} {}", uncertain.getClass().getSimpleName(),
           frames.length == 0 ? "" : frames[0]);
-      return reject(ticket, intent, "POINT_PREPARATION_FAILED");
+      return rejectPreparation(ticket, intent, before, "POINT_PREPARATION_FAILED");
     }
 
     sessions.changed(next, intent.action(), bearer);
     return replay(actor, db.ticket(space, intent.requestId()), intent);
+  }
+
+  private void requireCurrent(State before) {
+    if (state(before.scope(), before.graph()).revision() != before.revision()) throw conflict();
+  }
+
+  private Receipt rejectPreparation(Ticket ticket, Intent intent, State before, String reason) {
+    if (intent.action().transfer()) {
+      // 远程准备与停止可以并发。修订变化优先解释失败，已提交的原回执仍由条件结算保护。
+      try {
+        requireCurrent(before);
+      } catch (RunStartException failure) {
+        reason = failure.code();
+      }
+    }
+    return reject(ticket, intent, reason);
   }
 
   private State apply(Ticket ticket, Intent intent, State before, Material acquired,
