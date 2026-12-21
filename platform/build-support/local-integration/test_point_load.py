@@ -3,7 +3,7 @@ import json
 import unittest
 
 from fixture import PLATFORM
-from point_load_report import analyze, chart, events, latency, review
+from point_load_report import analyze, chart, events, latency, review, sustained_metrics
 
 
 class LoadReportTest(unittest.TestCase):
@@ -20,6 +20,19 @@ class LoadReportTest(unittest.TestCase):
         self.assertEqual(chart(runs), (self.root / "backlog.svg").read_text(encoding="utf-8"))
         self.assertEqual(events(runs), (self.root / "events.csv").read_text(encoding="utf-8"))
         self.assertEqual(latency(range(1, 101)), dict(p50=50, p99=99))
+
+    def test_sustained_archive_reproduces_and_cannot_fall_back_to_burst_only(self):
+        root = self.root / "sustained"
+        summary = review(root)
+        self.assertEqual(summary, json.loads((root / "summary.json").read_bytes()))
+        runs = [json.loads((root / f"batch-{n}/run.json").read_bytes()) for n in (2, 16)]
+        self.assertEqual(chart(runs), (root / "backlog.svg").read_text(encoding="utf-8"))
+        self.assertEqual(events(runs), (root / "events.csv").read_text(encoding="utf-8"))
+        for batch in ("2", "16"):
+            self.assertEqual(summary[batch]["sustained"]["acknowledged"], 300)
+        self.run["profile"] = "sustained"
+        with self.assertRaisesRegex(AssertionError, "incomplete load"):
+            analyze(self.run, self.monitors)
 
     def test_mismatched_message(self):
         self.run["records"][2]["raw"] += " "
@@ -50,6 +63,20 @@ class LoadReportTest(unittest.TestCase):
         self.run["samples"][-1][-1] -= 1
         with self.assertRaisesRegex(AssertionError, "not drained"):
             analyze(self.run, self.monitors)
+
+    def test_sustained_checks_each_window_and_peak_before_drain(self):
+        rows = [dict(broker=i*200_000, ack=i*200_000+100_000) for i in range(300)]
+        samples = [[0, 57, 56, 55, 55, 55], [60_000_000, 356, 356, 355, 355, 355]]
+        self.assertEqual(sustained_metrics(0, rows, samples)["peakOutstanding"], 1)
+        with self.assertRaisesRegex(AssertionError, "sustained backlog"):
+            sustained_metrics(0, rows, [[1_100_000, 62, 57, 56, 56, 55], samples[-1]])
+        for row in rows[47:50]:
+            row["ack"] = 10_100_000
+        with self.assertRaisesRegex(AssertionError, "sustained backlog"):
+            sustained_metrics(0, rows, samples)
+        rows[49]["broker"] = 10_000_000
+        with self.assertRaisesRegex(AssertionError, "missed schedule"):
+            sustained_metrics(0, rows, samples)
 
 
 if __name__ == "__main__":

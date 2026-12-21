@@ -1,0 +1,158 @@
+{
+  "stage": "backlog",
+  "views": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1366,
+      768
+    ],
+    [
+      1038,
+      617
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "writes": [],
+  "row": {
+    "runScope": "run-051de6b9-2310-499d-a4ec-50f6c86b1f08",
+    "groupId": "G1",
+    "operationId": "run-051de6b9-2310-499d-a4ec-50f6c86b1f08",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "observedAt": "2026-12-21T08:38:18.835037400Z",
+    "title": "64c0d9b5-fd05-4011-ad00-7ac07cee80cd",
+    "graphId": "64c0d9b5-fd05-4011-ad00-7ac07cee80cd",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "UNKNOWN",
+    "cause": "UNKNOWN",
+    "reason": "目标 A 尚未确认原尝试，请查证回执",
+    "nodeId": "4743a192-78af-4434-962e-fccbcfc11023",
+    "nodes": [
+      {
+        "nodeId": "91e1644d-191f-4d42-a86d-ea2634c98263",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "c41c0dbb-62a0-4c4a-8531-26d839b87915",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "1ac65e8d-4437-4b47-8f23-cee2b152968d",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "4743a192-78af-4434-962e-fccbcfc11023",
+        "operatorType": "结果输出",
+        "state": "UNKNOWN"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "91e1644d-191f-4d42-a86d-ea2634c98263",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "c41c0dbb-62a0-4c4a-8531-26d839b87915",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "c41c0dbb-62a0-4c4a-8531-26d839b87915",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "1ac65e8d-4437-4b47-8f23-cee2b152968d",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "1ac65e8d-4437-4b47-8f23-cee2b152968d",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "4743a192-78af-4434-962e-fccbcfc11023",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:30Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:31Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "outputId": "output-28cc5ab4f8897b571763d3308c88ebaf034a9183b1cf6a6f33929c7fabeed5e0",
+        "effectId": "effect-ec3190e437c875aa923a9cfbb3a7963241bdc0868378fe80ae922a5542aa7ee6",
+        "targetId": "A",
+        "payloadDigest": "sha256:1e593d20249758be9008ab7681bfd3ec9595e40abc24b5724504b34a068900ba",
+        "state": "UNKNOWN",
+        "bindingVersion": "7",
+        "attemptId": "attempt-5c5b72d713461d817e541c2b3c0926b3a61e5516ce55e0f3708b69bed930d946"
+      }
+    ],
+    "deliveryBacklog": "10",
+    "eventId": "trigger-e27a7b787b47aad7511b1c10628e56a14cc23ca0d43e7b06236eefa6d44573ac",
+    "sources": [
+      {
+        "offset": "31",
+        "sourcePartition": 0,
+        "sourceInstance": "kafka.JvPOFTFDQ6WRwudxUtelTA.8y9pblW6Tc-uARpOr6NEVQ"
+      }
+    ],
+    "frames": [
+      {
+        "stageId": "c41c0dbb-62a0-4c4a-8531-26d839b87915",
+        "partitionId": "G1",
+        "state": "COMMITTED",
+        "nextPosition": "32",
+        "frameDigest": "sha256:b476e01559eb7cec35baeeea935221f080e36384c64a390fc6d6c747417ccdd7",
+        "commitSeq": "32"
+      }
+    ],
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V3",
+    "changes": [],
+    "transfer": {
+      "nextPosition": "32",
+      "segments": [],
+      "commitSeq": "32",
+      "frameDigest": "sha256:b476e01559eb7cec35baeeea935221f080e36384c64a390fc6d6c747417ccdd7"
+    }
+  }
+}
