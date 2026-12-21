@@ -22,6 +22,9 @@
 .obs-head,.observations small,.obs-members span { color:var(--muted) }
 .observations small,.obs-members span { display:block }
 .obs-version { border-left:3px solid var(--cyan) }
+.obs-impact { display:flex; flex:1 0 100%; gap:4px 20px; flex-wrap:wrap; align-items:baseline }
+.obs-impact strong { color:var(--cyan) }
+.obs-states + .obs-line { margin:8px 0 }
 .obs-warning { background:var(--warning); padding:10px }
 .obs-warning,.obs-wait { color:var(--amber) }
 .obs-fail { color:var(--red) }

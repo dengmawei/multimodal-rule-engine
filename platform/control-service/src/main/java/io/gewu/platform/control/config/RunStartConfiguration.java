@@ -212,6 +212,11 @@ public class RunStartConfiguration {
   }
 
   @Bean
+  PointRunObservations pointRunObservations(RunPreparationAuthority authority) {
+    return new PointRunObservations(authority::authorizeObservation);
+  }
+
+  @Bean
   HttpRunPreparationAuthority runPreparationAuthority(Environment env, ObjectProvider<LoadBalancerClient> loadBalancer) {
     // 配置中心可以选择服务发现。明确配置服务名时，节点清单由 Nacos 提供。
     var workbench = upstream(env, "workbench", loadBalancer);

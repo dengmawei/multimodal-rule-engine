@@ -103,7 +103,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None):
+def setup(env, observation=None, *, diagnosis=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -145,6 +145,8 @@ gewu.run-preparation.enabled=true
 """, files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
     if observation is not None:
         observation.update(endpoint=endpoint, cluster=cluster, port=port())
+    if diagnosis is not None:
+        diagnosis.update(endpoint=endpoint, cluster=cluster, topic=topic, denied=tokens["denied"], other=tokens["other"])
     number = gateway(env, api, wb, (space, observation["port"]) if observation else None)
     return worker, dict(number=number, token=tokens["reviewer"], snapshot=snapshot)
 

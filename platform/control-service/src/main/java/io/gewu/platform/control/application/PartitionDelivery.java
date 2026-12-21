@@ -48,6 +48,7 @@ public final class PartitionDelivery {
   private final Map<Identity, Item> effects = new HashMap<>();
   private final Map<Target, PackageDigest> bindings = new HashMap<>();
   private final Map<Identity, Deque<Identity>> queues = new HashMap<>();
+  private final Map<Identity, Identity> latest = new LinkedHashMap<>();
 
   void validate(Candidate candidate) {
     for (var output : candidate.update().outputs()) {
@@ -64,6 +65,7 @@ public final class PartitionDelivery {
       // 原位置重读即使跨帧出现，也只保留首次登记的进度和顺序。
       var item = new Item(candidate.frame(), output, new Status(delivery.pending(), null, Hold.NONE));
       if (effects.putIfAbsent(delivery.effectId(), item) == null) {
+        latest.put(delivery.target().targetId(), delivery.effectId());
         queues.computeIfAbsent(delivery.target().targetId(), ignored -> new ArrayDeque<>())
             .addLast(delivery.effectId());
       }
@@ -74,6 +76,14 @@ public final class PartitionDelivery {
     var item = effects.get(effect);
     if (item == null) throw new IllegalArgumentException("DELIVERY_NOT_COMMITTED");
     return item.status;
+  }
+
+  /** 每个目标只展示阻塞队首，清空后保留最近确认。新输出不能掩盖先前丢失的回执。 */
+  List<Status> observed() {
+    return latest.entrySet().stream().map(entry -> {
+      var queue = queues.get(entry.getKey());
+      return status(queue.isEmpty() ? entry.getValue() : queue.getFirst());
+    }).toList();
   }
 
   Optional<Status> first(Target target, PackageDigest endpoint) {

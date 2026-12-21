@@ -19,6 +19,7 @@ const notice=computed(()=>targetNotice(current.value,route.value));
 const sample=shallowRef(null),canvas=ref(null);
 const row=computed(()=>m.phase==='FROZEN' && sample.value ? sample.value : current.value);
 const selected=computed(()=>route.value.node || row.value?.nodeId);
+const causeNode=computed(()=>row.value?.nodes.find(node=>node.nodeId===row.value.nodeId));
 const positions=computed(()=>Object.fromEntries(row.value.nodes.map(({nodeId},i)=>
   [nodeId,{x:24+(i%6)*226,y:30+Math.floor(i/6)*150}])));
 function select(node) {
@@ -60,11 +61,14 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
     <template v-if="row && current">
       <p class="muted">{{m.phase==='LIVE'?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}} · 持有代次 {{current.ownerEpoch}}</p>
       <div class="obs-line obs-version">
-        <strong>{{current.graphId}}　运行版 {{current.version}}</strong>
+        <strong>正式运行版 {{current.version}}</strong>
         <span>最新发布版 {{current.latestVersion??'未知'}}</span>
-        <span v-if="current.latestVersion && current.version!==current.latestVersion">
-          当前运行沿用冻结版本。{{current.changes.join('，')||'差异未提供'}}
-        </span>
+        <small>规则 {{current.graphId}}</small>
+        <div v-if="current.latestVersion && current.version!==current.latestVersion" class="obs-impact">
+          <strong>当前运行沿用冻结版本</strong>
+          <span v-for="(change,index) in current.changes" :key="index">{{change}}</span>
+          <span v-if="!current.changes.length">差异未提供</span>
+        </div>
       </div>
       <div class="obs-line obs-states">
         <span>实例 <b>{{label(row.instance)}}</b></span><span>计算 <b>{{label(row.calculation)}}</b></span>
@@ -73,25 +77,26 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <div class="obs-line">
         <strong :class="row.cause==='FAILED'?'obs-fail':'obs-wait'">{{causeLabel(row)}}</strong>
         <span>{{row.reason}}</span>
-        <span v-if="row.eventId">事件 {{row.eventId}}</span>
         <span v-if="row.waitMillis!=null">{{attention(row,m.threshold)?'优先关注 · ':''}}等待 {{row.waitMillis}} ms</span>
-        <button v-if="row.nodeId" class="text-button" @click="canvas.locate(row.nodeId)">定位 {{row.nodeId}}</button>
+        <button v-if="causeNode" class="text-button" @click="canvas.locate(causeNode.nodeId)">定位{{causeNode.operatorType}}</button>
       </div>
+      <small v-if="causeNode" class="mono">节点 {{causeNode.nodeId}}</small>
+      <small v-if="row.eventId" class="mono">事件 {{row.eventId}}</small>
       <div class="obs-line obs-timeline">
-        <h3>成员时间线</h3>
+        <h3>{{current.history.length?'成员时间线':'成员最近值'}}</h3>
         <button v-for="point in current.history" :key="point.observedAt" :aria-pressed="row===point"
           @click="freeze(point)">{{point.elapsedMillis/1000}} 秒</button>
       </div>
       <div class="obs-members">
           <p v-if="!row.members.length">本次观测未提供成员读数。</p>
         <div v-for="member in row.members" :key="member.assetId">
-          <strong>{{member.assetId}} · {{label(member.state)}}</strong>
+          <strong :class="{'obs-wait':['EXPIRED','MISSING'].includes(member.state)}">{{member.assetId}} · {{label(member.state)}}</strong>
           <span>最后有效 {{member.lastValidAt??'未知'}}</span>
         </div>
       </div>
       <GraphCanvas v-if="row.nodes.length" ref="canvas" :graph="row" :positions="positions" :selected="selected"
         :has-issue="n=>n.nodeId===row.nodeId && row.cause!=='NONE'" @select="select">
-        <template #default="{node}"><small>{{node.nodeId}}</small><strong>{{label(node.state)}}</strong></template>
+        <template #default="{node}"><small :title="node.nodeId">{{node.nodeId}}</small><strong>{{deliveryLabel(node.state)}}</strong></template>
       </GraphCanvas>
       <p v-if="selected&&!row.nodes.some(n=>n.nodeId===selected)" class="obs-warning">此快照没有指定节点。</p>
       <RunEvidence :row="row" :monitor="m"/>
