@@ -212,8 +212,8 @@ public class RunStartConfiguration {
   }
 
   @Bean
-  PointRunObservations pointRunObservations(RunPreparationAuthority authority) {
-    return new PointRunObservations(authority::authorizeObservation);
+  PointRunObservations pointRunObservations(RunPreparationAuthority authority, ObjectProvider<PointSessions> sessions) {
+    return new PointRunObservations(authority::authorizeObservation, sessions.getIfAvailable());
   }
 
   @Bean

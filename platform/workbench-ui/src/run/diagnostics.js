@@ -140,13 +140,20 @@ export class RunApi {
   }
   // 命令作用于整个规则实例。确认后只按原请求 GET，网络失败或竞争结果不明时不生成第二次写入。
   async command(intent,verify) {
-    const path=this.base+'/'+identity(intent.operationId)+'/commands';
+    const graphCommand=['PUBLISH','START'].includes(intent.action);
+    const path=graphCommand ? '/api/control/spaces/'+this.space+'/point-rules/'+identity(intent.graphId)+'/commands'
+      : this.base+'/'+identity(intent.operationId)+'/commands';
     try {
       const receipt=await (verify ? this.client.call(path+'/'+identity(intent.requestId)) :
-        this.client.call(path,'POST',intent));
+        this.client.call(path,'POST',intent,undefined,{timeoutMillis:85000}));
       if (!matches(receipt,intent)) return null;
+      if (graphCommand && receipt.phase==='CONFIRMED' &&
+          (revision(receipt.revision)!==revision(intent.controlRevision)+1n ||
+            (intent.action==='START' && (receipt.instance!=='RUNNING'||!identity(receipt.effectiveOperation))))) return null;
+      const reason=receipt.reason && /^[A-Z0-9_]+$/.test(receipt.reason) ? ' · '+receipt.reason : '';
       return {requestId:intent.requestId,phase:receipt.phase,
-        message:receipt.phase==='REJECTED'?'操作被拒绝，请重新核对权限和运行状态。':'操作已确认，实例状态以最新观测为准。'};
+        message:receipt.phase==='REJECTED'?'操作被拒绝，请重新核对权限和运行状态。'+reason:
+          intent.action==='PUBLISH'?'发布已确认，未自动启动。':'操作已确认，实例状态以最新观测为准。'};
     } catch (error) {
       if (!verify && (readFailure(error)==='DENIED' || error.code==='CONTROL_REVISION_CONFLICT')) {
         return {requestId:intent.requestId,phase:'REJECTED',message:'权限或运行版本已变更，请重新查询。'};

@@ -1,0 +1,9 @@
+Java 17 · Maven 3.9.10 · Node 24.14.1 · Chrome 159.0.8154.112 · Windows
+mvn -B -ntp -f platform/pom.xml verify  | BUILD SUCCESS | 756 tests, 0 failures, 0 errors, 0 skipped
+npm run build | vue-tsc + vite | success
+npm test | 108 passed, 0 failed
+npm run test:browser | 102 passed, 0 failed
+
+SHA-256
+cb5e9bab7a5aa62f8339f4eb12cf124d923f1d9bd84f4739427ee0b44243dc1b  index-D9_O0_7A.js
+90ac11e27294741e6ee802422ecd40eefa07aa5bd57f2f9d4a5f52707ad18d1a  index-S9pvNkGw.css

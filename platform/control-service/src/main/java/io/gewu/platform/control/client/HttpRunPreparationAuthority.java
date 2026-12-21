@@ -117,6 +117,11 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
     return frozenPlan(bearer, actor, command, "/debug/" + new io.gewu.platform.contracts.Identity(sessionId).value());
   }
 
+  public ExecutionPlanCodec.Frozen published(String bearer, Actor actor, Command command, boolean active) {
+    if (debug) throw new RunStartException("DEBUG_SESSION_PLAN_REQUIRED",409);
+    return frozenPlan(bearer, actor, command, active ? "/active" : "/published");
+  }
+
   private ExecutionPlanCodec.Frozen frozenPlan(String bearer, Actor actor, Command command, String suffix) {
     String url = "/internal/workbench/spaces/" + actor.spaceId() + "/graphs/" + command.graphId() + "/run-preparation" + suffix;
     byte[] bytes = send(workbench, url, "POST", credential(bearer), "X-Gewu-Run-Preparation-Authorization", workbenchBearer,

@@ -74,6 +74,14 @@ async function fixture(req,res,next){
     state.previews.push(graph);
     return send({graphId,revision:body.expectedRevision,saveId:body.saveId,inputFingerprint:digest,analysis:analysis(graph)});
   }
+  if(path.endsWith('/point-rules/'+graphId)){
+    return state.controlDenied?send({code:'SCOPE_DENIED'},403):send({graphId,controlRevision:'0',ownerEpoch:'0',
+      actions:[],instance:'IDLE',published:null,run:null,reason:null});
+  }
+  if(path.endsWith('/point-rules/'+graphId+'/commands')){
+    state.writes++;
+    return send({...body,phase:'REJECTED',reason:'CONTROL_REVISION_CONFLICT'});
+  }
   if(path.includes('/sample-starts/admission/')){
     const phase=path.split('/').at(-1);
     const changed=state.verdict==='MEMBERS_CHANGED';
@@ -309,4 +317,67 @@ test('均温计划按保存修订重查成员、能力和资源',async({page})=>
   await expect(preview).toHaveCount(0);
   await expect.poll(()=>state.previews.at(-1)?.nodes[1].configJson).toContain('90000');
   expect(state.writes).toBe(0);
+});
+
+test('正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效',async({page})=>{
+  state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+    catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+  await page.goto(origin);await login(page);
+  await page.locator('.rule-row').click();
+  state.verdict='STARTABLE';
+  await button(page,'启动检查').click();
+  await button(page,'运行此修订').click();
+  const panel=page.getByTestId('point-versions');
+  await expect(panel).toContainText('已发布 · 暂无');
+  await expect(button(page,'启动已发布版')).toHaveCount(0);
+  await button(page,'发布此修订').click();
+  await button(page,'核对并发布').click();
+  expect(state.writes).toBe(0);
+  await button(page,'确认提交').click();
+  await expect(page.getByRole('dialog')).toContainText('CONTROL_REVISION_CONFLICT');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  state.controlDenied=true;
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('没有运行控制权限');
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  expect(state.writes).toBe(1);
+});
+
+test('发布回执丢失后切换草稿，重开原图仅能查原命令',async({page})=>{
+  state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+    catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+  let request;
+  const methods=[];
+  await page.route('**/graphs/another',route=>route.fulfill({json:{graphId:'another',title:'另一份草稿',revision:'0',
+    graphJson:JSON.stringify(blank()),editorStateJson:'{}',analysis:analysis(blank())}}));
+  await page.route('**/point-rules/*/commands**',async route=>{
+    const req=route.request();
+    methods.push(req.method());
+    if(req.method()==='POST'){
+      request=req.postDataJSON();
+      return route.abort();
+    }
+    expect(req.url()).toContain('/commands/'+request.requestId);
+    await route.fulfill({json:{...request,phase:'CONFIRMED',revision:'1',instance:'IDLE'}});
+  });
+  await page.goto(origin);await login(page);
+  await page.locator('.rule-row').click();
+  const panel=page.getByTestId('point-versions');
+  await panel.locator('summary').click();
+  for(const name of ['发布此修订','核对并发布','确认提交'])await button(page,name).click();
+  await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await button(page,'关闭').click();
+  for(const id of ['another',graphId]){
+    await button(page,'切换 / 新建').click();
+    await page.getByLabel('规则 ID',{exact:true}).fill(id);
+    await button(page,'打开规则').click();
+    await expect(page.getByLabel('规则名称',{exact:true})).toHaveValue(id==='another'?'另一份草稿':state.title);
+  }
+  await panel.locator('summary').click();
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  await panel.getByRole('button',{name:/查看请求/}).click();
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('发布已确认');
+  expect(methods).toEqual(['POST','GET']);
 });

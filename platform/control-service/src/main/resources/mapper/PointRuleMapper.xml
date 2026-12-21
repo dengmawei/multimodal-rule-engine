@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.PointRuleMapper">
+  <select id="state" resultType="string">
+    SELECT state_body FROM point_rule_control WHERE space_id=#{space} AND graph_id=#{graph}
+  </select>
+  <select id="byOperation" resultType="string">
+    SELECT state_body FROM point_rule_control WHERE space_id=#{space} AND operation_id=#{operation}
+  </select>
+  <select id="runs" resultType="string">
+    SELECT state_body FROM point_rule_control WHERE space_id=#{space} AND operation_id IS NOT NULL
+    ORDER BY operation_id LIMIT 129
+  </select>
+  <insert id="ensure">
+    INSERT INTO point_rule_control(space_id,graph_id,control_revision,state_body)
+    VALUES(#{space},#{graph},0,#{body}) ON DUPLICATE KEY UPDATE graph_id=graph_id
+  </insert>
+  <select id="lock" resultType="long">
+    SELECT control_revision FROM point_rule_control WHERE space_id=#{space} AND graph_id=#{graph} FOR UPDATE
+  </select>
+  <update id="update">
+    UPDATE point_rule_control SET state_body=#{body}, control_revision=#{revision}, operation_id=#{operation}
+    WHERE space_id=#{space} AND graph_id=#{graph}
+  </update>
+</mapper>

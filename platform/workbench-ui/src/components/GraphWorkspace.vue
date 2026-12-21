@@ -2,6 +2,7 @@
 import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
 import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
+import PointLifecycle from '../graph/PointLifecycle.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import PointPicker from '../graph/PointPicker.vue';
@@ -272,7 +273,7 @@ function invalidateInput(context){
   editor.discardPreview();
   editor.publish({analysisCurrent:false,analyzing:false});
 }
-const pointPreview=ref(null);
+const pointPreview=ref(null),lifecycle=ref(null);
 async function refreshAfterBinding(context){
   clearTimeout(previewTimer);
   const analysis=await editor.preview();
@@ -755,11 +756,14 @@ onBeforeUnmount(()=>editor.discardPreview());
       <section v-if="state.analysis" id="plan-diagnostics"><h2>执行计划与诊断</h2>
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
         <p v-else class="graph-pill" data-testid="graph-analysis-status">{{ statusLabels[state.analysis.status] }}</p>
+        <PointLifecycle v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
+            :key="draft.graphId" ref="lifecycle" :api="api" :draft="draft" :active="active"
+            :fingerprint="hasPlan?.planFingerprint" :dirty="state.dirty"/>
         <template v-if="state.analysisCurrent&&state.analysis.plan">
           <PointPreview v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
             ref="pointPreview" :active="active"
             :api="api" :draft="draft" :analysis="state.analysis" :saved="Boolean(hasPlan)"
-            :catalog="catalog" @locate="locate" @run="run"/>
+            :catalog="catalog" @locate="locate" @run="lifecycle?.open()"/>
           <p>{{ state.analysis.plan.stages.length }} 个执行阶段 · {{ state.analysis.plan.exchanges.length }} 条阶段交换</p>
           <div v-for="stage in state.analysis.plan.stages" :key="stage.stageId" class="graph-result-row">
             <strong>{{ {SOURCE:'来源',OPERATOR:'计算',SINK:'输出'}[stage.role]||stage.role }}</strong>

@@ -50,17 +50,31 @@ public final class RunPreparationController {
   @PostMapping(consumes="application/json")
   public ResponseEntity<Map<String,String>> export(@PathVariable String space, @PathVariable String graph,
       HttpServletRequest request) throws IOException {
-    return export(space,graph,null,request);
+    return export(space,graph,null,Mode.CURRENT,request);
+  }
+
+  @PostMapping(path="/published", consumes="application/json")
+  public ResponseEntity<Map<String,String>> published(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request) throws IOException {
+    return export(space,graph,null,Mode.PUBLISHED,request);
+  }
+
+  private enum Mode { CURRENT, PUBLISHED, ACTIVE }
+
+  @PostMapping(path="/active", consumes="application/json")
+  public ResponseEntity<Map<String,String>> active(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request) throws IOException {
+    return export(space,graph,null,Mode.ACTIVE,request);
   }
 
   @PostMapping(path="/debug/{id}", consumes="application/json")
   public ResponseEntity<Map<String,String>> exportDebug(@PathVariable String space, @PathVariable String graph,
       @PathVariable String id, HttpServletRequest request) throws IOException {
     new Identity(id);
-    return export(space,graph,id,request);
+    return export(space,graph,id,Mode.CURRENT,request);
   }
 
-  private ResponseEntity<Map<String,String>> export(String space,String graph,String session,
+  private ResponseEntity<Map<String,String>> export(String space,String graph,String session, Mode mode,
       HttpServletRequest request) throws IOException {
     var service = Collections.list(request.getHeaders("X-Gewu-Run-Preparation-Authorization"));
     if (service.size() != 1 || !service.get(0).matches("Bearer [A-Za-z0-9_-]{32,256}")
@@ -80,11 +94,16 @@ public final class RunPreparationController {
     GraphRunPreparation.Prepared value;
     if (session == null) {
       var actor = packages.authorize(user.get(0),space);
-      value = preparation.forRun(actor,graph,revision,fingerprint);
+      boolean published = mode != Mode.CURRENT;
+      value = published ? preparation.pinned(actor,graph,revision,fingerprint)
+          : preparation.forRun(actor,graph,revision,fingerprint);
+      if (published && !PointAdmission.uses(value.plan())) throw new GraphException("PLAN_MISMATCH",409);
       if (PointAdmission.uses(value.plan())) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-        planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
+        if (mode == Mode.ACTIVE) planner.recheckPointAccess(user.get(0), actor, graph, revision);
+        else if (published) planner.recheckPublishedPointPlan(user.get(0), actor, graph, revision, value.plan());
+        else planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
       }
     } else {
       var sessions = debug.getIfAvailable();

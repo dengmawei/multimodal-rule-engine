@@ -2,6 +2,8 @@
 
 [工作台预览、差异与准入记录](point-admission/README.md)提供四个算子规划器生成的计划、授权样例及控制服务复跑方法。下文保留 v1 离线基线。
 
+[发布与运行生命周期](point-lifecycle/README.md)说明单机运行如何独立保留发布和运行引用、查证命令及阻止失权提交。
+
 [均温隔离试算](point-trial/README.md)记录同一修订的整图与节点报告，以及正式分区和外部接收端的前后对照。
 
 [Kafka 多分区与常驻 Worker 验证](point-routing/README.md)记录同一冻结均温规则下的三分区归并、双机组分发、并发调度与逐条对账。

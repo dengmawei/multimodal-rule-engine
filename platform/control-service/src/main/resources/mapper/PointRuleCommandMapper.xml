@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.PointRuleMapper">
+  <sql id="ticketFields">space_id,request_id,actor_id,intent_body,result_body,release_body</sql>
+  <select id="ticket" resultType="io.gewu.platform.control.persistence.PointRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM point_rule_command
+    WHERE space_id=#{space} AND request_id=#{request}
+  </select>
+  <insert id="reserve">
+    INSERT INTO point_rule_command(space_id,request_id,actor_id,intent_body,release_body,pending_until)
+    VALUES(#{spaceId},#{requestId},#{actorId},#{intentBody},#{releaseBody},CURRENT_TIMESTAMP(3) + INTERVAL 5 MINUTE)
+  </insert>
+  <update id="finish">
+    UPDATE point_rule_command SET result_body=#{result}, release_body=#{cleanup}, pending_until=NULL,
+      cleanup_due=<choose><when test="cleanup != null">CURRENT_TIMESTAMP(3)</when><otherwise>NULL</otherwise></choose>
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NULL
+  </update>
+  <select id="abandoned" resultType="io.gewu.platform.control.persistence.PointRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM point_rule_command
+    WHERE pending_until &lt; CURRENT_TIMESTAMP(3) ORDER BY pending_until LIMIT 16
+  </select>
+  <select id="due" resultType="io.gewu.platform.control.persistence.PointRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM point_rule_command
+    WHERE cleanup_due &lt;= CURRENT_TIMESTAMP(3) ORDER BY cleanup_due LIMIT 16
+  </select>
+  <update id="cleaned">
+    UPDATE point_rule_command SET release_body=NULL,cleanup_due=NULL
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NOT NULL
+  </update>
+</mapper>

@@ -103,7 +103,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None, *, diagnosis=None):
+def setup(env, observation=None, *, diagnosis=None, lifecycle=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -118,8 +118,13 @@ def setup(env, observation=None, *, diagnosis=None):
     worker = Worker(env, registry, tokens)
     sdk = worker.original["identity"]["sdkDigest"]
     bridge = secret()
+    options = ""
+    if lifecycle is not None:
+        lifecycle.update(endpoint=endpoint, topic=topic, pkg=pkg, control=tokens["control"], asset=asset,
+                         reader=tokens["reader"], database=db["control"])
+        options = "gewu.run-start.point-lifecycle-enabled=true\n"
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
-                        f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
+                        options + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
                         {"workbench.token": bridge, "worker.token": worker.token,
                          "worker.origin": f"http://{HOST}:{worker.number}", "request.timeout-millis": 60000})
     snapshot = prepare_assets(env, api, space, tokens, topic, asset)
@@ -153,6 +158,8 @@ gewu.run-preparation.enabled=true
 
 def browser(data, output, stage, **params):
     script = "point-observation" if stage == "observation" else "point-admission"
+    if stage in ("publish", "pause", "resume", "stop"):
+        script = "point-lifecycle"
     subprocess.run(["node", f"tests/acceptance/{script}.mjs"], cwd=UI, check=True, timeout=360,
                    text=True, input=json.dumps(data | params | dict(output=str(output), stage=stage)))
     return json.loads((output / (stage + ".json")).read_bytes())
@@ -216,6 +223,9 @@ def observe(env, cp, broker, data, graph, output, trial=False):
 
 
 def verify(env, output, late):
+    if env.tools.case == "lifecycle":
+        from point_lifecycle import verify_lifecycle
+        return verify_lifecycle(env, output)
     broker = None if late else {}
     cp = None if late else compile_probe(env)
     worker, data = setup(env, broker)
@@ -242,7 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--case", choices=("all", "late", "normal", "trial"), default="all")
+    parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle"), default="all")
     args = parser.parse_args()
     args.graph_minio = args.minio
     args.output.mkdir(parents=True, exist_ok=False)
@@ -250,7 +260,7 @@ def main():
     extended = "\\\\?\\"
     if sys.platform == "win32" and not parent.startswith("\\\\"):
         parent = extended + parent
-    for case in (("trial",) if args.case == "trial" else ("late", "normal")):
+    for case in ((args.case,) if args.case in ("trial", "lifecycle") else ("late", "normal")):
         if args.case not in ("all", case):
             continue
         output = args.output / case
