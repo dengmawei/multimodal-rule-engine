@@ -148,6 +148,39 @@ test('切换空间和主体隔离收藏，服务拒读撤下引用与旧画布',
   await expect(page.locator('body')).not.toContainText('机组实时均温');
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('temperature');
 });
+test('空间切换后同操作、同机组和同版本仍拒收原空间迟到的观测',async({page})=>{
+  state.run=true;
+  await login(page);
+  await button(page,'已核实异常 1').click();
+  const started=Promise.withResolvers(),release=Promise.withResolvers(),returned=Promise.withResolvers();
+  await page.route('**/spaces/plant/runs',async route=>{
+    const late=projection(999);
+    late.items[0].title='原空间迟到运行';
+    started.resolve();
+    await release.promise;
+    try { await route.fulfill({json:late}); } finally { returned.resolve(); }
+  });
+  await button(page,'刷新观测').click();
+  await started.promise;
+  await button(page,'切换空间').click();
+  await page.getByLabel('目标空间 ID').fill('other');
+  state.recovered=true;
+  await button(page,'确认切换').click();
+  const row=page.locator('button.obs-row');
+  await expect(row).toContainText('P102 已恢复');
+  await expect(button(page,'全部运行 1')).toHaveAttribute('aria-pressed','true');
+  await row.click();
+  release.resolve();
+  await returned.promise;
+  await expect(page).toHaveURL(/space=other&view=run&operation=op-1&group=G1/);
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await expect(page.locator('.observations:visible')).toContainText('P102 已恢复');
+  await button(page,'返回').click();
+  await expect(row).toContainText('P102 已恢复');
+  await expect(page.locator('body')).not.toContainText('原空间迟到运行');
+  expect(state.writes).toEqual([]);
+});
+
 test('空快照后读取失败只报未知，不再断言没有运行',async({page})=>{
   await login(page);
   const summary=page.locator('.entry-page .observations');

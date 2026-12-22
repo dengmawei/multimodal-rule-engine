@@ -3,6 +3,44 @@ import assert from 'node:assert/strict';
 import {readRoute,routeSearch} from '../../src/shell/routes.js';
 import {checkRunTarget,matchRun,runTarget,targetNotice} from '../../src/home/run-target.js';
 import {useVisits} from '../../src/home/visits.js';
+import {runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
+import {projection} from '../run-fixture.mjs';
+
+test('每条运行只汇总已指定且能核对的首因，过期或证据矛盾不计入异常',()=>{
+  const {items}=projection();
+  const [missing,pending,unknown,failed]=items;
+  const summary=summarizeRuns(items,true,10);
+  assert.deepEqual(summary.counts,{all:4,issue:4,unknown:0});
+  assert.equal(summary.rows[0].row,unknown);
+  assert.deepEqual(summarizeRuns(items,false,10).counts,{all:4,issue:0,unknown:4});
+  for (const item of [
+    {...missing,eventExpired:true},{...missing,reason:' '},{...missing,nodeId:null},
+    {...missing,members:[]},{...missing,calculation:'NORMAL'},
+    {...failed,nodeId:'input'},{...failed,calculation:'WAITING'},
+    {...pending,delivery:'UNKNOWN'},{...pending,deliveries:[],deliveryBacklog:'101'},
+    {...unknown,nodeId:'input'},{...unknown,deliveries:[unknown.deliveries[1]]},
+    {...unknown,deliveries:[{...unknown.deliveries[0],attemptId:null}]},
+    {...unknown,cause:'constructor'}
+  ]) {
+    const result=summarizeRuns([item],true,1);
+    assert.equal(result.rows[0].priority,false);
+    assert.deepEqual(result.counts,{all:1,issue:0,unknown:1});
+  }
+  assert.equal(runAssessment({...missing,cause:'NONE'},true).kind,'none');
+});
+
+test('同一观测的帧、阶段队列、恢复边界和目标必须与声明的首因相符',()=>{
+  const row=projection().items[2];
+  for (const [cause,field] of [['BACKPRESSURE','queues'],['UNCONFIRMED','frames'],['GAP','recovery']]) {
+    assert.equal(runAssessment({...row,cause},true).kind,'issue');
+    assert.equal(runAssessment({...row,cause,[field]:[]},true).kind,'unknown');
+  }
+  for (const cause of ['REJECTED','CONFLICT']) {
+    const delivery={...row.deliveries[0],state:cause};
+    assert.equal(runAssessment({...row,cause,delivery:cause,deliveries:[delivery]},true).kind,'issue');
+    assert.equal(runAssessment({...row,cause,delivery:cause},true).kind,'unknown');
+  }
+});
 
 const row={operationId:'op-1',groupId:'G1',graphId:'temperature',version:'V3',runScope:'run-1',
   observedAt:'2026-12-20T12:00:00.000Z',eventId:'wait-1',nodeId:'associate',nodes:[{nodeId:'associate'}]};

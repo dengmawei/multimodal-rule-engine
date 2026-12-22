@@ -44,6 +44,7 @@ async function fixture(req,res,next) {
       item.instance=s.instance;
       item.actions=s.revoked||s.instance==='STOPPED'?[]:s.instance==='PAUSED'?['RESUME']:item.actions;
     }
+    s.project?.(data);
     return send(data);
   }
   const intent=s.posts.at(-1);
@@ -108,6 +109,8 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,
     for (const [time,label] of [['14.999','有效'],['15','到期'],['16','已恢复']]) {
       await button(page,time+' 秒').click();
       await expect(page.locator('.obs-members')).toContainText('P101 · '+label);
+      await expect(page.locator('.observations .graph-node-selected')).toHaveCount(time==='15'?1:0);
+      await expect(page).toHaveURL(/node=associate/);
       await expect(button(page,'暂停规则')).toHaveCount(0);
       if (time==='15') await capture(page,'frozen-'+width);
     }
@@ -122,6 +125,88 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,
     expect(state.posts).toEqual([]);
   });
 }
+test('首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  state.project=({items})=>{
+    items[0].eventExpired=true;
+    items[1].deliveries=[];
+    Object.assign(items[2],{eventId:'output-102',deliveryBacklog:'18'});
+    items.push({...items[3],operationId:'op-5',groupId:'G5',runScope:'run-5'});
+  };
+  await login(page,'home');
+  const issues=button(page,'已核实异常 3');
+  await expect(issues).toBeVisible();
+  await expect(button(page,'状态未知 2')).toBeVisible();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).first()).toContainText('原事件已失效');
+  await expect(rows(page).first()).not.toContainText('缺少成员');
+  await expect(rows(page).nth(1)).toContainText('首因未知');
+  await button(page,'查看全部 5 条运行').click();
+  await expect(rows(page)).toHaveCount(5);
+  await capture(page,'home-evidence');
+  await issues.click();
+  await expect(rows(page)).toHaveCount(3);
+  const g3=rows(page).first();
+  await expect(g3.locator('[data-label="计算进度"]')).toHaveText('正常');
+  await expect(g3.locator('[data-label="目标交付"]')).toContainText('待结清 18 笔');
+  await expect(g3).toContainText('A · 回执待确认');
+  await expect(g3).toContainText('B · 已确认');
+  await g3.click();
+  const address=page.url();
+  expect(Object.fromEntries(new URL(address).searchParams)).toMatchObject({
+    space:'plant',operation:'op-3',scope:'run-3',graph:'temperature',group:'G3',
+    version:'V4',node:'output',event:'output-102'
+  });
+  await expect(page.locator('.obs-targets')).toContainText('receipt-B');
+  await button(page,'返回').click();
+  await expect(issues).toHaveAttribute('aria-pressed','true');
+  await expect(g3).toHaveAttribute('aria-current','true');
+  await expect(g3).toBeFocused();
+  await button(page,'查询运行状态').click();
+  const query=page.getByLabel('查询正式运行');
+  const cause=page.getByLabel('按首因筛选');
+  await query.fill('V4');
+  await cause.selectOption('UNKNOWN');
+  await page.getByLabel(/关注阈值/).fill('10');
+  await expect(rows(page)).toHaveCount(1);
+  await capture(page,'filtered');
+  await rows(page).click();
+  await expect(page).toHaveURL(address);
+  await capture(page,'diagnosis');
+  await page.goBack();
+  await expect(query).toHaveValue('V4');
+  await expect(cause).toHaveValue('UNKNOWN');
+  await expect(page.getByLabel(/关注阈值/)).toHaveValue('10');
+  await expect(g3).toHaveAttribute('aria-current','true');
+  await page.goBack();
+  await expect(issues).toHaveAttribute('aria-pressed','true');
+  await expect(g3).toContainText('运行版 V4');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await capture(page,'mobile-return');
+  expect(state.posts).toEqual([]);
+});
+
+test('运行换版不接管旧地址，快照失效时不保留异常数和操作',async({page})=>{
+  await login(page,'home');
+  await rows(page).first().click();
+  state.project=data=>{data.items[0].version='V4';};
+  await button(page,'刷新观测').click();
+  await expect(page.getByRole('region',{name:'运行诊断'})).toContainText('原运行实例已失效');
+  await expect(page.locator('.obs-version')).toHaveCount(0);
+  await expect(button(page,'暂停规则')).toHaveCount(0);
+  await button(page,'返回').click();
+  await expect(page.locator('.entry-page')).toContainText('原运行实例已失效');
+  await expect(rows(page).first()).not.toHaveAttribute('aria-current','true');
+  state.project=data=>{data.fresh=false;};
+  await button(page,'刷新观测').click();
+  await expect(button(page,'已核实异常 —')).toBeVisible();
+  await expect(rows(page).first()).toContainText('当前状态未知');
+  await expect(rows(page).first()).not.toContainText('等待新读数');
+  await capture(page,'expired');
+  expect(state.posts).toEqual([]);
+});
+
 test('样例启动查询迟到，不能把正式运行切换到旧操作',async({page})=>{
   const started=Promise.withResolvers(),release=Promise.withResolvers();
   await page.route('**/sample-starts/lookup',async route=>{

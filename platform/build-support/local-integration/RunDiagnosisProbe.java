@@ -41,6 +41,10 @@ public final class RunDiagnosisProbe {
 
   public static void main(String[] args) throws Exception {
     var context = SpringApplication.run(ControlServiceApplication.class, args);
+    // 工作台启动、建图和补绑由外部驱动依次完成。分段等待以定位停滞步骤，
+    // 只有最后的 drive 才表示两份资产快照及输入均已就绪。
+    await("workspace-ready");
+    await("graph-created");
     await("drive");
     var properties = new Properties();
     try (var file = Files.newInputStream(ROOT.resolve("probe.properties"))) { properties.load(file); }
