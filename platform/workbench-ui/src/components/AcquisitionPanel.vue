@@ -6,17 +6,27 @@ import StreamForm from '../acquisition/StreamForm.vue';
 import SamplePreview from '../acquisition/SamplePreview.vue';
 import RegistrationForm from '../acquisition/RegistrationForm.vue';
 import PointDirectory from '../acquisition/PointDirectory.vue';
+import PressureTrial from '../acquisition/PressureTrial.vue';
+import SourceStatus from '../acquisition/SourceStatus.vue';
+import {pressureStream} from '../acquisition/pressure.js';
 
 const props = defineProps({session: Object, route: Object});
 const emit = defineEmits(['navigate','locate']);
 const api = new AcquisitionApi(props.session.client, props.session.space);
-const {topics, topic, origin, settings, samples, devices, busy, locked, validStream, error, notice,
+const {topics, topic, origin, observed, settings, samples, lastSample, devices, busy, locked, validStream, error, notice,
   conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages} =
   useIntake(api, props.session.signal);
 const position = shallowRef(null);
 const lookup = ref(null), historyKey = ref(null), querying = ref(false), queryError = ref('');
 const sampling = computed(() => props.route.view === 'ingress' && !props.route.source);
 const directory = computed(() => props.route.source && ['ingress','assets'].includes(props.route.view));
+const trialOpen = ref(false);
+
+function applyPressure(mode) {
+  if (busy.value || locked.value || !origin.value) return;
+  settings.value.stream = pressureStream(mode, api.space, origin.value.sourceInstanceId);
+  trialOpen.value = false;
+}
 
 watch(sampling, active => {
   if (active && !origin.value && !busy.value) void refresh();
@@ -63,6 +73,7 @@ async function findDirectory() {
     <div class="section-heading">
       <h1>{{ route.view === 'assets' ? '业务资产' : '数据接入' }}</h1>
       <div v-if="sampling" class="actions">
+        <button :aria-expanded="trialOpen" @click="trialOpen=!trialOpen">JSON 试解析</button>
         <button class="text-button" @click="findStream">查历史修订</button>
         <button :disabled="!validStream || !!busy" @click="openDirectory()">查看采集目录</button>
       </div>
@@ -86,12 +97,14 @@ async function findDirectory() {
           </div>
         </form>
       </dialog>
+      <PressureTrial v-show="trialOpen" :can-apply="!!origin && !busy && !locked" @apply="applyPressure"/>
       <section class="intake-panel" aria-label="Kafka 来源">
         <fieldset :disabled="locked">
           <div class="section-heading">
             <h2>Kafka 来源</h2>
             <button class="text-button" @click="refresh()">刷新来源</button>
           </div>
+          <SourceStatus :observed="observed" :connected="!!origin" :loading="busy==='source'"/>
           <div class="source-picker">
             <label class="control">授权连接
               <select aria-label="授权连接" :disabled="!topics.length">
@@ -120,6 +133,13 @@ async function findDirectory() {
         </fieldset>
       </section>
       <SamplePreview v-if="samples.length" :samples="samples"/>
+      <section v-if="lastSample && samples.some(row => row.error)" class="intake-panel" aria-label="上次成功采样">
+        <h2>上次成功采样</h2>
+        <p class="muted">{{ lastSample.deviceId }} · 分区 {{ lastSample.partition }} · 位置 {{ lastSample.position }} · {{ lastSample.timestamp }} ms · 仅供核对</p>
+        <div class="actions">
+          <span v-for="field in lastSample.values" :key="field.pointCode">{{ field.pointCode }} <b>{{ field.literal }} {{ field.unit }}</b></span>
+        </div>
+      </section>
       <RegistrationForm v-if="devices.length" :devices="devices" :busy="busy==='write'" :read-only="readOnly"
         :frozen="!!unresolved || busy==='check'"
         @edit="clearMessages" @submit="register"/>
