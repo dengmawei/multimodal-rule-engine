@@ -93,7 +93,8 @@ public final class ControlledEntryValidator {
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 manifest.backend().plannerClass(),
                 manifest.backend().factoryClass(),
-                copies, VerificationRequest.extensions(manifest.backend()));
+                copies, VerificationRequest.extensions(manifest.backend()),
+                VerificationRequest.SamplingBinding.from(manifest));
       }
       context.checkCancelled();
       // Policy is an immutable admin-selected snapshot. The coordinator must bind its revision to

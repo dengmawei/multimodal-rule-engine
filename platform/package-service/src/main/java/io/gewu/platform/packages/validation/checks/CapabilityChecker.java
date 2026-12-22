@@ -5,6 +5,7 @@ import io.gewu.platform.contracts.InstallContracts.*;
 import io.gewu.platform.packages.validation.ValidationFailure;
 import io.gewu.platform.packages.validation.ValidationProfile;
 import java.util.*;
+import static io.gewu.platform.contracts.ManifestCapabilityRegistry.*;
 
 /** Recognition is not runtime availability or permission. Stage ownership is fixed by host code. */
 public final class CapabilityChecker {
@@ -22,6 +23,15 @@ public final class CapabilityChecker {
           "manifest.json",
           "Capability declaration count exceeds report budget");
     var out = new ArrayList<CheckResult>();
+    // 回调入口与宿主调度是双向契约。可选能力不能替代任一方的必需声明。
+    var required = m.requiredCapabilities();
+    if (required.contains(SAMPLING_GROUP_V1) != m.providedCapabilities().contains(SAMPLING_GROUP_V1))
+      throw ValidationFailure.at("SAMPLING_CAPABILITY_MISMATCH", "manifest.json", "/providedCapabilities",
+          "采样组需要工厂提供回调，同时要求宿主支持整组调度");
+    if ((required.contains(MANAGED_VALUE_STATE_V1) || required.contains(BOUNDED_MAP_STATE_V1))
+        && !required.containsAll(Set.of(SAMPLING_GROUP_V1, "KEYED_STATE_V1")))
+      throw ValidationFailure.at("SAMPLING_STATE_CAPABILITY_MISSING", "manifest.json", "/requiredCapabilities",
+          "采样状态需要声明采样组与按键托管状态");
     var recognized =
         CapabilityNegotiator.negotiate(
             m.requiredCapabilities(), m.optionalCapabilities(), STAGES.keySet());

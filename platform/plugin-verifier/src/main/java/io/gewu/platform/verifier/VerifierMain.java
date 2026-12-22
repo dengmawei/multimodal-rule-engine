@@ -102,6 +102,8 @@ public final class VerifierMain {
       Class<?> factory = Class.forName(r.factoryClass(), false, loader);
       Constructor<?> plannerConstructor = entry(planner, OperatorPlanner.class, loader);
       Constructor<?> factoryConstructor = entry(factory, OperatorFactory.class, loader);
+      var mismatch = SamplingChecks.factoryMismatch(factory, r.sampling());
+      if (mismatch != null) throw new Rejected(mismatch);
       var constructors = new ArrayList<Constructor<?>>(List.of(plannerConstructor, factoryConstructor));
       // 完成所有入口的类型核对后才执行构造。业务回调、读资源和自定义编码留给部署宿主。
       for (var extension : r.extensions()) {

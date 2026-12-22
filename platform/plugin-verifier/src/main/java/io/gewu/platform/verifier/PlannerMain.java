@@ -57,6 +57,11 @@ public final class PlannerMain {
       var type = Class.forName(prepared.plannerClass(),false,loader);
       if (type.getClassLoader() != loader || !OperatorPlanner.class.isAssignableFrom(type))
         return NodePlanningPass.rejected(digest,request,"PLANNER_SPI_MISMATCH",List.of());
+      if (prepared.sampling() != null) {
+        var factory = Class.forName(prepared.factoryClass(), false, loader);
+        var mismatch = SamplingChecks.factoryMismatch(factory, prepared.sampling());
+        if (mismatch != null) return NodePlanningPass.rejected(digest, request, mismatch, List.of());
+      }
       thread.setContextClassLoader(loader);
       checkDeadline(deadline);
       var planner = (OperatorPlanner)type.getConstructor().newInstance();
