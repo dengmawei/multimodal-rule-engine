@@ -19,7 +19,7 @@ export class WorkbenchApi {
     this.origin=origin; this.#bearer=bearer; this.fetch=fetch;
     this.base=base.slice(0,-1); this.scope=scope; this.onDenied=onDenied;
   }
-  async call(path,method='GET',body=null,signal=undefined,{timeoutMillis=15000,acceptConflict=false}={}) {
+  async call(path,method='GET',body=null,signal=undefined,{timeoutMillis=15000,acceptConflict=false,parse=JSON.parse}={}) {
     // 切换空间只取消读取。已提交的写入可能已生效，预览创建迟到时仍须按原身份查证和关闭。
     const cleanup=(method==='GET'&&path.includes('/preview-session-requests/'))||
       (method==='POST'&&path.includes('/preview-sessions/')&&path.endsWith('/close'));
@@ -41,7 +41,7 @@ export class WorkbenchApi {
           if(length>1048576)throw new ApiError('RESPONSE_LIMIT'); chunks.push(chunk.value); }
       } finally { await reader.cancel().catch(()=>{}); reader.releaseLock(); }
       const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-      let value;try {value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch {throw new ApiError(unexpectedPayload,response.status);}
+      let value;try {value=parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch {throw new ApiError(unexpectedPayload,response.status);}
       if(!response.ok&&!(acceptConflict&&response.status===409&&value?.phase==='ABORTED'))
         throw new ApiError(typeof value?.code==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(value.code)?value.code:response.status>=500?'RESULT_UNKNOWN':'REQUEST_REJECTED',response.status);
       if(this.scope?.aborted&&method==='GET'&&!cleanup)throw new ApiError('SESSION_ENDED');

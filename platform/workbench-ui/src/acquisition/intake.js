@@ -2,6 +2,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {batchError, registrationRows, streamRef} from './stream.js';
 import {compareBatch, locateRows} from './directory.js';
 import {observation} from './observation.js';
+import {registeredRows, useCatalogSync} from './catalog-sync.js';
 
 function newSettings(space, origin) {
   return {
@@ -51,13 +52,21 @@ export function useIntake(api, signal) {
     conflicts.value = [];
   }
 
+  const sync = useCatalogSync(api, settings, devices, busy, error, notice, clearMessages);
   function invalidate() {
     generation++;
+    sync.reset();
     controller?.abort();
     busy.value = '';
     samples.value = [];
     devices.value = [];
     clearMessages();
+  }
+  function toggleSync() {
+    if (busy.value || locked.value || !validStream.value) return;
+    const opening = !sync.active.value;
+    invalidate();
+    if (opening) void sync.load();
   }
   watch(settings, invalidate, {deep:true, flush:'sync'});
   // 起始位置、条数变化允许回看上一次成功读数，但不能沿用登记资格。
@@ -175,14 +184,17 @@ export function useIntake(api, signal) {
     const ticket = generation;
     busy.value = 'check';
     try {
-      const result = await locateRows(api, batch.stream.ref,
-        rows => compareBatch(rows, batch.devices).confirmed, () => ticket === generation);
+      // 同步查证同时复核字段声明，不能只凭相同路径和点号确认另一份声明。
+      const result = sync.active.value ? {rows:await registeredRows(api, batch.stream)} :
+        await locateRows(api, batch.stream.ref,
+          rows => compareBatch(rows, batch.devices).confirmed, () => ticket === generation);
       if (ticket !== generation) return;
       const compared = compareBatch(result.rows, batch.devices);
       conflicts.value = compared.conflicts;
       if (unresolved.value && compared.confirmed) {
         unresolved.value = null;
         notice.value = '目录已包含本批全部设备与采集点。';
+        sync.confirmed();
       } else if (unresolved.value) {
         notice.value = '尚未确认整批登记结果，请稍后再查或重试原批次。';
       }
@@ -209,13 +221,14 @@ export function useIntake(api, signal) {
       unresolved.value = null;
       const count = receipt.reduce((n, device) => n + device.points.length, 0);
       notice.value = '已确认登记 ' + receipt.length + ' 台设备、' + count + ' 个单值点。';
+      sync.confirmed();
     } catch (cause) {
       if (ticket !== generation) return;
       if (unresolved.value && cause.status >= 400 && cause.status < 500) {
         // 重试被拒不能推翻首次提交。保留原意图，仍可按原修订查证。
         readOnly.value = true;
         notice.value = '重试未获确认，首次登记结果仍待核实。';
-      } else if (!cause.status || cause.status >= 500 || cause.code === 'RESULT_UNKNOWN') {
+      } else if (!cause.status || cause.status < 400 || cause.status >= 500 || cause.code === 'RESULT_UNKNOWN') {
         unresolved.value = batch;
         notice.value = '登记结果待核实，请先查证原批次。';
       } else {
@@ -230,5 +243,5 @@ export function useIntake(api, signal) {
     }
   }
   return {topics, topic, origin, observed, settings, samples, lastSample, devices, busy, locked, validStream, error, notice,
-    conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages};
+    conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages, sync, toggleSync};
 }
