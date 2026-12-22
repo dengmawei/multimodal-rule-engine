@@ -186,3 +186,23 @@ test('双端口拖连与点击等价，集合误接定位，重开草稿后只�
   await expect(page.locator('.port-map')).toContainText('DECIMAL(8,2) MPa');
   await capture(page,'catalog');
 });
+
+test('窄屏键盘误接滚动到目标，切换节点后取消连线',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await setup(page);
+  await open(page);
+  const rows=port(page,'group','输入 rows');
+  await port(page,'in','输出 reading').press('Enter');
+  await rows.press('Enter');
+  await expect(rows).toBeFocused();
+  await expect(rows).toBeInViewport({ratio:0.95});
+  await expect(rows).toHaveAttribute('aria-invalid','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await capture(page,'mobile');
+  const paired=port(page,'pair','输出 paired');
+  await paired.press('Enter');
+  await expect(rows).toHaveAttribute('data-match','compatible');
+  await paired.press('Escape');
+  await expect(rows).toHaveAttribute('data-match','');
+  await expect(page.getByTestId('graph-edge')).toHaveCount(0);
+});

@@ -54,8 +54,13 @@ test('断线与撤销保留精确来源，改值或替换目标包不沿用旧�
   const editor=new GraphEditor({},()=>{});
   const draft={graphId:'demo',revision:'1',title:'压力',graph:linked,editor:{positions:{}}};
   draft.editor=withReferences(draft,graph.nodes[1],[ref]);
-  editor.install(draft);
+  const templateSource={templateId:'pump',templateRevision:'9007199254740993'};
+  editor.install({...draft,templateSource});
   editor.edit({graph});
+  assert.deepEqual(editor.state.templateSource,templateSource);
+  const input=editor.input(editor.state.draft);
+  assert.equal(JSON.parse(input.editorStateJson).fieldReferences[0].key,ref.key);
+  assert.equal(JSON.stringify(input).includes('templateSource'),false);
   assert.equal(fieldReferences(editor.state.draft)[0].key,ref.key);
   assert.notEqual(sourceKey({...field,toPort:'inlet'}),ref.key);
   for(const change of [{configJson:'{}'},{catalogGeneration:'2'}]){
