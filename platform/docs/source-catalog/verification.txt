@@ -1,0 +1,109 @@
+mvn.cmd -o -B -ntp verify
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/20]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/20]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/20]
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/20]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.459 s -- in io.gewu.platform.json.SourceCatalogJsonCodecTest
+[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/20]
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/20]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/20]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/20]
+[INFO] Tests run: 213, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT               [9/20]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [10/20]
+[INFO] Tests run: 143, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [11/20]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [12/20]
+[INFO] Tests run: 139, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [13/20]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [14/20]
+[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT        [15/20]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building grid-alignment-operators 0.1.0-SNAPSHOT                 [16/20]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [17/20]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building mode-duration-operators 0.1.0-SNAPSHOT                  [18/20]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building device-area-lookup-operator 0.1.0-SNAPSHOT              [19/20]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building build-verification 0.1.0-SNAPSHOT                       [20/20]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.86 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- failsafe:3.5.4:integration-test (default) @ build-verification ---
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  5.398 s]
+[INFO] contracts .......................................... SUCCESS [ 17.443 s]
+[INFO] operator-sdk ....................................... SUCCESS [  6.061 s]
+[INFO] contract-json ...................................... SUCCESS [ 11.222 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 44.895 s]
+[INFO] execution-plan ..................................... SUCCESS [ 10.433 s]
+[INFO] service-http ....................................... SUCCESS [  6.779 s]
+[INFO] package-service .................................... SUCCESS [02:20 min]
+[INFO] group-temperature-operators ........................ SUCCESS [  6.228 s]
+[INFO] workbench-service .................................. SUCCESS [ 47.400 s]
+[INFO] asset-service ...................................... SUCCESS [  4.620 s]
+[INFO] control-service .................................... SUCCESS [ 51.376 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.410 s]
+[INFO] worker-service ..................................... SUCCESS [ 24.338 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  3.798 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  4.488 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  5.387 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  4.999 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  4.907 s]
+[INFO] build-verification ................................. SUCCESS [01:50 min]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-22T17:03:57+08:00
+
+bb867db  mvn.cmd -o -B -ntp -pl contract-json -am verify
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.331 s -- in io.gewu.platform.json.SourceCatalogJsonCodecTest
+[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  6.815 s]
+[INFO] contracts .......................................... SUCCESS [  8.603 s]
+[INFO] operator-sdk ....................................... SUCCESS [  3.738 s]
+[INFO] contract-json ...................................... SUCCESS [  5.206 s]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-22T17:03:39+08:00
+
+bb867db  python -X utf8 build-support/local-integration/test_source_catalog.py -v
+test_denied_requests_return_no_catalog (__main__.CatalogTest.test_denied_requests_return_no_catalog) ... ok
+test_excel_csv_and_json_agree (__main__.CatalogTest.test_excel_csv_and_json_agree) ... ok
+test_fault_sequences_and_explicit_empty (__main__.CatalogTest.test_fault_sequences_and_explicit_empty) ... ok
+test_pinned_snapshot_and_reread (__main__.CatalogTest.test_pinned_snapshot_and_reread) ... ok
+test_query_errors_and_transient_failure (__main__.CatalogTest.test_query_errors_and_transient_failure) ... ok
+test_wrong_scope_mixed_versions_or_business_list (__main__.CatalogTest.test_wrong_scope_mixed_versions_or_business_list) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.149s
+
+OK
+
+bb867db  python -X utf8 build-support/local-integration/test_pump_reference.py -v
+test_duplicate_missing_and_equal_value_substitution (__main__.PumpReferenceTest.test_duplicate_missing_and_equal_value_substitution) ... ok
+test_effects_by_recipient_and_cursor (__main__.PumpReferenceTest.test_effects_by_recipient_and_cursor) ... ok
+test_frozen_tables (__main__.PumpReferenceTest.test_frozen_tables) ... ok
+test_interleaving_and_late_reading (__main__.PumpReferenceTest.test_interleaving_and_late_reading) ... ok
+test_load_by_pump_and_invalid_rating (__main__.PumpReferenceTest.test_load_by_pump_and_invalid_rating) ... ok
+test_new_direct_sample_cannot_replace_missing_pump (__main__.PumpReferenceTest.test_new_direct_sample_cannot_replace_missing_pump) ... ok
+test_reject_changed_replay (__main__.PumpReferenceTest.test_reject_changed_replay) ... ok
+test_reject_swapped_pumps_and_duplicate_member (__main__.PumpReferenceTest.test_reject_swapped_pumps_and_duplicate_member) ... ok
+test_reject_unconfirmed_or_wrong_scope (__main__.PumpReferenceTest.test_reject_unconfirmed_or_wrong_scope) ... ok
+test_repair_and_scope (__main__.PumpReferenceTest.test_repair_and_scope) ... ok
+test_temperature_boundaries_and_same_value (__main__.PumpReferenceTest.test_temperature_boundaries_and_same_value) ... ok
+test_wait_for_distinct_members_in_each_group (__main__.PumpReferenceTest.test_wait_for_distinct_members_in_each_group) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.187s
+
+OK

@@ -1,5 +1,7 @@
 # 来源目录与 Kafka 原文接口 v1
 
+[F1 验收与复跑步骤](verification.md)
+
 [公共契约](../../contracts/src/main/java/io/gewu/platform/contracts/SourceCatalog.java) · [JSON 编解码](../../contract-json/src/main/java/io/gewu/platform/json/SourceCatalogJsonCodec.java) · [本地样本](../../contract-json/src/test/resources/source-catalog/v1/local/) · [混合样本](../../contract-json/src/test/resources/source-catalog/v1/hybrid/) · [只读对端](../../build-support/local-integration/source_catalog_peer.py)
 
 独立部署由本地管理员维护设备和测点目录。混合部署由外部平台维护该来源的目录，平台按授权单向拉取。两者都交付 `Page`，每行一个采集点。平台保留业务资产、模板、配对与启停决策，外部平台无权覆盖。以下数据均为合成样本。
