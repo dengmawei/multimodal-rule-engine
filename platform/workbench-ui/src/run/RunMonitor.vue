@@ -33,7 +33,8 @@ function resume() {
   sample.value=null;
   m.resume();
 }
-watch([()=>route.value.view,()=>route.value.operation,()=>route.value.group],()=>{
+watch([()=>route.value.view,()=>route.value.operation,()=>route.value.group,
+  ()=>route.value.graph,()=>route.value.scope,()=>route.value.version],()=>{
   sample.value=null;
   if (m.phase==='FROZEN') resume();
 });

@@ -122,6 +122,57 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,
     expect(state.posts).toEqual([]);
   });
 }
+test('样例启动查询迟到，不能把正式运行切换到旧操作',async({page})=>{
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route('**/sample-starts/lookup',async route=>{
+    started.resolve();
+    await release.promise;
+    await route.fulfill({json:{requestId:'lookup',operationId:'other'}});
+  });
+  await login(page);
+  await page.getByText('启动与收尾',{exact:true}).click();
+  await page.getByLabel('原启动请求 ID').fill('lookup');
+  await button(page,'查询原启动').click();
+  await started.promise;
+  await rows(page).first().click();
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  const received=page.waitForResponse(response=>response.url().endsWith('/sample-starts/lookup'));
+  release.resolve();
+  await received;
+  await expect(page).toHaveURL(/operation=op-1&group=G1/);
+  await button(page,'返回').click();
+  await page.getByText('启动与收尾',{exact:true}).click();
+  await expect(button(page,'查询原启动')).toBeEnabled();
+  await expect(page.getByLabel('运行操作 ID')).toHaveValue('');
+  await expect(page.getByLabel('原启动请求 ID')).toHaveValue('lookup');
+  expect(state.posts).toHaveLength(0);
+});
+
+test('同一运行总览多次进入，前进后退分别恢复筛选与正式版本',async({page})=>{
+  await login(page);
+  const query=page.getByLabel('查询正式运行');
+  const filter=page.getByLabel('按首因筛选');
+  await query.fill('G1');
+  await filter.selectOption('MISSING');
+  await rows(page).click();
+  await expect(page.locator('.location-bar')).toContainText('运行版 V3');
+  await button(page,'返回运行总览').click();
+  await query.fill('G3');
+  await filter.selectOption('UNKNOWN');
+  await expect(rows(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await page.goBack();
+  await expect(query).toHaveValue('G1');
+  await expect(filter).toHaveValue('MISSING');
+  await page.goForward();
+  await page.goForward();
+  await expect(query).toHaveValue('G3');
+  await expect(filter).toHaveValue('UNKNOWN');
+  expect(await page.evaluate(()=>JSON.stringify(history.state))).not.toContain('G3');
+  expect(state.posts).toHaveLength(0);
+});
+
 test('causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应',async({page})=>{
   await login(page);
   for (const cause of ['MISSING','PENDING','FAILED','UNKNOWN']) {
@@ -173,6 +224,7 @@ test('commands 确认后单写，按原请求查证，授权变化和竞争拒�
   state.lost=true;
   await confirm(page,'暂停规则');
   await expect(button(page,'查证原请求')).toBeVisible();
+  if(process.env.REVIEW_EVIDENCE)await page.getByRole('dialog').screenshot({path:process.env.REVIEW_EVIDENCE+'/command.png'});
   await capture(page,'unconfirmed');
   await button(page,'查证原请求').click();
   await expect(page.getByRole('dialog')).toContainText('操作已确认');

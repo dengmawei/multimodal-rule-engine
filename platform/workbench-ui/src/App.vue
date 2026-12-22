@@ -3,7 +3,7 @@ import {computed,nextTick,onBeforeUnmount,ref,shallowRef} from 'vue';
 import {forgetLocal} from './graph/local-draft.js';
 import {WorkbenchApi} from './api/workbench-api.js';
 import {identity} from './preview/wire-values.js';
-import {entries,primary,readRoute,routeSearch} from './shell/routes.js';
+import {entries,locationTarget,primary,readRoute,routeSearch} from './shell/routes.js';
 import WorkspacePages from './WorkspacePages.vue';
 import SignalIcon from './components/SignalIcon.vue';
 
@@ -15,6 +15,8 @@ const base=new URL('./',location.href).pathname;
 // 返回时由目标页面定位节点，避免浏览器用上次的局部滚动位置覆盖定位。
 history.scrollRestoration='manual';
 const positions=new Map();
+const pages=[],page=shallowRef(null);
+const targetLabels=computed(()=>route.value?locationTarget(route.value):[]);
 let generation=0,controller,token='',poll,checking=false;
 const themes={mixed:'浅色管理区与深色画布',light:'全浅',dark:'全深'};
 const densities={standard:'标准',compact:'紧凑'};
@@ -44,24 +46,28 @@ function targetFromAddress(){
 const initial=targetFromAddress();
 space.value=initial?.space??'';
 
-function display(target){
+function display(target,entry){
   const previous=route.value?.view;
+  page.value=entry;
   route.value=target;
-  positions.set(target.view,target);
+  positions.set(target.view,{target,entry});
   document.title=primary(target.view).title+' · 格物工作台';
   if(previous!==target.view)void nextTick(()=>{
     document.getElementById('workspace-content')?.focus({preventScroll:true});
     window.scrollTo(0,0);
   });
 }
-function navigate(view,fields=positions.get(view),replace=false){
+function navigate(view,fields=positions.get(view)?.target,replace=false){
   if(!session.value)return;
   const search=routeSearch(session.value.space,view,fields);
   const sameVisit=history.state?.visit===session.value.visit;
   if(sameVisit&&search===location.search&&route.value)return;
   const depth=sameVisit?history.state.depth+(replace?0:1):0;
+  // 浏览器只持有访问标识和深度。新页复制筛选值，原位选中对象复用本页，后退分叉丢弃前进栈。
+  if(!replace)pages.length=depth;
+  if(!sameVisit || !replace)pages[depth]={view,filters:new Map(positions.get(view)?.entry.filters)};
   history[replace?'replaceState':'pushState']({visit:session.value.visit,depth},'',location.pathname+search);
-  display(readRoute(search));
+  display(readRoute(search),pages[depth]);
 }
 function restore(){
   const target=targetFromAddress();
@@ -74,7 +80,7 @@ function restore(){
     }
     return;
   }
-  display(target);
+  display(target,pages[history.state.depth]);
 }
 function back(){
   if(history.state?.depth>0)history.back();
@@ -88,7 +94,7 @@ function endSession(reason=''){
   switchDialog.value?.close();
   preferences.value?.close();
   token='';credential.value='';space.value='';destination.value='';
-  session.value=null;route.value=null;positions.clear();
+  session.value=null;route.value=null;positions.clear();pages.length=0;page.value=null;
   busy.value=false;error.value=reason;
   document.title='格物 · 数据处理工作台';
 }
@@ -244,8 +250,11 @@ onBeforeUnmount(()=>{
           <button class="text-button" :aria-pressed="route.view==='graph'" @click="navigate('graph')">编排画布</button>
           <button class="text-button" :aria-pressed="route.view==='debug'" @click="navigate('debug')"><SignalIcon name="debug"/>隔离调试</button>
         </template>
+        <span v-if="targetLabels.length" class="location-target" :title="targetLabels.join(' · ')">
+          <span>定位</span><strong>{{targetLabels[0]}}</strong><span>{{targetLabels.slice(1).join(' · ')}}</span>
+        </span>
       </div>
-      <WorkspacePages :key="session.generation" :session="session" :route="route"
+      <WorkspacePages :key="session.generation" :session="session" :route="route" :page="page"
         @navigate="navigate" @locate="navigate(route.view,$event,true)"/>
     </div>
   </div>

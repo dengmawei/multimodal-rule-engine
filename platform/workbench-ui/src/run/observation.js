@@ -64,7 +64,10 @@ export function useObservation(session,section) {
     if (!active) {
       stop();
       state.phase='LOADING';
-    } else if (state.phase==='FROZEN' || state.phase==='LOADING') resume();
+    } else if (state.loading || state.phase==='FROZEN' || state.phase==='LOADING') {
+      // 仅复用已完成的空间快照，换页时在途读取必须按新页意图重发。
+      resume();
+    }
   },{immediate:true});
   function dispose() {
     stop();

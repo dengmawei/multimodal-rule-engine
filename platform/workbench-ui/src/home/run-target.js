@@ -10,6 +10,7 @@ export function runTarget(row){
 }
 
 export function checkRunTarget(target){
+  if(target.node&&!target.group)throw new Error('INVALID_TARGET');
   if(target.group&&(!target.operation||target.runRequest))throw new Error('INVALID_TARGET');
   if(!['graph','scope','version','observedAt','event'].some(key=>target[key]!=null))return;
   if(!target.group||!target.graph||!target.scope||!target.version||!target.observedAt)

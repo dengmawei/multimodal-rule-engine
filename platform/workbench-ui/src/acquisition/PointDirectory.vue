@@ -41,7 +41,7 @@ async function load(more = false) {
     rows.value = [];
     cursor.value = null;
     error.value = [401,403].includes(cause.status) ? '无权读取采集目录。' :
-      cause.code === 'STREAM_NOT_FOUND' ? '此修订尚未登记。' : '无法核对原来源和修订，请重新查询。';
+      cause.code === 'STREAM_NOT_FOUND' ? '此修订尚未登记。' : '无法核对原来源和修订，当前状态未知。请重新查询。';
   } finally {
     if (ticket === read) pending.value = false;
   }
@@ -105,7 +105,7 @@ function bind() {
     </template>
     <template v-else-if="!pending || rows.length">
       <ObjectList v-if="rows.length" label="筛选采集点" placeholder="按设备、采集点 ID 或字段路径筛选"
-        :scope="scope" :items="items" :restore="position" :disabled="pending"
+        :scope="scope" :items="items" :restore="position" remember="ingress" :disabled="pending"
         :selected="selected ? {id:route.point,revision:route.streamRevision} : null" @select="select">
         <template #tools><span class="muted">{{ rows.length }} 个点{{ cursor ? '（已加载）' : '' }}</span></template>
         <template #default="{item}">

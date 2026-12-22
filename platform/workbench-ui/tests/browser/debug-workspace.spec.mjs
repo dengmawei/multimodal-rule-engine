@@ -71,6 +71,7 @@ test('an incomplete source revision selects registered ports from another revisi
 });
 
 test('fixed revision, ordered steps, original commands, stale reads and restricted reports',async ({page}) => {
+  let observationSequence=0;
   let submitted,created,reportRead,unblockReport,phase = 'CREATED',version = 0;
   const calls = [], unknownCommands = [];
   const session = id => ({sessionId:id,requestId:created,graphId:'rule',graphRevision:'3',snapshotDigest:digest,
@@ -86,7 +87,7 @@ test('fixed revision, ordered steps, original commands, stale reads and restrict
     calls.push([request.method(),path]);
     const json = value => route.fulfill({json:value});
     if (path==='/api/control/spaces/space/runs' && request.method()==='GET')
-      return json({spaceId:'space',sequence:'1',observedAt:new Date().toISOString(),fresh:true,items:[]});
+      return json({spaceId:'space',sequence:String(++observationSequence),observedAt:new Date().toISOString(),fresh:true,items:[]});
     if (path.endsWith('/operator-access')) return json({spaceId:'space',actorId:'writer',upload:false,manage:false,graphWrite:true});
     if (path.endsWith('/graph-directory')) return json({items:[],nextAfter:null});
     if (path.endsWith('/catalog')) return json({items:[],nextAfter:null});

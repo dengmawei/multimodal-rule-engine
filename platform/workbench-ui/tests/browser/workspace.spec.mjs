@@ -162,6 +162,52 @@ for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,8
   });
 }
 
+test('同空间离页后重新读取，晚到的旧目录不能覆盖新页',async({page})=>{
+  const state=await fixture(page);
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  let calls=0;
+  await page.route('**/graph-directory',async route=>{
+    const first=++calls===1;
+    if(first){started.resolve();await release.promise;}
+    await route.fulfill({json:{items:[{graphId:first?'old':'fresh',title:'同名规则',revision:'7',analysisState:'PARTIAL'}],nextAfter:null}});
+  });
+  await page.goto(origin+'?space=plant-A&view=graph');
+  await login(page);
+  await started.promise;
+  try{
+    await expect(page.locator('.rule-directory')).toContainText('正在读取');
+    await page.getByLabel('查找规则').fill('同名');
+    await button(page,'首页').click();
+    await page.goBack();
+    await expect(page.getByLabel('查找规则')).toHaveValue('同名');
+    await expect(page.locator('.rule-row')).toContainText('fresh');
+  }finally{release.resolve();}
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.rule-row')).toContainText('fresh');
+  expect(state.errors).toEqual([]);
+});
+
+test('管理记录按安装身份返回，不回退到上一次管理的算子',async({page})=>{
+  const state=await fixture(page);
+  await page.goto(origin+'?space=plant-A&view=catalog&installation=mean');
+  await login(page);
+  const title=page.locator('.catalog-manager h3');
+  await expect(title).toContainText('一分钟均值');
+  await page.getByLabel('搜索算子').fill('采集');
+  await button(page,'管理').click();
+  await expect(page).toHaveURL(/installation=source/);
+  await button(page,'首页').click();
+  await button(page,'算子管理').click();
+  await page.getByLabel('搜索算子').fill('结果');
+  await button(page,'管理').click();
+  await expect(title).toContainText('记录结果');
+  await page.goBack();
+  await page.goBack();
+  await expect(title).toContainText('采集温度');
+  await expect(page.getByLabel('搜索算子')).toHaveValue('采集');
+  expect(state.errors).toEqual([]);
+});
+
 test('失权、退出和后退不会重新发起旧查询',async({page})=>{
   const state=await fixture(page);
   await page.goto(origin+direct);

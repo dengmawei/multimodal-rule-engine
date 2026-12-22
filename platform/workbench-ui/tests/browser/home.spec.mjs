@@ -148,6 +148,17 @@ test('切换空间和主体隔离收藏，服务拒读撤下引用与旧画布',
   await expect(page.locator('body')).not.toContainText('机组实时均温');
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('temperature');
 });
+test('空快照后读取失败只报未知，不再断言没有运行',async({page})=>{
+  await login(page);
+  const summary=page.locator('.entry-page .observations');
+  await expect(summary).toContainText('暂无可见运行');
+  state.offline=true;
+  await button(page,'刷新观测').click();
+  await expect(summary).toContainText('当前状态未知');
+  await expect(summary).not.toContainText('暂无可见运行');
+  if(process.env.REVIEW_EVIDENCE)await summary.screenshot({path:process.env.REVIEW_EVIDENCE+'/unknown.png'});
+});
+
 test('返回同一运行后刷新结果，断流标时，原事件失效与撤权',async({page})=>{
   state.run=true;
   await page.setViewportSize({width:390,height:844});

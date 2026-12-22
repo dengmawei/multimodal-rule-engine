@@ -41,11 +41,11 @@ function refresh(){
         emit('denied',result.graph);
         message.value='部分规则已移除或无权访问，已清除相关记录。';
       }else if(result.revision)verified.set(result.graph,result);
-      else message.value='部分规则暂时无法核对，请重试。';
+      else message.value='部分规则暂时无法核对，当前状态未知。请重试。';
     }
     summaries.value=verified;
     reading.value=false;
-  },()=>{reading.value=false;message.value='暂时无法读取访问记录，请重试。';});
+  },()=>{summaries.value=new Map();reading.value=false;message.value='暂时无法读取访问记录，当前状态未知。请重试。';});
 }
 refresh();
 onBeforeUnmount(()=>latest.invalidate());
@@ -69,7 +69,7 @@ const hasVisits=computed(()=>summaries.value.size>0);
       <button class="text-button" @click="navigate('catalog')"><SignalIcon name="box"/>查看可用算子</button>
     </div>
     <slot v-if="hasRuns&&!hasVisits"/>
-    <section v-if="!hasVisits&&!reading" class="guide">
+    <section v-if="!hasVisits&&!reading&&!message" class="guide">
       <h2>先核对数据来源与资产</h2>
       <p v-if="!access.graphWrite">规则只读。如需调整接入或绑定，请联系对应负责人。</p>
       <ol>
@@ -98,7 +98,7 @@ const hasVisits=computed(()=>summaries.value.size>0);
       <div v-for="{target,saved,cached,missing,changed} in rows" :key="draftKey(target)" class="draft">
         <div>
           <strong>{{saved.title}}</strong>
-          <small>{{target.graph}} · 修订 {{target.revision}} <template v-if="target.node">· 节点 {{target.node}}</template></small>
+          <small>{{target.graph}} · 草稿修订 {{target.revision}} <template v-if="target.node">· 节点 {{target.node}}</template></small>
           <p v-if="changed" class="warning">服务端已更新至修订 {{saved.revision}}。{{cached?'请先比较差异，本地修改会保留。':'原修订已失效，请核对后打开最新修订。'}}</p>
           <p v-else-if="missing" class="warning">原节点已失效，请重新选择。</p>
         </div>

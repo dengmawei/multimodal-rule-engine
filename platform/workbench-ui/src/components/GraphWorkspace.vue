@@ -86,17 +86,20 @@ const switcher=ref(false), zoom=ref(1);
 let previewTimer;
 async function listRules(append=false){
   if(listing.value)return;
+  const page=navigation;
   listing.value=true;listPhase.value='LOADING';
   try{
     const result=await api.directory(append?after.value:null);
+    if(page!==navigation)return;
     directory.value=append?[...directory.value,...result.items]:result.items;
     after.value=result.nextAfter;
     listPhase.value='READY';
   }catch(error){
+    if(page!==navigation)return;
     listPhase.value=readFailure(error);
     if(listPhase.value==='DENIED'){directory.value=[];after.value=null;}
   }
-  finally{listing.value=false;}
+  finally{if(page===navigation)listing.value=false;}
 }
 function offer(item,configJson){
   offered.value={item,configJson};
@@ -474,6 +477,7 @@ watch(()=>state.value.draft,(current,previous)=>{
 });
 watch(()=>props.active,active=>{
   navigation++;
+  listing.value=false;
   if(!active){clearTimeout(previewTimer);config.value?.close();}
   else if(props.access)void listRules();
 },{immediate:true});
@@ -577,7 +581,7 @@ onBeforeUnmount(()=>editor.discardPreview());
     </div>
     <div v-if="!draft" class="rule-directory">
       <h2>空间规则</h2>
-      <ObjectList :scope="space" label="查找规则" :items="ruleChoices" :phase="listPhase" choice-class="rule-row"
+      <ObjectList :scope="space" remember="graph" label="查找规则" :items="ruleChoices" :phase="listPhase" choice-class="rule-row"
         empty="输入规则名称并创建，或按 ID 打开已有规则。" :disabled="state.pending||!!state.creating"
         @select="editor.load($event.id)" @retry="listRules()">
         <template #tools><button class="secondary" :disabled="listing" @click="listRules()">刷新</button></template>

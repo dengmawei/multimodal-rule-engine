@@ -1,5 +1,6 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
+import {computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
+import {workspaceKey} from '../shell/workspace.js';
 import {LatestRead} from '../catalog/latest-read.js';
 import {readFailure, sameObject} from './interaction.js';
 
@@ -15,6 +16,7 @@ const props = defineProps({
   read:Function,
   selected:Object,
   restore:Object,
+  remember:String,
   cancellable:Boolean,
   disabled:Boolean
 });
@@ -33,6 +35,15 @@ const matches = computed(() => {
 const localSelection = shallowRef(null);
 const selection = computed(() => props.selected === undefined ? localSelection.value : props.selected);
 let position;
+const workspace=inject(workspaceKey,null);
+const page=computed(()=>props.remember && workspace?.page?.value?.view===props.remember
+  ? workspace.page.value : null);
+const key=computed(()=>JSON.stringify(['list',props.scope]));
+function remember(selected=selection.value) {
+  const saved={scope:props.scope, query:query.value, selected, scrollTop:viewport.value.scrollTop};
+  if (!position) page.value?.filters.set(key.value,saved);
+  return saved;
+}
 
 function search() {
   if (!props.read) return;
@@ -48,9 +59,9 @@ function search() {
 }
 
 // 空间或授权代次变化后，不沿用前一会话的筛选、选中行或读取结果。
-watch(() => [props.scope, props.read], () => {
+watch([() => props.scope, () => props.read, page], () => {
   latest.invalidate();
-  position = props.restore?.scope === props.scope ? props.restore : null;
+  position = page.value?.filters.get(key.value) ?? (props.restore?.scope === props.scope ? props.restore : null);
   localSelection.value = position?.selected;
   query.value = position?.query ?? '';
   if (viewport.value) viewport.value.scrollTop = 0;
@@ -62,17 +73,18 @@ function filter(event) {
   position = null;
   query.value = event.target.value;
   viewport.value.scrollTop = 0;
+  remember();
   search();
 }
 function choose(item) {
   if (props.disabled || item.disabled || phase.value !== 'READY') return;
   const selected = {id:item.id, revision:item.revision};
   localSelection.value = selected;
-  emit('select', item, {scope:props.scope, query:query.value, selected, scrollTop:viewport.value.scrollTop});
+  emit('select', item, remember(selected));
 }
 
 // 只在本次返回的列表完成读取后恢复。原修订已失效时不定位到同名或新版对象。
-watch([phase, matches], async () => {
+watch([phase, matches, page], async () => {
   const saved = position;
   if (!saved || phase.value !== 'READY') return;
   await nextTick();
@@ -92,11 +104,11 @@ watch([phase, matches], async () => {
       <slot name="tools"/>
       <button v-if="cancellable" type="button" class="text-button" @click="emit('cancel')">取消选择</button>
     </div>
-    <div ref="viewport" class="object-results" :aria-busy="phase==='LOADING'">
+    <div ref="viewport" class="object-results" :aria-busy="phase==='LOADING'" @scroll="page && remember()">
       <p v-if="phase==='LOADING'" class="muted" role="status">正在读取…</p>
       <p v-else-if="phase==='DENIED'" class="error" role="alert">无权读取，请核对空间和授权。</p>
       <div v-else-if="phase!=='READY'" class="error" role="alert">
-        读取失败，请稍后重试。
+        读取失败，当前状态未知。
         <button class="text-button" type="button" @click="read ? search() : emit('retry')">重试读取</button>
       </div>
       <p v-else-if="!matches.length" class="muted" role="status">{{query.trim()?'没有匹配项，请调整筛选条件。':empty}}</p>
