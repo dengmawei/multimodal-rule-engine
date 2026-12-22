@@ -1,0 +1,8 @@
+{
+  "400": {"formatVersion": 1, "code": "INVALID_REQUEST", "retryable": false},
+  "401": {"formatVersion": 1, "code": "UNAUTHENTICATED", "retryable": false},
+  "403": {"formatVersion": 1, "code": "FORBIDDEN", "retryable": false},
+  "405": {"formatVersion": 1, "code": "READ_ONLY", "retryable": false},
+  "409": {"formatVersion": 1, "code": "SNAPSHOT_CHANGED", "retryable": false},
+  "503": {"formatVersion": 1, "code": "SOURCE_UNAVAILABLE", "retryable": true}
+}

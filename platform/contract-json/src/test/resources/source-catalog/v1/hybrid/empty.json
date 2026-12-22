@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "source": {
+    "spaceId": "plant-a",
+    "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ"
+  },
+  "snapshotVersion": "8",
+  "pageNumber": 1,
+  "pageSize": 2,
+  "totalPoints": 0,
+  "items": []
+}

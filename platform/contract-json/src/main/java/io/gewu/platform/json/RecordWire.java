@@ -16,8 +16,10 @@ import tools.jackson.databind.JsonNode;
 final class RecordWire {
   private RecordWire() {}
 
-  // 两份测点契约的传输对象均为闭集必填字段。授权范围只由宿主传入，不接受反序列化。
+  // 测点契约的传输对象均为闭集必填字段。授权范围只由宿主传入，不接受反序列化。
   private static final Set<Class<?>> POINT_RECORDS = Set.of(
+      SourceCatalog.Source.class, SourceCatalog.Entry.class, SourceCatalog.Page.class,
+      SourceCatalog.Offset.class, SourceCatalog.RawRecord.class,
       DataStreamContract.class, DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
       DataStreamContract.RecordPosition.class, DataStreamContract.Reading.class,
       AssetBindingSnapshot.class, AssetBindingSnapshot.SnapshotRef.class,

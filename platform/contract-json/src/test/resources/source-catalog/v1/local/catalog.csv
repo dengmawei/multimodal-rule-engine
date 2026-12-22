@@ -1,0 +1,5 @@
+formatVersion,spaceId,sourceInstanceId,snapshotVersion,deviceId,deviceName,pointCode,pointName,fieldPath,type,unit
+1,plant-a,kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ,3,D001,本地泵 1,inlet,入口压力,properties.inlet,FLOAT64,MPa
+1,plant-a,kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ,3,D001,本地泵 1,outlet,出口压力,properties.outlet,FLOAT64,MPa
+1,plant-a,kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ,3,D002,本地泵 2,inlet,入口压力,properties.inlet,FLOAT64,MPa
+1,plant-a,kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ,3,D002,本地泵 2,outlet,出口压力,properties.outlet,FLOAT64,MPa

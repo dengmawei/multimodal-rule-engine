@@ -1,0 +1,20 @@
+{
+  "complete": [
+    "page-1",
+    "page-2",
+    "page-3"
+  ],
+  "gap": [
+    "page-1",
+    "page-3"
+  ],
+  "duplicate": [
+    "page-1",
+    "page-1",
+    "page-2",
+    "page-3"
+  ],
+  "empty": [
+    "empty"
+  ]
+}
