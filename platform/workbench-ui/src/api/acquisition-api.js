@@ -2,6 +2,7 @@ import {canonicalWireValue, identity, revision} from '../preview/wire-values.js'
 import {check, pointFields, position, sameStream, streamRef} from '../acquisition/stream.js';
 import {directoryPage} from '../acquisition/directory.js';
 import {inspectSample} from '../acquisition/sample.js';
+import {parseCatalogJson} from '../acquisition/source-catalog.js';
 
 function topicName(topic) {
   check(typeof topic === 'string' && /^[a-zA-Z0-9._-]{1,249}$/.test(topic) && !['.', '..'].includes(topic));
@@ -92,6 +93,19 @@ export class AcquisitionApi {
     });
   }
 
+  // 仅访问同源受控入口。对端地址、凭据交换及每页授权由宿主负责，文件不能指定请求地址。
+  sourcePage(ref, pageNumber, snapshotVersion) {
+    check(ref.spaceId === this.space);
+    const instance = identity(ref.sourceInstanceId);
+    const query = new URLSearchParams({pageNumber:String(pageNumber)});
+    if (snapshotVersion !== undefined) {
+      revision(snapshotVersion);
+      query.set('snapshotVersion', snapshotVersion);
+    }
+    const path = '/v1/spaces/' + this.space + '/sources/' + instance + '/catalog?' + query;
+    return this.client.call(path, 'GET', null, undefined, {parse:parseCatalogJson});
+  }
+
   catalog(ref, after = null) {
     const {streamId, streamRevision, parserRevision} = ref;
     identity(streamId);
@@ -102,6 +116,7 @@ export class AcquisitionApi {
     if (after !== null) query.set('after', identity(after));
     return this.client.checked(this.client.call(this.base + '/catalog?' + query), page => {
       // 只有主动按历史修订查询时才从目录取得来源。选点和回跳要求逐项复核原引用。
+      check(page.nextAfter === null || typeof page.nextAfter === 'string');
       const expected = ref.sourceInstanceId === undefined
         ? {...ref, sourceInstanceId: page.stream.ref.sourceInstanceId} : ref;
       return directoryPage(page.stream, page.points, page.nextAfter, expected);

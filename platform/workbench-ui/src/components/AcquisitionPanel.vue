@@ -6,6 +6,7 @@ import StreamForm from '../acquisition/StreamForm.vue';
 import SamplePreview from '../acquisition/SamplePreview.vue';
 import RegistrationForm from '../acquisition/RegistrationForm.vue';
 import PointDirectory from '../acquisition/PointDirectory.vue';
+import CatalogSync from '../acquisition/CatalogSync.vue';
 import PressureTrial from '../acquisition/PressureTrial.vue';
 import SourceStatus from '../acquisition/SourceStatus.vue';
 import {pressureStream} from '../acquisition/pressure.js';
@@ -14,8 +15,9 @@ const props = defineProps({session: Object, route: Object});
 const emit = defineEmits(['navigate','locate']);
 const api = new AcquisitionApi(props.session.client, props.session.space);
 const {topics, topic, origin, observed, settings, samples, lastSample, devices, busy, locked, validStream, error, notice,
-  conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages} =
+  conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages, sync, toggleSync} =
   useIntake(api, props.session.signal);
+const {active:syncing, local, plan, progress, lastVersion} = sync;
 const position = shallowRef(null);
 const lookup = ref(null), historyKey = ref(null), querying = ref(false), queryError = ref('');
 const sampling = computed(() => props.route.view === 'ingress' && !props.route.source);
@@ -72,8 +74,13 @@ async function findDirectory() {
   <main v-if="sampling || directory" class="acquisition">
     <div class="section-heading">
       <h1>{{ route.view === 'assets' ? '业务资产' : '数据接入' }}</h1>
-      <div v-if="sampling" class="actions">
+      <div v-if="sampling && syncing" class="actions">
+        <button :disabled="!!busy || locked" @click="toggleSync">返回采样</button>
+        <button :disabled="!!busy || locked" @click="openDirectory()">查看采集目录</button>
+      </div>
+      <div v-else-if="sampling" class="actions">
         <button :aria-expanded="trialOpen" @click="trialOpen=!trialOpen">JSON 试解析</button>
+        <button :disabled="!validStream || !!busy || locked" @click="toggleSync">目录同步</button>
         <button class="text-button" @click="findStream">查历史修订</button>
         <button :disabled="!validStream || !!busy" @click="openDirectory()">查看采集目录</button>
       </div>
@@ -97,8 +104,13 @@ async function findDirectory() {
           </div>
         </form>
       </dialog>
-      <PressureTrial v-show="trialOpen" :can-apply="!!origin && !busy && !locked" @apply="applyPressure"/>
-      <section class="intake-panel" aria-label="Kafka 来源">
+      <CatalogSync v-if="syncing" :stream="settings.stream" :local="local" :plan="plan" :progress="progress"
+        :last-version="lastVersion" :busy="busy" :locked="locked" :read-only="readOnly"
+        @load="sync.load" @submit="register" @edit="clearMessages">
+        <p v-if="error && !plan" role="alert" class="error">{{ error }}</p>
+      </CatalogSync>
+      <PressureTrial v-show="trialOpen && !syncing" :can-apply="!!origin && !busy && !locked" @apply="applyPressure"/>
+      <section v-if="!syncing" class="intake-panel" aria-label="Kafka 来源">
         <fieldset :disabled="locked">
           <div class="section-heading">
             <h2>Kafka 来源</h2>
@@ -140,10 +152,10 @@ async function findDirectory() {
           <span v-for="field in lastSample.values" :key="field.pointCode">{{ field.pointCode }} <b>{{ field.literal }} {{ field.unit }}</b></span>
         </div>
       </section>
-      <RegistrationForm v-if="devices.length" :devices="devices" :busy="busy==='write'" :read-only="readOnly"
+      <RegistrationForm v-if="!syncing && devices.length" :devices="devices" :busy="busy==='write'" :read-only="readOnly"
         :frozen="!!unresolved || busy==='check'"
         @edit="clearMessages" @submit="register"/>
-      <div v-if="error" class="error" role="alert">
+      <div v-if="error && (!syncing || plan)" class="error" role="alert">
         {{ error }}
         <div v-for="item of conflicts" :key="item">{{ item }}</div>
       </div>
