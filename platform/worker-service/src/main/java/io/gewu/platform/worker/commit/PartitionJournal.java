@@ -1,0 +1,190 @@
+package io.gewu.platform.worker.commit;
+
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.plan.PartitionCommit.Boundary;
+import io.gewu.platform.plan.PartitionCommit.Outcome;
+import io.gewu.platform.plan.PartitionCommit.Permit;
+import io.gewu.platform.plan.ResultDelivery.Trigger;
+import io.gewu.platform.worker.commit.PartitionBatch.Attempt;
+import java.util.*;
+import java.util.function.Consumer;
+
+/**
+ * 调度的单分区同步提交入口，由提交池调用。宿主持久保留原尝试和输入，确认后才安装候选。
+ * 接管时先用新许可隔离旧事务、回放完整前缀，查清原批并恢复状态后才可继续调度。
+ */
+public final class PartitionJournal implements AutoCloseable {
+  /** 由受信任宿主核对实时控制授权与已接管的有序输入。拒绝或不可用时抛出异常。 */
+  public interface Access {
+    void requireWriter(Permit permit);
+    void requireAccepted(PartitionBatch batch);
+  }
+
+  interface Log extends AutoCloseable {
+    void fenceAndReplay(Consumer<Entry> reader);
+    void append(Entry entry, Runnable recheck);
+    @Override void close();
+  }
+
+  /** 空批表示持久换权，继承原头。业务批的头为提交后的完整引用。 */
+  record Entry(String format, Permit writer, Boundary head, PartitionBatch batch) {
+    static final String FORMAT = "worker-partition-v1";
+
+    Entry {
+      if (!FORMAT.equals(format) || !writer.partition().equals(head.partition())
+          || (batch != null && (!writer.equals(batch.writer()) || !head.equals(batch.reference().result())))) {
+        throw new IllegalArgumentException("JOURNAL_ENTRY_INVALID");
+      }
+    }
+  }
+
+  public record Decision(Attempt attempt, Outcome outcome) {}
+
+  /** 保留底层错误供运维辨认超时、失权与故障。宿主不能据此推断事务已中止。 */
+  public static final class Uncertain extends IllegalStateException {
+    private final Attempt attempt;
+
+    private Uncertain(Attempt attempt, RuntimeException failure) {
+      super("JOURNAL_QUERY_REQUIRED", failure);
+      this.attempt = attempt;
+    }
+
+    public Attempt attempt() { return attempt; }
+  }
+
+  private final Log log;
+  private final Access access;
+  private final Identity stateVersion;
+  private final Map<Long, Permit> grants = new HashMap<>();
+  private final Map<Long, PartitionBatch> batches = new HashMap<>();
+  private final Set<Identity> attempts = new HashSet<>();
+  private final Set<Trigger> triggers = new HashSet<>();
+  private Boundary head;
+  private Permit current;
+  private boolean stopped;
+
+  PartitionJournal(Boundary start, Identity stateVersion, Permit next, Access access, Log log) {
+    if (start.commitSeq() != 0 || !start.partition().equals(next.partition())) {
+      throw new IllegalArgumentException("JOURNAL_START_INVALID");
+    }
+    this.head = start;
+    this.stateVersion = Objects.requireNonNull(stateVersion);
+    this.log = Objects.requireNonNull(log);
+    this.access = Objects.requireNonNull(access);
+
+    try {
+      // 初始化固定事务身份本身会隔离现任生产者，必须先核验接管许可。
+      access.requireWriter(next);
+      log.fenceAndReplay(entry -> {
+        validate(entry);
+        install(entry);
+      });
+
+      var grant = new Entry(Entry.FORMAT, next, head, null);
+      validate(grant);
+      log.append(grant, () -> access.requireWriter(next));
+      install(grant);
+    } catch (RuntimeException failure) {
+      try {
+        log.close();
+      } catch (RuntimeException closing) {
+        failure.addSuppressed(closing);
+      }
+      throw failure;
+    }
+  }
+
+  private void validate(Entry entry) {
+    var batch = entry.batch();
+    if (batch == null) {
+      if (!head.equals(entry.head()) || (current != null && entry.writer().ownerEpoch() <= current.ownerEpoch())) {
+        throw new IllegalStateException("JOURNAL_GRANT_CONFLICT");
+      }
+      return;
+    }
+
+    if (!entry.writer().equals(current) || !head.equals(batch.predecessor())
+        || !stateVersion.equals(batch.stateVersion()) || attempts.contains(batch.attemptId())
+        || batch.steps().stream().anyMatch(step -> triggers.contains(step.trigger()))) {
+      throw new IllegalStateException("JOURNAL_HISTORY_CONFLICT");
+    }
+  }
+
+  private void install(Entry entry) {
+    if (entry.batch() == null) {
+      current = entry.writer();
+      grants.put(current.ownerEpoch(), current);
+      return;
+    }
+
+    head = entry.head();
+    batches.put(head.commitSeq(), entry.batch());
+    attempts.add(entry.batch().attemptId());
+    entry.batch().steps().forEach(step -> triggers.add(step.trigger()));
+  }
+
+  public synchronized Decision submit(PartitionBatch batch) {
+    requireLive();
+    if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
+    access.requireWriter(current);
+
+    var ref = batch.reference();
+    if (batch.equals(batches.get(ref.result().commitSeq()))) return new Decision(ref, Outcome.COMMITTED);
+    var entry = new Entry(Entry.FORMAT, current, ref.result(), batch);
+    validate(entry);
+    access.requireAccepted(batch);
+
+    // 同分区只有一个事务在途。失联后封存整个会话，禁止用本地旧头推断未提交。
+    stopped = true;
+    try {
+      log.append(entry, () -> {
+        access.requireWriter(current);
+        access.requireAccepted(batch);
+      });
+      install(entry);
+      stopped = false;
+      return new Decision(ref, Outcome.COMMITTED);
+    } catch (RuntimeException failure) {
+      throw new Uncertain(ref, failure);
+    }
+  }
+
+  /** 仅新代次持有完整恢复前缀且前驱未变时，才可证明旧尝试未提交。冲突须停写排查。 */
+  public synchronized Decision lookup(Attempt original) {
+    if (stopped) return new Decision(original, Outcome.UNKNOWN);
+    if (!original.writer().equals(grants.get(original.writer().ownerEpoch()))) {
+      throw new IllegalArgumentException("JOURNAL_UNKNOWN_WRITER");
+    }
+
+    var found = batches.get(original.result().commitSeq());
+    if (found != null && found.reference().equals(original)) return new Decision(original, Outcome.COMMITTED);
+    if (found != null || !head.equals(original.predecessor()) || attempts.contains(original.attemptId())) {
+      stopped = true;
+      throw new IllegalStateException("JOURNAL_ATTEMPT_CONFLICT");
+    }
+
+    return new Decision(original, current.ownerEpoch() > original.writer().ownerEpoch()
+        ? Outcome.NOT_COMMITTED : Outcome.UNKNOWN);
+  }
+
+  public synchronized Boundary head() {
+    requireLive();
+    return head;
+  }
+
+  public synchronized PartitionBatch committed(long sequence) {
+    requireLive();
+    var batch = batches.get(sequence);
+    if (batch == null) throw new IllegalStateException("JOURNAL_BATCH_MISSING");
+    return batch;
+  }
+
+  private void requireLive() {
+    if (stopped) throw new IllegalStateException("JOURNAL_SESSION_STOPPED");
+  }
+
+  @Override public synchronized void close() {
+    stopped = true;
+    log.close();
+  }
+}
