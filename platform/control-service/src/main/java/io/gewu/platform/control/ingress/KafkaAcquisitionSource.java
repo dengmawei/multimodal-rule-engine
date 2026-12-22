@@ -128,6 +128,9 @@ public final class KafkaAcquisitionSource {
   private KafkaConsumer<byte[], byte[]> createConsumer(int limit) {
     var settings = new Properties();
     settings.putAll(broker);
+    // 即使复用外部消费配置，手动抽样也不能携带正式消费组或静态成员身份。
+    settings.remove(ConsumerConfig.GROUP_ID_CONFIG);
+    settings.remove(ConsumerConfig.GROUP_INSTANCE_ID_CONFIG);
     settings.setProperty("enable.auto.commit", "false");
     settings.setProperty("allow.auto.create.topics", "false");
     settings.setProperty("isolation.level", "read_committed");

@@ -63,7 +63,7 @@ python -B platform/build-support/local-integration/acquisition.py --mysql "$lab/
 
 ## 接口与恢复
 
-公共前缀为 `/api/control/spaces/{space}/acquisition`。所有请求使用现有用户 Bearer。POST 请求使用 JSON。字段配置、来源引用和读数使用 v1 契约，修订、位置和读数时间均为十进制字符串。
+公共前缀为 `/api/control/spaces/{space}/acquisition`。所有请求使用现有用户 Bearer。POST 请求使用 JSON。流声明支持 v1 和[可配置 JSON v2](kafka-json.md)，来源引用和读数沿用 v1，修订、位置和读数时间均为十进制字符串。
 
 | 请求 | 请求内容及结果 |
 | --- | --- |

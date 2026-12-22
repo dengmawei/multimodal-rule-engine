@@ -68,6 +68,7 @@ class AcquisitionServiceTest {
     assertEquals(9007199254740993L, rows.get(0).readings().get(1).source().position());
     assertEquals("/properties/nde", rows.get(1).pointer());
     assertTrue(rows.get(1).readings().isEmpty());
-    verifyNoInteractions(catalog);
+    verify(catalog).checkPreview(reader, stream);
+    verifyNoMoreInteractions(catalog);
   }
 }

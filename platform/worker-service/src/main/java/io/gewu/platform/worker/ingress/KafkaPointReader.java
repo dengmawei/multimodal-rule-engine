@@ -144,7 +144,11 @@ public final class KafkaPointReader implements AutoCloseable {
     var fetched = new ArrayList<RecordPosition>();
     if (merge == null || needsHead()) {
       var records = consumer.poll(timeout);
-      if (merge == null && records.isEmpty()) return new Prefix(Map.of(), List.of(), List.of());
+      // 重建后新分区可能一直为空。空批也要查证来源，旧游标不能等待新主题追到同一位置。
+      if (merge == null && records.isEmpty()) {
+        requireOrigin();
+        return new Prefix(Map.of(), List.of(), List.of());
+      }
 
       // 以首个非空批次之后的各分区可见末端划定本轮。静默分区无需虚构读数或等待超时。
       if (merge == null) {
