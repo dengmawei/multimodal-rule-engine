@@ -26,6 +26,21 @@ export function bindingMatches(binding, selection) {
     ['deviceId','fieldPath','acquisitionPointId'].every(key => binding[key] === selection[key]);
 }
 
+// 单点只返回定位和修订，不产生运行快照或变更授权。未绑定的点可定位到实例，但不能作为输入。
+export function pointChoices(data) {
+  const templates = new Map(data.templates.map(t => [t.templateId,t.revision]));
+  return data.assets.flatMap(asset => asset.points.map(point => {
+    const {assetId,templateId,revision} = asset;
+    const {businessPointId,templatePointId,pointCode,type,unit,binding} = point;
+    const reference = {spaceId:data.spaceId,assetId,assetRevision:revision,templateId,
+      templateRevision:templates.get(templateId),businessPointId,templatePointId,pointCode,type,unit,
+      binding:binding && {...binding,stream:{...binding.stream}}};
+    return {id:JSON.stringify([assetId,businessPointId]),revision,label:assetId+' · '+point.name,
+      detail:[asset.name,businessPointId,pointCode,binding?.deviceId,binding?.acquisitionPointId,
+        binding?.stream.sourceInstanceId].join(' '),data:reference,disabled:!binding};
+  }));
+}
+
 export function snapshotRef(ref, space, groupId) {
   check(ref.spaceId === space && ref.groupId === groupId);
   revision(ref.revision);

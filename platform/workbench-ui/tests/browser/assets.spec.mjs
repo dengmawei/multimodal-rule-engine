@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {unzipSync,zipSync,strFromU8,strToU8} from 'fflate';
+import {bindingReview} from '../acceptance/binding-review.mjs';
 import {button,capture,confirmBinding,definitions,fromDirectory,group} from '../acceptance/asset-flow.mjs';
 
 const before = JSON.parse(readFileSync(new URL('../../../build-verification/src/test/resources/point-contracts/v1/snapshot-1.json',import.meta.url),'utf8'));
@@ -43,7 +46,7 @@ async function fixture(page,empty=false) {
     const send = (json,status=200) => route.fulfill({json,status});
     expect(req.headers().authorization).toBe('Bearer '+credential);
     if (path.endsWith('/operator-access')) return send({spaceId,actorId:'operator',graphWrite:true,manage:false,upload:false});
-    if (path.endsWith('/acquisition/catalog')) return send(catalog);
+    if (path.endsWith('/acquisition/catalog')) return send(state.catalog ?? catalog);
     if (path.endsWith('/catalog') || path.endsWith('/graph-directory')) return send({items:[],nextAfter:null});
     if (path.endsWith('/graphs/other')) return send({graphId:'other',revision:'8',title:'另一份草稿',
       graphJson:JSON.stringify({nodes:[],edges:[]}),editorStateJson:'{}',analysis:{status:'PARTIAL',diagnostics:[]}});
@@ -70,7 +73,7 @@ async function fixture(page,empty=false) {
     const body = req.postDataJSON();
     const {id,expectedRevision,name,points,members} = body;
     state.writes.push(body);
-    if (state.unknown) return send({code:'RESULT_UNKNOWN'},503);
+    if (state.unknown || state.failAt===state.writes.length) return send({code:'RESULT_UNKNOWN'},503);
     if (state.stale) return send({code:'ASSET_REVISION_CONFLICT'},409);
     const revision = String(BigInt(expectedRevision)+1n);
     const asset = data.assets.find(a => a.assetId===id);
@@ -102,6 +105,110 @@ async function connect(page,target) {
   await page.locator('#credential').fill(credential);
   await button(page,'连接工作台').click();
 }
+
+const workbook=fileURLToPath(new URL('./fixtures/pump-bindings.xlsx',import.meta.url));
+async function pumps(page) {
+  const state=await fixture(page,true);
+  const pressure=JSON.parse(readFileSync(new URL('../../../contract-json/src/test/resources/source-catalog/v1/local/stream.json',import.meta.url)));
+  const points=pressure.fields.map(({pointCode,unit},i)=>({templatePointId:'pump.'+pointCode,
+    name:i?'出口压力':'入口压力',pointCode,type:'FLOAT64',unit}));
+  state.catalog={stream:pressure,points:[],nextAfter:null};
+  state.data.templates=[{templateId:'pump',name:'循环泵',revision:'1',points}];
+  for(const n of ['061','063','064']){
+    const assetId='P'+n,deviceId='D'+n;
+    state.data.assets.push({assetId,name:'循环泵 '+n,templateId:'pump',revision:n==='061'?'2':'1',
+      points:points.map(p=>{
+        const source={deviceId,fieldPath:'properties.'+p.pointCode,acquisitionPointId:deviceId+'.'+p.pointCode};
+        state.catalog.points.push(source);
+        return {...p,businessPointId:assetId+'.'+p.pointCode,binding:source.acquisitionPointId==='D061.inlet'?
+          {...source,stream:pressure.ref,bindingRevision:'1'}:null};
+      })});
+  }
+  state.data.groups=[{groupId:'G2',members:['P061','P063'],revision:'1',snapshots:[]}];
+  await connect(page,'assets');
+  await page.getByLabel('筛选实例').fill('D061');
+  await page.locator('.object-choice').click();
+  return state;
+}
+
+for(const width of [1440,390]) test('五项配对与资产树预演 '+width,async ({page})=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  const state=await pumps(page);
+  await bindingReview(page,workbook,width);
+  expect(state.writes.map(w=>[w.businessPointId,w.expectedRevision])).toEqual([
+    ['P061.outlet','2'],['P063.inlet','1'],['P063.outlet','2']]);
+  await button(page,'资产树预演').click();
+  const box=page.getByRole('dialog');
+  await box.getByLabel('关联实例').selectOption('P064');
+  await button(box,'添加关系').click();
+  await expect(box.locator('dd')).toHaveText(['1','2','3']);
+  await box.getByLabel('额定功率').fill('100');
+  await box.getByLabel('入口压力部件角色').fill('inlet');
+  await box.getByLabel('出口压力部件角色').fill('outlet');
+  await box.getByText('升级模板 · 新增继承点').click();
+  await box.getByLabel('模板点 ID').fill('pump.power');
+  await box.getByLabel('点码').fill('power');
+  await box.getByLabel('测点名称').fill('实际功率');
+  await box.getByLabel('单位').fill('kW');
+  await button(box,'预演升级').click();
+  await expect(box).toContainText('升级至 R2，保留 4 项绑定');
+  await expect(box.locator('.path')).toHaveCount(3);
+  await expect(box.locator('.path').last()).toContainText('未绑定');
+  await expect(box.locator('.path').nth(1)).toContainText('D061.outlet');
+  await box.getByText('升级模板 · 新增继承点').click();
+  await capture(page,'tree-'+width);
+  await button(box,'关闭预演').click();
+  await expect(page.locator('.asset-line')).toHaveCount(2);
+  expect(state.writes).toHaveLength(3);
+});
+
+test('公式、隐藏行和数字修订阻断整表，换回文本表恢复预检',async ({page})=>{
+  const state=await pumps(page);
+  await button(page,'业务绑定 Excel').click();
+  const box=page.getByRole('dialog');
+  const file=box.locator('input[type=file]');
+  for(const edit of [xml=>xml.replace('<is>','<f>1+1</f><is>'),
+    xml=>xml.replace('<row r="3"','<row hidden="1" r="3"'),
+    xml=>xml.replace('r="K3" t="inlineStr"','r="K3" t="n"')]){
+    const parts=unzipSync(readFileSync(workbook));
+    const sheet='xl/worksheets/sheet1.xml';
+    const source=strFromU8(parts[sheet]);
+    expect(edit(source)).not.toBe(source);
+    parts[sheet]=strToU8(edit(source));
+    await file.setInputFiles({name:'invalid.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from(zipSync(parts))});
+    await expect(box.getByRole('alert')).toContainText('业务绑定模板');
+    await expect(button(box,'确认绑定所选项')).toBeDisabled();
+  }
+  await file.setInputFiles(workbook);
+  await expect(box.getByRole('checkbox')).toHaveCount(5);
+  await button(box,'取消').click();
+  expect(state.writes).toHaveLength(0);
+});
+
+test('批量绑定中断后刷新，已成功行不再可选，撤权清空',async ({page})=>{
+  const state=await pumps(page);
+  state.failAt=2;
+  const box=page.getByRole('dialog');
+  async function inspect(){
+    await button(page,'业务绑定 Excel').click();
+    await box.locator('input[type=file]').setInputFiles(workbook);
+  }
+  await inspect();
+  for(const n of [2,3,4])await box.getByLabel('选择第 '+n+' 行').check();
+  await button(box,'确认绑定所选项').click();
+  await expect(page.getByRole('alert')).toContainText('待核实');
+  await expect(page.getByRole('alert')).toContainText('1 项未提交');
+  await button(page,'刷新资产').click();
+  await inspect();
+  await expect(box.getByLabel('选择第 2 行')).toBeDisabled();
+  await expect(box.getByLabel('选择第 3 行')).toBeEnabled();
+  expect(state.writes).toHaveLength(2);
+  state.denied=true;
+  await box.getByLabel('选择第 3 行').check();
+  await button(box,'确认绑定所选项').click();
+  await expect(page.getByRole('alert')).toContainText('无权');
+  await expect(page.getByText(/P061/)).toHaveCount(0);
+});
 
 test('百泵初始清单按资产返回，缺出口和直报使用各自的模板',async({page})=>{
   const state=await fixture(page,true);
