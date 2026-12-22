@@ -2,9 +2,12 @@
 import {computed,ref,shallowRef} from 'vue';
 import {AssetApi} from '../api/asset-api.js';
 import {temperaturePoint} from './temperature.js';
+import {pointChoices} from '../assets/model.js';
+import ObjectList from '../shared/ObjectList.vue';
 
-const props=defineProps({client:Object,space:String,busy:Boolean});
-const emit=defineEmits(['select']);
+const props=defineProps({client:Object,space:String,busy:Boolean,singleDirectory:Object});
+const emit=defineEmits(['select','cancel']);
+const choices=computed(()=>props.singleDirectory?.spaceId===props.space ? pointChoices(props.singleDirectory) : []);
 const api=new AssetApi(props.client,props.space);
 const directory=shallowRef(null),groupId=ref(''),revision=ref(''),point=shallowRef(null);
 const loading=ref(false),error=ref('');
@@ -39,7 +42,23 @@ async function compare(){
 }
 </script>
 <template>
-  <fieldset :disabled="busy||loading">
+  <fieldset v-if="singleDirectory" :disabled="busy">
+    <h2>选择业务点</h2>
+    <ObjectList :scope="space" label="筛选业务点" placeholder="按来源、设备、采集点或业务点查找"
+      :items="choices" @select="emit('select',$event.data)">
+      <template #default="{item}">
+        <span><strong>{{item.label}}</strong> · {{item.data.type}} {{item.data.unit}}
+          <small>{{item.data.businessPointId}} · 实例修订 {{item.revision}}</small>
+        </span>
+        <span v-if="item.data.binding">{{item.data.binding.deviceId}} / {{item.data.binding.acquisitionPointId}}
+          <small>{{item.data.binding.stream.sourceInstanceId}} · 绑定 {{item.data.binding.bindingRevision}}</small>
+        </span>
+        <span v-else>未绑定</span>
+      </template>
+    </ObjectList>
+    <button @click="emit('cancel')">取消选择</button>
+  </fieldset>
+  <fieldset v-else :disabled="busy||loading">
     <button class="secondary" @click="reload">{{loading?'核对中…':directory?'刷新机组':'从资产选点'}}</button>
     <label v-if="directory">机组
       <select v-model="groupId" @change="revision='';clear()">

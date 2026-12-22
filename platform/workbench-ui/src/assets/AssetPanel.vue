@@ -7,6 +7,10 @@ import ObjectList from '../shared/ObjectList.vue';
 import AssetEditor from './AssetEditor.vue';
 import BindingForm from './BindingForm.vue';
 import GroupDetail from './GroupDetail.vue';
+import PointPicker from '../graph/PointPicker.vue';
+import BindingList from './BindingList.vue';
+import AssetTree from './AssetTree.vue';
+import {commitBindings} from './binding-list.js';
 import {bindingMatches, mismatch} from './model.js';
 
 const props = defineProps({preset:Object, source:Object, context:Object});
@@ -23,10 +27,12 @@ watch(route,target => {
 const data = shallowRef(null), error = ref(''), notice = ref(''), busy = ref(false);
 const dialog = ref(null), form = shallowRef(null), detail = ref(null);
 const checked = shallowRef(null), changed = shallowRef(null);
+const progress = ref('');
 const choices = computed(() => (data.value?.[tab.value] ?? []).map(row => ({
   id:row.assetId ?? row.templateId ?? row.groupId,revision:row.revision,
   label:row.name ?? row.groupId, detail:row.members?.join('、') ??
-    [row.templateId,...row.points.map(p => p.name + ' ' + (p.businessPointId ?? p.templatePointId))].join(' '),
+    [row.templateId,...row.points.flatMap(p => [p.name,p.businessPointId ?? p.templatePointId,
+      p.binding?.deviceId,p.binding?.acquisitionPointId,p.binding?.stream.sourceInstanceId])].join(' '),
   data:row
 })));
 const current = computed(() => choices.value.find(row => row.id === id.value)?.data);
@@ -70,11 +76,47 @@ function close() {
 function bind(asset, point) {
   void open('bindings',asset,point);
 }
+function locatePoint(point) {
+  close();
+  select('assets',point.assetId);
+  notice.value = point.binding.acquisitionPointId+' → '+point.businessPointId+' · 绑定修订 '+point.binding.bindingRevision;
+}
+
+async function applyList(selected) {
+  if (busy.value || !data.value?.writable || !selected.length) return;
+  busy.value = true;
+  checked.value = changed.value = null;
+  notice.value = error.value = '';
+  const active = () => live && !signal.aborted;
+  let count = 0;
+  try {
+    const fresh = await commitBindings(api, selected, active, line => {
+      progress.value = line ? '正在提交第 '+line+' 行' : '正在复核全部已选绑定';
+      if (line) count++;
+    });
+    if (!active()) return;
+    data.value = fresh;
+    select('assets',selected[0].row.assetId);
+    notice.value = '已回读确认 '+selected.length+' 项绑定。';
+  } catch (cause) {
+    if (!active()) return;
+    fail(cause,true);
+    if (readFailure(cause) !== 'DENIED') {
+      error.value = progress.value+'时中止。'+error.value+' 尚有 '+(selected.length-count)+
+        ' 项未提交。请刷新并重新预检，核对已提交行。';
+    }
+  } finally {
+    busy.value = false;
+    close();
+  }
+}
 function fail(cause, writing = false, receipt = null) {
   form.value = null;
   dialog.value?.close();
   data.value = checked.value = changed.value = null;
   notice.value = '';
+  // 清除工作台标题和当前地址里的旧定位，避免拒绝后仍展示实例标识。
+  if (readFailure(cause) === 'DENIED' && !props.preset && !props.context) emit('locate',{});
   const reasons = {
     ASSET_REVISION_CONFLICT:'修订已过时，请刷新并重新核对。',
     SNAPSHOT_REVISION_CONFLICT:'此快照修订已存在，请刷新目录。',
@@ -136,6 +178,11 @@ void load();
       <h2 v-if="preset">选择业务点</h2>
       <h1 v-else>业务资产</h1>
       <div class="actions">
+        <template v-if="data && !preset && !context">
+          <button :disabled="busy || !data.assets.length" @click="open('tree')">资产树预演</button>
+          <button :disabled="busy" @click="open('picker')">定位业务点</button>
+          <button v-if="data.writable" :disabled="busy" @click="open('list')">业务绑定 Excel</button>
+        </template>
         <button :disabled="busy" @click="load()">刷新资产</button>
         <button v-if="context && !canReturn" :disabled="busy" @click="emit('return',null)">{{changed ? '返回输入节点' : '取消并返回输入节点'}}</button>
         <button v-if="context && canReturn" class="primary" :disabled="busy"
@@ -151,6 +198,7 @@ void load();
           <button v-for="(label,key) in tabs" :key="key" :aria-pressed="tab===key" @click="select(key)">{{label}}</button>
         </div>
         <ObjectList :label="'筛选'+tabs[tab]" :scope="space+'/'+tab" :items="choices" :remember="preset ? undefined : 'assets'"
+          :placeholder="tab==='assets' ? '按实例、设备或采集点查找' : undefined"
           :empty="'暂无'+tabs[tab]" :selected="current ? {id,revision:current.revision} : null"
           @select="select(tab,$event.id)">
           <template #default="{item}">
@@ -193,11 +241,16 @@ void load();
         </template>
       </section>
     </div>
-    <dialog ref="dialog" @cancel.prevent="close">
-      <BindingForm v-if="form?.kind==='bindings'" :asset="form.item" :point="form.point" :busy="busy"
+    <dialog ref="dialog" :class="{wide:['tree','list','picker'].includes(form?.kind)}" @cancel.prevent="close">
+      <AssetTree v-if="form?.kind==='tree'" :data="data" :initial="tab==='assets' ? id : ''" @cancel="close"/>
+      <PointPicker v-else-if="form?.kind==='picker'" :client="client" :space="space" :single-directory="data"
+        @select="locatePoint" @cancel="close"/>
+      <BindingList v-else-if="form?.kind==='list'" :data="data" :busy="busy" :progress="progress"
+        @submit="applyList" @cancel="close" @denied="fail"/>
+      <BindingForm v-else-if="form?.kind==='bindings'" :asset="form.item" :point="form.point" :busy="busy"
         :preset="preset" :source="context?.source ?? source" @submit="load" @cancel="close" @denied="fail"/>
       <AssetEditor v-else-if="form" :kind="form.kind" :current="form.item" :data="data" :busy="busy" @submit="load" @cancel="close"/>
-      <p v-if="busy" role="status">正在保存并核对修订…</p>
+      <p v-if="busy && form?.kind!=='list'" role="status">正在保存并核对修订…</p>
     </dialog>
   </section>
 </template>
@@ -219,6 +272,7 @@ void load();
 .asset-panel :deep(.asset-line strong){color:var(--cyan)}
 .asset-grid>aside :deep(.object-choice){grid-template-columns:minmax(0,1fr) minmax(0,auto)}
 dialog{width:min(600px,94vw);max-height:90dvh}
+dialog.wide{width:min(990px,96vw);overflow-wrap:anywhere}
 @media(max-width:850px){
   .asset-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   aside :deep(.object-results){max-height:24dvh}
