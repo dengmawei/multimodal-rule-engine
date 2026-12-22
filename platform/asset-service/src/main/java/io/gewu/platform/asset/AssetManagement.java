@@ -128,6 +128,24 @@ public final class AssetManagement {
     });
   }
 
+  /** 先锁空间目录再复核机组修订。返回精确引用，避免把多流版本送入只支持单流的旧选点器。 */
+  public SnapshotRef freezeRoles(Access access, Identity groupId, Revision expected,
+                                 Revision revision, RoleSelection selection) {
+    access.check(true);
+
+    return sessions.transaction(mapper -> {
+      var directory = load(mapper, access.space().value(), true);
+      access.check(true);
+      var group = directory.group(groupId.value(), expected.value());
+      var content = directory.selectRoles(group, selection, origin -> stream(mapper, access, origin));
+
+      var snapshot = snapshots.freezeRoles(access.space(), groupId, revision, content);
+      catalog.persistRoles(mapper, snapshot);
+      access.check(true);
+      return snapshot.ref();
+    });
+  }
+
   public AssetBindingSnapshot read(Access access, SnapshotRef ref) {
     var result = catalog.read(access.scope(ref), ref);
     access.check(false);

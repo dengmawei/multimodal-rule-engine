@@ -37,6 +37,36 @@ class AssetDirectoryTest {
   }
 
   @Test
+  void multiRoleSelectionRequiresExactMembershipAndUsesDirectoryRevisions() {
+    var member = new MultiRoleSnapshot.Member(new Identity("pump"), Map.of());
+    var roles = Map.of(new Identity("drive"), new Identity(spec.templatePointId()));
+    var first = new Identity("P101");
+    var second = new Identity("P102");
+    var selection = new RoleSelection(roles, Map.of(), Map.of(first, member, second, member));
+    var partial = new RoleSelection(roles, Map.of(), Map.of(first, member));
+    bind(1, 1, "1");
+    directory.members("G1", "0", List.of("P101", "P102"));
+    var group = directory.group("G1", "1");
+    assertEquals("SCOPE_MISMATCH", assertThrows(WireException.class,
+        () -> directory.selectRoles(group, partial, ignored -> stream)).diagnostic().code());
+    assertEquals("BINDING_MISSING", assertThrows(WireException.class,
+        () -> directory.selectRoles(group, selection, ignored -> stream)).diagnostic().code());
+
+    bind(2, 2, "1");
+    bind(1, 3, "2");
+    var loads = new ArrayList<Origin>();
+    var content = directory.selectRoles(directory.group("G1", "3"), selection, source -> {
+      loads.add(source);
+      return stream;
+    });
+    assertEquals(List.of(origin), loads);
+    var drive = new Identity("drive");
+    assertEquals(new Revision("2"), content.bindings().get(first).get(drive).point().bindingRevision());
+    assertEquals(new Revision("1"), content.bindings().get(second).get(drive).point().bindingRevision());
+    assertThrows(UnsupportedOperationException.class, () -> content.bindings().get(first).clear());
+  }
+
+  @Test
   void onlyTheSelectedInstanceCanBeExtendedAndInheritanceCannotBeOverridden() {
     var extension = new Extension("local", "出口压力", "pressure", "FLOAT64", "kPa");
     directory.extend(directory.asset("P101", "1"), extension);

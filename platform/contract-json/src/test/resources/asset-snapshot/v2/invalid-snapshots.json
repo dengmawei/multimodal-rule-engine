@@ -1,0 +1,21 @@
+[
+  {"path":"/formatVersion","value":3,"code":"UNSUPPORTED_VERSION"},
+  {"path":"/content/streams/1/ref/spaceId","value":"plant-b","code":"SCOPE_DENIED"},
+  {"path":"/content/bindings/P002/inlet/stream/spaceId","value":"plant-b","code":"SCOPE_DENIED"},
+  {"path":"/content/bindings/P001/outlet/stream/parserRevision","value":"9","code":"STREAM_MISMATCH"},
+  {"path":"/content/bindings/P001/outlet/point/fieldPath","value":"properties.inlet","code":"FIELD_MISMATCH"},
+  {"path":"/content/componentRoles/inlet/unit","value":"bar","code":"UNIT_MISMATCH"},
+  {"path":"/content/componentRoles/outlet/type/data","value":"INT32","code":"TYPE_MISMATCH"},
+  {"path":"/content/bindings/P001/outlet","code":"BINDING_MISSING"},
+  {"path":"/content/bindings/P002","code":"BINDING_MISSING"},
+  {"path":"/content/members/P002","code":"UNEXPECTED_BINDING"},
+  {"path":"/content/members/P002/attributes/ratedPower","code":"ATTRIBUTE_MISSING"},
+  {"path":"/content/members/P001/attributes/ratedPower/unit","value":"W","code":"UNIT_MISMATCH"},
+  {"path":"/content/attributeSpecs/ratedPower/type/data","value":"STRING","code":"TYPE_MISMATCH"},
+  {"path":"/content/bindings/P002/inlet/point/businessPointId","value":"P001.inlet","code":"DUPLICATE_BINDING"},
+  {"path":"/content/bindings/P002/inlet/point/acquisitionPointId","value":"local.D001.inlet","code":"DUPLICATE_BINDING"},
+  {"path":"/content/bindings/P001/inlet/point/bindingRevision","value":"2","code":"SNAPSHOT_MISMATCH"},
+  {"path":"/content/members/P002/memberRole","value":"reserve","code":"SNAPSHOT_MISMATCH"},
+  {"path":"/content/members/P002/attributes/ratedPower/value/data/value","value":"201.0","code":"SNAPSHOT_MISMATCH"},
+  {"path":"/content/bindings/P001/outlet/point/bindingRevision","code":"WIRE_INVALID"}
+]

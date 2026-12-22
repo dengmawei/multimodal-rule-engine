@@ -139,7 +139,7 @@ def verify_assets(env, number, tokens, asset, stream, *, prepare_only=False):
             "holder": "R1 held two members across R2, released and late retain rejected"}
 
 
-def holder(env, ref, action):
+def asset_libraries(env):
     # 使用实际交付的资产模块和驱动。凭据留在本轮私有文件，运行身份不允许从页面指定。
     libs = env.root / "holder-libs"
     if not libs.exists():
@@ -149,6 +149,11 @@ def holder(env, ref, action):
             for name in archive.namelist():
                 if name.startswith("BOOT-INF/lib/") and name.endswith(".jar"):
                     (libs / Path(name).name).write_bytes(archive.read(name))
+    return libs
+
+
+def holder(env, ref, action):
+    libs = asset_libraries(env)
     source = Path(__file__).with_name("SnapshotHolder.java")
     subprocess.run(env.java + ["-cp", str(libs / "*"), str(source), str(env.root / "asset.properties"),
                                ref["spaceId"], ref["contentDigest"], action],

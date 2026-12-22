@@ -22,6 +22,8 @@ final class RecordWire {
       SourceCatalog.Offset.class, SourceCatalog.RawRecord.class,
       DataStreamContract.class, DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
       DataStreamContract.RecordPosition.class, DataStreamContract.Reading.class,
+      MultiRoleSnapshot.class, MultiRoleSnapshot.Content.class, MultiRoleSnapshot.Member.class,
+      MultiRoleSnapshot.RoleBinding.class, MultiRoleSnapshot.Attribute.class, MultiRoleSnapshot.AttributeSpec.class,
       AssetBindingSnapshot.class, AssetBindingSnapshot.SnapshotRef.class,
       AssetBindingSnapshot.TemplatePoint.class, AssetBindingSnapshot.Binding.class);
 
