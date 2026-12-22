@@ -2,6 +2,8 @@
 
 [来源目录与 Kafka 原文接口](source-catalog/README.md)说明跨来源身份、本地文件、外部快照分页与重读验证。
 
+[可配置 Kafka JSON](acquisition/kafka-json.md)在流声明 v2 中提供原文路径映射，继续输出本文的单值读数。下文的三字段限制只适用于 v1 报文。
+
 [流声明](../build-verification/src/test/resources/point-contracts/v1/stream.json) · [原始报文](../build-verification/src/test/resources/group-temperature/v1/readings.jsonl) · [展开后的单值读数](../build-verification/src/test/resources/point-contracts/v1/readings.jsonl) · [拒绝样例](../build-verification/src/test/resources/point-contracts/v1/invalid-messages.json)
 
 接入方持有来源实例和真实位点，控制方固定流声明及解析版本。设备只上报三个字段。下面是位置别名 100 的原文。
