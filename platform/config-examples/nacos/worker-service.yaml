@@ -2,6 +2,19 @@ server:
   port: ${WORKER_SERVICE_PORT:18085}
 
 gewu:
+  raw-backup:
+    # Nacos 备份总开关，默认关闭。启用需授权 ClickHouse 根地址、库及至少一个启用来源。
+    enabled: false
+    origin: ""
+    database: ""
+    sources:
+      # Nacos 按来源登记，默认关闭。启用时下列项必填，凭据路径由本机环境变量注入。
+      - enabled: false
+        space-id: ""
+        source-instance-id: ""
+        bootstrap-servers: ""
+        topic: ""
+        credentials-file: ${WORKER_RAW_CREDENTIALS_FILE:}
   strict-async:
     # 启用前指定审核过的维表来源。凭据通过 Worker 环境变量 GEWU_DEVICE_AREA_TOKEN 提供。
     enabled: false

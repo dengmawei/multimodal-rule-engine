@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ClickHouse HTTP 原生类型参数。只在本次批次内查重，位置空洞不推导为缺失。 -->
+<mapper namespace="io.gewu.platform.worker.ingress.backup.ClickHouseArchive">
+  <select id="positions">
+    SELECT DISTINCT kafka_partition, kafka_offset, payload_base64
+    FROM raw_kafka_message
+    WHERE space_id = {space:String}
+      AND source_instance_id = {source:String}
+      AND (kafka_partition, kafka_offset) IN {positions:Array(Tuple(Int32, Int64))}
+    FORMAT TabSeparated
+  </select>
+  <insert id="append">
+    INSERT INTO raw_kafka_message
+      (space_id, source_instance_id, kafka_partition, kafka_offset, payload_base64)
+    FORMAT TabSeparated
+  </insert>
+</mapper>
