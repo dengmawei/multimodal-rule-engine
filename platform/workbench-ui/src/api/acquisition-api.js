@@ -65,7 +65,10 @@ export class AcquisitionApi {
       check(identity(sourceInstanceId) === 'kafka.' + clusterId + '.' + topicId);
       check(Array.isArray(partitions) && partitions.length &&
         partitions.every(p => Number.isInteger(p) && p >= 0 && p <= 2147483647));
-      return {topic, clusterId, topicId, sourceInstanceId, partitions};
+      const origin = {topic, clusterId, topicId, sourceInstanceId, partitions};
+      // 兼容只返回元数据的来源。未提供观测时不得从连接成功推断任一消费组在运行。
+      if (value.observation) origin.observation = value.observation;
+      return origin;
     });
   }
 

@@ -30,7 +30,9 @@ async function setup(page) {
       case 'source': {
         const topic = url.searchParams.get('topic');
         const topicId = topic === 'temperature' ? state.instance : 'archive';
-        return send({topic,topicId,clusterId:'lab',sourceInstanceId:'kafka.lab.' + topicId,partitions:[0,1]});
+        if (state.disconnected) return send({code:'SOURCE_UNAVAILABLE'},503);
+        return send({topic,topicId,clusterId:'lab',sourceInstanceId:'kafka.lab.' + topicId,
+          partitions:[0,1],observation:state.observation});
       }
       case 'preview': {
         const {stream, partition, limit, position} = route.request().postDataJSON();
@@ -93,6 +95,82 @@ async function capture(page,name) {
       fullPage:name.startsWith('preview') && page.viewportSize().width >= 1000,animations:'disabled'});
   }
 }
+
+for (const width of [1440,390]) {
+  test('独立与混合压力试解析、停更和原文备份独立显示 ' + width,async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    const state = await setup(page);
+    const now = Date.parse('2026-12-22T02:03:04Z');
+    await page.clock.install({time:now});
+    state.observation = {
+      formatVersion:1,source:{spaceId:'plant-a',sourceInstanceId:'kafka.lab.tempA'},
+      reception:{state:'RECEIVING',observedAtMillis:String(now),validUntilMillis:String(now+60000)},
+      backup:{state:'DISABLED',observedAtMillis:String(now),validUntilMillis:String(now+120000)}
+    };
+    await login(page);
+    const reception = page.locator('dl div').filter({hasText:'实时接收'});
+    const backup = page.locator('dl div').filter({hasText:'原始备份'});
+    await expect(reception).toContainText('接收中');
+    await expect(backup).toContainText('已关闭');
+    await button(page,'JSON 试解析').click();
+    const trial = page.getByRole('region',{name:'JSON 试解析'});
+    await expect(trial).toContainText('0.40 MPa');
+    await expect(trial).toContainText('properties.inlet');
+    await capture(page,'preview-local-'+width);
+    await button(page,'混合来源').click();
+    await expect(trial).toContainText('0.50 MPa');
+    await expect(trial).toContainText('properties.p_in');
+    const editor = input(page,'样本 JSON');
+    const raw = (await editor.inputValue()).replace('0.50','0.40');
+    await editor.fill(raw);
+    await button(page,'试解析').click();
+    await expect(trial).toContainText('0.40 MPa');
+    await editor.fill(raw.slice(0,-1));
+    await button(page,'试解析').click();
+    await expect(trial).toContainText('试解析失败');
+    await expect(trial).toContainText('上次成功记录');
+    await expect(trial).toContainText('0.40 MPa');
+    await page.clock.fastForward(61000);
+    await expect(reception).toContainText('停更 · 未知');
+    await expect(reception).toContainText('10:03:04');
+    await expect(backup).toContainText('已关闭');
+    await capture(page,'preview-stale-'+width);
+    state.disconnected = true;
+    await button(page,'刷新来源').click();
+    await expect(page.getByText(/Kafka 来源暂不可用/)).toBeVisible();
+    await expect(reception).toContainText('10:03:04');
+    await expect(backup).toContainText('未知');
+    state.disconnected = false;
+    state.observation.reception = {state:'RECEIVING',observedAtMillis:String(now+60000),
+      validUntilMillis:String(now+120000)};
+    await button(page,'刷新来源').click();
+    await expect(reception).toContainText('接收中');
+    await expect(reception).toContainText('10:04:04');
+    state.instance = 'tempC';
+    await button(page,'刷新来源').click();
+    await expect(page.getByText('kafka.lab.tempC')).toBeVisible();
+    await expect(reception).toContainText('尚无观测');
+    await expect(backup).not.toContainText('已关闭');
+    expect(state.writes).toHaveLength(0);
+  });
+}
+
+test('异常采样只保留同实例、同分区、同声明的上次成功读数',async ({page}) => {
+  const state = await setup(page);
+  await login(page);
+  await prepare(page);
+  state.rows = [sample(1,'bad')];
+  await input(page,'起始位置').fill('2');
+  await button(page,'采样预览').click();
+  const last = page.getByRole('region',{name:'上次成功采样'});
+  await expect(last).toContainText('D2 · 分区 0 · 位置 1');
+  await expect(button(page,'批量登记')).toHaveCount(0);
+  await input(page,'分区').selectOption('1');
+  await button(page,'采样预览').click();
+  await expect(page.getByText(/分区 1 .*解析失败/)).toBeVisible();
+  await expect(last).toHaveCount(0);
+  expect(state.writes).toHaveLength(0);
+});
 
 test('授权来源、同名重建、读取迟到与声明变化均隔离旧预览',async ({page}) => {
   const state = await setup(page);
