@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "source": {
+    "spaceId": "plant-a",
+    "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ"
+  },
+  "snapshotVersion": "7",
+  "pageNumber": 1,
+  "pageSize": 2,
+  "totalPoints": 6,
+  "items": [
+    {
+      "deviceId": "D001",
+      "deviceName": "外部泵 1",
+      "pointName": "入口压力",
+      "field": {
+        "fieldPath": "properties.p_in",
+        "pointCode": "inlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    },
+    {
+      "deviceId": "D001",
+      "deviceName": "外部泵 1",
+      "pointName": "出口压力",
+      "field": {
+        "fieldPath": "properties.p_out",
+        "pointCode": "outlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    }
+  ]
+}
