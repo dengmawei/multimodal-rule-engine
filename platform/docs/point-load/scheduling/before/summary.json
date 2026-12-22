@@ -1,0 +1,264 @@
+{
+  "environmentSha256": "b02d1a61f336a31d191c2749fb2fc24dd637968a68f5990b95e9eae0dba93ae2",
+  "2": {
+    "firstOverload": "step10",
+    "phases": {
+      "warmup": {
+        "inputs": 100,
+        "confirmations": 99,
+        "inputPerSecond": 5.005,
+        "windowCounts": [
+          100,
+          99,
+          99,
+          98,
+          98
+        ],
+        "windowPerSecond": [
+          5.0,
+          4.95,
+          4.95,
+          4.9,
+          4.9
+        ],
+        "endingBacklogs": [
+          1,
+          0,
+          0
+        ],
+        "peakBacklogs": [
+          3,
+          2,
+          2
+        ],
+        "growthLast20s": 1,
+        "overload": false,
+        "peakOutstanding": 4,
+        "maxSampleGapUs": 60630,
+        "maxSendLagUs": 1289,
+        "latencyUs": {
+          "sendBroker": {
+            "p50": 1970,
+            "p99": 2873
+          },
+          "brokerIntake": {
+            "p50": 283744,
+            "p99": 567984
+          },
+          "intakeCommit": {
+            "p50": 83205,
+            "p99": 158917
+          },
+          "commitReserve": {
+            "p50": 158528,
+            "p99": 497165
+          },
+          "reserveAck": {
+            "p50": 32266,
+            "p99": 75846
+          },
+          "endToEnd": {
+            "p50": 527832,
+            "p99": 821430
+          }
+        },
+        "drainUs": 621932,
+        "afterLastBrokerUs": 819334,
+        "confirmedPerSecondIncludingDrain": 4.801
+      },
+      "steady": {
+        "inputs": 150,
+        "confirmations": 150,
+        "inputPerSecond": 5.0,
+        "windowCounts": [
+          150,
+          150,
+          150,
+          148,
+          148
+        ],
+        "windowPerSecond": [
+          5.0,
+          5.0,
+          5.0,
+          4.933,
+          4.933
+        ],
+        "endingBacklogs": [
+          0,
+          0,
+          2
+        ],
+        "peakBacklogs": [
+          2,
+          2,
+          2
+        ],
+        "growthLast20s": 0,
+        "overload": false,
+        "peakOutstanding": 3,
+        "maxSampleGapUs": 42661,
+        "maxSendLagUs": 1116,
+        "latencyUs": {
+          "sendBroker": {
+            "p50": 1437,
+            "p99": 2106
+          },
+          "brokerIntake": {
+            "p50": 200987,
+            "p99": 285040
+          },
+          "intakeCommit": {
+            "p50": 82622,
+            "p99": 126047
+          },
+          "commitReserve": {
+            "p50": 199375,
+            "p99": 487777
+          },
+          "reserveAck": {
+            "p50": 0,
+            "p99": 42237
+          },
+          "endToEnd": {
+            "p50": 371485,
+            "p99": 739147
+          }
+        },
+        "drainUs": 539624,
+        "afterLastBrokerUs": 737456,
+        "confirmedPerSecondIncludingDrain": 4.912,
+        "checkpointsAboveTwo": 0,
+        "firstAboveTwoSec": null,
+        "withinPriorLimits": true
+      },
+      "step10": {
+        "inputs": 300,
+        "confirmations": 300,
+        "inputPerSecond": 10.0,
+        "windowCounts": [
+          300,
+          181,
+          181,
+          181,
+          181
+        ],
+        "windowPerSecond": [
+          10.0,
+          6.033,
+          6.033,
+          6.033,
+          6.033
+        ],
+        "endingBacklogs": [
+          119,
+          0,
+          0
+        ],
+        "peakBacklogs": [
+          119,
+          2,
+          2
+        ],
+        "growthLast20s": 78,
+        "overload": true,
+        "peakOutstanding": 121,
+        "maxSampleGapUs": 46196,
+        "maxSendLagUs": 1108,
+        "latencyUs": {
+          "sendBroker": {
+            "p50": 1309,
+            "p99": 1994
+          },
+          "brokerIntake": {
+            "p50": 9800056,
+            "p99": 18940665
+          },
+          "intakeCommit": {
+            "p50": 82555,
+            "p99": 141273
+          },
+          "commitReserve": {
+            "p50": 118079,
+            "p99": 165995
+          },
+          "reserveAck": {
+            "p50": 17627,
+            "p99": 42265
+          },
+          "endToEnd": {
+            "p50": 10043776,
+            "p99": 19150961
+          }
+        },
+        "drainUs": 19771113,
+        "afterLastBrokerUs": 19869599,
+        "confirmedPerSecondIncludingDrain": 6.028
+      },
+      "fault": {
+        "inputs": 50,
+        "confirmations": 50,
+        "inputPerSecond": 5.0,
+        "windowCounts": [
+          50,
+          50,
+          50,
+          3,
+          2
+        ],
+        "windowPerSecond": [
+          5.0,
+          5.0,
+          5.0,
+          0.3,
+          0.2
+        ],
+        "endingBacklogs": [
+          0,
+          0,
+          48
+        ],
+        "peakBacklogs": [
+          1,
+          1,
+          48
+        ],
+        "growthLast20s": 48,
+        "overload": false,
+        "peakOutstanding": 48,
+        "maxSampleGapUs": 59011,
+        "maxSendLagUs": 868,
+        "latencyUs": {
+          "sendBroker": {
+            "p50": 1466,
+            "p99": 2162
+          },
+          "brokerIntake": {
+            "p50": 83968,
+            "p99": 201553
+          },
+          "intakeCommit": {
+            "p50": 41946,
+            "p99": 84419
+          },
+          "commitReserve": {
+            "p50": 7504705,
+            "p99": 9696198
+          },
+          "reserveAck": {
+            "p50": 41017,
+            "p99": 9771020
+          },
+          "endToEnd": {
+            "p50": 7748854,
+            "p99": 10057765
+          }
+        },
+        "drainUs": 5552464,
+        "afterLastBrokerUs": 5750728,
+        "confirmedPerSecondIncludingDrain": 3.215
+      }
+    },
+    "archiveSha256": "ee36e5fc122d1e63bc85c726f6eff7852562320af7f3843cd6d3aa2c43fb92fb"
+  }
+}

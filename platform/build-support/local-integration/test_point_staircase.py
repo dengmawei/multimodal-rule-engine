@@ -1,10 +1,10 @@
-"""用小样本检验边界，用两份独立归档核账。"""
+"""用小样本检验边界，复核阶梯负载和两轮调度短测归档。"""
 import gzip
 import json
 import unittest
 
 from fixture import PLATFORM
-from point_staircase import SECOND, overload
+from point_staircase import SECOND, SHORT_PLAN, overload
 from point_staircase_report import analyze, backlog, report, timeline
 
 
@@ -68,6 +68,43 @@ class Archive(unittest.TestCase):
         proof["periods"][1].update(seconds=60, rate=50)
         with self.assertRaisesRegex(AssertionError, "wrong phase"):
             analyze(proof, 2)
+
+
+class Scheduling(unittest.TestCase):
+    root = PLATFORM / "docs/point-load/scheduling"
+
+    def test_pair(self):
+        runs = []
+        environments = []
+        for name, commit in (("before", "c212a9482c0f002c477b5296e0e5bbd645b948e6"),
+                             ("after", "274f69fd7311201f4845d3b759cbc5ed24427427")):
+            report(self.root / name, short_commit=commit)
+            environments.append(json.loads((self.root / name / "environment.json").read_bytes()))
+            with gzip.open(self.root / name / "batch-2/run.json.gz", "rb") as stream:
+                runs.append(json.load(stream))
+        # 两次独立构建的服务 JAR 各有摘要，输入生成器、探针、算子包及 UI 必须一致。
+        for key in ("driver", "probe", "loopback"):
+            self.assertEqual(environments[0][key], environments[1][key])
+        assets = [{k: v for k, v in env["artifacts"].items() if not k.endswith(".jar")} for env in environments]
+        self.assertTrue(assets[0])
+        self.assertEqual(*assets)
+        before, after = runs
+        for key in ("operation", "graph", "sourceInstance", "topic"):
+            self.assertNotEqual(before[key], after[key])
+        self.assertEqual([r["raw"] for r in before["records"]], [r["raw"] for r in after["records"]])
+
+    def test_foreign_lookup_duplicate_put_and_early_release(self):
+        for error in ("lookup", "put", "release"):
+            with gzip.open(self.root / "after/batch-2/run.json.gz", "rb") as stream:
+                proof = json.load(stream)
+            if error == "lookup":
+                proof["fault"]["lookups"][-1] = proof["receiver"][-1]["effectId"]
+            elif error == "put":
+                proof["receiver"].append(proof["receiver"][551])
+            else:
+                proof["fault"]["resume"] = proof["fault"]["lost"]
+            with self.subTest(error=error), self.assertRaises(AssertionError):
+                analyze(proof, 2, SHORT_PLAN)
 
 
 if __name__ == "__main__":
