@@ -83,6 +83,16 @@ public final class PartitionDelivery {
     return queues.values().stream().mapToLong(Deque::size).sum();
   }
 
+  Status pending(Identity target) {
+    var queue = queues.get(target);
+    return queue == null || queue.isEmpty() ? null : status(queue.getFirst());
+  }
+
+  int outstanding(Identity target) {
+    var queue = queues.get(target);
+    return queue == null ? 0 : queue.size();
+  }
+
   /** 每个目标只展示阻塞队首，清空后保留最近确认。新输出不能掩盖先前丢失的回执。 */
   List<Status> observed() {
     return latest.entrySet().stream().map(entry -> {

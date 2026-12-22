@@ -156,6 +156,16 @@ public final class PartitionCoordinator implements AutoCloseable {
     return deliveries.status(effect);
   }
 
+  synchronized Status pending(Identity target) {
+    requireLive();
+    return deliveries.pending(target);
+  }
+
+  synchronized int outstanding(Identity target) {
+    requireLive();
+    return deliveries.outstanding(target);
+  }
+
   record Observation(Boundary start, Boundary head, Permit permit, List<Status> deliveries, long outstanding) {}
 
   /** 在同一分区锁下取得不可变的头、许可和交付进度。只读方不取得写权或负载。 */
@@ -175,6 +185,10 @@ public final class PartitionCoordinator implements AutoCloseable {
 
   /** 每次仅处理指定目标的队首。预留提交成功的调用者独占一次 PUT，恢复和后续轮询只有 GET 权限。 */
   public Optional<Status> deliverNext(Grant sender, Sink sink) {
+    return deliverNext(sender, sink, () -> {});
+  }
+
+  Optional<Status> deliverNext(Grant sender, Sink sink, Runnable beforeRequest) {
     var target = sink.target();
     var endpoint = sink.endpoint();
     Attempt attempt;
@@ -202,6 +216,8 @@ public final class PartitionCoordinator implements AutoCloseable {
     }
 
     try {
+      // 预留后可能已暂停或换版。出网前复核控制修订，失败时保留原尝试，恢复只能查证。
+      beforeRequest.run();
       var reply = payload == null ? sink.query(attempt) : sink.put(attempt, payload);
       synchronized (this) {
         // 网络等待期间可能已经换主。迟到答复不能代替新持有者写入。

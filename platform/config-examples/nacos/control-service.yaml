@@ -73,6 +73,12 @@ gewu:
     point-lifecycle-enabled: false
     # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
     point-batch-size: 16
+    # Nacos 可选，启用均温生命周期时全空间并发交付键上限（含在途请求），1～32，默认 4。
+    point-delivery-concurrency: 4
+    # Nacos 可选，启用均温生命周期时等待执行的交付键上限，1～1024，默认 32；满时下轮继续。
+    point-delivery-queue-capacity: 32
+    # Nacos 可选，启用均温交付时每规则每目标未结清笔数上限，32～65536，默认 128；不足一批暂停取数。
+    point-delivery-backlog-limit: 128
     # 启用生命周期后换版最长等待毫秒，默认 30000，超时拒绝。
     point-transfer-wait-millis: 30000
     # 固定回执目标，默认空不外发。标识/修订/HTTP源站，逗号分隔，需运行文件中的对应令牌。
