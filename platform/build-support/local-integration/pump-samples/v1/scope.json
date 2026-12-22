@@ -1,0 +1,5 @@
+{
+  "repair": {"pump": "P061", "field": "outlet", "point": "D061.outlet"},
+  "confirmedProducerRanges": [["P001", "P061"], ["P063", "P100"]],
+  "confirmedConsumers": {"G1": ["P001", "P060"], "G2": ["P061", "P100"]}
+}

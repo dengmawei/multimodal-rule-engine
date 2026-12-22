@@ -1,0 +1,14 @@
+case,step,position,state,P101_ageMs,P102_ageMs,meanC
+timeline,1,100,MISSING,0,,
+timeline,2,101,READY,0,0,25.0
+timeline,4,102,READY,0,5000,30.0
+timeline,6,103,READY,0,9000,35.0
+timeline,7,103,REPLAY,0,9000,
+timeline,9,104,READY,0,10000,35.0
+timeline,12,106,EXPIRED,0,15000,
+timeline,13,107,READY,1000,0,37.0
+beforeExpiry,1,100,MISSING,0,,
+beforeExpiry,2,101,READY,0,0,25.0
+beforeExpiry,3,102,READY,0,5000,30.0
+beforeExpiry,4,103,READY,0,9000,35.0
+beforeExpiry,5,105,READY,0,14999,36.0

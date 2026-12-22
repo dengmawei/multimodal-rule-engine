@@ -1,0 +1,24 @@
+{
+  "timeline": [
+    {"read": 100},
+    {"read": 101},
+    {"enableTarget": "B"},
+    {"read": 102},
+    {"disconnect": "restored"},
+    {"read": 103},
+    {"read": 103},
+    {"enableTarget": "C"},
+    {"read": 104},
+    {"subscribe": "first"},
+    {"resume": "restored"},
+    {"read": 106},
+    {"read": 107}
+  ],
+  "beforeExpiry": [
+    {"read": 100},
+    {"read": 101},
+    {"read": 102},
+    {"read": 103},
+    {"read": 105}
+  ]
+}
