@@ -33,6 +33,8 @@ Windows、Temurin 17.0.19、Maven 3.9.10、Node 24.14.1、Chrome 159.0.8154.113�
 
 ## 复跑与交接
 
+合入包含 #54 和 #57 的 `934ae6d` 后，在 [7182401](https://github.com/dengmawei/multimodal-rule-engine/commit/71824015e2b4e318a060d41a1dbe6d778e879ee2) 按[目录同步入口](../acquisition/catalog-sync/README.md)补充外部 Excel 转 JSONL 提示。重跑生产构建、133 项单测和 `npm.cmd run test:browser -- assets.spec.mjs source-catalog.spec.mjs scenarios.spec.mjs graph-temperature.spec.mjs` 的 40 项 Chrome 用例，全部通过。两轮测试有重叠，不累加。真实代理截图和回读取自文首实现版本。
+
 在 platform 运行全量构建后进入前端。下例按[隔离联调](../local-integration/README.md)准备依赖和 Python 环境。报告文件须为新路径。浏览器截图与联验分别输出。构建、全量 Maven verify、123 项单测、采集与资产及均温编排 43 项 Chrome 测试通过。
 
 ~~~powershell
