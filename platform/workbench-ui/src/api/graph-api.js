@@ -1,3 +1,4 @@
+import {checkGuidance} from '../graph/port-contract.js';
 import {checkTransfer} from '../run/diagnostics.js';
 import {templateSource} from './scenario-api.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
@@ -46,6 +47,7 @@ function parseAnalysis(value){
     if(!digest.test(row.packageDigest)||typeof row.normalizedConfigJson!=='string')throw new Error('RESPONSE_INVALID');
     array(row.ports,256).forEach(port=>{
       identity(port.portId);if(!['INPUT','OUTPUT'].includes(port.direction))throw new Error('RESPONSE_INVALID');
+      if(port.guidance!=null)checkGuidance(port.guidance,identity,array);
       if(port.fields!=null){
         if(port.direction!=='OUTPUT')throw new Error('RESPONSE_INVALID');
         array(port.fields,10000).forEach(field=>{

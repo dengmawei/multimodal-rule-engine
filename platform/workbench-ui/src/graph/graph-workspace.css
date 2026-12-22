@@ -64,7 +64,15 @@
 .connections .wire{stroke:var(--cyan);stroke-width:1.8;fill:none;stroke-linejoin:round;filter:drop-shadow(0 0 3px #41d9ff55)}
 .connections .broken{stroke:var(--amber);stroke-dasharray:6 5}
 .connections .drawing{stroke-dasharray:4;opacity:.8}
-.graph-canvas:has(.graph-port-selected) .graph-port[data-direction=INPUT]{border-color:#beacff;box-shadow:0 0 10px #936fff66}
+.graph-port[data-direction=INPUT][data-match=compatible]{border-color:var(--good);color:var(--good);background:var(--confirmed);box-shadow:0 0 0 2px var(--confirmed)}
+.graph-port[data-match=compatible]::before{content:"✓"}
+.graph-port[data-direction=INPUT][data-match=incompatible]{border-style:dashed;color:var(--muted);background:var(--raised)}
+.graph-port[data-direction=INPUT][data-match=rejected]{color:var(--red);border-color:var(--red);background:var(--critical)}
+.graph-port:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.graph-port small{color:inherit;font-size:11px}
+.graph-ports:has(.graph-port small){flex-direction:column;align-items:flex-start}
+.graph-ports .graph-port:has(small){justify-content:space-between;width:95%;gap:4px;white-space:normal}
+.graph-workbench .graph-node-handle{display:inline-block;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .graph-node{position:absolute;z-index:1;width:186px;min-height:96px;padding:7px;background:var(--node);border:1px solid var(--control);border-radius:6px;box-shadow:0 4px 12px #02071021}
 .graph-node-selected{border-color:var(--cyan);box-shadow:0 0 0 2px #3adff632,0 0 22px #1bdcf420}
 .graph-node-handle{border:0;background:none;justify-content:flex-start;padding:6px 4px;font-weight:700;max-width:72%;white-space:nowrap;overflow:hidden;cursor:move;touch-action:none;font-size:13px}

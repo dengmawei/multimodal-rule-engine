@@ -6,6 +6,7 @@ import PreviewPane from './PreviewPane.vue';
 const props=defineProps({
   session:{type:Object,required:true},descriptor:{type:Object,required:true},baseline:{type:Object,required:true},
   api:{type:Object,required:true},pluginOrigin:{type:String,required:true},validate:{type:Function,required:true},
+  references:{type:Array,default:()=>[]},
   sources:{type:/** @type {import('vue').PropType<any[]>} */(Array),default:()=>[]},inGraph:Boolean
 });
 const emit=defineEmits(['change','status','diagnostic','reload']);
@@ -48,6 +49,20 @@ function help(field){
   return field.rule.title?'按参数名称和取值要求填写。发布者未补充用途说明。':'包内未提供用途说明，请向发布者确认后填写。';
 }
 
+function restoreFields(baseline,refs){
+  const form=formModel(schemaText,baseline);
+  for(const field of form.fields){
+    const ref=refs.find(r=>r.parameter===field.key&&r.fieldId===field.value);
+    if(ref)field.inherited={...ref,label:ref.nodeId+' / '+ref.portId+' → '+ref.toPort+' · '+ref.fieldId};
+  }
+  return form;
+}
+function chosenFields(){
+  return model.value?.fields.filter(f=>f.enabled&&f.inherited).map(f=>{
+    const {label,...ref}=f.inherited;
+    return ref;
+  })??props.references;
+}
 async function init(){
   try{
     const raw=await props.api.configurationSchema(props.session);
@@ -59,7 +74,7 @@ async function init(){
       key,title:rule?.title||key,description:rule?.description,required:schema.required?.includes(key),
       constraints:JSON.stringify(rule,null,2)
     }));
-    model.value=formModel(raw,props.baseline);
+    model.value=restoreFields(props.baseline,props.references);
     mode.value='form';
     emit('status','ACTIVE');
   }catch(e){
@@ -70,9 +85,10 @@ async function init(){
 }
 void init();
 function inputValue(field,event,picker=false){
-  // 同名路径可来自不同输出。仅在编辑会话中保留来源，传输契约仍使用声明的标量。
+  // 同名路径可来自不同输出，使用所选选项的完整身份，不能按路径反查第一项。
   const option=picker?props.sources[event.target.selectedIndex-1]:null;
-  field.inherited=option?{key:sourceKey(option),label:fieldLabel(option)}:null;
+  field.inherited=option?{key:sourceKey(option),label:fieldLabel(option),parameter:field.key,
+    nodeId:option.node?.nodeId??option.id,portId:option.fromPort,toPort:option.toPort,fieldId:option.path}:null;
   field.value=event.target.value;
   if(picker)event.target.value='';
   change();
@@ -104,7 +120,7 @@ function switchPage(){
     }
     emit('status','WAIT_READY');mode.value='plugin';
   }else{
-    try{model.value=formModel(schemaText,props.baseline);}catch{feedback.value='当前内容需使用算子自带页面。';return;}
+    try{model.value=restoreFields(props.baseline,chosenFields());}catch{feedback.value='当前内容需使用算子自带页面。';return;}
     mode.value='form';emit('status','ACTIVE');
   }
   revision++;feedback.value='';
@@ -147,7 +163,7 @@ watch(available,(current,previous)=>{
   }
 });
 onBeforeUnmount(dispose);
-defineExpose({readConfig,dispose});
+defineExpose({readConfig,dispose,chosenFields});
 </script>
 <template>
   <div class="operator-form">
@@ -176,7 +192,7 @@ defineExpose({readConfig,dispose});
             <label v-if="unixTime(field)" class="time-choice">本机时间 · {{Intl.DateTimeFormat().resolvedOptions().timeZone}}
               <input type="datetime-local" step="0.001" :value="localTime(field.value)" @change="setTime(field,$event)">
             </label>
-            <select v-if="field.rule.enum" v-model="field.value" :aria-label="field.title" @change="change">
+            <select v-if="field.rule.enum" v-model="field.value" :aria-label="field.title" @change="field.inherited=null;change()">
               <option v-if="!field.rule.enum.includes(field.value)" :value="field.value" disabled>{{field.value===''?'请选择':field.value}}</option>
               <option v-for="option in field.rule.enum" :key="option" :value="option">{{option}}</option>
             </select>

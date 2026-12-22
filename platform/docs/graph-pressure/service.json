@@ -1,0 +1,63 @@
+{
+  "scope": "real-Chrome-Nginx-graph-two-services-MySQL-MinIO",
+  "browserVersion": "159.0.8154.113",
+  "steps": [
+    "open-saved-rule",
+    "canvas-move",
+    "restore-port-on-existing-edge",
+    "updated-port-keeps-invalid-edge",
+    "invalid-edge-saved-and-reopened",
+    "repair-with-bundled-page-and-preview",
+    "lost-save-receipt-recovered",
+    "home-conflict",
+    "stored-plan-reopened",
+    "unadmitted-config-keeps-saved-baseline"
+  ],
+  "home": {
+    "node": "clean-a",
+    "base": "4",
+    "returned": true,
+    "compared": "5"
+  },
+  "localRecovery": {
+    "base": "4",
+    "reauthenticated": true,
+    "localTitleRetained": true
+  },
+  "guidedPorts": 6,
+  "reopenedPorts": 6,
+  "originalSave": {
+    "writes": 1,
+    "method": "GET",
+    "resultRevision": "5"
+  },
+  "conflict": {
+    "base": "4",
+    "server": "5",
+    "diffVisible": true,
+    "saveDisabled": true
+  },
+  "persistedLayout": {
+    "left": "63px",
+    "top": "55px"
+  },
+  "configurationSaveRejected": {
+    "httpStatus": 422,
+    "baseRevision": "5",
+    "localEditRetained": true,
+    "savedConfigurationUnchanged": true
+  },
+  "persistedRevision": "5",
+  "releasedSessions": 4,
+  "delegatedWriteDeniedBeforeRead": true,
+  "stalePreviewRejected": true,
+  "executedArtifactSha256": {
+    "package-service": "f904e6414db8b928681cc4a39f5b57ab716c4a37e7ebc18183297d55b8650f97",
+    "workbench-service": "d7d595ed0b8503a076528efe17094594083eaa0b5342a336b8df0264412789e8",
+    "plugin-verifier": "827ecd4f7b9b84d3e9eea9e950c4cde399d131eeea91e1c8f857f94a4faeb009",
+    "assets\\index-3ZCHo_L1.css": "74bc9cb2de4a2bd6f1b5b119fb3ab694aa6d29da661594ca28a272cc9d4e95f5",
+    "assets\\index-CO2-JMCa.js": "3c17f80d264eb80e6e4fc4ebadeef56dbbabcb2c9644f628db1df8b37290e186",
+    "index.html": "e02d0efe0357cab40ed51a96ba04efbeb61bea73fa05384a260f00810ae3cfd0"
+  },
+  "complete": true
+}

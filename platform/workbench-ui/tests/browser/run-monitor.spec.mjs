@@ -402,3 +402,28 @@ test('reconnect 阈值、首页共用摘要、停更、失联和重连、拒读�
   await expect(page.locator('.observations:visible')).toContainText('没有运行观测权限');
   await expect(rows(page)).toHaveCount(0);
 });
+
+test('运行图可定位，拖动和投放均不修改图或请求草稿写入',async({page})=>{
+  const writes=[];
+  page.on('request',request=>{
+    if(request.method()!=='GET'&&request.url().includes('/graphs'))writes.push(request.method());
+  });
+  await login(page);
+  await page.getByLabel('查询正式运行').fill('G1');
+  await rows(page).click();
+  const canvas=page.locator('.observations .graph-canvas');
+  const selected=canvas.locator('.graph-node-selected');
+  await expect(selected).toHaveAttribute('data-node-id','associate');
+  const positions=()=>canvas.locator('.graph-node').evaluateAll(nodes=>nodes.map(n=>n.style.cssText));
+  const prior=await positions();
+  await selected.locator('button').dragTo(canvas,{targetPosition:{x:12,y:12}});
+  const dataTransfer=await page.evaluateHandle(()=>{
+    const transfer=new DataTransfer();
+    transfer.setData('application/x-gewu-package','test');
+    return transfer;
+  });
+  await canvas.dispatchEvent('drop',{dataTransfer});
+  await expect(canvas.locator('.graph-port,[draggable=true]')).toHaveCount(0);
+  expect(await positions()).toEqual(prior);
+  expect(writes).toEqual([]);
+});

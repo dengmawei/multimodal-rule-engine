@@ -14,22 +14,24 @@ const marker=useId();
 const nodeWidth=186,nodeHeight=120;
 const selection=node=>emit('select',node);
 watch(pendingPort,()=>cursor.value=null);
-watch(graph,()=>moving.value=null);
+watch([graph,writable],()=>moving.value=null);
 function drop(event){
   if(!writable.value)return;
   const rect=canvas.value.getBoundingClientRect();
   emit('drop',event.dataTransfer?.getData('application/x-gewu-package'),
     bounded({x:(event.clientX-rect.left)/zoom.value-24,y:(event.clientY-rect.top)/zoom.value-15}));
 }
-function locate(id){
+function locate(id,portId=undefined){
   const node=graph.value.nodes.find(item=>item.nodeId===id);
   if(!node)return false;
   selection(node);
   void nextTick(()=>{
     const card=Array.from(canvas.value?.querySelectorAll('.graph-node')??[])
       .find(element=>element.getAttribute('data-node-id')===id);
-    card?.querySelector('button')?.focus({preventScroll:true});
-    card?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const port=portId&&Array.from(card?.querySelectorAll('[data-port-id]')??[])
+      .find(element=>element.getAttribute('data-port-id')===portId);
+    (port&&!port.disabled?port:card?.querySelector('button'))?.focus({preventScroll:true});
+    (port||card)?.scrollIntoView({block:'nearest',inline:'nearest'});
   });
   return true;
 }
@@ -40,27 +42,31 @@ function navigate(event,index){
   event.preventDefault();
   locate(graph.value.nodes[Math.max(0,Math.min(last,next))].nodeId);
 }
-defineExpose({locate,defaultPosition,reset:()=>surface.value?.scrollTo({left:0,top:0})});
+defineExpose({locate,defaultPosition,arrange,reset:()=>surface.value?.scrollTo({left:0,top:0})});
 function bounded(position){return {x:Math.round(Math.max(12,Math.min(2400,position.x))),
   y:Math.round(Math.max(12,Math.min(2200,position.y)))};}
 function positionOf(node,index=graph.value?.nodes.indexOf(node)??0){
   if(moving.value?.nodeId===node.nodeId)return moving.value.position;
   const value=props.positions?.[node.nodeId];
   if(value&&typeof value.x==='number'&&typeof value.y==='number'&&Number.isFinite(value.x)&&Number.isFinite(value.y))return bounded(value);
-  return {x:30+(index%3)*234,y:38+Math.floor(index/3)*166};
+  return fallback.value[node.nodeId]??{x:30+(index%3)*234,y:38+Math.floor(index/3)*166};
 }
+const fallback=computed(()=>arrange(graph.value.nodes.map(n=>n.nodeId)));
 function defaultPosition(){
   const occupied=graph.value.nodes.map(positionOf);
-  for(let index=0;index<=occupied.length;++index){
-    const candidate={x:30+(index%3)*234,y:38+Math.floor(index/3)*166};
-    if(!occupied.some(point=>Math.abs(point.x-candidate.x)<nodeWidth+8&&Math.abs(point.y-candidate.y)<nodeHeight+8))return candidate;
+  const bottoms=occupied.map((point,i)=>point.y+heightOf(graph.value.nodes[i]));
+  for(let y=38;y<=Math.max(38,...bottoms)+nodeHeight+46;y+=nodeHeight+46){
+    for(const x of [30,264,498]){
+      if(!occupied.some((other,i)=>Math.abs(other.x-x)<nodeWidth+8&&other.y<y+nodeHeight+8&&bottoms[i]+8>y))
+        return {x,y};
+    }
   }
-  return {x:30,y:38+Math.ceil(occupied.length/3)*166};
+  return {x:30,y:Math.max(...bottoms)+46};
 }
 const size=computed(()=>{
   const positions=graph.value?.nodes.map(positionOf)??[];
   return {width:Math.max(320,...positions.map(point=>point.x+nodeWidth+30))+'px',
-    zoom:zoom.value,height:Math.max(300,...positions.map(point=>point.y+nodeHeight+45))+'px'};
+    zoom:zoom.value,height:Math.max(300,...positions.map((point,i)=>point.y+heightOf(graph.value.nodes[i])+45))+'px'};
 });
 function beginMove(event,node){
   if(event.button!==0||!writable.value)return;
@@ -78,13 +84,28 @@ function endMove(event){
   const drag=moving.value;
   if(drag?.pointer!==event.pointerId)return;
   moving.value=null;
-  if(event.type==='pointercancel'||(drag.position.x===drag.origin.x&&drag.position.y===drag.origin.y))return;
+  if(!writable.value||event.type==='pointercancel'||(drag.position.x===drag.origin.x&&drag.position.y===drag.origin.y))return;
   emit('move',drag.nodeId,drag.position);
 }
 // 端口可能换行，用渲染后的画布坐标连接到实际端口。缩放和滚动不改变局部偏移。
-const anchors=shallowRef({});
+const anchors=shallowRef({}),heights=shallowRef(new Map());
+const heightOf=node=>Math.max(nodeHeight,heights.value.get(node.nodeId)??0);
+function arrange(order){
+  const positions={};
+  let y=38;
+  for(let i=0;i<order.length;i+=3){
+    const row=order.slice(i,i+3);
+    row.forEach((id,index)=>positions[id]={x:30+index*234,y});
+    y+=Math.max(nodeHeight,...row.map(id=>heights.value.get(id)??0))+46;
+  }
+  return positions;
+}
 const anchorKey=(node,direction,port)=>JSON.stringify([node,direction,port]);
 function measure(){
+  const measured=new Map();
+  for(const card of canvas.value.querySelectorAll('.graph-node'))measured.set(card.dataset.nodeId,card.offsetHeight);
+  if(measured.size!==heights.value.size||[...measured].some(([id,h])=>heights.value.get(id)!==h))
+    heights.value=measured;
   const next={};
   for(const port of canvas.value.querySelectorAll('[data-port-id]')){
     const id=port.closest('.graph-node').dataset.nodeId;
@@ -100,11 +121,12 @@ function line(edge){
   if(!from||(!to&&edge.to))return '';
   const a=positionOf(from),x=a.x+nodeWidth,y=a.y+(anchors.value[anchorKey(from.nodeId,'OUTPUT',edge.from.portId)]||72);
   const b=to?positionOf(to):cursor.value,end=b.y+(to?anchors.value[anchorKey(to.nodeId,'INPUT',edge.to.portId)]||72:0);
-  if(b.x>x+30){
+  if(b.x>x+4){
     const bend=(b.x+x)/2;
     return `M${x},${y} C${bend},${y} ${bend},${end} ${b.x},${end}`;
   }
-  const mid=Math.abs(y-end)<120?Math.max(y,end)+52:Math.min(y,end)+65;
+  const mid=to&&Math.abs(a.y-b.y)<nodeHeight
+    ?Math.max(a.y+heightOf(from),b.y+heightOf(to))+16:Math.min(y,end)+65;
   return `M${x},${y} h18 V${mid} H${Math.max(2,b.x-18)} V${end} H${b.x}`;
 }
 function track(event){
@@ -131,7 +153,7 @@ function track(event){
         :data-node-id="node.nodeId"
         :class="{'graph-node-selected':selected===node.nodeId,'needs-review':hasIssue?.(node)}" data-testid="graph-node"
         :style="{left:positionOf(node,index).x+'px',top:positionOf(node,index).y+'px'}">
-        <button class="graph-node-handle" type="button" @click="selection(node)" @keydown="navigate($event,index)" @pointerdown="beginMove($event,node)"
+        <button class="graph-node-handle" type="button" :title="(titleOf?.(node)||node.operatorType)+' / '+node.nodeId" @click="selection(node)" @keydown="navigate($event,index)" @pointerdown="beginMove($event,node)"
           @pointermove="move" @pointerup="endMove" @pointercancel="endMove">{{ titleOf?.(node) || node.operatorType }}</button>
         <slot :node="node"/>
       </article>

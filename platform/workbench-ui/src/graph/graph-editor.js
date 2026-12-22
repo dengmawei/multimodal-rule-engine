@@ -1,5 +1,27 @@
 import {identity} from '../preview/wire-values.js';
 
+// 字段来源属于编辑器。业务配置继续传算子声明的标量，断线或上游删除不改写下游引用。
+// 只有目标参数被显式改写、删除或换包时才清除，撤销和本地恢复沿用同一份编辑快照。
+export function fieldReferences(draft){
+  if(!Array.isArray(draft?.editor?.fieldReferences))return [];
+  const configs=new Map();
+  return draft.editor.fieldReferences.filter(ref=>{
+    const target=draft.graph.nodes.find(node=>node.nodeId===ref?.target);
+    if(!target||target.packageDigest!==ref.digest||target.catalogGeneration!==ref.generation
+      ||![ref.parameter,ref.nodeId,ref.portId,ref.fieldId,ref.toPort,ref.key].every(v=>typeof v==='string'))return false;
+    if(!configs.has(target)){
+      try{configs.set(target,JSON.parse(target.configJson));}catch{return false;}
+    }
+    return configs.get(target)?.[ref.parameter]===ref.fieldId;
+  });
+}
+
+export function withReferences(draft,node,choices){
+  const others=fieldReferences(draft).filter(ref=>ref.target!==node.nodeId);
+  const added=choices.map(choice=>({...choice,target:node.nodeId,digest:node.packageDigest,generation:node.catalogGeneration}));
+  return {...draft.editor,fieldReferences:[...others,...added]};
+}
+
 const blank=()=>({draft:null,templateSource:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
   pending:false,analyzing:false,error:null});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
@@ -32,7 +54,12 @@ export class GraphEditor {
     const layoutOnly=!change.graph&&this.state.analysis!=null;
     this.discardPreview();
     this.sequence++;
-    this.publish({localRevision:this.state.localRevision+1,draft:{...this.state.draft,...change},dirty:true,analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
+    const draft={...this.state.draft,...change};
+    if(change.graph&&Array.isArray(draft.editor.fieldReferences)){
+      draft.editor={...draft.editor,fieldReferences:fieldReferences(draft)};
+    }
+    this.publish({localRevision:this.state.localRevision+1,draft,dirty:true,
+      analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
   }
   // 仅在服务端重读成功后展示本地内容。不同基准只允许比对，不能把本地内容套到新修订提交。
   async restoreLocal(copy){
