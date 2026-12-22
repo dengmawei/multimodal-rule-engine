@@ -71,7 +71,10 @@ public class PointLifecycleConfiguration {
       }
     }
     return new PointSessions(db, tx, protection, source, topic, space, sinks,
-        env.getProperty("gewu.run-start.point-batch-size", Integer.class, 16));
+        env.getProperty("gewu.run-start.point-batch-size", Integer.class, 16),
+        env.getProperty("gewu.run-start.point-delivery-concurrency", Integer.class, 4),
+        env.getProperty("gewu.run-start.point-delivery-queue-capacity", Integer.class, 32),
+        env.getProperty("gewu.run-start.point-delivery-backlog-limit", Integer.class, 128));
   }
 
   @Bean
@@ -82,10 +85,11 @@ public class PointLifecycleConfiguration {
 
   @Bean(destroyMethod="shutdownNow")
   ScheduledExecutorService pointDriver(PointLifecycle lifecycle, PointSessions sessions) {
-    var executor = Executors.newScheduledThreadPool(2);
-    // 清理维持秒级节奏。取数和交付由同一串行任务驱动，慢轮结束前不会调度下一轮。
+    var executor = Executors.newScheduledThreadPool(3);
+    // 清理、串行取数和交付扫描各自推进。目标请求只占用有界交付池。
     schedule(executor, lifecycle::settle, 1000);
     schedule(executor, sessions::advance, 20);
+    schedule(executor, sessions::dispatch, 20);
     return executor;
   }
 

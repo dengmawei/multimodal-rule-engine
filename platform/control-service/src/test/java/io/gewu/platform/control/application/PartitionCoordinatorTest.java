@@ -14,6 +14,7 @@ import io.gewu.platform.plan.ResultDelivery.Receipt;
 import io.gewu.platform.plan.ResultDelivery.State;
 import io.gewu.platform.plan.ResultDelivery.Target;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
@@ -112,17 +113,17 @@ class PartitionCoordinatorTest {
   @Test void boundedDrainRechecksAuthorizationBeforeEveryAttempt() {
     var sink = new Endpoint();
     queued(4, sink);
-    var pump = new PointDelivery(System::nanoTime);
+    var pump = new PointDelivery(System::nanoTime, 2, 1);
     var checks = new ArrayList<Integer>();
     Runnable verify = () -> {
       checks.add(sink.puts.size());
       if (checks.size() == 4) throw new SecurityException();
     };
-    var targets = List.of(sink.target);
+    var key = new PointDelivery.Key("g", a);
     var sinks = Map.<Target, Sink>of(sink.target, sink);
-    assertTrue(pump.drain(List.of(control), targets, sinks, 2, verify));
+    pump.drain(key, List.of(control), sinks, 2, verify, () -> {});
     assertEquals(2, control.observe().outstanding());
-    assertThrows(SecurityException.class, () -> pump.drain(List.of(control), targets, sinks, 2, verify));
+    assertThrows(SecurityException.class, () -> pump.drain(key, List.of(control), sinks, 2, verify, () -> {}));
     assertEquals(List.of(0, 1, 2, 3), checks);
     assertEquals(3, sink.puts.size());
     assertEquals(1, control.observe().outstanding());
@@ -136,11 +137,12 @@ class PartitionCoordinatorTest {
     delayed.finding = Finding.UNKNOWN;
     queued(3, delayed, other);
     var time = new java.util.concurrent.atomic.AtomicLong();
-    var pump = new PointDelivery(time::get);
+    var pump = new PointDelivery(time::get, 2, 1);
     var targets = List.of(delayed.target, other.target);
     var sinks = Map.<Target, Sink>of(delayed.target, delayed, other.target, other);
     other.duringPut = () -> assertEquals(1, delayed.puts.size());
-    Runnable drain = () -> pump.drain(List.of(control), targets, sinks, 16, () -> {});
+    Runnable drain = () -> targets.forEach(target -> pump.drain(
+        new PointDelivery.Key("g", target.targetId()), List.of(control), sinks, 16, () -> {}, () -> {}));
     drain.run();
     assertEquals(3, other.puts.size());
     assertEquals(3, control.observe().outstanding());
@@ -156,8 +158,126 @@ class PartitionCoordinatorTest {
     time.addAndGet(1_000_000_000L);
     drain.run();
     assertEquals(List.of(delayed.puts.get(0), delayed.puts.get(0)), delayed.queries);
+    System.out.println("unknown PUT " + delayed.puts + " GET at 1s, 2s " + delayed.queries);
     assertEquals(3, delayed.puts.size());
     assertEquals(0, control.observe().outstanding());
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      assertTrue(latch.await(10, TimeUnit.SECONDS), "delivery did not progress");
+    } catch (InterruptedException interrupted) {
+      throw new AssertionError(interrupted);
+    }
+  }
+
+  @Test void blockedPutIsExclusiveAcrossScansWhileAnotherTargetFinishes() {
+    var slow = new Endpoint();
+    var fast = new Endpoint();
+    fast.target = new Target(b, new Revision("7"));
+    slow.finding = Finding.UNKNOWN;
+    queued(3, slow, fast);
+    var sinks = Map.<Target, Sink>of(slow.target, slow, fast.target, fast);
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var completed = new CountDownLatch(1);
+    var returned = new CountDownLatch(1);
+    slow.duringPut = () -> {
+      entered.countDown();
+      await(release);
+    };
+    var slowKey = new PointDelivery.Key("g", a);
+    var fastKey = new PointDelivery.Key("g", b);
+    var duplicate = new java.util.concurrent.atomic.AtomicBoolean();
+    try (var pump = new PointDelivery(System::nanoTime, 2, 1)) {
+      var slowWork = new PointDelivery.Work(slowKey, () -> {
+        pump.drain(slowKey, List.of(control), sinks, 3, () -> {}, () -> {});
+        returned.countDown();
+      });
+      var fastWork = new PointDelivery.Work(fastKey, () -> {
+        pump.drain(fastKey, List.of(control), sinks, 3, () -> {}, () -> {});
+        completed.countDown();
+      });
+      pump.schedule(List.of(slowWork));
+      await(entered);
+      try {
+        pump.schedule(List.of(new PointDelivery.Work(slowKey, () -> duplicate.set(true)), fastWork));
+        await(completed);
+        assertFalse(duplicate.get());
+        assertEquals(1, slow.puts.size());
+        assertTrue(slow.queries.isEmpty());
+        assertEquals(State.UNKNOWN, control.pending(a).progress().state());
+        assertEquals(3, control.outstanding(a));
+        assertNull(control.pending(b));
+        var expected = control.committed(1).update().outputs().stream()
+            .map(PartitionUpdate.Output::delivery).filter(d -> d.target().equals(fast.target))
+            .map(ResultDelivery::effectId).toList();
+        assertEquals(expected, fast.puts.stream().map(Attempt::effectId).toList());
+        System.out.println("blocked PUT " + slow.puts + " concurrent PUT " + fast.puts);
+      } finally {
+        release.countDown();
+      }
+      await(returned);
+    }
+  }
+
+  @Test void fullQueueResumesAtFirstRejectedKeyWithoutCallerExecution() {
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var second = new CountDownLatch(1);
+    var finishSecond = new CountDownLatch(1);
+    var third = new CountDownLatch(1);
+    var order = new CopyOnWriteArrayList<Integer>();
+    try (var pump = new PointDelivery(System::nanoTime, 1, 1)) {
+      var first = new PointDelivery.Work(new PointDelivery.Key("first", a), () -> {
+        order.add(1);
+        entered.countDown();
+        await(release);
+      });
+      var next = new PointDelivery.Work(new PointDelivery.Key("next", a), () -> {
+        order.add(2);
+        second.countDown();
+        await(finishSecond);
+      });
+      var last = new PointDelivery.Work(new PointDelivery.Key("last", a), () -> {
+        order.add(3);
+        third.countDown();
+      });
+      pump.schedule(List.of(first));
+      await(entered);
+      try {
+        pump.schedule(List.of(first, next, next, last));
+        assertEquals(List.of(1), order);
+      } finally {
+        release.countDown();
+      }
+      await(second);
+      try {
+        // 第一个键又有工作，最后一个键必须优先拿到唯一的队列位置。
+        pump.schedule(List.of(first, last));
+      } finally {
+        finishSecond.countDown();
+      }
+      await(third);
+      assertEquals(List.of(1, 2, 3), order);
+    }
+  }
+
+  @Test void revisionLostAfterReservationPreventsSendingAndRecoveryOnlyQueries() {
+    var sink = new Endpoint();
+    var effect = commit(sink).effectId();
+    var original = control.owner();
+    assertThrows(IllegalStateException.class, () -> control.deliverNext(original, sink, () -> {
+      control.assign(1, control.head(), b);
+      throw new IllegalStateException("PARTITION_FENCED");
+    }));
+    assertTrue(sink.puts.isEmpty());
+    var attempt = control.delivery(effect).progress().attempt();
+    sink.finding = Finding.UNKNOWN;
+    control.deliverNext(control.owner(), sink);
+    assertEquals(List.of(attempt), sink.queries);
+    assertTrue(sink.puts.isEmpty());
+    System.out.println("fenced PUT " + sink.puts + " recovery GET " + sink.queries);
   }
 
   @Test void takeoverRejectsLateReceiptAndQueriesOnlyOriginalBinding() {

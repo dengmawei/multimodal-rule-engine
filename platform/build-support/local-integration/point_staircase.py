@@ -20,6 +20,8 @@ from run import inventory
 BASE = "f8b88ca4d24b6422a7df4e4a982179e6a0da4b84"
 PLAN = (("warmup", 5, 20), ("steady", 5, 600), ("step10", 10, 30),
         ("step20", 20, 30), ("step40", 40, 30), ("step80", 80, 30))
+SHORT_PLAN = (("warmup", 5, 20), ("steady", 5, 30), ("step10", 10, 30), ("fault", 5, 10))
+LOST_WRITE = 552  # 前三段 550 帧，首帧缺员，故障段第三笔落盘后断开。
 SECOND = 1_000_000
 EXPORT = "--add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED"
 
@@ -52,8 +54,9 @@ class MeteredEnvironment(Environment):
 def frozen(tools):
     # 驱动可复制到基线目录。拒绝将其它提交或改过的生产源码标成同一对照。
     version = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=PLATFORM, text=True).strip()
-    check(version == BASE, "build and run in the frozen checkout")
-    subprocess.run(["git", "diff", "--quiet", BASE, "--", ".", ":(exclude)build-support",
+    expected = tools.short_commit or BASE
+    check(version == expected, "build and run in the frozen checkout")
+    subprocess.run(["git", "diff", "--quiet", expected, "--", ".", ":(exclude)build-support",
                     ":(exclude)docs", ":(exclude)evidence"], cwd=PLATFORM, check=True)
     data = inventory(tools)
     return dict(commit=version, tools=data, artifacts=artifacts(), memory=psutil.virtual_memory().total,
@@ -72,7 +75,7 @@ def overload(samples, period):
     return pending(end) - pending(end - 20 * SECOND) > period["rate"]
 
 
-def sample(proof, resources, intake, db):
+def sample(proof, resources, intake, db, plan=PLAN, target=None):
     topic, operation = proof["topic"], proof["operation"]
     producer = Producer({"bootstrap.servers": resources["endpoint"], "acks": "all", "linger.ms": 0})
     producer.list_topics(topic, timeout=10)
@@ -94,7 +97,7 @@ def sample(proof, resources, intake, db):
         proof["producer"].append([sent, now()])
         records.append(dict(alias=offset, partition=0, offset=offset, raw=raw))
 
-    for name, rate, seconds in PLAN:
+    for name, rate, seconds in plan:
         first = len(records)
         end = first + rate * seconds
         start = now()
@@ -138,6 +141,17 @@ def sample(proof, resources, intake, db):
                 print(name, (report-start)//SECOND, row, flush=True)
                 report += 10 * SECOND
 
+            if name == "fault":
+                fault = proof.setdefault("fault", {})
+                if not fault and (target / "lost-receipt").exists():
+                    fault.update(lost=now(), effect=(target / "lost-receipt").read_text())
+                # 最后一帧也要在阻塞期间提交。必须实际观察到多次查证，不能只等固定时间。
+                if fault and "resume" not in fault and committed == end and (target / "blocked.log").exists():
+                    if len((target / "blocked.log").read_text().splitlines()) >= 2:
+                        check(ack == LOST_WRITE-1 and reserved == LOST_WRITE, "overtook unknown receipt")
+                        fault["held"] = row
+                        write(target / "lookup-resumed", "ready")
+                        fault["resume"] = now()
             if stamp >= cutoff and committed == end and ack == end-1:
                 check(not tail, "partial intake record")
                 period["drained"] = stamp
@@ -146,13 +160,14 @@ def sample(proof, resources, intake, db):
             check(stamp - last_change < 60 * SECOND and stamp < cutoff + 600 * SECOND, "progress timeout")
             due = start + (len(records)-first) * SECOND // rate if len(records) < end else cutoff
             time.sleep(min(40_000, max(0, due-now()) if stamp < cutoff else 40_000) / SECOND)
-        if name.startswith("step") and overload(samples, period):
+        if plan == PLAN and name.startswith("step") and overload(samples, period):
             break
 
 
-def run(env, batch, folder):
+def run(env, batch, folder, plan=PLAN):
     resources = {}
-    _, data = setup(env, lifecycle=resources, load=dict(batch=batch, lost=0))
+    lost = LOST_WRITE if plan == SHORT_PLAN else 0
+    _, data = setup(env, lifecycle=resources, load=dict(batch=batch, lost=lost))
     graph = browser(data, folder, "create")["graph"]
     operation = browser(data, folder, "publish", graph=graph)["run"]
     snapshot = data["snapshot"]
@@ -161,10 +176,13 @@ def run(env, batch, folder):
                  records=[], entries=[], samples=[], periods=[], batches=[], producer=[], environment=env.facts)
     try:
         with journal_connection(resources) as db, (env.root / "intake.log").open("rb") as intake:
-            sample(proof, resources, intake, db)
+            sample(proof, resources, intake, db, plan, env.root / "A")
             check(not read_entries(db, operation, len(proof["entries"])), "extra entries")
         env.check_bind()
         reconcile_entries(proof, env.root / "A")
+        if lost:
+            for name, file in (("lookups", "lookup-requests.log"), ("denied", "blocked.log")):
+                proof["fault"][name] = (env.root / "A" / file).read_text().splitlines()
     except Exception:
         save(folder / "incomplete.json.gz", proof)
         raise
@@ -178,6 +196,7 @@ def save(file, proof):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--short-commit", help="按完整提交号复跑调度短测，仅批量 2")
     parser.add_argument("--repeat-2", action="store_true", help="仅补测批量 2，输出到新目录")
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output", "loopback"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=key != "loopback")
@@ -187,7 +206,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     baseline = frozen(args)
     write(args.output / "environment.json", json.dumps(baseline, indent=2))
-    for batch in ((2,) if args.repeat_2 else (2, 16)):
+    plan = SHORT_PLAN if args.short_commit else PLAN
+    for batch in ((2,) if args.repeat_2 or args.short_commit else (2, 16)):
         folder = args.output / f"batch-{batch}"
         folder.mkdir()
         with tempfile.TemporaryDirectory(prefix="point-", dir="\\\\?\\" + str(args.output.parent)) as root:
@@ -195,7 +215,7 @@ def main():
             env.java.extend(["-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=3"])
             env.facts["startedUtc"] = datetime.now(timezone.utc).isoformat()
             try:
-                proof = run(env, batch, folder)
+                proof = run(env, batch, folder, plan)
             finally:
                 env.close()
         check(not env.root.exists() and frozen(args) == baseline, "cleanup or artifact drift")

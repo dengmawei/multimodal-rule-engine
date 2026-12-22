@@ -12,7 +12,7 @@ from fixture import check, digest
 from point_accounts import reconcile_entries
 from point_load import message
 from point_load_report import latency
-from point_staircase import BASE, PLAN, SECOND
+from point_staircase import BASE, PLAN, SHORT_PLAN, SECOND
 
 
 def backlog(row):
@@ -112,7 +112,7 @@ def period_metrics(batch, period, rows, times):
     return dict(inputs=len(inputs), confirmations=len(outputs), inputPerSecond=round(received, 3),
                 windowCounts=last[5:10], windowPerSecond=[round(n/seconds, 3) for n in last[5:10]],
                 endingBacklogs=last[-3:], peakBacklogs=peak, growthLast20s=growth,
-                overload=name != "warmup" and growth > rate,
+                overload=name not in ("warmup", "fault") and growth > rate,
                 peakOutstanding=max(sum(backlog(row)) for row in rows),
                 maxSampleGapUs=max(b-a for a, b in zip([start]+stamps, stamps)),
                 maxSendLagUs=max(t[0]-start-i*SECOND//rate for i, t in enumerate(inputs)),
@@ -120,7 +120,7 @@ def period_metrics(batch, period, rows, times):
                 confirmedPerSecondIncludingDrain=round(len(outputs)*SECOND/(drain-start), 3), **legacy), points
 
 
-def analyze(proof, batch):
+def analyze(proof, batch, plan=PLAN):
     check(proof["profile"] == "staircase" and proof["batch"] == batch, "wrong profile or batch")
     env, snapshot = proof["environment"], proof["snapshot"]
     check(env["privateDirectoryRemoved"] and env["childrenExited"] > 0 and env["mysql"]["version"].startswith("8.0.")
@@ -134,10 +134,10 @@ def analyze(proof, batch):
     reconcile_entries(proof)
     times = timeline(proof)
     periods, samples = proof["periods"], proof["samples"]
-    check(3 <= len(periods) <= len(PLAN), "missing or extra step")
+    check((len(plan) if plan == SHORT_PLAN else 3) <= len(periods) <= len(plan), "missing or extra step")
     first = previous = cursor = 0
     metrics, curve = {}, []
-    for p, (name, rate, seconds) in zip(periods, PLAN):
+    for p, (name, rate, seconds) in zip(periods, plan):
         check((p["name"], p["rate"], p["seconds"], p["first"]) == (name, rate, seconds, first)
               and p["start"] >= previous, "wrong phase")
         first += rate*seconds
@@ -147,11 +147,24 @@ def analyze(proof, batch):
             cursor += 1
         metrics[name], points = period_metrics(batch, p, samples[begin:cursor], times)
         curve.extend(points)
-        if name.startswith("step") and metrics[name]["overload"]:
+        if plan == PLAN and name.startswith("step") and metrics[name]["overload"]:
             check(p == periods[-1], "continued beyond first overloaded step")
     check(first == len(times) and cursor == len(samples) and
-          (len(periods) == len(PLAN) or metrics[periods[-1]["name"]]["overload"]), "incomplete staircase")
-    return dict(firstOverload=next((n for n, m in metrics.items() if m["overload"]), None),
+          (len(periods) == len(plan) or metrics[periods[-1]["name"]]["overload"]), "incomplete staircase")
+    if plan == SHORT_PLAN:
+        # 独立从最后一段第三个输入导出应查证的原效果，核对阻塞期间的完整日志前缀。
+        fault = proof["fault"]
+        offset = periods[-1]["first"] + 2
+        original = proof["records"][offset]["delivery"]
+        held = fault["held"]
+        denied = len(fault["denied"])
+        check(periods[-1]["name"] == "fault" and held in samples and
+              held[1:] == [first, first, first, offset, offset-1] and
+              times[offset][0] <= fault["lost"] <= held[0] <= fault["resume"] <= times[offset][5] and
+              fault["effect"] == original["effectId"] and denied >= 2 and
+              fault["denied"] == [fault["effect"]] * denied and
+              fault["lookups"] == fault["denied"] + [fault["effect"]], "wrong original lookup or recovery")
+    return dict(firstOverload=next((n for n, m in metrics.items() if n != "fault" and m["overload"]), None),
                 phases=metrics), curve
 
 
@@ -213,9 +226,9 @@ def chart(groups):
     return "\n".join(svg + ["</svg>", ""])
 
 
-def report(root, write=False):
+def report(root, write=False, short_commit=None):
     environment = json.loads((root / "environment.json").read_bytes())
-    check(environment["commit"] == BASE, "wrong baseline")
+    check(environment["commit"] == (short_commit or BASE), "wrong baseline")
     jars = environment["artifacts"]
     for name in ("package-service", "workbench-service", "control-service", "worker-service"):
         check(jars[f"{name}/target/{name}-0.1.0-SNAPSHOT.jar"] == environment["tools"]["sha256"][name],
@@ -230,7 +243,9 @@ def report(root, write=False):
     previous_finish = None
     runs = [("2", 2, root), ("16", 16, root)]
     repeat = root / "repeat"
-    if repeat.exists():
+    if short_commit:
+        runs = runs[:1]
+    elif repeat.exists():
         extra = json.loads((repeat / "environment.json").read_bytes())
         check(extra | {"driver": environment["driver"]} == environment, "repeat environment drift")
         result["repeatEnvironmentSha256"] = digest((repeat / "environment.json").read_text(encoding="utf-8").encode())
@@ -250,13 +265,15 @@ def report(root, write=False):
         keys = {proof[k] for k in ("operation", "graph", "sourceInstance", "topic")}
         check(not keys & seen, "environment reused")
         seen.update(keys)
-        summary, points = analyze(proof, batch)
+        summary, points = analyze(proof, batch, SHORT_PLAN if short_commit else PLAN)
         result[label] = summary | dict(archiveSha256=digest(path.read_bytes()))
         groups[label] = points
         writer.writerows([label, *row[1:]] for row in points)
         print(label, summary["firstOverload"], len(proof["records"]), len(proof["receiver"]))
-    for file, content in (("summary.json", json.dumps(result, indent=2)+"\n"), ("curve.csv", curve.getvalue()),
-                          ("backlog.svg", chart(groups))):
+    files = [("summary.json", json.dumps(result, indent=2)+"\n"), ("curve.csv", curve.getvalue())]
+    if not short_commit:
+        files.append(("backlog.svg", chart(groups)))
+    for file, content in files:
         if write:
             (root / file).write_text(content, encoding="utf-8", newline="\n")
         else:
@@ -268,5 +285,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--write", action="store_true")
+    parser.add_argument("--short-commit", help="按调度短测计划核验指定提交")
     args = parser.parse_args()
-    report(args.folder, args.write)
+    report(args.folder, args.write, args.short_commit)

@@ -26,7 +26,10 @@ import io.gewu.platform.control.domain.PointCompatibility;
 import io.gewu.platform.plan.ExecutionPlanCodec;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
+import io.gewu.platform.plan.ResultDelivery.Attempt;
+import io.gewu.platform.plan.ResultDelivery.Receipt;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.Test;
 
@@ -122,7 +125,11 @@ class PointRuleTest {
     verify(coordinator, times(1)).pointHost();
   }
 
-  @Test void firstGrantPrecedesObservationAndRevocationBetweenReadAndCommitPreventsAppend() throws Exception {
+  private record Fixture(PointRuleMapper db, PointProtection protection, Actor actor, State state,
+                         PointSessions sessions, KafkaAcquisitionSource.Reader reader, String sourceId,
+                         List<String> entries, AtomicLong revision, PartitionDelivery.Sink sink) {}
+
+  private Fixture runningSession() throws Exception {
     var db = mock(PointRuleMapper.class);
     var protection = mock(PointProtection.class);
     var source = mock(KafkaAcquisitionSource.class);
@@ -145,19 +152,21 @@ class PointRuleTest {
     var location = new Scope("tenant", "org", space, "service");
     var instance = release.forRun("operator");
     var state = new State(location, "g", 2, release, instance, Status.RUNNING, null, 1, "worker", "s");
-    var sessions = new PointSessions(db, tx, protection, source, "topic", space);
     var initial = new State(location, "g", 1, release, null, Status.IDLE, null, 0, null, null);
     var sink = mock(PartitionDelivery.Sink.class);
     var receiver = new Target(new Identity("A"), new Revision("7"));
-    var enabled = new PointSessions(db, tx, protection, source, "topic", space, Map.of(receiver, sink));
-    enabled.checkTargets(initial, instance);
+    var sessions = new PointSessions(db, tx, protection, source, "topic", space, Map.of(receiver, sink),
+        16, 2, 1, 32);
+    sessions.checkTargets(initial, instance);
     var wrong = new PointSessions(db, tx, protection, source, "topic", space,
         Map.of(new Target(new Identity("A"), new Revision("8")), sink));
     assertEquals("TARGET_BINDING_UNAVAILABLE",
         assertThrows(RunStartException.class, () -> wrong.checkTargets(initial, instance)).code());
     assertTrue(PointCompatibility.compare(release, instance, space).compatible());
     verifyNoInteractions(sink);
-    var entries = new ArrayList<String>();
+    when(sink.target()).thenReturn(receiver);
+    when(sink.endpoint()).thenReturn(PackageDigest.ofBytes(bytes));
+    var entries = new CopyOnWriteArrayList<String>();
     var revision = new AtomicLong(1);
     when(db.lock(space, "g")).thenAnswer(call -> revision.get());
     when(db.entries(instance.owner(), 0L)).thenAnswer(call -> List.copyOf(entries));
@@ -170,27 +179,115 @@ class PointRuleTest {
     when(db.runs(space)).thenReturn(List.of(ControlJson.write(state)));
     var actor = new Actor("tenant", "org", space, "operator", "service", Long.MAX_VALUE);
     when(protection.authorize("token", space)).thenReturn(actor);
-    when(protection.check("token", actor, instance, PointProtection.Check.ACTIVE))
-        .thenReturn(host).thenThrow(new RunStartException("SCOPE_DENIED", 403));
     var origin = mock(KafkaAcquisitionSource.Origin.class);
     when(origin.sourceInstanceId()).thenReturn(release.snapshot(space).stream().ref().sourceInstanceId().value());
     when(origin.partitions()).thenReturn(List.of(0));
     var reader = mock(KafkaAcquisitionSource.Reader.class);
     when(source.open(16)).thenReturn(reader);
     when(reader.inspect("topic")).thenReturn(origin);
-    var sample = Files.readAllLines(folder.resolve("group-temperature/v1/readings.jsonl")).get(0);
-    when(reader.sample("topic", origin.sourceInstanceId(), 0, 0))
-        .thenReturn(List.of(new KafkaAcquisitionSource.Sample(0, "0", sample)));
+    String sourceId = origin.sourceInstanceId();
+    var samples = Files.readAllLines(folder.resolve("group-temperature/v1/readings.jsonl"));
+    when(reader.sample(eq("topic"), eq(sourceId), eq(0), anyLong())).thenAnswer(call -> {
+      long start = call.getArgument(3);
+      var batch = new ArrayList<KafkaAcquisitionSource.Sample>();
+      for (int n = 0; n < 16; n++) {
+        batch.add(new KafkaAcquisitionSource.Sample(0, Long.toString(start + n), samples.get(n % 2)));
+      }
+      return batch;
+    });
 
     sessions.changed(state, Action.START, "token");
     var visible = sessions.observations("token", new PointRunObservations.Scope("tenant","org",space,"service"));
     assertEquals("RUNNING", visible.get(0).get("instance"));
-    sessions.advance();
-    sessions.advance();
-    verify(reader, times(1)).sample("topic", origin.sourceInstanceId(), 0, 0);
-    verify(reader).close();
-    verify(db).update(space, "g", instance.owner(), 3, ControlJson.write(state.pause("SCOPE_DENIED")));
-    assertEquals(1, entries.size());
+    return new Fixture(db, protection, actor, state, sessions, reader, sourceId, entries, revision, sink);
+  }
+
+  @Test void firstGrantPrecedesObservationAndRevocationBetweenReadAndCommitPreventsAppend() throws Exception {
+    var f = runningSession();
+    when(f.protection.check("token", f.actor, f.state.run(), PointProtection.Check.ACTIVE))
+        .thenReturn(host).thenThrow(new RunStartException("SCOPE_DENIED", 403));
+    try (var sessions = f.sessions) {
+      sessions.advance();
+      sessions.advance();
+      verify(f.reader, times(1)).sample("topic", f.sourceId, 0, 0);
+      verify(f.reader).close();
+      verify(f.db).update(f.actor.spaceId(), "g", f.state.operation(), 3, ControlJson.write(f.state.pause("SCOPE_DENIED")));
+      assertEquals(1, f.entries.size());
+    }
+  }
+
+  @Test void blockedTargetAllowsAnotherBatchUntilBackpressureAndLateReplyCannotAppend() throws Exception {
+    var f = runningSession();
+    when(f.protection.check("token", f.actor, f.state.run(), PointProtection.Check.ACTIVE)).thenReturn(host);
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var fenced = new CountDownLatch(1);
+    when(f.sink.put(any(), any())).thenAnswer(call -> {
+      Attempt attempt = call.getArgument(0);
+      entered.countDown();
+      assertTrue(release.await(15, TimeUnit.SECONDS));
+      return new PartitionDelivery.Reply(PartitionDelivery.Finding.APPLIED, new Receipt(
+          attempt.target(), attempt.effectId(), attempt.payloadDigest(), new Identity("receipt")));
+    });
+    try (var sessions = f.sessions) {
+      sessions.advance();
+      sessions.dispatch();
+      try {
+        assertTrue(entered.await(10, TimeUnit.SECONDS));
+        sessions.advance();
+        sessions.dispatch();
+        sessions.advance();
+        verify(f.reader).sample("topic", f.sourceId, 0, 16);
+        verify(f.reader, never()).sample("topic", f.sourceId, 0, 32);
+        // 两批共 32 帧，首帧缺员。31 笔未结清时剩余空间不足下一批。
+        assertEquals(34, f.entries.size());
+        f.revision.incrementAndGet();
+        when(f.db.lock(f.actor.spaceId(), "g")).thenAnswer(call -> {
+          fenced.countDown();
+          return f.revision.get();
+        });
+      } finally {
+        release.countDown();
+      }
+      assertTrue(fenced.await(10, TimeUnit.SECONDS));
+      verify(f.sink, times(1)).put(any(), any());
+      verify(f.sink, never()).query(any());
+      assertEquals(34, f.entries.size());
+    }
+  }
+
+  @Test void changedControlRevisionBetweenReservationAndPutBlocksNetwork() throws Exception {
+    var f = runningSession();
+    when(f.protection.check("token", f.actor, f.state.run(), PointProtection.Check.ACTIVE)).thenReturn(host);
+    try (var sessions = f.sessions) {
+      sessions.advance();
+      assertEquals(17, f.entries.size());
+      var fenced = new CountDownLatch(1);
+      // 预留提交后、出网放行前换版。新修订不能被旧任务的失败处理暂停。
+      when(f.db.lock(f.actor.spaceId(), "g")).thenReturn(2L, 3L).thenAnswer(call -> {
+        fenced.countDown();
+        return 3L;
+      });
+      sessions.dispatch();
+      assertTrue(fenced.await(10, TimeUnit.SECONDS));
+      assertEquals(18, f.entries.size());
+      verify(f.sink, never()).put(any(), any());
+      verify(f.sink, never()).query(any());
+      verify(f.db, never()).update(any(), any(), any(), anyLong(), any());
+    }
+  }
+
+  @Test void invalidDeliveryLimitsFailAtStartup() {
+    for (int concurrency : List.of(0, 33)) {
+      assertThrows(IllegalArgumentException.class, () -> new PointDelivery(System::nanoTime, concurrency, 1));
+    }
+    for (int capacity : List.of(0, 1025)) {
+      assertThrows(IllegalArgumentException.class, () -> new PointDelivery(System::nanoTime, 1, capacity));
+    }
+    for (int limit : List.of(31, 65537)) {
+      assertThrows(IllegalArgumentException.class, () ->
+          new PointSessions(null, null, null, null, "topic", "plant", Map.of(), 1, 1, 1, limit));
+    }
   }
 
   @Test void concurrentStopWinsEvenIfOriginalReferencesHaveAlreadyBeenReleased() throws Exception {

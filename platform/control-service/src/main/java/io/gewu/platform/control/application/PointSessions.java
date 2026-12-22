@@ -34,6 +34,9 @@ public final class PointSessions implements AutoCloseable {
   private String readerOrigin;
   private final String topic;
   private final int batchSize;
+  private final int backlogLimit;
+  private final PointDelivery delivery;
+  private volatile boolean closed;
   private final Map<Target, Sink> sinks;
   private final String space;
   private final Map<String, Session> active = new ConcurrentHashMap<>();
@@ -52,7 +55,17 @@ public final class PointSessions implements AutoCloseable {
   public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
                        KafkaAcquisitionSource source, String topic, String space,
                        Map<Target, Sink> sinks, int batchSize) {
-    // 取数和每个目标的交付都有上限，逐帧授权、日志事务和目标交付顺序保持不变。
+    this(db, tx, protection, source, topic, space, sinks, batchSize, 4, 32, 128);
+  }
+
+  public PointSessions(PointRuleMapper db, TransactionTemplate tx, PointProtection protection,
+                       KafkaAcquisitionSource source, String topic, String space,
+                       Map<Target, Sink> sinks, int batchSize, int concurrency, int capacity, int backlogLimit) {
+    if (backlogLimit < 32 || backlogLimit > 65536) {
+      throw new IllegalArgumentException("POINT_DELIVERY_BACKLOG_INVALID");
+    }
+    this.backlogLimit = backlogLimit;
+    this.delivery = new PointDelivery(System::nanoTime, concurrency, capacity);
     if (batchSize < 1 || batchSize > 32) throw new IllegalArgumentException("POINT_BATCH_SIZE_INVALID");
     this.batchSize = batchSize;
     this.sinks = Map.copyOf(sinks);
@@ -128,21 +141,54 @@ public final class PointSessions implements AutoCloseable {
   }
 
   private PartitionRun local(State state) {
-    return local.compute(state.graph(), (key, run) ->
-        run != null && run.state.revision() == state.revision() ? run : new PartitionRun(state, false));
+    // 迟到的观测不得替换新修订的可写索引，否则同一修订可能出现两个日志追加者。
+    var current = local.compute(state.graph(), (key, run) ->
+        run != null && run.state.revision() >= state.revision() ? run : new PartitionRun(state, false));
+    return current.state.revision() == state.revision() ? current : new PartitionRun(state, false);
   }
 
   /** 客户端只归串行驱动所有。规则全部退出、进度异常或容器销毁时释放，不由观测线程关闭。 */
   @Override public synchronized void close() {
+    closed = true;
+    delivery.close();
+    closeReader();
+  }
+
+  private void closeReader() {
     var current = reader;
     reader = null;
     readerOrigin = null;
     if (current != null) current.close();
   }
 
+  /** 只扫描由取数端完成首次核源的实例。观测端创建的读投影不能触发交付。 */
+  public void dispatch() {
+    if (closed || sinks.isEmpty()) return;
+    var ready = new ArrayList<PointDelivery.Work>();
+    for (var session : active.values()) {
+      var state = session.state();
+      var run = local.get(state.graph());
+      if (run == null || run.state.revision() != state.revision() || !run.verifiedSource) continue;
+      try {
+        run.collect(session, ready);
+      } catch (RuntimeException failure) {
+        fail(state, failure);
+      }
+    }
+    delivery.schedule(ready);
+  }
+
+  private void fail(State state, RuntimeException failure) {
+    String reason = failure instanceof RunStartException known ? known.code()
+        : failure instanceof SecurityException ? "SCOPE_DENIED" : "POINT_PROGRESS_UNKNOWN";
+    fence(state, reason);
+    local.computeIfPresent(state.graph(), (key, run) -> run.state.revision() == state.revision() ? null : run);
+  }
+
   public synchronized void advance() {
+    if (closed) return;
     if (active.isEmpty()) {
-      close();
+      closeReader();
       return;
     }
     for (var session : active.values()) {
@@ -154,13 +200,10 @@ public final class PointSessions implements AutoCloseable {
         var run = local(state);
         run.consume(session);
       } catch (RuntimeException failure) {
-        local.remove(state.graph());
-        String reason = failure instanceof RunStartException known ? known.code()
-            : failure instanceof SecurityException ? "SCOPE_DENIED" : "POINT_PROGRESS_UNKNOWN";
         try {
-          fence(state, reason);
+          fail(state, failure);
         } finally {
-          close();
+          closeReader();
         }
       }
     }
@@ -210,8 +253,10 @@ public final class PointSessions implements AutoCloseable {
     private final DataStreamJsonCodec codec = new DataStreamJsonCodec();
     private PointGroup group;
     private Input accepted;
-    private long expiry = Long.MAX_VALUE;
-    private final PointDelivery delivery = new PointDelivery(System::nanoTime);
+    // 取数和不同目标各持有本次授权期限，慢请求不能借用其它线程续期后的身份。
+    private final ThreadLocal<Long> expiry = new ThreadLocal<>();
+    private final boolean granting;
+    private volatile boolean verifiedSource;
     private long lastPoll;
     private int idleMillis;
 
@@ -221,6 +266,7 @@ public final class PointSessions implements AutoCloseable {
 
     PartitionRun(State state, boolean granting) {
       this.state = state;
+      this.granting = granting;
       var material = state.run();
       var snapshot = material.snapshot(space);
       this.run = describe(state, material);
@@ -289,7 +335,7 @@ public final class PointSessions implements AutoCloseable {
       }
       public boolean canWrite(Identity worker, Permit permit) {
         return state.status() == Status.RUNNING && permit.ownerEpoch() == segment.epoch()
-            && System.currentTimeMillis() < expiry;
+            && authorized();
       }
       public Input accepted(Boundary predecessor) { return null; }
     }
@@ -316,7 +362,7 @@ public final class PointSessions implements AutoCloseable {
 
     @Override public boolean canWrite(Identity worker, Permit permit) {
       return state.status() == Status.RUNNING && state.epoch() == permit.ownerEpoch()
-          && state.worker().equals(worker.value()) && System.currentTimeMillis() < expiry;
+          && state.worker().equals(worker.value()) && authorized();
     }
 
     @Override public Input accepted(Boundary predecessor) { return accepted; }
@@ -328,24 +374,80 @@ public final class PointSessions implements AutoCloseable {
       if (!proof.workerId().equals(state.worker()) || !proof.sessionId().equals(state.session())) {
         throw new RunStartException("WORKER_SESSION_CHANGED", 409);
       }
-      expiry = actor.validUntilMillis();
+      expiry.set(actor.validUntilMillis());
+    }
+
+    private boolean authorized() {
+      var until = expiry.get();
+      return !closed && (granting || until != null && System.currentTimeMillis() < until);
+    }
+
+    void collect(Session session, List<PointDelivery.Work> ready) {
+      for (var target : run.running().targets()) {
+        var key = new PointDelivery.Key(state.graph(), target.targetId());
+        for (var partition : partitions) {
+          var head = partition.pending(key.target());
+          if (head == null) continue;
+          if (head.hold() == PartitionDelivery.Hold.NONE) {
+            ready.add(new PointDelivery.Work(key, () -> deliver(session, key)));
+          }
+          break;
+        }
+      }
+    }
+
+    private void deliver(Session session, PointDelivery.Key key) {
+      try {
+        delivery.drain(key, partitions, sinks, batchSize, () -> {
+          if (closed || active.get(state.graph()) != session) throw conflict();
+          verify(session);
+        }, () -> tx.executeWithoutResult(status -> {
+          // 与暂停、恢复和换版在同一规则行上裁定出网许可。网络等待不持有行锁。
+          if (db.lock(space, state.graph()) != state.revision() || !authorized()) throw conflict();
+        }));
+      } catch (RuntimeException failure) {
+        if (!closed && active.get(state.graph()) == session) fail(state, failure);
+      } finally {
+        expiry.remove();
+      }
+    }
+
+    private boolean hasCapacity() {
+      if (sinks.isEmpty()) return true;
+      // 每个输入至多为每个目标产生一笔。整批预留空间，不截断已取回的数据。
+      for (var target : run.running().targets()) {
+        long outstanding = partitions.stream().mapToLong(p -> p.outstanding(target.targetId())).sum();
+        if (outstanding + batchSize > backlogLimit) return false;
+      }
+      return true;
     }
 
     void consume(Session session) {
+      try {
+        poll(session);
+      } finally {
+        expiry.remove();
+      }
+    }
+
+    private void poll(Session session) {
       verify(session);
       var snapshot = run.running().snapshot();
       String sourceId = snapshot.stream().ref().sourceInstanceId().value();
       // 同名主题重建后不能复用旧来源的预取缓存。每轮仍向 broker 核对实际来源。
       if (!sourceId.equals(readerOrigin)) {
-        close();
+        closeReader();
         reader = source.open(batchSize);
         readerOrigin = sourceId;
       }
       var origin = reader.inspect(topic);
       if (!origin.sourceInstanceId().equals(sourceId)) throw new RunStartException("SOURCE_INSTANCE_CHANGED", 409);
 
+      verifiedSource = true;
       boolean received = false;
       for (int partition : origin.partitions()) {
+        if (!hasCapacity()) break;
+
         // 规则行锁覆盖本次有界取数，暂停回执返回后旧任务不能再取下一批。
         var batch = tx.execute(status -> {
           if (db.lock(space, state.graph()) != state.revision()) throw conflict();
@@ -371,9 +473,8 @@ public final class PointSessions implements AutoCloseable {
           positions.put(partition, offset + 1);
         }
       }
-      boolean advanced = delivery.drain(partitions, run.running().targets(), sinks, batchSize, () -> verify(session));
       // 空轮逐步退让，降低无输入时的远程鉴权和元数据请求频率。有进展立即恢复快轮。
-      idleMillis = received || advanced ? 0 : Math.min(500, Math.max(40, idleMillis * 2));
+      idleMillis = received ? 0 : Math.min(500, Math.max(40, idleMillis * 2));
       lastPoll = System.nanoTime();
     }
   }
