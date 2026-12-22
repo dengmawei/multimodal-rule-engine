@@ -59,6 +59,8 @@ public final class AcquisitionService {
                                int partition, long position, int limit) {
     requireStream(grant, stream, false);
     var samples = kafka.sample(topic, stream.ref().sourceInstanceId().value(), partition, position, limit);
+    catalog.checkPreview(grant, stream);
+
     var result = new ArrayList<Preview>();
     for (var sample : samples) {
       try {

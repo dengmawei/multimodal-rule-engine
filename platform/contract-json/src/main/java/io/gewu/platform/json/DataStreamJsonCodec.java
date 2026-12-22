@@ -30,19 +30,32 @@ public final class DataStreamJsonCodec {
   public List<Reading> parse(DataStreamContract stream, int partition, long position, String payload) {
     var source = new RecordPosition(stream.ref(), partition, position);
     var root = JsonSupport.parse(payload);
-    JsonSupport.fields(root, "", MESSAGE_FIELDS, MESSAGE_FIELDS);
-    var device = (Identity) RecordWire.read(root.get("deviceId"), Identity.class, "/deviceId");
-    var time = root.get("timestamp");
+    var layout = stream.layout();
+    if (layout == null) {
+      JsonSupport.fields(root, "", MESSAGE_FIELDS, MESSAGE_FIELDS);
+      if (!root.get("properties").isObject()) throw new WireException("/properties", "object required");
+    } else if (!root.isObject()) {
+      throw new WireException("", "object required");
+    }
+
+    var devicePath = layout == null ? "/deviceId" : layout.devicePointer();
+    var timePath = layout == null ? "/timestamp" : layout.timestampPointer();
+    var device = (Identity) RecordWire.read(root.at(devicePath), Identity.class, devicePath);
+    var time = root.at(timePath);
     if (!time.isIntegralNumber() || !time.canConvertToLong())
-      throw new WireException("/timestamp", "integer epoch milliseconds required");
-    var properties = root.get("properties");
-    if (!properties.isObject()) throw new WireException("/properties", "object required");
+      throw new WireException(timePath, "integer epoch milliseconds required");
+    if (layout != null && layout.pointCodePointer() != null) {
+      var path = layout.pointCodePointer();
+      if (!stream.fields().get(0).pointCode().value().equals(JsonSupport.string(root.at(path), path)))
+        throw new WireException(path, "POINT_CODE_MISMATCH", "unexpected point code");
+    }
 
     var readings = new ArrayList<Reading>();
     for (var field : stream.fields()) {
-      var pointer = JsonSupport.child("/properties", field.propertyName());
-      var raw = properties.get(field.propertyName());
-      if (raw == null) throw new WireException(pointer, "declared property missing");
+      var pointer = layout == null ? JsonSupport.child("/properties", field.propertyName())
+          : layout.valuePointers().get(field.pointCode());
+      var raw = root.at(pointer);
+      if (raw.isMissingNode()) throw new WireException(pointer, "declared property missing");
       var value = values.read(raw, field.type(), pointer, 0);
       readings.add(new Reading(source, device, time.longValue(), field, value));
     }

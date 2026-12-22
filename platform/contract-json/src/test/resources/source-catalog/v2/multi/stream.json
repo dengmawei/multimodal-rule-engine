@@ -1,0 +1,38 @@
+{
+  "formatVersion": 2,
+  "ref": {
+    "spaceId": "plant-a",
+    "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ",
+    "streamId": "pump-pressure",
+    "streamRevision": "1",
+    "parserRevision": "4"
+  },
+  "fields": [
+    {
+      "fieldPath": "properties.p_in",
+      "pointCode": "inlet",
+      "type": {
+        "kind": "primitive",
+        "data": "FLOAT64"
+      },
+      "unit": "MPa"
+    },
+    {
+      "fieldPath": "properties.p_out",
+      "pointCode": "outlet",
+      "type": {
+        "kind": "primitive",
+        "data": "FLOAT64"
+      },
+      "unit": "MPa"
+    }
+  ],
+  "layout": {
+    "devicePointer": "/header/device",
+    "timestampPointer": "/header/time",
+    "valuePointers": {
+      "inlet": "/data/p_in",
+      "outlet": "/data/p_out"
+    }
+  }
+}

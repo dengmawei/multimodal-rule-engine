@@ -2,11 +2,19 @@ package io.gewu.platform.contracts;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 /** 接入端冻结一份流和解析声明。同一版本下字段路径和点码均唯一，不依赖 JSON 属性次序。 */
-public record DataStreamContract(int formatVersion, StreamRef ref, List<PointField> fields) {
+public record DataStreamContract(int formatVersion, StreamRef ref, List<PointField> fields, JsonLayout layout) {
+  public DataStreamContract(int formatVersion, StreamRef ref, List<PointField> fields) {
+    this(formatVersion, ref, fields, null);
+  }
+
   public DataStreamContract {
-    if (formatVersion != 1) throw new PointContractException("/formatVersion", "UNSUPPORTED_VERSION");
+    if (formatVersion != 1 && formatVersion != 2)
+      throw new PointContractException("/formatVersion", "UNSUPPORTED_VERSION");
+    if ((formatVersion == 2) != (layout != null))
+      throw new PointContractException("/layout", "LAYOUT_VERSION_MISMATCH");
     Checks.required(ref, "ref");
     fields = List.copyOf(fields);
     if (fields.isEmpty()) throw new PointContractException("/fields", "FIELDS_REQUIRED");
@@ -18,6 +26,37 @@ public record DataStreamContract(int formatVersion, StreamRef ref, List<PointFie
         throw new PointContractException("/fields/" + i + "/fieldPath", "DUPLICATE_FIELD");
       if (!codes.add(fields.get(i).pointCode()))
         throw new PointContractException("/fields/" + i + "/pointCode", "DUPLICATE_POINT_CODE");
+    }
+    if (layout != null && !codes.equals(layout.valuePointers().keySet()))
+      throw new PointContractException("/layout/valuePointers", "POINT_SET_MISMATCH");
+  }
+
+  /** 外部报文按点码声明取值路径。单点核对报文点码，多点按声明展开，不从上报顺序推断点码。 */
+  public record JsonLayout(String devicePointer, String timestampPointer, String pointCodePointer,
+                           Map<Identity, String> valuePointers) {
+    public JsonLayout {
+      valuePointers = Map.copyOf(valuePointers);
+      if (valuePointers.isEmpty() || valuePointers.size() > 32)
+        throw new PointContractException("/layout/valuePointers", "INVALID_POINT_COUNT");
+      if ((valuePointers.size() == 1) != (pointCodePointer != null))
+        throw new PointContractException("/layout/pointCodePointer", "POINT_CODE_LAYOUT_MISMATCH");
+
+      var paths = new HashSet<String>();
+      add(paths, devicePointer, "/layout/devicePointer");
+      add(paths, timestampPointer, "/layout/timestampPointer");
+      if (pointCodePointer != null) add(paths, pointCodePointer, "/layout/pointCodePointer");
+      valuePointers.forEach((code, path) -> add(paths, path, "/layout/valuePointers/" + code.value()));
+    }
+
+    // 所有目标都必须是叶值，同一路径或祖先路径不能同时充当两项输入。
+    private static void add(HashSet<String> paths, String path, String location) {
+      if (path == null || path.length() > 512 || !path.startsWith("/")
+          || path.chars().filter(c -> c == '/').count() > 32
+          || path.chars().anyMatch(Character::isISOControl) || path.matches(".*~(?![01]).*"))
+        throw new PointContractException(location, "INVALID_JSON_POINTER");
+      if (paths.stream().anyMatch(other -> path.startsWith(other + "/") || other.startsWith(path + "/"))
+          || !paths.add(path))
+        throw new PointContractException(location, "OVERLAPPING_JSON_POINTER");
     }
   }
 
@@ -36,7 +75,7 @@ public record DataStreamContract(int formatVersion, StreamRef ref, List<PointFie
     }
   }
 
-  /** v1 的设备报文只展开 properties 下的直接子项，不把点号解释成任意查询表达式。 */
+  /** 统一采样子项沿用 properties 下的直接子项。外部原文路径只在解析声明中出现。 */
   public record PointField(String fieldPath, Identity pointCode, ValueType type, String unit) {
     public PointField {
       if (fieldPath == null || !fieldPath.matches("properties\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}"))

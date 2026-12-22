@@ -20,7 +20,8 @@ final class RecordWire {
   private static final Set<Class<?>> POINT_RECORDS = Set.of(
       SourceCatalog.Source.class, SourceCatalog.Entry.class, SourceCatalog.Page.class,
       SourceCatalog.Offset.class, SourceCatalog.RawRecord.class,
-      DataStreamContract.class, DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
+      DataStreamContract.class, DataStreamContract.JsonLayout.class,
+      DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
       DataStreamContract.RecordPosition.class, DataStreamContract.Reading.class,
       AssetBindingSnapshot.class, AssetBindingSnapshot.SnapshotRef.class,
       AssetBindingSnapshot.TemplatePoint.class, AssetBindingSnapshot.Binding.class);
@@ -250,7 +251,12 @@ final class RecordWire {
       RecordComponent[] fields = c.getRecordComponents();
       Set<String> allowed = new HashSet<>();
       for (var f : fields) allowed.add(f.getName());
-      JsonSupport.fields(n, p, allowed, POINT_RECORDS.contains(c) ? allowed : Set.of());
+      // v1 正文及快照摘要保持原样。布局与点码路径的必需条件由声明构造器按版本和点数核对。
+      Set<String> required = POINT_RECORDS.contains(c) ? allowed : Set.of();
+      if (c == DataStreamContract.class) required = Set.of("formatVersion", "ref", "fields");
+      if (c == DataStreamContract.JsonLayout.class)
+        required = Set.of("devicePointer", "timestampPointer", "valuePointers");
+      JsonSupport.fields(n, p, allowed, required);
       Object[] values = new Object[fields.length];
       Class<?>[] types = new Class<?>[fields.length];
       for (int i = 0; i < fields.length; i++) {

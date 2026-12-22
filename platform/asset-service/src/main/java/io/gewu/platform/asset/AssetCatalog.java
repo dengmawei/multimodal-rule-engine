@@ -38,6 +38,16 @@ public final class AssetCatalog {
     sessions = new CatalogSessions(source);
   }
 
+  /** 试解析可以使用未登记的草案，但不能借已有修订替换来源、字段或解析规则。此处不创建目录。 */
+  public void checkPreview(Grant grant, DataStreamContract stream) {
+    if (grant == null) throw denied();
+    grant.requireAccess(stream.ref().spaceId(), false);
+
+    String stored = sessions.transaction(mapper -> mapper.stream(stream.ref()));
+    if (stored != null && !stream.equals(streams.readStream(stored)))
+      throw new IllegalArgumentException("STREAM_REVISION_CONFLICT");
+  }
+
   /** 锁顺序为流修订、设备、采集点。相同清单允许重试，任一点冲突都回滚整个登记。 */
   public void register(Grant grant, DataStreamContract stream, Identity device,
                        Map<String, Identity> selected) {
