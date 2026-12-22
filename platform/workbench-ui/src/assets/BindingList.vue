@@ -30,7 +30,8 @@ async function inspect(event) {
   } catch (cause) {
     if (!live) return;
     if (readFailure(cause) === 'DENIED') emit('denied',cause);
-    else error.value = cause.message === 'EXTERNAL_CATALOG' ? '这是外部目录 Excel，请到采集目录处理。' :
+    else error.value = cause.message === 'EXTERNAL_CATALOG' ?
+      '这是外部目录 Excel，请先转换为 JSONL，再到数据接入的「目录同步」导入。' :
       parsed ? '预检未完成，请核对空间、来源、标识和目录修订后重新选择文件。' :
         '请使用业务绑定模板，保留 bindings 单表、原列序和连续文本行，不能包含公式。';
     event.target.value = '';

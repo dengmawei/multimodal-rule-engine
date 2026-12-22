@@ -7,7 +7,7 @@ export async function bindingReview(page, workbook, suffix) {
   await button(page,'业务绑定 Excel').click();
   const file = box.locator('input[type=file]');
   await file.setInputFiles(fileURLToPath(new URL('../../../contract-json/src/test/resources/source-catalog/v1/local/catalog.xlsx',import.meta.url)));
-  await expect(box.getByRole('alert')).toContainText('外部目录 Excel');
+  await expect(box.getByRole('alert')).toContainText('外部目录 Excel，请先转换为 JSONL');
   await file.setInputFiles(workbook);
   await expect(box.getByRole('checkbox')).toHaveCount(5);
   await expect(button(box,'确认绑定所选项')).toBeDisabled();
