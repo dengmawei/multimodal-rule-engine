@@ -1,0 +1,139 @@
+{
+  "stage": "publish",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "4a1ea240-b69f-4dd1-a0a9-f6e2246c6c61",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "daf12d5d-2840-450d-b7bb-5054e8cab111",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:f58cf83a1a68b36ee33185449fdeda2595d0122359651e1bd37ac4ff85e5e879",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "IDLE",
+        "revision": "1",
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    },
+    {
+      "receipt": {
+        "requestId": "1e20c442-6e93-4065-8ac7-abe96f076603",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "daf12d5d-2840-450d-b7bb-5054e8cab111",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:f58cf83a1a68b36ee33185449fdeda2595d0122359651e1bd37ac4ff85e5e879",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "2",
+        "effectiveOperation": "run-996d8a60-01f1-4d62-8b52-282b0dcdbeb2"
+      },
+      "writes": 1,
+      "lose": true,
+      "verified": true,
+      "duplicate": "same",
+      "collision": 409
+    }
+  ],
+  "release": "release-ee33c505-083c-43be-99e8-435960043605",
+  "run": "run-996d8a60-01f1-4d62-8b52-282b0dcdbeb2",
+  "after": {
+    "graphId": "daf12d5d-2840-450d-b7bb-5054e8cab111",
+    "controlRevision": "2",
+    "published": {
+      "id": "release-ee33c505-083c-43be-99e8-435960043605",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:f58cf83a1a68b36ee33185449fdeda2595d0122359651e1bd37ac4ff85e5e879",
+      "changes": [
+        {
+          "code": "MEMBERS_CHANGED",
+          "nodeIds": [
+            "8dfa4c7f-21c3-4f5a-b969-78be32925dcb",
+            "17e8a640-f61a-4c4f-8b25-fb96a1d8ef33",
+            "462106fb-4adb-4357-aeb0-0e6533dccd78",
+            "32cbc028-b232-4d17-b538-babd438ed9e6"
+          ],
+          "added": [
+            "P103"
+          ],
+          "removed": [],
+          "missing": [
+            "P103"
+          ],
+          "bindingChanges": [
+            "P103"
+          ],
+          "trafficWarning": false
+        }
+      ],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "run": {
+      "id": "run-996d8a60-01f1-4d62-8b52-282b0dcdbeb2",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:f58cf83a1a68b36ee33185449fdeda2595d0122359651e1bd37ac4ff85e5e879",
+      "changes": [
+        {
+          "code": "MEMBERS_CHANGED",
+          "nodeIds": [
+            "8dfa4c7f-21c3-4f5a-b969-78be32925dcb",
+            "17e8a640-f61a-4c4f-8b25-fb96a1d8ef33",
+            "462106fb-4adb-4357-aeb0-0e6533dccd78",
+            "32cbc028-b232-4d17-b538-babd438ed9e6"
+          ],
+          "added": [
+            "P103"
+          ],
+          "removed": [],
+          "missing": [
+            "P103"
+          ],
+          "bindingChanges": [
+            "P103"
+          ],
+          "trafficWarning": false
+        }
+      ],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ]
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-996d8a60-01f1-4d62-8b52-282b0dcdbeb2",
+    "transfer": {
+      "frameDigest": "sha256:14994325f36c8a8f346af69684dfee743a41d2b802b58d9e743de16699c8c3c1",
+      "commitSeq": "0",
+      "segments": [],
+      "nextPosition": "0"
+    }
+  }
+}

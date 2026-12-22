@@ -1,5 +1,7 @@
 # G1 实时均温的吞吐、积压和回执恢复
 
+> [十分钟定速与分档升载复核](staircase/README.md)记录了批量 2、16 及批量 2 补测的取数、提交、目标确认和整机负载。
+
 > [查看优化后的 5 条/秒持续压测和同口径对照](sustained/README.md)。下文保留优化前的 C32 基线，调度说明和数据均对应当时的版本。
 
 [性能与故障基线 #28](https://github.com/dengmawei/multimodal-rule-engine/issues/28) · [运行监控 #37](https://github.com/dengmawei/multimodal-rule-engine/issues/37) · [复跑与计量](replay.md) · [逐笔时间表](events.csv) · [统计与旧版截止点](summary.json)
