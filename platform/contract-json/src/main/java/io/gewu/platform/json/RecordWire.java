@@ -18,7 +18,8 @@ final class RecordWire {
 
   // 测点契约的传输对象均为闭集必填字段。授权范围只由宿主传入，不接受反序列化。
   private static final Set<Class<?>> POINT_RECORDS = Set.of(
-      SourceCatalog.Source.class, SourceCatalog.Entry.class, SourceCatalog.Page.class,
+      SourceCatalog.Source.class, SourceCatalog.DeviceKey.class, SourceCatalog.Entry.class, SourceCatalog.Page.class,
+      SamplingEvent.class, SamplingEvent.Rule.class, SamplingEvent.Report.class,
       SourceCatalog.Offset.class, SourceCatalog.RawRecord.class,
       DataStreamContract.class, DataStreamContract.StreamRef.class, DataStreamContract.PointField.class,
       DataStreamContract.RecordPosition.class, DataStreamContract.Reading.class,
@@ -28,6 +29,7 @@ final class RecordWire {
       AssetBindingSnapshot.TemplatePoint.class, AssetBindingSnapshot.Binding.class);
 
   private static final Set<Class<?>> RECORDS = Set.of(
+            SamplingReceipt.class,
             Manifest.class,
             Manifest.Compatibility.class,
             Manifest.Backend.class,
