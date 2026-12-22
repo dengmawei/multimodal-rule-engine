@@ -45,7 +45,10 @@ def verify(env, output):
     env.compile()
     broker = {}
     _, data = setup(env, diagnosis=broker)
+    # 每一步实际成功后才通知宿主。运行材料写完前不得开始消费。
+    (env.root / "workspace-ready").touch(exist_ok=False)
     graph = browser(data, output, "create")["graph"]
+    (env.root / "graph-created").touch(exist_ok=False)
     browser(data, output, "repair", graph=graph)
     r1 = data["snapshot"]
     space = r1["ref"]["spaceId"]
