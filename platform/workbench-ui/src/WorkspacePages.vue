@@ -14,6 +14,7 @@ import PackageDeclaration from './components/PackageDeclaration.vue';
 import CatalogReferences from './components/CatalogReferences.vue';
 import {checkDescriptor,mismatch,restriction,sameBinding,selectionLabels,stateLabels} from './catalog/package-reference.js';
 import GraphWorkspace from './components/GraphWorkspace.vue';
+import ScenarioTemplates from './components/ScenarioTemplates.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import {useObservation} from './run/observation.js';
 import RunSummary from './run/RunSummary.vue';
@@ -358,7 +359,9 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
       </section>
     </div>
   </main>
+  <ScenarioTemplates :editor="graphView" @locate="locate('scenarios',$event)"/>
   <GraphWorkspace ref="graphView" :key="graphGeneration" @visit="visits.visit" @denied="forgetGraph"
+    @scenarios="openSection('scenarios',$event)"
     :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
     :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"

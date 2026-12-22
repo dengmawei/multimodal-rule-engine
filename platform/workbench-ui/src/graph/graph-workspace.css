@@ -5,6 +5,8 @@
 .graph-header p{font-size:13px;margin:3px 0 0}
 .graph-header .mono{font-size:12px}
 .graph-header-tools button{padding:7px 12px}
+.graph-origin{margin-bottom:14px;overflow-wrap:anywhere}
+.graph-origin .text-button{overflow-wrap:anywhere}
 .graph-pill{display:inline-block;background:var(--confirmed);color:var(--good);border-radius:4px;padding:4px 9px;font-size:12px;white-space:nowrap}
 .graph-pill.warning{background:var(--warning);color:var(--amber)}
 .graph-open,.graph-receipts,.rule-directory{padding:13px 16px;margin-bottom:14px}

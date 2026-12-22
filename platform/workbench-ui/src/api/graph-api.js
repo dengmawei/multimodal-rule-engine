@@ -1,4 +1,5 @@
 import {checkTransfer} from '../run/diagnostics.js';
+import {templateSource} from './scenario-api.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
 
 const statusNames=['PARTIAL','INVALID','VALID','FAILED'];
@@ -195,7 +196,8 @@ export class GraphApi {
   }
   get(graph){
     return this.client.checked(this.client.call(graphPath(this.space,graph)),value=>{
-      exactFields(value,['graphId','revision','title','graphJson','editorStateJson','analysis']);
+      exactFields(value,['graphId','revision','title','graphJson','editorStateJson','analysis'],['templateSource']);
+      if(value.templateSource!=null)templateSource(value.templateSource);
       if(value.graphId!==graph||typeof value.title!=='string'||typeof value.graphJson!=='string'||typeof value.editorStateJson!=='string')
         throw new Error('RESPONSE_INVALID');
       revision(value.revision);
