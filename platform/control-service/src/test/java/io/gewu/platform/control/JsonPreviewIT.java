@@ -81,7 +81,7 @@ class JsonPreviewIT {
         // 候选不写库。只确认 D001，D002 即便成功解析也不能趁同流已有登记而进入绑定。
         assertEquals("STREAM_NOT_FOUND", assertThrows(IllegalArgumentException.class, () ->
             service.directory(reader, ref.streamId(), ref.streamRevision(), ref.parserRevision(), null, 10)).getMessage());
-        var points = new HashMap<String, Identity>();
+        Map<String, Identity> points = new HashMap<>();
         stream.fields().forEach(f -> points.put(f.fieldPath(), f.pointCode()));
         var batch = Map.of(new Identity("D001"), points);
         assertThrows(SecurityException.class, () -> service.register(reader, topic, stream, batch));
