@@ -26,11 +26,11 @@ export function matchRun(row,target){
 }
 
 export function targetNotice(row,target){
-  if(!row)return '原运行实例已失效，请返回总览重新查询。';
+  if(!row)return '原运行实例已失效，当前状态未知。请在总览重新查询。';
   if(target.observedAt&&Date.parse(row.observedAt)<Date.parse(target.observedAt))
     return '尚未收到该时刻的观测，当前状态未知。';
-  if(target.event&&(row.eventId!==target.event||row.eventExpired===true))
-    return '原事件已失效，请核对该实例的最新观测。';
+  if(row.eventExpired || (target.event&&row.eventId!==target.event))
+    return '原事件已失效，原事件状态未知。请核对该实例的最新观测。';
   if(target.node&&!row.nodes.some(n=>n.nodeId===target.node))
     return '原节点已失效，请重新定位。';
   return '';

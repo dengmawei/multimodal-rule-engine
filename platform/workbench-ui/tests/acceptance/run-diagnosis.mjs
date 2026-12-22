@@ -79,6 +79,30 @@ try{
   await expect(detail).toContainText(missing.members[0].lastValidAt);
   await shot('MISSING');
 
+  // 同一冻结运行从首页进入，往返不得换用最新发布版或覆盖原总览的筛选。
+  await click('首页');
+  await click('已核实异常 1');
+  const home=page.getByRole('region',{name:'运行摘要'});
+  const selected=home.locator('button.obs-row');
+  await expect(selected).toContainText(missing.eventId);
+  await selected.click();
+  await expect(detail).toContainText('正式运行版 V3');
+  await expect(detail.locator('.graph-node-selected')).toHaveAttribute('data-node-id',nodes.associate);
+  const target=Object.fromEntries(new URL(page.url()).searchParams);
+  for (const [key,value] of Object.entries({space,graph,operation:missing.operationId,group:missing.groupId,
+    scope:missing.runScope,version:missing.version,event:missing.eventId,node:nodes.associate})) {
+    assert.equal(target[key],value);
+  }
+  await click('返回');
+  await expect(button(home,'已核实异常 1')).toHaveAttribute('aria-pressed','true');
+  await expect(selected).toHaveAttribute('aria-current','true');
+  await shot('home-return');
+  await click('查询运行状态');
+  await expect(page.getByLabel('按首因筛选')).toHaveValue('MISSING');
+  await expect(page.getByLabel('查询正式运行')).toHaveValue(nodes.associate);
+  await selected.click();
+  report.homeReturn={target,filter:'MISSING',query:nodes.associate};
+
   const pending=await observe('PENDING',nodes.output,'等待发布',()=>next('complete-members'));
   assert.equal(pending.commit,'COMMITTED');
   assert.equal(pending.deliveries[0].attemptId,undefined);
