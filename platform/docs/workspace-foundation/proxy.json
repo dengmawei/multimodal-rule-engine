@@ -1,0 +1,66 @@
+{
+  "commit": "2c51c08661aa16676e1968c39592647b5200cb43",
+  "completedAt": "2026-12-22T17:10:10+08:00",
+  "assets": [
+    {
+      "file": "index-Bl5SFH_f.css",
+      "sha256": "8CC2EDD56AD91E1D58122D65CF7D72BB67B4392065E381AE6EE6821D6426ED62"
+    },
+    {
+      "file": "index-DBJQSHci.js",
+      "sha256": "DFC65DB0BDEF27D9F5AF4C2A1B25FD18C32CD720AA8E6C31A82DD109A0525F96"
+    }
+  ],
+  "tests": [
+    "Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.110 s -- in io.gewu.platform.packages.validation.B1PackageArtifactTest",
+    "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.294 s -- in io.gewu.platform.verification.ArtifactsIT",
+    "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 110.4 s -- in io.gewu.platform.verification.GraphPlanningApplicationsIT",
+    "Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.478 s -- in io.gewu.platform.verification.VerifierArtifactIT"
+  ],
+  "scope": "real-Chrome-Nginx-two-organization-roles",
+  "steps": [
+    "isolated-space-and-read-only",
+    "right-organization-writer",
+    "shared-reader-direct-reload-switch-late-read-logout-back",
+    "unauthorized-space-connection"
+  ],
+  "workspace": {
+    "direct": 200,
+    "reload": 200,
+    "sameTitle": true,
+    "delayedDirectory": 200,
+    "logoutBack": true,
+    "revoked": 403,
+    "complete": true
+  },
+  "pluginRequestsWithCompleteHeaders": 2,
+  "sessionModes": [
+    {
+      "readOnly": true
+    },
+    {
+      "readOnly": false
+    }
+  ],
+  "closedSessions": [
+    {
+      "workbenchAtomicAudit": [
+        "SESSION_ACCEPTED",
+        "SESSION_READY",
+        "SESSION_CLOSE_REQUESTED",
+        "SESSION_CLOSED"
+      ],
+      "packageGrantReleased": true
+    },
+    {
+      "workbenchAtomicAudit": [
+        "SESSION_ACCEPTED",
+        "SESSION_READY",
+        "SESSION_CLOSE_REQUESTED",
+        "SESSION_CLOSED"
+      ],
+      "packageGrantReleased": true
+    }
+  ],
+  "complete": true
+}
