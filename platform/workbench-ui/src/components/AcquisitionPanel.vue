@@ -138,7 +138,7 @@ async function findDirectory() {
             <div class="source-details">
               <span>集群 <code>{{ origin.clusterId }}</code></span>
               <span>主题实例 <code>{{ origin.topicId }}</code></span>
-              <button class="text-button" :disabled="!!busy || !validStream" @click="loadStream">读取已登记声明</button>
+              <button v-if="!settings.stream.layout" class="text-button" :disabled="!!busy || !validStream" @click="loadStream">读取已登记声明</button>
             </div>
             <StreamForm :origin="origin" :settings="settings" :busy="busy==='preview'" @sample="preview"/>
           </template>

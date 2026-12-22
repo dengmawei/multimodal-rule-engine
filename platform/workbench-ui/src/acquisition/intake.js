@@ -2,6 +2,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {batchError, registrationRows, streamRef} from './stream.js';
 import {compareBatch, locateRows} from './directory.js';
 import {observation} from './observation.js';
+import {previewLayout} from './layout-preview.js';
 import {registeredRows, useCatalogSync} from './catalog-sync.js';
 
 function newSettings(space, origin) {
@@ -42,6 +43,8 @@ export function useIntake(api, signal) {
   const observed = shallowRef(null), lastSample = shallowRef(null);
   const locked = computed(() => ['write','check'].includes(busy.value) || !!unresolved.value);
   const validStream = computed(() => {
+    // 当前目录与登记只核对 v1 声明，v2 试读不进入写入和目录同步路径。
+    if (settings.value?.stream.layout) return null;
     try { return streamRef(settings.value.stream.ref, api.space); } catch { return null; }
   });
   let generation = 0, controller;
@@ -104,6 +107,7 @@ export function useIntake(api, signal) {
         const allowed = await api.topics();
         if (ticket !== generation) return;
         topics.value = allowed;
+        if (!allowed.includes(previous)) observed.value = null;
         chosen = allowed.includes(previous) ? previous : allowed[0];
         if (!chosen) {
           observed.value = null;
@@ -151,7 +155,10 @@ export function useIntake(api, signal) {
     controller = new AbortController();
     try {
       const snapshot = JSON.parse(JSON.stringify(settings.value));
-      const records = await api.preview(origin.value, snapshot, AbortSignal.any([signal, controller.signal]));
+      const readSignal = AbortSignal.any([signal, controller.signal]);
+      const records = snapshot.stream.layout
+        ? await previewLayout(api, origin.value, snapshot, readSignal)
+        : await api.preview(origin.value, snapshot, readSignal);
       if (ticket !== generation) return;
       if (!records.length) {
         notice.value = '此位置暂无已提交的报文，请调整分区或起始位置。';
@@ -163,6 +170,7 @@ export function useIntake(api, signal) {
         return;
       }
       lastSample.value = records.at(-1);
+      if (snapshot.stream.layout) return;
 
       // 未登记的流没有目录，仍允许首批登记。读取拒绝、修订不符等情况不得按空目录处理。
       const page = await api.catalog(snapshot.stream.ref).catch(cause => {

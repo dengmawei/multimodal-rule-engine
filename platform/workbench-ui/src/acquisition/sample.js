@@ -25,7 +25,7 @@ export function inspectSample({partition, position: offset, rawJson, pointer}, f
 }
 
 // 本地试解析没有 Kafka 位点，不能生成登记候选或推进正式进度。
-export function inspectJson(rawJson, fields, pointer = '') {
+export function inspectJson(rawJson, fields, pointer = '', layout = null) {
   const source = {deviceId:'', timestamp:'', values:null, rawJson:''};
   check(typeof rawJson === 'string');
   const literals = new Map();
@@ -41,17 +41,18 @@ export function inspectJson(rawJson, fields, pointer = '') {
   } catch {
     return {...source, error: '报文不是有效的 JSON'};
   }
-  // JSON.parse 会吞掉同名键。v1 只含根对象和 properties 两层，按对象核对解码后的键名。
-  const keys = new Set();
-  let depth = 0;
+  // JSON.parse 会吞掉同名键。v2 中同层不同对象可以复用键名，按对象核对转义后的名称。
+  const objects = [];
   for (const [token, name] of rawJson.matchAll(/("(?:[^"\\]|\\.)*")\s*:|"(?:[^"\\]|\\.)*"|[{}]/g)) {
     if (name) {
-      const key = depth + ':' + JSON.parse(name);
+      const key = JSON.parse(name);
+      const keys = objects.at(-1);
       if (keys.has(key)) return {...source, error:'JSON 含重复字段'};
       keys.add(key);
-    } else if (token === '{') depth++;
-    else if (token === '}') depth--;
+    } else if (token === '{') objects.push(new Set());
+    else if (token === '}') objects.pop();
   }
+  if (layout) return inspectLayout(raw, rawJson, literals, fields, layout);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
       Object.keys(raw).some(k => !['deviceId', 'timestamp', 'properties'].includes(k))) {
     return {...source, error: '报文顶层字段不符合声明'};
@@ -84,4 +85,37 @@ export function inspectJson(rawJson, fields, pointer = '') {
     rawJson: visible && deviceOk && timeOk ? rawJson : '',
     error: error ? '解析失败 · ' + error : ''
   };
+}
+
+// 仅解析工作台内置的 v2 压力声明。额外元数据不参与取值，也不向页面回显。
+function inspectLayout(raw, rawJson, literals, fields, layout) {
+  const visited = new Map();
+  function read(path) {
+    let value = raw, literal;
+    for (const key of path.slice(1).split('/')) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, key)) return {};
+      if (!visited.has(value)) visited.set(value, new Set());
+      visited.get(value).add(key);
+      literal = literals.get(value)?.get(key);
+      value = value[key];
+    }
+    return {value, literal:literal ?? JSON.stringify(value)};
+  }
+  const failure = path => ({error:'解析失败 · ' + path, deviceId:'', timestamp:'', values:null, rawJson:''});
+  const {value:deviceId} = read(layout.devicePointer);
+  if (!validId(deviceId)) return failure(layout.devicePointer);
+  const {value:time, literal:timestamp} = read(layout.timestampPointer);
+  if (typeof time !== 'number' || !int64(timestamp)) return failure(layout.timestampPointer);
+  if (layout.pointCodePointer && read(layout.pointCodePointer).value !== fields[0].pointCode)
+    return failure(layout.pointCodePointer);
+
+  const values = [];
+  for (const field of fields) {
+    const path = layout.valuePointers[field.pointCode];
+    const {value, literal} = read(path);
+    if (!matches(field.type, value, literal)) return failure(path);
+    values.push({...field, path, literal, invalid:false});
+  }
+  const visible = [...visited].every(([node, keys]) => Object.keys(node).length === keys.size);
+  return {deviceId, timestamp, values, rawJson:visible ? rawJson : '', error:''};
 }
