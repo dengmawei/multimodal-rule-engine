@@ -3,8 +3,10 @@ package io.gewu.platform.asset;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.contracts.DataStreamContract.StreamRef;
+import io.gewu.platform.contracts.MultiRoleSnapshot.*;
 import io.gewu.platform.json.WireException;
 import java.util.*;
+import java.util.function.Function;
 
 /** 空间内的一致编辑视图。一次事务只修改本次读出的副本，快照正文与持有者不在目录内。 */
 public record AssetDirectory(Map<String, Template> templates, Map<String, Asset> assets,
@@ -206,6 +208,55 @@ public record AssetDirectory(Map<String, Template> templates, Map<String, Asset>
       bindings.put(new Identity(member), source.contract(point.businessPointId()));
     }
     return new Selection(spec, origin, bindings, missing);
+  }
+
+  /** 受信资产侧提供本次选择的角色和静态属性，成员与业务点修订以锁定的目录为准。 */
+  public record RoleSelection(Map<Identity, Identity> templateByRole,
+                              Map<Identity, AttributeSpec> attributeSpecs,
+                              Map<Identity, Member> members) {
+    public RoleSelection {
+      templateByRole = Map.copyOf(templateByRole);
+      attributeSpecs = Map.copyOf(attributeSpecs);
+      members = Map.copyOf(members);
+    }
+  }
+
+  Content selectRoles(Group group, RoleSelection selection, Function<Origin, DataStreamContract> loadStream) {
+    var requested = selection.members().keySet().stream().map(Identity::value).toList();
+    require(new HashSet<>(group.members()).equals(new HashSet<>(requested)), "/members", "SCOPE_MISMATCH");
+
+    var specs = new HashMap<Identity, TemplatePoint>();
+    templates.values().forEach(t -> t.points().forEach(spec ->
+        specs.put(new Identity(spec.templatePointId()), spec.contract())));
+    var roles = new HashMap<Identity, TemplatePoint>();
+    selection.templateByRole().forEach((role, template) -> {
+      require(specs.containsKey(template), "/componentRoles/" + role.value(), "POINT_NOT_FOUND");
+      roles.put(role, specs.get(template));
+    });
+
+    var streams = new HashMap<Origin, DataStreamContract>();
+    var bindings = new HashMap<Identity, Map<Identity, RoleBinding>>();
+    for (String member : group.members()) {
+      var inherited = new HashMap<String, Point>();
+      for (var point : assets.get(member).points()) {
+        if (point.templatePointId() != null) inherited.put(point.templatePointId(), point);
+      }
+
+      var points = new HashMap<Identity, RoleBinding>();
+      for (var entry : roles.entrySet()) {
+        var point = inherited.get(entry.getValue().templatePointId().value());
+        require(point != null && point.binding() != null,
+            "/bindings/" + member + "/" + entry.getKey().value(), "BINDING_MISSING");
+
+        var source = point.binding();
+        var stream = streams.computeIfAbsent(source.stream(), loadStream);
+        points.put(entry.getKey(), new RoleBinding(stream.ref(), source.contract(point.businessPointId())));
+      }
+      bindings.put(new Identity(member), points);
+    }
+
+    return new Content(Set.copyOf(streams.values()), roles, selection.attributeSpecs(),
+        selection.members(), bindings);
   }
 
   static String next(String current) {
