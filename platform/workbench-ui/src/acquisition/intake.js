@@ -1,6 +1,7 @@
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {batchError, registrationRows, streamRef} from './stream.js';
 import {compareBatch, locateRows} from './directory.js';
+import {observation} from './observation.js';
 
 function newSettings(space, origin) {
   return {
@@ -37,6 +38,7 @@ export function useIntake(api, signal) {
   const topics = ref([]), topic = ref(''), origin = shallowRef(null), settings = ref(null);
   const samples = shallowRef([]), devices = ref([]), busy = ref(''), error = ref(''), notice = ref('');
   const unresolved = shallowRef(null), conflicts = ref([]), readOnly = ref(false);
+  const observed = shallowRef(null), lastSample = shallowRef(null);
   const locked = computed(() => ['write','check'].includes(busy.value) || !!unresolved.value);
   const validStream = computed(() => {
     try { return streamRef(settings.value.stream.ref, api.space); } catch { return null; }
@@ -58,10 +60,15 @@ export function useIntake(api, signal) {
     clearMessages();
   }
   watch(settings, invalidate, {deep:true, flush:'sync'});
+  // 起始位置、条数变化允许回看上一次成功读数，但不能沿用登记资格。
+  watch(() => JSON.stringify([settings.value?.stream, settings.value?.partition]), () => {
+    lastSample.value = null;
+  }, {flush:'sync'});
   onBeforeUnmount(invalidate);
 
   function fail(cause) {
     if (cause.code === 'SOURCE_INSTANCE_CHANGED' || [401,403].includes(cause.status)) {
+      observed.value = null;
       origin.value = null;
       settings.value = null;
       if ([401,403].includes(cause.status)) {
@@ -74,6 +81,7 @@ export function useIntake(api, signal) {
 
   async function refresh(chosen = '') {
     if (locked.value) return;
+    observed.value = chosen ? null : observation(null, observed.value, Date.now());
     origin.value = null;
     settings.value = null;
     invalidate();
@@ -89,6 +97,7 @@ export function useIntake(api, signal) {
         topics.value = allowed;
         chosen = allowed.includes(previous) ? previous : allowed[0];
         if (!chosen) {
+          observed.value = null;
           notice.value = '当前空间没有可用的 Kafka 主题。';
           return;
         }
@@ -97,6 +106,7 @@ export function useIntake(api, signal) {
       topic.value = chosen;
       const result = await api.source(chosen);
       if (ticket !== generation) return;
+      observed.value = observation({spaceId:api.space, ...result}, observed.value, Date.now());
       origin.value = result;
       readOnly.value = false;
       settings.value = newSettings(api.space, result);
@@ -143,6 +153,7 @@ export function useIntake(api, signal) {
         error.value = '本批有异常报文，已停止登记。请核对标记为异常的样本。';
         return;
       }
+      lastSample.value = records.at(-1);
 
       // 未登记的流没有目录，仍允许首批登记。读取拒绝、修订不符等情况不得按空目录处理。
       const page = await api.catalog(snapshot.stream.ref).catch(cause => {
@@ -218,6 +229,6 @@ export function useIntake(api, signal) {
       if (ticket === generation) busy.value = '';
     }
   }
-  return {topics, topic, origin, settings, samples, devices, busy, locked, validStream, error, notice,
+  return {topics, topic, origin, observed, settings, samples, lastSample, devices, busy, locked, validStream, error, notice,
     conflicts, unresolved, readOnly, refresh, loadStream, preview, register, verify, clearMessages};
 }

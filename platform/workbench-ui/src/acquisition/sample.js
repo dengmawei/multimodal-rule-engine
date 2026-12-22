@@ -21,7 +21,12 @@ function int64(text) {
  *  只回显声明过的设备标量，额外的报文字段、连接配置和异常正文均不进入视图。 */
 export function inspectSample({partition, position: offset, rawJson, pointer}, fields) {
   check(Number.isInteger(partition) && partition >= 0 && partition <= 2147483647);
-  const source = {partition, position: position(offset), deviceId:'', timestamp:'', values:null, rawJson:''};
+  return {partition, position: position(offset), ...inspectJson(rawJson, fields, pointer)};
+}
+
+// 本地试解析没有 Kafka 位点，不能生成登记候选或推进正式进度。
+export function inspectJson(rawJson, fields, pointer = '') {
+  const source = {deviceId:'', timestamp:'', values:null, rawJson:''};
   check(typeof rawJson === 'string');
   const literals = new Map();
   let raw;
@@ -35,6 +40,17 @@ export function inspectSample({partition, position: offset, rawJson, pointer}, f
     });
   } catch {
     return {...source, error: '报文不是有效的 JSON'};
+  }
+  // JSON.parse 会吞掉同名键。v1 只含根对象和 properties 两层，按对象核对解码后的键名。
+  const keys = new Set();
+  let depth = 0;
+  for (const [token, name] of rawJson.matchAll(/("(?:[^"\\]|\\.)*")\s*:|"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    if (name) {
+      const key = depth + ':' + JSON.parse(name);
+      if (keys.has(key)) return {...source, error:'JSON 含重复字段'};
+      keys.add(key);
+    } else if (token === '{') depth++;
+    else if (token === '}') depth--;
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
       Object.keys(raw).some(k => !['deviceId', 'timestamp', 'properties'].includes(k))) {
