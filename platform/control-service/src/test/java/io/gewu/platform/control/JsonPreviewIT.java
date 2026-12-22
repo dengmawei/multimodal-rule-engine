@@ -87,7 +87,11 @@ class JsonPreviewIT {
         assertThrows(SecurityException.class, () -> service.register(reader, topic, stream, batch));
         service.register(writer, topic, stream, batch);
         service.register(writer, topic, stream, batch);
-        assertEquals(points.size(), catalog.points(reader, stream).size());
+        assertThrows(SecurityException.class, () -> catalog.points(reader, stream));
+        var confirmed = service.directory(reader, ref.streamId(), ref.streamRevision(), ref.parserRevision(), null, 10);
+        assertEquals(stream, confirmed.stream());
+        assertEquals(points.size(), confirmed.points().size());
+        assertTrue(confirmed.points().stream().allMatch(point -> point.device().value().equals("D001")));
 
         if (stream.layout() != null) {
           var changed = codec.readStream(body.replace(stream.layout().timestampPointer(), "/changed"));
