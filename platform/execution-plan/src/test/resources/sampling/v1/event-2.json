@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "reports": [
+    {
+      "deviceId": "D001",
+      "payloadDigest": "sha256:b26e69085c32a62aad2b5f3a62ed9b3eae0d2bff6362fe322f522f5804c3b6d0",
+      "points": [
+        "inlet"
+      ],
+      "position": {
+        "partition": 0,
+        "position": "10",
+        "stream": {
+          "parserRevision": "1",
+          "sourceInstanceId": "pumps-1",
+          "spaceId": "plant-a",
+          "streamId": "inlet",
+          "streamRevision": "1"
+        }
+      },
+      "timestampMillis": "0"
+    },
+    {
+      "deviceId": "D001",
+      "payloadDigest": "sha256:816059139ad9ab85374386104c4ef3449fffd86a1b0cc3092202475167d21a7f",
+      "points": [
+        "outlet"
+      ],
+      "position": {
+        "partition": 0,
+        "position": "11",
+        "stream": {
+          "parserRevision": "1",
+          "sourceInstanceId": "pumps-1",
+          "spaceId": "plant-a",
+          "streamId": "outlet",
+          "streamRevision": "1"
+        }
+      },
+      "timestampMillis": "0"
+    }
+  ],
+  "rule": {
+    "device": {
+      "deviceId": "D001",
+      "source": {
+        "sourceInstanceId": "pumps-1",
+        "spaceId": "plant-a"
+      }
+    },
+    "policy": "COMPLETE_AT_TIME",
+    "requiredPoints": [
+      "inlet",
+      "outlet"
+    ],
+    "subjectId": "P001"
+  }
+}
