@@ -10,7 +10,7 @@ public record AssetBindingSnapshot(
     DataStreamContract stream,
     TemplatePoint template,
     List<Identity> members,
-    Map<Identity, Binding> bindings) {
+    Map<Identity, Binding> bindings) implements BindingSnapshot {
 
   public AssetBindingSnapshot {
     if (formatVersion != 1) throw new PointContractException("/formatVersion", "UNSUPPORTED_VERSION");

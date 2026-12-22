@@ -155,7 +155,28 @@ public final class AssetCatalog {
     var registered = new HashSet<>(mapper.selectPoints(snapshot.stream().ref(), devices));
     if (!registered.containsAll(expected)) throw new IllegalArgumentException("UNREGISTERED_BINDING");
 
-    var ref = snapshot.ref();
+    store(mapper, snapshot.ref(), body);
+  }
+
+  /** 流声明由同一事务按完整修订读出。按流批量核对设备及点身份，全部成功才允许写快照。 */
+  void persistRoles(CatalogMapper mapper, MultiRoleSnapshot snapshot) {
+    var expected = new HashMap<DataStreamContract.StreamRef, Set<Row>>();
+    snapshot.content().bindings().values().forEach(roles -> roles.values().forEach(binding -> {
+      var point = binding.point();
+      expected.computeIfAbsent(binding.stream(), ignored -> new HashSet<>())
+          .add(new Row(point.deviceId().value(), point.fieldPath(), point.acquisitionPointId().value()));
+    }));
+
+    expected.forEach((stream, rows) -> {
+      var devices = rows.stream().map(Row::deviceId).distinct().toList();
+      if (!new HashSet<>(mapper.selectPoints(stream, devices)).containsAll(rows))
+        throw new IllegalArgumentException("UNREGISTERED_BINDING");
+    });
+
+    store(mapper, snapshot.ref(), snapshots.writeRoles(snapshot));
+  }
+
+  private void store(CatalogMapper mapper, SnapshotRef ref, String body) {
     mapper.ensureSnapshot(ref.spaceId().value(), ref.groupId().value(), ref.revision().value(), body);
     if (!body.equals(mapper.snapshot(ref.spaceId().value(), ref.groupId().value(), ref.revision().value())))
       throw new IllegalArgumentException("SNAPSHOT_REVISION_CONFLICT");
@@ -166,15 +187,24 @@ public final class AssetCatalog {
   }
 
   public AssetBindingSnapshot read(ReadScope scope, SnapshotRef ref) {
+    return original(readAny(scope, ref));
+  }
+
+  public BindingSnapshot readAny(ReadScope scope, SnapshotRef ref) {
     if (scope == null || ref == null || !scope.permits(ref)) throw denied();
 
     return sessions.transaction(mapper -> load(mapper, scope, ref));
   }
 
-  private AssetBindingSnapshot load(CatalogMapper mapper, ReadScope scope, SnapshotRef ref) {
+  private static AssetBindingSnapshot original(BindingSnapshot snapshot) {
+    if (snapshot instanceof AssetBindingSnapshot original) return original;
+    throw new IllegalArgumentException("UNSUPPORTED_VERSION");
+  }
+
+  private BindingSnapshot load(CatalogMapper mapper, ReadScope scope, SnapshotRef ref) {
     String body = mapper.snapshot(ref.spaceId().value(), ref.groupId().value(), ref.revision().value());
     if (body == null) throw new IllegalArgumentException("SNAPSHOT_UNAVAILABLE");
-    return snapshots.read(body, ref, scope);
+    return snapshots.readAny(body, ref, scope);
   }
 
   /** 持有身份由服务端从已授权的发布或运行产生，禁止直接采用客户端自报的 owner。 */
@@ -211,6 +241,10 @@ public final class AssetCatalog {
   }
 
   public AssetBindingSnapshot held(ReadScope current, SnapshotRef ref, Holder holder) {
+    return original(heldAny(current, ref, holder));
+  }
+
+  public BindingSnapshot heldAny(ReadScope current, SnapshotRef ref, Holder holder) {
     requireOwner(ref, holder);
     if (current == null || !current.permits(ref)) throw denied();
 

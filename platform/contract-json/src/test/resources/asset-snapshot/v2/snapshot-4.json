@@ -1,0 +1,202 @@
+{
+  "formatVersion": 2,
+  "ref": {
+    "spaceId": "plant-a",
+    "groupId": "G1",
+    "revision": "4",
+    "contentDigest": "sha256:8a06b1ca43d7bb76ad51d44dc2c9deeef8a9f7c25c927fb288e22980f481f97c"
+  },
+  "content": {
+    "streams": [
+      {
+        "formatVersion": 1,
+        "ref": {
+          "spaceId": "plant-a",
+          "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+          "streamId": "pump-pressure",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "fields": [
+          {
+            "fieldPath": "properties.inlet",
+            "pointCode": "inlet",
+            "type": {
+              "kind": "primitive",
+              "data": "FLOAT64"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.outlet",
+            "pointCode": "outlet",
+            "type": {
+              "kind": "primitive",
+              "data": "FLOAT64"
+            },
+            "unit": "MPa"
+          }
+        ]
+      },
+      {
+        "formatVersion": 1,
+        "ref": {
+          "spaceId": "plant-a",
+          "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ",
+          "streamId": "pump-pressure",
+          "streamRevision": "1",
+          "parserRevision": "2"
+        },
+        "fields": [
+          {
+            "fieldPath": "properties.p_in",
+            "pointCode": "inlet",
+            "type": {
+              "kind": "primitive",
+              "data": "FLOAT64"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "pointCode": "outlet",
+            "type": {
+              "kind": "primitive",
+              "data": "FLOAT64"
+            },
+            "unit": "MPa"
+          }
+        ]
+      }
+    ],
+    "componentRoles": {
+      "inlet": {
+        "templatePointId": "pump.inlet",
+        "pointCode": "inlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      },
+      "outlet": {
+        "templatePointId": "pump.outlet",
+        "pointCode": "outlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    },
+    "members": {
+      "P001": {
+        "memberRole": "pump",
+        "attributes": {
+          "ratedPower": {
+            "unit": "kW",
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "100.0"
+              }
+            }
+          }
+        }
+      },
+      "P002": {
+        "memberRole": "pump",
+        "attributes": {
+          "ratedPower": {
+            "unit": "kW",
+            "value": {
+              "kind": "float64",
+              "data": {
+                "value": "200.0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "P001": {
+        "inlet": {
+          "stream": {
+            "spaceId": "plant-a",
+            "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+            "streamId": "pump-pressure",
+            "streamRevision": "1",
+            "parserRevision": "1"
+          },
+          "point": {
+            "businessPointId": "P001.inlet",
+            "bindingRevision": "1",
+            "deviceId": "D001",
+            "fieldPath": "properties.inlet",
+            "acquisitionPointId": "local.D001.inlet"
+          }
+        },
+        "outlet": {
+          "stream": {
+            "spaceId": "plant-a",
+            "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ",
+            "streamId": "pump-pressure",
+            "streamRevision": "1",
+            "parserRevision": "2"
+          },
+          "point": {
+            "businessPointId": "P001.outlet",
+            "bindingRevision": "2",
+            "deviceId": "D002",
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "hybrid.D002.outlet"
+          }
+        }
+      },
+      "P002": {
+        "inlet": {
+          "stream": {
+            "spaceId": "plant-a",
+            "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ",
+            "streamId": "pump-pressure",
+            "streamRevision": "1",
+            "parserRevision": "2"
+          },
+          "point": {
+            "businessPointId": "P002.inlet",
+            "bindingRevision": "1",
+            "deviceId": "D001",
+            "fieldPath": "properties.p_in",
+            "acquisitionPointId": "hybrid.D001.inlet"
+          }
+        },
+        "outlet": {
+          "stream": {
+            "spaceId": "plant-a",
+            "sourceInstanceId": "kafka.gateway.BBBBBBBBBBBBBBBBBBBBBQ",
+            "streamId": "pump-pressure",
+            "streamRevision": "1",
+            "parserRevision": "2"
+          },
+          "point": {
+            "businessPointId": "P002.outlet",
+            "bindingRevision": "1",
+            "deviceId": "D001",
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "hybrid.D001.outlet"
+          }
+        }
+      }
+    },
+    "attributeSpecs": {
+      "ratedPower": {
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "kW"
+      }
+    }
+  }
+}

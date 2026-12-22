@@ -1,0 +1,9 @@
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"10"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":0,\"properties\":{\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"10"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":0,\"properties\":{\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"11"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":0,\"properties\":{\"outlet\":1.00}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"12"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":100,\"properties\":{\"outlet\":1.00,\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"10"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":0,\"properties\":{\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"13"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":100,\"properties\":{\"outlet\":1.00,\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"14"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":200,\"properties\":{\"inlet\":0.30}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"15"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":200,\"properties\":{\"outlet\":1.00}}"}
+{"formatVersion":1,"offset":{"source":{"spaceId":"plant-a","sourceInstanceId":"pumps-1"},"partition":0,"position":"15"},"payload":"{\"deviceId\":\"D001\",\"timestamp\":200,\"properties\":{\"outlet\":1.00}}"}
