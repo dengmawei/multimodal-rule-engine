@@ -15,7 +15,7 @@ public record VerificationRequest(
     PackageDigest validationProfileDigest,
     String plannerClass,
     String factoryClass,
-    List<Jar> jars, List<Extension> extensions) {
+    List<Jar> jars, List<Extension> extensions, SamplingBinding sampling) {
   public static final String PROFILE_ID = "wp01-entry-1";
 
   public VerificationRequest(Identity attemptId, Identity spaceId, PackageDigest packageDigest,
@@ -26,6 +26,29 @@ public record VerificationRequest(
   }
 
   public enum ExtensionKind { CODEC, ASYNC_OPERATION }
+
+  public VerificationRequest(Identity attemptId, Identity spaceId, PackageDigest packageDigest,
+      PackageDigest sdkDigest, PackageDigest validationProfileDigest, String plannerClass,
+      String factoryClass, List<Jar> jars, List<Extension> extensions) {
+    this(attemptId, spaceId, packageDigest, sdkDigest, validationProfileDigest, plannerClass,
+        factoryClass, jars, extensions, null);
+  }
+
+  /** 从本次核验的原包读取，不能由请求方或 Planner 指定版本。 */
+  public record SamplingBinding(String packageId, String packageVersion, String operatorType) {
+    public SamplingBinding {
+      new Identity(packageId);
+      new Identity(packageVersion);
+      if (operatorType == null || operatorType.isBlank() || operatorType.length() > 1024)
+        throw new IllegalArgumentException("SAMPLING_OPERATOR_TYPE");
+    }
+
+    public static SamplingBinding from(Manifest manifest) {
+      return manifest.requiredCapabilities().contains(ManifestCapabilityRegistry.SAMPLING_GROUP_V1)
+          ? new SamplingBinding(manifest.packageId(), manifest.packageVersion(), manifest.operatorType())
+          : null;
+    }
+  }
 
   public record Extension(ExtensionKind kind, String className) {
     public Extension {

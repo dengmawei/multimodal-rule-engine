@@ -129,6 +129,10 @@ public final class PackageNodePlanner {
       if (discoveryStarted) throw new IOException("PLANNING_NEW_SESSION_REQUIRED");
       discoveryStarted = true;
       discovery = run(initial,limit);
+      if (discovery.code().equals("OK") && VerificationRequest.SamplingBinding.from(manifest) != null) {
+        var mismatch = SamplingChecks.portMismatch(initial.context().nodeId(), discovery.ports());
+        if (mismatch != null) discovery = bindingFailure(discovery, mismatch);
+      }
       if (discovery.code().equals("OK")) {
         for (var port : discovery.ports().ports()) {
           if (port.outputRule() == PortContract.OutputRule.FIXED && !fixedOutputs.containsKey(port.portId())) {
@@ -160,6 +164,8 @@ public final class PackageNodePlanner {
             return rejected(response, port.portId(), "FIXED_OUTPUT_CONTRACT_MISMATCH",
                 "resolved output differs from the bundled event contract");
         var node=response.resolved();
+        var mismatch = SamplingChecks.nodeMismatch(manifest, node, initial.context().availableCapabilities());
+        if (mismatch != null) return bindingFailure(response, mismatch);
         // 只使用宿主读取的原包入口和 schema 指纹，插件返回的引用必须逐项一致。
         OperationRef operation = null;
         if (node.requirements().asyncMode() == NodeRequirements.AsyncMode.STRICT
@@ -219,7 +225,8 @@ public final class PackageNodePlanner {
       }
       // 两个阶段都沿用原材料准入时的 SDK 指纹。制品替换后必须重新准备。
       var evidence = new VerificationRequest(request.attemptId(),space,request.packageDigest(),sdkDigest,
-          profileDigest,manifest.backend().plannerClass(),manifest.backend().factoryClass(),staged);
+          profileDigest,manifest.backend().plannerClass(),manifest.backend().factoryClass(),staged,
+          List.of(), VerificationRequest.SamplingBinding.from(manifest));
       context.checkCancelled();
       try {
         var remaining = Duration.ofNanos(deadline - System.nanoTime());

@@ -1,5 +1,7 @@
 # 采样事件与提交回执 v1
 
+[采样组 SDK 兼容矩阵、压差样包与回调验证](sdk.md)
+
 [任务 #49](https://github.com/dengmawei/multimodal-rule-engine/issues/49) · [原始报文](../../execution-plan/src/test/resources/sampling/v1/reports.jsonl) · [固定事件和回执](../../execution-plan/src/test/resources/sampling/v1/) · [验证和交接](verification.md)
 
 一次读取可能是重投，一次新提交可能只更新状态。下游按可恢复的已提交帧读取逻辑结果，目标侧另按冻结绑定查证效果。例中同一泵的一条双点报文只触发一次。拆成两条时，由宿主在运行前明确选择逐报计算或同刻等齐。
