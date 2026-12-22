@@ -1,0 +1,44 @@
+{
+  "commit": "f8b88ca4d24b6422a7df4e4a982179e6a0da4b84",
+  "tools": {
+    "os": "Windows 10.0.26300",
+    "python": "3.11.9",
+    "java": "openjdk version \"17.0.19\" 2026-04-21",
+    "nacos": "2.5.2",
+    "kafka": "4.1.2",
+    "nginx": "nginx version: nginx/1.31.10",
+    "minio": "minio.exe version DEVELOPMENT.GOGET (commit-id=DEVELOPMENT.GOGET)",
+    "sha256": {
+      "package-service": "f9768db7aedd421a14f4c24ee4e6a8e3d1aba9efb5c7ef8bb05fa80027a4c130",
+      "workbench-service": "42b7214fd0392d72577070273eb1153fe829d99568fb2be8efcd6a8f250ae45c",
+      "worker-service": "f810fa96de60f353dd77650ff1446d38b1f9aee5574f3a0f9c12a014e5100771",
+      "control-service": "4cc61c282d717bcd1bcda221788a0693637839435ebfe4406460820edc9b7d93",
+      "receipt-target": "8f4be099d4c60d7d09dbe631fc357ce3d8a151b0e949c9ebe3d92f4ca8fdf08e",
+      "mysql": "47ffd2c32f36e5cb79f78bed0ff5272d7559c383f88c43c753470d5a5dfbe8a0",
+      "minio": "a1a0d03a5152b83577e1f6590eafaefb4a98112c55d5c99077a3f2654f882b95",
+      "nginx": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+      "redis": "79cd623a9999d75e944e8d2509547ddeee67a2c6c7b88d11d1137eb57fec10a0",
+      "nacos": "9e15f01e04032cc4b27b656ff8859075686c03e506d14fed7bf2aa0343bc5378",
+      "kafka": "965af2d9c19be0c169110eb18468a0bee24e24d14071a57c7f8a57bc4d3f990e"
+    }
+  },
+  "artifacts": {
+    "control-service/target/control-service-0.1.0-SNAPSHOT.jar": "4cc61c282d717bcd1bcda221788a0693637839435ebfe4406460820edc9b7d93",
+    "operator-examples/group-temperature/target/packages/member-association-1.0.0.zip": "65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+    "operator-examples/group-temperature/target/packages/point-input-1.0.0.zip": "8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+    "operator-examples/group-temperature/target/packages/result-output-1.0.0.zip": "18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+    "operator-examples/group-temperature/target/packages/set-mean-1.0.0.zip": "9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+    "package-service/target/package-service-0.1.0-SNAPSHOT.jar": "f9768db7aedd421a14f4c24ee4e6a8e3d1aba9efb5c7ef8bb05fa80027a4c130",
+    "workbench-service/target/workbench-service-0.1.0-SNAPSHOT.jar": "42b7214fd0392d72577070273eb1153fe829d99568fb2be8efcd6a8f250ae45c",
+    "workbench-ui/dist/assets/index-C_4oS47g.js": "cb9b7c3b1557e745f8a9e52353679893a776b38f790aa8a1d94c013826406391",
+    "workbench-ui/dist/assets/index-DJ44M-R5.css": "4d95757d2a650be3aaedaf3d87c32c4aeb25138ec34f8cf85b005686c7afbf90",
+    "workbench-ui/dist/index.html": "67ebbe865be9a6e388796fed5d83972fdf7425d1c9951e7aac6f36e81f1593ec",
+    "worker-service/target/worker-service-0.1.0-SNAPSHOT.jar": "f810fa96de60f353dd77650ff1446d38b1f9aee5574f3a0f9c12a014e5100771"
+  },
+  "memory": 16500822016,
+  "cores": 8,
+  "threads": 16,
+  "loopback": "9f7bf0310c669c4ecafc204b288abd9047478a95735a2e04af30c28efda7c3fa",
+  "probe": "90dfc20e07e75df9478e037464568b85dfe2c0016584c1dcb6e660133b0ce4a8",
+  "driver": "cde68841809315520d2c334cc96d388aee8e8f1d6305c5f97c8e3e4ec6909676"
+}

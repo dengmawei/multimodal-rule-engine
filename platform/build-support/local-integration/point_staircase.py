@@ -178,6 +178,7 @@ def save(file, proof):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repeat-2", action="store_true", help="仅补测批量 2，输出到新目录")
     for key in ("mysql", "kafka", "redis", "nacos", "nginx", "minio", "output", "loopback"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=key != "loopback")
     args = parser.parse_args()
@@ -186,7 +187,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     baseline = frozen(args)
     write(args.output / "environment.json", json.dumps(baseline, indent=2))
-    for batch in (2, 16):
+    for batch in ((2,) if args.repeat_2 else (2, 16)):
         folder = args.output / f"batch-{batch}"
         folder.mkdir()
         with tempfile.TemporaryDirectory(prefix="point-", dir="\\\\?\\" + str(args.output.parent)) as root:
