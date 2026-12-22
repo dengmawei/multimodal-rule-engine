@@ -37,7 +37,7 @@ const knownErrors = {START_REQUEST_NOT_FOUND:'未找到此空间中的原运行�
 const errorText = code => knownErrors[code] || '请求未确认，请按原操作查询。';
 
 function remember(name, value) {
-  if (props.active) emit('locate',{...props.target,[name]:value});
+  if (props.active && !props.target.group) emit('locate',{...props.target,[name]:value});
 }
 
 async function open(operation = selected.value) {
@@ -78,8 +78,8 @@ async function lookup() {
     if (!selectedForCommand(selectedAt, id)) return;
     if (row.requestId !== id) throw new Error('RUN_IDENTITY_MISMATCH');
     owner.value = row;
-    pending.value = null;
-    unknown.value = false;
+    if (pending.value?.requestId === id) pending.value = null;
+    unknown.value = !!pending.value;
     await open(row.operationId);
   } catch (failure) {
     if (!selectedForCommand(selectedAt, id)) return;
@@ -165,8 +165,17 @@ async function inspect(effect) {
 
 watch(() => props.preparedGraph, graph => {if (!pending.value && graph) task.value = graph.graphId;}, {immediate:true});
 watch(() => props.active && !props.target.group, active => {
-  if (!active || selected.value) return;
-  request.value = props.target.runRequest || '';
+  // 正式运行与样例观察共用入口。离开时废弃旧读取，已发出的启动仍保留原请求供查证。
+  if (!active) {
+    selectionRevision++;
+    selectedEffect.value = owner.value = null;
+    monitor.clear();
+    return;
+  }
+  selected.value = props.target.operation || '';
+  request.value = props.target.runRequest || pending.value?.requestId || '';
+  local.value = commandError.value = '';
+  unknown.value = !!pending.value;
   const operation = props.target.operation;
   if (operation) void open(operation);
 }, {immediate:true});
@@ -187,7 +196,8 @@ onBeforeUnmount(() => {selectionRevision++; monitor.clear();});
       <p v-if="local" role="alert" class="error">{{ local }}</p>
       <details :open="Boolean(preparedGraph) || undefined">
         <summary>启动与收尾</summary>
-        <p v-if="preparedGraph" class="muted">本次启动绑定已保存的修订 {{ preparedGraph.graphRevision }}。</p>
+        <p v-if="pending" class="muted">原启动请求 {{ pending.requestId }} · 草稿修订 {{ pending.graphRevision }} · 任务 {{ pending.taskId }}</p>
+        <p v-else-if="preparedGraph" class="muted">本次启动绑定已保存的修订 {{ preparedGraph.graphRevision }}。</p>
         <form v-if="preparedGraph || pending" class="run-form" @submit.prevent="start">
           <label>任务 ID <input v-model="task" maxlength="128" required :disabled="Boolean(pending)"></label>
           <button class="secondary" type="submit" :disabled="busy">{{ pending?'重试原启动':'提交启动请求' }}</button>

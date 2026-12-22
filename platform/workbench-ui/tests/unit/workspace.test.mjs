@@ -4,6 +4,16 @@ import {entries,readRoute,routeSearch} from '../../src/shell/routes.js';
 import {subscribe} from '../../src/shell/workspace.js';
 import {WorkbenchApi} from '../../src/api/workbench-api.js';
 
+test('跨空间和草稿、正式运行混合定位不能静默降级成另一对象',()=>{
+  const run={graph:'g',operation:'op',group:'G1',scope:'s',version:'V3',observedAt:'2026-12-20T01:00:00Z'};
+  assert.throws(()=>routeSearch('plant','graph',run));
+  assert.throws(()=>routeSearch('plant','debug',run));
+  assert.throws(()=>routeSearch('plant','run',{...run,revision:'7'}));
+  assert.throws(()=>routeSearch('plant','assets',{space:'peer',asset:'P061'}));
+  assert.throws(()=>readRoute('?space=plant&view=run&operation=op&node=n'));
+  assert.throws(()=>readRoute('?space=plant&view=assets&template=t&member=P061'));
+});
+
 test('导航只携带当前目标的可重建字段，修订保持十进制精度',()=>{
   assert.equal(entries.length,6);
   assert.equal(new Set(entries.map(item=>item.layout)).size,3);

@@ -17,7 +17,7 @@ const tabs = {templates:'模板',assets:'实例',groups:'机组'};
 const tab = ref('assets'), id = ref('');
 watch(route,target => {
   if (target.view!=='assets' || props.preset) return;
-  tab.value = target.group ? 'groups' : target.template ? 'templates' : 'assets';
+  tab.value = target.category ?? (target.group ? 'groups' : target.template ? 'templates' : 'assets');
   id.value = target.group ?? target.template ?? target.asset ?? target.member ?? '';
 },{immediate:true});
 const data = shallowRef(null), error = ref(''), notice = ref(''), busy = ref(false);
@@ -50,7 +50,7 @@ function select(next, key = '') {
   checked.value = null;
   if (!props.preset && !props.context) {
     const field = {groups:'group',templates:'template',assets:'asset'}[next];
-    if (key) emit('locate',{[field]:key});
+    emit('locate',key ? {[field]:key} : {category:next});
   }
   if (key) void nextTick(() => {
     detail.value?.focus({preventScroll:true});
@@ -89,7 +89,7 @@ function fail(cause, writing = false, receipt = null) {
     reasons[cause.code] ?? (receipt ? '变更已提交，暂时无法回读目录。请刷新查证。' :
       writing && (!cause.status || cause.status >= 500)
       ? '写入结果待核实，请刷新目录查证，勿重复提交。' :
-      writing ? '资产变更被拒绝，请刷新后核对对象和修订。' : '无法读取业务资产，请检查服务与空间权限。');
+      writing ? '资产变更被拒绝，请刷新后核对对象和修订。' : '无法读取业务资产，当前状态未知。请检查服务与空间权限。');
 }
 
 // 变更回执不能替代目录。重读同一对象、修订和绑定后，才允许携带结果返回输入节点。
@@ -150,7 +150,7 @@ void load();
         <div v-if="!preset" class="switch">
           <button v-for="(label,key) in tabs" :key="key" :aria-pressed="tab===key" @click="select(key)">{{label}}</button>
         </div>
-        <ObjectList :label="'筛选'+tabs[tab]" :scope="space+'/'+tab" :items="choices"
+        <ObjectList :label="'筛选'+tabs[tab]" :scope="space+'/'+tab" :items="choices" :remember="preset ? undefined : 'assets'"
           :empty="'暂无'+tabs[tab]" :selected="current ? {id,revision:current.revision} : null"
           @select="select(tab,$event.id)">
           <template #default="{item}">

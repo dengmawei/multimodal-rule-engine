@@ -24,7 +24,7 @@ import DebugWorkspace from './components/DebugWorkspace.vue';
 import ObjectList from './shared/ObjectList.vue';
 import {readFailure} from './shared/interaction.js';
 
-const props=defineProps({session:{type:Object,required:true},route:{type:Object,required:true}});
+const props=defineProps({session:{type:Object,required:true},route:{type:Object,required:true},page:{type:Object,required:true}});
 const emit=defineEmits(['navigate','locate']);
 const {space,access,client:api,pluginOrigin,generation,signal}=props.session;
 const section=computed(()=>props.route.view);
@@ -41,6 +41,7 @@ function locate(view,target){
 }
 provide(workspaceKey,{
   space,access,generation,signal,client:api,route:readonly(toRef(props,'route')),navigate:openSection,
+  page:toRef(props,'page'),
   subscribe:(start,receive)=>subscribe(signal,start,receive)
 });
 const busy=ref(false),catalog=ref([]),nextAfter=ref(null),error=ref('');
@@ -50,6 +51,21 @@ const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref
 let catalogRead=0,managementSelection=0;
 const tab=ref('info'),graphView=ref(null);
 const visits=useVisits({client:api,space,access,signal});
+// 每次进入时恢复独立的筛选副本。只记展示条件，禁止复制权限、运行观测或草稿内容。
+watch(()=>props.page,page=>{
+  const saved=page.filters.get('summary');
+  if(!saved)return;
+  if(page.view==='run')Object.assign(monitor,saved);
+  if(page.view==='home'){
+    visits.search.value=saved.search;
+    visits.favorites.value=saved.favorites;
+  }
+});
+watch([()=>props.page,()=>monitor.query,()=>monitor.filter,()=>monitor.threshold,visits.search,visits.favorites],
+  ([page,query,filter,threshold,search,favorites])=>{
+    if(page.view==='run')page.filters.set('summary',{query,filter,threshold});
+    if(page.view==='home')page.filters.set('summary',{search,favorites});
+  },{immediate:true,flush:'post'});
 const graphGeneration=ref(0);
 function forgetGraph(graph){
   visits.forget(graph);
@@ -123,7 +139,14 @@ const refreshTimer=setInterval(()=>lifecycle.refresh(),3000);
 // 目录和预览只属于当前空间的页面实例。离开目录关闭预览，离开空间连同所有业务页一起卸载。
 watch(section,(next,previous)=>{
   if(previous==='catalog')void close();
-  if(['catalog','graph'].includes(next)&&!catalog.value.length&&!catalogRefreshing.value)void refreshCatalog();
+  // 目录与画布共享包列表。离开两者后，未完成的分页和刷新都不能向再次进入的页面提交。
+  if(!['catalog','graph'].includes(next)){
+    ++catalogRead;
+    busy.value=false;
+    catalogRefreshing.value=false;
+    return;
+  }
+  if((!catalog.value.length||catalogPhase.value==='LOADING')&&!catalogRefreshing.value)void refreshCatalog();
 },{immediate:true});
 async function more(){
   if(busy.value||catalogRefreshing.value||!nextAfter.value)return;
@@ -135,7 +158,7 @@ async function more(){
     catalog.value.push(...page.items.map(item=>({...item,pageAfter})));
     nextAfter.value=page.nextAfter;
   }catch(cause){if(read===catalogRead)error.value=message(cause);}
-  finally{busy.value=false;}
+  finally{if(read===catalogRead)busy.value=false;}
 }
 function focusDetails(){
   void nextTick(()=>{
@@ -146,9 +169,25 @@ function focusDetails(){
 function manage(item){
   tab.value='manage';void close();managementSelection++;
   managementItem.value=item;managementCurrent.value=true;focusDetails();
+  locate('catalog',{installation:item.operationId});
 }
+// 直达和后退只按安装 ID 恢复管理区。目录尚未覆盖后续页时，不用同名包代替目标。
+watch([()=>props.route,()=>catalog.value.length,catalogPhase],([target])=>{
+  if(target.view!=='catalog')return;
+  if(!target.installation){
+    if(tab.value==='manage')tab.value='info';
+    return;
+  }
+  if(tab.value==='manage'&&managementItem.value?.operationId===target.installation)return;
+  tab.value='info';
+  if(catalogPhase.value!=='READY')return;
+  const item=catalog.value.find(row=>row.operationId===target.installation);
+  if(item)manage(item);
+},{immediate:true});
 function showReferences(){
-  openSection('catalog');tab.value='references';void close();focusDetails();
+  if(section.value==='catalog')locate('catalog',{});
+  else openSection('catalog',{});
+  tab.value='references';void close();focusDetails();
 }
 function locateReference(nodeId){
   // 以引用清单的精确节点生成本次地址，避免画布恢复上次选中项时覆盖新定位。
@@ -162,6 +201,7 @@ function backToList(){
 }
 async function refreshCatalog(){
   const read=++catalogRead,selection=managementSelection,item=tab.value==='manage'?managementItem.value:null;
+  busy.value=false;
   error.value='';
   catalogRefreshing.value=true;
   catalogPhase.value='LOADING';
@@ -197,6 +237,7 @@ async function refreshCatalog(){
 }
 async function select(item){
   if(restriction(item)||catalogRefreshing.value)return;
+  locate('catalog',{});
   tab.value='info';focusDetails();
   const token=++selection;error.value='';diagnostic.value='';staged.value=false;readingDescriptor.value=true;
   try{
@@ -223,7 +264,11 @@ function stage(config){try{lifecycle.stage(config);staged.value=true;}catch(caus
 async function readConfig(){try{await pane.value?.readConfig();}catch(cause){diagnostic.value=message(cause);}}
 async function reload(){diagnostic.value='';await lifecycle.reload();}
 async function close(){++selection;readingDescriptor.value=false;await lifecycle.close();}
-function showImport(){tab.value='import';void close();openSection('catalog');focusDetails();}
+function showImport(){
+  if(section.value==='catalog')locate('catalog',{});
+  else openSection('catalog',{});
+  tab.value='import';void close();focusDetails();
+}
 function openSavedRun(graph){
   preparedGraph.value=graph;
   openSection('run',{});
@@ -252,10 +297,10 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
   <p v-if="section==='graph'&&['FAILED','DENIED'].includes(catalogPhase)" role="alert" class="error">当前算子目录不可用。 <button class="text-button" @click="refreshCatalog">重试读取算子</button></p>
   <main v-show="section==='catalog'" class="workspace">
     <aside class="catalog-panel">
-      <div class="section-heading"><h2>算子目录</h2><span class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
+      <div class="section-heading"><h2>算子目录</h2><span v-if="catalogPhase==='READY'" class="count">{{catalog.length}}{{nextAfter?'+':''}}</span></div>
       <button class="primary import-action" @click="showImport"><SignalIcon name="upload"/>导入算子包</button>
       <button v-if="graphView?.references.length" class="secondary" @click="showReferences">草稿引用清单 · {{graphView.references.length}}</button>
-      <ObjectList ref="catalogSearch" :scope="space" label="搜索算子" placeholder="名称、类型、版本或摘要" empty="本空间暂无算子，请先导入。"
+      <ObjectList ref="catalogSearch" :scope="space" remember="catalog" label="搜索算子" placeholder="名称、类型、版本或摘要" empty="本空间暂无算子，请先导入。"
         :items="catalogChoices" :phase="catalogPhase" :selected="catalogSelection" choice-class="operator-card"
         @select="select($event.data)" @retry="refreshCatalog">
         <template #default="{item}">
@@ -272,6 +317,9 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     </aside>
     <div class="catalog-main" ref="catalogMain" tabindex="-1">
       <button class="text-button catalog-return" @click="backToList">返回目录列表</button>
+      <p v-if="route.installation && tab!=='manage' && catalogPhase==='READY'" class="notice" role="status">
+        {{nextAfter?'当前页未找到原安装记录，请加载更多。':'原安装记录不可见，请核对空间与安装 ID。'}}
+      </p>
       <p v-if="error" role="alert" class="error">{{error}}</p>
       <CatalogReferences v-if="tab==='references'" :rows="graphView.references" :title="graphView.ruleTitle" @locate="locateReference"/>
       <OperatorImport v-show="tab==='import'" :client="api" :access="access" :space="space" @changed="refreshCatalog"/>

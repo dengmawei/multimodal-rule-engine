@@ -20,6 +20,10 @@
 #workspace-content{min-width:0;outline:none}
 .location-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px var(--gap);color:var(--muted);font-size:13px;border-bottom:1px solid var(--line);background:var(--surface);min-height:43px}
 .location-bar button{color:inherit;gap:5px}
+.location-target{display:flex;align-items:baseline;gap:8px;min-width:0;margin-left:auto;max-width:55%}
+.location-target strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.location-target strong,.location-target span:last-child{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.location-target span:first-child{flex:none}
 .location-bar button:first-child{padding-left:0;color:var(--cyan);padding-right:14px;border-right:1px solid var(--line);border-radius:0}
 .workspace-shell.collapsed{--rail:58px}
 .collapsed .workbench-nav{padding-inline:7px}
@@ -69,6 +73,7 @@ dialog .actions .primary{margin:0}
   .brand{gap:5px}.brand strong{font-size:17px}.brand svg{width:24px}
   .space-switch{max-width:40vw}
   .location-bar{gap:4px}
+  .location-target{flex-basis:100%;max-width:100%;margin:0;font-size:12px}
   .location-bar button{font-size:12px;padding-inline:4px}
   .location-bar button:first-child{padding-right:8px}
   .connect-intro h1{font-size:29px}

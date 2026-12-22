@@ -52,13 +52,13 @@ function threshold(event) {
           :value="m.threshold" @input="threshold"></label>
         <small class="muted">仅优先显示，不改变成员有效期</small>
       </div>
-      <p v-if="!rows.length" class="muted">{{m.data.items.length?'未匹配到运行，请调整筛选。':'暂无可见运行。'}}</p>
-      <div v-else class="obs-runs">
+      <p v-if="!rows.length && m.phase==='LIVE'" class="muted">{{m.data.items.length?'未匹配到运行，请调整筛选。':'暂无可见运行。'}}</p>
+      <div v-if="rows.length" class="obs-runs">
         <div class="obs-row obs-head" aria-hidden="true">
           <span>规则 / 机组</span><span>实例</span><span>计算</span><span>提交</span><span>交付</span><span>首因 / 节点</span>
         </div>
         <button v-for="row in compact?rows.slice(0,4):rows" :key="keyOf(row)" class="obs-row" @click="open(row)">
-          <span><strong>{{row.title}} · {{row.groupId}}</strong><small>{{row.operationId}} · {{row.version}}</small>
+          <span><strong>{{row.title}} · {{row.groupId}}</strong><small>{{row.operationId}} · 运行版 {{row.version}}</small>
             <small v-if="compact">{{row.graphId}} · {{row.runScope}}</small>
             <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small></span>
           <span data-label="实例">{{label(row.instance)}}</span>

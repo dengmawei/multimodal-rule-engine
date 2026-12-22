@@ -95,7 +95,7 @@ async function findDirectory() {
           <div class="source-picker">
             <label class="control">授权连接
               <select aria-label="授权连接" :disabled="!topics.length">
-                <option>{{ topics.length ? '当前空间 Kafka' : '暂无可用连接' }}</option>
+                <option>{{ topics.length ? '当前空间 Kafka' : busy==='source' ? '正在读取…' : error ? '连接状态未知' : '暂无可用连接' }}</option>
               </select>
             </label>
             <label class="control">主题

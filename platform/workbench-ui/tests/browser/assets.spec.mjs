@@ -103,6 +103,69 @@ async function connect(page,target) {
   await button(page,'连接工作台').click();
 }
 
+test('百泵初始清单按资产返回，缺出口和直报使用各自的模板',async({page})=>{
+  const state=await fixture(page,true);
+  const csv=readFileSync(new URL('../../../build-support/local-integration/pump-samples/v1/pumps.csv',import.meta.url),'utf8');
+  const pressure={...stream.ref,sourceInstanceId:'pressure-input',streamId:'pressures'};
+  const spec=(pointCode,name)=>({pointCode,name,type:'FLOAT64',unit:'MPa',templatePointId:'pump.'+pointCode});
+  const pair={templateId:'pair',revision:'1',name:'进出口测量',points:[spec('inlet','入口压力'),spec('outlet','出口压力')]};
+  const direct={templateId:'direct',revision:'1',name:'直报压差',points:[spec('delta','直报压差')]};
+  state.data.templates=[pair,direct];
+  state.data.writable=false;
+  // 压差场景单独装入授权目录，不把均温机组的成员和快照带入百泵样本。
+  state.data.assets=csv.trim().split(/\r?\n/).slice(1).map(line=>{
+    const [assetId,,inlet,outlet,delta]=line.split(',');
+    const template=delta?direct:pair;
+    return {assetId,templateId:template.templateId,name:'循环泵 '+assetId,revision:'1',
+      points:template.points.map(p=>{
+        const id={inlet,outlet,delta}[p.pointCode];
+        return {...p,businessPointId:assetId+'.'+p.pointCode,binding:id?{acquisitionPointId:id,
+          deviceId:id.split('.')[0],fieldPath:'properties.'+p.pointCode,stream:pressure,bindingRevision:'1'}:null};
+      })};
+  });
+  expect(state.data.assets).toHaveLength(100);
+  await connect(page,'assets');
+  const search=page.getByLabel('筛选实例'),detail=page.locator('.asset-panel .detail');
+  await search.fill('P06');
+  await page.locator('.object-choice').filter({hasText:'P061'}).click();
+  await expect(detail).toContainText('D061.inlet');
+  await expect(detail.locator('.asset-line').last()).toContainText('未绑定');
+  await button(page,'首页').click();
+  await page.goBack();
+  await expect(search).toHaveValue('P06');
+  await expect(detail).toContainText('实例 P061');
+  if(process.env.REVIEW_EVIDENCE)await page.screenshot({path:process.env.REVIEW_EVIDENCE+'/pressure.png'});
+  await page.locator('.object-choice').filter({hasText:'P062'}).click();
+  await expect(detail.locator('.asset-line')).toHaveCount(1);
+  await expect(detail).toContainText('D062.delta');
+  expect(state.writes).toHaveLength(0);
+});
+
+test('资产筛选按历史页恢复，切换分类后不保留上个对象',async ({page}) => {
+  const state=await fixture(page);
+  await connect(page,'assets');
+  const search=page.getByLabel('筛选实例');
+  await search.fill('P101');
+  await page.locator('.object-choice').click();
+  await button(page,'首页').click();
+  await button(page,'业务资产').click();
+  await expect(search).toHaveValue('P101');
+  await search.fill('P103');
+  await page.locator('.object-choice').click();
+  await button(page,'机组').click();
+  await expect(page).not.toHaveURL(/asset=P103/);
+  await page.getByLabel('筛选机组').fill('G1');
+  await page.goBack();
+  await page.goBack();
+  await expect(search).toHaveValue('P101');
+  await expect(page.locator('.asset-panel .detail')).toContainText('实例 P101');
+  await page.goForward();
+  await page.goForward();
+  await expect(page.getByLabel('筛选机组')).toHaveValue('G1');
+  expect(page.url()).not.toContain('G1');
+  expect(state.writes).toHaveLength(0);
+});
+
 test('模板继承、受控扩展、两泵绑定、冻结、增加成员与重查原修订',async ({page}) => {
   const state = await fixture(page,true);
   await connect(page,'assets');
