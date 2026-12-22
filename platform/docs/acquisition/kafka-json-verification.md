@@ -35,6 +35,18 @@ Python 直接读取固定文件，用独立客户端写入并核对 16 个位置
 - 删除回执后本机 broker 退出码为 1。首次直接重建遇到连接中断，重启保留残留分区也未成功，均未计为通过。复跑在确认停机后将本轮已删除主题的残留分区移到同一临时目录下隔离，原卷重启后查证同一集群且主题已不存在，再创建同名主题。此为 Windows 独占试验的恢复步骤，不适用于在用集群。
 - 两次真实来源的集群 ID 均为 `NCUu_TjhT860xQSNWzvY6Q`，主题 `gewu-json-90a4b79ce630` 的 ID 从 `RuXJZAVYRGqo8bHo-BphcQ` 变为 `kmnKexcGRTi_2jKjgAZZvA`。重写同一组 16 条数据。四个旧修订从位置 1 预览、旧快照从 0 开启 Worker 均报 `SOURCE_INSTANCE_CHANGED`。新来源使用流修订 2 显式从位置 0 取到新身份，目录仍未登记。两轮各两套测试均执行成功，无跳过。
 
+## 合并前回归
+
+同步 #52 后在 [56bddea](https://github.com/dengmawei/multimodal-rule-engine/commit/56bddea2c1d9bfa49dc97d8228db2197c4d88572) 运行全量验证，基线为 `395c7d2`。与真实联调相比，本任务的解析、接入和登记代码未变。此前两次构建在进程监督测试出现超时或临时目录清理错误，另一次在工作环境重启时中断，均未计入通过结果。未调整测试时限或断言。
+
+```powershell
+$env:MAVEN_OPTS = '-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US -Xmx768m'
+$env:JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=4 -XX:TieredStopAtLevel=1'
+mvn.cmd -o -B -ntp -fae verify
+```
+
+2026-12-22 20:05:09 北京时间，耗时 10 分 48 秒，20 个模块全部成功。Surefire 789 项、Failsafe 7 项，合计 796 项，失败、错误、跳过均为 0。含进程监督 7 项、工程检查 8 项，以及 JSON 布局、来源目录、预览授权和 Worker 路由回归。独占 Kafka 与 MySQL 的两轮验证单独记录，不计入该合计。
+
 ## 交接范围
 
 C41、C47、C67 可复用四份声明与原文，按完整来源、流修订、解析修订、分区、位置和逻辑字段路径识别采样。FE02 使用原文指针定位失败，候选确认与实时接收、备份状态分别展示。未验证外部生产集群、跨集群迁移、TLS/SASL、浏览器、代理、真实用户鉴权、备份及在线无停机重建。联调覆盖服务方法、资产库、Worker 和 broker，授权由测试宿主提供。
