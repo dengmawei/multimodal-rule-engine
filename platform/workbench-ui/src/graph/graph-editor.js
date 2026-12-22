@@ -22,7 +22,7 @@ export function withReferences(draft,node,choices){
   return {...draft.editor,fieldReferences:[...others,...added]};
 }
 
-const blank=()=>({draft:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
+const blank=()=>({draft:null,templateSource:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
   pending:false,analyzing:false,error:null});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
 const rejected=new Set(['INVALID_GRAPH_REQUEST','GRAPH_REQUEST_LIMIT','GRAPH_SNAPSHOT_LIMIT','UNAUTHENTICATED',
@@ -45,7 +45,8 @@ export class GraphEditor {
     this.discardPreview();
     this.sequence++;
     this.publish({...blank(),draft:{graphId:value.graphId,revision:value.revision,title:value.title,graph:value.graph,editor:value.editor},
-      analysis:value.analysis,analysisCurrent:true});
+      // 实例来源只由授权回读提供，不进入可编辑内容、撤销栈或保存请求。
+      templateSource:value.templateSource??null,analysis:value.analysis,analysisCurrent:true});
   }
   edit(change){
     if(!this.state.draft||this.state.creating)return;
@@ -75,7 +76,8 @@ export class GraphEditor {
       const saving=save?{graphId:draft.graphId,revision:draft.revision,operationId:save.operationId,
         sequence:save.submittedRevision===localRevision?this.sequence:-1,localRevision:save.submittedRevision,
         input:{saveId:save.saveId},phase:'UNKNOWN'}:null;
-      this.publish({...blank(),draft,localRevision,dirty:true,conflict,comparison:server,saving});
+      this.publish({...blank(),draft,templateSource:server.templateSource??null,
+        localRevision,dirty:true,conflict,comparison:server,saving});
     }catch(error){this.publish({error:failed(error)});}
     finally{this.publish({pending:false});}
   }
@@ -103,7 +105,9 @@ export class GraphEditor {
     try{
       const found=await this.api.get(identity(graph.trim()));
       if(current?.()===false||sequence!==this.sequence)return;
-      if((target?.revision&&found.revision!==target.revision)||
+      if((target?.templateId&&(found.templateSource?.templateId!==target.templateId||
+          found.templateSource.templateRevision!==target.templateRevision))||
+          (target?.revision&&found.revision!==target.revision)||
           (target?.node&&!found.graph.nodes.some(node=>node.nodeId===target.node))){
         this.publish({error:'GRAPH_TARGET_STALE'});
         return;

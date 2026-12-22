@@ -9,11 +9,12 @@ export const entries = [
   {id:'graph', title:'规则编排', icon:'graph', layout:'editor'},
   {id:'run', title:'运行监控', icon:'run', layout:'resources'},
 ];
-export const primary = view => entries.find(item => item.id === (view === 'debug' ? 'graph' : view));
+export const primary = view => entries.find(item => item.id === (['debug','scenarios'].includes(view) ? 'graph' : view));
 
 const acquisition = ['source','stream','streamRevision','parserRevision','point'];
 const fields = {
   home:[], ingress:acquisition, assets:['asset','member','group','template','category',...acquisition],
+  scenarios:['scenario','templateRevision','copyFrom','copyRevision'],
   catalog:['installation'], graph:['graph','revision','node'], debug:['graph','revision','node'],
   run:['operation','runRequest','group','node','graph','version','scope','observedAt','event']
 };
@@ -28,11 +29,14 @@ export function readRoute(search) {
   const allowed = new Set(['view','space',...fields[view]]);
   for (const [key,value] of params) {
     if (!allowed.has(key) || params.getAll(key).length !== 1) throw new Error('INVALID_TARGET');
-    if (['revision','streamRevision','parserRevision'].includes(key)) revision(value);
+    if (['revision','streamRevision','parserRevision','templateRevision','copyRevision'].includes(key)) revision(value);
     else identity(value);
     route[key] = value;
   }
   if ((route.revision || route.node) && !(route.graph || route.operation)) throw new Error('INVALID_TARGET');
+  if (view==='scenarios' && (Boolean(route.scenario)!==Boolean(route.templateRevision) ||
+      Boolean(route.copyFrom)!==Boolean(route.copyRevision) || (route.copyFrom&&!route.scenario)))
+    throw new Error('INVALID_TARGET');
   if (view==='run') checkRunTarget(route);
   if (view==='assets') {
     const objects=[route.asset,route.group,route.template,route.category,route.source].filter(Boolean);
@@ -62,6 +66,8 @@ export function routeSearch(space, view, target = {}) {
 
 // 地址是用户想核对的目标。当前版本、可写性与命令资格仍由业务页回读。
 export function locationTarget(route) {
+  if (route.view==='scenarios' && route.scenario)
+    return ['模板修订 '+route.templateRevision,route.scenario];
   if (route.view==='run' && route.group)
     return [route.version?'运行版 '+route.version:'运行实例',route.graph || route.operation,route.group];
   if (['graph','debug'].includes(route.view) && route.graph)

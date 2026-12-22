@@ -248,6 +248,7 @@ onBeforeUnmount(()=>{
         <template v-if="current.id==='graph'">
           <span aria-hidden="true">/</span>
           <button class="text-button" :aria-pressed="route.view==='graph'" @click="navigate('graph')">编排画布</button>
+          <button class="text-button" :aria-pressed="route.view==='scenarios'" @click="navigate('scenarios')">场景模板</button>
           <button class="text-button" :aria-pressed="route.view==='debug'" @click="navigate('debug')"><SignalIcon name="debug"/>隔离调试</button>
         </template>
         <span v-if="targetLabels.length" class="location-target" :title="targetLabels.join(' · ')">
