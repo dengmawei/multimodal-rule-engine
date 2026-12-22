@@ -81,6 +81,7 @@ public final class RegistrationEvidence {
     require(
         request.plannerClass().equals(manifest.backend().plannerClass())
             && request.factoryClass().equals(manifest.backend().factoryClass())
+            && Objects.equals(request.sampling(), VerificationRequest.SamplingBinding.from(manifest))
             && request.extensions().equals(VerificationRequest.extensions(manifest.backend())),
         "ENTRY_MANIFEST_BINDING");
     require(

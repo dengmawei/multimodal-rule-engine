@@ -6,12 +6,18 @@ import java.util.stream.Collectors;
 
 /** 识别包描述中的能力及责任阶段。识别声明本身不授予执行权。 */
 public final class ManifestCapabilityRegistry {
+  public static final String SAMPLING_GROUP_V1 = "SAMPLING_GROUP_V1";
+  public static final String MANAGED_VALUE_STATE_V1 = "MANAGED_VALUE_STATE_V1";
+  public static final String BOUNDED_MAP_STATE_V1 = "BOUNDED_MAP_STATE_V1";
   public static final String CONTINUOUS_POINT_INPUT_V1 = "CONTINUOUS_POINT_INPUT_V1";
   public static final String STAGE_EXCHANGE_TIME_V1 = "STAGE_EXCHANGE_TIME_V1";
   public static final String GRID_ALIGNMENT_TIME_V1 = "GRID_ALIGNMENT_TIME_V1";
   public static final String INTERVAL_COVERAGE_TIME_V1 = "INTERVAL_COVERAGE_TIME_V1";
   public static final String MODE_COVERAGE_TIME_V1 = "MODE_COVERAGE_TIME_V1";
   private static final Map<String, Diagnostic.Phase> STAGES = Map.ofEntries(
+      Map.entry(SAMPLING_GROUP_V1, Diagnostic.Phase.DEPLOYMENT),
+      Map.entry(MANAGED_VALUE_STATE_V1, Diagnostic.Phase.DEPLOYMENT),
+      Map.entry(BOUNDED_MAP_STATE_V1, Diagnostic.Phase.DEPLOYMENT),
       Map.entry("STRICT_ASYNC_V1", Diagnostic.Phase.DEPLOYMENT),
       Map.entry("PACKAGE_ASYNC_EXECUTOR_V1", Diagnostic.Phase.DEPLOYMENT),
       Map.entry("CUSTOM_CODEC_V1", Diagnostic.Phase.DEPLOYMENT),

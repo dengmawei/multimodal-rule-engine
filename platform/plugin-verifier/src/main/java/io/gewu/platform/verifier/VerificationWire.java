@@ -24,7 +24,7 @@ public final class VerificationWire {
         target,
         out -> {
           out.writeInt(MAGIC);
-          out.writeInt(r.extensions().isEmpty() ? 2 : 3);
+          out.writeInt(r.sampling() != null ? 4 : r.extensions().isEmpty() ? 2 : 3);
           out.writeInt(1);
           binding(
               out,
@@ -41,12 +41,17 @@ public final class VerificationWire {
             out.writeUTF(jar.digest().value());
             out.writeLong(jar.size());
           }
-          if (!r.extensions().isEmpty()) {
+          if (r.sampling() != null || !r.extensions().isEmpty()) {
             out.writeInt(r.extensions().size());
             for (var extension : r.extensions()) {
               out.writeUTF(extension.kind().name());
               out.writeUTF(extension.className());
             }
+          }
+          if (r.sampling() != null) {
+            out.writeUTF(r.sampling().packageId());
+            out.writeUTF(r.sampling().packageVersion());
+            out.writeUTF(r.sampling().operatorType());
           }
         });
   }
@@ -54,7 +59,7 @@ public final class VerificationWire {
   public static VerificationRequest readRequest(Path path) throws IOException {
     try (var in = open(path)) {
       int revision = in.readInt();
-      if ((revision != 2 && revision != 3) || in.readInt() != 1) throw new IOException("WIRE_REVISION");
+      if (revision < 2 || revision > 4 || in.readInt() != 1) throw new IOException("WIRE_REVISION");
       var b = binding(in);
       String planner = in.readUTF(), factory = in.readUTF();
       int count = count(in, 64);
@@ -64,16 +69,18 @@ public final class VerificationWire {
             new VerificationRequest.Jar(
                 in.readUTF(), new PackageDigest(in.readUTF()), in.readLong()));
       var extensions = new ArrayList<VerificationRequest.Extension>();
-      if (revision == 3) {
+      if (revision >= 3) {
         int extensionCount = count(in, 32);
-        if (extensionCount == 0) throw new IOException("EXTENSION_DECLARATIONS_REQUIRED");
+        if (revision == 3 && extensionCount == 0) throw new IOException("EXTENSION_DECLARATIONS_REQUIRED");
         for (int i = 0; i < extensionCount; i++)
           extensions.add(new VerificationRequest.Extension(
               VerificationRequest.ExtensionKind.valueOf(in.readUTF()), in.readUTF()));
       }
+      var sampling = revision == 4
+          ? new VerificationRequest.SamplingBinding(in.readUTF(), in.readUTF(), in.readUTF()) : null;
       end(in);
       return new VerificationRequest(
-          b.attempt, b.space, b.digest, b.sdk, b.profile, planner, factory, jars, extensions);
+          b.attempt, b.space, b.digest, b.sdk, b.profile, planner, factory, jars, extensions, sampling);
     } catch (IllegalArgumentException e) {
       throw new IOException("INVALID_REQUEST", e);
     }
