@@ -68,6 +68,10 @@ try{
   await configure(1,'operator');
   await page.getByRole('button',{name:'预览计划',exact:true}).click();
   await expect(page.getByText('3 个执行阶段 · 2 条阶段交换',{exact:true})).toBeVisible({timeout:35000});
+  // 真实解析结果必须含输入、输出契约；仅凭计划状态无法证明浏览器拿到了端口投影。
+  const guided=page.locator('.graph-port small');
+  await expect(guided).toHaveCount(6);
+  facts.guidedPorts=await guided.count();
   const originalEdgeLabels=await page.getByTestId('graph-edge').locator('span:first-child').allTextContents();
   facts.steps.push(stage);
   stage='updated-port-keeps-invalid-edge';
@@ -111,6 +115,7 @@ try{
     await second.screencast.start({path:homeVideo,size:{width:1440,height:1080}});
     await homeButton('首页').click();
     await expect(second.locator('.draft')).toContainText('修订 4');
+    await second.screenshot({path:homeVideo+'.png'});
     await homeButton('定位节点').click();
     await expect(second.locator('.graph-node-selected')).toHaveAttribute('data-node-id',homeNode);
     await expect(second.getByLabel('规则名称',{exact:true})).toHaveValue('第二窗口修改');
@@ -184,6 +189,8 @@ try{
   await openRule('5');
   await expect(page.getByText('3 个执行阶段 · 2 条阶段交换',{exact:true})).toBeVisible();
   assert.deepEqual(await source.evaluate(node=>({left:node.style.left,top:node.style.top})),moved);
+  await expect(guided).toHaveCount(6);
+  facts.reopenedPorts=await guided.count();
   facts.persistedLayout=moved;
   facts.steps.push(stage);
 

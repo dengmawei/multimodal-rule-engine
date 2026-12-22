@@ -25,8 +25,11 @@ public final class GraphWorkbenchService {
   public record FieldChoice(String path, String type, String unit, String meaning, String kind) {}
   public record Port(String portId, String direction,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-      List<FieldChoice> fields) {
-    public Port(String portId, String direction) { this(portId, direction, null); }
+      List<FieldChoice> fields,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      PortGuidance guidance) {
+    public Port(String portId, String direction) { this(portId, direction, null, null); }
+    public Port(String portId, String direction, List<FieldChoice> fields) { this(portId, direction, fields, null); }
   }
 
   /** 上游字段仅来自本次解析成功的输出。联合事件保留分支名，避免把可选字段误作全量可用。 */
@@ -123,6 +126,9 @@ public final class GraphWorkbenchService {
 
     var bindings = new HashMap<String, NodeSpec>();
     for (var spec : plan.nodes()) bindings.put(spec.resolved().nodeId().value(), spec);
+    var shapes = new TreeMap<String, io.gewu.platform.sdk.PortShape>();
+    bindings.forEach((id, spec) -> shapes.put(id, spec.resolved().portShape()));
+    var inputs = PortGuidance.candidates(shapes);
     for (var node : projection.path("nodes")) {
       var spec = bindings.get(node.path("nodeId").asText());
       if (spec == null || !spec.resolved().packageDigest().value().equals(node.path("packageDigest").asText())
@@ -130,11 +136,17 @@ public final class GraphWorkbenchService {
           || !spec.validationAttempt().value().equals(node.path("validationAttempt").asText())) continue;
 
       for (var port : node.path("ports")) {
-        if (!"OUTPUT".equals(port.path("direction").asText())) continue;
-        var contract = spec.resolved().outputContracts().get(port.path("portId").asText());
-        if (contract != null && port instanceof tools.jackson.databind.node.ObjectNode object) {
-          object.set("fields", GraphDocuments.read(GraphDocuments.write(fields(contract))));
-        }
+        if (!(port instanceof tools.jackson.databind.node.ObjectNode object)) continue;
+        var resolved = spec.resolved();
+        var id = port.path("portId").asText();
+        var declaration = resolved.portShape().ports().stream().filter(p -> p.portId().equals(id)
+            && p.direction().name().equals(port.path("direction").asText())).findFirst().orElse(null);
+        if (declaration == null) continue;
+
+        var contract = resolved.outputContracts().get(id);
+        var guidance = PortGuidance.project(resolved.nodeId().value(), declaration, contract, inputs);
+        object.set("guidance", GraphDocuments.read(GraphDocuments.write(guidance)));
+        if (contract != null) object.set("fields", GraphDocuments.read(GraphDocuments.write(fields(contract))));
       }
     }
     return projection;
@@ -354,13 +366,17 @@ public final class GraphWorkbenchService {
     for (var issue : generated.issues())
       if (!semanticErrors.contains(issue))
         issues.add(new Issue(issue.code(),"ERROR",issue.nodeId(),issue.edgeId(),issue.portId(),null));
+    var shapes = new TreeMap<String, io.gewu.platform.sdk.PortShape>();
+    if (previewFields) resolved.discovered().forEach((id, n) -> shapes.put(id, n.ports()));
+    var inputs = PortGuidance.candidates(shapes);
     var discovered = resolved.discovered().values().stream().map(node -> new Node(node.nodeId(),node.binding().digest(),
         Long.toString(node.binding().generation()),node.validationAttempt().value(),node.canonicalConfigJson(),
         node.ports().ports().stream().map(port -> {
           // 仅编辑期预览返回字段提示，保存材料和固定计划的编码不随页面调整。
           var source = previewFields ? resolved.nodes().get(node.nodeId()) : null;
           var contract = source == null ? null : source.outputContracts().get(port.portId());
-          return new Port(port.portId(), port.direction().name(), fields(contract));
+          return new Port(port.portId(), port.direction().name(), fields(contract),
+              previewFields ? PortGuidance.project(node.nodeId(), port, contract, inputs) : null);
         }).toList())).toList();
     boolean unavailable = issues.stream().anyMatch(issue -> Set.of("NODE_DISCOVERY_UNAVAILABLE","NODE_RESOLUTION_UNAVAILABLE")
         .contains(issue.code()));

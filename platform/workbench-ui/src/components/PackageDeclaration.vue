@@ -1,4 +1,5 @@
 <script setup>
+import PortSummary from '../catalog/PortSummary.vue';
 import {computed,ref,watch} from 'vue';
 import {configForPage} from '../graph/configuration-wire.js';
 import {declaration,selectionLabels} from '../catalog/package-reference.js';
@@ -45,7 +46,7 @@ const sources=computed(()=>{
         <div v-for="(label,direction) in directions" :key="direction">
           <strong>{{label}}端口</strong>
           <template v-for="port in source.ports" :key="port.portId">
-            <p v-if="port.direction===direction"><code>{{port.portId}}</code> {{port.description}}</p>
+            <PortSummary v-if="port.direction===direction" :port="port"/>
           </template>
           <p v-if="!source.ports.some(port=>port.direction===direction)" class="muted">无</p>
         </div>

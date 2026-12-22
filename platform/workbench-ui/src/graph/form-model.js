@@ -40,7 +40,7 @@ export function formModel(raw,baseline) {
     if(rule.minLength)limits.push('至少 '+rule.minLength+' 个字符');
     if(rule.maxLength)limits.push('最多 '+rule.maxLength+' 个字符');
     if(rule.examples?.length)limits.push('示例 '+rule.examples.filter(scalar).slice(0,3).join('、'));
-    return {key,rule,title:rule.title||key,required,limits,enabled:required||value!==undefined,
+    return {key,rule,inherited:null,title:rule.title||key,required,limits,enabled:required||value!==undefined,
       value:value??(rule.type==='boolean'?false:''),fixed:Object.hasOwn(rule,'const')};
   });
   return {fields,description:schema.description||''};
@@ -75,6 +75,14 @@ export function upstreamFields(graph,analysis,nodeId){
     const from=graph.nodes.find(n=>n.nodeId===edge.from.nodeId);
     const node=analysis?.nodes?.find(n=>n.nodeId===from?.nodeId&&n.packageDigest===from.packageDigest&&n.catalogGeneration===from.catalogGeneration);
     const port=node?.ports.find(p=>p.direction==='OUTPUT'&&p.portId===edge.from.portId);
+    if(port?.guidance){
+      const target=graph.nodes.find(n=>n.nodeId===nodeId);
+      const resolved=analysis.nodes.find(n=>n.nodeId===nodeId&&n.packageDigest===target?.packageDigest
+        &&n.catalogGeneration===target?.catalogGeneration);
+      if(!resolved?.ports.some(p=>p.direction==='INPUT'&&p.portId===edge.to.portId))continue;
+      const check=port.guidance.checks.find(row=>row.nodeId===nodeId&&row.portId===edge.to.portId);
+      if(check&&check.code!=='MATCH')continue;
+    }
     for(const field of port?.fields??[]){
       result.push({...field,node:from,fromPort:port.portId,toPort:edge.to.portId});
     }
