@@ -1,0 +1,8 @@
+position,timeMs,point,value
+1,0,D001.power,80
+2,100,D001.power,50
+2,100,D001.power,50
+3,50,D001.power,40
+4,200,D001.power,80
+5,300,D001.power,80
+6,400,D002.power,100
