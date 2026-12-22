@@ -28,7 +28,7 @@ import {firstProblem,graphDiagnostics} from '../graph/diagnostics.js';
 const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
-const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair','visit','denied']);
+const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair','visit','denied','scenarios']);
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
@@ -294,7 +294,20 @@ function finishRepair(context,change){
   }
   return {graph:draft.value.graphId,revision:draft.value.revision,node:context.nodeId};
 }
+const canSwitch=computed(()=>writable.value&&!state.value.dirty&&!state.value.saving&&!state.value.pending
+  &&!state.value.creating&&!state.value.conflict&&!checking.value);
+const sourceTarget=computed(()=>state.value.templateSource&&({
+  scenario:state.value.templateSource.templateId,templateRevision:state.value.templateSource.templateRevision
+}));
+async function openInstance(receipt,current){
+  if(!canSwitch.value||receipt.graphId===draft.value?.graphId)return false;
+  await editor.load(receipt.graphId,{current,target:{
+    revision:receipt.resultRevision,templateId:receipt.templateId,templateRevision:receipt.templateRevision
+  }});
+  return current()&&draft.value?.graphId===receipt.graphId&&!state.value.error;
+}
 defineExpose({
+  canSwitch,sourceTarget,openInstance,
   offer,references,referenceTarget,
   locateNode:id=>canvas.value?.locate(id)??false,
   invalidateInput,finishRepair,
@@ -551,6 +564,13 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button v-if="hasPlan&&!graph.nodes.some(n=>n.operatorType==='gewu.member.association')" class="primary" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
+    </div>
+    <div v-if="sourceTarget" class="actions graph-origin">
+      <span>来源模板</span>
+      <button class="text-button" @click="emit('scenarios',sourceTarget)">{{sourceTarget.scenario}} · 修订 {{sourceTarget.templateRevision}}</button>
+      <button v-if="access.graphWrite" class="secondary" :disabled="!canSwitch"
+        @click="emit('scenarios',{...sourceTarget,copyFrom:draft.graphId,copyRevision:draft.revision})">另存为独立规则</button>
+      <small v-if="state.dirty">先保存当前修改再另存。</small>
     </div>
     <div v-if="recovery" class="notice graph-notice">
       此标签页有未保存的草稿，基准修订 {{recovery.draft.revision}}，本地修改 {{recovery.localRevision}}。
