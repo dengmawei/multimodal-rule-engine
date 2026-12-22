@@ -1,0 +1,161 @@
+{
+  "directory": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "writable": false,
+    "templates": [
+      {
+        "templateId": "pump",
+        "name": "循环泵",
+        "revision": "1",
+        "points": [
+          {
+            "templatePointId": "pump.inlet",
+            "name": "入口压力",
+            "pointCode": "inlet",
+            "type": "FLOAT64",
+            "unit": "MPa"
+          },
+          {
+            "templatePointId": "pump.outlet",
+            "name": "出口压力",
+            "pointCode": "outlet",
+            "type": "FLOAT64",
+            "unit": "MPa"
+          }
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "assetId": "P061",
+        "name": "循环泵 061",
+        "templateId": "pump",
+        "revision": "3",
+        "points": [
+          {
+            "businessPointId": "P061.inlet",
+            "templatePointId": "pump.inlet",
+            "name": "入口压力",
+            "pointCode": "inlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-pressure",
+                "streamRevision": "1",
+                "parserRevision": "1",
+                "sourceInstanceId": "kafka.WMx7THEWSXaoj6TVKkcZuQ.MAwDAAaGRAS9NQdt3SbslA"
+              },
+              "acquisitionPointId": "D061.inlet",
+              "deviceId": "D061",
+              "fieldPath": "properties.inlet",
+              "bindingRevision": "1"
+            }
+          },
+          {
+            "businessPointId": "P061.outlet",
+            "templatePointId": "pump.outlet",
+            "name": "出口压力",
+            "pointCode": "outlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-pressure",
+                "streamRevision": "1",
+                "parserRevision": "1",
+                "sourceInstanceId": "kafka.WMx7THEWSXaoj6TVKkcZuQ.MAwDAAaGRAS9NQdt3SbslA"
+              },
+              "acquisitionPointId": "D061.outlet",
+              "deviceId": "D061",
+              "fieldPath": "properties.outlet",
+              "bindingRevision": "1"
+            }
+          }
+        ]
+      },
+      {
+        "assetId": "P063",
+        "name": "循环泵 063",
+        "templateId": "pump",
+        "revision": "3",
+        "points": [
+          {
+            "businessPointId": "P063.inlet",
+            "templatePointId": "pump.inlet",
+            "name": "入口压力",
+            "pointCode": "inlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-pressure",
+                "streamRevision": "1",
+                "parserRevision": "1",
+                "sourceInstanceId": "kafka.WMx7THEWSXaoj6TVKkcZuQ.MAwDAAaGRAS9NQdt3SbslA"
+              },
+              "acquisitionPointId": "D063.inlet",
+              "deviceId": "D063",
+              "fieldPath": "properties.inlet",
+              "bindingRevision": "1"
+            }
+          },
+          {
+            "businessPointId": "P063.outlet",
+            "templatePointId": "pump.outlet",
+            "name": "出口压力",
+            "pointCode": "outlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": {
+              "stream": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-pressure",
+                "streamRevision": "1",
+                "parserRevision": "1",
+                "sourceInstanceId": "kafka.WMx7THEWSXaoj6TVKkcZuQ.MAwDAAaGRAS9NQdt3SbslA"
+              },
+              "acquisitionPointId": "D063.outlet",
+              "deviceId": "D063",
+              "fieldPath": "properties.outlet",
+              "bindingRevision": "1"
+            }
+          }
+        ]
+      },
+      {
+        "assetId": "P064",
+        "name": "循环泵 064",
+        "templateId": "pump",
+        "revision": "1",
+        "points": [
+          {
+            "businessPointId": "P064.inlet",
+            "templatePointId": "pump.inlet",
+            "name": "入口压力",
+            "pointCode": "inlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": null
+          },
+          {
+            "businessPointId": "P064.outlet",
+            "templatePointId": "pump.outlet",
+            "name": "出口压力",
+            "pointCode": "outlet",
+            "type": "FLOAT64",
+            "unit": "MPa",
+            "binding": null
+          }
+        ]
+      }
+    ],
+    "groups": []
+  },
+  "mysql": "8.0.46",
+  "conflict": "ASSET_REVISION_CONFLICT",
+  "denied": "FORBIDDEN"
+}
