@@ -427,3 +427,131 @@ test('运行图可定位，拖动和投放均不修改图或请求草稿写入',
   expect(await positions()).toEqual(prior);
   expect(writes).toEqual([]);
 });
+
+// 只用当前投影能表达的字段。成员到期与等待周期是两个独立机组的样本，不能推断跨规则因果链。
+function reviewRows({items}) {
+  const [missing,period,receipt,partial]=items;
+  Object.assign(missing,{title:'样例 · 机组压差均值',groupId:'GB20',eventId:'sample-15',
+    reason:'P061 采样到期，等待有效读数',observedAt:'2026-12-20T04:00:15Z',history:[],delivery:'NONE',
+    members:Array.from({length:40},(_,i)=>({assetId:'P'+(61+i).toString().padStart(3,'0'),
+      state:i===0?'EXPIRED':'VALID',lastValidAt:i===0?'2026-12-20T04:00:00Z':'2026-12-20T04:00:12Z'}))});
+  Object.assign(period,{title:'样例 · 看板转发',cause:'NONE',reason:'等待下一周期',nodeId:null,
+    delivery:'NONE',deliveries:[],waitMillis:null});
+  Object.assign(receipt,{title:'样例 · 看板转发',eventId:'sample-20',observedAt:'2026-12-20T04:00:20Z',
+    commit:'COMMITTED',waitMillis:null,frames:receipt.frames.map(f=>({...f,state:'COMMITTED'}))});
+  Object.assign(partial,{title:'样例 · 机组实时均温',nodeId:null});
+}
+
+test('摘要直达保留机组与回执范围，组合筛选按历史项恢复，失联不再确认状态',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  state.project=reviewRows;
+  await login(page,'home');
+  await expect(button(page,'已核实异常 2')).toBeVisible();
+  await expect(button(page,'状态未知 1')).toBeVisible();
+  await expect(rows(page).first()).toContainText('有效 39 · 到期 1');
+  await expect(rows(page).nth(1)).toContainText('等待下一周期');
+  await expect(rows(page).last()).toContainText('首因未知');
+  await capture(page,'sample-home');
+  await button(page,'等待成员的机组 1').click();
+  await expect(page.getByLabel('关注范围')).toHaveValue('missing');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('GB20');
+  await page.getByLabel('查询正式运行').fill('P061');
+  await page.goBack();
+  await button(page,'回执待查的机组 1').click();
+  const query=page.getByLabel('查询正式运行');
+  await expect(query).toHaveValue('');
+  await expect(page.getByLabel('关注范围')).toHaveValue('receipt');
+  await page.getByLabel('按实例状态筛选').selectOption('RUNNING');
+  await page.getByLabel('按交付目标筛选').selectOption('B');
+  await expect(rows(page)).toHaveCount(0);
+  await page.getByLabel('按交付目标筛选').selectOption('A');
+  const minute=await page.evaluate(()=>{
+    const d=new Date('2026-12-20T04:00:20Z');
+    return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  });
+  await page.getByLabel('观测开始时间').fill(minute);
+  await page.getByLabel('观测结束时间').fill('2026-12-18T00:00');
+  await expect(page.getByText('结束时间不能早于开始时间。')).toBeVisible();
+  await page.getByLabel('观测结束时间').fill(minute);
+  await query.fill('看板');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText(minute.replace('T',' ')+':20');
+  await rows(page).press('Enter');
+  await expect(page).toHaveURL(/event=sample-20/);
+  await button(page,'返回运行总览').click();
+  await expect(page.getByLabel('按交付目标筛选')).toHaveValue('A');
+  await expect(rows(page)).toBeFocused();
+  await button(page,'清空筛选').click();
+  await expect(rows(page)).toHaveCount(4);
+  await page.goBack();
+  await page.goBack();
+  await expect(query).toHaveValue('看板');
+  await expect(page.getByLabel('按实例状态筛选')).toHaveValue('RUNNING');
+  await expect(page.getByLabel('按交付目标筛选')).toHaveValue('A');
+  await expect(page.getByLabel('观测结束时间')).toHaveValue(minute);
+  await expect(rows(page)).toBeFocused();
+  await capture(page,'sample-list');
+  await page.goBack();
+  state.failed=true;
+  await button(page,'刷新观测').click();
+  await expect(button(page,'回执待查的机组 —')).toBeDisabled();
+  await expect(rows(page).first()).toContainText('当前状态未知');
+  await capture(page,'sample-offline');
+  expect(state.posts).toEqual([]);
+});
+
+test('运行收藏锁定节点与事件，失联不得通过历史恢复实时状态，失效和撤权停止定位',async({page})=>{
+  state.project=({items})=>Object.assign(items[0],{title:'样例 · 机组实时均温',eventId:'sample-old'});
+  await login(page,'home');
+  await rows(page).first().click();
+  await page.locator('.observations [data-node-id="mean"] button').first().click();
+  await expect(page).toHaveURL(/node=mean/);
+  const address=page.url();
+  await button(page,'收藏运行位置').click();
+  await button(page,'返回').click();
+  await button(page,'运行收藏').click();
+  const link=page.locator('.run-visits .text-button').first();
+  await expect(link).toContainText('运行版 V3 · mean');
+  await link.press('Enter');
+  await expect(page).toHaveURL(address);
+  state.failed=true;
+  await button(page,'刷新观测').click();
+  await expect(button(page,'15 秒')).toBeDisabled();
+  await expect(button(page,'暂停规则')).toHaveCount(0);
+  await expect(page.locator('.obs-states')).toContainText('当前状态未知');
+  state.failed=false;
+  await button(page,'刷新观测').click();
+  await expect(button(page,'15 秒')).toBeEnabled();
+  await button(page,'返回').click();
+  await expect(link).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await link.evaluate(element=>element.scrollIntoView({block:'center'}));
+  if (evidence) await page.screenshot({path:evidence+'/sample-pins.png'});
+  await link.click();
+  state.project=({items})=>Object.assign(items[0],{eventId:'sample-new'});
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.observations:visible')).toContainText('原事件已失效');
+  await expect(page.locator('.obs-version')).toHaveCount(0);
+  await expect(button(page,'暂停观察')).toHaveCount(0);
+  await expect(button(page,'暂停规则')).toHaveCount(0);
+  await button(page,'查看该运行最新观测').click();
+  await expect(page).toHaveURL(/event=sample-new/);
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await button(page,'暂停观察').click();
+  await page.goBack();
+  await expect(page.locator('.observations:visible')).toContainText('原事件已失效');
+  await expect(button(page,'返回实时')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('.run-visits')).toContainText('原事件已失效');
+  await expect(page.locator('.run-visits')).not.toContainText('sample-old');
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(page.locator('.run-visits')).toHaveCount(0);
+  state.denied=false;
+  await button(page,'刷新观测').click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(page.locator('.run-visits')).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
