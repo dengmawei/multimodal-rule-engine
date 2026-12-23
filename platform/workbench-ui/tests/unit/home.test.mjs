@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readRoute,routeSearch} from '../../src/shell/routes.js';
 import {checkRunTarget,matchRun,runTarget,targetNotice} from '../../src/home/run-target.js';
 import {useVisits} from '../../src/home/visits.js';
-import {runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
+import {emptyFilters,filterRuns,focusCounts,runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
+import {runVisits,resolveVisit} from '../../src/home/run-visits.js';
 import {projection} from '../run-fixture.mjs';
 
 test('每条运行只汇总已指定且能核对的首因，过期或证据矛盾不计入异常',()=>{
@@ -77,4 +78,49 @@ test('访问记录只保留引用，收藏锁定修订与节点，结束会话�
     history.visit(first);
     assert.equal(open().recent.value[0].graph,'g8');
   }finally{delete globalThis.localStorage;}
+});
+
+test('首页按运行身份去重，缺员与未确认分计，正常等待、过期、缺证不生成异常',()=>{
+  const [missing,pending,unknown,failed]=projection().items;
+  const rows=[missing,{...missing,groupId:'G5'},unknown,{...pending,cause:'NONE',reason:'等待下一周期'},
+    {...failed,eventExpired:true},{...unknown,operationId:'other',deliveries:[]}];
+  const summary=summarizeRuns(rows,true,0);
+  assert.deepEqual(summary.counts,{all:6,issue:3,unknown:2});
+  assert.deepEqual(focusCounts(summary.rows),{running:4,missing:2,receipt:1});
+  const select=range=>filterRuns(summary.rows,{...emptyFilters(),range},'','').map(entry=>entry.row.groupId);
+  assert.deepEqual(select('missing'),['G1','G5']);
+  assert.deepEqual(select('receipt'),['G3']);
+  assert.deepEqual(select('running'),['G1','G5','G3','G2','G3']);
+  const stale=summarizeRuns(rows,false,0);
+  assert.equal(filterRuns(stale.rows,{...emptyFilters(),instance:'RUNNING'},'','').length,0);
+});
+
+test('组合筛选在同一行核对实例、目标、成员与观测时间，结束分钟包含在内',()=>{
+  const {items}=projection();
+  const local=new Date(2026,11,20,12,0,59,999);
+  items[2].observedAt=local.toISOString();
+  const {rows}=summarizeRuns(items,true,0);
+  const match=options=>filterRuns(rows,{range:'issue',target:'A',instance:'RUNNING',
+    from:'2026-12-20T12:00',until:'2026-12-20T12:00',...options},'p102','UNKNOWN');
+  assert.equal(match({})[0].row,items[2]);
+  for (const options of [{from:'2026-12-20T12:01'},{until:'2026-12-20T11:59'},
+    {instance:'PAUSED'},{range:'unknown'},{target:'a'},{target:'B'}]) assert.equal(match(options).length,0);
+});
+
+test('运行收藏限当前监控会话，事件失效、撤权、换版和缺失节点均不可重开',()=>{
+  const monitor={},visits=runVisits(monitor),target=runTarget(row);
+  visits.toggle(target);
+  visits.remember(target);
+  visits.remember({...target,observedAt:'2026-12-20T12:00:01Z'});
+  assert.deepEqual(visits.recent,[target]);
+  assert.equal(runVisits(monitor).pinned(target),true);
+  assert.equal(runVisits({}).pinned(target),false);
+  assert.equal(resolveVisit([row],target).row,row);
+  for (const change of [{version:'V4'},{eventExpired:true},{eventId:'later'},{nodes:[]}]) {
+    assert.equal(resolveVisit([{...row,...change}],target).row,null);
+  }
+  assert.equal(resolveVisit([],target).row,null);
+  visits.clear();
+  assert.deepEqual(visits.pins,[]);
+  assert.deepEqual(visits.recent,[]);
 });

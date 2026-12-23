@@ -3,14 +3,18 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {LatestRead} from '../catalog/latest-read.js';
 import {DebugApi} from '../api/debug-api.js';
 import {debugKinds} from '../graph/debug-fixture.js';
+import {debugVerdict,verdictLabel} from '../graph/trial-report.js';
 import DebugFixtureEditor from './DebugFixtureEditor.vue';
 
 const props = defineProps({client:{type:Object,required:true},space:{type:String,required:true},
-  binding:{type:Object,default:null},active:Boolean});
+  binding:{type:Object,default:null},editor:Object,active:Boolean});
 const emit = defineEmits(['run-saved']);
 const reads = new LatestRead();
 const api = computed(() => new DebugApi(props.client,props.space));
 const session = shallowRef(null), report = shallowRef(null), inputs = shallowRef(null);
+const declared = shallowRef(null);
+const verdict = computed(()=>report.value&&debugVerdict(report.value,
+  declared.value?.id===report.value.session.requestId?declared.value.rows:null));
 const pendingCreate = shallowRef(null), pendingCommands = new Map();
 const lookupId = ref(''), lookupType = ref('session'), error = ref(''), busy = ref(''), editing = ref(false);
 const retryCommand = shallowRef(null);
@@ -40,6 +44,15 @@ function deselect() {
   retryCommand.value = null;
 }
 watch(() => props.binding, binding => {deselect(); editing.value = Boolean(binding);}, {flush:'sync'});
+// 原请求可在原空间按身份查回。换空间或身份后不得携带旧样本、命令或授权回执。
+watch([()=>props.space,()=>props.client],()=>{
+  deselect();
+  pendingCreate.value=null;
+  declared.value=null;
+  pendingCommands.clear();
+  lookupId.value='';
+  editing.value=false;
+},{flush:'sync'});
 watch(() => props.active, active => {if (!active) clearRead();}, {flush:'sync'});
 onBeforeUnmount(deselect);
 
@@ -67,7 +80,11 @@ function perform(label, work, accept, reject = (_failure) => {}) {
 }
 
 function create(spec) {
+  props.editor?.recordTrial(null);
   pendingCreate.value = {id:crypto.randomUUID(),spec};
+  // 只对本页刚提交的断言核对范围。查回历史会话不会自动读取受限的固定输入。
+  declared.value={id:pendingCreate.value.id,rows:spec.fixture.expected.map(({recordKind,entity,field,occurrences})=>
+    ({recordKind,entity,field,expectedOccurrences:occurrences}))};
   submitOriginal();
 }
 function submitOriginal() {
@@ -104,9 +121,19 @@ function control(action, original = null) {
 }
 function getReport() {
   const current = session.value;
+  props.editor?.recordTrial({rechecking:current.sessionId});
   perform('正在读取报告',() => api.value.report(current),value => {
+    if(value.session.version<current.version)throw new Error('RESPONSE_INVALID');
     observe(value.session);
     report.value = value;
+    // 历史或包装图报告只供查看。当前契约的快照、计划、规则修订必须同时匹配。
+    const {graphId,graphRevision,planFingerprint,selectedNodeId,snapshotDigest,sessionId,fixtureDigest}=value.session;
+    const binding=props.binding;
+    if(binding?.graphId===graphId&&binding.revision===graphRevision&&binding.snapshotDigest===snapshotDigest
+      &&binding.planEvidence==='FROZEN_PLAN'&&binding.planFingerprint===planFingerprint&&!selectedNodeId){
+      props.editor?.recordTrial({space:props.space,graphId,graphRevision,planFingerprint,selectedNodeId,
+        sessionId,fixtureDigest,status:verdict.value.status});
+    }
   });
 }
 function getInputs() {
@@ -169,8 +196,10 @@ function formalRun() {
     </section>
     <section v-if="report" class="debug-card" aria-label="调试报告"><h2>调试报告</h2>
       <p v-if="report.session.selectedNodeId">报告范围为节点 {{ report.session.selectedNodeId }} 及所选输入、捕获端口。原规则图需单独验证。</p>
+      <p class="notice" v-if="verdict.gaps.length">{{verdict.gaps.join('、')}}。已观察次数仅作下界。</p>
+      <p v-if="declared?.id!==report.session.requestId" class="muted">查回的报告仅核对服务端列出的断言。原样本需单独授权查看。</p>
       <dl class="debug-meta"><dt>执行状态</dt><dd>{{ term(report.execution) }}</dd>
-        <dt>断言结果</dt><dd>{{ term(report.assertionStatus) }}</dd><dt>业务完整性</dt><dd>{{ term(report.businessCompleteness) }}</dd>
+        <dt>断言结果</dt><dd><strong>{{verdictLabel[verdict.status]}}</strong></dd><dt>业务完整性</dt><dd>{{ term(report.businessCompleteness) }}</dd>
         <dt>采集完整性</dt><dd>{{ term(report.captureCompleteness) }}</dd></dl>
       <h3>持久化证据</h3><dl class="debug-meta">
         <dt>来源已接管</dt><dd>{{ report.evidence?.admitted ?? '未取得证据' }}</dd>
@@ -184,7 +213,7 @@ function formalRun() {
       <ul v-if="report.limitations.length"><li v-for="(limit,index) in report.limitations" :key="index">{{ term(limit) }}</li></ul>
       <h3 v-if="report.assertions.length">断言明细</h3>
       <div v-for="(row,index) in report.assertions" :key="index" class="graph-result-row">{{ row.recordKind }} · {{ row.entity }} · {{ row.field }}
-        <span>期望 {{ row.expectedOccurrences }} 次 · 已确认 {{ row.observedOccurrences ?? '未知' }} 次</span><strong>{{ term(row.status) }}</strong></div>
+        <span>期望 {{ row.expectedOccurrences }} 次 · 已确认 {{ row.observedOccurrences ?? '未知' }} 次</span><strong>{{verdictLabel[verdict.rows[index]]}}</strong></div>
       <details v-for="row in report.effects" :key="row.effectId"><summary>{{ row.nodeId || '来源节点未知' }} · {{ term(row.trigger) }} · {{ row.effectId }}</summary>
         <pre>{{ row.eventPayload ?? '服务端未返回载荷。' }}</pre></details>
     </section>

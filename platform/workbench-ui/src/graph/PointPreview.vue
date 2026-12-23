@@ -9,7 +9,7 @@ const props=defineProps({draft:Object,analysis:Object,saved:Boolean,active:Boole
   type:/** @type {import('vue').PropType<{packageDigest:string,catalogGeneration:string,operatorType:string,packageVersion:string}[]>} */(Array),
   required:true
 }});
-const emit=defineEmits(['locate','run']);
+const emit=defineEmits(['locate','run','trial']);
 
 // 仅展示同一份服务端规范配置。目录只补充与摘要、类型和代次匹配的版本名称。
 const preview=computed(()=>{
@@ -25,7 +25,9 @@ const preview=computed(()=>{
       return {node,label:stage.label,version:item?.packageVersion,config:configForPage(proof.normalizedConfigJson)};
     });
     const [input,group,mean,output]=rows.map(row=>row.config);
-    if(!input.snapshot||!Array.isArray(group.members)||!Array.isArray(output.targets)
+    if(!input.snapshot||input.snapshot.spaceId!==props.api.space||group.groupId!==input.snapshot.groupId
+      ||['spaceId','groupId','contentDigest','revision'].some(key=>group.snapshot?.[key]!==input.snapshot[key])
+      ||!Array.isArray(group.members)||!Array.isArray(output.targets)
       ||mean.weight!=='EQUAL_PER_ASSET'||group.trigger!=='EACH_NEW_SAMPLE'||group.missing!=='WAIT_FOR_ALL'
       ||group.upperBound!=='EXCLUSIVE'||group.selection!=='LATEST_PER_MEMBER')return null;
     return {rows,input,group,output};
@@ -83,7 +85,8 @@ async function check(phase){
     <p v-if="!saved">保存此修订后可检查发布和启动条件。</p>
     <template v-else>
       <PointTrial v-if="active" :key="draft.graphId+'-'+draft.revision+'-'+analysis.plan.planFingerprint"
-        :api="api" :draft="draft" :preview="preview" :fingerprint="analysis.plan.planFingerprint"/>
+        :api="api" :draft="draft" :preview="preview" :fingerprint="analysis.plan.planFingerprint"
+        @trial="emit('trial',$event)"/>
       <button class="secondary" :disabled="busy" @click="check('PUBLISH')">发布检查</button>
       <button class="secondary" :disabled="busy" @click="check('START')">启动检查</button>
       <div role="status">
