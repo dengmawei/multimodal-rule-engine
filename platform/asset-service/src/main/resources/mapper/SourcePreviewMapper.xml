@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <insert id="ensurePreview">
+    INSERT INTO asset_source_preview
+      (space_id, source_instance_id, snapshot_version, import_method, declaration, catalog_pages)
+    VALUES (#{source.spaceId.value}, #{source.sourceInstanceId.value}, #{item.version},
+            #{item.method}, #{item.declaration}, #{item.pages})
+    ON DUPLICATE KEY UPDATE space_id = space_id
+  </insert>
+  <select id="preview" resultType="io.gewu.platform.asset.persistence.SourceCatalogMapper$Preview">
+    SELECT snapshot_version, import_method, declaration, catalog_pages, confirmed FROM asset_source_preview
+    WHERE space_id = #{source.spaceId.value} AND source_instance_id = #{source.sourceInstanceId.value}
+    <if test="lock">FOR UPDATE</if>
+  </select>
+  <update id="replacePreview">
+    UPDATE asset_source_preview
+    SET snapshot_version = #{item.version}, import_method = #{item.method},
+        declaration = #{item.declaration}, catalog_pages = #{item.pages}, confirmed = 0
+    WHERE space_id = #{source.spaceId.value} AND source_instance_id = #{source.sourceInstanceId.value}
+  </update>
+  <update id="confirmPreview">
+    UPDATE asset_source_preview SET confirmed = 1
+    WHERE space_id = #{source.spaceId.value} AND source_instance_id = #{source.sourceInstanceId.value}
+  </update>
+</mapper>

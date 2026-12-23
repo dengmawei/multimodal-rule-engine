@@ -1,0 +1,61 @@
+{
+  "snapshotVersion": "3",
+  "stream": {
+    "formatVersion": 1,
+    "ref": {
+      "spaceId": "plant-a",
+      "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "1"
+    },
+    "fields": [
+      {
+        "fieldPath": "properties.inlet",
+        "pointCode": "inlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      },
+      {
+        "fieldPath": "properties.outlet",
+        "pointCode": "outlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    ]
+  },
+  "devices": [
+    {
+      "deviceId": "D001",
+      "points": [
+        {
+          "fieldPath": "properties.inlet",
+          "acquisitionPointId": "local-D001-inlet"
+        },
+        {
+          "fieldPath": "properties.outlet",
+          "acquisitionPointId": "local-D001-outlet"
+        }
+      ]
+    },
+    {
+      "deviceId": "D002",
+      "points": [
+        {
+          "fieldPath": "properties.inlet",
+          "acquisitionPointId": "local-D002-inlet"
+        },
+        {
+          "fieldPath": "properties.outlet",
+          "acquisitionPointId": "local-D002-outlet"
+        }
+      ]
+    }
+  ]
+}

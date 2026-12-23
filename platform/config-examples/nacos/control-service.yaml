@@ -31,6 +31,12 @@ gewu:
     database-file: ${CONTROL_ACQUISITION_DATABASE_FILE:}
     # 同空间额外授权主题，逗号分隔，默认仅允许 kafka-source.topic。
     additional-topics: ""
+    # Nacos 来源登记 JSON 字符串，默认空数组。启用同步需资产库 V005，每项含 topic、stream、origin、scheduled。
+    catalog-sources: '[]'
+    # 仅外部 scheduled=true 时定时预览，Nacos 间隔 30～86400 秒，默认 300。
+    catalog-interval-seconds: 300
+    # 外部来源必需，主机注入私有 Properties 路径，默认空。
+    catalog-credentials-file: ${CONTROL_CATALOG_CREDENTIALS_FILE:}
   kafka-source:
     # 默认关闭。启用前应用 V040，持续 Kafka 来源另需 V041。开启时间执行，固定作用域、Topic 和分区位点。
     enabled: false

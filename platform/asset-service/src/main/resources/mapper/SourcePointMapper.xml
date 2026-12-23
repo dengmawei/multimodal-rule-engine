@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <select id="knownPoints" resultType="io.gewu.platform.asset.persistence.SourceCatalogMapper$KnownPoint">
+    SELECT device_id, point_code, field_path, value_type, unit, device_name, point_name
+    FROM asset_source_point
+    WHERE space_id = #{source.spaceId.value} AND source_instance_id = #{source.sourceInstanceId.value}
+    ORDER BY device_id, point_code LIMIT #{limit}
+  </select>
+  <insert id="rememberPoints">
+    INSERT INTO asset_source_point
+      (space_id, source_instance_id, device_id, point_code, field_path, value_type, unit, device_name, point_name)
+    VALUES
+    <foreach collection="points" item="p" separator=",">
+      (#{source.spaceId.value}, #{source.sourceInstanceId.value}, #{p.device}, #{p.code},
+       #{p.path}, #{p.type}, #{p.unit}, #{p.deviceName}, #{p.pointName})
+    </foreach>
+    AS incoming ON DUPLICATE KEY UPDATE device_name = incoming.device_name, point_name = incoming.point_name
+  </insert>
+</mapper>

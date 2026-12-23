@@ -23,4 +23,10 @@
     </if>
     ORDER BY device_id, field_path
   </select>
+  <select id="comparisonPoints" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Row">
+    SELECT device_id, field_path, point_id FROM acquisition_point
+    WHERE space_id = #{ref.spaceId.value} AND stream_id = #{ref.streamId.value}
+      AND stream_revision = #{ref.streamRevision.value} AND parser_revision = #{ref.parserRevision.value}
+    ORDER BY device_id, field_path LIMIT #{limit}
+  </select>
 </mapper>

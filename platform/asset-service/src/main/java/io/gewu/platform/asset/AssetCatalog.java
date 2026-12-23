@@ -58,6 +58,19 @@ public final class AssetCatalog {
   public void registerBatch(Grant grant, DataStreamContract stream, Map<Identity, Map<String, Identity>> batch) {
     if (grant == null) throw denied();
     grant.requireAccess(stream.ref().spaceId(), true);
+    sessions.transaction(mapper -> {
+      registerBatch(mapper, grant, stream, batch);
+      return null;
+    });
+  }
+
+  public CatalogSync synchronization() {
+    return new CatalogSync(sessions, this);
+  }
+
+  /** 同步确认复用原登记事务，保证候选确认标志与实际点号同时提交。 */
+  void registerBatch(CatalogMapper mapper, Grant grant, DataStreamContract stream,
+                     Map<Identity, Map<String, Identity>> batch) {
     if (batch.isEmpty()) throw new IllegalArgumentException("EMPTY_BATCH");
 
     var devices = new TreeSet<String>();
@@ -75,20 +88,17 @@ public final class AssetCatalog {
     });
     rows.sort(Comparator.comparing(Row::deviceId).thenComparing(Row::path));
 
-    sessions.transaction(mapper -> {
-      var ref = stream.ref();
-      mapper.ensureStream(ref, streams.writeStream(stream));
-      requireStream(mapper, stream);
+    var ref = stream.ref();
+    mapper.ensureStream(ref, streams.writeStream(stream));
+    requireStream(mapper, stream);
 
-      mapper.ensureDevices(ref, List.copyOf(devices));
-      mapper.ensurePoints(ref, rows);
-      if (!rows.equals(mapper.selectPoints(ref, List.copyOf(devices))))
-        throw new IllegalArgumentException("ACQUISITION_POINT_CONFLICT");
+    mapper.ensureDevices(ref, List.copyOf(devices));
+    mapper.ensurePoints(ref, rows);
+    if (!rows.equals(mapper.selectPoints(ref, List.copyOf(devices))))
+      throw new IllegalArgumentException("ACQUISITION_POINT_CONFLICT");
 
-      // 等待数据库行锁可能耗尽委托有效期。提交前复核，过期则整笔撤销。
-      grant.requireAccess(ref.spaceId(), true);
-      return null;
-    });
+    // 等待数据库行锁可能耗尽委托有效期。提交前复核，过期则整笔撤销。
+    grant.requireAccess(ref.spaceId(), true);
   }
 
   /** 仅供目录管理员读取该流修订的采集点。运行期间不得按读数回查管理库。 */
