@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertBinding">
+    INSERT INTO asset_point_binding
+      (space_id, asset_id, business_point_id, source_instance_id, stream_id, stream_revision, parser_revision, acquisition_point_id, device_id, field_path, binding_revision)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.assetId}, #{row.businessPointId}, #{row.sourceInstanceId}, #{row.streamId}, #{row.streamRevision}, #{row.parserRevision}, #{row.acquisitionPointId}, #{row.deviceId}, #{row.fieldPath}, #{row.bindingRevision})
+    </foreach>
+  </insert>
+  <select id="bindingRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$BindingRow">
+    SELECT asset_id, business_point_id, source_instance_id, stream_id, stream_revision, parser_revision, acquisition_point_id, device_id, field_path, binding_revision
+    FROM asset_point_binding
+    WHERE space_id = #{space} AND asset_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY asset_id, business_point_id
+  </select>
+  <select id="countBinding" resultType="int">
+    SELECT COUNT(*) FROM asset_point_binding WHERE space_id = #{space}
+  </select>
+  <delete id="clearBinding">
+    DELETE FROM asset_point_binding WHERE space_id = #{space}
+  </delete>
+  <update id="replaceBinding">
+    UPDATE asset_point_binding
+    SET source_instance_id = #{row.sourceInstanceId}, stream_id = #{row.streamId},
+        stream_revision = #{row.streamRevision}, parser_revision = #{row.parserRevision},
+        acquisition_point_id = #{row.acquisitionPointId}, device_id = #{row.deviceId},
+        field_path = #{row.fieldPath}, binding_revision = #{row.bindingRevision}
+    WHERE space_id = #{space} AND business_point_id = #{row.businessPointId}
+      AND asset_id = #{row.assetId} AND binding_revision = #{expected}
+  </update>
+</mapper>

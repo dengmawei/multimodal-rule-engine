@@ -10,4 +10,13 @@
     SELECT snapshot_body FROM asset_binding_snapshot
     WHERE space_id = #{space} AND group_id = #{groupId} AND revision = #{revision}
   </select>
+  <select id="snapshotsAfter" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Frozen">
+    SELECT space_id, group_id, revision, snapshot_body FROM asset_binding_snapshot
+    <if test="after != null">
+      WHERE space_id &gt; #{after.space}
+         OR (space_id = #{after.space} AND group_id &gt; #{after.groupId})
+         OR (space_id = #{after.space} AND group_id = #{after.groupId} AND revision &gt; #{after.revision})
+    </if>
+    ORDER BY space_id, group_id, revision LIMIT 16
+  </select>
 </mapper>

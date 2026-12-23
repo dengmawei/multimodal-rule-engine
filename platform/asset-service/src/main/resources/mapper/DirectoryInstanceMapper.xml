@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertInstance">
+    INSERT INTO asset_instance
+      (space_id, asset_id, name, template_id, template_revision, revision)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.assetId}, #{row.name}, #{row.templateId}, #{row.templateRevision}, #{row.revision})
+    </foreach>
+  </insert>
+  <select id="instanceRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$InstanceRow">
+    SELECT asset_id, name, template_id, template_revision, revision
+    FROM asset_instance
+    WHERE space_id = #{space} AND asset_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY asset_id
+  </select>
+  <select id="countInstance" resultType="int">
+    SELECT COUNT(*) FROM asset_instance WHERE space_id = #{space}
+  </select>
+  <delete id="clearInstance">
+    DELETE FROM asset_instance WHERE space_id = #{space}
+  </delete>
+  <select id="pageInstance" resultType="string">
+    SELECT asset_id FROM asset_instance WHERE space_id = #{space}
+    <if test="after != null">AND asset_id &gt; #{after}</if>
+    ORDER BY asset_id LIMIT #{limit}
+  </select>
+  <update id="advanceInstance">
+    UPDATE asset_instance SET revision = #{revision}
+    WHERE space_id = #{space} AND asset_id = #{id} AND revision = #{expected}
+  </update>
+</mapper>

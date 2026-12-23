@@ -6,12 +6,24 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /** 写入使用稳定唯一键。命中旧键时由应用层核实存量内容，冲突不得覆盖。 */
-public interface CatalogMapper {
+public interface CatalogMapper extends DirectoryMapper {
   record Row(String deviceId, String path, String pointId) {}
 
-  void ensureDirectory(@Param("space") String space, @Param("body") String body);
-  String directory(@Param("space") String space, @Param("lock") boolean lock);
-  void saveDirectory(@Param("space") String space, @Param("body") String body);
+  void ensureDirectory(@Param("space") String space);
+  Boolean normalized(@Param("space") String space, @Param("lock") boolean lock);
+  void edited(@Param("space") String space);
+
+  record Legacy(String body, boolean normalized, boolean intact, long edits) {}
+  List<String> spaces(@Param("after") String after);
+  Legacy legacy(@Param("space") String space);
+  void activate(@Param("space") String space);
+  void restore(@Param("space") String space, @Param("body") String body);
+
+  record Frozen(String space, String groupId, String revision, String body) {}
+  record Ownership(String space, String groupId, String owner, String revision,
+                   String digest, boolean released) {}
+  List<Frozen> snapshotsAfter(@Param("after") Frozen after);
+  List<Ownership> ownersAfter(@Param("after") Ownership after);
 
   void ensureStream(@Param("ref") StreamRef ref, @Param("body") String body);
   String stream(@Param("ref") StreamRef ref);

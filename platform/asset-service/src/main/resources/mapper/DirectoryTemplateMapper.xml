@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertTemplate">
+    INSERT INTO asset_template
+      (space_id, template_id, name, revision)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.templateId}, #{row.name}, #{row.revision})
+    </foreach>
+  </insert>
+  <select id="templateRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$TemplateRow">
+    SELECT template_id, name, revision
+    FROM asset_template
+    WHERE space_id = #{space} AND template_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY template_id
+  </select>
+  <select id="countTemplate" resultType="int">
+    SELECT COUNT(*) FROM asset_template WHERE space_id = #{space}
+  </select>
+  <delete id="clearTemplate">
+    DELETE FROM asset_template WHERE space_id = #{space}
+  </delete>
+  <select id="pageTemplate" resultType="string">
+    SELECT template_id FROM asset_template WHERE space_id = #{space}
+    <if test="after != null">AND template_id &gt; #{after}</if>
+    ORDER BY template_id LIMIT #{limit}
+  </select>
+</mapper>

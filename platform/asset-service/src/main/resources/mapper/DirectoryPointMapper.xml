@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertPoint">
+    INSERT INTO asset_business_point
+      (space_id, asset_id, position_index, business_point_id, template_point_id, name, point_code, value_type, unit)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.assetId}, #{row.positionIndex}, #{row.businessPointId}, #{row.templatePointId}, #{row.name}, #{row.pointCode}, #{row.valueType}, #{row.unit})
+    </foreach>
+  </insert>
+  <select id="pointRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$PointRow">
+    SELECT asset_id, position_index, business_point_id, template_point_id, name, point_code, value_type, unit
+    FROM asset_business_point
+    WHERE space_id = #{space} AND asset_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY asset_id, position_index
+  </select>
+  <select id="countPoint" resultType="int">
+    SELECT COUNT(*) FROM asset_business_point WHERE space_id = #{space}
+  </select>
+  <delete id="clearPoint">
+    DELETE FROM asset_business_point WHERE space_id = #{space}
+  </delete>
+  <select id="ownersOfPoint" resultType="string">
+    SELECT DISTINCT asset_id FROM asset_business_point
+    WHERE space_id = #{space} AND business_point_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY asset_id
+  </select>
+</mapper>

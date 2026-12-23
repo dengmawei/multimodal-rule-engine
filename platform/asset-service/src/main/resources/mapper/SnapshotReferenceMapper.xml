@@ -22,4 +22,13 @@
     UPDATE asset_snapshot_reference SET released = 1
     WHERE <include refid="exactHolder"/> AND released = 0
   </update>
+  <select id="ownersAfter" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Ownership">
+    SELECT space_id, group_id, owner_id, revision, content_digest, released FROM asset_snapshot_reference
+    <if test="after != null">
+      WHERE space_id &gt; #{after.space}
+         OR (space_id = #{after.space} AND group_id &gt; #{after.groupId})
+         OR (space_id = #{after.space} AND group_id = #{after.groupId} AND owner_id &gt; #{after.owner})
+    </if>
+    ORDER BY space_id, group_id, owner_id LIMIT 100
+  </select>
 </mapper>

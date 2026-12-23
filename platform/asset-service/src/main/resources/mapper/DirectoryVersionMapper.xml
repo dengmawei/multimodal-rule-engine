@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertVersion">
+    INSERT INTO asset_group_snapshot
+      (space_id, group_id, position_index, revision, content_digest)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.groupId}, #{row.positionIndex}, #{row.revision}, #{row.contentDigest})
+    </foreach>
+  </insert>
+  <select id="versionRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$VersionRow">
+    SELECT group_id, position_index, revision, content_digest
+    FROM asset_group_snapshot
+    WHERE space_id = #{space} AND group_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY group_id, position_index
+  </select>
+  <select id="countVersion" resultType="int">
+    SELECT COUNT(*) FROM asset_group_snapshot WHERE space_id = #{space}
+  </select>
+  <delete id="clearVersion">
+    DELETE FROM asset_group_snapshot WHERE space_id = #{space}
+  </delete>
+</mapper>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertMember">
+    INSERT INTO asset_group_member
+      (space_id, group_id, position_index, asset_id)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.groupId}, #{row.positionIndex}, #{row.assetId})
+    </foreach>
+  </insert>
+  <select id="memberRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$MemberRow">
+    SELECT group_id, position_index, asset_id
+    FROM asset_group_member
+    WHERE space_id = #{space} AND position_index IS NOT NULL AND group_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY group_id, position_index
+  </select>
+  <select id="countMember" resultType="int">
+    SELECT COUNT(*) FROM asset_group_member WHERE space_id = #{space} AND position_index IS NOT NULL
+  </select>
+  <select id="countRemoved" resultType="int">
+    SELECT COUNT(*) FROM asset_group_member WHERE space_id = #{space} AND position_index IS NULL
+  </select>
+  <delete id="clearMember">
+    DELETE FROM asset_group_member WHERE space_id = #{space}
+  </delete>
+  <select id="ownersOfMember" resultType="string">
+    SELECT DISTINCT group_id FROM asset_group_member
+    WHERE space_id = #{space} AND position_index IS NOT NULL AND asset_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY group_id
+  </select>
+  <update id="resetMembers">
+    UPDATE asset_group_member SET position_index = NULL
+    WHERE space_id = #{space} AND group_id = #{id} AND position_index IS NOT NULL
+  </update>
+  <insert id="assignMembers">
+    INSERT INTO asset_group_member (space_id, group_id, position_index, asset_id)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.groupId}, #{row.positionIndex}, #{row.assetId})
+    </foreach>
+    AS incoming ON DUPLICATE KEY UPDATE position_index = incoming.position_index
+  </insert>
+</mapper>

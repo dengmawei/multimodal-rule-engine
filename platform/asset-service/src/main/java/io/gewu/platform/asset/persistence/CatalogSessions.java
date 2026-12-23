@@ -17,8 +17,11 @@ public final class CatalogSessions {
 
   public CatalogSessions(DataSource source) {
     var config = new Configuration(new Environment("asset", new JdbcTransactionFactory(), source));
+    config.setLocalCacheScope(LocalCacheScope.STATEMENT);
     for (String name : List.of("StreamRevision", "AcquisitionDevice", "AcquisitionPoint",
-        "BindingSnapshot", "SnapshotReference", "AssetDirectory")) {
+        "BindingSnapshot", "SnapshotReference", "AssetDirectory",
+        "DirectoryTemplate", "DirectoryInstance", "DirectoryGroup", "DirectorySpec",
+        "DirectoryPoint", "DirectoryBinding", "DirectoryMember", "DirectoryVersion")) {
       String resource = "mapper/" + name + "Mapper.xml";
       try (var input = Resources.getResourceAsStream(resource)) {
         new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();
@@ -29,8 +32,15 @@ public final class CatalogSessions {
     factory = new SqlSessionFactoryBuilder().build(config);
   }
 
+  /** 单表分批读取必须共享同一个 InnoDB 一致性视图。 */
+  public <T> T read(Function<CatalogMapper, T> action) {
+    try (var session = factory.openSession(TransactionIsolationLevel.REPEATABLE_READ)) {
+      return action.apply(session.getMapper(CatalogMapper.class));
+    }
+  }
+
   public <T> T transaction(Function<CatalogMapper, T> action) {
-    // 目录只追加。等待唯一键竞争结束后读取已提交胜者，核对是否为相同内容的重试。
+    // 采集登记和冻结等待唯一键竞争后复核正文。编辑目录先锁空间，再以当前修订决策。
     try (var session = factory.openSession(TransactionIsolationLevel.READ_COMMITTED)) {
       T result = action.apply(session.getMapper(CatalogMapper.class));
       session.commit();
