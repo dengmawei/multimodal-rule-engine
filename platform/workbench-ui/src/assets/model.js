@@ -26,6 +26,12 @@ export function bindingMatches(binding, selection) {
     ['deviceId','fieldPath','acquisitionPointId'].every(key => binding[key] === selection[key]);
 }
 
+// 首绑从 1 开始。换绑即使仍用同一设备，也必须读到本次变更对应的绑定修订。
+export function bindingConfirmed(before, binding, selection) {
+  return !!bindingMatches(binding,selection) &&
+    revision(binding.bindingRevision) === revision(before?.bindingRevision ?? '0') + 1n;
+}
+
 // 单点只返回定位和修订，不产生运行快照或变更授权。未绑定的点可定位到实例，但不能作为输入。
 export function pointChoices(data) {
   const templates = new Map(data.templates.map(t => [t.templateId,t.revision]));
@@ -36,8 +42,8 @@ export function pointChoices(data) {
       templateRevision:templates.get(templateId),businessPointId,templatePointId,pointCode,type,unit,
       binding:binding && {...binding,stream:{...binding.stream}}};
     return {id:JSON.stringify([assetId,businessPointId]),revision,label:assetId+' · '+point.name,
-      detail:[asset.name,businessPointId,pointCode,binding?.deviceId,binding?.acquisitionPointId,
-        binding?.stream.sourceInstanceId].join(' '),data:reference,disabled:!binding};
+      detail:[asset.name,templateId,businessPointId,pointCode,unit,binding?.deviceId,binding?.acquisitionPointId,
+        binding?.fieldPath,binding?.stream.sourceInstanceId,binding?.stream.streamId].join(' '),data:reference,disabled:!binding};
   }));
 }
 

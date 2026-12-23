@@ -44,14 +44,17 @@ async function compare(){
 <template>
   <fieldset v-if="singleDirectory" :disabled="busy">
     <h2>选择业务点</h2>
-    <ObjectList :scope="space" label="筛选业务点" placeholder="按来源、设备、采集点或业务点查找"
+    <ObjectList :scope="space" label="筛选业务点" placeholder="按来源、设备、字段路径、单位或点号查找"
       :items="choices" @select="emit('select',$event.data)">
       <template #default="{item}">
         <span><strong>{{item.label}}</strong> · {{item.data.type}} {{item.data.unit}}
           <small>{{item.data.businessPointId}} · 实例修订 {{item.revision}}</small>
+          <small>模板 {{item.data.templateId}} R{{item.data.templateRevision}} · {{item.data.templatePointId || '实例扩展'}}</small>
         </span>
         <span v-if="item.data.binding">{{item.data.binding.deviceId}} / {{item.data.binding.acquisitionPointId}}
-          <small>{{item.data.binding.stream.sourceInstanceId}} · 绑定 {{item.data.binding.bindingRevision}}</small>
+          <small>{{item.data.binding.fieldPath}} · 绑定 {{item.data.binding.bindingRevision}}</small>
+          <small>{{item.data.binding.stream.sourceInstanceId}} / {{item.data.binding.stream.streamId}}
+            · 流 {{item.data.binding.stream.streamRevision}} / 解析 {{item.data.binding.stream.parserRevision}}</small>
         </span>
         <span v-else>未绑定</span>
       </template>

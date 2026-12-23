@@ -1,5 +1,5 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
+import {computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {useWorkspace} from '../shell/workspace.js';
 import {AssetApi} from '../api/asset-api.js';
 import {readFailure} from '../shared/interaction.js';
@@ -8,12 +8,13 @@ import AssetEditor from './AssetEditor.vue';
 import BindingForm from './BindingForm.vue';
 import GroupDetail from './GroupDetail.vue';
 import PointPicker from '../graph/PointPicker.vue';
-import BindingList from './BindingList.vue';
-import AssetTree from './AssetTree.vue';
 import {commitBindings} from './binding-list.js';
-import {bindingMatches, mismatch} from './model.js';
+import {bindingConfirmed, mismatch} from './model.js';
+import {revision} from '../preview/wire-values.js';
 
 const props = defineProps({preset:Object, source:Object, context:Object});
+const AssetTree = defineAsyncComponent(() => import('./AssetTree.vue'));
+const BindingList = defineAsyncComponent(() => import('./BindingList.vue'));
 const emit = defineEmits(['return','locate','binding-changed']);
 const {space,client,route,signal} = useWorkspace();
 const api = new AssetApi(client,space);
@@ -119,6 +120,7 @@ function fail(cause, writing = false, receipt = null) {
   if (readFailure(cause) === 'DENIED' && !props.preset && !props.context) emit('locate',{});
   const reasons = {
     ASSET_REVISION_CONFLICT:'修订已过时，请刷新并重新核对。',
+    BINDING_READBACK_MISMATCH:'绑定回读与本次变更不符，请刷新核对来源和修订，勿重复提交。',
     SNAPSHOT_REVISION_CONFLICT:'此快照修订已存在，请刷新目录。',
     STREAM_REVISION_CONFLICT:'来源修订已变更，请重新查询采集点。',
     UNREGISTERED_BINDING:'设备与采集点不匹配，请重新查询采集目录。',
@@ -147,8 +149,10 @@ async function load(command = null) {
     if (props.context && receipt) emit('binding-changed',props.context);
     const fresh = await api.read();
     if (!live || signal.aborted) return;
-    data.value = fresh;
-    if (!command) return;
+    if (!command) {
+      data.value = fresh;
+      return;
+    }
     const {kind,id:key,body} = command;
     const target = ['bindings','extensions'].includes(kind) ? 'assets' : kind==='snapshots' ? 'groups' : kind;
     const object = fresh[target].find(row => (row.assetId ?? row.templateId ?? row.groupId) === key);
@@ -156,10 +160,15 @@ async function load(command = null) {
       throw {code:'ASSET_REVISION_CONFLICT'};
     if (kind === 'bindings') {
       const point = object.points.find(p => p.businessPointId === body.businessPointId);
-      if (!bindingMatches(point?.binding,body)) throw {code:'ASSET_REVISION_CONFLICT'};
+      const previous = data.value.assets.find(a => a.assetId === key)
+        ?.points.find(p => p.businessPointId === body.businessPointId);
+      if (!previous || revision(receipt.revision) !== revision(command.expectedRevision)+1n ||
+          !bindingConfirmed(previous.binding,point?.binding,body))
+        throw {code:'BINDING_READBACK_MISMATCH'};
       changed.value = {assetId:key,revision:object.revision,businessPointId:point.businessPointId,
         bindingRevision:point.binding.bindingRevision};
     }
+    data.value = fresh;
     if (kind !== 'bindings' || tab.value !== 'groups') select(target,key);
     notice.value = key + ' 已保存，修订 ' + receipt.revision + '。';
   } catch (cause) {
