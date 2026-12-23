@@ -1,6 +1,7 @@
 <script setup>
 import {computed,ref,shallowRef,watch} from 'vue';
-import {matchRun,targetNotice} from '../home/run-target.js';
+import {matchRun,runTarget,targetNotice} from '../home/run-target.js';
+import {runVisits} from '../home/run-visits.js';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import {useWorkspace} from '../shell/workspace.js';
 import {attention,deliveryLabel,label} from './diagnostics.js';
@@ -17,11 +18,24 @@ const detail=computed(()=>route.value.view==='run' && !!route.value.group);
 const current=computed(()=>detail.value && m.data?.items.find(row=>
   matchRun(row,route.value)) || null);
 const notice=computed(()=>targetNotice(current.value,route.value));
+// 同一运行可继续推进，原事件的地址不能直接展示后续事件的画布或控制入口。
+const replaced=computed(()=>current.value && route.value.event && route.value.event!==current.value.eventId);
 const sample=shallowRef(null),canvas=ref(null);
 const row=computed(()=>m.phase==='FROZEN' && sample.value ? sample.value : current.value);
 // 冻结的采样有自己的节点和证据，浏览历史节点不能改写实时运行的返回地址。
 const historyNode=ref(null);
 const selected=computed(()=>sample.value ? historyNode.value : route.value.node || row.value?.nodeId);
+const visits=runVisits(m);
+const visit=computed(()=>{
+  if (!current.value || m.phase!=='LIVE' || notice.value) return null;
+  const target=runTarget(current.value);
+  return {...target,node:selected.value,observedAt:route.value.observedAt??target.observedAt};
+});
+// 只记录已核对的运行与选中节点。冻结历史不覆盖实时定位，撤权后清除本次空间的引用。
+watch([visit,()=>m.phase],([target,phase])=>{
+  if (phase==='DENIED') visits.clear();
+  else if (target) visits.remember(target);
+},{immediate:true});
 const behindTarget=computed(()=>current.value && route.value.observedAt &&
   Date.parse(current.value.observedAt)<Date.parse(route.value.observedAt));
 const assessment=computed(()=>row.value && runAssessment(row.value,
@@ -37,6 +51,7 @@ function select(node) {
   if (node.nodeId!==selected.value) emit('locate',{...route.value,node:node.nodeId});
 }
 function freeze(point) {
+  if (replaced.value || (m.phase!=='FROZEN' && assessment.value.expired)) return;
   m.freeze();
   sample.value=point;
   historyNode.value=point?.nodeId;
@@ -46,7 +61,7 @@ function resume() {
   m.resume();
 }
 watch([()=>route.value.view,()=>route.value.operation,()=>route.value.group,
-  ()=>route.value.graph,()=>route.value.scope,()=>route.value.version],()=>{
+  ()=>route.value.graph,()=>route.value.scope,()=>route.value.version,()=>route.value.event],()=>{
   sample.value=null;
   if (m.phase==='FROZEN') resume();
 });
@@ -61,17 +76,27 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <h2>{{current?.title}} · {{route.group}} / {{route.operation}}</h2>
       <button v-if="m.phase==='FROZEN'" class="primary" @click="resume">返回实时</button>
       <template v-else>
-        <button v-if="current&&!assessment.expired" @click="freeze(null)">暂停观察</button>
+        <template v-if="visit">
+          <button :aria-pressed="visits.pinned(visit)"
+            :disabled="!visits.pinned(visit)&&visits.pins.length>=visits.limit"
+            @click="visits.toggle(visit)">{{visits.pinned(visit)?'取消运行收藏':'收藏运行位置'}}</button>
+          <small v-if="!visits.pinned(visit)&&visits.pins.length>=visits.limit">收藏已满，请先在首页移除一项。</small>
+        </template>
+        <button v-if="current&&!replaced&&!assessment.expired" @click="freeze(null)">暂停观察</button>
         <button :disabled="m.loading" @click="m.refresh">刷新观测</button>
       </template>
     </div>
     <p v-if="m.phase==='DENIED'" class="error" role="alert">没有运行观测权限。</p>
     <p v-else-if="m.phase==='FROZEN'" class="obs-warning" role="status">观察已冻结，未暂停规则。下方仅显示所选快照。</p>
     <p v-else-if="m.phase!=='LIVE'" class="obs-warning" role="status">
-      {{m.phase==='LOADING'?'正在重新读取':'观测不可用或停更'}}，当前状态未知。{{current?'以下是最后快照。':''}}
+      {{m.phase==='LOADING'?'正在重新读取':'观测不可用或停更'}}，当前状态未知。{{current&&!replaced?'以下是最后快照。':''}}
     </p>
     <p v-else-if="notice" role="alert" class="obs-warning">{{notice}}</p>
-    <template v-if="row && current">
+    <template v-if="replaced">
+      <button v-if="m.phase==='LIVE'&&!assessment.expired" class="text-button"
+        @click="navigate('run',runTarget(current))">查看该运行最新观测</button>
+    </template>
+    <template v-else-if="row && current">
       <p class="muted">{{m.phase==='LIVE'&&!assessment.expired?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}} · 持有代次 {{current.ownerEpoch}}</p>
       <div class="obs-line obs-version">
         <strong>正式运行版 {{current.version}}</strong>
@@ -99,6 +124,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <div class="obs-line obs-timeline">
         <h3>{{current.history.length?'成员时间线':'成员最近值'}}</h3>
         <button v-for="point in current.history" :key="point.observedAt" :aria-pressed="row===point"
+          :disabled="m.phase!=='FROZEN'&&assessment.expired"
           @click="freeze(point)">{{point.elapsedMillis/1000}} 秒</button>
       </div>
       <div class="obs-members">
@@ -116,5 +142,5 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <RunEvidence v-if="!assessment.expired" :row="row" :monitor="m"/>
     </template>
   </section>
-  <RunControls :row="current?.eventExpired||behindTarget?null:current" :monitor="m"/>
+  <RunControls :row="replaced||current?.eventExpired||behindTarget?null:current" :monitor="m"/>
 </template>
