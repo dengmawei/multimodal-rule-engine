@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>结果输出 · 独立样本</title>
+<style>#panel{max-width:1220px;margin:4vh auto;border:1px solid var(--line)}</style>
+<div id="panel"></div>
+<script type="module">
+import {createApp,h,ref} from 'vue';
+import '../../src/style.css';
+import {registerResultOutput} from '../../src/graph/outputs/register.js';
+import {fixture,sample} from './output-sample.js';
+
+const batch = location.search === '?batch';
+const context = ref(fixture(batch));
+const selected = ref(batch ? 'point' : 'period');
+const writable = location.search !== '?readonly';
+registerResultOutput((type,{component}) => {
+  createApp({
+    render() {
+      return h(component,{context:context.value,selected:selected.value,writable,
+        sample:batch?{label:'U20 百泵 · 仅预览建点清单'}:sample,
+        onSelect:id => selected.value = id,
+        onChange:({binding,configJson,intent,sources}) => {
+          const ctx = context.value;
+          const node = ctx.graph.nodes.find(n => n.nodeId === selected.value);
+          if (!writable || node.operatorType!==type || binding.nodeId!==node.nodeId ||
+              binding.configJson!==node.configJson || ctx.revision!==binding.revision) throw Error('STALE_NODE_CONFIG');
+          node.configJson = configJson;
+          ctx.intents[node.nodeId] = intent;
+          ctx.references[node.nodeId] = sources;
+        }});
+    }
+  }).mount('#panel');
+});
+</script>
+</html>
