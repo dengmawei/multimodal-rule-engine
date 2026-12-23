@@ -36,5 +36,8 @@ public final class SchedulerKafka implements AutoCloseable {
     return KafkaBatchLog.open(settings, binding, start, version, owner, new JournalSamples.Access());
   }
 
+  /** 只给隔离故障副本注入缺批，不能改写正常日志。 */
+  KafkaBatchLog newFaultLog(Binding binding) { return new KafkaBatchLog(settings, binding); }
+
   @Override public void close() throws InterruptedException { broker.close(); }
 }

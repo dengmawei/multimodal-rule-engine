@@ -4,6 +4,8 @@ import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.plan.PartitionCommit.Boundary;
 import io.gewu.platform.plan.PartitionCommit.Outcome;
 import io.gewu.platform.plan.PartitionCommit.Permit;
+import io.gewu.platform.plan.PartitionHistory.Pause;
+import io.gewu.platform.plan.PartitionHistory.Paused;
 import io.gewu.platform.plan.ResultDelivery.Trigger;
 import io.gewu.platform.worker.commit.PartitionBatch.Attempt;
 import java.util.*;
@@ -55,6 +57,7 @@ public final class PartitionJournal implements AutoCloseable {
   private final Log log;
   private final Access access;
   private final Identity stateVersion;
+  private final Boundary start;
   private final Map<Long, Permit> grants = new HashMap<>();
   private final Map<Long, PartitionBatch> batches = new HashMap<>();
   private final Set<Identity> attempts = new HashSet<>();
@@ -67,6 +70,7 @@ public final class PartitionJournal implements AutoCloseable {
     if (start.commitSeq() != 0 || !start.partition().equals(next.partition())) {
       throw new IllegalArgumentException("JOURNAL_START_INVALID");
     }
+    this.start = start;
     this.head = start;
     this.stateVersion = Objects.requireNonNull(stateVersion);
     this.log = Objects.requireNonNull(log);
@@ -76,6 +80,11 @@ public final class PartitionJournal implements AutoCloseable {
       // 初始化固定事务身份本身会隔离现任生产者，必须先核验接管许可。
       access.requireWriter(next);
       log.fenceAndReplay(entry -> {
+        var previous = entry.batch() == null ? entry.head() : entry.batch().predecessor();
+        if (head.partition().equals(previous.partition()) && previous.commitSeq() > head.commitSeq()) {
+          throw new Paused(new Pause(head.partition(), head.commitSeq() + 1,
+              previous.commitSeq(), "PARTITION_REPLAY_GAP"));
+        }
         validate(entry);
         install(entry);
       });
@@ -171,6 +180,17 @@ public final class PartitionJournal implements AutoCloseable {
     requireLive();
     return head;
   }
+
+  /** 恢复与发布镜像时重查实时许可。零号边界和编码均取自已核验的日志会话。 */
+  synchronized Boundary recoveryHead(Permit owner) {
+    requireLive();
+    if (!current.equals(owner)) throw new IllegalStateException("JOURNAL_FENCED");
+    access.requireWriter(current);
+    return head;
+  }
+
+  Boundary start() { return start; }
+  Identity stateVersion() { return stateVersion; }
 
   public synchronized PartitionBatch committed(long sequence) {
     requireLive();
