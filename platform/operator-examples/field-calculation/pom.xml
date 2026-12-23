@@ -54,6 +54,14 @@
           <version>${project.version}</version>
           <scope>test</scope>
         </dependency>
+        <!-- 仅专项联跑复用 Worker 的独占 Kafka 测试环境。 -->
+        <dependency>
+          <groupId>io.gewu.platform</groupId>
+          <artifactId>worker-service</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
       </dependencies>
     </profile>
     <profile>
@@ -61,7 +69,7 @@
       <activation><activeByDefault>true</activeByDefault></activation>
       <build><plugins><plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <configuration><testExcludes><testExclude>**/FieldPipelineIT.java</testExclude></testExcludes></configuration>
+        <configuration><testExcludes><testExclude>**/worker/host/*.java</testExclude></testExcludes></configuration>
       </plugin></plugins></build>
     </profile>
   </profiles>
