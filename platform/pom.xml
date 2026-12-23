@@ -29,6 +29,7 @@
     <module>operator-examples/period-aggregate</module>
     <module>operator-examples/group-temperature</module>
     <module>operator-examples/field-calculation</module>
+    <module>operator-examples/member-aggregation</module>
     <module>operator-examples/group-temperature-alarm</module>
     <module>operator-examples/grid-alignment</module>
     <module>operator-examples/meter-shift</module>
