@@ -17,6 +17,7 @@ import java.util.*;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.json.JsonMapper;
 import static io.gewu.examples.members.Samples.*;
 import static io.gewu.examples.members.ArchiveTest.example;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -179,13 +180,21 @@ class MemberPipelineIT {
     var aggregate = stats.runner();
     Optional<SamplingGroupRunner.Snapshot> state = Optional.empty();
     var means = new ArrayList<PublicValue>();
-    int i = 0;
-    for (double temp : List.of(20d, 30d, 30d, 40d)) {
-      var sample = samples.sample(i % 2 == 0 ? "P101" : "P102", "temp", i * 1000, i * 1000, temp);
+    // 从历史联验材料读取驱动端温度和原时间。夹具按业务绑定投影设备，不接管历史来源位点。
+    var json = JsonMapper.builder().build();
+    var history = Path.of("../../docs/point-commission/normal/results.json");
+    var records = json.readTree(Files.readString(history)).get("records");
+    assertEquals(4, records.size());
+    var members = Map.of("D1", "P101", "D2", "P102");
+    for (var record : records) {
+      var raw = json.readTree(record.get("raw").asString());
+      var member = members.get(raw.get("deviceId").asString());
+      long at = raw.get("timestamp").asLong();
+      var sample = samples.sample(member, "temp", at, at, raw.get("properties").get("de").asDouble());
       var candidate = group.invoke(sample.sampling(), sample.inputs(), CLOCK, state);
       state = Optional.of(candidate.state());
       var set = candidate.outputs().get(0).value();
-      var input = new InputEvent("members", new EventRecord(id("members." + i++), set, Map.of()));
+      var input = new InputEvent("members", new EventRecord(id("members." + record.get("alias").asInt()), set, Map.of()));
       for (var output : aggregate.invoke(sample.sampling(), List.of(input), CLOCK, Optional.empty()).outputs()) {
         assertEquals(new TextValue("G2"), output.value().entityKey());
         means.add(output.value().payload().field("mean").value());
