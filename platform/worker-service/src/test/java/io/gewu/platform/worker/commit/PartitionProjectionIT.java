@@ -1,40 +1,29 @@
 package io.gewu.platform.worker.commit;
 
 import static io.gewu.platform.worker.commit.JournalSamples.*;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sun.net.httpserver.HttpServer;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PartitionHistory.Paused;
-import io.gewu.platform.plan.PartitionUpdate;
+import io.gewu.platform.plan.ResultDelivery.State;
 import io.gewu.platform.worker.commit.PartitionJournal.Entry;
-import java.net.*;
-import java.net.http.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 
-/** 独占 Kafka 和 Redis。测试目标逐请求计数，不去重，避免掩盖重建时的重复派发。 */
+/** 独占 Kafka 和 Redis。双目标逐请求核对原始调用和生效记录，避免幂等处理掩盖重复派发。 */
 class PartitionProjectionIT {
   private final List<String> trace = new ArrayList<>();
-  private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<PartitionBatch> committed = new ArrayList<>();
   private final ExecutorService io = Executors.newFixedThreadPool(2);
 
   @Test void redisLossAndJournalTakeover() throws Exception {
-    var target = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    target.createContext("/", exchange -> {
-      try (exchange) {
-        requests.add(new String(exchange.getRequestBody().readAllBytes(), UTF_8));
-        exchange.sendResponseHeaders(204, -1);
-      }
-    });
-    target.start();
-    try (var kafka = new SchedulerKafka(); var redis = new ProjectionRedis()) {
+    try (var kafka = new SchedulerKafka(); var redis = new ProjectionRedis();
+         var a = new ReceiptPeer("A"); var b = new ReceiptPeer("B")) {
+      var routes = List.of(a.route(2), b.route(2));
       kafka.start();
       redis.start();
       var binding = kafka.newLog();
@@ -43,7 +32,7 @@ class PartitionProjectionIT {
       var key = RedisPartitionMirror.key(G1);
       var file = Path.of("target", "projection-checkpoint.json");
       Checkpoint proof;
-      trace.add("redis=" + redis.port + " http=" + target.getAddress().getPort() + " G1=" + binding);
+      trace.add("redis=" + redis.port + " G1=" + binding);
       trace.add("other=" + other);
 
       var partition = new Partition(G1.spaceId(), G1.runScope(), G1.version(), G1.stageId(), id("p1"));
@@ -51,7 +40,8 @@ class PartitionProjectionIT {
       var owner = new Permit(partition, 1, id("other"));
       var independent = new PartitionBatch(owner, start, id("other-state"), VERSION, List.of(input(80, "75", null)));
       try (var first = kafka.open(binding, START, VERSION, permit(1));
-           var second = kafka.open(other, start, VERSION, owner)) {
+           var second = kafka.open(other, start, VERSION, owner);
+           var delivery = new HttpDelivery(first, permit(1), (p, t) -> {}, routes)) {
         var base = PartitionSnapshot.initial(first);
         var projection = new PartitionProjection(first, permit(1), base.checkpoint(), base.bytes(), mirror, io, 2);
         assertNull(projection.status().failure());
@@ -66,8 +56,14 @@ class PartitionProjectionIT {
         append(projection, batch(1, first.head(), "second", input(21, "40", "25"), input(22, "20", "30")));
         assertEquals(first.head(), projection.status().applied());
         assertCells(redis, key, "20", "40");
-        deliver(target, first.committed(2));
-        assertEquals(List.of("25", "25", "30", "30"), requests);
+        for (int i = 0; i < 2; i++) {
+          for (var target : List.of(id("A"), id("B"))) {
+            var result = delivery.poll(target).toCompletableFuture().get(15, SECONDS);
+            assertEquals(HttpDelivery.Operation.PUT, result.operation());
+            assertEquals(State.ACKNOWLEDGED, result.status().progress().state());
+          }
+        }
+        checkTargets(delivery, a, b);
 
         assertEquals(1, redis.client.del(key));
         redis.client.hset(key, stale);
@@ -81,7 +77,8 @@ class PartitionProjectionIT {
         projection.refresh();
         assertNull(projection.status().failure());
         assertCells(redis, key, "20", "40");
-        trace.add("DEL and rebuild p0 seq=2 next=23 values=20,40 http=" + requests);
+        checkTargets(delivery, a, b);
+        trace.add("DEL and rebuild p0 seq=2 next=23 values=20,40");
 
         second.submit(independent);
         redis.disconnect();
@@ -96,7 +93,8 @@ class PartitionProjectionIT {
       }
 
       try (var takeover = kafka.open(binding, START, VERSION, permit(2));
-           var peer = kafka.open(other, start, VERSION, new Permit(partition, 2, id("peer")))) {
+           var peer = kafka.open(other, start, VERSION, new Permit(partition, 2, id("peer")));
+           var delivery = new HttpDelivery(takeover, permit(2), (p, t) -> {}, routes)) {
         var recovered = new PartitionProjection(takeover, permit(2), proof, Files.readAllBytes(file), mirror, io, 2);
         assertInstanceOf(PartitionProjection.Unavailable.class, recovered.status().failure());
         assertFalse(recovered.canAdvance(takeover.head()));
@@ -113,6 +111,7 @@ class PartitionProjectionIT {
         assertTrue(recovered.canAdvance(takeover.head()));
         assertEquals(takeover.head(), recovered.status().applied());
         assertCells(redis, key, "32", "40");
+        checkTargets(delivery, a, b);
         var zero = PartitionSnapshot.initial(peer);
         var peerProjection = new PartitionProjection(peer, new Permit(partition, 2, id("peer")),
             zero.checkpoint(), zero.bytes(), mirror, io, 2);
@@ -135,7 +134,8 @@ class PartitionProjectionIT {
         trace.add("stale owner rejected, gap preserved mirror, extra field repaired");
       }
 
-      try (var finalRead = kafka.open(binding, START, VERSION, permit(3))) {
+      try (var finalRead = kafka.open(binding, START, VERSION, permit(3));
+           var delivery = new HttpDelivery(finalRead, permit(3), (p, t) -> {}, routes)) {
         assertEquals(committed.size(), finalRead.head().commitSeq());
         int points = 0;
         int deliveries = 0;
@@ -149,14 +149,13 @@ class PartitionProjectionIT {
         }
         assertEquals(2, points);
         assertEquals(4, deliveries);
-        assertEquals(List.of("25", "25", "30", "30"), requests);
+        checkTargets(delivery, a, b);
         trace.add("epoch=3 batches=" + committed.size() + " points=" + points + " deliveries=" + deliveries
-            + " http=" + requests + " final=" + finalRead.head());
+            + " final=" + finalRead.head());
       }
       Files.write(Path.of("target", "projection-evidence.txt"), trace);
     } finally {
       io.shutdownNow();
-      target.stop(0);
     }
   }
 
@@ -192,15 +191,20 @@ class PartitionProjectionIT {
     assertEquals(bytes(b), values.get(RedisPartitionMirror.field(input(21, b, null).changes().get(0))));
   }
 
-  private static void deliver(HttpServer target, PartitionBatch batch) throws Exception {
-    var http = HttpClient.newHttpClient();
-    for (var step : batch.steps()) {
-      for (var output : step.deliveries()) {
-        var uri = URI.create("http://127.0.0.1:" + target.getAddress().getPort() + "/");
-        var message = HttpRequest.BodyPublishers.ofByteArray(PartitionUpdate.decode(output.payload()));
-        var request = HttpRequest.newBuilder(uri).POST(message).build();
-        assertEquals(204, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+  private void checkTargets(HttpDelivery delivery, ReceiptPeer... peers) throws Exception {
+    for (var peer : peers) {
+      var target = peer.target.targetId();
+      var result = delivery.poll(target).toCompletableFuture().get(15, SECONDS);
+      assertEquals(HttpDelivery.Operation.IDLE, result.operation());
+      assertEquals(List.of("25", "30"), peer.requests.stream().map(ReceiptPeer.Request::payload).toList());
+      assertEquals(2, peer.effects.size());
+      for (var effect : peer.effects.values()) {
+        var progress = delivery.status(id(effect.proof().effectId())).progress();
+        assertEquals(State.ACKNOWLEDGED, progress.state());
+        assertEquals(effect.proof().receiptId(), progress.receiptId().value());
       }
+      trace.add("target=" + target.value() + " requests=" + peer.requests.size()
+          + " effects=" + peer.effects.size() + " backlog=" + delivery.backlog(target));
     }
   }
 }

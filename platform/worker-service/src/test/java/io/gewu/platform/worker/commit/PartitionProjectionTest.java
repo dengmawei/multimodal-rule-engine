@@ -180,6 +180,7 @@ class PartitionProjectionTest {
       await().until(() -> scheduler.status(owner).phase() == Phase.PAUSED);
       assertEquals(2, count.get());
       assertEquals(1, scheduler.status(owner).items());
+      scheduler.resumeDelivery(owner);
       assertEquals(Phase.PAUSED, scheduler.resumeProjection(owner));
       assertEquals(1, pending.size());
       pending.remove().run();

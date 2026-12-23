@@ -1,0 +1,190 @@
+[ {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 0,
+    "confirmed" : 0
+  },
+  "A" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 0,
+    "confirmed" : 0
+  },
+  "effectsB" : 0,
+  "effectsA" : 0,
+  "elapsedMs" : 17823,
+  "step" : "committed"
+}, {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 1,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 0
+  },
+  "A" : {
+    "outstanding" : 1,
+    "bytes" : 2,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 1
+  },
+  "effectsB" : 1,
+  "effectsA" : 1,
+  "elapsedMs" : 18205,
+  "step" : "A-confirmed-B-still-waiting"
+}, {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 1,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 0
+  },
+  "A" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 1
+  },
+  "effectsB" : 1,
+  "effectsA" : 1,
+  "elapsedMs" : 21906,
+  "step" : "B-timeout"
+}, {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 1,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 0
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 3,
+    "confirmed" : 3
+  },
+  "effectsB" : 1,
+  "effectsA" : 3,
+  "elapsedMs" : 22087,
+  "step" : "A-drained-B-503"
+}, {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 1,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 0
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 3,
+    "confirmed" : 3
+  },
+  "effectsB" : 1,
+  "effectsA" : 3,
+  "elapsedMs" : 23103,
+  "step" : "reopened-B-404"
+}, {
+  "B" : {
+    "outstanding" : 1,
+    "bytes" : 2,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 1,
+    "confirmed" : 1
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 3,
+    "confirmed" : 3
+  },
+  "effectsB" : 1,
+  "effectsA" : 3,
+  "elapsedMs" : 23141,
+  "step" : "B-proof"
+}, {
+  "B" : {
+    "outstanding" : 2,
+    "bytes" : 4,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 2,
+    "confirmed" : 1
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 4,
+    "confirmed" : 4
+  },
+  "effectsB" : 1,
+  "effectsA" : 4,
+  "elapsedMs" : 23350,
+  "step" : "B-fenced-negative"
+}, {
+  "B" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 4,
+    "confirmed" : 3
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 4,
+    "confirmed" : 4
+  },
+  "effectsB" : 3,
+  "effectsA" : 4,
+  "elapsedMs" : 23466,
+  "step" : "drained"
+}, {
+  "B" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 4,
+    "confirmed" : 3
+  },
+  "A" : {
+    "outstanding" : 0,
+    "bytes" : 0,
+    "unknown" : 0,
+    "held" : 0,
+    "attempts" : 4,
+    "confirmed" : 4
+  },
+  "effectsB" : 3,
+  "effectsA" : 4,
+  "elapsedMs" : 24346,
+  "step" : "replayed"
+} ]

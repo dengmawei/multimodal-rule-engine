@@ -10,6 +10,7 @@ import io.gewu.platform.plan.PartitionUpdate;
 import io.gewu.platform.plan.ResultDelivery.Trigger;
 import io.gewu.platform.plan.SamplingCommit;
 import io.gewu.platform.plan.WorkerPreparationCodec;
+import io.gewu.platform.worker.commit.HttpDelivery;
 import io.gewu.platform.worker.commit.PartitionBatch;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.commit.PartitionJournal;
@@ -93,7 +94,9 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   }
 
   public enum Admission { ACCEPTED, FULL, TOO_LARGE, GAP, MISROUTED, FENCED, STOPPED }
-  public enum Phase { IDLE, READY, COMPUTING, STAGING, SUBMITTING, UNKNOWN, FAILED, CANCELLED, RETIRED, PAUSED }
+  public enum Phase {
+    IDLE, READY, COMPUTING, STAGING, SUBMITTING, THROTTLED, UNKNOWN, FAILED, CANCELLED, RETIRED, PAUSED
+  }
 
   public record Status<S>(Phase phase, boolean cancelling, Boundary head, S committed,
                           int items, long bytes, long oldestNanos, Attempt pending, Throwable failure) {}
@@ -267,7 +270,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       if (lane == null || !permit.equals(lane.permit)) return Admission.FENCED;
       if (closed || lane.cancelling || lane.phase == Phase.FAILED
           || lane.phase == Phase.UNKNOWN || lane.phase == Phase.RETIRED) return Admission.STOPPED;
-      if (lane.phase == Phase.PAUSED) return Admission.FULL;
+      if (lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) return Admission.FULL;
       if (event.position() != lane.tail) return Admission.GAP;
       if (bytes > limits.batch().bytes() || bytes > limits.worker().bytes()
           || bytes > limits.partition().bytes()) return Admission.TOO_LARGE;
@@ -386,6 +389,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     Throwable failure = null;
     try {
       if (lane.cancelling) return;
+      lane.journal.checkCapacity(batch);
       lane.retain.accept(batch);
       synchronized (this) {
         if (lane.cancelling) return;
@@ -413,7 +417,11 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     reserved--;
     lane.run.release();
     lane.failure = failure;
-    if (outcome == Outcome.UNKNOWN) {
+    if (failure instanceof HttpDelivery.Full) {
+      lane.settle(Outcome.NOT_COMMITTED);
+      if (lane.cancelling) lane.stop();
+      else lane.phase = Phase.THROTTLED;
+    } else if (outcome == Outcome.UNKNOWN) {
       lane.phase = Phase.UNKNOWN;
     } else {
       lane.settle(outcome);
@@ -424,6 +432,16 @@ public final class PartitionScheduler<S> implements AutoCloseable {
 
     if (closed && reserved == 0) io.shutdown();
     dispatch();
+  }
+
+  /** 目标确认并释放额度后由宿主唤醒。原输入仍在队首，按已提交快照重新计算。 */
+  public synchronized void resumeDelivery(Permit permit) {
+    var lane = require(permit);
+    if (lane.phase == Phase.THROTTLED && !lane.cancelling) {
+      lane.failure = null;
+      lane.ready();
+      dispatch();
+    }
   }
 
   /** 只接收受信宿主用新会话 lookup 得到的原尝试决定。已被隔离的旧许可永不再领取。 */
@@ -459,7 +477,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     lane.cancelling = true;
     if (lane.phase == Phase.READY) lane.run.remove(lane);
     if (lane.phase == Phase.READY || lane.phase == Phase.IDLE || lane.phase == Phase.FAILED
-        || lane.phase == Phase.PAUSED) lane.stop();
+        || lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) lane.stop();
     return lane.phase;
   }
 
