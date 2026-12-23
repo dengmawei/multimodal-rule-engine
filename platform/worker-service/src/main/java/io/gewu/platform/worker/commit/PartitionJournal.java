@@ -1,5 +1,6 @@
 package io.gewu.platform.worker.commit;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.plan.PartitionCommit.Boundary;
 import io.gewu.platform.plan.PartitionCommit.Outcome;
@@ -26,12 +27,18 @@ public final class PartitionJournal implements AutoCloseable {
     @Override void close();
   }
 
-  /** 空批表示持久换权，继承原头。业务批的头为提交后的完整引用。 */
-  record Entry(String format, Permit writer, Boundary head, PartitionBatch batch) {
+  /** 换权和交付都继承计算头。未写交付字段时保留已有日志的规范字节。 */
+  record Entry(String format, Permit writer, Boundary head, PartitionBatch batch,
+               @JsonInclude(JsonInclude.Include.NON_NULL) DeliveryLedger.Event delivery) {
     static final String FORMAT = "worker-partition-v1";
+
+    Entry(String format, Permit writer, Boundary head, PartitionBatch batch) {
+      this(format, writer, head, batch, null);
+    }
 
     Entry {
       if (!FORMAT.equals(format) || !writer.partition().equals(head.partition())
+          || (batch != null && delivery != null)
           || (batch != null && (!writer.equals(batch.writer()) || !head.equals(batch.reference().result())))) {
         throw new IllegalArgumentException("JOURNAL_ENTRY_INVALID");
       }
@@ -59,6 +66,7 @@ public final class PartitionJournal implements AutoCloseable {
   private final Map<Long, PartitionBatch> batches = new HashMap<>();
   private final Set<Identity> attempts = new HashSet<>();
   private final Set<Trigger> triggers = new HashSet<>();
+  private final DeliveryLedger ledger = new DeliveryLedger();
   private Boundary head;
   private Permit current;
   private boolean stopped;
@@ -95,6 +103,12 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   private void validate(Entry entry) {
+    if (entry.delivery() != null) {
+      if (!head.equals(entry.head()) || !entry.writer().equals(current)) {
+        throw new IllegalStateException("JOURNAL_DELIVERY_CONFLICT");
+      }
+      return;
+    }
     var batch = entry.batch();
     if (batch == null) {
       if (!head.equals(entry.head()) || (current != null && entry.writer().ownerEpoch() <= current.ownerEpoch())) {
@@ -111,6 +125,10 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   private void install(Entry entry) {
+    if (entry.delivery() != null) {
+      ledger.apply(entry.delivery());
+      return;
+    }
     if (entry.batch() == null) {
       current = entry.writer();
       grants.put(current.ownerEpoch(), current);
@@ -121,6 +139,7 @@ public final class PartitionJournal implements AutoCloseable {
     batches.put(head.commitSeq(), entry.batch());
     attempts.add(entry.batch().attemptId());
     entry.batch().steps().forEach(step -> triggers.add(step.trigger()));
+    ledger.register(entry.batch());
   }
 
   public synchronized Decision submit(PartitionBatch batch) {
@@ -133,6 +152,7 @@ public final class PartitionJournal implements AutoCloseable {
     var entry = new Entry(Entry.FORMAT, current, ref.result(), batch);
     validate(entry);
     access.requireAccepted(batch);
+    ledger.checkCapacity(batch);
 
     // 同分区只有一个事务在途。失联后封存整个会话，禁止用本地旧头推断未提交。
     stopped = true;
@@ -146,6 +166,39 @@ public final class PartitionJournal implements AutoCloseable {
       return new Decision(ref, Outcome.COMMITTED);
     } catch (RuntimeException failure) {
       throw new Uncertain(ref, failure);
+    }
+  }
+
+  /** 调度池在保留原尝试前检查，提交时再校验。额度不足不会产生未决事务。 */
+  public synchronized void checkCapacity(PartitionBatch batch) {
+    requireLive();
+    if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
+    ledger.checkCapacity(batch);
+  }
+
+  /** 仅当前会话的宿主在分区锁内访问，外部 HTTP 等待必须在锁外。 */
+  DeliveryLedger deliveries(Permit writer) {
+    requireLive();
+    if (!current.equals(writer)) throw new IllegalStateException("JOURNAL_FENCED");
+    access.requireWriter(current);
+    return ledger;
+  }
+
+  void record(Permit writer, DeliveryLedger.Event event, Runnable authorize) {
+    deliveries(writer);
+    authorize.run();
+    var entry = new Entry(Entry.FORMAT, current, head, null, event);
+    stopped = true;
+    try {
+      log.append(entry, () -> {
+        access.requireWriter(current);
+        authorize.run();
+      });
+      install(entry);
+      stopped = false;
+    } catch (RuntimeException failure) {
+      // 预留或回执的提交结果未知。旧会话不得派发，换权后以已提交前缀为准。
+      throw new IllegalStateException("JOURNAL_DELIVERY_QUERY_REQUIRED", failure);
     }
   }
 
