@@ -1,0 +1,39 @@
+{
+  "mysql": "8.0.46",
+  "chrome": "159.0.8154.113",
+  "source": {
+    "templateId": "8a1f3175-2eb2-4576-b04e-39f43473a121",
+    "templateRevision": "1"
+  },
+  "created": {
+    "copyFrom": null,
+    "graphId": "d65c34b3-111a-4367-9604-913ddb5611f5",
+    "requestId": "851d838a-5b85-4bc2-b66b-3748f8a8f579",
+    "resultRevision": "0",
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "templateId": "8a1f3175-2eb2-4576-b04e-39f43473a121",
+    "templateRevision": "1"
+  },
+  "request": {
+    "requestId": "851d838a-5b85-4bc2-b66b-3748f8a8f579",
+    "title": "泵组均温 · 独立规则",
+    "templateId": "8a1f3175-2eb2-4576-b04e-39f43473a121",
+    "templateRevision": "1"
+  },
+  "copy": "d779a38a-dd9d-4849-9e52-caf77cca68ba",
+  "original": "8254fec8-de04-40fa-bc96-d827d21a7f94",
+  "means": [
+    null,
+    25,
+    30,
+    35
+  ],
+  "concurrentGraph": "a61bc0d0-dd95-499e-b2e0-bf8ebfc09d2b",
+  "disabled": "15d19662-368d-45b0-a5a1-ce81f8e5d1fb",
+  "fingerprint": "sha256:065d422ec5dd64533ec8fb71b751a568319c8e2e21bf4475b1c61e5033371e80",
+  "state": "DISABLED",
+  "history": [
+    "2",
+    "1"
+  ]
+}
