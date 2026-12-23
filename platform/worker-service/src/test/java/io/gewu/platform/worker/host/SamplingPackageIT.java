@@ -20,6 +20,18 @@ class SamplingPackageIT {
   private static final TextValue PUMP = new TextValue("P001");
 
   @Test void dispatchOnlyCompleteGroupsAndDiscardFailedRound(@TempDir Path root) throws Exception {
+    withRunner(root, (runner, operator, context) -> {
+      try (var scope = new PluginInvocationScope(operator.getClass().getClassLoader())) {
+        verifyGroups(runner, operator, context);
+      }
+    });
+  }
+
+  interface Scenario {
+    void run(SamplingGroupRunner runner, Operator operator, OperatorExecutionContext context) throws Exception;
+  }
+
+  static void withRunner(Path root, Scenario scenario) throws Exception {
     var archive = MATERIAL.resolve("pressure.zip");
     var node = ResolvedNodeJson.read(Files.readString(MATERIAL.resolve("node.json")));
     assertEquals(node.packageDigest(), PackageDigest.ofBytes(Files.readAllBytes(archive)));
@@ -32,13 +44,18 @@ class SamplingPackageIT {
       assertEquals("1.0.0", manifest.packageVersion());
       var factory = PassiveOperatorLoader.factory(zip, manifest.backend(), resources);
       var context = new OperatorExecutionContext(new Identity("run"), node);
-      try (var scope = new PluginInvocationScope(factory.getClass().getClassLoader())) {
-        var operator = factory.create(node, context);
+      var loader = factory.getClass().getClassLoader();
+      Operator operator;
+      try (var scope = new PluginInvocationScope(loader)) {
+        operator = factory.create(node, context);
         operator.open();
-        try {
-          var runner = new SamplingGroupRunner(manifest, node, context, operator, Map.of("reading", reading()));
-          verifyGroups(runner, operator, context);
-        } finally {
+      }
+      // 日志和执行池由宿主创建，算子调用时再由 runner 进入插件加载器。
+      try {
+        var runner = new SamplingGroupRunner(manifest, node, context, operator, Map.of("reading", reading()));
+        scenario.run(runner, operator, context);
+      } finally {
+        try (var scope = new PluginInvocationScope(loader)) {
           operator.close();
         }
       }
@@ -118,7 +135,7 @@ class SamplingPackageIT {
         Set.of("ORIGINAL_VALID"));
   }
 
-  private static InputEvent input(String eventId, String point, String pressure) {
+  static InputEvent input(String eventId, String point, String pressure) {
     var payload = new ObjectValue(Map.of("point", new TextValue(point), "pressure", new DecimalValue(new BigDecimal(pressure))));
     var value = new OutputRecord("INPUT", PUMP, NOW, payload,
         new Quality(Set.of("ORIGINAL_VALID"), null, List.of()), new RecordChange.Append());
