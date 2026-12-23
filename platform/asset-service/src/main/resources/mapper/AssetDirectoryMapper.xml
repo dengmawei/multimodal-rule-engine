@@ -29,4 +29,7 @@
     UPDATE asset_directory SET normalized = FALSE, directory_body = #{body}, legacy_digest = NULL, edit_count = 0
     WHERE space_id = #{space}
   </update>
+  <select id="directoryRevision" resultType="string">
+    SELECT edit_count FROM asset_directory WHERE space_id = #{space}
+  </select>
 </mapper>

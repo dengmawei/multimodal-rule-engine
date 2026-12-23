@@ -105,7 +105,7 @@ function apply() {
           <dt>{{label}}</dt><dd>{{counts[i]}}</dd>
         </div>
       </dl>
-      <h3>{{id}} · {{current.name}}　<small>{{template.name}} R{{upgraded ? preview.template.revision : template.revision}} · 实例 R{{current.revision}}</small></h3>
+      <h3>{{id}} · {{current.name}}　<small>{{template.name}} R{{upgraded ? preview.template.revision : (draft.inheritedRevisions?.[id] ?? template.revision)}} · 实例 R{{current.revision}}</small></h3>
       <p v-if="!members.includes(id)" class="danger">当前实例已在统计树外，请重新选择树内成员。</p>
       <div class="actions">
         <label>额定功率（kW）

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <select id="confirmations" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$Confirmation">
+    SELECT asset_id, attribute_id, confirmed_value FROM asset_attribute_confirmation
+    WHERE space_id = #{space} AND asset_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY asset_id, attribute_id
+  </select>
+  <insert id="confirm">
+    INSERT INTO asset_attribute_confirmation (space_id, asset_id, attribute_id, confirmed_value)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.assetId}, #{row.attributeId}, #{row.value})
+    </foreach>
+    AS incoming ON DUPLICATE KEY UPDATE confirmed_value = incoming.confirmed_value
+  </insert>
+</mapper>

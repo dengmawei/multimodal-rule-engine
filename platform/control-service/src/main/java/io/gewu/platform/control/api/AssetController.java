@@ -2,6 +2,9 @@ package io.gewu.platform.control.api;
 
 import static io.gewu.platform.control.client.ControlJson.text;
 import io.gewu.platform.asset.AssetDirectory.*;
+import io.gewu.platform.asset.AssetGraph.*;
+import io.gewu.platform.asset.AssetModel.*;
+import io.gewu.platform.asset.AssetPairing;
 import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.asset.AssetManagement.Access;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
@@ -51,6 +54,11 @@ public final class AssetController extends CatalogController {
   public ResponseEntity<?> template(@PathVariable String space, HttpServletRequest request) throws IOException {
     var access = access(request, space, true);
     var body = body(request, "id", "expectedRevision", "name", "points");
+    return reply(200, assets.template(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "name"), specs(body)));
+  }
+
+  private static List<Spec> specs(JsonNode body) {
     var points = new ArrayList<Spec>();
     for (var p : array(body, "points")) {
       shape(p, "templatePointId", "name", "pointCode", "type", "unit");
@@ -58,22 +66,118 @@ public final class AssetController extends CatalogController {
           text(p, "type"), text(p, "unit")));
     }
 
-    return reply(200, assets.template(access, text(body, "id"), text(body, "expectedRevision"),
-        text(body, "name"), points));
+    return points;
   }
 
   @PostMapping(value = "/assets", consumes = "application/json")
   public ResponseEntity<?> instance(@PathVariable String space, HttpServletRequest request) throws IOException {
     var access = access(request, space, true);
     var body = body(request, "id", "expectedRevision", "name", "templateId", "templateRevision", "points");
+    return reply(200, assets.asset(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "name"), text(body, "templateId"), text(body, "templateRevision"), inherited(body)));
+  }
+
+  private static List<Inherited> inherited(JsonNode body) {
     var points = new ArrayList<Inherited>();
     for (var p : array(body, "points")) {
       shape(p, "templatePointId", "businessPointId");
       points.add(new Inherited(text(p, "templatePointId"), text(p, "businessPointId")));
     }
 
-    return reply(200, assets.asset(access, text(body, "id"), text(body, "expectedRevision"),
-        text(body, "name"), text(body, "templateId"), text(body, "templateRevision"), points));
+    return points;
+  }
+
+  @PostMapping(value = "/releases", consumes = "application/json")
+  public ResponseEntity<?> publish(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "points", "attributes", "allowExtensions");
+    var attributes = new ArrayList<Attribute>();
+    for (var item : array(body, "attributes")) {
+      shape(item, "id", "type", "unit");
+      attributes.add(new Attribute(text(item, "id"), text(item, "type"), text(item, "unit")));
+    }
+    return reply(200, assets.publish(access, new ReleaseRequest(text(body, "id"),
+        text(body, "expectedRevision"), specs(body), attributes, flag(body, "allowExtensions"))));
+  }
+
+  @PostMapping(value = "/upgrades/{operation}", consumes = "application/json")
+  public ResponseEntity<?> upgrade(@PathVariable String space, @PathVariable String operation,
+                                   HttpServletRequest request) throws IOException {
+    boolean apply = apply(operation);
+    var access = access(request, space, apply);
+    var body = body(request, "id", "expectedRevision", "templateRevision", "points");
+    return reply(200, assets.upgrade(access, new Upgrade(text(body, "id"), text(body, "expectedRevision"),
+        text(body, "templateRevision"), inherited(body)), apply));
+  }
+
+  @PostMapping(value = "/attributes", consumes = "application/json")
+  public ResponseEntity<?> confirm(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "attributes");
+    return reply(200, assets.confirm(access, text(body, "id"), text(body, "expectedRevision"),
+        strings(body.get("attributes"))));
+  }
+
+  @GetMapping("/groups/{group}/graph")
+  public ResponseEntity<?> graph(@PathVariable String space, @PathVariable String group,
+                                 HttpServletRequest request) {
+    return reply(200, assets.graph(access(request, space, false), group));
+  }
+
+  @GetMapping("/instances/{id}/parts")
+  public ResponseEntity<?> parts(@PathVariable String space, @PathVariable String id,
+                                 HttpServletRequest request) {
+    return reply(200, assets.parts(access(request, space, false), id));
+  }
+
+  @PostMapping(value = "/relations/{operation}", consumes = "application/json")
+  public ResponseEntity<?> relation(@PathVariable String space, @PathVariable String operation,
+                                    HttpServletRequest request) throws IOException {
+    boolean apply = apply(operation);
+    var access = access(request, space, apply);
+    var body = body(request, "expectedRevision", "kind", "parent", "role", "target", "active");
+    var edge = new Edge(Relation.valueOf(text(body, "kind")), text(body, "parent"),
+        text(body, "role"), text(body, "target"));
+    return reply(200, assets.relation(access, text(body, "expectedRevision"), edge,
+        flag(body, "active"), apply));
+  }
+
+  @PostMapping(value = "/bindings/preflight", consumes = "application/json")
+  public ResponseEntity<?> preflight(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, false);
+    var body = body(request, "rows");
+    var rows = new ArrayList<AssetPairing.Row>();
+    for (var row : array(body, "rows")) {
+      shape(row, "spaceId", "sourceInstanceId", "streamId", "streamRevision", "parserRevision",
+          "deviceId", "pointCode", "acquisitionPointId", "assetId", "businessPointId", "assetRevision");
+      var origin = new Origin(text(row, "spaceId"), text(row, "streamId"), text(row, "streamRevision"),
+          text(row, "parserRevision"), text(row, "sourceInstanceId"));
+      rows.add(new AssetPairing.Row(origin, text(row, "deviceId"), text(row, "pointCode"),
+          text(row, "acquisitionPointId"), text(row, "assetId"), text(row, "businessPointId"),
+          text(row, "assetRevision")));
+    }
+
+    return reply(200, assets.preflight(access, rows));
+  }
+
+  private static Map<String, String> strings(JsonNode node) {
+    if (!node.isObject()) throw invalid();
+    var values = new LinkedHashMap<String, String>();
+    for (var key : node.propertyNames()) values.put(key, text(node, key));
+    return values;
+  }
+
+  private static boolean flag(JsonNode body, String key) {
+    if (!body.get(key).isBoolean()) throw invalid();
+    return body.get(key).booleanValue();
+  }
+
+  private static boolean apply(String operation) {
+    return switch (operation) {
+      case "preview" -> false;
+      case "apply" -> true;
+      default -> throw invalid();
+    };
   }
 
   @PostMapping(value = "/extensions", consumes = "application/json")
@@ -114,6 +218,29 @@ public final class AssetController extends CatalogController {
     return reply(200, assets.bind(access, text(body, "id"), text(body, "expectedRevision"),
         text(body, "businessPointId"), origin, text(body, "acquisitionPointId"),
         text(body, "deviceId"), text(body, "fieldPath")));
+  }
+
+  @PostMapping(value = "/model-snapshots", consumes = "application/json")
+  public ResponseEntity<?> freezeModel(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var body = body(request, "id", "expectedRevision", "revision", "memberRole", "roles");
+    return reply(200, assets.freezeModel(access, text(body, "id"), text(body, "expectedRevision"),
+        text(body, "revision"), text(body, "memberRole"), strings(body.get("roles"))));
+  }
+
+  @GetMapping("/groups/{group}/model-snapshot")
+  public ResponseEntity<?> modelSnapshot(@PathVariable String space, @PathVariable String group,
+      @RequestParam String revision, @RequestParam String contentDigest, HttpServletRequest request) {
+    var access = access(request, space, false);
+    var ref = new Reference(space, group, revision, contentDigest).contract();
+    return reply(200, json(codec.writeRoles(assets.readModel(access, ref))));
+  }
+
+  @PostMapping(value = "/model-differences", consumes = "application/json")
+  public ResponseEntity<?> modelDifferences(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, false);
+    var body = body(request, "before", "after");
+    return reply(200, assets.compareModels(access, reference(body.get("before")), reference(body.get("after"))));
   }
 
   @PostMapping(value = "/snapshots", consumes = "application/json")

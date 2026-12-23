@@ -27,4 +27,8 @@
     <if test="after != null">AND template_id &gt; #{after}</if>
     ORDER BY template_id LIMIT #{limit}
   </select>
+  <update id="advanceTemplate">
+    UPDATE asset_template SET revision = #{revision}
+    WHERE space_id = #{space} AND template_id = #{id} AND revision = #{expected}
+  </update>
 </mapper>

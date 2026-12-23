@@ -31,4 +31,8 @@
     UPDATE asset_instance SET revision = #{revision}
     WHERE space_id = #{space} AND asset_id = #{id} AND revision = #{expected}
   </update>
+  <update id="inherit">
+    UPDATE asset_instance SET template_revision = #{target}, revision = CAST(revision AS UNSIGNED) + 1
+    WHERE space_id = #{space} AND asset_id = #{id} AND revision = #{expected}
+  </update>
 </mapper>

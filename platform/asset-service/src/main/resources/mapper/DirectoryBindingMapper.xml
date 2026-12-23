@@ -31,4 +31,9 @@
     WHERE space_id = #{space} AND business_point_id = #{row.businessPointId}
       AND asset_id = #{row.assetId} AND binding_revision = #{expected}
   </update>
+  <select id="boundAssets" resultType="string">
+    SELECT DISTINCT asset_id FROM asset_point_binding
+    WHERE space_id = #{space} AND device_id IN
+    <foreach collection="devices" item="device" open="(" close=")" separator=",">#{device}</foreach>
+  </select>
 </mapper>

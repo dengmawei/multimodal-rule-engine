@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <select id="directParts" resultType="io.gewu.platform.asset.AssetGraph$Edge">
+    SELECT relation_kind, parent_id, role_code, target_id FROM asset_relation
+    WHERE space_id = #{space} AND relation_kind = 'PART' AND parent_id = #{id} AND active = TRUE
+    ORDER BY role_code, target_id
+  </select>
+  <select id="groupOwner" resultType="string">
+    SELECT target_id FROM asset_relation
+    WHERE space_id = #{space} AND relation_kind = 'GROUP_POINT' AND parent_id = #{id} AND active = TRUE
+  </select>
+  <select id="relations" resultType="io.gewu.platform.asset.AssetGraph$Edge">
+    SELECT relation_kind, parent_id, role_code, target_id FROM asset_relation
+    WHERE space_id = #{space} AND active = TRUE
+    <if test="after != null">
+      AND (relation_kind, parent_id, role_code, target_id) &gt;
+          (#{after.kind}, #{after.parent}, #{after.role}, #{after.target})
+    </if>
+    ORDER BY relation_kind, parent_id, role_code, target_id LIMIT 100
+  </select>
+  <insert id="setRelation">
+    INSERT INTO asset_relation (space_id, relation_kind, parent_id, role_code, target_id, active)
+    VALUES (#{space}, #{edge.kind}, #{edge.parent}, #{edge.role}, #{edge.target}, #{active})
+    AS incoming ON DUPLICATE KEY UPDATE active = incoming.active
+  </insert>
+  <select id="hasRelations" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM asset_relation WHERE space_id = #{space}
+  </select>
+</mapper>

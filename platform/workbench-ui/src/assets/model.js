@@ -39,7 +39,7 @@ export function pointChoices(data) {
     const {assetId,templateId,revision} = asset;
     const {businessPointId,templatePointId,pointCode,type,unit,binding} = point;
     const reference = {spaceId:data.spaceId,assetId,assetRevision:revision,templateId,
-      templateRevision:templates.get(templateId),businessPointId,templatePointId,pointCode,type,unit,
+      templateRevision:data.inheritedRevisions?.[assetId] ?? templates.get(templateId),businessPointId,templatePointId,pointCode,type,unit,
       binding:binding && {...binding,stream:{...binding.stream}}};
     return {id:JSON.stringify([assetId,businessPointId]),revision,label:assetId+' · '+point.name,
       detail:[asset.name,templateId,businessPointId,pointCode,unit,binding?.deviceId,binding?.acquisitionPointId,
@@ -81,8 +81,19 @@ export function directory(data, space) {
     unique(asset.points,'pointCode');
     unique(asset.points,'businessPointId');
     const inherited = asset.points.filter(p => p.templatePointId);
-    check(inherited.length === template.points.length);
-    for (const spec of template.points) {
+    // 新版模板只追加点。旧实例仍按实际继承版本核对完整点集。
+    let count = template.points.length;
+    if (data.inheritedRevisions !== undefined || data.versions !== undefined) {
+      const actual = data.inheritedRevisions[asset.assetId];
+      check(revision(actual) <= revision(template.revision));
+      const versions = data.versions.filter(v => v.templateId === asset.templateId && v.revision === actual);
+      check(versions.length === 1);
+      count = versions[0].pointCount;
+      check(Number.isInteger(count) && count > 0 && count <= template.points.length &&
+        (actual !== template.revision || count === template.points.length));
+    }
+    check(inherited.length === count);
+    for (const spec of template.points.slice(0,count)) {
       const point = inherited.find(p => p.templatePointId === spec.templatePointId);
       check(point && ['pointCode','type','unit'].every(key => spec[key] === point[key]));
     }

@@ -2,6 +2,8 @@ package io.gewu.platform.asset;
 
 import static io.gewu.platform.asset.AssetDirectory.*;
 
+import io.gewu.platform.asset.AssetGraph.*;
+import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.asset.persistence.CatalogMapper;
 import io.gewu.platform.asset.persistence.CatalogSessions;
 import io.gewu.platform.asset.persistence.DirectoryStore;
@@ -28,7 +30,9 @@ public final class AssetManagement {
   }
 
   public record View(String spaceId, boolean writable, Collection<Template> templates,
-                     Collection<Asset> assets, Collection<Group> groups) {}
+                     Collection<Asset> assets, Collection<Group> groups,
+                     Map<String, String> inheritedRevisions, List<Version> versions,
+                     Map<String, Map<String, String>> attributes, String directoryRevision) {}
   public record Receipt(String spaceId, String id, String revision) {}
   public record Difference(List<String> members, List<String> added, List<String> removed,
                            List<String> missing, List<String> bindingChanges) {}
@@ -45,10 +49,19 @@ public final class AssetManagement {
 
   public View directory(Access access) {
     access.check(false);
-    var directory = sessions.read(mapper -> open(mapper, access, false).all());
+    return sessions.read(mapper -> {
+      var store = open(mapper, access, false);
+      return view(access, store, store.all());
+    });
+  }
+
+  private View view(Access access, DirectoryStore store, AssetDirectory directory) {
+    var templates = directory.templates().values();
+    var result = new View(access.space().value(), access.writable(), templates,
+        directory.assets().values(), directory.groups().values(), store.inherited(),
+        store.versions(templates), store.values(directory.assets().keySet()), store.revision());
     access.check(false);
-    return new View(access.space().value(), access.writable(), directory.templates().values(),
-        directory.assets().values(), directory.groups().values());
+    return result;
   }
 
   public record Page(View items, String nextAfter) {}
@@ -65,8 +78,7 @@ public final class AssetManagement {
       store.load(result, kind, ids.subList(0, Math.min(ids.size(), limit)));
       access.check(false);
 
-      var items = new View(access.space().value(), access.writable(), result.templates().values(),
-          result.assets().values(), result.groups().values());
+      var items = view(access, store, result);
       return new Page(items, ids.size() > limit ? ids.get(limit - 1) : null);
     });
   }
@@ -122,11 +134,131 @@ public final class AssetManagement {
     });
   }
 
+  private Version inherited(DirectoryStore store, AssetDirectory directory, Asset asset) {
+    store.load(directory, Kind.TEMPLATE, List.of(asset.templateId()));
+    return AssetModel.version(store.versions(directory.templates().values()), asset.templateId(),
+        store.inherited().get(asset.assetId()));
+  }
+
+  public Receipt publish(Access access, ReleaseRequest request) {
+    return edit(access, request.id(), (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.TEMPLATE, List.of(request.id()));
+      var template = directory.templates().get(request.id());
+      require(template != null, "/id", "TEMPLATE_NOT_FOUND");
+      var current = AssetModel.version(store.versions(List.of(template)), request.id(), template.revision());
+      var version = AssetModel.publish(template, current, request);
+      require(!store.occupied(Kind.TEMPLATE, request.points().stream().map(Spec::templatePointId).toList()),
+          "/points", "DUPLICATE_POINT");
+
+      store.publish(template, version, request);
+      return version.revision();
+    });
+  }
+
+  /** 预检与提交使用同一套约束。提交重新读取锁内状态，不接收客户端传入的绑定或差异。 */
+  public UpgradeResult upgrade(Access access, Upgrade request, boolean apply) {
+    return model(access, apply, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      var id = new Identity(request.id()).value();
+      store.load(directory, Kind.ASSET, List.of(id));
+      var asset = directory.asset(id, request.expectedRevision());
+      store.load(directory, Kind.TEMPLATE, List.of(asset.templateId()));
+      var template = directory.templates().get(asset.templateId());
+      var history = store.versions(List.of(template));
+      var from = AssetModel.version(history, asset.templateId(), store.inherited().get(id));
+      var to = AssetModel.version(history, asset.templateId(), request.templateRevision());
+      var additions = AssetModel.additions(template, asset, from, to, request);
+      var ids = additions.stream().map(Point::businessPointId).toList();
+      require(new HashSet<>(ids).size() == ids.size() && !store.occupied(Kind.ASSET, ids),
+          "/points", "DUPLICATE_POINT");
+
+      var confirmed = store.values(List.of(id)).getOrDefault(id, Map.of());
+      var pending = to.attributes().stream().map(Attribute::id).filter(k -> !confirmed.containsKey(k)).toList();
+      var retained = asset.points().stream().filter(p -> p.binding() != null).map(Point::businessPointId).toList();
+      var affected = store.affected(id);
+      if (apply) store.upgrade(asset, to.revision(), additions, affected);
+      return new UpgradeResult(id, next(asset.revision()), from.revision(), to.revision(),
+          ids, retained, pending, affected);
+    });
+  }
+
+  public Receipt confirm(Access access, String id, String expected, Map<String, String> attributes) {
+    return edit(access, id, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.ASSET, List.of(id));
+      var asset = directory.asset(id, expected);
+      var values = Map.copyOf(attributes);
+      require(!values.isEmpty(), "/attributes", "ATTRIBUTE_MISSING");
+      AssetModel.validate(inherited(store, directory, asset), values);
+
+      var revision = next(expected);
+      store.confirm(asset, revision, values);
+      return revision;
+    });
+  }
+
+  public record GraphView(String directoryRevision, List<Edge> relations, Scope scope,
+                          List<Projection> groupPoints) {}
+  public record RelationResult(String directoryRevision, List<Impact> impacts) {}
+
+  public GraphView graph(Access access, String group) {
+    return model(access, false, (store, mapper) -> {
+      var edges = store.relations();
+      var graph = new AssetGraph(store.graph(edges, false), edges);
+      return new GraphView(store.revision(), edges, graph.scope(group),
+          graph.project(Relation.GROUP_POINT, group));
+    });
+  }
+
+  public List<Projection> parts(Access access, String id) {
+    return model(access, false, (store, mapper) -> {
+      var edges = mapper.directParts(access.space().value(), id);
+      var owners = new ArrayList<String>();
+      owners.add(id);
+      edges.forEach(edge -> owners.add(edge.target()));
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.ASSET, owners);
+      return new AssetGraph(directory, edges).project(Relation.PART, id);
+    });
+  }
+
+  public RelationResult relation(Access access, String expected, Edge edge, boolean active, boolean apply) {
+    return model(access, apply, (store, mapper) -> {
+      checkRevision(expected, store.revision());
+      var edges = store.relations();
+      require(active != edges.contains(edge), "/active", "RELATION_STATE_CONFLICT");
+      var updated = new ArrayList<>(edges);
+      if (active) updated.add(edge);
+      else updated.remove(edge);
+      var directory = store.graph(active ? updated : edges, true);
+      var before = new AssetGraph(directory, edges);
+      var impacts = before.impacts(new AssetGraph(directory, updated), edge);
+
+      // 只修改关系和目录修订，成员集合与运行范围须经另一次显式确认。
+      if (apply) mapper.setRelation(access.space().value(), edge, active);
+      return new RelationResult(next(expected), impacts);
+    });
+  }
+
+  private <T> T model(Access access, boolean apply, BiFunction<DirectoryStore, CatalogMapper, T> action) {
+    access.check(apply);
+    java.util.function.Function<CatalogMapper, T> work = mapper -> {
+      var result = action.apply(open(mapper, access, apply), mapper);
+      if (apply) mapper.edited(access.space().value());
+      access.check(apply);
+      return result;
+    };
+    return apply ? sessions.transaction(work) : sessions.read(work);
+  }
+
   public Receipt extend(Access access, String id, String expected, Extension point) {
     return edit(access, id, (store, mapper) -> {
       var directory = AssetDirectory.empty();
       store.load(directory, Kind.ASSET, List.of(id));
-      directory.extend(directory.asset(id, expected), point);
+      var asset = directory.asset(id, expected);
+      require(inherited(store, directory, asset).allowExtensions(), "/point", "EXTENSION_DISABLED");
+      directory.extend(asset, point);
       require(!store.occupied(Kind.ASSET, List.of(point.businessPointId())), "/point", "DUPLICATE_POINT");
       store.updateAsset(directory.assets().get(id), expected, null);
       return directory.assets().get(id).revision();
@@ -140,6 +272,8 @@ public final class AssetManagement {
       store.load(directory, Kind.ASSET, members);
       var previous = directory.groups().get(id);
       directory.members(id, expected, members);
+      var owner = mapper.groupOwner(access.space().value(), id);
+      require(owner == null || !members.contains(owner), "/members", "INVALID_GROUP_OWNER");
       store.updateGroup(previous, directory.groups().get(id));
       return directory.groups().get(id).revision();
     });
@@ -157,9 +291,19 @@ public final class AssetManagement {
           "/acquisitionPointId", "UNREGISTERED_BINDING");
 
       directory.bind(asset, business, origin, acquisition, device, path, stream);
+      // 空间锁内按来源、设备和点码复查，防止两份清单在预检后争抢同一采集点。
+      var owners = AssetPairing.owners(store, mapper, access.space().value(), List.of(device));
+      var point = directory.assets().get(id).points().stream()
+          .filter(p -> p.businessPointId().equals(business)).findFirst().orElseThrow();
+      AssetPairing.available(owners, origin, device, point.pointCode(), business);
       store.updateAsset(directory.assets().get(id), expected, business);
       return directory.assets().get(id).revision();
     });
+  }
+
+  public List<AssetPairing.Check> preflight(Access access, List<AssetPairing.Row> rows) {
+    return model(access, false, (store, mapper) ->
+        AssetPairing.check(access, store, mapper, rows, origin -> stream(mapper, access, origin)));
   }
 
   private DataStreamContract stream(CatalogMapper mapper, Access access, Origin origin) {
@@ -212,6 +356,80 @@ public final class AssetManagement {
       access.check(true);
       return snapshot.ref();
     });
+  }
+
+  /** 客户端只选模板点和成员角色。属性按实际继承版本读取，未确认或跨版本定义不一致时拒绝冻结。 */
+  public Reference freezeModel(Access access, String id, String expected, String revision,
+                               String memberRole, Map<String, String> roles) {
+    access.check(true);
+    var templates = new LinkedHashMap<Identity, Identity>();
+    roles.forEach((role, point) -> templates.put(new Identity(role), new Identity(point)));
+    return sessions.transaction(mapper -> {
+      var store = open(mapper, access, true);
+      var directory = store.selection(id, List.copyOf(roles.values()));
+      var group = directory.group(id, expected);
+      store.load(directory, Kind.TEMPLATE, directory.assets().values().stream()
+          .map(Asset::templateId).distinct().toList());
+      var versions = store.versions(directory.templates().values());
+      var inherited = store.inherited();
+      var values = store.values(group.members());
+      var specs = new LinkedHashMap<Identity, MultiRoleSnapshot.AttributeSpec>();
+      var members = new LinkedHashMap<Identity, MultiRoleSnapshot.Member>();
+      for (var member : group.members()) {
+        var asset = directory.assets().get(member);
+        var version = AssetModel.version(versions, asset.templateId(), inherited.get(member));
+        var confirmed = values.getOrDefault(member, Map.of());
+        AssetModel.validate(version, confirmed);
+
+        var attributes = new LinkedHashMap<Identity, MultiRoleSnapshot.Attribute>();
+        for (var attribute : version.attributes()) {
+          var key = new Identity(attribute.id());
+          var spec = new MultiRoleSnapshot.AttributeSpec(ValueType.Primitive.valueOf(attribute.type()),
+              attribute.unit());
+          require(spec.equals(specs.computeIfAbsent(key, ignored -> spec)),
+              "/attributes", "ATTRIBUTE_CONFLICT");
+          attributes.put(key, new MultiRoleSnapshot.Attribute(attribute.parse(confirmed.get(attribute.id())),
+              attribute.unit()));
+        }
+        members.put(new Identity(member), new MultiRoleSnapshot.Member(new Identity(memberRole), attributes));
+      }
+
+      var selection = new RoleSelection(templates, specs, members);
+      var content = directory.selectRoles(group, selection, origin -> stream(mapper, access, origin));
+      var snapshot = snapshots.freezeRoles(access.space(), new Identity(id), new Revision(revision), content);
+      catalog.persistRoles(mapper, snapshot);
+      access.check(true);
+      return Reference.of(snapshot.ref());
+    });
+  }
+
+  public MultiRoleSnapshot readModel(Access access, SnapshotRef ref) {
+    var snapshot = catalog.readAny(access.scope(ref), ref);
+    access.check(false);
+    if (snapshot instanceof MultiRoleSnapshot model) return model;
+    throw failure("/snapshot", "UNSUPPORTED_VERSION");
+  }
+
+  public record ModelDifference(List<String> added, List<String> removed, List<String> memberChanges,
+                                List<String> bindingChanges, boolean definitionsChanged) {}
+
+  public ModelDifference compareModels(Access access, SnapshotRef before, SnapshotRef after) {
+    if (!before.groupId().equals(after.groupId())) throw new SecurityException("SCOPE_DENIED");
+    access.scope(before);
+    access.scope(after);
+    var first = readModel(access, before).content();
+    var last = readModel(access, after).content();
+    var old = first.members().keySet();
+    var current = last.members().keySet();
+    var common = current.stream().filter(old::contains).toList();
+    return new ModelDifference(
+        current.stream().filter(id -> !old.contains(id)).map(Identity::value).sorted().toList(),
+        old.stream().filter(id -> !current.contains(id)).map(Identity::value).sorted().toList(),
+        common.stream().filter(id -> !first.members().get(id).equals(last.members().get(id)))
+            .map(Identity::value).sorted().toList(),
+        common.stream().filter(id -> !first.bindings().get(id).equals(last.bindings().get(id)))
+            .map(Identity::value).sorted().toList(),
+        !first.componentRoles().equals(last.componentRoles()) || !first.attributeSpecs().equals(last.attributeSpecs()));
   }
 
   public AssetBindingSnapshot read(Access access, SnapshotRef ref) {

@@ -22,6 +22,8 @@ export function upgrade(data, templateId, spec, selected) {
   const targets = data.assets.filter(a => a.templateId === templateId && ids.has(a.assetId));
   if (!ids.size || targets.length !== selected.length)
     throw new Error('请选择同一模板的有效实例。');
+  if (data.inheritedRevisions && targets.some(a => data.inheritedRevisions[a.assetId] !== template.revision))
+    throw new Error('请先将所选实例升级到当前模板修订，再预演新增点。');
   const used = new Set(data.assets.flatMap(a => a.points.map(p => p.businessPointId)));
   const next = row => String(BigInt(row.revision)+1n);
   const assets = targets.map(asset => {

@@ -1,0 +1,123 @@
+import com.mysql.cj.jdbc.MysqlDataSource;
+import io.gewu.platform.asset.*;
+import io.gewu.platform.asset.AssetDirectory.*;
+import io.gewu.platform.asset.AssetGraph.*;
+import io.gewu.platform.asset.AssetModel.*;
+import io.gewu.platform.contracts.PublicValue;
+import java.nio.file.*;
+import java.util.*;
+
+/** 只在隔离空库演练，沿用前序双来源样本，所有断言均经打包后的资产服务回读。 */
+class AssetModelProbe extends MultiRolePersistence {
+  static AssetManagement service;
+
+  static Asset asset(String id) {
+    return service.directory(WRITE).assets().stream().filter(a -> a.assetId().equals(id)).findFirst().orElseThrow();
+  }
+
+  static void change(Edge edge, boolean active) {
+    var expected = service.directory(WRITE).directoryRevision();
+    var preview = service.relation(WRITE, expected, edge, active, false);
+    var unit = preview.impacts().stream().filter(i -> i.groupId().equals("U01")).findFirst().orElseThrow();
+    equal(List.of("1", "2"), unit.snapshots().stream().map(Reference::revision).toList());
+    equal(expected, service.directory(WRITE).directoryRevision());
+    equal(preview, service.relation(WRITE, expected, edge, active, true));
+    reject("ASSET_REVISION_CONFLICT", () -> service.relation(WRITE, expected, edge, !active, true));
+    System.out.println(edge + " active=" + active + " impacts=" + preview.impacts());
+  }
+
+  public static void main(String[] args) throws Exception {
+    var properties = new Properties();
+    try (var input = Files.newInputStream(Path.of(args[0]))) {
+      properties.load(input);
+    }
+    var source = new MysqlDataSource();
+    source.setURL(properties.getProperty("jdbc.url"));
+    source.setUser(properties.getProperty("jdbc.username"));
+    source.setPassword(properties.getProperty("jdbc.password"));
+    var catalog = new AssetCatalog(source);
+    service = catalog.management();
+
+    var local = register(catalog, Path.of(args[1]), "local", "D061", "D063", "D064");
+    for (var id : List.of("P061", "P063", "P064", "unitMeter"))
+      service.asset(WRITE, id, "0", id, "pump", "1", List.of(
+          new Inherited("pump.inlet", id + ".inlet"), new Inherited("pump.outlet", id + ".outlet")));
+    var rows = new ArrayList<AssetPairing.Row>();
+    for (var key : List.of("061.inlet", "061.outlet", "063.inlet", "063.outlet", "064.inlet")) {
+      String device = "D" + key.substring(0, 3);
+      rows.add(new AssetPairing.Row(local, device, key.substring(4), "local.D" + key,
+          "P" + key.substring(0, 3), "P" + key, "1"));
+    }
+    var checks = service.preflight(WRITE, rows);
+    equal(Collections.nCopies(5, "ADD"), checks.stream().map(AssetPairing.Check::code).toList());
+    for (int i = 0; i < 3; i++) {
+      var row = rows.get(i);
+      service.bind(WRITE, row.assetId(), i == 1 ? "2" : "1", row.businessPointId(), local,
+          row.acquisitionPointId(), row.deviceId(), checks.get(i).fieldPath());
+    }
+    equal(List.of("UNCHANGED", "UNCHANGED", "UNCHANGED", "ASSET_REVISION_CONFLICT", "ADD"),
+        service.preflight(WRITE, rows).stream().map(AssetPairing.Check::code).toList());
+    reject("SOURCE_OCCUPIED", () -> service.bind(WRITE, "P064", "1", "P064.inlet", local,
+        "local.D061.inlet", "D061", "properties.inlet"));
+    equal("1", asset("P064").revision());
+
+    service.members(WRITE, "U01", "0", List.of("P061"));
+    service.members(WRITE, "GA", "0", List.of("P061", "P063"));
+    service.freeze(WRITE, "U01", "1", "pump.inlet", "1");
+    var original = service.directory(WRITE).groups().stream()
+        .filter(g -> g.groupId().equals("U01")).findFirst().orElseThrow();
+    var ref = original.snapshots().get(0).contract();
+    var before = service.read(WRITE, ref);
+    var old = asset("P061");
+    service.publish(WRITE, new ReleaseRequest("pump", "1",
+        List.of(new Spec("pump.speed", "转速", "speed", "FLOAT64", "rpm")),
+        List.of(new Attribute("ratedPower", "FLOAT64", "kW")), false));
+    var upgrade = new Upgrade("P061", "3", "2", List.of(new Inherited("pump.speed", "P061.speed")));
+    var plan = service.upgrade(WRITE, upgrade, false);
+    equal(List.of("GA", "U01"), plan.affectedGroups());
+    equal(List.of("P061.inlet", "P061.outlet"), plan.retainedBindings());
+    equal(old, asset("P061"));
+    equal(plan, service.upgrade(WRITE, upgrade, true));
+    System.out.println(plan);
+    equal(old.points(), asset("P061").points().subList(0, 2));
+    equal("1", service.directory(WRITE).inheritedRevisions().get("P063"));
+    reject("ASSET_REVISION_CONFLICT", () -> service.upgrade(WRITE, upgrade, true));
+    reject("EXTENSION_DISABLED", () -> service.extend(WRITE, "P061", "4",
+        new Extension("x", "备注", "note", "STRING", "text")));
+    service.extend(WRITE, "P063", "2", new Extension("localSpeed", "转速", "speed", "FLOAT64", "rpm"));
+    reject("EXTENSION_CONFLICT", () -> service.upgrade(WRITE,
+        new Upgrade("P063", "3", "2", List.of(new Inherited("pump.speed", "P063.speed"))), true));
+
+    var roles = Map.of("inlet", "pump.inlet", "outlet", "pump.outlet");
+    reject("ATTRIBUTE_MISSING", () -> service.freezeModel(WRITE, "U01", "3", "2", "pump", roles));
+    service.confirm(WRITE, "P061", "4", Map.of("ratedPower", "75"));
+    var first = service.freezeModel(WRITE, "U01", "4", "2", "pump", roles).contract();
+    var frozen = service.readModel(WRITE, first);
+    equal(new PublicValue.Float64Value(75),
+        frozen.content().members().get(id("P061")).attributes().get(id("ratedPower")).value());
+
+    change(new Edge(Relation.TREE, "U01", "line", "GA"), true);
+    change(new Edge(Relation.PART, "P061", "motor", "P063"), true);
+    equal(asset("P063").points(), service.parts(WRITE, "P061").get(0).points());
+    reject("POINT_NOT_FOUND", () -> service.bind(WRITE, "P061", "5", "P063.inlet", local,
+        "local.D064.inlet", "D064", "properties.inlet"));
+    change(new Edge(Relation.GROUP_POINT, "U01", "meter", "unitMeter"), true);
+    change(new Edge(Relation.PRODUCTION, "P061", "feed", "P064"), true);
+    var secondPath = new Edge(Relation.PRODUCTION, "P063", "feed", "P064");
+    change(secondPath, true);
+    var graph = service.graph(WRITE, "U01");
+    equal(new Scope(List.of("P061"), List.of("P061", "P063"), List.of("P061", "P063", "P064")), graph.scope());
+    equal("unitMeter", graph.groupPoints().get(0).owner());
+    change(secondPath, false);
+    equal(graph.scope(), service.graph(WRITE, "U01").scope());
+    service.confirm(WRITE, "P061", "5", Map.of("ratedPower", "80"));
+    var last = service.freezeModel(WRITE, "U01", "5", "3", "pump", roles).contract();
+    equal(new AssetManagement.ModelDifference(List.of(), List.of(), List.of("P061"), List.of(), false),
+        service.compareModels(WRITE, first, last));
+    equal(frozen, service.readModel(WRITE, first));
+    equal(before, service.read(WRITE, ref));
+    equal(List.of(), service.compareCurrent(WRITE, ref).difference().bindingChanges());
+    System.out.println("PASS five rows, three selected, retained bindings, graph " + graph.scope()
+        + " frozen " + first + " delta " + service.compareModels(WRITE, first, last));
+  }
+}

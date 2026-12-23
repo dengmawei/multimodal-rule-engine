@@ -36,7 +36,8 @@ def compile_tools(env, libraries):
                         "-d", str(out), *map(str, files)], env=env.env, cwd=env.root, check=True, timeout=120)
 
     compile_to(old, (legacy / "java").rglob("*.java"))
-    compile_to(current, [LAB / "MultiRolePersistence.java", HERE / "CatalogProbe.java", HERE / "CatalogMigration.java"])
+    compile_to(current, [LAB / "MultiRolePersistence.java", HERE / "CatalogProbe.java",
+                         HERE / "CatalogMigration.java", HERE / "AssetModelProbe.java"])
 
     def run(name, *args, baseline=False, reject=None):
         paths = [current, libraries / "*"]
@@ -94,7 +95,8 @@ def rehearse(env, run):
                 "jdbc.url": f"jdbc:mysql://{HOST}:{port}/{schema}?characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
                 "jdbc.username": "asset", "jdbc.password": auth})
             if env.tools.fresh:
-                apply(ddl[3])
+                for path in ddl[3:]:
+                    apply(path)
                 run("MultiRolePersistence", config, PLATFORM, "freeze", *digests)
                 run("CatalogProbe", config, "seed")
                 run("CatalogMigration", "verify", config)
@@ -102,6 +104,8 @@ def rehearse(env, run):
                 check(scalar("SELECT COUNT(*) FROM asset_binding_snapshot") == 4, "both formats")
                 run("MultiRolePersistence", config, PLATFORM, "recover", *digests)
                 print("PASS fresh v1 selector and v2 recovery", flush=True)
+                run("AssetModelProbe", config, PLATFORM)
+                run("CatalogMigration", "rollback", config, reject="MODEL_MIGRATION_REQUIRED")
                 return
             if index == 0:
                 run("MultiRolePersistence", config, PLATFORM, "freeze", *digests, baseline=True)
@@ -115,7 +119,8 @@ def rehearse(env, run):
 
         before = snapshot()
         print("copied", {name: len(rows) for name, rows in seed.items()}, flush=True)
-        apply(ddl[3])
+        for path in ddl[3:]:
+            apply(path)
         maintenance_auth = secret()
         cur.execute(f"CREATE USER 'asset_maintenance'@'{HOST}' IDENTIFIED BY %s", (maintenance_auth,))
         cur.execute(f"GRANT SELECT,INSERT,UPDATE,DELETE ON {schema}.* TO 'asset_maintenance'@'{HOST}'")
@@ -123,7 +128,7 @@ def rehearse(env, run):
             "jdbc.url": f"jdbc:mysql://{HOST}:{port}/{schema}?characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
             "jdbc.username": "asset_maintenance", "jdbc.password": maintenance_auth})
         check(scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
-                     "AND engine='InnoDB'") == 14, "schema")
+                     "AND engine='InnoDB'") == 18, "schema")
         run("CatalogProbe", config, "blocked")
 
         def migrate(op, reject=None):

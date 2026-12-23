@@ -21,7 +21,8 @@ public final class CatalogSessions {
     for (String name : List.of("StreamRevision", "AcquisitionDevice", "AcquisitionPoint",
         "BindingSnapshot", "SnapshotReference", "AssetDirectory",
         "DirectoryTemplate", "DirectoryInstance", "DirectoryGroup", "DirectorySpec",
-        "DirectoryPoint", "DirectoryBinding", "DirectoryMember", "DirectoryVersion")) {
+        "DirectoryPoint", "DirectoryBinding", "DirectoryMember", "DirectoryVersion",
+        "TemplateRelease", "AttributeDefinition", "AttributeConfirmation", "AssetRelation")) {
       String resource = "mapper/" + name + "Mapper.xml";
       try (var input = Resources.getResourceAsStream(resource)) {
         new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();

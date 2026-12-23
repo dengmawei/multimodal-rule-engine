@@ -19,4 +19,11 @@
     </if>
     ORDER BY space_id, group_id, revision LIMIT 16
   </select>
+  <select id="groupReferences" resultType="io.gewu.platform.asset.AssetDirectory$Reference">
+    SELECT space_id, group_id, revision, JSON_UNQUOTE(JSON_EXTRACT(snapshot_body, '$.ref.contentDigest'))
+    FROM asset_binding_snapshot
+    WHERE space_id = #{space} AND group_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY group_id, revision
+  </select>
 </mapper>

@@ -1,6 +1,9 @@
 package io.gewu.platform.asset.persistence;
 
 import io.gewu.platform.asset.AssetDirectory;
+import io.gewu.platform.asset.AssetGraph.Edge;
+import io.gewu.platform.asset.AssetGraph.Relation;
+import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.asset.AssetDirectory.*;
 import io.gewu.platform.asset.persistence.DirectoryMapper.*;
 import java.util.*;
@@ -11,6 +14,122 @@ import java.util.stream.Collectors;
 public final class DirectoryStore {
   private final CatalogMapper db;
   private final String space;
+  private final Map<String, String> inherited = new LinkedHashMap<>();
+
+  public Map<String, String> inherited() {
+    return Map.copyOf(inherited);
+  }
+
+  public String revision() {
+    return Objects.requireNonNullElse(db.directoryRevision(space), "0");
+  }
+
+  public List<Edge> relations() {
+    var result = new ArrayList<Edge>();
+    Edge after = null;
+    while (true) {
+      var page = db.relations(space, after);
+      result.addAll(page);
+      if (page.size() < 100) return result;
+      after = page.get(page.size() - 1);
+    }
+  }
+
+  /** 关系校验只读取端点和显式集合。影响引用来自两代快照正文，不能混入旧选点器。 */
+  public AssetDirectory graph(List<Edge> edges, boolean includeHistory) {
+    var result = new AssetDirectory(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+    var endpoints = new LinkedHashSet<String>();
+    for (var edge : edges) {
+      if (edge.kind() != Relation.TREE) endpoints.add(edge.target());
+      if (edge.kind() == Relation.PART || edge.kind() == Relation.PRODUCTION) endpoints.add(edge.parent());
+    }
+    load(result, Kind.ASSET, List.copyOf(endpoints));
+    String after = null;
+    while (true) {
+      var ids = keys(Kind.GROUP, after, 100);
+      if (ids.isEmpty()) break;
+      groupMembers(result, ids);
+      if (includeHistory) {
+        for (var ref : db.groupReferences(space, ids))
+          result.groups().get(ref.groupId()).snapshots().add(ref);
+      }
+      after = ids.get(ids.size() - 1);
+    }
+    return result;
+  }
+
+  public List<Version> versions(Collection<Template> templates) {
+    var releases = new HashMap<String, List<Release>>();
+    var definitions = new HashMap<String, List<Definition>>();
+    batches(templates.stream().map(Template::templateId).toList(), ids -> {
+      db.releases(space, ids).forEach(row ->
+          releases.computeIfAbsent(row.templateId(), ignored -> new ArrayList<>()).add(row));
+      db.definitions(space, ids).forEach(row ->
+          definitions.computeIfAbsent(row.templateId(), ignored -> new ArrayList<>()).add(row));
+    });
+    var result = new ArrayList<Version>();
+    for (var template : templates) {
+      String id = template.templateId();
+      var history = releases.getOrDefault(id, List.of());
+      if (history.isEmpty()) {
+        if (!template.revision().equals("1")) throw new IllegalStateException("MISSING_RELEASE");
+        result.add(new Version(id, template.revision(), template.points().size(), true, List.of()));
+      }
+      for (var row : history) {
+        var attributes = definitions.getOrDefault(id, List.of()).stream()
+            .filter(d -> Long.parseLong(d.introducedRevision()) <= Long.parseLong(row.revision()))
+            .map(d -> new Attribute(d.attributeId(), d.type(), d.unit())).toList();
+        result.add(new Version(id, row.revision(), row.pointCount(), row.allowExtensions(), attributes));
+      }
+    }
+    return List.copyOf(result);
+  }
+
+  public Map<String, Map<String, String>> values(Collection<String> assets) {
+    var result = new LinkedHashMap<String, Map<String, String>>();
+    batches(List.copyOf(assets), ids -> db.confirmations(space, ids).forEach(row ->
+        result.computeIfAbsent(row.assetId(), ignored -> new LinkedHashMap<>())
+            .put(row.attributeId(), row.value())));
+    return result;
+  }
+
+  public void publish(Template before, Version after, ReleaseRequest request) {
+    var id = before.templateId();
+    if (db.advanceTemplate(space, id, before.revision(), after.revision()) != 1) throw conflict();
+    var releases = new ArrayList<Release>();
+    if (before.revision().equals("1")) releases.add(new Release(id, "1", before.points().size(), true));
+    releases.add(new Release(id, after.revision(), after.pointCount(), after.allowExtensions()));
+    db.insertReleases(space, releases);
+
+    var specs = new ArrayList<SpecRow>();
+    for (var p : request.points())
+      specs.add(new SpecRow(id, before.points().size() + specs.size(), p.templatePointId(), p.name(),
+          p.pointCode(), p.type(), p.unit()));
+    batches(specs, rows -> db.insertSpec(space, rows));
+    batches(request.attributes().stream().map(p ->
+        new Definition(id, p.id(), after.revision(), p.type(), p.unit())).toList(),
+        rows -> db.insertDefinitions(space, rows));
+  }
+
+  public List<String> affected(String id) {
+    return db.ownersOfMember(space, List.of(id));
+  }
+
+  public void upgrade(Asset asset, String target, List<Point> additions, List<String> groups) {
+    if (db.inherit(space, asset.assetId(), asset.revision(), target) != 1) throw conflict();
+    var points = new ArrayList<PointRow>();
+    for (var p : additions) points.add(point(asset.assetId(), asset.points().size() + points.size(), p));
+    batches(points, rows -> db.insertPoint(space, rows));
+    batches(groups, ids -> db.advanceMemberships(space, ids));
+  }
+
+  public void confirm(Asset asset, String revision, Map<String, String> values) {
+    var id = asset.assetId();
+    if (db.advanceInstance(space, id, asset.revision(), revision) != 1) throw conflict();
+    batches(values.entrySet().stream().map(e -> new Confirmation(id, e.getKey(), e.getValue())).toList(),
+        rows -> db.confirm(space, rows));
+    batches(affected(id), ids -> db.advanceMemberships(space, ids));
+  }
 
   public DirectoryStore(CatalogMapper db, String space) {
     this.db = db;
@@ -75,9 +194,11 @@ public final class DirectoryStore {
   }
 
   private void instances(AssetDirectory into, List<String> ids) {
-    for (var row : db.instanceRows(space, ids))
+    for (var row : db.instanceRows(space, ids)) {
+      inherited.put(row.assetId(), row.templateRevision());
       into.assets().put(row.assetId(), new Asset(row.assetId(), row.name(), row.templateId(),
           row.revision(), new ArrayList<>()));
+    }
 
     var sources = db.bindingRows(space, ids).stream()
         .collect(Collectors.toMap(BindingRow::businessPointId, Function.identity()));
@@ -98,12 +219,16 @@ public final class DirectoryStore {
     return new Source(origin, row.acquisitionPointId(), row.deviceId(), row.fieldPath(), row.bindingRevision());
   }
 
-  private void groups(AssetDirectory into, List<String> ids) {
+  private void groupMembers(AssetDirectory into, List<String> ids) {
     for (var row : db.groupRows(space, ids))
       into.groups().put(row.groupId(), new Group(row.groupId(), row.revision(),
           new ArrayList<>(), new ArrayList<>()));
     for (var row : db.memberRows(space, ids))
       append(into.groups().get(row.groupId()).members(), row.positionIndex(), row.assetId());
+  }
+
+  private void groups(AssetDirectory into, List<String> ids) {
+    groupMembers(into, ids);
     for (var row : db.versionRows(space, ids))
       append(into.groups().get(row.groupId()).snapshots(), row.positionIndex(),
           new Reference(space, row.groupId(), row.revision(), row.contentDigest()));
