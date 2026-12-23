@@ -15,11 +15,14 @@ import io.gewu.platform.worker.commit.PartitionBatch;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.commit.PartitionJournal;
 import io.gewu.platform.worker.commit.PartitionJournal.Decision;
+import io.gewu.platform.worker.commit.PartitionProjection;
+import io.gewu.platform.worker.commit.PartitionSnapshot;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * 同一资源域共享一对执行池。宿主负责冻结路由、恢复状态、持久接管输入以及管理日志会话。
@@ -91,7 +94,9 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   }
 
   public enum Admission { ACCEPTED, FULL, TOO_LARGE, GAP, MISROUTED, FENCED, STOPPED }
-  public enum Phase { IDLE, READY, COMPUTING, STAGING, SUBMITTING, THROTTLED, UNKNOWN, FAILED, CANCELLED, RETIRED }
+  public enum Phase {
+    IDLE, READY, COMPUTING, STAGING, SUBMITTING, THROTTLED, UNKNOWN, FAILED, CANCELLED, RETIRED, PAUSED
+  }
 
   public record Status<S>(Phase phase, boolean cancelling, Boundary head, S committed,
                           int items, long bytes, long oldestNanos, Attempt pending, Throwable failure) {}
@@ -104,6 +109,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     final Processor<S> processor;
     final Consumer<PartitionBatch> retain;
     final PartitionJournal journal;
+    final PartitionProjection projection;
     final PartitionRotation<Lane>.Run run;
     final ArrayDeque<Queued> inputs = new ArrayDeque<>();
     Boundary head;
@@ -118,7 +124,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     int count;
 
     Lane(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
-         Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal) {
+         Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal,
+         PartitionProjection projection) {
       this.permit = permit;
       this.head = head;
       this.stateVersion = stateVersion;
@@ -127,11 +134,14 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       this.processor = processor;
       this.retain = retain;
       this.journal = journal;
+      this.projection = projection;
       this.run = rotation.register(permit.partition(), quota);
     }
 
     void ready() {
-      if (inputs.isEmpty()) {
+      if (projection != null && !projection.canAdvance(head)) {
+        phase = Phase.PAUSED;
+      } else if (inputs.isEmpty()) {
         phase = Phase.IDLE;
       } else {
         phase = Phase.READY;
@@ -196,8 +206,25 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   }
 
   /** retain 在提交池中先持久保留原输入与原尝试，失败不得发送。会话由宿主独占并在停稳后关闭。 */
-  public synchronized void register(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
-                                    Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal) {
+  public void register(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
+                       Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal) {
+    register(permit, head, stateVersion, state, quota, processor, retain, journal, null);
+  }
+
+  /** 只在接管时调用。解码在调度锁外完成，初始位置与状态必须取自同一个已核实的分区头。 */
+  public void registerRecovered(PartitionProjection projection, Function<PartitionSnapshot, S> decode,
+                                Quota quota, Processor<S> processor, Consumer<PartitionBatch> retain) {
+    var base = projection.restored();
+    var state = decode.apply(base);
+    if (!base.at().equals(projection.journal().head())) throw new IllegalStateException("WORKER_HEAD_CHANGED");
+
+    register(projection.owner(), base.at(), base.stateVersion(), state, quota, processor, retain,
+        projection.journal(), projection);
+  }
+
+  private synchronized void register(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
+                                     Processor<S> processor, Consumer<PartitionBatch> retain,
+                                     PartitionJournal journal, PartitionProjection projection) {
     List.of(stateVersion, state, quota, processor, retain, journal);
     var previous = lanes.get(permit.partition());
     if (closed || !permit.partition().equals(head.partition())
@@ -212,7 +239,23 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       throw new IllegalStateException("WORKER_TAKEOVER_DENIED");
     }
 
-    lanes.put(permit.partition(), new Lane(permit, head, stateVersion, state, quota, processor, retain, journal));
+    var lane = new Lane(permit, head, stateVersion, state, quota, processor, retain, journal, projection);
+    lanes.put(permit.partition(), lane);
+    lane.ready();
+  }
+
+  /** 投影追平或恢复额度后由宿主唤醒，保留排队责任，禁止唤醒 UNKNOWN 或已撤销的分区。 */
+  public synchronized Phase resumeProjection(Permit permit) {
+    var lane = require(permit);
+    if (lane.phase == Phase.PAUSED) {
+      lane.ready();
+      dispatch();
+    }
+    return lane.phase;
+  }
+
+  private synchronized void projected(Lane lane) {
+    if (lanes.get(lane.permit.partition()) == lane) resumeProjection(lane.permit);
   }
 
   /** 仅 ACCEPTED 转移本地排队责任，不能凭此确认共享来源位置。拒绝时由上游保留原位置。 */
@@ -227,7 +270,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       if (lane == null || !permit.equals(lane.permit)) return Admission.FENCED;
       if (closed || lane.cancelling || lane.phase == Phase.FAILED
           || lane.phase == Phase.UNKNOWN || lane.phase == Phase.RETIRED) return Admission.STOPPED;
-      if (lane.phase == Phase.THROTTLED) return Admission.FULL;
+      if (lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) return Admission.FULL;
       if (event.position() != lane.tail) return Admission.GAP;
       if (bytes > limits.batch().bytes() || bytes > limits.worker().bytes()
           || bytes > limits.partition().bytes()) return Admission.TOO_LARGE;
@@ -251,6 +294,12 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     while (!closed && calculating < limits.computeThreads() && reserved < limits.ioThreads() + limits.ioQueue()) {
       var lane = rotation.claim();
       if (lane == null) return;
+      // 队列等待期间投影可能已失权或发生冲突，领取前再核对，不能带着旧许可计算。
+      if (lane.projection != null && !lane.projection.canAdvance(lane.head)) {
+        lane.run.release();
+        lane.phase = Phase.PAUSED;
+        continue;
+      }
       lane.phase = Phase.COMPUTING;
       calculating++;
       reserved++;
@@ -352,6 +401,9 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       var decision = lane.journal.submit(batch);
       if (!lane.pending.equals(decision.attempt())) throw new IllegalStateException("WORKER_ATTEMPT_MISMATCH");
       outcome = Objects.requireNonNull(decision.outcome());
+      if (outcome == Outcome.COMMITTED && lane.projection != null) {
+        lane.projection.committed(() -> projected(lane));
+      }
     } catch (RuntimeException | Error thrown) {
       failure = thrown;
       if (thrown instanceof Error fatal) throw fatal;
@@ -424,8 +476,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     var lane = require(permit);
     lane.cancelling = true;
     if (lane.phase == Phase.READY) lane.run.remove(lane);
-    if (lane.phase == Phase.READY || lane.phase == Phase.IDLE
-        || lane.phase == Phase.FAILED || lane.phase == Phase.THROTTLED) lane.stop();
+    if (lane.phase == Phase.READY || lane.phase == Phase.IDLE || lane.phase == Phase.FAILED
+        || lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) lane.stop();
     return lane.phase;
   }
 

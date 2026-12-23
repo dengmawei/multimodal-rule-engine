@@ -1,0 +1,19 @@
+redis=60987 G1=Binding[clusterId=PRRkRNteToq0eZ3U1kIMZQ, topicId=Paaym9UZQyCLcpUigVd5Tw, log=gewu-scheduler-628f6b90-78b7-4328-a72f-ca1c4781df85-0]
+other=Binding[clusterId=PRRkRNteToq0eZ3U1kIMZQ, topicId=77kg9cqPQxGwZ6SU1ApMnA, log=gewu-scheduler-f87f838f-008e-4f17-8f08-d7a0fdbef5c6-0]
+base=Checkpoint[at=Boundary[partition=Partition[spaceId=Identity[value=plant], runScope=Identity[value=run], version=Identity[value=v3], stageId=Identity[value=average], partitionId=Identity[value=p0]], commitSeq=1, nextPosition=21, frameDigest=PackageDigest[value=sha256:9aea48eecaa047b419a4670afdad7cd269384fbe2d6cc835ad1f11cef70a01a5]], snapshotDigest=PackageDigest[value=sha256:004a34df6eb793732080758a3b129af5e5ebe8b33b38ae18bbc330709cc2e970]]
+target=A requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+target=B requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+rollback p0 seq=1 repaired to seq=2 next=23 values=20,40
+target=A requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+target=B requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+DEL and rebuild p0 seq=2 next=23 values=20,40
+redis stopped JedisConnectionException applied=2 head=4 lagLimit=2 canAdvance=false
+offline takeover epoch=2 p0 seq=4 next=25 values=32,40 paused
+target=A requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+target=B requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+restart p0 seq=4 next=25 p1 seq=1 next=81 value=75
+fault=Binding[clusterId=PRRkRNteToq0eZ3U1kIMZQ, topicId=X2Ln9Gb_RqmX3ajkTAPPsA, log=gewu-scheduler-6fbb39e9-45d6-413e-9382-059ecf9d08be-0] Pause[partition=Partition[spaceId=Identity[value=plant], runScope=Identity[value=run], version=Identity[value=v3], stageId=Identity[value=average], partitionId=Identity[value=p0]], fromSeq=2, toSeq=2, reason=PARTITION_REPLAY_GAP]
+stale owner rejected, gap preserved mirror, extra field repaired
+target=A requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+target=B requests=2 effects=2 backlog=Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+epoch=3 batches=4 points=2 deliveries=4 final=Boundary[partition=Partition[spaceId=Identity[value=plant], runScope=Identity[value=run], version=Identity[value=v3], stageId=Identity[value=average], partitionId=Identity[value=p0]], commitSeq=4, nextPosition=25, frameDigest=PackageDigest[value=sha256:42941962089cbac5721e1e210865a1afc82f5b1648a34ca720962afb56780d1f]]
