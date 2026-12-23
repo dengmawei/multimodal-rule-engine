@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.support.ResourcePropertySource;
+import org.springframework.mock.env.MockEnvironment;
 
 class AcquisitionConfigurationTest {
   @TempDir Path directory;
@@ -26,6 +27,31 @@ class AcquisitionConfigurationTest {
         .withPropertyValues("gewu.acquisition.database-file=" + db)
         .withBean(HttpRunPreparationAuthority.class, () -> mock(HttpRunPreparationAuthority.class))
         .withUserConfiguration(AcquisitionConfiguration.class, AssetController.class, AcquisitionController.class);
+  }
+
+  @Test
+  void catalogRoutesKeepMultiplePeersAndLocalSeparate() throws IOException {
+    var samples = Path.of("../contract-json/src/test/resources/source-catalog/v1");
+    String local = Files.readString(samples.resolve("local/stream.json"));
+    String remote = Files.readString(samples.resolve("hybrid/stream.json"));
+    String second = remote.replace("kafka.gateway.", "kafka.other.");
+    var items = """
+        [{"topic":"a","stream":%s,"origin":"","scheduled":false},
+         {"topic":"b","stream":%s,"origin":"https://one.example","scheduled":true},
+         {"topic":"c","stream":%s,"origin":"https://two.example","scheduled":false}]
+        """;
+    var env = new MockEnvironment().withProperty("gewu.kafka-source.space-id", "plant-a")
+        .withProperty("gewu.acquisition.catalog-credentials-file", "private.properties")
+        .withProperty("gewu.acquisition.catalog-sources", items.formatted(local, remote, second));
+    var config = new AcquisitionConfiguration();
+    var routes = config.catalogSources(env).routes();
+    assertThat(routes).hasSize(3);
+    assertThat(routes.get("a").peer()).isNull();
+    assertThat(routes.get("b").scheduled()).isTrue();
+    assertThat(routes.get("c").peer()).isNotNull();
+    env.setProperty("gewu.acquisition.catalog-sources", items.formatted(local, remote, remote));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> config.catalogSources(env))
+        .hasMessage("INVALID_CATALOG_SOURCE");
   }
 
   @Test

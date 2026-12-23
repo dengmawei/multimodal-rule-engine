@@ -25,13 +25,20 @@ public final class AcquisitionService {
   private final Authority authority;
   private final KafkaAcquisitionSource kafka;
   private final AssetCatalog catalog;
+  private final Set<String> externalTopics;
   private final DataStreamJsonCodec codec = new DataStreamJsonCodec();
 
   public AcquisitionService(Identity space, Authority authority, KafkaAcquisitionSource kafka, AssetCatalog catalog) {
+    this(space, authority, kafka, catalog, Set.of());
+  }
+
+  public AcquisitionService(Identity space, Authority authority, KafkaAcquisitionSource kafka,
+                            AssetCatalog catalog, Set<String> externalTopics) {
     this.space = space;
     this.authority = authority;
     this.kafka = kafka;
     this.catalog = catalog;
+    this.externalTopics = Set.copyOf(externalTopics);
   }
 
   public Grant access(String bearer, String requested, boolean write) {
@@ -81,6 +88,8 @@ public final class AcquisitionService {
   public void register(Grant grant, String topic, DataStreamContract stream,
                        Map<Identity, Map<String, Identity>> batch) {
     requireStream(grant, stream, true);
+    // 外部目录只能确认当前完整候选，旧的手工登记入口不能绕过对端撤权或版本核对。
+    if (externalTopics.contains(topic)) throw new SecurityException();
     if (batch.isEmpty() || batch.size() > 100) throw new RunStartException("INVALID_BATCH_SIZE", 400);
     var current = kafka.inspect(topic);
     if (!current.sourceInstanceId().equals(stream.ref().sourceInstanceId().value()))

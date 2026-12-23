@@ -19,7 +19,7 @@ public final class CatalogSessions {
     var config = new Configuration(new Environment("asset", new JdbcTransactionFactory(), source));
     config.setLocalCacheScope(LocalCacheScope.STATEMENT);
     for (String name : List.of("StreamRevision", "AcquisitionDevice", "AcquisitionPoint",
-        "BindingSnapshot", "SnapshotReference", "AssetDirectory",
+        "BindingSnapshot", "SnapshotReference", "AssetDirectory", "SourcePreview", "SourcePoint",
         "DirectoryTemplate", "DirectoryInstance", "DirectoryGroup", "DirectorySpec",
         "DirectoryPoint", "DirectoryBinding", "DirectoryMember", "DirectoryVersion")) {
       String resource = "mapper/" + name + "Mapper.xml";
