@@ -1,4 +1,4 @@
-"""复用采集联验的独占服务。每种布局新建一个 Kafka 集群和主题，不复用目录或位置。"""
+"""每种来源独占 Kafka 集群和主题。v1 与 v2 在同一来源内分区取样，分别核对回执。"""
 import argparse
 import json
 from pathlib import Path

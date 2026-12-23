@@ -1,5 +1,7 @@
 # F1 来源与压力试解析
 
+后续复测见[四种压力报文与来源观测](layouts/README.md)，含 v2 单点、多点和原有 v1 两种来源的代理结果。下文保留首次交付记录。
+
 [工作项 #44](https://github.com/dengmawei/multimodal-rule-engine/issues/44) · [来源契约 v1](../../source-catalog/README.md) · [操作入口](../../../workbench-ui/README.md)
 
 2026-12-22，Windows 11 x64，Node 24.14.1，Playwright 1.65.1。工作台提交 `9af2964`，生产构建 `index-C60yXcCD.js`。样本、代理读取和正式消费分开验证。
