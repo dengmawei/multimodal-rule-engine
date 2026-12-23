@@ -1,0 +1,60 @@
+=== reverify ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.944 s -- in io.gewu.platform.plan.SamplingCommitTest
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.665 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.168 s -- in io.gewu.platform.worker.ingress.PointCommitTest
+[INFO] Tests run: 59, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.891 s]
+[INFO] contracts .......................................... SUCCESS [  6.771 s]
+[INFO] operator-sdk ....................................... SUCCESS [  3.780 s]
+[INFO] contract-json ...................................... SUCCESS [  6.523 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 45.730 s]
+[INFO] execution-plan ..................................... SUCCESS [  8.003 s]
+[INFO] service-http ....................................... SUCCESS [  9.090 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.233 s]
+[INFO] worker-service ..................................... SUCCESS [ 59.432 s]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:24 min
+[INFO] Finished at: 2026-12-23T09:11:24+08:00
+=== final-it ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.964 s -- in io.gewu.platform.plan.SamplingCommitTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.17 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.107 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.254 s -- in io.gewu.platform.worker.ingress.PointCommitTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  5.248 s]
+[INFO] contracts .......................................... SUCCESS [  2.214 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.381 s]
+[INFO] contract-json ...................................... SUCCESS [  0.494 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.229 s]
+[INFO] execution-plan ..................................... SUCCESS [  6.209 s]
+[INFO] service-http ....................................... SUCCESS [  1.224 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.112 s]
+[INFO] worker-service ..................................... SUCCESS [ 38.979 s]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  56.611 s
+[INFO] Finished at: 2026-12-23T09:12:26+08:00
