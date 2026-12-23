@@ -93,6 +93,16 @@ def rehearse(env, run):
             config = properties(env.root / (schema + ".properties"), {
                 "jdbc.url": f"jdbc:mysql://{HOST}:{port}/{schema}?characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
                 "jdbc.username": "asset", "jdbc.password": auth})
+            if env.tools.fresh:
+                apply(ddl[3])
+                run("MultiRolePersistence", config, PLATFORM, "freeze", *digests)
+                run("CatalogProbe", config, "seed")
+                run("CatalogMigration", "verify", config)
+                check(scalar("SELECT COUNT(*) FROM asset_group_snapshot") == 1, "v1 selector")
+                check(scalar("SELECT COUNT(*) FROM asset_binding_snapshot") == 4, "both formats")
+                run("MultiRolePersistence", config, PLATFORM, "recover", *digests)
+                print("PASS fresh v1 selector and v2 recovery", flush=True)
+                return
             if index == 0:
                 run("MultiRolePersistence", config, PLATFORM, "freeze", *digests, baseline=True)
                 run("CatalogProbe", config, "seed", baseline=True)
@@ -180,6 +190,7 @@ def rehearse(env, run):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mysql", required=True, type=Path)
+    parser.add_argument("--fresh", action="store_true", help="单独验证新版空库编辑与冻结，不执行旧库迁移")
     parser.add_argument("--libraries", required=True, type=Path, help="本次打包的控制服务 BOOT-INF/lib 解压目录")
     args = parser.parse_args()
     args.mysql = args.mysql.resolve(strict=True)
