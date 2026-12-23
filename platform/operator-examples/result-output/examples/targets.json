@@ -1,0 +1,193 @@
+[
+  {
+    "node": "point",
+    "config": {
+      "sourceNode": "calculate",
+      "sourcePort": "difference",
+      "structure": "ROW",
+      "ruleVersion": "v1",
+      "target": "demo-point",
+      "kind": "POINT",
+      "bindingRevision": "7",
+      "publish": "EVERY_RESULT",
+      "fields": [
+        {
+          "source": "delta",
+          "name": "dp",
+          "spec": {
+            "type": "DECIMAL:8:2",
+            "unit": "MPa"
+          }
+        }
+      ]
+    },
+    "resource": {
+      "spaceId": "demo-output",
+      "objectId": "P101",
+      "bindingRevision": "7",
+      "kind": "POINT",
+      "fields": {
+        "dp": {
+          "type": "DECIMAL:8:2",
+          "unit": "MPa"
+        }
+      }
+    }
+  },
+  {
+    "node": "each",
+    "config": {
+      "sourceNode": "calculate",
+      "sourcePort": "difference",
+      "structure": "ROW",
+      "ruleVersion": "v1",
+      "target": "demo-each",
+      "kind": "HTTP",
+      "bindingRevision": "7",
+      "publish": "EVERY_RESULT",
+      "fields": [
+        {
+          "source": "delta",
+          "name": "dp",
+          "spec": {
+            "type": "DECIMAL:8:2",
+            "unit": "MPa"
+          }
+        }
+      ]
+    },
+    "resource": {
+      "spaceId": "demo-output",
+      "objectId": "P101",
+      "bindingRevision": "7",
+      "kind": "HTTP",
+      "fields": {
+        "dp": {
+          "type": "DECIMAL:8:2",
+          "unit": "MPa"
+        }
+      }
+    }
+  },
+  {
+    "node": "change",
+    "config": {
+      "sourceNode": "calculate",
+      "sourcePort": "difference",
+      "structure": "ROW",
+      "ruleVersion": "v1",
+      "target": "demo-change",
+      "kind": "HTTP",
+      "bindingRevision": "7",
+      "publish": "ON_CHANGE",
+      "fields": [
+        {
+          "source": "delta",
+          "name": "dp",
+          "spec": {
+            "type": "DECIMAL:8:2",
+            "unit": "MPa"
+          }
+        },
+        {
+          "source": "remark",
+          "name": "note",
+          "spec": {
+            "type": "STRING"
+          }
+        }
+      ],
+      "compare": [
+        "dp"
+      ]
+    },
+    "resource": {
+      "spaceId": "demo-output",
+      "objectId": "P101",
+      "bindingRevision": "7",
+      "kind": "HTTP",
+      "fields": {
+        "dp": {
+          "type": "DECIMAL:8:2",
+          "unit": "MPa"
+        },
+        "note": {
+          "type": "STRING"
+        }
+      }
+    }
+  },
+  {
+    "node": "period",
+    "config": {
+      "sourceNode": "calculate",
+      "sourcePort": "difference",
+      "structure": "ROW",
+      "ruleVersion": "v1",
+      "target": "demo-period",
+      "kind": "HTTP",
+      "bindingRevision": "7",
+      "publish": "PERIODIC",
+      "fields": [
+        {
+          "source": "delta",
+          "name": "dp",
+          "spec": {
+            "type": "DECIMAL:8:2",
+            "unit": "MPa"
+          }
+        }
+      ],
+      "periodMillis": 5000
+    },
+    "resource": {
+      "spaceId": "demo-output",
+      "objectId": "P101",
+      "bindingRevision": "7",
+      "kind": "HTTP",
+      "fields": {
+        "dp": {
+          "type": "DECIMAL:8:2",
+          "unit": "MPa"
+        }
+      }
+    }
+  },
+  {
+    "node": "fresh",
+    "config": {
+      "sourceNode": "calculate",
+      "sourcePort": "difference",
+      "structure": "ROW",
+      "ruleVersion": "v1",
+      "target": "demo-fresh",
+      "kind": "HTTP",
+      "bindingRevision": "7",
+      "publish": "PERIODIC",
+      "fields": [
+        {
+          "source": "delta",
+          "name": "dp",
+          "spec": {
+            "type": "DECIMAL:8:2",
+            "unit": "MPa"
+          }
+        }
+      ],
+      "periodMillis": 5000,
+      "repeat": false
+    },
+    "resource": {
+      "spaceId": "demo-output",
+      "objectId": "P101",
+      "bindingRevision": "7",
+      "kind": "HTTP",
+      "fields": {
+        "dp": {
+          "type": "DECIMAL:8:2",
+          "unit": "MPa"
+        }
+      }
+    }
+  }
+]
