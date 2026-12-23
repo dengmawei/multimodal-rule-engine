@@ -85,6 +85,12 @@ Nacos 服务发现仅选择可联系实例。委托凭据、运行权限、原�
 
 现有 `gewu.t02/t05/t06/t08` 键为兼容已实现入口而保留。新增配置使用业务命名。功能默认关闭，开启时提供所需材料。建表、凭据和插件准入按部署流程独立处理。
 
+## 场景模板与整图试算
+
+启用图工作台的环境升级前，在工作台自有 MySQL 库的 V006 之后显式执行 [V007__scenario_templates.sql](../workbench-service/src/main/resources/db/migration/V007__scenario_templates.sql)。该迁移创建模板、当前整图试算结论和幂等命令回执三张表。旧图无需回填，历史试算没有服务端审阅依据，另存前需重新执行整图试算。应用启动不会自动建表。
+
+沿用图工作台、包服务授权、资产绑定和结果目标授权配置。另存与发布要求当前图写入、调试和样本结果读取权限，停用要求图写入权限且为模板创建者。套用只产生未绑定的草稿，保存、试算和运行按新规则重新检查。详情见[真实服务联验](../docs/scenario-templates/real/README.md)。
+
 ## 业务表命名与迁移
 
 表名使用领域含义，例如 `package_upload`、`operator_package_catalog`、`package_material_reference`、`workbench_preview_session`。不得使用 WP/T/S 等实施任务前缀。原 18 张表的精确映射位于 `../build-support/business-names.json`；当前 Mapper、DDL、测试证据查询均已切换。

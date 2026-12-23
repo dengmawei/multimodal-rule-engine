@@ -57,7 +57,7 @@ public class GraphWorkbenchConfiguration {
     return new SqlSessionTemplate(GraphDraftPersistence.sessions(source));
   }
   @Bean
-  GraphDraftStore graphDraftStore(@Qualifier("graphSaveDataSource") DataSource source, SqlSessionTemplate graphSaveSessions) {
+  MyBatisGraphDraftStore graphDraftStore(@Qualifier("graphSaveDataSource") DataSource source, SqlSessionTemplate graphSaveSessions) {
     return new MyBatisGraphDraftStore(graphSaveSessions.getMapper(GraphDraftMapper.class),
         new TransactionTemplate(new DataSourceTransactionManager(source)),Clock.systemUTC());
   }
@@ -148,9 +148,19 @@ public class GraphWorkbenchConfiguration {
 
   @Bean
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
+  ScenarioService scenarioService(GraphSaveCoordinator permissions, MyBatisGraphDraftStore drafts,
+                                  SqlSessionTemplate graphSaveSessions, HttpPackageGraphClient packages,
+                                  @Qualifier("graphSaveDataSource") DataSource source) {
+    return new ScenarioService(permissions, packages, drafts, graphSaveSessions.getMapper(GraphDraftMapper.class),
+        graphSaveSessions.getMapper(GraphScenarioMapper.class),
+        new TransactionTemplate(new DataSourceTransactionManager(source)), Clock.systemUTC());
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   PointTrials pointTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
-                         GraphWorkbenchService workbench) {
-    return new PointTrials(permissions, preparation, workbench, Clock.systemUTC());
+                         GraphWorkbenchService workbench, ScenarioService scenarios) {
+    return new PointTrials(permissions, preparation, workbench, Clock.systemUTC(), scenarios::recordTrial);
   }
 
   @Bean(initMethod = "start", destroyMethod = "close")

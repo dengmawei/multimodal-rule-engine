@@ -103,7 +103,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None):
+def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None, scenario=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -186,6 +186,9 @@ gewu.run-preparation.enabled=true
         observation.update(endpoint=endpoint, cluster=cluster, port=port())
     if diagnosis is not None:
         diagnosis.update(endpoint=endpoint, cluster=cluster, topic=topic, denied=tokens["denied"], other=tokens["other"])
+    if scenario is not None:
+        scenario.update(workbench=workbench, wb=wb, registry=registry, reader=tokens["reader"],
+                        other=tokens["other"], editor=tokens["editor"])
     number = gateway(env, api, wb, (space, observation["port"]) if observation else None)
     return worker, dict(number=number, token=tokens["reviewer"], snapshot=snapshot)
 
@@ -200,6 +203,8 @@ def browser(data, output, stage, **params):
         script = "point-commission"
     if stage in ("backlog", "drained"):
         script = "point-load"
+    if stage.startswith("scenario-"):
+        script = "scenario-templates"
     subprocess.run(["node", f"tests/acceptance/{script}.mjs"], cwd=UI, check=True, timeout=360,
                    text=True, input=json.dumps(data | params | dict(output=str(output), stage=stage)))
     return json.loads((output / (stage + ".json")).read_bytes())
