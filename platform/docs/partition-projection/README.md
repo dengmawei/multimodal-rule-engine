@@ -31,7 +31,7 @@
 $env:MAVEN_OPTS = '-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US'
 $env:GEWU_JOURNAL_KAFKA_LIBS = "$PWD/platform/worker-service/target/journal-lab/libs"
 $env:GEWU_TEST_REDIS_SERVER = $redisServer
-mvn.cmd -B -ntp -o -f platform/pom.xml -pl worker-service -am test '-Dtest=PartitionProjectionIT,PartitionProjectionTest,PartitionJournalTest,PartitionSchedulerTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+mvn.cmd -B -ntp -o -f platform/pom.xml -pl worker-service -am test '-Dtest=HttpDeliveryTest,HttpDeliveryIT,PartitionProjectionIT,PartitionProjectionTest,PartitionJournalTest,PartitionSchedulerTest' '-Dsurefire.failIfNoSpecifiedTests=false'
 Get-Content platform/worker-service/target/projection-evidence.txt
 mvn.cmd -B -ntp -o -f platform/pom.xml verify
 ```
@@ -40,11 +40,11 @@ mvn.cmd -B -ntp -o -f platform/pom.xml verify
 
 ## 实测与差异
 
-基线 `d2c4ade3c4b99d1bdb6c2cd2310f0eba83097622`，受测代码 [39e2634](https://github.com/dengmawei/multimodal-rule-engine/commit/39e2634e659acb5c683a2e70d573a98998e8b594)。2026-12-23 北京时间，Windows 11、Temurin 17.0.19、Maven 3.9.10、Kafka 4.1.2 回环单节点、Redis 5.0.14.1 Windows 版。专项 25 项通过，无失败、错误或跳过。
+首轮基线 `d2c4ade3c4b99d1bdb6c2cd2310f0eba83097622`，受测代码 [39e2634](https://github.com/dengmawei/multimodal-rule-engine/commit/39e2634e659acb5c683a2e70d573a98998e8b594)。2026-12-23 北京时间，Windows 11、Temurin 17.0.19、Maven 3.9.10、Kafka 4.1.2 回环单节点、Redis 5.0.14.1 Windows 版。首轮专项 25 项通过，无失败、错误或跳过。
 
 [单元用例](../../worker-service/src/test/java/io/gewu/platform/worker/commit/PartitionProjectionTest.java) 使用内存日志和可控执行队列。检查损坏正文、异版本和异前驱拒绝，同槽空值与定时器删除，写入后丢响应，投影池拒绝与撤权。按单批一笔把 3 笔压进同一队列，投影未执行时只计算前 2 笔，保留第 3 笔。释放投影任务后自动接续，计算与增量应用各 3 次。
 
-[进程联验](../../worker-service/src/test/java/io/gewu/platform/worker/commit/PartitionProjectionIT.java) 使用真实事务、独立主题、真实 Redis 和无去重的回环 HTTP 计数目标。控制授权为测试替身。输入与交付内容预置，测试只在初始提交后按原责任发送请求。快照写入本地文件，清单在测试进程内独立保管。
+首轮进程联验使用真实事务、独立主题、真实 Redis 和无去重的回环 HTTP 计数目标。控制授权为测试替身。输入与交付内容预置，测试只在初始提交后按原责任发送请求。快照写入本地文件，清单在测试进程内独立保管。
 
 | 演练与预期 | 实测 |
 | --- | --- |
@@ -56,8 +56,16 @@ mvn.cmd -B -ntp -o -f platform/pom.xml verify
 
 首轮 Kafka 进程在就绪前退出，未取得业务证据。原日志缺少 SLF4J 实现，退出根因未确认。补充测试日志依赖后在全新集群完整复跑，表内结果来自受测提交的成功轮次。
 
-全量 Maven `verify` 的 23 个模块构建成功，Surefire 与 Failsafe 合计 894 项，失败、错误、跳过均为 0，含工程约定检查。专项测试中 24 项与全量重合，另有 1 项显式进程联验。
+首轮全量 Maven `verify` 的 23 个模块构建成功，Surefire 与 Failsafe 合计 894 项，失败、错误、跳过均为 0，含工程约定检查。专项测试中 24 项与全量重合，另有 1 项显式进程联验。
+
+## 合入双目标交付后的复验
+
+主线 `115e775` 同时修改了批日志和分区调度。[集成提交 2e4a0d1](https://github.com/dengmawei/multimodal-rule-engine/commit/2e4a0d1581aea22c571a5c195af4e63f02e0f862) 保留交付 `THROTTLED` 和投影 `PAUSED` 两个状态。二者均拒绝新输入并支持取消。交付额度恢复不能越过投影暂停，投影回调也不能唤醒交付限流。预留和回执继承原计算头，不计入投影积压。
+
+[接管联验](../../worker-service/src/test/java/io/gewu/platform/worker/commit/PartitionProjectionIT.java) 改用 [Worker 正式交付组件](../http-delivery/worker/README.md) 和两个独立回环对端，重跑上表全部故障。[实读记录](takeover-evidence.txt) 包含批 2 成功交付后、删键重建后、第二代接管重连后、第三代重开后的四次核对。每次主动轮询 A、B 均为空闲；各端请求正文依次为 25、30，原始请求和生效记录各 2 条。逐个效果比对原回执编号，未决和待发均为零。计算批仍为 4 个，点更新仍为 2 条。专项 33 项通过，失败、错误、跳过均为 0。
+
+集成提交全量 Maven `verify` 通过 23 个模块、901 项测试，无失败、错误或跳过。专项与全量重合 31 项，另含 2 项显式进程联验。随后主线 `26ab478` 的资产联验改动与本次 Worker 文件无交集。
 
 ## 影响与交接
 
-沿用原 Kafka 记录格式，缺批增加结构化暂停信息。未修改旧机组协议或 HTTP 派发。C67 接入时须按计划版本提供快照解码、原尝试查证、清单持久保管、投影池、刷新周期和额度。C51 对照运行时应按分区核对完整头与责任，使用独立资源域。此次没有验证生产控制面授权、跨机 Worker 故障切换、外部业务点落库、正式 HTTP 重试及回执、长历史回收、多节点容灾、浏览器或代理。
+沿用原 Kafka 记录格式，缺批增加结构化暂停信息。未修改旧机组协议或 HTTP 派发。C67 接入时须按计划版本提供快照解码、原尝试查证、清单持久保管、投影池、刷新周期和额度。C51 对照运行时应按分区核对完整头与责任，使用独立资源域。此次没有验证生产控制面授权、跨机 Worker 故障切换、外部业务点落库、第三方 HTTP 持久化、长历史回收、多节点容灾、浏览器或代理。
