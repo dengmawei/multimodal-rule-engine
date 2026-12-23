@@ -1,0 +1,173 @@
+{
+  "mode": "hybrid",
+  "round": "2eb3ffc3b987",
+  "topic": "proxy-review-2eb3ffc3b987",
+  "stream": {
+    "formatVersion": 1,
+    "ref": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "2"
+    },
+    "fields": [
+      {
+        "fieldPath": "properties.p_in",
+        "pointCode": "inlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      },
+      {
+        "fieldPath": "properties.p_out",
+        "pointCode": "outlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    ]
+  },
+  "mysql": "8.0.46",
+  "sessions": [
+    {
+      "chrome": "159.0.8154.113",
+      "role": "reader",
+      "external": [
+        [
+          "?pageNumber=1",
+          200
+        ],
+        [
+          "?pageNumber=2&snapshotVersion=7",
+          503
+        ],
+        [
+          "?pageNumber=2&snapshotVersion=7",
+          503
+        ],
+        [
+          "?pageNumber=1",
+          200
+        ],
+        [
+          "?pageNumber=2&snapshotVersion=7",
+          200
+        ],
+        [
+          "?pageNumber=3&snapshotVersion=7",
+          200
+        ]
+      ],
+      "writes": [
+        [
+          "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+          403
+        ]
+      ]
+    },
+    {
+      "chrome": "159.0.8154.113",
+      "role": "writer",
+      "external": [
+        [
+          "?pageNumber=1",
+          200
+        ],
+        [
+          "?pageNumber=2&snapshotVersion=7",
+          200
+        ],
+        [
+          "?pageNumber=3&snapshotVersion=7",
+          200
+        ],
+        [
+          "?pageNumber=1",
+          200
+        ],
+        [
+          "?pageNumber=2&snapshotVersion=7",
+          200
+        ],
+        [
+          "?pageNumber=3&snapshotVersion=7",
+          200
+        ]
+      ],
+      "writes": [
+        [
+          "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+          200
+        ]
+      ]
+    }
+  ],
+  "proxyPort": 51178,
+  "points": [
+    [
+      "D001",
+      "inlet",
+      "D001-inlet"
+    ],
+    [
+      "D001",
+      "outlet",
+      "D001-outlet"
+    ],
+    [
+      "D002",
+      "inlet",
+      "D002-inlet"
+    ],
+    [
+      "D002",
+      "outlet",
+      "D002-outlet"
+    ],
+    [
+      "D003",
+      "inlet",
+      "D003-inlet"
+    ],
+    [
+      "D003",
+      "outlet",
+      "D003-outlet"
+    ]
+  ],
+  "proxyAudit": [
+    "GET /api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/topics 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 404 404",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 503 503",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 503 503",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 404 404",
+    "POST /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations 403 403",
+    "GET /api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 404 404",
+    "GET /api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/topics 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 404 404",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 404 404",
+    "POST /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.UN2wwVZHSA2NAHnz65mt6w.29J4qoubTwSiFXdb_-04qA/catalog 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 200 200",
+    "GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog 200 200"
+  ]
+}
