@@ -1,0 +1,10 @@
+39e2634e659acb5c683a2e70d573a98998e8b594
+Worker projection tests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.167 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 63.52 s -- in io.gewu.platform.worker.commit.PartitionProjectionIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.446 s -- in io.gewu.platform.worker.commit.PartitionProjectionTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.110 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:27 min
+[INFO] Finished at: 2026-12-23T17:41:44+08:00
