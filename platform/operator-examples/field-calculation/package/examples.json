@@ -1,0 +1,129 @@
+{
+  "asset-input": {
+    "snapshot": "G1",
+    "roles": [
+      {
+        "id": "inlet",
+        "unit": "MPa"
+      },
+      {
+        "id": "outlet",
+        "unit": "MPa"
+      }
+    ]
+  },
+  "same-asset": {
+    "roles": [
+      {
+        "id": "inlet",
+        "unit": "MPa",
+        "point": "inlet",
+        "field": "inlet",
+        "kind": "INPUT",
+        "node": "source",
+        "port": "inlet",
+        "ageMs": 15000
+      },
+      {
+        "id": "outlet",
+        "unit": "MPa",
+        "point": "outlet",
+        "field": "outlet",
+        "kind": "INPUT",
+        "node": "source",
+        "port": "outlet",
+        "ageMs": 15000
+      }
+    ]
+  },
+  "periodic-asset": {
+    "roles": [
+      {
+        "id": "inlet",
+        "unit": "MPa",
+        "point": "inlet",
+        "field": "inlet",
+        "kind": "INPUT",
+        "node": "source",
+        "port": "inlet",
+        "ageMs": 15000
+      },
+      {
+        "id": "outlet",
+        "unit": "MPa",
+        "point": "outlet",
+        "field": "outlet",
+        "kind": "INPUT",
+        "node": "source",
+        "port": "outlet",
+        "ageMs": 15000
+      }
+    ],
+    "trigger": "periodic",
+    "periodMs": 5000
+  },
+  "field-arithmetic": {
+    "node": "join",
+    "port": "row",
+    "kind": "ROW",
+    "inputs": [
+      {
+        "id": "inlet",
+        "unit": "MPa"
+      },
+      {
+        "id": "outlet",
+        "unit": "MPa"
+      }
+    ],
+    "formulas": [
+      {
+        "id": "dp",
+        "expression": "outlet - inlet"
+      },
+      {
+        "id": "mid",
+        "expression": "(outlet + inlet) / 2"
+      },
+      {
+        "id": "ratio",
+        "expression": "outlet / inlet"
+      }
+    ]
+  },
+  "power-input": {
+    "snapshot": "G1",
+    "roles": [
+      {
+        "id": "power",
+        "unit": "kW"
+      }
+    ]
+  },
+  "load": {
+    "node": "source",
+    "port": "power",
+    "kind": "INPUT",
+    "inputs": [
+      {
+        "id": "power",
+        "unit": "kW"
+      }
+    ],
+    "attributes": [
+      {
+        "id": "rated",
+        "positive": true,
+        "unit": "kW"
+      }
+    ],
+    "snapshot": "G1",
+    "formulas": [
+      {
+        "id": "load",
+        "expression": "power / $rated",
+        "percent": true
+      }
+    ]
+  }
+}
