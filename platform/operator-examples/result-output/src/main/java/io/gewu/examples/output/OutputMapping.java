@@ -46,6 +46,8 @@ record OutputMapping(Identity version, Identity target, Revision revision, boole
     for (var item : ((ListValue) c.field("fields").value()).values()) {
       var field = (ObjectValue) item;
       var source = new Identity(text(field, "source")).value();
+      require(!Set.of("sampleGroup", "changedRoles", "fieldTimes", "fieldErrors", "pointId").contains(source),
+          "OUTPUT_BUSINESS_FIELD_REQUIRED");
       var name = new Identity(text(field, "name")).value();
       require(names.add(name) && sources.add(source), "OUTPUT_DUPLICATE_FIELD");
       var spec = (ObjectValue) field.field("spec").value();

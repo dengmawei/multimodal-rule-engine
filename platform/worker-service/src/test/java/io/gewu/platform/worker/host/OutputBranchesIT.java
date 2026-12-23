@@ -95,7 +95,8 @@ class OutputBranchesIT {
     var restored = ResolvedNodeJson.readStageExchange(frozen);
     assertEquals(resolved, restored.resolved());
     assertEquals(digest, restored.resolved().packageDigest());
-    Files.writeString(Files.createDirectories(Path.of("target/output-plans")).resolve(node + ".json"), frozen);
+    var name = input.upstreamPortId().equals("row") ? "derived-" + node : node;
+    Files.writeString(Files.createDirectories(Path.of("target/output-plans")).resolve(name + ".json"), frozen);
 
     var host = new OperatorExecutionContext(PART.runScope(), restored.resolved(), restored.resources());
     var sink = (ReceiptOutput) factory.create(restored.resolved(), host);
@@ -251,6 +252,45 @@ class OutputBranchesIT {
     assertEquals(Status.NO_VALUE, policy.tick(state, 5000).status());
     assertThrows(IllegalArgumentException.class, () -> new OutputBranches(PART, row,
         List.of(nodes.get(0), nodes.get(0))));
+  }
+
+  @Test void derivedRowKeepsBothFieldAndResultTimes() throws Exception {
+    var times = new ValueType.ArrayType(new ValueType.ObjectType(Map.of(
+        "field", new ValueType.FieldSpec(ValueType.Primitive.STRING, true),
+        "at", new ValueType.FieldSpec(ValueType.Primitive.TIMESTAMP, true))));
+    var fields = Map.of(
+        "dp", new EventContract.Field(new ValueType.NullableType(ValueType.Primitive.FLOAT64), true, "MPa", null),
+        "fieldTimes", new EventContract.Field(times, true, null, null));
+    var source = new InputContracts.Binding(id("edge"), id("calculate"), "row",
+        new EventContract(id("row"), Set.of("ROW"), fields,
+            new EventContract.KeySemantics("asset", List.of("entityKey"), id("text")),
+            new EventContract.TimeSemantics(EventContract.TimeDomain.EVENT_TIME, "eventTime", 1_000_000, Map.of()),
+            new EventContract.ChangeSemantics(Set.of(EventContract.ChangeMode.APPEND), List.of(), false),
+            Set.of("DERIVED", "ORIGINAL_VALID")));
+    for (var target : JSON.readTree(Files.readString(ROOT.resolve("examples/targets.json")))) {
+      String node = target.get("node").stringValue();
+      if (!Set.of("point", "period").contains(node)) continue;
+      add(source, node, target.get("config").toString().replace("difference", "row")
+              .replace("delta", "dp").replace("DECIMAL:8:2", "FLOAT64"),
+          target.get("resource").toString().replace("DECIMAL:8:2", "FLOAT64"));
+    }
+    start(source);
+    var result = new Result(PART.spaceId(), PART.runScope(), id("calculate"), result(2).trigger(), id("row"), 0);
+    var original = new ObjectValue(Map.of("field", new TextValue("dp"), "at", new TimestampValue(2, 0)));
+    var payload = new ObjectValue(Map.of("dp", new Float64Value(0.70), "fieldTimes", new ListValue(List.of(original))));
+    var event = new EventRecord(result.outputId(), new OutputRecord("ROW", new TextValue("P101"),
+        new TimestampValue(4, 0), payload, new Quality(Set.of("DERIVED"), null, List.of()),
+        new RecordChange.Append()), Map.of());
+    var candidate = branches.accept(states, result, event, 4000);
+    var point = JSON.readTree(PartitionUpdate.decode(candidate.points().get(0).payload()));
+    assertEquals(2, point.at("/eventTime/epochSeconds").intValue());
+    assertEquals(4, point.at("/resultTime/epochSeconds").intValue());
+    var policy = branches.policy(PERIOD);
+    var restored = policy.restore(candidate.decisions().get(PERIOD).changes().get(0));
+    var body = body(policy.tick(restored, 5000).deliveries().get(0));
+    assertEquals(4, body.at("/eventTime/epochSeconds").intValue());
+    assertEquals(2, body.at("/fieldTimes/dp/epochSeconds").intValue());
+    assertEquals(0.70, body.at("/fields/dp").doubleValue());
   }
 
   @Test void unresolvedAttemptCannotReplaceOrRecomputePayload() throws Exception {

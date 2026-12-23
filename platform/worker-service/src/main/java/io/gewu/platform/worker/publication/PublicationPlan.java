@@ -147,4 +147,21 @@ public final class PublicationPlan {
         "OUTPUT_INTENT_MISMATCH"));
     return mapped.payload();
   }
+
+  /** 行可同时含本次公式和历史保留值。仅按源字段标识取原时间，重命名后随目标字段输出。 */
+  Map<String, TimestampValue> originalTimes(EventRecord event) {
+    if (!event.recordKind().equals("ROW") || !event.payload().field("fieldTimes").present()) return Map.of();
+    var bySource = new HashMap<String, TimestampValue>();
+    for (var item : ((ListValue) event.payload().field("fieldTimes").value()).values()) {
+      var row = (ObjectValue) item;
+      var at = (TimestampValue) row.field("at").value();
+      require(bySource.put(text(row, "field"), at) == null, "OUTPUT_DUPLICATE_FIELD_TIME");
+    }
+    var times = new TreeMap<String, TimestampValue>();
+    mapping.forEach((name, from) -> {
+      require(bySource.containsKey(from), "OUTPUT_MISSING_FIELD_TIME");
+      times.put(name, bySource.get(from));
+    });
+    return times;
+  }
 }

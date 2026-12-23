@@ -17,7 +17,7 @@
 
 [压差配置和目标样例](examples/targets.json)中 config 是包配置，resource 是宿主独立提供的资源描述样本。point、each、change、period 分别为虚拟点、逐次、变化和周期目标。fresh 单独演示关闭无新值重发。样本的 demo-output 空间、P101 对象、v1 规则版本及绑定修订 7 均为模拟数据。
 
-- 通过包服务验证精确 ZIP 和 SDK，再发现端口并解析。输入必须是以对象编码为实体键的追加型事件，使用事件时间。结构取 INPUT、ROW 或 COLLECTION，质量码支持 ORIGINAL_VALID、GOOD、VALID 和 CALCULATED。来源字段必需，声明可空时显式 null 撤销本次映射，缺字段或型别不符属于契约错误。
+- 通过包服务验证精确 ZIP 和 SDK，再发现端口并解析。输入必须是以对象编码为实体键的追加型事件，使用事件时间。结构取 INPUT、ROW 或 COLLECTION，质量码支持 ORIGINAL_VALID、DERIVED、GOOD、VALID 和 CALCULATED。来源字段必需，声明可空时显式 null 撤销本次映射，缺字段或型别不符属于契约错误。
 - 每份 ResourceSnapshot 用 EXTERNAL_RESOURCE，resourceId 对应 target。point.write 或 result.publish 由宿主核权后附加。目标 fields 按目的名声明所有必需 spec，要求与本节点投影完全一致。标量用 ValueType.Primitive 名称或 DECIMAL:精度:小数位。单位须与上游完全相同，不做转换。配置中的 bindingRevision 经 Revision 复核为规范十进制字符串。
 - 集合仅允许一个 MEMBERS 数组，columns 逐个声明非空行的标量列名和类型，行顺序保留。HTTP 资源必须给出 acceptsMembers=true、maxMembers、maxBytes 和 minIntervalMillis 三个正整数限额。例见 [集合测试](../../worker-service/src/test/java/io/gewu/platform/worker/host/OutputBranchesIT.java)。频率按当前对象和目标绑定登记责任的时钟计算。连接器跨对象的共享配额和网络节流属于交付侧。
 - 宿主向 [OutputBranches](../../worker-service/src/main/java/io/gewu/platform/worker/host/OutputBranches.java) 提供分区、上游绑定、已打开的节点实例和目标快照。每个实例由加载宿主关闭。每个上游结果在同一目标只允许一个动作，重复目标会拒绝装配。上游先按提交前缀与触发身份去重，同一批按顺序使用前一候选。初始键取 policy(node).initial()，恢复按节点调用 restore(change)，禁止缺失时自动重置。
@@ -27,6 +27,8 @@
 ## 报文与错误
 
 HTTP 正文为 UTF-8 JSON。objectId、outputId 引用原对象与原结果，eventTime 保存 epochSeconds 和 nanoAdjustment，plannedAt 只出现在周期目标，单位为毫秒。fields 使用 PublicValueJsonCodec 的规范字段编码，十进制和 INT64 是字符串，units 只包含有单位的目的字段。点更新另带 nodeId、updateId、kind，按原结果、节点、点、绑定修订和更新种类稳定编号。VALUE 带数值，INVALIDATED 只在有效转无效时发布一次，不填零。
+
+计算包的 ROW 若含 fieldTimes，按其中 field 和 at 复核每个投影字段的原时间，缺失或重复则拒绝。HTTP 另外以目的名为键保留 fieldTimes。单值点的 eventTime 取所选字段的原时间，resultTime 保留行事件时间。变化比较排除这些时间及系统元数据。对接计算包时按其真实引用选择 row 端口、FLOAT64 类型与单位，不能直接套用样例中的 difference 和 DECIMAL:8:2。
 
 | 诊断或状态 | 处理 |
 | --- | --- |

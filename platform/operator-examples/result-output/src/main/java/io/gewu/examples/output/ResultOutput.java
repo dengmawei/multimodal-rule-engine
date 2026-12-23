@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 /** 单边、单目标的终端包。按冻结字段投影，发布时钟、去重和交付均由宿主持有。 */
 public final class ResultOutput implements OperatorPlanner, PortDescriber, OperatorFactory {
   private static final String TYPE = "gewu.result.publish";
-  private static final Set<String> QUALITY = Set.of("GOOD", "ORIGINAL_VALID", "CALCULATED", "VALID");
+  private static final Set<String> QUALITY = Set.of("GOOD", "ORIGINAL_VALID", "DERIVED", "CALCULATED", "VALID");
   private static final Set<EventContract.ChangeMode> APPEND = Set.of(EventContract.ChangeMode.APPEND);
 
   @Override public ValidationResult validateConfig(ConfigView config) {

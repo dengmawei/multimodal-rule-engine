@@ -26,7 +26,12 @@ public final class PublicationPolicy {
     MEMBER_LIMIT, BYTE_LIMIT, RATE_LIMIT, DUPLICATE
   }
 
-  public record Sample(Identity outputId, TimestampValue eventTime, String fields) {}
+  public record Sample(Identity outputId, TimestampValue eventTime, String fields,
+      Map<String, TimestampValue> fieldTimes) {
+    public Sample {
+      fieldTimes = Collections.unmodifiableMap(new TreeMap<>(fieldTimes));
+    }
+  }
 
   /** 仅周期保留最近正文。变化策略只存选定字段的规范摘要。lastSent 是登记责任的时刻。 */
   public record State(PackageDigest scope, long clock, long lastTick, long lastSent,
@@ -105,7 +110,7 @@ public final class PublicationPolicy {
     }
 
     var sample = new Sample(event.eventId(), event.eventTime(),
-        new PublicValueJsonCodec().encodeCanonical(fields, plan.fields));
+        new PublicValueJsonCodec().encodeCanonical(fields, plan.fields), plan.originalTimes(event));
     if (plan.mode == Mode.PERIODIC) {
       // 完整报文在计划时刻再校验，过大的字段不能替换为部分成员或回落到上一个样本。
       if (sample.fields().getBytes(UTF_8).length > plan.maxBytes)
@@ -130,7 +135,7 @@ public final class PublicationPolicy {
       long clock, Status status) {
     PointUpdate point = null;
     if (plan.point && before.valid())
-      point = point(body(new Sample(output, time, null), null), "INVALIDATED", output);
+      point = point(body(new Sample(output, time, null, Map.of()), null), "INVALIDATED", output);
     return decide(new State(plan.scope, clock, before.lastTick(), before.lastSent(), output, digest,
         null, null, false, false, status), point, null);
   }
@@ -190,6 +195,13 @@ public final class PublicationPolicy {
     body.put("objectId", plan.object.value());
     body.put("outputId", sample.outputId().value());
     body.put("eventTime", sample.eventTime());
+    if (!sample.fieldTimes().isEmpty()) {
+      body.put("fieldTimes", sample.fieldTimes());
+      if (plan.point) {
+        body.put("resultTime", sample.eventTime());
+        body.put("eventTime", sample.fieldTimes().values().iterator().next());
+      }
+    }
     if (plannedAt != null) body.put("plannedAt", plannedAt);
     if (sample.fields() != null) body.put("fields", JSON.readTree(sample.fields()));
     body.put("units", plan.units);
