@@ -1,0 +1,91 @@
+{
+  "effects" : {
+    "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744" : {
+      "proof" : {
+        "targetId" : "B",
+        "effectId" : "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744",
+        "payloadDigest" : "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+        "receiptId" : "saved-B-1"
+      },
+      "payload" : "25",
+      "attemptId" : "attempt-3c8e2aba4f2a0c2681b339f86a65217044d21688410b308700a7d959b664b6a2"
+    },
+    "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7" : {
+      "proof" : {
+        "targetId" : "B",
+        "effectId" : "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+        "payloadDigest" : "sha256:624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+        "receiptId" : "saved-B-2"
+      },
+      "payload" : "30",
+      "attemptId" : "attempt-352f959e947ccc2ade4c7cef5acdd978c4bbfbdccb81003e67b47b051fb5665a"
+    },
+    "effect-a50939eacdcd4f8cdb0550cc504714e82d2da64e7c1b5e05adde658134c5951b" : {
+      "proof" : {
+        "targetId" : "B",
+        "effectId" : "effect-a50939eacdcd4f8cdb0550cc504714e82d2da64e7c1b5e05adde658134c5951b",
+        "payloadDigest" : "sha256:d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103",
+        "receiptId" : "saved-B-3"
+      },
+      "payload" : "40",
+      "attemptId" : "attempt-adcfa2d834bc6d2f72aa689d7d618a924ea9b8c9f191de8dee63279c406d0427"
+    }
+  },
+  "requests" : [ {
+    "method" : "PUT",
+    "effectId" : "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744",
+    "attemptId" : "attempt-3c8e2aba4f2a0c2681b339f86a65217044d21688410b308700a7d959b664b6a2",
+    "payloadDigest" : "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+    "payload" : "25",
+    "fault" : "SLOW"
+  }, {
+    "method" : "GET",
+    "effectId" : "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744",
+    "attemptId" : "attempt-3c8e2aba4f2a0c2681b339f86a65217044d21688410b308700a7d959b664b6a2",
+    "payloadDigest" : "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+    "payload" : "",
+    "fault" : "UNAVAILABLE"
+  }, {
+    "method" : "GET",
+    "effectId" : "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744",
+    "attemptId" : "attempt-3c8e2aba4f2a0c2681b339f86a65217044d21688410b308700a7d959b664b6a2",
+    "payloadDigest" : "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+    "payload" : "",
+    "fault" : "ABSENT"
+  }, {
+    "method" : "GET",
+    "effectId" : "effect-3052f1d7a8e81f3221f630cb3460d5017ea26f0e090d516a593d4b4656d60744",
+    "attemptId" : "attempt-3c8e2aba4f2a0c2681b339f86a65217044d21688410b308700a7d959b664b6a2",
+    "payloadDigest" : "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+    "payload" : "",
+    "fault" : "NONE"
+  }, {
+    "method" : "PUT",
+    "effectId" : "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+    "attemptId" : "attempt-919740a29baac0bc1a69d6ef11c1fb422a7b38b3f3a6a0454de55a7c77be0afc",
+    "payloadDigest" : "sha256:624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+    "payload" : "30",
+    "fault" : "DROP_BEFORE"
+  }, {
+    "method" : "GET",
+    "effectId" : "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+    "attemptId" : "attempt-919740a29baac0bc1a69d6ef11c1fb422a7b38b3f3a6a0454de55a7c77be0afc",
+    "payloadDigest" : "sha256:624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+    "payload" : "",
+    "fault" : "NONE"
+  }, {
+    "method" : "PUT",
+    "effectId" : "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+    "attemptId" : "attempt-352f959e947ccc2ade4c7cef5acdd978c4bbfbdccb81003e67b47b051fb5665a",
+    "payloadDigest" : "sha256:624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+    "payload" : "30",
+    "fault" : "NONE"
+  }, {
+    "method" : "PUT",
+    "effectId" : "effect-a50939eacdcd4f8cdb0550cc504714e82d2da64e7c1b5e05adde658134c5951b",
+    "attemptId" : "attempt-adcfa2d834bc6d2f72aa689d7d618a924ea9b8c9f191de8dee63279c406d0427",
+    "payloadDigest" : "sha256:d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103",
+    "payload" : "40",
+    "fault" : "NONE"
+  } ]
+}
