@@ -1,0 +1,50 @@
+baseline 7664da56f1246830e239f63b919f144f192426d2 MySQL 8.0.46 loopback port 59012
+copied {'asset_stream_revision': 3, 'acquisition_device': 5, 'acquisition_point': 10, 'asset_binding_snapshot': 4, 'asset_snapshot_reference': 2, 'asset_directory': 2}
+schema 6 migrations 20 InnoDB tables
+rejected HOLDER_CONFLICT
+v1=2 v2=2 active=1 released=1
+rejected BINDING_SPACE_CONFLICT
+v1=2 v2=2 active=1 released=1
+rejected TARGET_OCCUPIED
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=2, points=5, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+upgrade committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=2, points=5, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+upgrade committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=2, points=5, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+verify committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=2, points=5, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+rollback committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=2, points=5, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+upgrade committed spaces=2
+v1=2 v2=2 active=1 released=1
+rejected LEGACY_WRITE_CONFLICT
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=103, points=207, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+verify committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=103, points=207, bindings=4, groups=2, members=3, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+rollback committed spaces=2
+v1=2 v2=2 active=1 released=1
+plant-a Counts[templates=1, specs=2, assets=103, points=207, bindings=4, groups=2, members=2, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+upgrade committed spaces=2
+v1=2 v2=2 active=0 released=2
+rejected ROLLBACK_DIRECTORY_LIMIT
+v1=2 v2=2 active=0 released=2
+plant-a Counts[templates=1, specs=2, assets=103, points=207, bindings=4, groups=2, members=2, references=1]
+plant-z Counts[templates=1, specs=1, assets=0, points=0, bindings=0, groups=0, members=0, references=0]
+plant-zz Counts[templates=1, specs=32, assets=100, points=3202, bindings=0, groups=1, members=1, references=0]
+verify committed spaces=3
+PASS copy upgrade retry verify rollback legacy edit re-upgrade recovery

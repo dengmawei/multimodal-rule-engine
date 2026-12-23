@@ -1,6 +1,6 @@
 # 业务资产目录与冻结范围
 
-[#70](https://github.com/dengmawei/multimodal-rule-engine/issues/70) · F1 · [请求样本](requests.json) · [验证与影响记录](verification.md) · [旧目录迁移](../../asset-service/maintenance/README.md)
+[#70](https://github.com/dengmawei/multimodal-rule-engine/issues/70) · F1 · [请求样本](requests.json) · [主线复测与影响记录](verification.md) · [旧目录迁移](../../asset-service/maintenance/README.md)
 
 ## 切换与数据归属
 

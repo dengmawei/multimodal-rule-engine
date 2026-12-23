@@ -2,7 +2,21 @@
 
 2026-12-23 北京时间 · [#70](https://github.com/dengmawei/multimodal-rule-engine/issues/70) · F1 · 基线 `4223f1316d449638d634023a4885535facd2d487` · 实现及测试 `7a24f7e3683a8bff71fb9ef760545732d82398c0`
 
-## 核对结果
+## 主线集成复测
+
+2026-12-23 北京时间，集成提交 `01a37e7609f3be21a72085d0029b045949083b7d`，同步主线 `77baf15cdf9534ca27452a31c5f916aea1adba36`。下文首轮记录中的资产模型 V005、18 张表仅适用于早期分支。当前部署按[迁移清单](../../asset-service/maintenance/README.md)执行来源同步 V005 和资产模型 V006。两份 SQL 与各自原文件逐字节一致。
+
+复用下文环境和复跑命令，浏览器命令末尾增列 `source-catalog.spec.mjs`。本轮使用 javac 17 编译集成源码进行隔离演练。104 个类和资源与 Maven 资产包逐字节相同，资产包及演练所用 12 个依赖与控制服务 BOOT-INF/lib 逐个相同。
+
+| 验证 | 预期与实际结果 |
+| --- | --- |
+| [空库与来源改名](integrated-sync.txt) | MySQL 8.0.46 回环端口 65527。6 项迁移连续，两套功能表均在，20 张表名与 InnoDB 引擎全部匹配。五行选三行、绑定保留、U01 去重、两代快照及旧格式回退保护均符合原预期。在 P061 升级后用本地合成批次确认 D061 的两点，再改设备名称，两点均由 MATCH 变为 RENAME。重复确认返回相同结果，实例、属性、继承版本、组和目录修订不变，仍可复读两代原文 |
+| [旧库副本](integrated-copy.txt) | 回环端口 59012。复制 V003 历史数据后按 V004 至 V006 升级，核实 20 张表。重试、回退、旧版回读及重升均通过。超限保护触发后 3,202 点保留，三个空间对账通过 |
+| [构建和页面回归](integrated-checks.txt) | 首轮并行验证时 ProcessSupervisorTest 第 95 行预期 TERMINATED_UNCONFIRMED，实得 TIMED_OUT，首轮失败。浏览器结束后按原超时、原断言重新执行全量离线 Maven verify，23 个模块成功，888 项测试无失败、错误或跳过。Vue 生产构建和 167 项单测通过，保留分块大小提示。Chrome 固定响应 38 项通过，资产 21、均温画布 14、来源目录 3 |
+
+此次未连外部来源和真实代理，页面联合验收仍交接给 #55。
+
+## 首轮核对结果
 
 在 Windows、Temurin 17.0.19、Maven 3.9.10、MySQL Community 8.0.46 / InnoDB、Connector/J 9.7.0、Python 3.11、Node 24.14.1、Chrome 159.0.8154.113 执行。使用 [API 请求样本](requests.json) 描述消费契约。[实际持久化结果](mysql-model.txt) 来自 [Java 演练](../../asset-service/maintenance/AssetModelProbe.java) 调用资产服务和真实 MySQL。建库和数据生成只在临时回环实例中执行，未连接现有库。HTTP 测试使用 MockMvc，浏览器测试拦截固定请求。这三类结果分别核对。
 
