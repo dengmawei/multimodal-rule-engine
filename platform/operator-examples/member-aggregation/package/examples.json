@@ -1,0 +1,72 @@
+{
+  "relation-group": {
+    "relation": "membership",
+    "node": "source",
+    "port": "temp",
+    "kind": "INPUT",
+    "ageMs": 15000,
+    "fields": [
+      {"id":"temp","unit":"℃"}
+    ]
+  },
+  "set-statistics": {
+    "relation": "membership",
+    "node": "join",
+    "port": "members",
+    "field": "temp",
+    "unit": "℃",
+    "metrics": [
+      {"id":"mean","method":"MEAN"},
+      {"id":"min","method":"MIN"},
+      {"id":"max","method":"MAX"},
+      {"id":"count","method":"COUNT"}
+    ]
+  },
+  "dp-group": {
+    "relation": "membership",
+    "node": "calc",
+    "port": "row",
+    "kind": "ROW",
+    "ageMs": 15000,
+    "fields": [
+      {"id":"dp","unit":"MPa"}
+    ]
+  },
+  "dp-stats": {
+    "relation": "membership",
+    "node": "join",
+    "port": "members",
+    "field": "dp",
+    "unit": "MPa",
+    "metrics": [
+      {"id":"mean","method":"MEAN"},
+      {"id":"min","method":"MIN"},
+      {"id":"max","method":"MAX"},
+      {"id":"count","method":"COUNT"}
+    ]
+  },
+  "power-group": {
+    "relation": "membership",
+    "node": "source",
+    "port": "power",
+    "kind": "INPUT",
+    "ageMs": 15000,
+    "fields": [
+      {"id":"power","unit":"kW"}
+    ]
+  },
+  "power-stats": {
+    "relation": "membership",
+    "node": "join",
+    "port": "members",
+    "field": "power",
+    "unit": "kW",
+    "metrics": [
+      {"id":"mean","method":"MEAN"},
+      {"id":"min","method":"MIN"},
+      {"id":"max","method":"MAX"},
+      {"id":"count","method":"COUNT"},
+      {"id":"sum","method":"SUM"}
+    ]
+  }
+}

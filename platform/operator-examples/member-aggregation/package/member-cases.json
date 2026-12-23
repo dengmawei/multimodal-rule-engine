@@ -1,0 +1,33 @@
+{
+  "description": "设计样本，仅表示单节点输入与预期。来源身份、目录授权、采样组与宿主提交另验。",
+  "relation": {
+    "id": "membership",
+    "direction": "memberToGroup",
+    "group": "G1",
+    "members": ["P101", "P102", "P103"],
+    "edges": [["P101","G1"], ["P102","G1"], ["P103","G1"], ["P101","G1"]],
+    "expectedCount": 3,
+    "ageMs": 15000,
+    "exclusiveUpperBound": true
+  },
+  "routes": [["source.temp","join.member"], ["join.members","stats.members"], ["stats.row","target.result"]],
+  "cases": [
+    {"field":"temp","unit":"℃","values":[30,40,35],"ageMs":[1000,2000,3000],
+      "expected":{"group":"G1","mean":35,"min":30,"max":40,"count":3}},
+    {"field":"dp","unit":"MPa","values":[0.70,0.80,0.75],"ageMs":[1000,2000,3000],
+      "expected":{"group":"G1","mean":0.75,"count":3}},
+    {"field":"dp","unit":"MPa","values":[0.70,0.80,0.75],"ageMs":[1000,2000,15000],
+      "expected":{"issue":"WAITING_MEMBERS","reason":"2/3 {P103=EXPIRED}","rows":0}},
+    {"field":"temp","unit":"℃","values":[30,40,null],"ageMs":[1000,2000,null],
+      "options":{"policy":"COVERAGE","percent":67},
+      "expected":{"issue":"WAITING_MEMBERS","reason":"2/3 {P103=MISSING}","rows":0}},
+    {"field":"temp","unit":"℃","values":[30,40,null],"ageMs":[1000,2000,null],
+      "options":{"policy":"MIN_COUNT","minimum":2},
+      "expected":{"group":"G1","mean":35,"participantCount":2,"expectedCount":3}},
+    {"field":"power","unit":"kW","values":[60,50,24],"ageMs":[1000,2000,3000],
+      "authorizedTemplate":"pump.power","contributions":["shaft.P101","shaft.P102","shaft.P103"],
+      "expected":{"group":"G1","sum":134,"count":3}},
+    {"field":"temp","unit":"℃","method":"SUM","expected":{"rejection":"SUM_FORBIDDEN/temp"}},
+    {"field":"dp","unit":"MPa","method":"SUM","expected":{"rejection":"SUM_FORBIDDEN/dp"}}
+  ]
+}
