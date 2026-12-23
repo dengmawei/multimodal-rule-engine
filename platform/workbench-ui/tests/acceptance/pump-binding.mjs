@@ -23,7 +23,21 @@ try {
   await expect(page.getByLabel('筛选采集点')).toHaveValue('D061');
   await button(page,'业务资产').click();
   await button(page,'打开资产目录').click();
+  const plans = [];
+  page.on('response',response => {
+    if (response.url().endsWith('/assets/bindings/preflight')) plans.push(response);
+  });
   await bindingReview(page,workbook,'proxy');
+  expect(plans).toHaveLength(2);
+  for (const [i,response] of plans.entries()) {
+    expect(response.status()).toBe(200);
+    const rows = await response.json();
+    expect(rows.map(r => r.line)).toEqual([2,3,4,5,6]);
+    expect(rows.map(r => r.code)).toEqual(i ? ['UNCHANGED','UNCHANGED','UNCHANGED','ADD','ADD'] :
+      ['ADD','ADD','ADD','ADD','ADD']);
+    expect(rows.map(r => r.fieldPath)).toEqual(['properties.outlet','properties.inlet',
+      'properties.outlet','properties.inlet','properties.outlet']);
+  }
 } finally {
   await browser.close();
 }

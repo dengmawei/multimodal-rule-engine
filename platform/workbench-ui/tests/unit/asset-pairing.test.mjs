@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {commitBindings,preflight} from '../../src/assets/binding-list.js';
+import {treeRows,verifyGraph,verifyInstance,verifyPlan} from '../../src/assets/directory-tree.js';
+import {commitBindings,preflight,reconcile} from '../../src/assets/binding-list.js';
 import {bindingConfirmed,directory,pointChoices} from '../../src/assets/model.js';
 import {loadSample} from '../../src/assets/load-sample.js';
 import {scopeCounts,upgrade} from '../../src/assets/tree.js';
@@ -126,4 +127,53 @@ test('同一模板两代实例按实际继承修订定位，缺少版本或新�
   assert.throws(()=>directory(mixed,'plant-a'));
   delete mixed.inheritedRevisions.P062;
   assert.throws(()=>directory(mixed,'plant-a'));
+});
+
+test('五项中仅允许服务和浏览器一致的动作与字段，拒绝错行和少行',()=>{
+  const body={fieldPath:input.fieldPath};
+  const items=Array.from({length:5},(_,i)=>({body,line:i+2,reason:''}));
+  const checks=items.map(({line})=>({line,code:'ADD',...body}));
+  checks[1].fieldPath='properties.other';
+  checks[2].code='REPLACE';
+  checks[3].code='SOURCE_OCCUPIED';
+  checks[4].code='ASSET_REVISION_CONFLICT';
+  const result=reconcile(items,checks);
+  assert.deepEqual(result.filter(r=>!r.reason).map(r=>r.line),[2]);
+  assert.equal(result[3].reason,'采集点已占用');
+  assert.throws(()=>reconcile(items,checks.slice(1)));
+  assert.throws(()=>reconcile(items,checks.reverse()));
+});
+
+test('同一成员可以在多个组出现，错误目录修订、树环和漏计成员不可展示',()=>{
+  const groups=[{groupId:'A',members:['P061']},{groupId:'B',members:['P061','P062']}];
+  const relations=[{kind:'TREE',parent:'A',role:'unit',target:'B'}];
+  const d={...data,groups,directoryRevision:'55'};
+  const graph={directoryRevision:'55',relations,scope:{direct:['P061'],subtree:['P061','P062'],linked:['P061','P062']}};
+  assert.equal(verifyGraph(d,groups[0],graph),graph);
+  assert.deepEqual(treeRows(groups,d.assets,relations).map(r=>r.id),['A','P061','B','P061','P062']);
+  assert.throws(()=>treeRows(groups,d.assets,[...relations,{kind:'TREE',parent:'B',target:'A'}]));
+  assert.throws(()=>verifyGraph(d,groups[0],{...graph,directoryRevision:'56'}));
+  assert.throws(()=>verifyGraph(d,groups[0],{...graph,scope:{...graph.scope,linked:[]}}));
+});
+
+test('升级预检与回读复核继承、绑定修订、来源和既有静态属性',()=>{
+  const d={...data,inheritedRevisions:{P062:'1'},attributes:{P062:{rating:'75'}}};
+  const body={id:'P062',expectedRevision:'1',templateRevision:'2',points:[]};
+  const result={id:'P062',revision:'2',fromTemplate:'1',toTemplate:'2',added:[],retainedBindings:['bp62out'],
+    pendingAttributes:[],affectedGroups:[]};
+  verifyPlan(d,'upgrades',body,result);
+  assert.throws(()=>verifyPlan(d,'upgrades',body,{...result,retainedBindings:[]}));
+  const fresh=structuredClone(d);
+  fresh.assets[1].revision='2';
+  fresh.inheritedRevisions.P062='2';
+  verifyInstance(d,fresh,body,result);
+  const next=fresh.assets[1].points[0].binding;
+  next.bindingRevision='9';
+  assert.throws(()=>verifyInstance(d,fresh,body,result));
+  next.bindingRevision='8';
+  next.stream.parserRevision='3';
+  assert.throws(()=>verifyInstance(d,fresh,body,result));
+  next.stream.parserRevision='2';
+  fresh.attributes.P062={};
+  assert.throws(()=>verifyInstance(d,fresh,body,result));
 });

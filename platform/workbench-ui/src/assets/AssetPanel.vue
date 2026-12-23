@@ -13,6 +13,7 @@ import {bindingConfirmed, mismatch} from './model.js';
 import {revision} from '../preview/wire-values.js';
 
 const props = defineProps({preset:Object, source:Object, context:Object});
+const DirectoryTree = defineAsyncComponent(() => import('./DirectoryTree.vue'));
 const AssetTree = defineAsyncComponent(() => import('./AssetTree.vue'));
 const BindingList = defineAsyncComponent(() => import('./BindingList.vue'));
 const emit = defineEmits(['return','locate','binding-changed']);
@@ -37,6 +38,8 @@ const choices = computed(() => (data.value?.[tab.value] ?? []).map(row => ({
   data:row
 })));
 const current = computed(() => choices.value.find(row => row.id === id.value)?.data);
+const version = computed(() => data.value?.versions?.find(v => v.templateId === current.value?.templateId &&
+  v.revision === (tab.value === 'assets' ? data.value.inheritedRevisions[id.value] : current.value?.revision)));
 const canReturn = computed(() => {
   const update = changed.value;
   const selection = checked.value;
@@ -154,10 +157,18 @@ async function load(command = null) {
       return;
     }
     const {kind,id:key,body} = command;
-    const target = ['bindings','extensions'].includes(kind) ? 'assets' : kind==='snapshots' ? 'groups' : kind;
+    const target = ['bindings','extensions'].includes(kind) ? 'assets' : kind==='snapshots' ? 'groups' : kind==='releases' ? 'templates' : kind;
     const object = fresh[target].find(row => (row.assetId ?? row.templateId ?? row.groupId) === key);
     if (!object || object.revision !== receipt.revision)
       throw {code:'ASSET_REVISION_CONFLICT'};
+    if (kind === 'releases') {
+      const next = fresh.versions.find(v => v.templateId === key && v.revision === receipt.revision);
+      if (!next || next.allowExtensions !== body.allowExtensions ||
+          revision(receipt.revision) !== revision(command.expectedRevision)+1n ||
+          !body.points.every(p => object.points.some(q => q.templatePointId === p.templatePointId)) ||
+          !body.attributes.every(a => next.attributes.some(b => b.id === a.id && b.unit === a.unit && b.type === a.type)))
+        throw {code:'ASSET_REVISION_CONFLICT'};
+    }
     if (kind === 'bindings') {
       const point = object.points.find(p => p.businessPointId === body.businessPointId);
       const previous = data.value.assets.find(a => a.assetId === key)
@@ -188,7 +199,7 @@ void load();
       <h1 v-else>业务资产</h1>
       <div class="actions">
         <template v-if="data && !preset && !context">
-          <button :disabled="busy || !data.assets.length" @click="open('tree')">资产树预演</button>
+          <button :disabled="busy || !data.assets.length" @click="open(data.versions ? 'directory' : 'tree')">{{data.versions ? '资产树' : '资产树预演'}}</button>
           <button :disabled="busy" @click="open('picker')">定位业务点</button>
           <button v-if="data.writable" :disabled="busy" @click="open('list')">业务绑定 Excel</button>
         </template>
@@ -229,9 +240,13 @@ void load();
           <template v-else>
             <div class="section-heading">
               <h2>{{current.name}}</h2>
-              <button v-if="data.writable && tab==='assets' && !preset" @click="open('extensions',current)">扩展业务点</button>
+              <button v-if="data.writable && tab==='templates' && version && !preset" @click="open('releases',current)">发布模板新版</button>
+              <button v-if="data.writable && tab==='assets' && !preset && version?.allowExtensions!==false" @click="open('extensions',current)">扩展业务点</button>
             </div>
-            <p v-if="tab==='assets'">继承模板 {{current.templateId}}</p>
+            <p v-if="tab==='assets'">继承模板 {{current.templateId}} <span v-if="version">R{{version.revision}} · {{version.allowExtensions ? '允许扩展' : '禁止扩展'}}</span></p>
+            <p v-for="attr in version?.attributes" :key="attr.id">{{attr.id}} · {{attr.type}} {{attr.unit}}
+              <strong v-if="tab==='assets'">{{data.attributes[id]?.[attr.id] ?? '待确认'}}</strong>
+            </p>
             <div v-for="p in current.points" :key="p.businessPointId ?? p.templatePointId" class="asset-line">
               <span><strong>{{p.name}}</strong>　{{p.pointCode}} · {{p.type}} {{p.unit}}
                 <small>{{p.businessPointId ?? p.templatePointId}}　{{p.businessPointId ? p.templatePointId ? '继承' : '扩展' : ''}}</small>
@@ -250,16 +265,19 @@ void load();
         </template>
       </section>
     </div>
-    <dialog ref="dialog" :class="{wide:['tree','list','picker'].includes(form?.kind)}" @cancel.prevent="close">
-      <AssetTree v-if="form?.kind==='tree'" :data="data" :initial="tab==='assets' ? id : ''" @cancel="close"/>
+    <dialog ref="dialog" :class="{wide:['tree','directory','list','picker'].includes(form?.kind)}" @cancel.prevent="close">
+      <DirectoryTree v-if="form?.kind==='directory'" :data="data" :api="api" :initial="current"
+        @busy="busy=$event" @updated="data=$event; checked=changed=null; notice=''" @cancel="close"
+        @failed="(cause,writing)=>fail(cause,writing)"/>
+      <AssetTree v-else-if="form?.kind==='tree'" :data="data" :initial="tab==='assets' ? id : ''" @cancel="close"/>
       <PointPicker v-else-if="form?.kind==='picker'" :client="client" :space="space" :single-directory="data"
         @select="locatePoint" @cancel="close"/>
-      <BindingList v-else-if="form?.kind==='list'" :data="data" :busy="busy" :progress="progress"
+      <BindingList :assets="api" v-else-if="form?.kind==='list'" :data="data" :busy="busy" :progress="progress"
         @submit="applyList" @cancel="close" @denied="fail"/>
       <BindingForm v-else-if="form?.kind==='bindings'" :asset="form.item" :point="form.point" :busy="busy"
         :preset="preset" :source="context?.source ?? source" @submit="load" @cancel="close" @denied="fail"/>
       <AssetEditor v-else-if="form" :kind="form.kind" :current="form.item" :data="data" :busy="busy" @submit="load" @cancel="close"/>
-      <p v-if="busy && form?.kind!=='list'" role="status">正在保存并核对修订…</p>
+      <p v-if="busy && form?.kind!=='list'" role="status">{{form?.kind==='directory' ? '正在核对目录和修订…' : '正在保存并核对修订…'}}</p>
     </dialog>
   </section>
 </template>

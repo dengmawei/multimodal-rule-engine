@@ -67,7 +67,36 @@ def verify(env, number, tokens, asset, stream):
             expected = None if i == "064" else {"stream": pressure["ref"], "deviceId": "D"+i,
                 "fieldPath": "properties."+c, "acquisitionPointId": f"D{i}.{c}", "bindingRevision": "1"}
             check(point["businessPointId"] == f"P{i}.{c}" and point.get("binding") == expected, "binding")
+    for group, members in (("U01", ["P061"]), ("GA", ["P061", "P063"])):
+        call("/assets/groups", {"id": group, "expectedRevision": "0", "members": members})
+    subprocess.run(["node", "tests/acceptance/model-review.mjs"], cwd=ui, check=True, timeout=150,
+                   text=True, input=json.dumps({"number": number, "space": space,
+                                                "token": tokens["assets"], "viewer": tokens["viewer"]}))
+
+    # 用独立只读身份从代理回读。预期取自建档清单及升级前的绑定，不借用页面计算结果。
+    final = call("/assets", role="viewer")
+    graph = call("/assets/groups/U01/graph", role="viewer")
+    parts = call("/assets/instances/P061/parts", role="viewer")
+    check(final["inheritedRevisions"] == {"P061": "2", "P063": "1", "P064": "1"}, "mixed versions")
+    check(final["attributes"] == {"P061": {"ratedPower": "75"}}, "confirmed rating")
+    before = {a["assetId"]: a for a in data["assets"]}
+    after = {a["assetId"]: a for a in final["assets"]}
+    for key in ("P063", "P064"):
+        check(after[key] == before[key], "non-selected instance")
+    pump = after["P061"]
+    check(pump["revision"] == "5" and len(pump["points"]) == 3, "upgraded revision")
+    for point in before["P061"]["points"]:
+        check(point in pump["points"], "retained point and binding")
+    check(any(p["businessPointId"] == "P061.speed" and p["unit"] == "rpm"
+              and not p.get("binding") for p in pump["points"]), "unbound addition")
+    check(len(parts) == 1 and parts[0]["owner"] == "P063" and parts[0]["role"] == "standby"
+          and parts[0]["points"] == after["P063"]["points"], "part projection")
+    check(graph["directoryRevision"] == final["directoryRevision"] and len(graph["relations"]) == 3,
+          "graph revision and exact edge count")
+    check({k: sorted(v) for k, v in graph["scope"].items()} == {
+        "direct": ["P061"], "subtree": ["P061", "P063"], "linked": ["P061", "P063", "P064"]}, "scope")
     return {"directory": data, "mysql": env.facts["mysql"]["version"],
+            "final": final, "graph": graph, "partOwner": parts[0]["owner"],
             "conflict": conflict["code"], "denied": denied["code"]}
 
 

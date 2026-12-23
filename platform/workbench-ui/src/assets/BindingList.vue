@@ -4,9 +4,9 @@ import {AcquisitionApi} from '../api/acquisition-api.js';
 import {useWorkspace} from '../shell/workspace.js';
 import {readFailure} from '../shared/interaction.js';
 import {readBindings} from './binding-workbook.js';
-import {preflight} from './binding-list.js';
+import {preflight,reconcile} from './binding-list.js';
 
-const props = defineProps({data:Object,busy:Boolean,progress:String});
+const props = defineProps({assets:Object,data:Object,busy:Boolean,progress:String});
 const emit = defineEmits(['cancel','submit','denied']);
 const {client,space,signal} = useWorkspace();
 const api = new AcquisitionApi(client,space);
@@ -26,7 +26,10 @@ async function inspect(event) {
     const rows = await readBindings(file);
     parsed = true;
     const active = () => live && !signal.aborted;
-    if (active()) items.value = await preflight(props.data,rows,api,active);
+    if (!active()) return;
+    const local = await preflight(props.data,rows,api,active);
+    if (!active()) return;
+    items.value = props.data.versions ? reconcile(local,await props.assets.preflight(rows)) : local;
   } catch (cause) {
     if (!live) return;
     if (readFailure(cause) === 'DENIED') emit('denied',cause);
