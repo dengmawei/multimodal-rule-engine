@@ -1,0 +1,140 @@
+{
+  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+  "nodes": [
+    {
+      "nodeId": "input",
+      "operatorType": "gewu.point.input",
+      "catalogGeneration": "2",
+      "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040"
+    },
+    {
+      "nodeId": "associate",
+      "operatorType": "gewu.member.association",
+      "catalogGeneration": "2",
+      "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db"
+    },
+    {
+      "nodeId": "mean",
+      "operatorType": "gewu.set.mean",
+      "catalogGeneration": "2",
+      "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837"
+    },
+    {
+      "nodeId": "output",
+      "operatorType": "gewu.result.output",
+      "catalogGeneration": "2",
+      "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d"
+    }
+  ],
+  "templateId": "9df986e4-55b2-4fe5-adc9-ecc52c6590d1",
+  "definition": {
+    "inputs": [
+      {
+        "id": "driveTemperature",
+        "label": "驱动端温度",
+        "requirement": "重新选择机组测点和绑定快照",
+        "type": "FLOAT64 · ℃"
+      },
+      {
+        "id": "pumpGroup",
+        "label": "泵组成员",
+        "requirement": "成员全部有效后计算",
+        "type": "集合"
+      }
+    ],
+    "parameters": [
+      {
+        "id": "validForMillis",
+        "label": "读数有效期",
+        "type": "INT64",
+        "defaultValue": "15000",
+        "constraint": "当前精确包只接受 15 000 ms",
+        "range": {
+          "nodeId": "associate",
+          "min": "15000",
+          "max": "15000",
+          "unit": "ms"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "id": "meanC",
+        "label": "机组均温",
+        "description": "每台泵等权，须重新指定规则版本和授权目标",
+        "type": "FLOAT64 · ℃"
+      }
+    ],
+    "roles": {
+      "meanC": {
+        "nodeId": "output",
+        "portId": "result",
+        "field": "mean",
+        "bindingFields": [
+          "ruleVersion",
+          "targets"
+        ]
+      },
+      "pumpGroup": {
+        "nodeId": "associate",
+        "portId": "members",
+        "field": "members",
+        "bindingFields": [
+          "snapshot",
+          "groupId",
+          "members"
+        ]
+      },
+      "driveTemperature": {
+        "nodeId": "input",
+        "portId": "reading",
+        "field": "temperature",
+        "bindingFields": [
+          "snapshot",
+          "sourceInstanceId",
+          "streamId",
+          "streamRevision",
+          "parserRevision",
+          "templatePointId",
+          "fieldPath"
+        ]
+      }
+    },
+    "edges": [
+      {
+        "edgeId": "edge-0",
+        "from": {
+          "nodeId": "input",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "associate",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "edge-1",
+        "from": {
+          "nodeId": "associate",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "mean",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "edge-2",
+        "from": {
+          "nodeId": "mean",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "output",
+          "portId": "result"
+        }
+      }
+    ]
+  },
+  "templateRevision": "1"
+}
