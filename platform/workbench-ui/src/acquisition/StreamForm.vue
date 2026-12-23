@@ -4,6 +4,7 @@ import {pointFields, position, streamRef} from './stream.js';
 
 const props = defineProps({settings: {type:Object, required:true}, origin: Object, busy:Boolean});
 const emit = defineEmits(['sample']);
+const layout = computed(() => props.settings.stream.layout);
 const error = computed(() => {
   const {stream, start, limit} = props.settings;
   try {
@@ -36,7 +37,14 @@ function addField() {
       <label>起始位置<input v-model="settings.start" inputmode="numeric" maxlength="19" required></label>
       <label>采样条数<input v-model.number="settings.limit" type="number" min="1" max="32" required></label>
     </div>
-    <details :open="!!error || undefined">
+    <p v-if="layout" class="muted">
+      v2 {{ layout.pointCodePointer ? '单点' : '多点' }} · 设备 {{ layout.devicePointer }} · 毫秒时间 {{ layout.timestampPointer }}
+      <span v-if="layout.pointCodePointer"> · 点码 {{ layout.pointCodePointer }}</span>
+      <span v-for="field in settings.stream.fields" :key="field.pointCode">
+        · {{ field.pointCode }} 取自 {{ layout.valuePointers[field.pointCode] }}（{{ field.unit }}）
+      </span>
+    </p>
+    <details v-else :open="!!error || undefined">
       <summary>字段声明（{{ settings.stream.fields.length }}）</summary>
       <p class="muted">deviceId 与 timestamp 为必需字段。变更点码、类型或单位时，请使用新修订。</p>
       <div v-for="(field,i) of settings.stream.fields" :key="i" class="field-options">
@@ -53,6 +61,7 @@ function addField() {
     </details>
     <div class="section-heading">
       <span v-if="error" role="alert" class="danger">{{ error }}</span>
+      <span v-else-if="layout" class="muted">仅采样核对。可在 JSON 试解析中切换布局，刷新来源恢复默认声明。</span>
       <span v-else class="muted">按声明解析单值点，无需上报质量码。</span>
       <button type="submit" class="primary" :disabled="!!error || busy">{{ busy ? '采样中…' : '采样预览' }}</button>
     </div>

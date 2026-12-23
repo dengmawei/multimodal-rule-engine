@@ -26,7 +26,7 @@ async function setup(page) {
     if (!url.pathname.includes('/acquisition/')) return send({items:[],nextAfter:null});
     if (state.denied) return send({code:'FORBIDDEN'},403);
     switch (url.pathname.split('/').pop()) {
-      case 'topics': return send({topics:['temperature','backup'], password:'PRIVATE-CONNECTION'});
+      case 'topics': return send({topics:state.topics ?? ['temperature','backup'], password:'PRIVATE-CONNECTION'});
       case 'source': {
         const topic = url.searchParams.get('topic');
         const topicId = topic === 'temperature' ? state.instance : 'archive';
@@ -140,18 +140,85 @@ for (const width of [1440,390]) {
     await expect(page.getByText(/Kafka 来源暂不可用/)).toBeVisible();
     await expect(reception).toContainText('10:03:04');
     await expect(backup).toContainText('未知');
+    await capture(page,'interrupted-'+width);
     state.disconnected = false;
     state.observation.reception = {state:'RECEIVING',observedAtMillis:String(now+60000),
       validUntilMillis:String(now+120000)};
     await button(page,'刷新来源').click();
     await expect(reception).toContainText('接收中');
     await expect(reception).toContainText('10:04:04');
+    state.observation.backup = {state:'ENABLED',observedAtMillis:String(now+60000),
+      validUntilMillis:String(now+120000)};
+    await button(page,'刷新来源').click();
+    await expect(backup).toContainText('已启用');
+    await expect(reception).toContainText('接收中');
+    await capture(page,'recovered-'+width);
     state.instance = 'tempC';
     await button(page,'刷新来源').click();
     await expect(page.getByText('kafka.lab.tempC')).toBeVisible();
     await expect(reception).toContainText('尚无观测');
     await expect(backup).not.toContainText('已关闭');
     expect(state.writes).toHaveLength(0);
+  });
+}
+
+test('授权列表移除原主题后，新来源连接失败不得显示原实例及观测',async ({page}) => {
+  const state = await setup(page);
+  const now = Date.now();
+  state.observation = {
+    formatVersion:1,source:{spaceId:'plant-a',sourceInstanceId:'kafka.lab.tempA'},
+    reception:{state:'RECEIVING',observedAtMillis:String(now),validUntilMillis:String(now+60000)}
+  };
+  await login(page);
+  await expect(page.getByLabel('来源观测')).toContainText('接收中');
+  state.topics = ['backup'];
+  state.disconnected = true;
+  await button(page,'刷新来源').click();
+  await expect(page.getByText(/Kafka 来源暂不可用/)).toBeVisible();
+  await expect(input(page,'主题')).toHaveValue('backup');
+  await expect(page.locator('body')).not.toContainText('kafka.lab.tempA');
+  await expect(page.getByLabel('来源观测')).not.toContainText('最后观测');
+});
+
+for (const width of [1440,390]) {
+  test('单点和多点原文就地核对，不上传本地输入 '+width,async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await setup(page);
+    const writes = [];
+    page.on('request',r=>{if (r.url().includes('/acquisition/') && r.method()==='POST') writes.push(r.url());});
+    await login(page);
+    await expect(page.getByText('kafka.lab.tempA')).toBeVisible();
+    await button(page,'JSON 试解析').click();
+    const trial = page.getByRole('region',{name:'JSON 试解析'});
+    const editor = input(page,'样本 JSON');
+    const apply = button(page,'将字段和修订套用到当前 Kafka 来源');
+    await button(page,'单点 JSON').click();
+    await expect(trial).toContainText('/value');
+    await expect(trial).toContainText('0.40 MPa');
+    await editor.fill((await editor.inputValue()).replace('inlet','outlet'));
+    await button(page,'试解析').click();
+    await expect(trial).toContainText('/point');
+    await expect(apply).toBeDisabled();
+    await button(page,'多点 JSON').click();
+    await expect(trial).toContainText('0.50 MPa');
+    const raw = (await editor.inputValue()).replace('0.50','0.40');
+    await editor.fill(raw);
+    await expect(apply).toBeDisabled();
+    await button(page,'试解析').click();
+    await expect(trial).toContainText('0.40 MPa');
+    await expect(trial).toContainText('1.38 MPa');
+    await editor.fill(raw.slice(0,-1));
+    await button(page,'试解析').click();
+    await expect(trial).toContainText('试解析失败');
+    await expect(trial).toContainText('已过期');
+    await expect(trial).toContainText('0.40 MPa');
+    await expect(apply).toBeDisabled();
+    await capture(page,'preview-multi-'+width);
+    await button(page,'还原样本').click();
+    await apply.click();
+    await expect(input(page,'解析修订')).toHaveValue('4');
+    await expect(button(page,'目录同步')).toBeDisabled();
+    expect(writes).toEqual([]);
   });
 }
 

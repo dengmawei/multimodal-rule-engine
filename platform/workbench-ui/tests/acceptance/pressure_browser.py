@@ -1,4 +1,4 @@
-"""复用采集联验的独占服务。每种布局新建一个 Kafka 集群和主题，不复用目录或位置。"""
+"""每种来源独占 Kafka 集群和主题。v1 与 v2 在同一来源内分区取样，分别核对回执。"""
 import argparse
 import json
 from pathlib import Path
@@ -40,7 +40,10 @@ def exercise(env, mode):
     admin = AdminClient(settings)
     admin.create_topics([NewTopic(topic, 2, 1)])[topic].result(30)
     instance = f"kafka.{cluster}.{topic_instance(env, topic)}"
-    samples = ui.parent / "contract-json/src/test/resources/source-catalog/v1" / mode
+    fixtures = ui.parent / "contract-json/src/test/resources/source-catalog"
+    samples = fixtures / "v1" / mode
+    layout = "single" if mode == "local" else "multi"
+    custom = fixtures / "v2" / layout
     rows = (samples / "records.jsonl").read_bytes().splitlines()
     writer = Producer(settings)
     positions = []
@@ -48,15 +51,21 @@ def exercise(env, mode):
         writer.produce(topic, json.loads(rows[index])["payload"].encode(), partition=0,
                        on_delivery=lambda e, m: positions.append(None if e else (m.partition(), m.offset())))
     check(writer.flush(15) == 0 and positions == [(0, 0), (0, 1)], "Kafka receipts")
+    positions.clear()
+    for name in ("message.json", "missing.json"):
+        writer.produce(topic, (custom / name).read_bytes().strip(), partition=1,
+                       on_delivery=lambda e, m: positions.append(None if e else (m.partition(), m.offset())))
+    check(writer.flush(15) == 0 and positions == [(1, 0), (1, 1)], "layout receipts")
     del writer, admin
 
     space = "space-" + digest(b"5:local3:lab")
     number, tokens = services(env, db, space, endpoint, topic)
-    stream = json.loads((samples / "stream.json").read_bytes())
-    stream["ref"].update(spaceId=space, sourceInstanceId=instance)
-    subprocess.run(["node", "tests/acceptance/pressure.mjs"], cwd=ui, check=True, timeout=120,
-                   text=True, input=json.dumps({"number": number, "token": tokens["reader"], "mode": mode,
-                       "stream": stream, "output": str(env.tools.output)}))
+    for name, folder in ((mode, samples), (layout, custom)):
+        stream = json.loads((folder / "stream.json").read_bytes())
+        stream["ref"].update(spaceId=space, sourceInstanceId=instance)
+        subprocess.run(["node", "tests/acceptance/pressure.mjs"], cwd=ui, check=True, timeout=120,
+                       text=True, input=json.dumps({"number": number, "token": tokens["reader"], "mode": name,
+                           "stream": stream, "output": str(env.tools.output)}))
 
 
 if __name__ == "__main__":

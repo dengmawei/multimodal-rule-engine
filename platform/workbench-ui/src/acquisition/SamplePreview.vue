@@ -37,7 +37,7 @@ const sample = computed(() => props.samples[index.value]);
             <tr><th>deviceId</th><td>{{ sample.deviceId || '无效' }}</td><td>STRING</td><td>—</td></tr>
             <tr><th>timestamp</th><td>{{ sample.timestamp || '无效' }}</td><td>INT64</td><td>ms</td></tr>
             <tr v-for="field of sample.values" :key="field.fieldPath" :class="{danger: field.invalid}">
-              <th>{{ field.fieldPath }} <small>{{ fieldName(field.fieldPath) }}</small></th>
+              <th>{{ field.path || field.fieldPath }} <small>{{ fieldName(field.fieldPath) }}</small></th>
               <td>{{ field.literal }}<strong v-if="field.invalid"> 类型不符</strong></td>
               <td>{{ field.type }}</td><td>{{ field.unit }}</td>
             </tr>

@@ -49,6 +49,7 @@ parse();
       </div>
       <div aria-live="polite" class="result">
         <strong>{{ error || changed ? '上次成功记录' : '试解析成功' }}</strong>
+        <span v-if="error" class="muted"> · 已过期，仅供核对</span>
         <span v-if="changed" class="muted"> · 当前输入待解析</span>
         <p>plant-a / <code>{{ example.instance }}</code></p>
         <p class="muted">pump-pressure · 流修订 1 · 解析修订 {{ example.parserRevision }}</p>
@@ -56,14 +57,15 @@ parse();
           <p>设备 {{ last.deviceId }} · 时间戳 {{ last.timestamp }} ms</p>
           <div class="reading" v-for="value in last.values" :key="value.pointCode">
             <div>{{ value.pointCode==='inlet' ? '入口压力' : '出口压力' }}
-              <code>{{ value.fieldPath }}</code>
+              <code>{{ value.path || value.fieldPath }}</code>
             </div>
             <b>{{ value.literal }} <small>{{ value.unit }}</small></b>
           </div>
         </template>
       </div>
     </div>
-    <button v-if="canApply" class="text-button" @click="emit('apply', mode)">将字段和修订套用到当前 Kafka 来源</button>
+    <button v-if="canApply" class="text-button" :disabled="changed || !!error"
+      @click="emit('apply', mode)">将字段和修订套用到当前 Kafka 来源</button>
   </section>
 </template>
 
