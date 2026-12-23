@@ -1,0 +1,391 @@
+package io.gewu.platform.workbench.graph.application;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import io.gewu.examples.fields.*;
+import io.gewu.examples.members.*;
+import io.gewu.examples.output.ResultOutput;
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.AssetBindingSnapshot.*;
+import io.gewu.platform.contracts.DataStreamContract.*;
+import io.gewu.platform.contracts.PublicValue.*;
+import io.gewu.platform.json.*;
+import io.gewu.platform.json.PackagePlanningWire.Context;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.ExecutionPlan.*;
+import io.gewu.platform.sdk.*;
+import io.gewu.platform.workbench.graph.application.GraphSemanticAnalyzer.*;
+import io.gewu.platform.workbench.graph.domain.*;
+import io.gewu.platform.workbench.graph.domain.LogicalGraph.*;
+import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
+import java.time.Duration;
+import java.io.IOException;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+
+/** 使用实际 SDK 算子。包安装回执、资产库与目录是离线替身，不签发运行授权。 */
+class SamplingCompilationTest {
+  private static final Identity SPACE = id("plant");
+  private static final Revision REV = new Revision("1");
+  private static final String SPEC = """
+      {"type":"FLOAT64","unit":"MPa"}
+      """.strip();
+  private static final ConfigurationJsonCodec CONFIG = new ConfigurationJsonCodec();
+  private final Map<String, OperatorPlanner> packages = Map.of(
+      "asset.input", new DataInput(), "asset.associate", new SameAsset(),
+      "field.arithmetic", new Calculation(), "relation.group", new RelationGroup(),
+      "collection.statistics", new SetStatistics(), "gewu.result.publish", new ResultOutput());
+  private final List<Node> nodes = new ArrayList<>();
+  private final List<Edge> edges = new ArrayList<>();
+  private final List<String> targets = new ArrayList<>();
+  private final MultiRoleSnapshot snapshot = snapshot();
+  private String draftJson;
+
+  private static Identity id(String value) { return new Identity(value); }
+
+  private static MultiRoleSnapshot snapshot() {
+    var stream = new StreamRef(SPACE, id("sensors"), id("pumps"), REV, REV);
+    var fields = new ArrayList<PointField>();
+    var templates = new HashMap<Identity, TemplatePoint>();
+    var bindings = new HashMap<Identity, MultiRoleSnapshot.RoleBinding>();
+    for (var role : List.of("inlet", "outlet")) {
+      fields.add(new PointField("properties." + role, id(role), ValueType.Primitive.FLOAT64, "MPa"));
+      templates.put(id(role), new TemplatePoint(id("pump." + role), id(role), ValueType.Primitive.FLOAT64, "MPa"));
+      bindings.put(id(role), new MultiRoleSnapshot.RoleBinding(stream,
+          new Binding(id("raw." + role), id("device"), "properties." + role, id("P101." + role), REV)));
+    }
+    var content = new MultiRoleSnapshot.Content(Set.of(new DataStreamContract(1, stream, fields)), templates,
+        Map.of(), Map.of(id("P101"), new MultiRoleSnapshot.Member(id("pump"), Map.of())),
+        Map.of(id("P101"), bindings));
+    return new AssetBindingSnapshotJsonCodec().freezeRoles(SPACE, id("G1"), REV, content);
+  }
+
+  private static JsonNode examples(String module) throws IOException {
+    try (var in = SamplingCompilationTest.class.getResourceAsStream("/" + module + "/package/examples.json")) {
+      return GraphDocuments.read(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+    }
+  }
+
+  private void node(String name, String type, String config) {
+    var digest = PackageDigest.ofBytes(type.getBytes(StandardCharsets.UTF_8));
+    nodes.add(new Node(name, new GraphPackageBinding(digest.value(), type, 1), config));
+  }
+
+  private void edge(String from, String port, String to, String input) {
+    edges.add(new Edge(to + "." + input, new Endpoint(from, port), new Endpoint(to, input)));
+  }
+
+  private void sink(String name, String from, String source, String kind) {
+    targets.add("""
+        {"spaceId":"plant","objectId":"P101","id":"%s","bindingRevision":"7","kind":"%s","fields":{"value":%s}}
+        """.formatted(name, kind, SPEC));
+    node(name, "gewu.result.publish", """
+        {"sourceNode":"%s","sourcePort":"row","structure":"ROW","ruleVersion":"v1","target":"%s",
+         "kind":"%s","bindingRevision":"7","publish":"EVERY_RESULT",
+         "fields":[{"source":"%s","name":"value","spec":%s}]}
+        """.formatted(from, name, kind, source, SPEC));
+    edge(from, "row", name, "result");
+  }
+
+  private void pressure() throws IOException {
+    var config = examples("field-calculation");
+    node("source", "asset.input", config.path("asset-input").toString());
+    node("join", "asset.associate", config.path("same-asset").toString());
+    node("calc", "field.arithmetic", config.path("field-arithmetic").toString());
+    for (var role : List.of("inlet", "outlet")) edge("source", role, "join", role);
+    edge("join", "row", "calc", "input");
+    sink("point", "calc", "dp", "POINT");
+    sink("http", "calc", "mid", "HTTP");
+  }
+
+  private void statistics() throws IOException {
+    var config = examples("member-aggregation");
+    node("group", "relation.group", config.path("dp-group").toString());
+    node("stats", "collection.statistics", config.path("dp-stats").toString().replace("join", "group"));
+    edge("calc", "row", "group", "member");
+    edge("group", "members", "stats", "members");
+    sink("summary", "stats", "mean", "HTTP");
+  }
+
+  private NodePlanner local(Map<Identity, Context> resources) {
+    return new NodePlanner() {
+      public Reply<Discovery> discover(Node node) {
+        var config = CONFIG.canonicalize(node.configJson());
+        var binding = node.packageBinding();
+        var ports = ((PortDescriber) packages.get(binding.operatorType())).describePorts(new ConfigView(config.value()));
+        var digest = PlanningFingerprint.of("node-resource-context-v1", resources.get(id(node.nodeId())));
+        return new Reply<>("OK", new Discovery(node.nodeId(), binding, id("attempt"), config.json(),
+            config.fingerprint(), ports, digest), List.of());
+      }
+
+      public Reply<Resolution> resolve(Discovery proof, InputContracts inputs) {
+        var config = CONFIG.canonicalize(proof.canonicalConfigJson());
+        var type = proof.binding().operatorType();
+        var node = id(proof.nodeId());
+        var context = new ResolveContext(node, REV, resources.get(node).resources(),
+            Set.of("PORT_DISCOVERY_V1", "SAMPLING_GROUP_V1", "KEYED_STATE_V1", "BOUNDED_MAP_STATE_V1"),
+            new ResolveContext.Binding(new PackageDigest(proof.binding().digest()), type, config.fingerprint()));
+        var resolved = packages.get(type).resolve(context, new ConfigView(config.value()), inputs);
+        return new Reply<>("OK", new Resolution(proof.binding(), proof.validationAttempt(), resolved), List.of());
+      }
+    };
+  }
+
+  private GraphPlanningProfile profile() {
+    var approvals = new ArrayList<GraphPlanningProfile.Binding>();
+    for (var node : nodes) {
+      var role = switch (node.packageBinding().operatorType()) {
+        case "asset.input" -> Role.SOURCE;
+        case "gewu.result.publish" -> Role.SINK;
+        default -> Role.OPERATOR;
+      };
+      var ref = SamplingAssets.requiresSnapshot(node.packageBinding().operatorType(), node.configJson())
+          ? new GraphPlanningProfile.SamplingSnapshot("G1", "1", snapshot.ref().contentDigest().value()) : null;
+      var binding = node.packageBinding();
+      approvals.add(new GraphPlanningProfile.Binding("plant", binding.digest(), node.configJson(), role,
+          role == Role.OPERATOR ? null : "sampling", role == Role.OPERATOR ? null : binding.digest(),
+          Set.of(), false, false, false, ref));
+    }
+    var settings = new GraphPlanningProfile.Settings("sampling", Set.of("ordered"),
+        Set.of("sampling"), Set.of("append", "EVERY_RESULT"), Set.of("default", "standard"),
+        Map.of(Mode.KEY_BY, Set.of("ordered")), approvals, "1", null,
+        Set.of(new GraphPlanningProfile.StateFormat(StateDescriptor.Kind.MAP, "public-value-json", "1")),
+        null, null, Set.of("text"), false, null, null, null);
+    return new GraphPlanningProfile(GraphDocuments.decode(GraphDocuments.write(settings),
+        GraphPlanningProfile.Settings.class));
+  }
+
+  private GraphPointBindings.Result prepare(GraphPlanningProfile profile, Identity space, GraphPointBindings.Reader reader)
+      throws InterruptedException {
+    return new GraphPointBindings(reader, () -> "", () -> "[" + String.join(",", targets) + "]")
+        .prepare("actor", space, new LogicalGraph(nodes, edges), profile.context(space),
+            System.nanoTime() + 5_000_000_000L, profile);
+  }
+
+  private StagePlanner.Result compile() throws Exception {
+    return compile("{}");
+  }
+
+  private StagePlanner.Result compile(String layout) throws Exception {
+    draftJson = GraphDocuments.write(Map.of("nodes", nodes.stream().map(node -> Map.of(
+        "nodeId", node.nodeId(), "packageDigest", node.packageBinding().digest(),
+        "catalogGeneration", "1", "operatorType", node.packageBinding().operatorType(),
+        "configJson", node.configJson())).toList(), "edges", edges));
+    var graph = GraphDocuments.input("save", "1", "pressure", draftJson, layout).graph();
+    var profile = profile();
+    var calls = new ArrayList<SnapshotRef>();
+    var prepared = prepare(profile, SPACE, (bearer, ref, remaining) -> {
+      assertEquals("actor", bearer);
+      calls.add(ref);
+      return snapshot;
+    });
+    assertEquals(List.of(snapshot.ref()), calls);
+    var contexts = prepared.contexts();
+    assertEquals(FrozenAssets.project(snapshot, Set.of("readPoints")), contexts.get(id("source")).resources().get(id("G1")));
+    if (contexts.containsKey(id("group"))) {
+      var expected = FrozenRelation.project(id("membership"), new ReadScope(SPACE, Set.of(id("G1"))), snapshot,
+          List.of(new FrozenRelation.Edge(id("P101"), id("G1"))), Map.of());
+      assertEquals(expected, contexts.get(id("group")).resources().get(id("membership")));
+    }
+    var resolved = new GraphSemanticAnalyzer().analyze(graph, local(contexts), prepared.failures());
+    return new StagePlanner().plan(resolved, profile.approved(SPACE, resolved), List.of(), profile.capabilities(), Map.of(), contexts);
+  }
+
+  @Test void compilesMemberRoutingAndIndependentSinks() throws Exception {
+    pressure();
+    statistics();
+    var result = compile();
+    assertTrue(result.issues().isEmpty(), result.issues().toString());
+    assertEquals(8, result.plan().nodes().size());
+    assertEquals(3, result.plan().nodes().stream().filter(node -> node.role() == Role.SINK).count());
+    var plan = result.plan();
+    var view = GraphWorkbenchService.project(plan);
+    var saved = GraphPlanStorage.store(new GraphWorkbenchService.Analysis("VALID", List.of(), List.of(), view), plan);
+    assertEquals(plan, GraphPlanStorage.plan(saved.toString()));
+    assertEquals(view, GraphWorkbenchService.project(ExecutionPlanCodec.read(ExecutionPlanCodec.freeze(plan))));
+    var routes = view.sampling().routes();
+    assertEquals(8, routes.size());
+    var group = routes.stream().filter(route -> route.edgeId().equals("group.member")).findFirst().orElseThrow();
+    assertEquals("membership", group.relationId());
+    assertEquals("group", group.keyDomain());
+    assertEquals(Mode.KEY_BY, group.mode());
+    assertEquals(List.of("group", "join"), view.sampling().nodes().stream()
+        .filter(n -> n.maxBytesPerKey() == 16384).map(SamplingPlan.Node::nodeId).sorted().toList());
+    assertEquals(6, GraphPlanStorage.attempts(plan).size());
+    var publicPlan = GraphDocuments.write(view);
+    assertFalse(publicPlan.contains("P101"));
+    assertFalse(publicPlan.contains("device"));
+    Files.writeString(Path.of("target", "sampling-plan.json"), publicPlan);
+    Files.writeString(Path.of("target", "sampling-draft.json"), draftJson);
+    Files.writeString(Path.of("target", "sampling-frozen.json"), ExecutionPlanCodec.freeze(plan).payload());
+  }
+
+  @Test void layoutAndInputOrderAreNotExecutionSemantics() throws Exception {
+    pressure();
+    var first = compile().plan();
+    Collections.reverse(nodes);
+    Collections.reverse(edges);
+    var moved = compile("{\"positions\":{\"source\":{\"x\":180,\"y\":60}}}").plan();
+    assertEquals(ExecutionPlanCodec.freeze(first), ExecutionPlanCodec.freeze(moved));
+    assertEquals(GraphWorkbenchService.project(first), GraphWorkbenchService.project(moved));
+
+    // 同单位、同类型的两个业务字段交换目标。角色和阶段不变，两个输出的语义都必须变化。
+    nodes.replaceAll(n -> switch (n.nodeId()) {
+      case "point" -> new Node(n.nodeId(), n.packageBinding(), n.configJson().replace("dp", "mid"));
+      case "http" -> new Node(n.nodeId(), n.packageBinding(), n.configJson().replace("mid", "dp"));
+      default -> n;
+    });
+    var swapped = compile().plan();
+    assertEquals(first.stages(), swapped.stages());
+    assertNotEquals(first.graphFingerprint(), swapped.graphFingerprint());
+    assertNotEquals(first.planningInputFingerprint(), swapped.planningInputFingerprint());
+    assertNotEquals(first.planFingerprint(), swapped.planFingerprint());
+    assertEquals(Map.of("point", "mid", "http", "dp"), mappedFields(swapped));
+    Files.writeString(Path.of("target", "sampling-differences.json"), GraphDocuments.write(Map.of(
+        "original", first.planFingerprint().value(), "moved", moved.planFingerprint().value(),
+        "swapped", swapped.planFingerprint().value(), "before", mappedFields(first), "after", mappedFields(swapped))));
+  }
+
+  private static Map<String, String> mappedFields(ExecutionPlan plan) {
+    var result = new TreeMap<String, String>();
+    for (var route : SamplingPlan.compile(plan).routes()) {
+      for (var field : route.fields()) {
+        if ("value".equals(field.targetField())) result.put(route.toNode(), field.fieldId());
+      }
+    }
+    return result;
+  }
+
+  @Test void missingApprovalRevocationAndUnavailableReadsStayDistinct() throws Exception {
+    pressure();
+    statistics();
+    var profile = profile();
+    var crossSpace = prepare(profile, id("outside"), (token, ref, budget) -> fail());
+    assertEquals("SAMPLING_SNAPSHOT_REQUIRED", crossSpace.failures().get("source").code());
+    assertEquals("TARGET_SCOPE_DENIED", crossSpace.failures().get("http").code());
+    var offline = prepare(profile, SPACE, (token, ref, budget) -> { throw new IOException(); });
+    assertEquals("NODE_RESOLUTION_UNAVAILABLE", offline.failures().get("group").code());
+    targets.remove(1);
+    var revoked = compile();
+    assertNull(revoked.plan());
+    assertTrue(revoked.issues().stream().anyMatch(issue -> "TARGET_SCOPE_DENIED".equals(issue.code())
+        && "http".equals(issue.nodeId()) && "result".equals(issue.portId())), revoked.issues().toString());
+    Files.writeString(Path.of("target", "sampling-rejections.json"), GraphDocuments.write(Map.of(
+        "crossSpace", crossSpace.failures(), "offline", offline.failures(), "revoked", revoked.issues())));
+  }
+
+  @Test void swappedSourcePortsAreRejectedAtTheActualEdge() throws Exception {
+    pressure();
+    edges.set(0, new Edge("join.inlet", new Endpoint("source", "outlet"), new Endpoint("join", "inlet")));
+    var result = compile();
+    assertNull(result.plan());
+    assertTrue(result.issues().contains(new StagePlanner.Issue("INPUT_FIELD_MISSING", "join", "join.inlet", "inlet")),
+        result.issues().toString());
+  }
+
+  @Test void previewRechecksCurrentBindingsWithoutExposingTheFrozenPayload() throws Exception {
+    pressure();
+    statistics();
+    var expected = compile().plan();
+    var user = new GraphActor("tenant", "org", "plant", "editor", "workbench", Long.MAX_VALUE, true);
+    var access = mock(GraphSaveCoordinator.class);
+    var drafts = mock(GraphDraftStore.class);
+    var client = mock(HttpPackagePlanningClient.class);
+    when(access.authorize("actor", "plant", true)).thenReturn(user);
+    when(drafts.get(user, "pressure")).thenReturn(new GraphDraft("pressure", "tenant", "org", "plant", "1", null));
+    when(client.bind(eq("actor"), eq(SPACE), anyMap(), any(Duration.class)))
+        .thenAnswer(invocation -> local(invocation.getArgument(2)));
+    var resources = new GraphPointBindings((bearer, ref, remaining) -> snapshot, () -> "",
+        () -> "[" + String.join(",", targets) + "]");
+    var service = new GraphWorkbenchService(drafts, null, access, client, new GraphSemanticAnalyzer(),
+        new StagePlanner(), profile(), Duration.ofSeconds(10), resources);
+
+    var input = GraphDocuments.input("save", "1", "pressure", draftJson, "{}");
+    var accepted = service.preview("actor", "plant", "pressure", input);
+    assertEquals("VALID", accepted.analysis().status());
+    assertEquals(GraphWorkbenchService.project(expected), accepted.analysis().plan());
+    assertFalse(GraphDocuments.write(accepted).contains("P101"));
+    targets.remove(1);
+    var rejected = service.preview("actor", "plant", "pressure", input);
+    assertEquals("INVALID", rejected.analysis().status());
+    assertNull(rejected.analysis().plan());
+    assertTrue(rejected.analysis().diagnostics().contains(new GraphWorkbenchService.Issue(
+        "TARGET_SCOPE_DENIED", "ERROR", "http", null, "result", "target")));
+    Files.writeString(Path.of("target", "sampling-preview-errors.json"),
+        GraphDocuments.write(rejected.analysis().diagnostics()));
+  }
+
+  @Test void cannotSubstituteAnotherNodesAuthorizationAfterResolution() throws Exception {
+    pressure();
+    var graph = new LogicalGraph(nodes, edges);
+    var profile = profile();
+    var contexts = new HashMap<>(prepare(profile, SPACE, (user, ref, budget) -> snapshot).contexts());
+    var resolved = new GraphSemanticAnalyzer().analyze(graph, local(contexts));
+    contexts.put(id("http"), contexts.get(id("point")));
+    var result = new StagePlanner().plan(resolved, profile.approved(SPACE, resolved), List.of(),
+        profile.capabilities(), Map.of(), contexts);
+    assertNull(result.plan());
+    assertEquals(List.of(new StagePlanner.Issue("SAMPLING_CONTEXT_MISMATCH", "http", null, null)), result.issues());
+  }
+
+  private static ExecutionPlan replace(ExecutionPlan plan, NodeSpec replacement) {
+    var nodes = plan.nodes().stream().map(node -> node.resolved().nodeId().equals(replacement.resolved().nodeId())
+        ? replacement : node).toList();
+    return new ExecutionPlan(plan.rules(), plan.graphFingerprint(), plan.planningInputFingerprint(),
+        plan.planFingerprint(), nodes, plan.stages(), plan.exchanges(), plan.terminals());
+  }
+
+  @Test void freezeRechecksStateBudgetAndMembershipOrigin() throws Exception {
+    pressure();
+    statistics();
+    var plan = compile().plan();
+    var group = plan.nodes().stream().filter(n -> n.resolved().nodeId().equals(id("group"))).findFirst().orElseThrow();
+    var node = group.resolved();
+    var state = node.stateDescriptors().get(0);
+    var excessive = new StateDescriptor(state.nodeId(), state.stateName(), state.kind(), state.keySemantics(),
+        state.valueSchema(), state.mapKeySchema(), state.namespaceSchema(), state.codecId(),
+        state.stateFormatVersion(), state.cleanupPolicy(), new StateDescriptor.ResourceLimit(Long.MAX_VALUE, 1));
+    var invalid = new ResolvedNode(node.nodeId(), node.operatorType(), node.packageDigest(), node.canonicalConfig(),
+        node.configFingerprint(), node.portShape(), node.outputContracts(), List.of(excessive), node.requirements(),
+        node.fixedDependencies(), node.requiredCapabilities(), node.diagnostics());
+    var oversized = new NodeSpec(invalid, group.catalogGeneration(), group.validationAttempt(), group.role(),
+        group.connector(), group.resourceContextFingerprint(), group.resourceSnapshots());
+    var over = assertThrows(SamplingPlan.Rejected.class, () -> ExecutionPlanCodec.freeze(replace(plan, oversized)));
+    assertEquals("SAMPLING_STATE_LIMIT", over.getMessage());
+    assertEquals("group", over.nodeId);
+
+    var relation = group.resourceSnapshots().get(id("membership"));
+    var description = new HashMap<>(relation.description().values());
+    description.put("bindingDigest", new TextValue("sha256:" + "0".repeat(64)));
+    var changed = new ResourceSnapshot(relation.resourceId(), relation.kind(), relation.contentDigest(),
+        new ObjectValue(description), relation.permittedActions());
+    var wrong = new NodeSpec(node, group.catalogGeneration(), group.validationAttempt(), group.role(), group.connector(),
+        group.resourceContextFingerprint(), Map.of(changed.resourceId(), changed));
+    var mismatch = assertThrows(SamplingPlan.Rejected.class, () -> ExecutionPlanCodec.freeze(replace(plan, wrong)));
+    assertEquals("SAMPLING_MEMBERSHIP_MISMATCH", mismatch.getMessage());
+    assertEquals("group.member", mismatch.edgeId);
+  }
+
+  @Test void freezesBothTargets() throws Exception {
+    pressure();
+    var result = compile();
+    assertTrue(result.issues().isEmpty(), result.issues().toString());
+    var plan = result.plan();
+    assertEquals(Map.of("point", "dp", "http", "mid"), mappedFields(plan));
+    var writes = new TreeMap<String, String>();
+    for (var node : SamplingPlan.compile(plan).nodes()) {
+      if (node.role() == Role.SINK) {
+        var write = node.writes().get(0);
+        assertEquals(node.nodeId(), write.resourceId());
+        writes.put(node.nodeId(), write.action());
+      }
+    }
+    assertEquals(Map.of("http", "result.publish", "point", "point.write"), writes);
+    assertEquals(2, plan.nodes().stream().filter(node -> node.role() == Role.SINK)
+        .mapToInt(node -> node.resourceSnapshots().size()).sum());
+  }
+}

@@ -6,6 +6,8 @@ import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.asset.AssetManagement.Access;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.AssetBindingSnapshot;
+import io.gewu.platform.contracts.MultiRoleSnapshot;
 import io.gewu.platform.control.client.HttpRunPreparationAuthority;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import jakarta.servlet.http.HttpServletRequest;
@@ -130,7 +132,9 @@ public final class AssetController extends CatalogController {
       @RequestParam String revision, @RequestParam String contentDigest, HttpServletRequest request) {
     var access = access(request, space, false);
     var ref = new Reference(space, group, revision, contentDigest).contract();
-    return reply(200, json(codec.write(assets.read(access, ref))));
+    var snapshot = assets.readAny(access, ref);
+    return reply(200, json(snapshot instanceof MultiRoleSnapshot roles
+        ? codec.writeRoles(roles) : codec.write((AssetBindingSnapshot) snapshot)));
   }
 
   @GetMapping("/groups/{group}/comparison")

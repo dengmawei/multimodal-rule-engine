@@ -63,6 +63,7 @@ public final class PointTrials {
       throw new GraphException("TRIAL_INPUT_LIMIT", 400);
 
     var plan = preparation.forDebug(actor, graph, revision, fingerprint).plan();
+    PointAdmission.requireTemperatureChain(plan);
     var scope = PointAdmission.scope(plan, space);
     var snapshots = workbench.recheckPointPlan(bearer, actor, graph, revision, plan);
     var snapshot = snapshots.get(scope.reference());

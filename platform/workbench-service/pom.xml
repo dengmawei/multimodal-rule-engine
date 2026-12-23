@@ -14,6 +14,18 @@
   <dependencies>
     <dependency>
       <groupId>io.gewu.platform</groupId>
+      <artifactId>field-calculation-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>member-aggregation-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
       <artifactId>result-output-operator</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
@@ -150,6 +162,13 @@
         <includes>
           <include>point-contracts/v1/**</include>
           <include>group-temperature/v1/readings.jsonl</include>
+        </includes>
+      </testResource>
+      <testResource>
+        <directory>../operator-examples</directory>
+        <includes>
+          <include>field-calculation/package/examples.json</include>
+          <include>member-aggregation/package/examples.json</include>
         </includes>
       </testResource>
     </testResources>

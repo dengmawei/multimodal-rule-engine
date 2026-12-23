@@ -2,6 +2,7 @@ package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
@@ -88,7 +89,9 @@ public final class GraphWorkbenchService {
       String fromPort,String toPort,String contractId) {}
   public record Terminal(String nodeId,String portId,String mode) {}
   public record Plan(String graphFingerprint,String planningInputFingerprint,String planFingerprint,
-      List<Stage> stages,List<Exchange> exchanges,List<Terminal> terminals) {}
+      List<Stage> stages,List<Exchange> exchanges,List<Terminal> terminals,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      SamplingPlan.Description sampling) {}
   public record Analysis(String status,List<Issue> diagnostics,List<Node> nodes,Plan plan) {}
   private record Analyzed(Analysis view, ExecutionPlan plan,
       Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> snapshots) {}
@@ -249,7 +252,7 @@ public final class GraphWorkbenchService {
     var space = new Identity(actor.spaceId());
     try {
       var result = points.prepare(bearer, space, graph, profile.context(space),
-          System.nanoTime() + budget.toNanos());
+          System.nanoTime() + budget.toNanos(), profile);
       if (!result.failures().isEmpty()) {
         throw new GraphException(result.failures().values().iterator().next().code(), 403);
       }
@@ -378,13 +381,13 @@ public final class GraphWorkbenchService {
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
     long deadline = System.nanoTime() + budget.toNanos();
-    var prepared = points.prepare(bearer, spaceId, graph, context, deadline);
+    var prepared = points.prepare(bearer, spaceId, graph, context, deadline, profile);
     var remaining = Duration.ofNanos(deadline - System.nanoTime());
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
     var resolved = semantic.analyze(graph, packages.bind(bearer, spaceId, prepared.contexts(), remaining),
         prepared.failures());
     var generated = planner.plan(resolved,profile.approved(spaceId,resolved),terminals,profile.capabilities(),
-        context.resources());
+        context.resources(), prepared.contexts());
     var issues = new LinkedHashSet<Issue>();
     var semanticErrors = new HashSet<StagePlanner.Issue>();
     for (var issue : resolved.issues()) {
@@ -422,7 +425,7 @@ public final class GraphWorkbenchService {
     return new Analyzed(new Analysis(state,List.copyOf(issues),discovered,plan == null ? null : project(plan)),plan,prepared.snapshots());
   }
 
-  private static Plan project(ExecutionPlan plan) {
+  static Plan project(ExecutionPlan plan) {
     return new Plan(plan.graphFingerprint().value(),plan.planningInputFingerprint().value(),plan.planFingerprint().value(),
         plan.stages().stream().map(GraphWorkbenchService::stage).toList(),
         plan.exchanges().stream().map(exchange -> new Exchange(exchange.exchangeId().value(),exchange.edge().edgeId().value(),
@@ -430,7 +433,8 @@ public final class GraphWorkbenchService {
             exchange.edge().from().portId().value(),exchange.edge().to().portId().value(),
             exchange.edge().contract().contractId().value())).toList(),
         plan.terminals().stream().map(terminal -> new Terminal(terminal.output().nodeId().value(),
-            terminal.output().portId().value(),terminal.mode().name())).toList());
+            terminal.output().portId().value(),terminal.mode().name())).toList(),
+        SamplingPlan.uses(plan) ? SamplingPlan.compile(plan) : null);
   }
 
   private static Stage stage(StageSpec spec) {

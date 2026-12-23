@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 /** 读取权限只在一次图分析中有效。同一冻结引用只读一次，不向其他算子投影成员数据。 */
 public final class GraphPointBindings {
   public interface Reader {
-    AssetBindingSnapshot read(String bearer, SnapshotRef reference, Duration remaining)
+    BindingSnapshot read(String bearer, SnapshotRef reference, Duration remaining)
         throws IOException, InterruptedException;
   }
 
@@ -50,17 +50,37 @@ public final class GraphPointBindings {
 
   Result prepare(String bearer, Identity space, LogicalGraph graph, Context base, long deadline)
       throws InterruptedException {
+    return prepare(bearer, space, graph, base, deadline, null);
+  }
+
+  Result prepare(String bearer, Identity space, LogicalGraph graph, Context base, long deadline,
+      GraphPlanningProfile profile) throws InterruptedException {
     var grants = new HashSet<>(Arrays.asList(targetGrants.get().split(",")));
     var contexts = new HashMap<Identity, Context>();
     var failures = new LinkedHashMap<String, GraphSemanticAnalyzer.Issue>();
     var references = new HashMap<String, SnapshotRef>();
     var loaded = new HashMap<SnapshotRef, AssetBindingSnapshot>();
-    var unavailable = new HashSet<SnapshotRef>();
+    var snapshots = new SnapshotReads(bearer, deadline);
     Map<String, JsonNode> directory = null;
     for (var node : graph.nodes()) {
       var id = new Identity(node.nodeId());
       contexts.put(id, base);
       var type = node.packageBinding().operatorType();
+      if (SamplingAssets.requiresSnapshot(type, node.configJson())) {
+        var ref = profile == null ? null :
+            profile.samplingReference(space, node.packageBinding().digest(), node.configJson());
+        String field = SamplingAssets.referenceField(type);
+        var fetched = ref == null ? null : snapshots.read(ref);
+        var resource = fetched instanceof MultiRoleSnapshot roles
+            ? SamplingAssets.project(type, node.configJson(), roles) : null;
+        if (resource == null) {
+          var code = snapshots.unavailable.contains(ref) ? "NODE_RESOLUTION_UNAVAILABLE" : "SAMPLING_SNAPSHOT_REQUIRED";
+          failures.put(node.nodeId(), new GraphSemanticAnalyzer.Issue(code, node.nodeId(), null, null, field, null));
+        } else {
+          contexts.put(id, new Context(base.revision(), Map.of(resource.resourceId(), resource)));
+        }
+        continue;
+      }
       if (OutputTargets.OPERATOR.equals(type)) {
         if (directory == null) directory = directory(space);
         var resource = OutputTargets.resolve(directory, GraphDocuments.read(node.configJson()));
@@ -111,18 +131,10 @@ public final class GraphPointBindings {
           var key = new SnapshotRef(space, new Identity(text(ref, "groupId")),
               new Revision(text(ref, "revision")), new PackageDigest(text(ref, "contentDigest")));
           references.put(node.nodeId(), key);
-          if (!loaded.containsKey(key) && !unavailable.contains(key)) {
-            var remaining = Duration.ofNanos(deadline - System.nanoTime());
-            try {
-              if (remaining.toMillis() < 1) throw new IOException();
-              loaded.put(key, reader.read(bearer, key, remaining));
-            } catch (IOException offline) {
-              unavailable.add(key);
-            }
-          }
-          var snapshot = loaded.get(key);
-          if (unavailable.contains(key)) code = "NODE_RESOLUTION_UNAVAILABLE";
-          else if (snapshot != null && key.equals(snapshot.ref())) {
+          var fetched = snapshots.read(key);
+          if (snapshots.unavailable.contains(key)) code = "NODE_RESOLUTION_UNAVAILABLE";
+          else if (fetched instanceof AssetBindingSnapshot snapshot) {
+            loaded.put(key, snapshot);
             var relation = PointResources.relation(snapshot, input ? Set.of("group.read", "stream.read") : Set.of("group.read"));
             if (matches(config, relation, input)) {
               contexts.put(id, new Context(base.revision(), Map.of(key.groupId(), relation)));
@@ -149,6 +161,36 @@ public final class GraphPointBindings {
       }
     }
     return new Result(contexts, failures, loaded);
+  }
+
+  /** 单次分析内共享读取结果，明确缺失和读取不可用分别缓存。跨请求必须重新授权。 */
+  private final class SnapshotReads {
+    private final String bearer;
+    private final long deadline;
+    private final Map<SnapshotRef, BindingSnapshot> values = new HashMap<>();
+    private final Set<SnapshotRef> unavailable = new HashSet<>();
+
+    SnapshotReads(String bearer, long deadline) {
+      this.bearer = bearer;
+      this.deadline = deadline;
+    }
+
+    BindingSnapshot read(SnapshotRef ref) throws InterruptedException {
+      if (values.containsKey(ref)) return values.get(ref);
+      BindingSnapshot result = null;
+      try {
+        var remaining = Duration.ofNanos(deadline - System.nanoTime());
+        if (remaining.toMillis() < 1) throw new IOException();
+        var fetched = reader.read(bearer, ref, remaining);
+        if (fetched != null && ref.equals(fetched.ref())) result = fetched;
+      } catch (IOException offline) {
+        unavailable.add(ref);
+      } catch (IllegalArgumentException invalid) {
+        // 版本、引用或正文校验失败，禁止回退到当前版本。
+      }
+      values.put(ref, result);
+      return result;
+    }
   }
 
   /** 目标权限由空间授予，禁止从图配置推导权限。只向输出包提供本节点请求的已授权修订。 */

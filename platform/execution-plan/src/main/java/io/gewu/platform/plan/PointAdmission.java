@@ -5,7 +5,7 @@ import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
 import io.gewu.platform.contracts.PublicValue.*;
 import java.util.*;
 
-/** 均温四节点计划的只读准入。调用方先验证冻结计划、包及用户授权，不接受浏览器提供的宿主证据。 */
+/** 测点计划的单快照只读准入。调用方先验证冻结计划、包及用户授权，不接受浏览器提供的宿主证据。 */
 public final class PointAdmission {
   private PointAdmission() {}
 
@@ -69,30 +69,57 @@ public final class PointAdmission {
   }
 
   public static Scope scope(ExecutionPlan plan, String space) {
-    var nodes = new HashMap<String, ExecutionPlan.NodeSpec>();
-    for (var spec : plan.nodes()) nodes.put(spec.resolved().operatorType(), spec);
-    if (plan.nodes().size() != 4 || !nodes.keySet().equals(Set.of("gewu.point.input", "gewu.member.association",
-        "gewu.set.mean", "gewu.result.output"))) throw new IllegalArgumentException("PLAN_MISMATCH");
+    SnapshotRef reference = null;
+    List<String> members = null;
+    boolean hasSource = false;
+    var ids = new HashSet<Identity>();
+    for (var spec : plan.nodes()) {
+      var node = spec.resolved();
+      if (!ids.add(node.nodeId())) throw new IllegalArgumentException("PLAN_MISMATCH");
+      boolean source = "gewu.point.input".equals(node.operatorType());
+      if (!source && !"gewu.member.association".equals(node.operatorType())) continue;
+      hasSource |= source;
 
-    var association = nodes.get("gewu.member.association").resolved();
-    var config = association.canonicalConfig().value();
-    var snapshot = (ObjectValue) config.values().get("snapshot");
-    var ref = new SnapshotRef(new Identity(text(snapshot, "spaceId")), new Identity(text(snapshot, "groupId")),
-        new Revision(text(snapshot, "revision")), new PackageDigest(text(snapshot, "contentDigest")));
-    var input = nodes.get("gewu.point.input").resolved();
-    var digest = Map.of(ref.groupId(), ref.contentDigest());
-    if (!space.equals(ref.spaceId().value()) || !ref.groupId().value().equals(text(config, "groupId"))
-        || !snapshot.equals(input.canonicalConfig().value().values().get("snapshot"))
-        || !digest.equals(input.fixedDependencies()) || !digest.equals(association.fixedDependencies())) {
-      throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      // 每个读点、关联实例都必须证明同一空间、修订和摘要。下游分支数量不影响资产范围。
+      var config = node.canonicalConfig().value();
+      if (!(config.values().get("snapshot") instanceof ObjectValue snapshot))
+        throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      var ref = new SnapshotRef(new Identity(text(snapshot, "spaceId")), new Identity(text(snapshot, "groupId")),
+          new Revision(text(snapshot, "revision")), new PackageDigest(text(snapshot, "contentDigest")));
+      if (!space.equals(ref.spaceId().value()) || reference != null && !reference.equals(ref)
+          || !Map.of(ref.groupId(), ref.contentDigest()).equals(node.fixedDependencies()))
+        throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      reference = ref;
+      if (source) continue;
+
+      if (!ref.groupId().value().equals(text(config, "groupId"))
+          || !(config.values().get("members") instanceof ListValue values))
+        throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      var selected = values.values().stream().map(value -> {
+        if (value instanceof TextValue member) return member.value();
+        throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      }).toList();
+      if (selected.isEmpty() || new HashSet<>(selected).size() != selected.size()
+          || members != null && !members.equals(selected))
+        throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
+      members = selected;
     }
+    if (!hasSource || members == null) throw new IllegalArgumentException("PLAN_MISMATCH");
+    return new Scope(reference, members, plan);
+  }
 
-    var members = ((ListValue) config.values().get("members")).values().stream()
-        .map(value -> ((TextValue) value).value()).toList();
-    return new Scope(ref, members, plan);
+  /** 旧均温试算、模板和运行观察只实现单条链，进入专用适配前显式拒绝歧义，禁止覆盖同类型分支。 */
+  public static void requireTemperatureChain(ExecutionPlan plan) {
+    var expected = new HashSet<>(Set.of("gewu.point.input", "gewu.member.association",
+        "gewu.set.mean", "gewu.result.output"));
+    for (var spec : plan.nodes()) {
+      if (!expected.remove(spec.resolved().operatorType())) throw new IllegalArgumentException("PLAN_MISMATCH");
+    }
+    if (!expected.isEmpty()) throw new IllegalArgumentException("PLAN_MISMATCH");
   }
 
   private static String text(ObjectValue object, String key) {
-    return ((TextValue) object.values().get(key)).value();
+    if (object.values().get(key) instanceof TextValue value) return value.value();
+    throw new IllegalArgumentException("SNAPSHOT_MISMATCH");
   }
 }
