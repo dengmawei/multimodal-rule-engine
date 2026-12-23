@@ -1,0 +1,128 @@
+{
+  "release": {
+    "id": "pump",
+    "expectedRevision": "1",
+    "points": [
+      {
+        "templatePointId": "pump.speed",
+        "name": "转速",
+        "pointCode": "speed",
+        "type": "FLOAT64",
+        "unit": "rpm"
+      }
+    ],
+    "attributes": [
+      {
+        "id": "ratedPower",
+        "type": "FLOAT64",
+        "unit": "kW"
+      }
+    ],
+    "allowExtensions": false
+  },
+  "upgrade": {
+    "id": "P061",
+    "expectedRevision": "3",
+    "templateRevision": "2",
+    "points": [
+      {
+        "templatePointId": "pump.speed",
+        "businessPointId": "P061.speed"
+      }
+    ]
+  },
+  "confirm": {
+    "id": "P061",
+    "expectedRevision": "4",
+    "attributes": {
+      "ratedPower": "75"
+    }
+  },
+  "freeze": {
+    "id": "U01",
+    "expectedRevision": "4",
+    "revision": "2",
+    "memberRole": "pump",
+    "roles": {
+      "inlet": "pump.inlet",
+      "outlet": "pump.outlet"
+    }
+  },
+  "relation": {
+    "expectedRevision": "25",
+    "kind": "PART",
+    "parent": "P061",
+    "role": "motor",
+    "target": "P063",
+    "active": true
+  },
+  "preflight": {
+    "rows": [
+      {
+        "spaceId": "plant-a",
+        "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+        "streamId": "pump-pressure",
+        "streamRevision": "1",
+        "parserRevision": "1",
+        "deviceId": "D061",
+        "pointCode": "inlet",
+        "acquisitionPointId": "local.D061.inlet",
+        "assetId": "P061",
+        "businessPointId": "P061.inlet",
+        "assetRevision": "1"
+      },
+      {
+        "spaceId": "plant-a",
+        "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+        "streamId": "pump-pressure",
+        "streamRevision": "1",
+        "parserRevision": "1",
+        "deviceId": "D061",
+        "pointCode": "outlet",
+        "acquisitionPointId": "local.D061.outlet",
+        "assetId": "P061",
+        "businessPointId": "P061.outlet",
+        "assetRevision": "1"
+      },
+      {
+        "spaceId": "plant-a",
+        "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+        "streamId": "pump-pressure",
+        "streamRevision": "1",
+        "parserRevision": "1",
+        "deviceId": "D063",
+        "pointCode": "inlet",
+        "acquisitionPointId": "local.D063.inlet",
+        "assetId": "P063",
+        "businessPointId": "P063.inlet",
+        "assetRevision": "1"
+      },
+      {
+        "spaceId": "plant-a",
+        "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+        "streamId": "pump-pressure",
+        "streamRevision": "1",
+        "parserRevision": "1",
+        "deviceId": "D063",
+        "pointCode": "outlet",
+        "acquisitionPointId": "local.D063.outlet",
+        "assetId": "P063",
+        "businessPointId": "P063.outlet",
+        "assetRevision": "1"
+      },
+      {
+        "spaceId": "plant-a",
+        "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+        "streamId": "pump-pressure",
+        "streamRevision": "1",
+        "parserRevision": "1",
+        "deviceId": "D064",
+        "pointCode": "inlet",
+        "acquisitionPointId": "local.D064.inlet",
+        "assetId": "P064",
+        "businessPointId": "P064.inlet",
+        "assetRevision": "1"
+      }
+    ]
+  }
+}
