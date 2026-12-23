@@ -111,3 +111,19 @@ test('U01 三种分母分别计算，额定功率与生产归属从相同基线�
   assert.equal(transfer.pumpMean,70);
   assert.deepEqual(loadSample('base'),original);
 });
+
+test('同一模板两代实例按实际继承修订定位，缺少版本或新版少点一律拒绝',()=>{
+  const mixed=structuredClone(data);
+  const extra={...point,templatePointId:'pump.inlet',pointCode:'inlet'};
+  mixed.templates[0].revision='2';
+  mixed.templates[0].points.push(extra);
+  mixed.assets[0].points.push({...extra,businessPointId:'bp61in'});
+  mixed.inheritedRevisions={P061:'2',P062:'1'};
+  mixed.versions=[{templateId:'pump',revision:'1',pointCount:1},{templateId:'pump',revision:'2',pointCount:2}];
+  assert.deepEqual(pointChoices(directory(mixed,'plant-a')).map(p=>p.data.templateRevision),['2','2','1']);
+  assert.throws(()=>upgrade(mixed,'pump',{...point,pointCode:'v',templatePointId:'pump.v'},['P062']));
+  mixed.inheritedRevisions.P062='2';
+  assert.throws(()=>directory(mixed,'plant-a'));
+  delete mixed.inheritedRevisions.P062;
+  assert.throws(()=>directory(mixed,'plant-a'));
+});

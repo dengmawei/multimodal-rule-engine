@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <select id="releases" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$Release">
+    SELECT template_id, revision, point_count, allow_extensions FROM asset_template_release
+    WHERE space_id = #{space} AND template_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY template_id, revision
+  </select>
+  <insert id="insertReleases">
+    INSERT INTO asset_template_release (space_id, template_id, revision, point_count, allow_extensions)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.templateId}, #{row.revision}, #{row.pointCount}, #{row.allowExtensions})
+    </foreach>
+  </insert>
+  <select id="hasReleases" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM asset_template_release WHERE space_id = #{space}
+  </select>
+</mapper>

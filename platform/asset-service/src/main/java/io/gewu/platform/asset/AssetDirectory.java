@@ -146,6 +146,14 @@ public record AssetDirectory(Map<String, Template> templates, Map<String, Asset>
     var points = new ArrayList<>(asset.points());
     var point = points.stream().filter(p -> p.businessPointId().equals(business)).findFirst()
         .orElseThrow(() -> failure("/businessPointId", "POINT_NOT_FOUND"));
+    validateBinding(point, fieldPath, stream);
+
+    String revision = point.binding() == null ? "1" : next(point.binding().bindingRevision());
+    points.set(points.indexOf(point), point.bind(new Source(origin, acquisitionPointId, deviceId, fieldPath, revision)));
+    update(asset, points);
+  }
+
+  static void validateBinding(Point point, String fieldPath, DataStreamContract stream) {
     var field = stream.fields().stream().filter(f -> f.fieldPath().equals(fieldPath)).findFirst()
         .orElseThrow(() -> failure("/fieldPath", "FIELD_MISMATCH"));
     require(field.pointCode().value().equals(point.pointCode())
@@ -153,10 +161,6 @@ public record AssetDirectory(Map<String, Template> templates, Map<String, Asset>
         "/fieldPath", "FIELD_MISMATCH");
     require(field.type().equals(ValueType.Primitive.valueOf(point.type())), "/type", "TYPE_MISMATCH");
     require(field.unit().equals(point.unit()), "/unit", "UNIT_MISMATCH");
-
-    String revision = point.binding() == null ? "1" : next(point.binding().bindingRevision());
-    points.set(points.indexOf(point), point.bind(new Source(origin, acquisitionPointId, deviceId, fieldPath, revision)));
-    update(asset, points);
   }
 
   private void update(Asset asset, List<Point> points) {
@@ -270,13 +274,13 @@ public record AssetDirectory(Map<String, Template> templates, Map<String, Asset>
       throw new IllegalArgumentException("ASSET_REVISION_CONFLICT");
   }
 
-  private static String label(String text) {
+  static String label(String text) {
     if (text == null || text.isBlank() || text.length() > 128 || text.chars().anyMatch(Character::isISOControl))
       throw new IllegalArgumentException("INVALID_LABEL");
     return text;
   }
 
-  private static void validatePoint(String name, String code, String type, String unit) {
+  static void validatePoint(String name, String code, String type, String unit) {
     label(name);
     new Identity(code);
     label(unit);

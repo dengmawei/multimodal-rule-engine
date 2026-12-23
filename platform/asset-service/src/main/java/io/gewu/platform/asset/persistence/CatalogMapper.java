@@ -1,5 +1,6 @@
 package io.gewu.platform.asset.persistence;
 
+import io.gewu.platform.asset.AssetDirectory.Reference;
 import io.gewu.platform.contracts.DataStreamContract.StreamRef;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
 import java.util.List;
@@ -19,6 +20,7 @@ public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
   void activate(@Param("space") String space);
   void restore(@Param("space") String space, @Param("body") String body);
 
+  List<Reference> groupReferences(@Param("space") String space, @Param("ids") List<String> ids);
   record Frozen(String space, String groupId, String revision, String body) {}
   record Ownership(String space, String groupId, String owner, String revision,
                    String digest, boolean released) {}

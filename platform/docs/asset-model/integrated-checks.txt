@@ -1,0 +1,81 @@
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.004 s -- in io.gewu.platform.verifier.ProcessSupervisorTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.872 s -- in io.gewu.platform.asset.AssetDirectoryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.089 s -- in io.gewu.platform.asset.AssetModelTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in io.gewu.platform.asset.SourceBatchTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.723 s -- in io.gewu.platform.control.api.AssetModelControllerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.653 s -- in io.gewu.platform.control.CatalogSynchronizationTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.18 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] gewu-platform ...................................... SUCCESS [  2.604 s]
+[INFO] contracts .......................................... SUCCESS [  3.563 s]
+[INFO] operator-sdk ....................................... SUCCESS [  1.946 s]
+[INFO] contract-json ...................................... SUCCESS [  3.639 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 26.492 s]
+[INFO] execution-plan ..................................... SUCCESS [ 12.920 s]
+[INFO] service-http ....................................... SUCCESS [  4.153 s]
+[INFO] package-service .................................... SUCCESS [01:45 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  3.423 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  4.660 s]
+[INFO] result-output-operator ............................. SUCCESS [  2.907 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  2.718 s]
+[INFO] workbench-service .................................. SUCCESS [ 57.870 s]
+[INFO] asset-service ...................................... SUCCESS [  5.805 s]
+[INFO] control-service .................................... SUCCESS [ 46.046 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.072 s]
+[INFO] worker-service ..................................... SUCCESS [ 20.053 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  2.112 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  2.421 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  2.250 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  1.805 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.647 s]
+[INFO] build-verification ................................. SUCCESS [ 57.394 s]
+[INFO] BUILD SUCCESS
+
+ℹ tests 167
+ℹ suites 0
+ℹ pass 167
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15355.8149
+✓ built in 3.55s
+
+ok  1 tests\browser\assets.spec.mjs:135:32 › 五项配对与资产树预演 1440 (23.0s)
+ok  2 tests\browser\assets.spec.mjs:135:32 › 五项配对与资产树预演 390 (8.8s)
+ok  3 tests\browser\assets.spec.mjs:167:1 › 选择器按字段定位、缺绑禁选、取消保留原实例 (5.3s)
+ok  4 tests\browser\assets.spec.mjs:185:32 › 选择升级保留旧版，U01 独立变更 1440 (6.0s)
+ok  5 tests\browser\assets.spec.mjs:185:32 › 选择升级保留旧版，U01 独立变更 390 (7.3s)
+ok  6 tests\browser\assets.spec.mjs:226:1 › 单点首绑回读修订跳号，禁止返回成功或重发 (4.3s)
+ok  7 tests\browser\assets.spec.mjs:240:1 › 公式、隐藏行和数字修订阻断整表，换回文本表恢复预检 (4.6s)
+ok  8 tests\browser\assets.spec.mjs:263:1 › 批量绑定中断后刷新，已成功行不再可选，撤权清空 (5.3s)
+ok  9 tests\browser\assets.spec.mjs:288:1 › 百泵初始清单按资产返回，缺出口和直报使用各自的模板 (3.9s)
+ok 10 tests\browser\assets.spec.mjs:326:1 › 资产筛选按历史页恢复，切换分类后不保留上个对象 (6.1s)
+ok 11 tests\browser\assets.spec.mjs:351:1 › 模板继承、受控扩展、两泵绑定、冻结、增加成员与重查原修订 (14.6s)
+ok 12 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1920×1080 (8.0s)
+ok 13 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1440×900 (5.5s)
+ok 14 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1366×768 (6.1s)
+ok 15 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1038×617 (4.8s)
+ok 16 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 390×844 (7.9s)
+ok 17 tests\browser\assets.spec.mjs:384:1 › 同型异义、过时差异与撤权不展示原清单 (4.6s)
+ok 18 tests\browser\assets.spec.mjs:403:44 › 写入未确认时清空待写基准且不自动重试 unknown (5.9s)
+ok 19 tests\browser\assets.spec.mjs:403:44 › 写入未确认时清空待写基准且不自动重试 stale (5.1s)
+ok 20 tests\browser\assets.spec.mjs:417:1 › 输入节点取消保留阻断，补绑重查全员和原稿计划，不改写 R1 (6.2s)
+ok 21 tests\browser\assets.spec.mjs:442:1 › 补绑提交未返回时切换规则，迟到的回执不能更新新草稿 (4.9s)
+ok 22 tests\browser\graph-temperature.spec.mjs:137:1 › 空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复 (16.4s)
+ok 23 tests\browser\graph-temperature.spec.mjs:198:1 › 确认前限制原包时整组拒绝 (3.3s)
+ok 24 tests\browser\graph-temperature.spec.mjs:205:1 › 不完整草稿、本地恢复、超时后再刷新只查询原保存 (6.6s)
+ok 25 tests\browser\graph-temperature.spec.mjs:227:1 › 断网时保留编辑和保存身份，重连后只读查证 (3.6s)
+ok 26 tests\browser\graph-temperature.spec.mjs:242:1 › 冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容 (9.0s)
+ok 27 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1920×1080 (3.7s)
+ok 28 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1440×900 (4.0s)
+ok 29 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1366×768 (1.7s)
+ok 30 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1038×617 (1.9s)
+ok 31 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 390×844 (1.7s)
+ok 32 tests\browser\graph-temperature.spec.mjs:279:1 › 均温计划按保存修订重查成员、能力和资源 (3.7s)
+ok 33 tests\browser\graph-temperature.spec.mjs:322:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (1.7s)
+ok 34 tests\browser\graph-temperature.spec.mjs:347:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (1.9s)
+ok 35 tests\browser\graph-temperature.spec.mjs:385:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (1.8s)
+ok 36 tests\browser\source-catalog.spec.mjs:99:3 › 同码不同源、断页保留、迟到拒绝、原批次查证和文件重跑 1440 (3.6s)
+ok 37 tests\browser\source-catalog.spec.mjs:99:3 › 同码不同源、断页保留、迟到拒绝、原批次查证和文件重跑 390 (2.9s)
+ok 38 tests\browser\source-catalog.spec.mjs:147:1 › 分页文件缺尾页、跨来源和缺字段拒绝，恢复后整批核对 (1.4s)
+38 passed (3.9m)

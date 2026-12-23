@@ -4,7 +4,7 @@
 
 ## 启用与兼容
 
-1. 资产库完成 V001～V004 及已有目录的[迁移核验](../../../asset-service/maintenance/README.md)后，由部署方执行 [V005](../../../asset-service/src/main/resources/db/migration/V005__source_catalog_sync.sql)。新增来源候选表和已确认身份表，原流、设备、点、绑定和快照表保留。运行账号需要 SELECT、INSERT、UPDATE。MySQL 使用支持插入行别名的 8.0.19 及以上 8.0 版本。
+1. 部署方按[迁移清单](../../../asset-service/maintenance/README.md)完成资产库 V001～V004，再依次执行[来源同步 V005](../../../asset-service/src/main/resources/db/migration/V005__source_catalog_sync.sql) 和[资产模型 V006](../../../asset-service/src/main/resources/db/migration/V006__asset_model.sql)，已有旧目录须在切换前完成迁移核验。新增来源候选表和已确认身份表，原流、设备、点、绑定和快照表保留。运行账号需要 SELECT、INSERT、UPDATE。MySQL 使用支持插入行别名的 8.0.19 及以上 8.0 版本。
 2. 沿用[采集模块](../README.md)及其授权主题。Nacos 中 `gewu.acquisition.catalog-sources` 是 JSON 字符串，默认 `[]`。将[双来源示例](sources.json)压缩成一行，替换为实际主题、空间、物理实例、流声明和只读 HTTPS 源站。只允许一个实例对应一个主题。多个外部来源逐项增加。每个来源的流 ID、流修订、解析修订组合须在空间内唯一，主题重建需要新实例、新授权和新的流声明键。修改配置后重启控制服务。
 3. 本地来源的 `origin` 为空，`scheduled=false`。外部只接收源站，路径由服务按 v1 构造，HTTP 明文只允许 127.0.0.1 联验。主机通过 `CONTROL_CATALOG_CREDENTIALS_FILE` 提供[只读凭据文件](../../../config-examples/catalog-credentials.properties.example)路径。普通 Properties 不解析 Spring 占位符。每页独立校验采集权限并重读该实例的对端凭据。用户令牌不发往外部，禁止重定向。
 4. 外部 `scheduled=true` 需另配该实例的定时委托。Nacos 的 `gewu.acquisition.catalog-interval-seconds` 默认 300 秒，允许 30～86400 秒。首次执行等待一个间隔，后续从本轮结束计时。单进程串行轮询，失败保留上次候选并记脱敏日志。多副本会重复拉取，发布候选由资产库来源行锁串行化。定时任务没有确认步骤。

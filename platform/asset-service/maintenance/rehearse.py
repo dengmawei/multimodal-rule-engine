@@ -36,7 +36,8 @@ def compile_tools(env, libraries):
                         "-d", str(out), *map(str, files)], env=env.env, cwd=env.root, check=True, timeout=120)
 
     compile_to(old, (legacy / "java").rglob("*.java"))
-    compile_to(current, [LAB / "MultiRolePersistence.java", HERE / "CatalogProbe.java", HERE / "CatalogMigration.java"])
+    compile_to(current, [LAB / "MultiRolePersistence.java", HERE / "CatalogProbe.java",
+                         HERE / "CatalogMigration.java", HERE / "AssetModelProbe.java"])
 
     def run(name, *args, baseline=False, reject=None):
         paths = [current, libraries / "*"]
@@ -59,7 +60,10 @@ def rehearse(env, run):
     schemas = ["asset_seed_" + env.id, "asset_copy_" + env.id]
     auth = secret()
     ddl = sorted((HERE.parent / "src/main/resources/db/migration").glob("V*.sql"))
-    check(ddl[3].name == "V004__normalize_asset_directory.sql", "DDL sequence")
+    check(all(path.name.startswith(f"V{i:03}__") for i, path in enumerate(ddl, 1))
+          and [path.name for path in ddl[3:6]] == [
+              "V004__normalize_asset_directory.sql", "V005__source_catalog_sync.sql", "V006__asset_model.sql"],
+          "DDL sequence")
     samples = PLATFORM / "contract-json/src/test/resources/asset-snapshot/v2"
     digests = [verify_digest(samples / f"snapshot-{i}.json") for i in (3, 4)]
 
@@ -80,6 +84,20 @@ def rehearse(env, run):
         def snapshot():
             return {name: records(name) for name in TABLES[:-1]}
 
+        def upgrade_schema():
+            # 空库和旧库副本使用同一顺序，校验两套功能表都存在，防止同号脚本被遗漏。
+            for path in ddl[3:]:
+                apply(path)
+            cur.execute("SELECT table_name, engine FROM information_schema.tables WHERE table_schema=DATABASE()")
+            tables = dict(cur.fetchall())
+            expected = set(TABLES) | {
+                "asset_template", "asset_template_point", "asset_instance", "asset_business_point",
+                "asset_point_binding", "asset_group", "asset_group_member", "asset_group_snapshot",
+                "asset_source_preview", "asset_source_point", "asset_template_release",
+                "asset_attribute_definition", "asset_attribute_confirmation", "asset_relation"}
+            check(tables == dict.fromkeys(expected, "InnoDB"), f"schema mismatch: {tables}")
+            print("schema", len(ddl), "migrations", len(tables), "InnoDB tables", flush=True)
+
         version = scalar("SELECT VERSION()")
         check(version.startswith("8.0."), version)
         print("baseline", BASE, "MySQL", version, "loopback port", port, flush=True)
@@ -94,7 +112,7 @@ def rehearse(env, run):
                 "jdbc.url": f"jdbc:mysql://{HOST}:{port}/{schema}?characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
                 "jdbc.username": "asset", "jdbc.password": auth})
             if env.tools.fresh:
-                apply(ddl[3])
+                upgrade_schema()
                 run("MultiRolePersistence", config, PLATFORM, "freeze", *digests)
                 run("CatalogProbe", config, "seed")
                 run("CatalogMigration", "verify", config)
@@ -102,6 +120,8 @@ def rehearse(env, run):
                 check(scalar("SELECT COUNT(*) FROM asset_binding_snapshot") == 4, "both formats")
                 run("MultiRolePersistence", config, PLATFORM, "recover", *digests)
                 print("PASS fresh v1 selector and v2 recovery", flush=True)
+                run("AssetModelProbe", config, PLATFORM)
+                run("CatalogMigration", "rollback", config, reject="MODEL_MIGRATION_REQUIRED")
                 return
             if index == 0:
                 run("MultiRolePersistence", config, PLATFORM, "freeze", *digests, baseline=True)
@@ -115,15 +135,13 @@ def rehearse(env, run):
 
         before = snapshot()
         print("copied", {name: len(rows) for name, rows in seed.items()}, flush=True)
-        apply(ddl[3])
+        upgrade_schema()
         maintenance_auth = secret()
         cur.execute(f"CREATE USER 'asset_maintenance'@'{HOST}' IDENTIFIED BY %s", (maintenance_auth,))
         cur.execute(f"GRANT SELECT,INSERT,UPDATE,DELETE ON {schema}.* TO 'asset_maintenance'@'{HOST}'")
         migration = properties(env.root / "maintenance.properties", {
             "jdbc.url": f"jdbc:mysql://{HOST}:{port}/{schema}?characterEncoding=UTF-8&allowPublicKeyRetrieval=true",
             "jdbc.username": "asset_maintenance", "jdbc.password": maintenance_auth})
-        check(scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
-                     "AND engine='InnoDB'") == 14, "schema")
         run("CatalogProbe", config, "blocked")
 
         def migrate(op, reject=None):

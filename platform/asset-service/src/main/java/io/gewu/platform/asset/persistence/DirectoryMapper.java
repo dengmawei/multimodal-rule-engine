@@ -1,10 +1,35 @@
 package io.gewu.platform.asset.persistence;
 
+import io.gewu.platform.asset.AssetGraph.Edge;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /** 编辑目录的单表行。列表下标独立于稳定身份，保留成员、点与历史选择器的原始次序。 */
 public interface DirectoryMapper {
+  String directoryRevision(@Param("space") String space);
+  int advanceTemplate(@Param("space") String space, @Param("id") String id,
+                      @Param("expected") String expected, @Param("revision") String revision);
+  int inherit(@Param("space") String space, @Param("id") String id,
+              @Param("expected") String expected, @Param("target") String target);
+
+  record Release(String templateId, String revision, int pointCount, boolean allowExtensions) {}
+  record Definition(String templateId, String attributeId, String introducedRevision, String type, String unit) {}
+  record Confirmation(String assetId, String attributeId, String value) {}
+
+  List<Release> releases(@Param("space") String space, @Param("ids") List<String> ids);
+  void insertReleases(@Param("space") String space, @Param("rows") List<Release> rows);
+  List<Definition> definitions(@Param("space") String space, @Param("ids") List<String> ids);
+  void insertDefinitions(@Param("space") String space, @Param("rows") List<Definition> rows);
+  List<Confirmation> confirmations(@Param("space") String space, @Param("ids") List<String> ids);
+  void confirm(@Param("space") String space, @Param("rows") List<Confirmation> rows);
+  boolean hasReleases(@Param("space") String space);
+  boolean hasRelations(@Param("space") String space);
+  List<Edge> directParts(@Param("space") String space, @Param("id") String id);
+  String groupOwner(@Param("space") String space, @Param("id") String id);
+  List<Edge> relations(@Param("space") String space, @Param("after") Edge after);
+  void setRelation(@Param("space") String space, @Param("edge") Edge edge, @Param("active") boolean active);
+  List<String> boundAssets(@Param("space") String space, @Param("devices") List<String> devices);
+
   void advanceMemberships(@Param("space") String space, @Param("ids") List<String> ids);
 
   record TemplateRow(String templateId, String name, String revision) {}
