@@ -50,6 +50,12 @@ public final class GraphWorkbenchController {
     return scenarios.directory(bearer, space);
   }
 
+  @GetMapping("/scenario-templates/{templateId}/revisions/{revision}")
+  public Object scenarioRevision(@PathVariable String space, @PathVariable String templateId,
+      @PathVariable String revision, HttpServletRequest request, HttpServletResponse response) {
+    return scenarios.revision(caller(space,request,response),space,templateId,revision);
+  }
+
   @PostMapping(path="/scenario-drafts", consumes="application/json")
   public Object scenarioApply(@PathVariable String space,
       HttpServletRequest request, HttpServletResponse response) throws IOException {

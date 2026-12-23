@@ -8,6 +8,9 @@
   <select id="directory" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Template">
     <include refid="templateFields"/> AND state IN ('ACTIVE','DISABLED') ORDER BY template_id LIMIT 201
   </select>
+  <select id="published" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Template">
+    <include refid="templateFields"/> AND template_id=#{id} AND state IN ('ACTIVE','DISABLED')
+  </select>
   <select id="lock" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Template">
     <include refid="templateFields"/> AND template_id=#{id} FOR UPDATE
   </select>

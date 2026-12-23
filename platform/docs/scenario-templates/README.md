@@ -1,5 +1,7 @@
 # F2 场景模板与独立草稿
 
+[#68 模板修订详情与 G1、G2 独立草稿联验](groups/README.md)包含角色映射、两组业务图、停用后编辑及重启回读结果。
+
 [2026-12-23 真实工作台服务、MySQL 和 Chrome 联验](real/README.md)单独记录接口、迁移、失败恢复和截图。以下保留此前固定样本验证记录。
 
 [任务 #57](https://github.com/dengmawei/multimodal-rule-engine/issues/57) · 2026-12-22 北京时间 · [前端与样本 96dacc8](https://github.com/dengmawei/multimodal-rule-engine/commit/96dacc8bcc3bf428ef8507a94ce1e4f4fb85d7b8) · 基线 `056fe72`。
