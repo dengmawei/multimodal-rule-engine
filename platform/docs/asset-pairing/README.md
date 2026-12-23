@@ -1,5 +1,7 @@
 # 从 D061 到 P061 的业务绑定
 
+后续复核见[业务测点定位、按实例升级与 U01 口径对照](selection/README.md)。下文保留首轮实现及联验记录。
+
 [#55](https://github.com/dengmawei/multimodal-rule-engine/issues/55) · F1 · 2026-12-22 · 基线 `056fe72` · [实现与测试 408a247](https://github.com/dengmawei/multimodal-rule-engine/commit/408a2471bf0cac497180604ca345974db4423108)
 
 ## 实机复核

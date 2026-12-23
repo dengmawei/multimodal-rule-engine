@@ -88,7 +88,7 @@ async function fixture(page,empty=false) {
         if (state.pause) await state.pause;
         expect(asset.revision).toBe(expectedRevision);
         const p = asset.points.find(p=>p.businessPointId===body.businessPointId);
-        p.binding = {...body,bindingRevision:'1'};
+        p.binding = {...body,bindingRevision:state.wrongBindingRevision?'2':'1'};
         asset.revision=revision;
         if (group) group.revision=String(Number(group.revision)+1);
         break;
@@ -107,24 +107,25 @@ async function connect(page,target) {
 }
 
 const workbook=fileURLToPath(new URL('./fixtures/pump-bindings.xlsx',import.meta.url));
-async function pumps(page) {
+async function pumps(page,upgradeSample=false) {
   const state=await fixture(page,true);
   const pressure=JSON.parse(readFileSync(new URL('../../../contract-json/src/test/resources/source-catalog/v1/local/stream.json',import.meta.url)));
   const points=pressure.fields.map(({pointCode,unit},i)=>({templatePointId:'pump.'+pointCode,
     name:i?'出口压力':'入口压力',pointCode,type:'FLOAT64',unit}));
   state.catalog={stream:pressure,points:[],nextAfter:null};
   state.data.templates=[{templateId:'pump',name:'循环泵',revision:'1',points}];
-  for(const n of ['061','063','064']){
+  const numbers=upgradeSample ? ['061','062'] : ['061','063','064'];
+  for(const n of numbers){
     const assetId='P'+n,deviceId='D'+n;
-    state.data.assets.push({assetId,name:'循环泵 '+n,templateId:'pump',revision:n==='061'?'2':'1',
+    state.data.assets.push({assetId,name:'循环泵 '+n,templateId:'pump',revision:upgradeSample?'3':n==='061'?'2':'1',
       points:points.map(p=>{
         const source={deviceId,fieldPath:'properties.'+p.pointCode,acquisitionPointId:deviceId+'.'+p.pointCode};
         state.catalog.points.push(source);
-        return {...p,businessPointId:assetId+'.'+p.pointCode,binding:source.acquisitionPointId==='D061.inlet'?
+        return {...p,businessPointId:assetId+'.'+p.pointCode,binding:upgradeSample||source.acquisitionPointId==='D061.inlet'?
           {...source,stream:pressure.ref,bindingRevision:'1'}:null};
       })});
   }
-  state.data.groups=[{groupId:'G2',members:['P061','P063'],revision:'1',snapshots:[]}];
+  state.data.groups=[{groupId:'G2',members:numbers.slice(0,2).map(n=>'P'+n),revision:'1',snapshots:[]}];
   await connect(page,'assets');
   await page.getByLabel('筛选实例').fill('D061');
   await page.locator('.object-choice').click();
@@ -146,6 +147,8 @@ for(const width of [1440,390]) test('五项配对与资产树预演 '+width,asyn
   await box.getByLabel('入口压力部件角色').fill('inlet');
   await box.getByLabel('出口压力部件角色').fill('outlet');
   await box.getByText('升级模板 · 新增继承点').click();
+  await box.getByLabel('升级 P063').check();
+  await box.getByLabel('升级 P064').check();
   await box.getByLabel('模板点 ID').fill('pump.power');
   await box.getByLabel('点码').fill('power');
   await box.getByLabel('测点名称').fill('实际功率');
@@ -155,11 +158,83 @@ for(const width of [1440,390]) test('五项配对与资产树预演 '+width,asyn
   await expect(box.locator('.path')).toHaveCount(3);
   await expect(box.locator('.path').last()).toContainText('未绑定');
   await expect(box.locator('.path').nth(1)).toContainText('D061.outlet');
-  await box.getByText('升级模板 · 新增继承点').click();
   await capture(page,'tree-'+width);
   await button(box,'关闭预演').click();
   await expect(page.locator('.asset-line')).toHaveCount(2);
   expect(state.writes).toHaveLength(3);
+});
+
+test('选择器按字段定位、缺绑禁选、取消保留原实例',async ({page})=>{
+  const state=await pumps(page);
+  await button(page,'定位业务点').click();
+  const box=page.getByRole('dialog');
+  await box.getByLabel('筛选业务点').fill('properties.inlet');
+  const hit=box.locator('.object-choice');
+  await expect(hit).toHaveCount(1);
+  await expect(hit).toContainText('模板 pump R1');
+  await expect(hit).toContainText('流 1 / 解析 1');
+  await capture(page,'field-picker');
+  await box.getByLabel('筛选业务点').fill('P061.outlet');
+  await expect(hit).toBeDisabled();
+  await button(box,'取消选择').click();
+  await expect(page.getByLabel('筛选实例')).toHaveValue('D061');
+  await expect(page.locator('.asset-panel .detail')).toContainText('实例 P061');
+  expect(state.writes).toHaveLength(0);
+});
+
+for(const width of [1440,390]) test('选择升级保留旧版，U01 独立变更 '+width,async ({page})=>{
+  await page.setViewportSize({width,height:width===390?844:1024});
+  const state=await pumps(page,true);
+  await button(page,'资产树预演').click();
+  const box=page.getByRole('dialog');
+  await box.getByText('升级模板 · 新增继承点').click();
+  await expect(box.getByLabel('升级 P062')).not.toBeChecked();
+  await box.getByLabel('升级 P061').uncheck();
+  await expect(button(box,'预演升级')).toBeDisabled();
+  await box.getByLabel('升级 P061').check();
+  await box.getByLabel('模板点 ID').fill('pump.vibration');
+  await box.getByLabel('点码').fill('vibration');
+  await box.getByLabel('测点名称').fill('振动速度');
+  await box.getByLabel('单位').fill('mm/s');
+  await button(box,'预演升级').click();
+  await expect(box).toContainText('升级至 R2，保留 2 项绑定');
+  await expect(box.locator('.path').first()).toContainText('D061.inlet');
+  await expect(box.locator('.path').nth(1)).toContainText('D061.outlet');
+  await expect(box.locator('.path').last()).toContainText('振动速度');
+  await box.getByText(/G2 · 2/).click();
+  await capture(page,'partial-'+width);
+  await box.getByRole('button',{name:/P062/}).click();
+  await expect(box).toContainText('循环泵 R1 · 实例 R3');
+  await expect(box.locator('.path')).toHaveCount(2);
+  await button(box,'U01 统计样例').click();
+  const sample=box.getByRole('region',{name:'U01 负载率样例'});
+  await expect(sample.locator('dd')).toHaveText(['70%','72.5%','65.37%']);
+  await capture(page,'load-'+width);
+  await button(sample,'P101 额定功率改为 80 kW').click();
+  await expect(sample).toContainText('GA 62.5%');
+  await button(sample,'P102 转入 GB').click();
+  await expect(sample).toContainText('GA 80%');
+  await expect(sample).toContainText('GB 65% · P102、P103');
+  await expect(sample.locator('dd').first()).toHaveText('70%');
+  await button(box,'返回资产树').click();
+  await button(box,'撤销升级预演').click();
+  await box.getByRole('button',{name:/P061/}).first().click();
+  await expect(box.locator('.path')).toHaveCount(2);
+  expect(state.writes).toHaveLength(0);
+});
+
+test('单点首绑回读修订跳号，禁止返回成功或重发',async ({page})=>{
+  const state=await fixture(page);
+  state.wrongBindingRevision=true;
+  await connect(page,directory.replace('ingress','assets')+'&point=cp3de');
+  await page.getByRole('button',{name:/P103/}).click();
+  await button(page,'绑定').click();
+  await page.getByRole('checkbox').check();
+  await button(page,'确认绑定').click();
+  await expect(page.getByRole('alert')).toContainText('绑定回读与本次变更不符');
+  await expect(page.locator('.asset-panel>.notice')).toHaveCount(0);
+  await expect(page.locator('.asset-panel .detail')).toHaveCount(0);
+  expect(state.writes).toHaveLength(1);
 });
 
 test('公式、隐藏行和数字修订阻断整表，换回文本表恢复预检',async ({page})=>{

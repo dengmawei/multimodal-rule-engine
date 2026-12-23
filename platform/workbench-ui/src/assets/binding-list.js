@@ -1,7 +1,7 @@
 import {identity, revision} from '../preview/wire-values.js';
 import {check, streamRef} from '../acquisition/stream.js';
 import {locateRows} from '../acquisition/directory.js';
-import {bindingMatches, mismatch} from './model.js';
+import {bindingConfirmed, bindingMatches, mismatch} from './model.js';
 
 export const columns = ['spaceId','sourceInstanceId','streamId','streamRevision','parserRevision',
   'deviceId','pointCode','acquisitionPointId','assetId','businessPointId','assetRevision'];
@@ -88,8 +88,7 @@ export async function commitBindings(api, selected, active, progress) {
   for (const {row,before,body} of selected) {
     const asset = assets.get(row.assetId);
     const point = asset?.points.find(p => p.businessPointId === row.businessPointId);
-    check(asset?.revision === revisions.get(row.assetId) && bindingMatches(point?.binding,body) &&
-      revision(point.binding.bindingRevision) === revision(before?.bindingRevision ?? '0')+1n);
+    check(asset?.revision === revisions.get(row.assetId) && bindingConfirmed(before,point?.binding,body));
   }
   return fresh;
 }

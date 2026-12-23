@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {commitBindings,preflight} from '../../src/assets/binding-list.js';
-import {directory,pointChoices} from '../../src/assets/model.js';
+import {bindingConfirmed,directory,pointChoices} from '../../src/assets/model.js';
+import {loadSample} from '../../src/assets/load-sample.js';
 import {scopeCounts,upgrade} from '../../src/assets/tree.js';
 
 const stream={spaceId:'plant-a',sourceInstanceId:'local',streamId:'pressure',streamRevision:'1',parserRevision:'2'};
@@ -57,14 +58,23 @@ test('回执后仍须核实同一业务点绑定修订，修订未推进拒绝�
 
 test('升级按模板整批保留绑定，扩展冲突拒绝，不改变单点引用',()=>{
   const spec={...point,templatePointId:'power',pointCode:'power',unit:'kW',name:'功率'};
-  const copy=upgrade(data,'pump',spec);
+  const copy=upgrade(data,'pump',spec,['P061','P062']);
   assert.equal(copy.assets[1].points[0].binding,binding);
   assert.equal(copy.assets[0].revision,'9007199254740994');
   assert.equal(copy.assets[1].points[1].binding,null);
   assert.equal(data.assets[0].points.length,1);
   const conflict=structuredClone(data);
   conflict.assets[1].points.push({...spec,templatePointId:null,businessPointId:'extension'});
-  assert.throws(()=>upgrade(conflict,'pump',spec),/P062/);
+  assert.throws(()=>upgrade(conflict,'pump',spec,['P061','P062']),/P062/);
+  const partial=upgrade(conflict,'pump',spec,['P061']);
+  assert.deepEqual(partial.assets.map(a=>a.assetId),['P061']);
+  assert.equal(partial.template.revision,'2');
+  assert.equal(conflict.templates[0].revision,'1');
+  assert.equal(conflict.assets[1].points[0].binding.bindingRevision,'8');
+  for(const ids of [[],['P061','P061'],['unknown']])
+    assert.throws(()=>upgrade(data,'pump',spec,ids),/有效实例/);
+  conflict.assets[1].points[1].businessPointId='P061.power';
+  assert.throws(()=>upgrade(conflict,'pump',spec,['P061']),/P061/);
   const [missing,chosen]=pointChoices(data);
   assert.ok(missing.disabled);
   assert.deepEqual(chosen.data,{spaceId:'plant-a',assetId:'P062',assetRevision:'1',templateId:'pump',
@@ -76,4 +86,28 @@ test('升级按模板整批保留绑定，扩展冲突拒绝，不改变单点�
 test('U01 下级交叠和双向关系都去重，只计一跳',()=>{
   assert.deepEqual(scopeCounts(['a'],[{members:['a','b']},{members:['b','c']}],
     new Map([['a',['b','d']],['b',['a','d']],['d',['e']]])),[1,3,4]);
+});
+
+test('单点换绑核对修订、完整流和字段路径',()=>{
+  const before={...binding,bindingRevision:'9007199254740993'};
+  const next={...binding,bindingRevision:'9007199254740994'};
+  assert.ok(bindingConfirmed(before,next,binding));
+  assert.equal(bindingConfirmed(before,before,binding),false);
+  assert.equal(bindingConfirmed(null,next,binding),false);
+  assert.equal(bindingConfirmed(before,{...next,stream:{...stream,parserRevision:'3'}},binding),false);
+  assert.equal(bindingConfirmed(before,{...next,fieldPath:'properties.pin'},binding),false);
+});
+
+test('U01 三种分母分别计算，额定功率与生产归属从相同基线独立变化',()=>{
+  const original=loadSample('base');
+  assert.deepEqual(original.pumps.map(p=>p.percent),[80,50,80]);
+  assert.deepEqual(original.groups.map(g=>g.percent),[65,80]);
+  assert.deepEqual([original.pumpMean,original.groupMean,original.totalRatio.toFixed(2)],[70,72.5,'65.37']);
+  const rating=loadSample('rating');
+  assert.deepEqual([rating.pumps[0].percent,rating.groups[0].percent],[75,62.5]);
+  const transfer=loadSample('transfer');
+  assert.deepEqual(transfer.groups.map(g=>g.members),[['P101'],['P102','P103']]);
+  assert.deepEqual(transfer.groups.map(g=>g.percent),[80,65]);
+  assert.equal(transfer.pumpMean,70);
+  assert.deepEqual(loadSample('base'),original);
 });
