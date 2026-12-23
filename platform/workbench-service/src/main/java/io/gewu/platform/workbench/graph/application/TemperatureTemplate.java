@@ -91,6 +91,7 @@ record TemperatureTemplate(List<GraphPackageBinding> packages, Definition defini
   static TemperatureTemplate extract(String space, String revision, PreparedGraphSnapshot snapshot) {
     var plan = GraphPlanStorage.plan(snapshot.analysisJson());
     if (plan == null) throw new GraphException("TEMPLATE_REVIEW_STALE",409);
+    PointAdmission.requireTemperatureChain(plan);
     PointAdmission.scope(plan,space);
     var graph = GraphRunPreparation.verifyGraph(snapshot,new Revision(revision),plan);
     var roles = new HashMap<String,LogicalGraph.Node>();

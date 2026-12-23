@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** 平台内部持久计划。契约只保存一次，恢复边时从原输出端口取完整契约。 */
 public final class ExecutionPlanCodec {
+  private static final String SAMPLING_FORMAT = "execution-plan-storage-sampling-v1";
   private static final String LEGACY_FORMAT = "execution-plan-storage-v1";
   private static final String POINT_TIME_FORMAT = "execution-plan-storage-point-time-v1";
   private static final String CONTINUOUS_POINT_TIME_FORMAT = "execution-plan-storage-continuous-point-time-v1";
@@ -144,6 +145,7 @@ public final class ExecutionPlanCodec {
   }
 
   private static String formatFor(ExecutionPlan plan) {
+    if (SamplingPlan.uses(plan)) return SAMPLING_FORMAT;
     if (StrictAsyncPlan.uses(plan)) return STRICT_ASYNC_FORMAT;
     // 旧读取器先拒绝未知格式，避免把新时间计划当作白名单中普通的旧样本计划。
     if (plan.nodes().stream().anyMatch(node ->
@@ -159,7 +161,7 @@ public final class ExecutionPlanCodec {
   }
 
   private static boolean storesStageResources(String format) {
-    return STAGE_EXCHANGE_TIME_FORMAT.equals(format) || BOUNDED_STAGE_TIME_FORMAT.equals(format)
+    return SAMPLING_FORMAT.equals(format) || STAGE_EXCHANGE_TIME_FORMAT.equals(format) || BOUNDED_STAGE_TIME_FORMAT.equals(format)
         || MODE_COVERAGE_FORMAT.equals(format) || STRICT_ASYNC_FORMAT.equals(format);
   }
 
@@ -189,7 +191,7 @@ public final class ExecutionPlanCodec {
     if (StrictAsyncPlan.uses(plan)) StrictAsyncPlan.verify(plan);
     else if (SamplePlanAdmission.usesBoundedStageTime(plan)) BoundedStagePlan.verify(plan);
     else if (SamplePlanAdmission.usesStageExchangeTime(plan)) SamplePlanAdmission.verifyStageExchangeContract(plan);
-    else if (plan.nodes().stream().anyMatch(node -> !node.resourceSnapshots().isEmpty()))
+    else if (!SamplingPlan.uses(plan) && plan.nodes().stream().anyMatch(node -> !node.resourceSnapshots().isEmpty()))
       throw new IllegalArgumentException("PLAN_RESOURCE_SNAPSHOTS_UNSUPPORTED");
     for (var node : plan.nodes())
       if (node.role()==null || node.catalogGeneration()==null || node.validationAttempt()==null
@@ -211,6 +213,7 @@ public final class ExecutionPlanCodec {
     }
     if (edges.size()>128) throw new IllegalArgumentException("PLAN_EDGE_LIMIT");
     ExecutionPlanVerifier.verify(plan,plan.nodes(),edges,plan.terminals(),routes,inline);
+    if (SamplingPlan.uses(plan)) SamplingPlan.compile(plan);
   }
 
   private static <T> T required(Map<Identity,T> rows,Identity id) {

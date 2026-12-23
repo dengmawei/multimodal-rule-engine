@@ -41,6 +41,7 @@ public final class PointRunObservations {
     public static Run from(Scope scope, String operation, String title, Identity graph,
         ExecutionPlanCodec.Frozen frozen, AssetBindingSnapshot snapshot) {
       var plan = ExecutionPlanCodec.read(frozen);
+      PointAdmission.requireTemperatureChain(plan);
       var selection = PointAdmission.scope(plan, scope.space());
       if (!selection.reference().equals(snapshot.ref())
           || !selection.members().equals(snapshot.members().stream().map(Identity::value).toList())) {
