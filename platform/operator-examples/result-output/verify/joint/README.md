@@ -23,7 +23,7 @@
 - [逐笔记录](joint-clock.csv)由[独立脚本](confirm.py)解码 Kafka 回读步骤生成，含 5 次点更新及 14 份 HTTP 责任，包含窗口外和对照目标。offsetOrTimerMillis 为采样源位置或计划毫秒，非周期的 plannedMillis 留空。逐笔核对原结果 ID、字段原时间、正文摘要及设计样本预期。另在内存中分别篡改周期原时间、计划时间、原结果 ID 及正文摘要，脚本均拒绝。
 - 专项测试 OutputMappingTest 3、OutputBranchesIT 6、PartitionSchedulerTest 12、FieldPipelineIT 2、JointOutputIT 1，合计 24 项通过。默认 field-calculation 及依赖模块 verify 共 92 项通过。两次统计均无失败、错误或跳过。
 
-本次验证到 Kafka 已提交的分目标责任和点更新为止。实际 HTTP 发送、接收方确认及点投影留给 C49。未验证正式控制面、持久保管回调、生产接管或多节点故障。
+本次验证到 Kafka 已提交的分目标责任和点更新为止。后续[HTTP 回执与 Redis 回读](http/README.md)另行记录组件实测和正式接口边界。未验证正式控制面、持久保管回调、生产接管或多节点故障。
 
 ## 复跑
 
