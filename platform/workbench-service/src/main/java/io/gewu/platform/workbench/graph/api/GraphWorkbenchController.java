@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.workbench.graph.application.PointTrials;
+import io.gewu.platform.workbench.graph.application.ScenarioService;
 import io.gewu.platform.json.WireException;
 import io.gewu.platform.workbench.graph.application.GraphDocuments;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
@@ -29,9 +30,82 @@ public final class GraphWorkbenchController {
 
   private final PointTrials trials;
 
-  public GraphWorkbenchController(GraphWorkbenchService workbench, PointTrials trials) {
+  private final ScenarioService scenarios;
+
+  public GraphWorkbenchController(GraphWorkbenchService workbench, PointTrials trials, ScenarioService scenarios) {
+    this.scenarios = scenarios;
     this.workbench = workbench;
     this.trials = trials;
+  }
+
+  @GetMapping("/scenario-templates")
+  public Object scenarioDirectory(@PathVariable String space,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.directory(bearer, space);
+  }
+
+  @PostMapping(path="/scenario-drafts", consumes="application/json")
+  public Object scenarioApply(@PathVariable String space,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    return scenarios.apply(bearer, space, body(request));
+  }
+
+  @GetMapping("/scenario-draft-requests/{requestId}")
+  public Object scenarioQueryApply(@PathVariable String space, @PathVariable String requestId,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.query(bearer, space, ScenarioService.Action.APPLY, requestId);
+  }
+
+  @PostMapping(path="/scenario-templates/{templateId}/disable", consumes="application/json")
+  public Object scenarioDisable(@PathVariable String space, @PathVariable String templateId,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    return scenarios.disable(bearer, space, templateId, body(request));
+  }
+
+  @GetMapping("/scenario-disable-requests/{requestId}")
+  public Object scenarioQueryDisable(@PathVariable String space, @PathVariable String requestId,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.query(bearer, space, ScenarioService.Action.DISABLE, requestId);
+  }
+
+  @GetMapping("/graphs/{graph}/revisions/{revision}/scenario-template-review")
+  public Object scenarioReview(@PathVariable String space, @PathVariable String graph, @PathVariable String revision,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.review(bearer, space, graph, revision);
+  }
+
+  @PostMapping(path="/scenario-template-drafts", consumes="application/json")
+  public Object scenarioCreate(@PathVariable String space,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    return scenarios.create(bearer, space, body(request));
+  }
+
+  @GetMapping("/scenario-template-draft-requests/{requestId}")
+  public Object scenarioQueryAuthor(@PathVariable String space, @PathVariable String requestId,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.query(bearer, space, ScenarioService.Action.AUTHOR, requestId);
+  }
+
+  @PostMapping(path="/scenario-template-drafts/{draft}/publish", consumes="application/json")
+  public Object scenarioPublish(@PathVariable String space, @PathVariable String draft,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    return scenarios.publish(bearer, space, draft, body(request));
+  }
+
+  @GetMapping("/scenario-publish-requests/{requestId}")
+  public Object scenarioQueryPublish(@PathVariable String space, @PathVariable String requestId,
+      HttpServletRequest request, HttpServletResponse response) {
+    var bearer = caller(space, request, response);
+    return scenarios.query(bearer, space, ScenarioService.Action.PUBLISH, requestId);
   }
 
   @PostMapping(path="/graphs/{graph}/point-trial", consumes="application/json")

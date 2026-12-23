@@ -476,8 +476,34 @@ function bindPoint(point){
   // 仅移除本地快照引用，保留来源及下游参数以便重选。资产目录和历史快照归控制服务所有。
   if(point)Object.assign(next,{timeField:'timestamp',timeUnit:'ms'},point.input);
   else delete next.snapshot;
-  try{updateNode(selectedNode.value,{configJson:canonicalWireValue(next)});}
+  try{
+    // 模板的输入与成员关联使用同一份新快照。只联动原配对，保留用户修改过的其他连线。
+    const paired=point&&sourceTarget.value&&selected.value==='input'&&graph.value.edges.some(edge=>
+      edge.from.nodeId==='input'&&edge.from.portId==='reading'&&edge.to.nodeId==='associate'&&edge.to.portId==='sample');
+    if(!paired)return updateNode(selectedNode.value,{configJson:canonicalWireValue(next)});
+    pendingPort.value=null;
+    changeGraph({nodes:graph.value.nodes.map(node=>{
+      if(node.nodeId==='input')return {...node,configJson:canonicalWireValue(next)};
+      if(node.nodeId==='associate'&&node.operatorType==='gewu.member.association'){
+        const config={...configForPage(node.configJson),...point.associate};
+        return {...node,configJson:canonicalWireValue(config)};
+      }
+      return node;
+    })});
+  }
   catch{localError.value='测点配置超出限制，请核对原配置。';}
+}
+const needsOutput=computed(()=>{
+  if(!sourceTarget.value||selectedNode.value?.operatorType!=='gewu.result.output')return false;
+  try{return !configForPage(selectedNode.value.configJson).targets?.length;}catch{return false;}
+});
+function bindOutput(event){
+  if(!writable.value||!needsOutput.value)return;
+  const fields=new FormData(event.currentTarget);
+  const config=configForPage(selectedNode.value.configJson);
+  config.ruleVersion=String(fields.get('version')).trim();
+  config.targets=[{id:String(fields.get('target')).trim(),bindingRevision:String(fields.get('revision'))}];
+  updateNode(selectedNode.value,{configJson:canonicalWireValue(config)});
 }
 function titleChange(event){edit({title:event.target.value},false);}
 function configChange(event){if(selectedNode.value)updateNode(selectedNode.value,{configJson:event.target.value});}
@@ -794,6 +820,13 @@ onBeforeUnmount(()=>editor.discardPreview());
             <input type="number" min="0" step="1" :disabled="!writable||!!state.saving||state.pending"
               :value="associationConfig.validForMillis/1000" @change="changeValidity">
           </label>
+          <form v-if="needsOutput&&writable" :key="selectedNode.nodeId" @submit.prevent="bindOutput">
+            <p class="notice">请指定当前规则的输出目标。服务端会重新核对写入权限。</p>
+            <label>输出规则版本<input name="version" required maxlength="128"></label>
+            <label>输出目标 ID<input name="target" required maxlength="128"></label>
+            <label>目标绑定修订<input name="revision" required pattern="0|[1-9][0-9]{0,127}"></label>
+            <button class="secondary" :disabled="!!state.saving||state.pending">指定输出目标</button>
+          </form>
           <template v-if="inputConfig">
             <p v-if="inputConfig.snapshot" class="small">{{inputConfig.snapshot.groupId}} · R{{inputConfig.snapshot.revision}} · {{inputConfig.fieldPath}}</p>
             <p v-else class="notice">当前草稿缺少测点绑定，请重新选点。</p>

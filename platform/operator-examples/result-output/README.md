@@ -40,4 +40,4 @@ HTTP 正文为 UTF-8 JSON。objectId、outputId 引用原对象与原结果，ev
 | MEMBER_LIMIT / BYTE_LIMIT / RATE_LIMIT | 该分支整份阻断，记录状态，不截断、不沿用旧值，其他分支继续 |
 | OUTPUT_INPUT_CONFLICT / OUTPUT_INTENT_MISMATCH / OUTPUT_STATE_MISMATCH | 终止该轮，核对原身份、包意图或恢复材料，禁止安装部分候选 |
 
-校验、样例与限制见[离线验证记录](verify/README.md)。
+校验、样例与限制见[离线验证记录](verify/README.md)。计算包、发布策略和分区调度的真实 Kafka 回读见[压差联跑记录](verify/joint/README.md)。

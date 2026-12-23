@@ -1,0 +1,32 @@
+asset-input=sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57
+same-asset=sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198
+field-arithmetic=sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e
+gewu-result-output=sha256:48c7c2b8003b5d5e830ffc03473f398c295476726eb8ec7729378e7e51f47d81 sdk=sha256:b57ac5cfbb4564b917d1b9d22bc644b86a5855217e357a488c84ca68148cf9f7
+deduplicated source offset=5
+batch=1 recovered seq=1 steps=1 next=0 digest=sha256:a6dee6e72df14dd61a5bf32540e4a193cabe1b41a7899a78d8b7714f47692002
+batch=1 recovered seq=2 steps=1 next=1 digest=sha256:7cd1014336386a398b0c55a80d266db2b93618d216dc8c3407e2a1d7cea0b3bd
+batch=1 recovered seq=3 steps=1 next=2 digest=sha256:6d7603e82de9e7f5cd313e300f817d6be95fd59f2c3b6371b17074664f02197d
+batch=1 recovered seq=4 steps=1 next=3 digest=sha256:a9c9695998528c2e96b0054329871f7eb8765cd2c6ed4fc9910fdea292a1786c
+batch=1 recovered seq=5 steps=1 next=4 digest=sha256:abe8f78ce6a477411577d5108e6476aeaef2121810d55754ce5a20492fef925f
+batch=1 recovered seq=6 steps=1 next=4 digest=sha256:96368d82967f0e55747a211d7d1a00871412abc42762715615cf7b36c7d1a774
+batch=1 recovered seq=7 steps=1 next=4 digest=sha256:26a8f76482e85c9695192f538fd0b7af0ef857aaf1cbe25cdb9dd5b5f9f6352d
+batch=1 recovered seq=8 steps=1 next=5 digest=sha256:d24c5892745a35843811b4ec3e165fa08e59fe445949466bfd602ebeb5eb0ba3
+batch=1 recovered seq=9 steps=1 next=6 digest=sha256:44b6e6b168f30041f4fb79501bdfda43b8d9a0915db61cc3dd1597bfb9ce2eb6
+batch=1 recovered seq=10 steps=1 next=6 digest=sha256:b1798479609756bb2d7818bfc51ee461defcd89ce950b9a7c4e8b4673292e705
+batch=1 recovered seq=11 steps=1 next=6 digest=sha256:311bc91985368325a9e3c5b0a7d68f0bc870d9fb6bb165e560b5cbf9f48b099b
+batch=1 recovered seq=12 steps=1 next=6 digest=sha256:bd7f17f9961506534b42eb82cd927ba242f5fdadb178937ea4d0767738e1d4ff
+batch=1 recovered seq=13 steps=1 next=6 digest=sha256:421d39ff7d2b0a16872a30a76a621f25e4f4c3136f2e0beff547de7381573480
+batch=1 confirmed=13 epoch=2 Binding[clusterId=9Kjl9cKeTLeFsuP3_92Veg, topicId=Twt4e5ttTh-7VUyDerG1ag, log=gewu-scheduler-51b76e34-2c83-4833-b018-7539a3f1eb5f-0]
+batch=1 steps=13 digest=sha256:a8e3828dc96d482433f31040964ce4daa360895a81c00323aa4c1e639fe88ba1
+batch=4 recovered seq=1 steps=1 next=0 digest=sha256:3f4bf6ecc732f65ff162827882e65df097131d38b2a9cab07525907b285a08c0
+batch=4 recovered seq=2 steps=4 next=4 digest=sha256:248b2e32ed463661d9ba1d968c256c0d3aebd658bd02313c67a035fc9031d0cb
+batch=4 recovered seq=3 steps=1 next=4 digest=sha256:a2f3040b540e26f18b04c34b00c58e23c0b678bdabc81b35b9b84bb4d00661c0
+batch=4 recovered seq=4 steps=1 next=4 digest=sha256:7fd621644c6ce59df178f23429033cfd25575f2dcc72e5f3188a469a4f8134e9
+batch=4 recovered seq=5 steps=2 next=6 digest=sha256:a8373b9cae8e04dccbe9a1662e15ed6a56f8a3b63063c68e5f46c0712376fe50
+batch=4 recovered seq=6 steps=1 next=6 digest=sha256:b1972892d6cf164a71f074394e953ddd1e4777a4a44fe99e473421b4e27f2b97
+batch=4 recovered seq=7 steps=1 next=6 digest=sha256:e791aa4ccd070c7ff66dc3309f77b4e9cbc4a56d83e5f1ec7517266ea21a90fc
+batch=4 recovered seq=8 steps=1 next=6 digest=sha256:562c4250e945bcf911e6e6f701287e9af524974afd59e9baf9f144ef3d1ee66e
+batch=4 recovered seq=9 steps=1 next=6 digest=sha256:93480e8e2d74dfe8438da0c556cb9e630478e7ef4294356af8607cfe66e55db5
+batch=4 confirmed=9 epoch=2 Binding[clusterId=9Kjl9cKeTLeFsuP3_92Veg, topicId=13ueA5C6R5i1OrrukYTInA, log=gewu-scheduler-7dad6780-28a1-4221-85f0-14be31a46119-0]
+batch=4 steps=13 digest=sha256:a8e3828dc96d482433f31040964ce4daa360895a81c00323aa4c1e639fe88ba1
+window=(0,10] counts=5/4/2 point=5, at=15 repeat=1 fresh=0

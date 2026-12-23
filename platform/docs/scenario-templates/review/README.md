@@ -46,3 +46,16 @@ node tests/acceptance/scenario-bundle.mjs
 
 - 第 4 批可独立合并目录、草稿和前端异常处理。归档时主线已到 `da1e181`，与本次变更无同名文件，合入后需复测选点和画布。C42 需核对真实请求与修订模型、权威授权、停用并发、两组独立草稿、去凭据、重启回读和审计。样本中的成功回执不证明这些能力。
 - FE07 需提供同一修订的整图试算报告、断言、覆盖和隔离执行证据，并联验模板审阅、创建与查证。现有独立规则复制不代替模板创作。FE08 接续完整升级与三方差异。
+
+## 合并回归
+
+2026-12-23 在 Windows 上将 `d00adde` 合入 `3cf737b`，对[合并提交 5b25792](https://github.com/dengmawei/multimodal-rule-engine/commit/5b25792cc2ec498a8bfbf3121afd29c9ca6f56d3)执行下列检查。Node.js、Playwright 和 Chrome 版本同上。工作目录为 `platform/workbench-ui`。
+
+| 命令 | 实测 |
+| --- | --- |
+| `npm.cmd test` | 150 项通过，失败、跳过、取消均为 0 |
+| `npm.cmd run build` | 类型检查与生产构建通过。Vite 提示主包 500.68 kB，超过 500 kB 建议值 |
+| `node tests/acceptance/scenario-bundle.mjs` | 直达 R1 后只创建一次。停用后仍可编辑原图，重新登录读回图修订 1、来源 R1，符合预期 |
+| `npm.cmd run test:browser` | Chrome 全量 143 项通过，耗时 7.1 分钟。包括场景模板 9 项、业务资产 21 项、压差画布 2 项和均温画布 14 项 |
+
+本轮复核了合并后的前端和回环样本。未运行全量 Maven、真实 C42、FE07 服务、MySQL 或 Nginx 联验。
