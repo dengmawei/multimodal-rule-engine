@@ -74,6 +74,16 @@ const requestPath=(space,kind,id)=>`/api/workbench/spaces/${identity(space)}/gra
 /** 专用图接口继续复用现有仅内存凭据、同源 HTTP 和响应额度。 */
 export class GraphApi {
   constructor(client,space){this.client=client;this.space=identity(space);}
+  outputTargets(){
+    return this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
+      array(rows,256).map(target=>{
+        exactFields(target,['id','spaceId','objectId','bindingRevision','kind','fields'],
+          ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis']);
+        identity(target.id);identity(target.objectId);revision(target.bindingRevision);
+        if(target.spaceId!==this.space||!['POINT','HTTP'].includes(target.kind))throw new Error('RESPONSE_INVALID');
+        return {...target,authorized:true,label:target.kind==='POINT'?'虚拟测点':'HTTP'};
+      }));
+  }
   directory(after=null){
     const path=`/api/workbench/spaces/${this.space}/graph-directory`+(after?'/after/'+identity(after):'');
     return this.client.checked(this.client.call(path),page=>{

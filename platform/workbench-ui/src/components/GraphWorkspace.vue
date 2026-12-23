@@ -22,6 +22,10 @@ import {snapshotRef} from '../assets/model.js';
 import {streamRef} from '../acquisition/stream.js';
 import {mismatch,restriction,sameBinding,verifyReference} from '../catalog/package-reference.js';
 import GraphNodeConfig from './GraphNodeConfig.vue';
+import {defineAsyncComponent} from 'vue';
+import {operatorType as outputType} from '../graph/outputs/output-model.js';
+const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
+const outputsOpen=ref(false);
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
 import {readFailure} from '../shared/interaction.js';
@@ -547,12 +551,33 @@ function issueFor(edge){
   return state.value.analysisCurrent&&state.value.analysis?.diagnostics.some(row=>row.edgeId===edge.edgeId&&row.severity==='ERROR')
     ?'待修复':'';
 }
+// 新输出包在首次映射完成前还不能描述端口。只展示它声明的单输入，仍由正式规划验证。
+function displayPorts(node){
+  return analysisNode(node)?.ports??(node.operatorType===outputType&&exactPackage(node)
+    ?[{direction:'INPUT',portId:'result'}]:null);
+}
+function applyOutputs(base,change,nodeId){
+  const current=draftRevision(props.space,state.value);
+  outputsOpen.value=false;
+  if(!writable.value||!props.active||!current||Object.keys(base).some(k=>base[k]!==current[k])
+      ||state.value.pending||state.value.saving||state.value.conflict||!state.value.analysisCurrent){
+    localError.value='STALE_NODE_CONFIG';return;
+  }
+  selection(change.graph.nodes.find(n=>n.nodeId===nodeId));
+  edit(change);
+  hint.value='结果输出已更新，请核对预览后保存草稿。';
+}
 function openConfig(node){
   const item=exactPackage(node);
   if(!item)return;
   // 连续配置时合并中间预览。若停留在表单，仍要解析刚连好的上游字段。
   if(!state.value.analysisCurrent&&!state.value.analyzing)schedulePreview(1600);
   selection(node);localError.value='';
+  if(node.operatorType===outputType){
+    outputsOpen.value=true;
+    if(writable.value&&!state.value.analyzing)explicitPreview();
+    return;
+  }
   void config.value.open({...node,...draftRevision(props.space,state.value)},item);
 }
 function applyConfig(binding,json,choices){
@@ -567,6 +592,7 @@ function applyConfig(binding,json,choices){
   hint.value=titleOf(node)+' 已更新，保存草稿后生效。';
 }
 function resetEditing(){
+  outputsOpen.value=false;
   history.length=0;future.length=0;syncHistory();localError.value='';hint.value='';clearTimeout(previewTimer);
   referenceTicket++;referenceId.value='';reference.value=null;referenceError.value='';readingReference.value=false;
   switcher.value=false;selected.value='';pendingPort.value=null;zoom.value=1;
@@ -579,7 +605,7 @@ watch(()=>state.value.draft,(current,previous)=>{
 watch(()=>props.active,active=>{
   navigation++;
   listing.value=false;
-  if(!active){clearTimeout(previewTimer);config.value?.close();}
+  if(!active){clearTimeout(previewTimer);config.value?.close();outputsOpen.value=false;}
   else if(props.access)void listRules();
 },{immediate:true});
 watch(()=>draft.value?.revision,()=>{hint.value='';if(props.active&&props.access)void listRules();});
@@ -772,9 +798,9 @@ onBeforeUnmount(()=>editor.discardPreview());
         @select="selection" @move="moveNode" @drop="drop" @cancel="pendingPort=null">
         <template #default="{node}">
             <button class="text-button" :disabled="!exactPackage(node)" @click="openConfig(node)">配置</button>
-            <small v-if="!analysisNode(node)" class="port-help">{{state.analyzing?'解析端口中…':!exactPackage(node)?'原包不可用':state.analysisCurrent?'检查参数与诊断':'配置后预览端口'}}</small>
+            <small v-if="!displayPorts(node)" class="port-help">{{state.analyzing?'解析端口中…':!exactPackage(node)?'原包不可用':state.analysisCurrent?'检查参数与诊断':'配置后预览端口'}}</small>
             <div v-else class="graph-ports">
-              <button v-for="port in analysisNode(node)?.ports||[]" :key="port.portId" class="graph-port"
+              <button v-for="port in displayPorts(node)" :key="port.portId" class="graph-port"
                 :data-match="inputState(node,port)" :aria-invalid="inputState(node,port)==='rejected'"
                 :aria-label="(port.direction==='INPUT'?'输入 ':'输出 ')+port.portId"
                 :class="{'graph-port-selected':pendingPort?.nodeId===node.nodeId&&pendingPort.portId===port.portId}"
@@ -925,6 +951,10 @@ onBeforeUnmount(()=>editor.discardPreview());
       <p v-if="state.receipt" class="muted" data-testid="graph-receipt">{{ state.receipt.phase==='COMMITTED'?'已保存修订 '+state.receipt.resultRevision:state.receipt.phase }}
         · <code>{{ state.receipt.saveId }}</code></p>
     </div>
+    <CanvasOutputs v-if="active&&outputsOpen&&selectedNode?.operatorType===outputType&&exactPackage(selectedNode)"
+      :state="state" :api="api" :selected="selected" :available="exactPackage"
+      :writable="writable&&!state.pending&&!state.saving&&!state.conflict"
+      @close="outputsOpen=false" @apply="applyOutputs" @preview="explicitPreview"/>
     <GraphNodeConfig :references="inherited" :sources="sources" ref="config" :api="client" :space="space" :plugin-origin="pluginOrigin" @apply="applyConfig"/>
   </section>
 </template>

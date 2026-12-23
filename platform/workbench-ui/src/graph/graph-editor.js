@@ -12,7 +12,11 @@ export function fieldReferences(draft){
     if(!configs.has(target)){
       try{configs.set(target,JSON.parse(target.configJson));}catch{return false;}
     }
-    return configs.get(target)?.[ref.parameter]===ref.fieldId;
+    const config=configs.get(target);
+    if(target.operatorType==='gewu.result.publish'){
+      return Array.isArray(config?.fields)&&config.fields.some(f=>f?.name===ref.parameter&&f.source===ref.fieldId);
+    }
+    return config?.[ref.parameter]===ref.fieldId;
   });
 }
 

@@ -9,6 +9,8 @@ const items=['压力读数','同泵配对','机组统计'].map((displayName,i)=>
   catalogGeneration:'7',operatorType:'pump.'+['pressure','pair','stats'][i],
   packageDigest:'sha256:'+String(i+1).repeat(64),selection:'LISTED',state:'AVAILABLE'
 }));
+items.push({...items[2],displayName:'结果输出',operationId:'install-3',packageId:'gewu-result-output',
+  operatorType:'gewu.result.publish',packageDigest:'sha256:'+'4'.repeat(64)});
 const binding=(nodeId,i,config={})=>({
   nodeId,packageDigest:items[i].packageDigest,catalogGeneration:'7',
   operatorType:items[i].operatorType,configJson:JSON.stringify(config)
@@ -31,7 +33,13 @@ function analysis(graph){
       output('difference','ROW','delta','DECIMAL','MPa',[]),output('paired','COLLECTION','members','ARRAY',null,['rows'])],
     group:[input('rows','COLLECTION','members','OBJECT[]')]
   };
-  return {status:'PARTIAL',diagnostics:[],nodes:graph.nodes.map(node=>({...node,validationAttempt:'check',
+  ports.pair[2].fields[0].outputSpec={type:'DECIMAL:8:2'};
+  ports.publish=[input('result','ROW','delta','DECIMAL(8,2)','MPa')];
+  // 空配置尚无输入契约，上游仍可用于首次映射。
+  const resolved=graph.nodes.filter(n=>n.nodeId!=='publish'||JSON.parse(n.configJson).target);
+  const diagnostics=graph.nodes.some(n=>n.nodeId==='publish')
+    ?[{severity:'ERROR',nodeId:'pair',code:'NODE_EXECUTION_EVIDENCE_REQUIRED'}]:[];
+  return {status:diagnostics.length?'INVALID':'PARTIAL',diagnostics,nodes:resolved.map(node=>({...node,validationAttempt:'check',
     normalizedConfigJson:node.configJson,ports:ports[node.nodeId]}))};
 }
 let vite,origin;
@@ -64,6 +72,7 @@ async function setup(page){
     const body=request.postDataJSON();
     if(path.endsWith('/operator-access'))return send({actorId:'editor',spaceId:'plant',graphWrite:true,manage:false,upload:false});
     if(path.endsWith('/catalog'))return send({items,nextAfter:null});
+    if(path.endsWith('/plant/output-targets'))return state.refused?send({code:'FORBIDDEN'},403):send(state.targets??[]);
     if(path.endsWith('/graph-directory'))return send({items:[{graphId,title,revision:state.revision,analysisState:'PARTIAL'}],nextAfter:null});
     if(path.endsWith('/graphs/pressure'))return send({graphId,title,revision:state.revision,
       graphJson:JSON.stringify(state.graph),editorStateJson:JSON.stringify(state.editor),analysis:analysis(state.graph)});
@@ -205,4 +214,94 @@ test('窄屏键盘误接滚动到目标，切换节点后取消连线',async({pa
   await paired.press('Escape');
   await expect(rows).toHaveAttribute('data-match','');
   await expect(page.getByTestId('graph-edge')).toHaveCount(0);
+});
+
+test('正式画布从空结果节点连线、映射、保存再读，并处理授权撤回',async({page})=>{
+  await page.setViewportSize({width:1600,height:960});
+  const state=await setup(page);
+  state.graph.nodes[3]=binding('publish',3);
+  state.editor.positions.publish=state.editor.positions.group;
+  delete state.editor.positions.group;
+  state.targets=[{id:'receipt',objectId:'P001',spaceId:'plant',kind:'HTTP',bindingRevision:'9',
+    fields:{dp:{type:'DECIMAL:8:2',unit:'MPa'}}}];
+  await open(page);
+  await port(page,'pair','输出 difference').click();
+  await port(page,'publish','输入 result').click();
+  await expect(page.getByTestId('graph-edge')).toHaveCount(1);
+  const configure=button(node(page,'publish'),'配置');
+  await configure.click();
+  const panel=page.getByRole('dialog',{name:'配置结果输出'});
+  const apply=button(panel,'应用到草稿');
+  await panel.getByLabel('规则版本').fill('v1');
+  await panel.getByLabel('授权目标').selectOption('receipt');
+  await expect(apply).toBeDisabled();
+  await panel.getByLabel('映射 dp').selectOption('delta');
+  await panel.getByLabel('发布策略').selectOption('ON_CHANGE');
+  await expect(apply).toBeDisabled();
+  await panel.getByRole('checkbox',{name:'dp'}).check();
+  await capture(page,'output-canvas');
+  await apply.click();
+  await expect(panel).toHaveCount(0);
+  await button(page,'撤销').click();
+  await configure.click();
+  await expect(panel.getByLabel('授权目标')).toHaveValue('');
+  await button(panel,'取消').click();
+  await button(page,'重做').click();
+  await button(page,'保存草稿').click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 8');
+  expect(JSON.parse(state.graph.nodes[3].configJson)).toEqual({sourceNode:'pair',sourcePort:'difference',
+    structure:'ROW',ruleVersion:'v1',target:'receipt',bindingRevision:'9',kind:'HTTP',
+    fields:[{source:'delta',name:'dp',spec:{type:'DECIMAL:8:2',unit:'MPa'}}],publish:'ON_CHANGE',compare:['dp']});
+  expect(state.editor.fieldReferences).toMatchObject([{target:'publish',parameter:'dp',nodeId:'pair',
+    portId:'difference',fieldId:'delta',toPort:'result'}]);
+  await open(page);
+  await node(page,'publish').locator('.graph-node-handle').click();
+  await button(page,'设置参数').click();
+  await expect(panel.getByLabel('映射 dp')).toHaveValue('delta');
+  await expect(panel.getByRole('checkbox',{name:'dp'})).toBeChecked();
+  await panel.getByLabel('发布策略').selectOption('PERIODIC');
+  await expect(apply).toBeEnabled();
+  state.refused=true;
+  await button(panel,'刷新目标').click();
+  await expect(panel).toContainText('授权目标加载失败');
+  await expect(apply).toBeDisabled();
+  state.refused=false;
+  await button(panel,'刷新目标').click();
+  await expect(apply).toBeEnabled();
+  state.targets=[];
+  await button(panel,'刷新目标').click();
+  await expect(panel).toContainText('当前空间暂无授权目标');
+  await expect(apply).toBeDisabled();
+  await button(panel,'取消').click();
+  expect(state.revision).toBe('8');
+});
+
+test('结果节点只能接一条流，虚拟测点保持逐次且取消不会写入草稿',async({page})=>{
+  const state=await setup(page);
+  state.graph.nodes[3]=binding('publish',3);
+  state.editor.positions.publish=state.editor.positions.group;
+  delete state.editor.positions.group;
+  state.targets=[{id:'pressurePoint',objectId:'P001',spaceId:'plant',kind:'POINT',bindingRevision:'2',
+    fields:{delta:{type:'DECIMAL:8:2',unit:'MPa'}}}];
+  state.graph.edges=[{edgeId:'pipe',from:{nodeId:'pair',portId:'difference'},to:{nodeId:'publish',portId:'result'}}];
+  await open(page);
+  await port(page,'in','输出 reading').click();
+  await port(page,'publish','输入 result').click();
+  await expect(page.getByTestId('graph-edge')).toHaveCount(1);
+  await expect(page.getByText(/每个结果节点只能连接一条结果流/)).toBeVisible();
+  const panel=page.getByRole('dialog',{name:'配置结果输出'});
+  for(const action of ['取消','应用到草稿']){
+    await button(node(page,'publish'),'配置').click();
+    await panel.getByLabel('规则版本').fill('v1');
+    await expect(panel.getByLabel('授权目标')).toHaveValue('');
+    await panel.getByLabel('授权目标').selectOption('pressurePoint');
+    await expect(panel.getByLabel('发布策略')).toHaveCount(0);
+    await expect(panel).toContainText('每次有效结果都更新');
+    await button(panel,action).click();
+    await expect(panel).toHaveCount(0);
+  }
+  await button(page,'保存草稿').click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 8');
+  expect(JSON.parse(state.graph.nodes[3].configJson)).toMatchObject({kind:'POINT',
+    target:'pressurePoint',publish:'EVERY_RESULT',sourcePort:'difference'});
 });

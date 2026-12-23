@@ -38,6 +38,11 @@ public final class GraphWorkbenchController {
     this.trials = trials;
   }
 
+  @GetMapping("/output-targets")
+  public Object outputTargets(@PathVariable String space, HttpServletRequest request, HttpServletResponse response) {
+    return workbench.outputTargets(caller(space, request, response), space);
+  }
+
   @GetMapping("/scenario-templates")
   public Object scenarioDirectory(@PathVariable String space,
       HttpServletRequest request, HttpServletResponse response) {

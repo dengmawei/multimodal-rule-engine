@@ -143,7 +143,8 @@ public class GraphWorkbenchConfiguration {
         : new HttpPointSnapshots(ServiceEndpoint.configured(null, service, balancer.getIfAvailable()), timeout);
     return new GraphWorkbenchService(drafts, intents, coordinator, client, analyzer, planner,
         new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader,
-            () -> env.getProperty("gewu.graph-workbench.result-target-grants", "")));
+            () -> env.getProperty("gewu.graph-workbench.result-target-grants", ""),
+            () -> env.getProperty("gewu.graph-workbench.output-targets", "[]")));
   }
 
   @Bean

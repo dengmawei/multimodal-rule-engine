@@ -462,3 +462,21 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 - `gewu.run-start.point-transfer-wait-millis` 默认 30000，范围 100 至 240000 毫秒。覆盖准备和争用控制行的时间。到期不能强行激活，浏览器超时只查原请求。
 
 每个目标的令牌在仓库外 `gewu.run-start.runtime-file` 指向的普通 Properties 文件中按 `point.target.<标识>.<修订>.token` 提供。无默认值，直接填写原始令牌，不解析 Spring 占位符。启用前核实原有积压责任，保留原目标、原绑定与查证地址。改变接收端时另发绑定修订。独占环境的复跑步骤见[均温交接](../docs/point-transfer/README.md)。
+
+## 正式画布的结果输出目标
+
+在算子目录上架 `gewu-result-output` 1.0.0（`gewu.result.publish`）。在工作台服务的 Nacos 配置中设置
+`gewu.graph-workbench.output-targets`，值为一个 **JSON 数组字符串**，默认 `[]`。以下仅演示格式，实际部署请按空间授权，不要直接导入示例。
+
+```yaml
+gewu:
+  graph-workbench:
+    output-targets: >-
+      [{"spaceId":"plant-a","objectId":"P001","id":"receipt","kind":"HTTP","bindingRevision":"9","fields":{"dp":{"type":"DECIMAL:8:2","unit":"MPa"}}},
+       {"spaceId":"plant-a","objectId":"P001","id":"pressurePoint","kind":"POINT","bindingRevision":"2","fields":{"delta":{"type":"DECIMAL:8:2","unit":"MPa"}}}]
+```
+
+- `spaceId` 对应工作空间，`objectId` 须匹配上游业务对象键，`id` 在空间内唯一。目标、对象、字段或权限变化时更新 `bindingRevision`，不要复用旧修订。删除授权后重新预览。这里不配置地址、令牌和连接凭据。
+- `fields` 是目标必填字段。按上游实际类型填写，例如浮点数用 `FLOAT64`，定点数用 `DECIMAL:8:2`。虚拟点只允许一个标量。HTTP 集合目标需要 `MEMBERS` 类型和按列名升序的 `columns`（每列包含 `name` 与 `type`），并设置 `acceptsMembers: true`、`maxMembers`、`maxBytes` 和 `minIntervalMillis`。
+- 在规则编排中将上游输出接到 `result`，点击结果节点的“配置”，选择对象、填写规则版本、选择授权目标，核对字段和策略，点击“应用到草稿”后保存。每个目标使用一个节点。同一结果流可按上游连接上限分发。规则版本由业务指定，与编辑器草稿修订、目标绑定修订分别维护。
+- 工作台通过 `GET /api/workbench/spaces/{space}/output-targets` 返回当前空间可见的目标声明。规划时由服务端重新查验目标和修订，实际包校验类型及单位。旧均温包 `gewu.result.output` 继续读取 `result-target-grants`。新目录只供编辑及规划，不代替执行计划准入、建点、HTTP 发送或回执确认。

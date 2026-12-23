@@ -71,7 +71,8 @@ export function sourceKey(field) {
   return JSON.stringify([
     field.node?.nodeId ?? field.id, field.node?.packageDigest,
     field.node?.catalogGeneration, field.revision, field.fromPort, field.toPort,
-    field.path, field.kind, field.type, field.meaning, field.unit
+    field.path, field.kind, field.type, field.meaning, field.unit,
+    ...(field.outputSpec?[canonicalWireValue(field.outputSpec)]:[])
   ]);
 }
 
@@ -131,12 +132,14 @@ export function upstreamFields(graph,analysis,nodeId){
   const result=[];
   const errors=(analysis?.diagnostics??[]).filter(issue=>issue.severity==='ERROR');
   for(const edge of graph.edges.filter(e=>e.to.nodeId===nodeId)){
-    if(errors.some(issue=>issue.edgeId===edge.edgeId
+    // 结果包要先选字段才能描述输入。允许用本次已解析的上游修复映射，不把候选视为连线通过。
+    const mapping=edge.to.portId==='result'&&graph.nodes.some(n=>n.nodeId===nodeId&&n.operatorType==='gewu.result.publish');
+    if(errors.some(issue=>(!mapping&&issue.edgeId===edge.edgeId)
       ||(issue.nodeId===edge.from.nodeId&&['BINDING_MISSING','SNAPSHOT_MISMATCH','MEMBERS_CHANGED','BLOCKED_BY_UPSTREAM'].includes(issue.code))))continue;
     const from=graph.nodes.find(n=>n.nodeId===edge.from.nodeId);
     const node=analysis?.nodes?.find(n=>n.nodeId===from?.nodeId&&n.packageDigest===from.packageDigest&&n.catalogGeneration===from.catalogGeneration);
     const port=node?.ports.find(p=>p.direction==='OUTPUT'&&p.portId===edge.from.portId);
-    if(port?.guidance){
+    if(port?.guidance&&!mapping){
       const target=graph.nodes.find(n=>n.nodeId===nodeId);
       const resolved=analysis.nodes.find(n=>n.nodeId===nodeId&&n.packageDigest===target?.packageDigest
         &&n.catalogGeneration===target?.catalogGeneration);
@@ -145,7 +148,9 @@ export function upstreamFields(graph,analysis,nodeId){
       if(check&&check.code!=='MATCH')continue;
     }
     for(const field of port?.fields??[]){
-      result.push({...field,node:from,fromPort:port.portId,toPort:edge.to.portId});
+      const exact=mapping&&field.outputSpec;
+      result.push({...field,...(exact&&{type:exact.type,columns:exact.columns}),
+        node:from,fromPort:port.portId,toPort:edge.to.portId});
     }
   }
   return result;

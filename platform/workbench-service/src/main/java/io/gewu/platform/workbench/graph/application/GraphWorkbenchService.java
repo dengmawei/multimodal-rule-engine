@@ -25,7 +25,12 @@ public final class GraphWorkbenchService {
       String phase,String reason,String waitingCode,String resultRevision,String analysisState) {}
   public record Preview(String graphId,String saveId,String revision,String inputFingerprint,Analysis analysis) {}
   public record Issue(String code,String severity,String nodeId,String edgeId,String portId,String fieldPath) {}
-  public record FieldChoice(String path, String type, String unit, String meaning, String kind) {}
+  public record MemberColumn(String name, String type) {}
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record OutputSpec(String type, List<MemberColumn> columns) {}
+  public record FieldChoice(String path, String type, String unit, String meaning, String kind,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      OutputSpec outputSpec) {}
   public record Port(String portId, String direction,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
       List<FieldChoice> fields,
@@ -53,7 +58,27 @@ public final class GraphWorkbenchService {
     String label = type instanceof ValueType.Primitive primitive ? primitive.name()
         : type instanceof ValueType.DecimalType ? "DECIMAL"
         : type instanceof ValueType.ArrayType ? "ARRAY" : "OBJECT";
-    return new FieldChoice(path, label, field.unit(), field.meaning(), kind);
+    return new FieldChoice(path, label, field.unit(), field.meaning(), kind, outputSpec(type));
+  }
+
+  // 旧表单仍读取简短类型。输出映射必须精确到小数位和成员列，不能按显示名称猜测。
+  static OutputSpec outputSpec(ValueType type) {
+    if (type instanceof ValueType.DecimalType) return new OutputSpec(scalarName(type), null);
+    if (!(type instanceof ValueType.ArrayType array)
+        || !(array.elementType() instanceof ValueType.ObjectType row)) return null;
+    var columns = new ArrayList<MemberColumn>();
+    for (var entry : new TreeMap<>(row.fields()).entrySet()) {
+      var name = scalarName(entry.getValue().type());
+      if (!entry.getValue().required() || name == null) return null;
+      columns.add(new MemberColumn(entry.getKey(), name));
+    }
+    return new OutputSpec("MEMBERS", List.copyOf(columns));
+  }
+
+  private static String scalarName(ValueType type) {
+    if (type instanceof ValueType.Primitive primitive) return primitive.name();
+    if (type instanceof ValueType.DecimalType d) return "DECIMAL:" + d.precision() + ":" + d.scale();
+    return null;
   }
   public record Node(String nodeId,String packageDigest,String catalogGeneration,String validationAttempt,
       String normalizedConfigJson,List<Port> ports) {}
@@ -106,6 +131,11 @@ public final class GraphWorkbenchService {
 
   private static Created created(GraphWriteReceipt receipt) {
     return new Created(receipt.graphId(),receipt.requestId(),receipt.resultRevision());
+  }
+
+  public Collection<JsonNode> outputTargets(String bearer, String space) {
+    saves.authorize(bearer, space, false);
+    return points.directory(new Identity(space)).values();
   }
 
   public GraphDraftStore.Page directory(String bearer, String space, String after) {

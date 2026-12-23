@@ -9,3 +9,5 @@ gewu.t05.package-service-id=package-service
 
 # 均温规划必需，Nacos 按空间/目标/绑定修订授权，逗号分隔，如 plant-a/A/7。默认空，拒绝所有目标。
 gewu.graph-workbench.result-target-grants=
+# Nacos 通用结果目标授权，配置 gewu.result.publish 时必需。默认空数组，禁止所有写点和 HTTP 目标。格式见配置说明。
+gewu.graph-workbench.output-targets=[]

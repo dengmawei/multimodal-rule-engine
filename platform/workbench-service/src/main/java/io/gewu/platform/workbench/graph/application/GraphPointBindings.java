@@ -25,14 +25,24 @@ public final class GraphPointBindings {
   private static final String ASSOCIATION = "gewu.member.association";
   private final Reader reader;
   private final Supplier<String> targetGrants;
+  private final Supplier<String> outputTargets;
 
   public GraphPointBindings(Reader reader) {
     this(reader, () -> "");
   }
 
   public GraphPointBindings(Reader reader, Supplier<String> targetGrants) {
+    this(reader, targetGrants, () -> "[]");
+  }
+
+  public GraphPointBindings(Reader reader, Supplier<String> targetGrants, Supplier<String> outputTargets) {
+    this.outputTargets = outputTargets;
     this.reader = reader;
     this.targetGrants = targetGrants;
+  }
+
+  Map<String, JsonNode> directory(Identity space) {
+    return OutputTargets.read(outputTargets.get(), space);
   }
 
   record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures,
@@ -46,10 +56,22 @@ public final class GraphPointBindings {
     var references = new HashMap<String, SnapshotRef>();
     var loaded = new HashMap<SnapshotRef, AssetBindingSnapshot>();
     var unavailable = new HashSet<SnapshotRef>();
+    Map<String, JsonNode> directory = null;
     for (var node : graph.nodes()) {
       var id = new Identity(node.nodeId());
       contexts.put(id, base);
       var type = node.packageBinding().operatorType();
+      if (OutputTargets.OPERATOR.equals(type)) {
+        if (directory == null) directory = directory(space);
+        var resource = OutputTargets.resolve(directory, GraphDocuments.read(node.configJson()));
+        if (resource == null) {
+          failures.put(node.nodeId(), new GraphSemanticAnalyzer.Issue(
+              "TARGET_SCOPE_DENIED", node.nodeId(), null, "result", "target", null));
+        } else {
+          contexts.put(id, new Context(base.revision(), Map.of(resource.resourceId(), resource)));
+        }
+        continue;
+      }
       if ("gewu.result.output".equals(type)) {
         var targets = targetContext(space, base, GraphDocuments.read(node.configJson()), grants);
         if (targets == null) {

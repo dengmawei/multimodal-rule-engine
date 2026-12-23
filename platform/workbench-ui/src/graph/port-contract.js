@@ -26,6 +26,10 @@ export function portDecision(graph,analysis,from,to){
   for(const [end,side,direction] of /** @type {const} */([[from,'from','OUTPUT'],[to,'to','INPUT']])){
     const node=graph.nodes.find(n=>n.nodeId===end.nodeId);
     if(!node)return {error:'原节点已移除，请重新选择。'};
+    if(side==='to'&&node.operatorType==='gewu.result.publish'){
+      if(end.portId!=='result')return {error:'请选择结果节点的 result 输入口。'};
+      if(graph.edges.some(edge=>edge.to.nodeId===end.nodeId))return {error:'每个结果节点只能连接一条结果流。'};
+    }
     const row=resolvedNode(node,analysis);
     const port=row?.ports.find(p=>p.portId===end.portId&&p.direction===direction);
     if(row&&!port)return {error:'端口不存在或方向不符，请重新选择。'};

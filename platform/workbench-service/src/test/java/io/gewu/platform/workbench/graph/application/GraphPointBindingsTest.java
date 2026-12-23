@@ -1,6 +1,7 @@
 package io.gewu.platform.workbench.graph.application;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
@@ -82,6 +83,120 @@ class GraphPointBindingsTest {
       assertTrue(result.failures().containsKey("out"));
       assertEquals("TARGET_SCOPE_DENIED", result.failures().get("out").code());
     }
+  }
+
+  @Test void outputDirectoryIsScopedAndRecheckedForEveryPreview() throws Exception {
+    var row = """
+        {"spaceId":"plant-a","objectId":"P101","id":"delivery","bindingRevision":"7",
+         "kind":"HTTP","fields":{"dp":{"type":"DECIMAL:8:2","unit":"MPa"}}}
+        """;
+    var nodes = graph(reference()).nodes();
+    for (var kind : List.of("HTTP", "POINT")) {
+      var output = new LogicalGraph.Node("out",
+          new GraphPackageBinding(nodes.get(0).packageBinding().digest(), "gewu.result.publish", 2),
+          """
+          {"target":"delivery","bindingRevision":"7","kind":"%s"}
+          """.formatted(kind));
+      var input = new LogicalGraph(List.of(output, nodes.get(2)), List.of());
+      var target = row.replace("HTTP", kind);
+      var directory = new java.util.concurrent.atomic.AtomicReference<>("[" + target + "]");
+      var bindings = new GraphPointBindings((token, ref, budget) -> fail(), () -> "", directory::get);
+      assertTrue(bindings.directory(new Identity("plant-b")).isEmpty());
+      var result = bindings.prepare("user", space, input, base, System.nanoTime() + 1_000_000_000);
+      assertTrue(result.contexts().get(new Identity("mean")).resources().isEmpty());
+      var resource = result.contexts().get(new Identity("out")).resources().get(new Identity("delivery"));
+      assertEquals(Set.of(kind.equals("HTTP") ? "result.publish" : "point.write"), resource.permittedActions());
+      assertEquals(new PublicValue.TextValue("P101"), resource.description().values().get("objectId"));
+
+      for (var denied : List.of(target.replace("plant-a", "plant-b"), target.replace("7", "8"),
+          target.replace(kind, kind.equals("HTTP") ? "POINT" : "HTTP"), "")) {
+        directory.set("[" + denied + "]");
+        var failed = bindings.prepare("user", space, input, base, System.nanoTime() + 1_000_000_000);
+        assertEquals("TARGET_SCOPE_DENIED", failed.failures().get("out").code());
+      }
+      for (var invalid : List.of(target + "," + target, target.replace("\"unit\"", "\"token\""))) {
+        directory.set("[" + invalid + "]");
+        assertThrows(io.gewu.platform.workbench.graph.domain.GraphException.class, () -> bindings.directory(space));
+      }
+    }
+  }
+
+  @Test void directoryEndpointChecksAuthorityBeforeReadingAndNeverCachesTargets() throws Exception {
+    var bearer = "Bearer " + "A".repeat(40);
+    var authority = org.mockito.Mockito.mock(GraphSaveCoordinator.class);
+    org.mockito.Mockito.when(authority.authorize(bearer, "plant-b", false))
+        .thenThrow(new GraphException("FORBIDDEN", 403));
+    var reads = new AtomicInteger();
+    var points = new GraphPointBindings((token, ref, budget) -> fail(), () -> "", () -> {
+      reads.incrementAndGet();
+      return """
+          [{"spaceId":"plant-a","objectId":"P001","id":"receipt","kind":"HTTP","bindingRevision":"9",
+            "fields":{"dp":{"type":"DECIMAL:8:2","unit":"MPa"}}},
+           {"spaceId":"plant-b","objectId":"P002","id":"private","kind":"POINT","bindingRevision":"7",
+            "fields":{"value":{"type":"FLOAT64"}}}]
+          """;
+    });
+    var service = new GraphWorkbenchService(null, null, authority, null, null, null, null,
+        Duration.ofSeconds(5), points);
+    var controller = new io.gewu.platform.workbench.graph.api.GraphWorkbenchController(service, null, null);
+    var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
+    var path = "/api/workbench/spaces/{space}/output-targets";
+    assertEquals(401, mvc.perform(get(path, "plant-a")).andReturn().getResponse().getStatus());
+    assertEquals(403, mvc.perform(get(path, "plant-b").header("Authorization", bearer))
+        .andReturn().getResponse().getStatus());
+    assertEquals(0, reads.get());
+
+    var response = mvc.perform(get(path, "plant-a").header("Authorization", bearer)).andReturn().getResponse();
+    org.mockito.Mockito.verify(authority).authorize(bearer, "plant-a", false);
+    assertEquals(200, response.getStatus());
+    assertEquals("no-store", response.getHeader("Cache-Control"));
+    var rows = GraphDocuments.read(response.getContentAsString());
+    assertEquals(1, rows.size());
+    assertEquals("receipt", rows.get(0).path("id").asString());
+    assertEquals("DECIMAL:8:2", rows.get(0).path("fields").path("dp").path("type").asString());
+  }
+
+  @Test void canvasMappingResolvesWithTheActualOutputPackage() {
+    var targets = OutputTargets.read("""
+        [{"spaceId":"plant-a","objectId":"P001","id":"receipt","kind":"HTTP","bindingRevision":"9",
+          "fields":{"dp":{"type":"DECIMAL:8:2","unit":"MPa"}}}]
+        """, space);
+    var json = """
+        {"sourceNode":"pair","sourcePort":"difference","structure":"ROW","ruleVersion":"v1",
+         "kind":"HTTP","target":"receipt","bindingRevision":"9","publish":"ON_CHANGE","compare":["dp"],
+         "fields":[{"source":"delta","name":"dp","spec":{"type":"DECIMAL:8:2","unit":"MPa"}}]}
+        """;
+    var snapshot = OutputTargets.resolve(targets, GraphDocuments.read(json));
+    var config = new ConfigurationJsonCodec().canonicalize(json);
+    var context = new ResolveContext(new Identity("publish"), base.revision(),
+        Map.of(snapshot.resourceId(), snapshot), Set.of("PORT_DISCOVERY_V1"), new ResolveContext.Binding(
+            PackageDigest.ofBytes(new byte[]{1}), OutputTargets.OPERATOR, config.fingerprint()));
+    var contract = new EventContract(new Identity("pressure"), Set.of("ROW"), Map.of("delta",
+        new EventContract.Field(new ValueType.DecimalType(8, 2), true, "MPa", null)),
+        new EventContract.KeySemantics("pump", List.of("entityKey"), new Identity("text")),
+        new EventContract.TimeSemantics(EventContract.TimeDomain.EVENT_TIME, "eventTime", 1_000_000, Map.of()),
+        new EventContract.ChangeSemantics(Set.of(EventContract.ChangeMode.APPEND), List.of(), false),
+        Set.of("ORIGINAL_VALID"));
+    var edge = new InputContracts.Binding(new Identity("edge"), new Identity("pair"), "difference", contract);
+    var planner = new io.gewu.examples.output.ResultOutput();
+    var inputs = new InputContracts(Map.of("result", List.of(edge)));
+    var output = planner.resolve(context, new ConfigView(config.value()), inputs);
+    assertEquals(Map.of(snapshot.resourceId(), snapshot.contentDigest()), output.fixedDependencies());
+
+    // 即使绕过面板直接提交改写过的配置，也不得覆盖目标声明。
+    var changed = new ConfigurationJsonCodec().canonicalize(json.replace("MPa", "kPa"));
+    assertEquals("OUTPUT_TARGET_FIELDS", assertThrows(IllegalArgumentException.class,
+        () -> planner.resolve(context, new ConfigView(changed.value()), inputs)).getMessage());
+  }
+
+  @Test void exactOutputFieldTypesArePreserved() {
+    var decimal = new ValueType.DecimalType(8, 2);
+    assertEquals("DECIMAL:8:2", GraphWorkbenchService.outputSpec(decimal).type());
+    var members = new ValueType.ArrayType(
+        new ValueType.ObjectType(Map.of("delta",
+            new ValueType.FieldSpec(decimal, true))));
+    assertEquals(List.of(new GraphWorkbenchService.MemberColumn("delta", "DECIMAL:8:2")),
+        GraphWorkbenchService.outputSpec(members).columns());
   }
 
   @Test void targetGrantBindsSpaceRevisionAndNode() throws Exception {
