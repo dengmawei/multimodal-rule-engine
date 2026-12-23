@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {draftReceipt,draftRequest,scenarioDirectory,templateSource} from '../../src/api/scenario-api.js';
+import {draftReceipt,draftRequest,scenarioDirectory,templateSource,inRange,ScenarioApi} from '../../src/api/scenario-api.js';
+import {reviewBlocker,templateDraftRequest,writeTemplateDraft} from '../../src/graph/template-authoring.js';
 import {GraphEditor} from '../../src/graph/graph-editor.js';
 import {readRoute,routeSearch} from '../../src/shell/routes.js';
 
@@ -54,4 +55,75 @@ test('来源仅取自服务回读，拒绝错版安装，恢复暂存不从本�
   assert.ok(!JSON.stringify(editor.input(editor.state.draft)).includes('templateId'));
   await editor.restoreLocal({draft:{...editor.state.draft,templateSource:{templateId:'spoof'}},localRevision:1});
   assert.deepEqual(editor.state.templateSource,source);
+});
+
+test('可调范围只认固定修订整型声明，显式等于默认值仍为覆盖，拒绝重复、越界和非开放参数',()=>{
+  const range={min:'-9223372036854775808',max:'9223372036854775807',nodeId:'associate',unit:'ms'};
+  const param={id:'validFor',label:'时效',type:'INT64',defaultValue:'15000',constraint:'整数',range};
+  const fixed={...version,parameters:[param]};
+  const read=(p,canDisable=false)=>scenarioDirectory({spaceId:'s',items:[{...item,canDisable,
+    revisions:[{...version,parameters:[p]}]}]},'s');
+  read(param);
+  const {range:ignored,...legacy}=param;
+  read(legacy);
+  assert.throws(()=>read(param,'true'));
+  for(const invalid of [{...param,type:'STRING'},{...param,range:{...range,grant:true}},
+    {...param,range:{...range,max:'14999'}},{...param,range:{...range,min:'-9223372036854775809'}}])
+    assert.throws(()=>read(invalid));
+  for(const n of [range.min,range.max,'9007199254740993','0'])assert.ok(inRange(range,n));
+  for(const n of ['-0','01','1e3','9223372036854775808',1,'',null])assert.ok(!inRange(range,n));
+  const entry={id:'validFor',value:'15000'};
+  const request=(items,v=fixed,from=null)=>draftRequest('id','实例',source,from,items,v);
+  assert.deepEqual(request([{...entry,token:'fake'}]).overrides,[entry]);
+  const input=request([entry]);
+  const receipt={...source,spaceId:'s',requestId:'id',graphId:'new',resultRevision:'0',copyFrom:null};
+  assert.throws(()=>draftReceipt(receipt,'s',input));
+  for(const overrides of [[],[{...entry,value:'1'}],[{...entry,id:'x'}],[{...entry,grant:true}]])
+    assert.throws(()=>draftReceipt({...receipt,overrides},'s',input));
+  draftReceipt({...receipt,overrides:[entry]},'s',input);
+  for(const rows of [[entry,entry],[{...entry,id:'secret'}],[{...entry,value:'1.2'}]])assert.throws(()=>request(rows));
+  assert.throws(()=>request([entry],{...fixed,revision:'1'}));
+  assert.throws(()=>request([entry],{...fixed,parameters:[legacy]}));
+  assert.throws(()=>request([entry],fixed,copy));
+});
+
+test('停用正文不带权限，回执错空间、错修订和非停用状态不得确认',async()=>{
+  const input={templateId:'pump',currentRevision:'2',requestId:'disable'};
+  const row={...input,spaceId:'s',state:'DISABLED'};
+  let returned=row, sent;
+  const api=new ScenarioApi({call:(_path,_method,body)=>{sent=body;return returned;},
+    checked:async(value,parse)=>parse(value)},'s');
+  await api.disable({...input,canDisable:true},false);
+  assert.deepEqual(sent,{requestId:'disable',currentRevision:'2'});
+  for(const patch of [{spaceId:'other'},{requestId:'x'},{templateId:'x'},{currentRevision:'1'},{state:'ACTIVE'}]){
+    returned={...row,...patch};
+    await assert.rejects(api.disable(input,true));
+  }
+});
+
+const targetGraph={spaceId:'s',graphId:'g',graphRevision:'3',planFingerprint:'sha256:'+'a'.repeat(64)};
+const trial={...targetGraph,scope:'WHOLE_GRAPH',execution:'SUCCEEDED',coverage:'COMPLETE',assertions:'PASSED',
+  isolation:'SIMULATED_ONLY',reportId:'trial'};
+const review={...targetGraph,validation:'VALID',trial,canCreate:true,sanitized:true,rebuildable:true,
+  reviewId:'review',inputs:[],parameters:[],outputs:[]};
+
+test('模板另存不接受旧版、单节点、仅执行成功或未脱敏的证据',()=>{
+  assert.equal(reviewBlocker(review,targetGraph),'');
+  const reject=row=>assert.throws(()=>templateDraftRequest('write','模板',targetGraph,row));
+  for(const change of [{trial:null},{canCreate:false},{validation:'PARTIAL'},{sanitized:false},{rebuildable:false},
+    {graphRevision:'2'},{runtime:'old'},{inputs:[{id:'x',token:'test'}]}])reject({...review,...change});
+  for(const change of [{graphId:'other'},{spaceId:'cross'},{graphRevision:'2'},{planFingerprint:'other'},
+    {execution:'FAILED'},{assertions:'NONE'},{assertions:'FAILED'},{coverage:'PARTIAL'},{scope:'NODE'},
+    {isolation:'UNKNOWN'},{reportId:''},{samples:[]}])reject({...review,trial:{...trial,...change}});
+});
+
+test('模板草稿写入只引用原审阅与报告，已发布或错计划的查证回执不能确认',async()=>{
+  const input=templateDraftRequest('write',' 模板 ',{...targetGraph,configJson:'private'},review);
+  assert.deepEqual(input,{requestId:'write',name:'模板',graphId:'g',graphRevision:'3',
+    planFingerprint:targetGraph.planFingerprint,reviewId:'review',reportId:'trial'});
+  const row={...targetGraph,requestId:'write',reviewId:'review',reportId:'trial',templateId:'new',revision:'0',state:'DRAFT'};
+  const check=change=>writeTemplateDraft({call:()=>({...row,...change}),checked:async(v,f)=>f(v)},'s',input,true);
+  assert.deepEqual(await check({}),row);
+  for(const patch of [{spaceId:'x'},{planFingerprint:'bad'},{state:'ACTIVE'},{reportId:'x'},{reviewId:'x'},
+    {requestId:'x'},{revision:0},{manage:true}])await assert.rejects(check(patch));
 });
