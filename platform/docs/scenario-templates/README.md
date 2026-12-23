@@ -1,5 +1,7 @@
 # F2 场景模板与独立草稿
 
+[2026-12-23 真实工作台服务、MySQL 和 Chrome 联验](real/README.md)单独记录接口、迁移、失败恢复和截图。以下保留此前固定样本验证记录。
+
 [任务 #57](https://github.com/dengmawei/multimodal-rule-engine/issues/57) · 2026-12-22 北京时间 · [前端与样本 96dacc8](https://github.com/dengmawei/multimodal-rule-engine/commit/96dacc8bcc3bf428ef8507a94ce1e4f4fb85d7b8) · 基线 `056fe72`。
 
 **第 4 批前端验证使用固定 HTTP 样本。** 入口在「规则编排」下的「场景模板」。真实 Vue、工作台会话、画布和请求校验参与验证。目录、授权、图和回执由本机回环服务提供，草稿只存于该进程内存。正式页面只请求当前空间的同源服务，不会自动载入样本。

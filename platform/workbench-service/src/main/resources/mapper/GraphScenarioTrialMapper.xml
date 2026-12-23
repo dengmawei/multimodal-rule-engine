@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper">
+  <insert id="recordTrial">
+    INSERT INTO rule_scenario_trial(graph_id,actor_id,tenant_id,org_id,space_id,revision,fingerprint,report_id,passed)
+    VALUES(#{graph},#{a.actorId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{r.revision},#{r.fingerprint},#{r.reportId},#{r.passed})
+    ON DUPLICATE KEY UPDATE revision=#{r.revision},fingerprint=#{r.fingerprint},report_id=#{r.reportId},passed=#{r.passed}
+  </insert>
+  <select id="trial" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Trial">
+    SELECT revision,fingerprint,report_id,passed FROM rule_scenario_trial
+    WHERE graph_id=#{graph} AND actor_id=#{a.actorId} AND space_id=#{a.spaceId}
+      AND tenant_id=#{a.tenantId} AND org_id=#{a.orgId}
+    <if test="locked">FOR UPDATE</if>
+  </select>
+</mapper>

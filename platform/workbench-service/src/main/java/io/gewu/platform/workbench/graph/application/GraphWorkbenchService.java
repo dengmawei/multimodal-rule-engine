@@ -13,7 +13,10 @@ import tools.jackson.databind.JsonNode;
 /** 把当前编辑输入、权威图修订、规划结果与持久保存意图接在同一授权范围。 */
 public final class GraphWorkbenchService {
   public record Created(String graphId,String requestId,String resultRevision) {}
-  public record DraftView(String graphId,String revision,String title,String graphJson,String editorStateJson,JsonNode analysis) {}
+  public record DraftView(String graphId,String revision,String title,String graphJson,String editorStateJson,
+      JsonNode analysis,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      JsonNode templateSource) {}
   public record ContractBinding(String nodeId, String operatorType, String packageDigest, String catalogGeneration,
       List<Port> ports) {}
   public record ContractReport(String graphId, String revision, String snapshotDigest, String status,
@@ -113,7 +116,7 @@ public final class GraphWorkbenchService {
     var draft = drafts.get(saves.authorize(bearer,space,false),graph);
     var snapshot = draft.snapshot();
     return new DraftView(draft.graphId(),draft.revision(),snapshot.title(),snapshot.graphJson(),snapshot.editorStateJson(),
-        editingView(snapshot.analysisJson()));
+        editingView(snapshot.analysisJson()), GraphDocuments.read(snapshot.analysisJson()).get("templateSource"));
   }
 
   /** 打开草稿时从同一份已校验的冻结材料投影字段，避免重新执行插件或混用当前目录里的新包。 */
@@ -259,7 +262,9 @@ public final class GraphWorkbenchService {
     var actor = saves.authorize(bearer,space,true);
     var previous = intents.query(actor,input.saveId());
     if (previous != null) return replay(bearer,space,graph,input,previous);
-    drafts.get(actor,graph);
+    // 实例来源由首次建图事务生成，后续只从本图已提交版本延续，忽略可编辑布局中的同名字段。
+    var base = drafts.get(actor,graph);
+    var source = GraphDocuments.read(base.snapshot().analysisJson()).get("templateSource");
     var analysis = analyze(bearer,space,input);
     if (analysis.view().status().equals("FAILED")) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE",503);
     // 缺少节点发现证明时，配置还不能进入持久图。保留编辑期诊断，由用户修复后重新保存。
@@ -272,7 +277,9 @@ public final class GraphWorkbenchService {
     }
     PreparedGraphSnapshot prepared;
     try {
-      prepared = input.withAnalysis(analysis.view().status(),GraphPlanStorage.store(analysis.view(),analysis.plan()));
+      var document = GraphPlanStorage.store(analysis.view(),analysis.plan());
+      if (source != null) document.set("templateSource",source);
+      prepared = input.withAnalysis(analysis.view().status(),document);
     } catch (IllegalArgumentException tooLarge) {
       throw new GraphException("GRAPH_SNAPSHOT_LIMIT",413);
     }

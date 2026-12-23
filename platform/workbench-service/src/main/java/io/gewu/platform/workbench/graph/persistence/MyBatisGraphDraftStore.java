@@ -90,8 +90,14 @@ public final class MyBatisGraphDraftStore implements GraphDraftStore {
     return decision.receipt();
   }
   public GraphWriteReceipt create(GraphActor who, String request, String title) {
-    access(who, true); new Identity(request);
-    var empty = PreparedGraphSnapshot.empty(title);
+    return createInitial(who, request, PreparedGraphSnapshot.empty(title));
+  }
+
+  /** 仅接受服务端构造的未绑定初稿。没有可运行计划，首次正常保存仍须逐包发现和取得用途。 */
+  public GraphWriteReceipt createInitial(GraphActor who, String request, PreparedGraphSnapshot empty) {
+    access(who, true);
+    new Identity(request);
+    if (!empty.analysisState().equals("PARTIAL")) throw new IllegalArgumentException("expected partial draft");
     String fingerprint = PreparedGraphSnapshot.digest(List.of("CREATE", empty.fingerprint().value())).value();
     var proposed = proposal(who, "CREATE", request, UUID.randomUUID().toString(), null, fingerprint);
     return tx(() -> {

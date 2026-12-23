@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper">
+  <sql id="templateFields">
+    SELECT template_id,owner_id,title,state,versions FROM rule_scenario_template
+    WHERE tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId}
+  </sql>
+  <select id="directory" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Template">
+    <include refid="templateFields"/> AND state IN ('ACTIVE','DISABLED') ORDER BY template_id LIMIT 201
+  </select>
+  <select id="lock" resultType="io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper$Template">
+    <include refid="templateFields"/> AND template_id=#{id} FOR UPDATE
+  </select>
+  <insert id="insert">
+    INSERT INTO rule_scenario_template(template_id,tenant_id,org_id,space_id,owner_id,title,state,versions)
+    VALUES(#{t.templateId},#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{t.title},#{t.state},#{t.versions})
+  </insert>
+  <update id="update">
+    UPDATE rule_scenario_template SET state=#{t.state},versions=#{t.versions}
+    WHERE template_id=#{t.templateId} AND owner_id=#{a.actorId}
+      AND tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId}
+  </update>
+</mapper>

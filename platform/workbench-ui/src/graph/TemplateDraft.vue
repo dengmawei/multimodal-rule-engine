@@ -34,6 +34,8 @@ function open() {
     else review.value = result.review;
   }, failure => {
     error.value = failure.status === 404 ? '未找到另存审阅接口或指定修订，请核对服务版本。'
+      : failure.code === 'TEMPLATE_TRIAL_REQUIRED' ? '请对当前修订执行整图隔离试算，至少生成一次符合预期的完整拟输出。'
+      : failure.code === 'TEMPLATE_REBUILD_UNSUPPORTED' ? '此规则无法按当前模板声明重建。'
       : failure.status === 403 ? '当前账户无权审阅此规则。' : '无法核对当前修订的试算与脱敏声明，请重试。';
   });
 }
@@ -48,7 +50,8 @@ function submit() {
         message:'已生成模板草稿 ' + result.templateId + ' · R' + result.revision + '，尚未发布。'};
     } catch (e) {
       if (!checking && [403,409,422].includes(e.status) &&
-          ['FORBIDDEN','TEMPLATE_WRITE_FORBIDDEN','GRAPH_REVISION_CONFLICT','TEMPLATE_REVIEW_STALE'].includes(e.code)) {
+          ['FORBIDDEN','TEMPLATE_WRITE_FORBIDDEN','GRAPH_REVISION_CONFLICT','TEMPLATE_REVIEW_STALE',
+            'TEMPLATE_TRIAL_REQUIRED','TEMPLATE_REBUILD_UNSUPPORTED'].includes(e.code)) {
         return {requestId:input.requestId,phase:'REJECTED',message:'权限或审阅依据已变化，请重新核对。'};
       }
       throw e;

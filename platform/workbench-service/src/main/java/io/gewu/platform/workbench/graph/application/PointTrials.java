@@ -7,10 +7,12 @@ import io.gewu.platform.json.DataStreamJsonCodec;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.PointGroup;
 import io.gewu.platform.workbench.graph.client.HttpPackageGraphClient;
+import io.gewu.platform.workbench.graph.domain.GraphActor;
 import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 /** 同步、有限输入的均温试算。只借用冻结计划和授权快照，不持有消费、提交或交付客户端。 */
 public final class PointTrials {
@@ -36,9 +38,17 @@ public final class PointTrials {
   private final GraphRunPreparation preparation;
   private final GraphWorkbenchService workbench;
   private final Clock clock;
+  private final BiConsumer<GraphActor, Report> completed;
 
   public PointTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
                      GraphWorkbenchService workbench, Clock clock) {
+    this(permissions, preparation, workbench, clock, (actor, report) -> {});
+  }
+
+  public PointTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
+                     GraphWorkbenchService workbench, Clock clock,
+                     BiConsumer<GraphActor, Report> completed) {
+    this.completed = completed;
     this.permissions = permissions;
     this.preparation = preparation;
     this.workbench = workbench;
@@ -62,8 +72,11 @@ public final class PointTrials {
     var steps = replay(scope, snapshot, selected, messages);
     if (actor.validUntilMillis() <= clock.millis()) throw new GraphException("GRAPH_IDENTITY_EXPIRED", 401);
 
-    return new Report(graph, revision.value(), fingerprint.value(), selected, scope.reference().groupId().value(),
+    var report = new Report(graph, revision.value(), fingerprint.value(), selected, scope.reference().groupId().value(),
         scope.reference().contentDigest().value(), steps);
+    // 单节点截止不能签发整图证据。回调只取得已完成执行的服务端报告，不接收客户端的成功标记。
+    if (selected == null) completed.accept(actor, report);
+    return report;
   }
 
   /** 只允许按本图的真实节点 ID 截止。关联只组装集合，均温阶段才调用 finish，输出仅投影意图。 */

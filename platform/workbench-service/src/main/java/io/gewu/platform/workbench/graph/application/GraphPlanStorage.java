@@ -34,7 +34,10 @@ final class GraphPlanStorage {
 
   static JsonNode view(String json) {
     var document = GraphDocuments.read(json);
-    if (document instanceof ObjectNode object) object.remove(EXECUTION);
+    if (document instanceof ObjectNode object) {
+      object.remove(EXECUTION);
+      object.remove("templateSource");
+    }
     return document;
   }
 
