@@ -1,0 +1,13 @@
+{
+  "after": {
+    "http": "dp",
+    "point": "mid"
+  },
+  "before": {
+    "http": "mid",
+    "point": "dp"
+  },
+  "moved": "sha256:99db935bb4b51a99e32cff98d8d3599cfc80e7deb0ef233fac14c695fa85269a",
+  "original": "sha256:99db935bb4b51a99e32cff98d8d3599cfc80e7deb0ef233fac14c695fa85269a",
+  "swapped": "sha256:d75adfdc927b9e8b5cd68e02f44c5baddc1ea26c65d1b626177117767ebe4cd4"
+}

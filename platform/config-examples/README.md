@@ -191,6 +191,20 @@ WP02 首增量新增工作台拥有的 `rule_graph`、`rule_graph_snapshot`、`r
 
 在启用图保存、包引用和两阶段规划后，可在工作台 Spring/Nacos 配置中额外开启 `gewu.graph-workbench.enabled`。默认关闭。将 `graph-planning-profile.json.example` 复制到仓库外，替换空间、已审核包摘要、规范化配置、连接器描述摘要和实际已准入的能力，路径填入 `gewu.graph-workbench.profile-file`。模板的全零摘要只用于展示格式。清单按精确 `spaceId`、包摘要、规范化配置匹配阶段角色及分区证据。宿主审批者维护清单，配置文件变更随工作台装配刷新，禁止从浏览器或插件代理发布该文件。`fixedRelations` 默认空，`contextRevision` 默认 `0`。没有配置状态、异步或终结能力时，默认无状态格式、`NONE` 及无终结模式，数据变更默认 `APPEND`。
 
+多角色采样图沿用上述清单。每个需要 v2 快照的审批项在 `bindings[]` 内填 `samplingSnapshot`，默认省略或为 `null`。仅引用宿主已核对的机组、修订和内容摘要。输入、静态属性计算、关系分组和集合统计按需配置。空间取自本项 `spaceId`，控制服务按当前用户读取，须在 Nacos 配置 `gewu.graph-workbench.asset-service-id`。浏览器不得指定正文或自行授予可加权限。示例中的零摘要必须替换。
+
+```json
+{
+  "samplingSnapshot": {
+    "groupId": "G1",
+    "revision": "1",
+    "contentDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}
+```
+
+[采样编译样本](../docs/sampling/compilation/README.md)使用 `time=["sampling"]`、`ordering=["ordered"]`、`keyEncodings=["text"]`、`exchange={"KEY_BY":["ordered"]}`、`publication=["append","EVERY_RESULT"]`、`resourceClasses=["default","standard"]` 和 `stateFormats=[{"kind":"MAP","codecId":"public-value-json","version":"1"}]`。按实际能力审批分区保留、转发和其他发布策略。输出沿用 `gewu.graph-workbench.output-targets`，目录撤权后不复用历史许可。计划读取端需先升级到支持 `execution-plan-storage-sampling-v1` 的版本。旧格式保持原编码，旧版读取端会拒绝新格式。
+
 使用 `stage-exchange-event-time-ms-v1` 时，审批者在清单 `fixedRelations` 中为每个获批空间配置固定关系，条目示例为 `{"spaceId":"sample-space","resourceId":"rel-a","descriptionJson":"{\"groups\":{\"G1\":[\"D1\",\"D2\"]}}"}`。同一空间内固定关系 ID 唯一，每台设备只能归属一个组，每份快照最多 256 台设备。工作台从规范化描述计算内容摘要，只向当前空间的包规划提供读权限，并在新格式计划中保存节点实际引用的快照。关系换版更新 `contextRevision` 后重新规划并另存规则版本，已冻结的运行继续使用原关系。按审批项声明 `FORWARD`、`KEY_BY`、`ordered`、`append`、`complete-upsert`、`APPEND`、`UPSERT`、`device-key`、`group-key`、`DISCARD_AUDITED` 及 VALUE 状态格式 `public-value-json` v1。运行宿主还须支持 `STAGE_EXCHANGE_TIME_V1`。
 
 `gewu.graph-workbench.planning-budget-millis` 默认 30000，范围 500–75000，限制同一次图分析中包侧规划调用的合计等待。单次请求仍受前述规划客户端时限约束。多节点图的冷启动若触及整图时限，可在对应环境的 Nacos 配置中按实际日志调整。代理及客户端的读超时应覆盖整图时限和后续持久保存时间，原例中的 70 秒代理时限需随环境核对。工作台规划客户端 DEBUG 日志可用来核对节点、阶段和耗时，失败日志仅记录请求身份、状态和时限，不含配置、资源内容或凭据。服务实例发现及持久保存补偿遵循各自接口边界。管理入口位于 `/api/workbench/spaces/{space}`，包侧 `/internal/package-planning/` 继续由服务间调用。无新增数据库迁移。

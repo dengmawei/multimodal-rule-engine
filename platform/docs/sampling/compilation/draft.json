@@ -1,0 +1,150 @@
+{
+  "edges": [
+    {
+      "edgeId": "join.inlet",
+      "from": {
+        "nodeId": "source",
+        "portId": "inlet"
+      },
+      "to": {
+        "nodeId": "join",
+        "portId": "inlet"
+      }
+    },
+    {
+      "edgeId": "join.outlet",
+      "from": {
+        "nodeId": "source",
+        "portId": "outlet"
+      },
+      "to": {
+        "nodeId": "join",
+        "portId": "outlet"
+      }
+    },
+    {
+      "edgeId": "calc.input",
+      "from": {
+        "nodeId": "join",
+        "portId": "row"
+      },
+      "to": {
+        "nodeId": "calc",
+        "portId": "input"
+      }
+    },
+    {
+      "edgeId": "point.result",
+      "from": {
+        "nodeId": "calc",
+        "portId": "row"
+      },
+      "to": {
+        "nodeId": "point",
+        "portId": "result"
+      }
+    },
+    {
+      "edgeId": "http.result",
+      "from": {
+        "nodeId": "calc",
+        "portId": "row"
+      },
+      "to": {
+        "nodeId": "http",
+        "portId": "result"
+      }
+    },
+    {
+      "edgeId": "group.member",
+      "from": {
+        "nodeId": "calc",
+        "portId": "row"
+      },
+      "to": {
+        "nodeId": "group",
+        "portId": "member"
+      }
+    },
+    {
+      "edgeId": "stats.members",
+      "from": {
+        "nodeId": "group",
+        "portId": "members"
+      },
+      "to": {
+        "nodeId": "stats",
+        "portId": "members"
+      }
+    },
+    {
+      "edgeId": "summary.result",
+      "from": {
+        "nodeId": "stats",
+        "portId": "row"
+      },
+      "to": {
+        "nodeId": "summary",
+        "portId": "result"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"snapshot\":\"G1\",\"roles\":[{\"id\":\"inlet\",\"unit\":\"MPa\"},{\"id\":\"outlet\",\"unit\":\"MPa\"}]}",
+      "nodeId": "source",
+      "operatorType": "asset.input",
+      "packageDigest": "sha256:f887dd21394de5b236dca3d049ae47dd451ffb7b5975e3cfa355a886e982e364"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"roles\":[{\"id\":\"inlet\",\"unit\":\"MPa\",\"point\":\"inlet\",\"field\":\"inlet\",\"kind\":\"INPUT\",\"node\":\"source\",\"port\":\"inlet\",\"ageMs\":15000},{\"id\":\"outlet\",\"unit\":\"MPa\",\"point\":\"outlet\",\"field\":\"outlet\",\"kind\":\"INPUT\",\"node\":\"source\",\"port\":\"outlet\",\"ageMs\":15000}]}",
+      "nodeId": "join",
+      "operatorType": "asset.associate",
+      "packageDigest": "sha256:7f316475d65b4bbcfd7ef7ab6b40f07ba86664da9089467469f3984ea472bb05"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"node\":\"join\",\"port\":\"row\",\"kind\":\"ROW\",\"inputs\":[{\"id\":\"inlet\",\"unit\":\"MPa\"},{\"id\":\"outlet\",\"unit\":\"MPa\"}],\"formulas\":[{\"id\":\"dp\",\"expression\":\"outlet - inlet\"},{\"id\":\"mid\",\"expression\":\"(outlet + inlet) / 2\"},{\"id\":\"ratio\",\"expression\":\"outlet / inlet\"}]}",
+      "nodeId": "calc",
+      "operatorType": "field.arithmetic",
+      "packageDigest": "sha256:cf622d03cdd68022b2a61ad7d861a4d1b115d82cd5a210c0caf289e5e2b824cd"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"sourceNode\":\"calc\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"ruleVersion\":\"v1\",\"target\":\"point\",\n \"kind\":\"POINT\",\"bindingRevision\":\"7\",\"publish\":\"EVERY_RESULT\",\n \"fields\":[{\"source\":\"dp\",\"name\":\"value\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}]}\n",
+      "nodeId": "point",
+      "operatorType": "gewu.result.publish",
+      "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"sourceNode\":\"calc\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"ruleVersion\":\"v1\",\"target\":\"http\",\n \"kind\":\"HTTP\",\"bindingRevision\":\"7\",\"publish\":\"EVERY_RESULT\",\n \"fields\":[{\"source\":\"mid\",\"name\":\"value\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}]}\n",
+      "nodeId": "http",
+      "operatorType": "gewu.result.publish",
+      "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"relation\":\"membership\",\"node\":\"calc\",\"port\":\"row\",\"kind\":\"ROW\",\"ageMs\":15000,\"fields\":[{\"id\":\"dp\",\"unit\":\"MPa\"}]}",
+      "nodeId": "group",
+      "operatorType": "relation.group",
+      "packageDigest": "sha256:7692ff997b7b3c08c905a3bd47adeef1958ee360972dff56b0f9659d729000a4"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"relation\":\"membership\",\"node\":\"group\",\"port\":\"members\",\"field\":\"dp\",\"unit\":\"MPa\",\"metrics\":[{\"id\":\"mean\",\"method\":\"MEAN\"},{\"id\":\"min\",\"method\":\"MIN\"},{\"id\":\"max\",\"method\":\"MAX\"},{\"id\":\"count\",\"method\":\"COUNT\"}]}",
+      "nodeId": "stats",
+      "operatorType": "collection.statistics",
+      "packageDigest": "sha256:71e7aa567301a872ed37e40d6a2bd6d225f3f563935a706262763cca46622fbb"
+    },
+    {
+      "catalogGeneration": "1",
+      "configJson": "{\"sourceNode\":\"stats\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"ruleVersion\":\"v1\",\"target\":\"summary\",\n \"kind\":\"HTTP\",\"bindingRevision\":\"7\",\"publish\":\"EVERY_RESULT\",\n \"fields\":[{\"source\":\"mean\",\"name\":\"value\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}]}\n",
+      "nodeId": "summary",
+      "operatorType": "gewu.result.publish",
+      "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4"
+    }
+  ]
+}

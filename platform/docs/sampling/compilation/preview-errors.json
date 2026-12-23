@@ -1,0 +1,18 @@
+[
+  {
+    "code": "TARGET_SCOPE_DENIED",
+    "severity": "ERROR",
+    "nodeId": "http",
+    "edgeId": null,
+    "portId": "result",
+    "fieldPath": "target"
+  },
+  {
+    "code": "PLAN_NODE_PROOF_MISSING",
+    "severity": "ERROR",
+    "nodeId": "http",
+    "edgeId": null,
+    "portId": null,
+    "fieldPath": null
+  }
+]
