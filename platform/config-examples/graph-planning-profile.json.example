@@ -15,6 +15,7 @@
       "packageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "configJson": "{\"role\":\"source\"}",
       "role": "SOURCE",
+      "samplingSnapshot": null,
       "connectorProfile": "sample-input",
       "connectorDescriptorDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "retainedPartitionOutputs": ["out"]

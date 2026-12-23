@@ -1,6 +1,6 @@
 package io.gewu.platform.workbench.graph.client;
 
-import io.gewu.platform.contracts.AssetBindingSnapshot;
+import io.gewu.platform.contracts.BindingSnapshot;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.servicehttp.FeignJsonTransport;
@@ -26,7 +26,7 @@ public final class HttpPointSnapshots implements GraphPointBindings.Reader {
     this.http = new FeignJsonTransport(timeout);
   }
 
-  public AssetBindingSnapshot read(String bearer, SnapshotRef ref, Duration remaining)
+  public BindingSnapshot read(String bearer, SnapshotRef ref, Duration remaining)
       throws IOException, InterruptedException {
     String path = "/api/control/spaces/" + ref.spaceId().value() + "/assets/groups/" + ref.groupId().value()
         + "/snapshot?revision=" + ref.revision().value() + "&contentDigest=" + ref.contentDigest().value();
@@ -41,6 +41,6 @@ public final class HttpPointSnapshots implements GraphPointBindings.Reader {
     if (response.statusCode() != 200) throw new IOException("ASSET_SERVICE_UNAVAILABLE");
 
     var json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(response.body())).toString();
-    return new AssetBindingSnapshotJsonCodec().read(json, ref, new ReadScope(ref.spaceId(), Set.of(ref.groupId())));
+    return new AssetBindingSnapshotJsonCodec().readAny(json, ref, new ReadScope(ref.spaceId(), Set.of(ref.groupId())));
   }
 }

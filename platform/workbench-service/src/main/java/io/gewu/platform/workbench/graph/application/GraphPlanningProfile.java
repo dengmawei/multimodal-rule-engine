@@ -15,7 +15,17 @@ import java.util.stream.Collectors;
 public final class GraphPlanningProfile {
   public record Binding(String spaceId,String packageDigest,String configJson,Role role,String connectorProfile,
       String connectorDescriptorDigest,Set<String> retainedPartitionOutputs,Boolean fusionSafe,
-      Boolean independentScaling,Boolean boundedSource) {}
+      Boolean independentScaling,Boolean boundedSource, SamplingSnapshot samplingSnapshot) {
+    public Binding(String spaceId, String packageDigest, String configJson, Role role, String connectorProfile,
+        String connectorDescriptorDigest, Set<String> retainedPartitionOutputs, Boolean fusionSafe,
+        Boolean independentScaling, Boolean boundedSource) {
+      this(spaceId, packageDigest, configJson, role, connectorProfile, connectorDescriptorDigest,
+          retainedPartitionOutputs, fusionSafe, independentScaling, boundedSource, null);
+    }
+  }
+
+  /** 审批条目只固定引用，成员、属性和测点由资产方按当前身份读取。 */
+  public record SamplingSnapshot(String groupId, String revision, String contentDigest) {}
 
   public record StateFormat(StateDescriptor.Kind kind,String codecId,String version) {}
 
@@ -32,6 +42,7 @@ public final class GraphPlanningProfile {
   private record Key(Identity space,PackageDigest digest,PackageDigest configuration) {}
 
   private final Map<Key,StagePlanner.NodeEvidence> approvals;
+  private final Map<Key, AssetBindingSnapshot.SnapshotRef> sampling;
   private final StagePlanner.Capabilities capabilities;
   private final Revision contextRevision;
   private final Map<Identity,Context> contexts;
@@ -41,10 +52,16 @@ public final class GraphPlanningProfile {
       throw new IllegalArgumentException("bounded installation approvals required");
     var nodes = new HashMap<Key,StagePlanner.NodeEvidence>();
     var connectors = new HashSet<Identity>();
+    var references = new HashMap<Key, AssetBindingSnapshot.SnapshotRef>();
     var configs = new ConfigurationJsonCodec();
     for (var binding : settings.bindings()) {
       var key = new Key(new Identity(binding.spaceId()),new PackageDigest(binding.packageDigest()),
           configs.canonicalize(binding.configJson()).fingerprint());
+      var reference = binding.samplingSnapshot();
+      if (reference != null) {
+        references.put(key, new AssetBindingSnapshot.SnapshotRef(key.space(), new Identity(reference.groupId()),
+            new Revision(reference.revision()), new PackageDigest(reference.contentDigest())));
+      }
       Connector connector = null;
       if (binding.connectorProfile() != null || binding.connectorDescriptorDigest() != null) {
         connector = new Connector(new Identity(binding.connectorProfile()),new PackageDigest(binding.connectorDescriptorDigest()));
@@ -57,6 +74,7 @@ public final class GraphPlanningProfile {
       if (nodes.putIfAbsent(key,proof) != null) throw new IllegalArgumentException("duplicate installation approval");
     }
     approvals = Map.copyOf(nodes);
+    sampling = Map.copyOf(references);
     var exchanges = new EnumMap<Mode,Set<Identity>>(Mode.class);
     settings.exchange().forEach((mode,profiles) -> exchanges.put(mode,ids(profiles)));
     var formats = optional(settings.stateFormats(),Set.<StateFormat>of()).stream()
@@ -128,6 +146,11 @@ public final class GraphPlanningProfile {
     var contextsBySpace = new HashMap<Identity,Context>();
     resources.forEach((space, snapshots) -> contextsBySpace.put(space, new Context(contextRevision, snapshots)));
     contexts = Map.copyOf(contextsBySpace);
+  }
+
+  AssetBindingSnapshot.SnapshotRef samplingReference(Identity space, String digest, String configJson) {
+    return sampling.get(new Key(space, new PackageDigest(digest),
+        new ConfigurationJsonCodec().canonicalize(configJson).fingerprint()));
   }
 
   public Context context(Identity space) {

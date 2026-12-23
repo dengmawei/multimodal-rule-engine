@@ -1,6 +1,7 @@
 package io.gewu.platform.workbench.graph.api;
 
 import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
@@ -99,11 +100,13 @@ public final class RunPreparationController {
       if (mode == Mode.ACTIVE) active = preparation.active(actor,graph,revision,fingerprint);
       value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
           : preparation.forRun(actor,graph,revision,fingerprint);
-      if (published && !PointAdmission.uses(value.plan())) throw new GraphException("PLAN_MISMATCH",409);
-      if (PointAdmission.uses(value.plan())) {
+      boolean sampling = SamplingPlan.uses(value.plan());
+      if (published && !PointAdmission.uses(value.plan()) && !sampling) throw new GraphException("PLAN_MISMATCH",409);
+      if (PointAdmission.uses(value.plan()) || sampling) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-        if (active != null) planner.recheckPointAccess(user.get(0), actor, active.graph());
+        // 采样图必须复核完整冻结计划，避免旧目标修订或已撤回的成员授权随准备材料流出。
+        if (active != null && !sampling) planner.recheckPointAccess(user.get(0), actor, active.graph());
         else if (published) planner.recheckPublishedPointPlan(user.get(0), actor, graph, revision, value.plan());
         else planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
       }

@@ -5,6 +5,9 @@ import io.gewu.platform.plan.BoundedStagePlan;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.plan.SamplePlanAdmission;
+import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.json.PackagePlanningWire.Context;
+import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.plan.TimeProfile;
 import io.gewu.platform.plan.StrictAsyncPlan;
 import io.gewu.platform.sdk.*;
@@ -77,6 +80,13 @@ public final class StagePlanner {
 
   public Result plan(GraphSemanticAnalyzer.Result analyzed, Map<String, NodeEvidence> evidence,
       List<TerminalSpec> terminals, Capabilities capabilities, Map<Identity, ResourceSnapshot> resources) {
+    return plan(analyzed, evidence, terminals, capabilities, resources, Map.of());
+  }
+
+  /** 逐节点取回包服务核对过的授权视图，同名资源在不同节点可有不同权限。 */
+  public Result plan(GraphSemanticAnalyzer.Result analyzed, Map<String, NodeEvidence> evidence,
+      List<TerminalSpec> terminals, Capabilities capabilities, Map<Identity, ResourceSnapshot> resources,
+      Map<Identity, Context> contexts) {
     var topology = new GraphStructureAnalyzer().analyze(analyzed.graph());
     var issues = new LinkedHashSet<Issue>();
     if (topology.order().isEmpty() && topology.issues().isEmpty()) issues.add(issue("PLAN_GRAPH_EMPTY", null));
@@ -93,7 +103,7 @@ public final class StagePlanner {
       links.merge(edge.from(),1,Integer::sum);
       links.merge(edge.to(),1,Integer::sum);
     }
-    var nodeSpecs = nodeSpecs(analyzed,evidence,capabilities,topology.order(),resources,issues);
+    var nodeSpecs = nodeSpecs(analyzed,evidence,capabilities,topology.order(),resources,contexts,issues);
     var terminalIndex = validateTerminals(terminals,capabilities,nodeSpecs,links,issues);
     // 只有已准入的终结策略才可满足图语义阶段报告的缺失出口。
     for (var problem : analyzed.issues()) {
@@ -123,7 +133,8 @@ public final class StagePlanner {
       var edgeId = new Identity(edge.edgeId());
       edges.put(edge.edgeId(),new EdgeSpec(edgeId,portRef(edge.from()),portRef(edge.to()),event));
       boolean eligible = canFuse(edge,nodeSpecs,evidence,inputs,outputs,terminalIndex.keySet());
-      var mode = routing(edge,event,upstream,downstream,evidence.get(edge.from().nodeId()),eligible,capabilities,issues);
+      var mode = routing(edge, event, upstream, nodeSpecs.get(edge.to().nodeId()),
+          evidence.get(edge.from().nodeId()), eligible, capabilities, issues);
       if (mode != null) modes.put(edgeId,mode);
       if (mode == Mode.FORWARD && eligible) inlined.add(edgeId);
     }
@@ -169,7 +180,14 @@ public final class StagePlanner {
     var plan = PlanIdentity.build(RULES,nodeSpecs,evidence,capabilities,
         groups.stream().map(StageDraft::finish).toList(),exchanges,List.copyOf(terminalIndex.values()),
         List.copyOf(edges.values()),modes,inlined);
-    if (StrictAsyncPlan.uses(plan)) {
+    if (SamplingPlan.uses(plan)) {
+      try {
+        SamplingPlan.compile(plan);
+      } catch (SamplingPlan.Rejected rejected) {
+        issues.add(new Issue(rejected.getMessage(), rejected.nodeId, rejected.edgeId, rejected.portId));
+        return failed(issues);
+      }
+    } else if (StrictAsyncPlan.uses(plan)) {
       try {
         StrictAsyncPlan.verify(plan);
       } catch (IllegalArgumentException unsupported) {
@@ -189,7 +207,8 @@ public final class StagePlanner {
   }
 
   private static Map<String,NodeSpec> nodeSpecs(GraphSemanticAnalyzer.Result analyzed, Map<String,NodeEvidence> evidence,
-      Capabilities caps, List<String> order, Map<Identity,ResourceSnapshot> resources, Set<Issue> issues) {
+      Capabilities caps, List<String> order, Map<Identity,ResourceSnapshot> resources,
+      Map<Identity,Context> contexts, Set<Issue> issues) {
     var specs = new LinkedHashMap<String,NodeSpec>();
     var original = new HashMap<String,LogicalGraph.Node>();
     for (var node : analyzed.graph().nodes()) original.put(node.nodeId(),node);
@@ -232,7 +251,22 @@ public final class StagePlanner {
         issues.add(issue("PARTITION_EVIDENCE_INVALID",id));
       var snapshots = new HashMap<Identity,ResourceSnapshot>();
       boolean lookup = resolved.requiredCapabilities().contains(StrictAsyncPlan.EXECUTOR);
-      if (lookup || NodeRequirements.Time.STAGE_EXCHANGE_EVENT_TIME_MS_V1.equals(actual.time().profile())
+      if (SamplingPlan.uses(resolved)) {
+        var context = contexts.get(resolved.nodeId());
+        if (context == null || !discovery.resourceContextFingerprint().equals(
+            PlanningFingerprint.of("node-resource-context-v1", context))) {
+          issues.add(issue("SAMPLING_CONTEXT_MISMATCH", id));
+          continue;
+        }
+        for (var dependency : resolved.fixedDependencies().entrySet()) {
+          var snapshot = context.resources().get(dependency.getKey());
+          if (snapshot == null || !dependency.getValue().equals(snapshot.contentDigest())) {
+            issues.add(issue("SAMPLING_RESOURCE_REQUIRED", id));
+          } else {
+            snapshots.put(dependency.getKey(), snapshot);
+          }
+        }
+      } else if (lookup || NodeRequirements.Time.STAGE_EXCHANGE_EVENT_TIME_MS_V1.equals(actual.time().profile())
           || NodeRequirements.Time.usesBoundedStageTime(actual.time().profile())) {
         // 插件声明依赖身份和摘要，工作台使用当前空间的授权快照核对内容。
         resolved.fixedDependencies().forEach((key, digest) -> {
@@ -318,9 +352,10 @@ public final class StagePlanner {
     }
   }
 
-  private static Mode routing(Edge edge, EventContract event, ResolvedNode upstream, ResolvedNode downstream,
+  private static Mode routing(Edge edge, EventContract event, ResolvedNode upstream, NodeSpec target,
       NodeEvidence source, boolean inlineEligible, Capabilities caps, Set<Issue> issues) {
     var from = upstream.requirements();
+    var downstream = target.resolved();
     var to = downstream.requirements();
     var key = to.partition().keySemantics();
     // 首批只承认相同的时间进度协议，跨 profile 需要另有可验证的转换接口。
@@ -345,7 +380,7 @@ public final class StagePlanner {
       issues.add(at("BOUNDED_STAGE_TIME_CONTRACT_UNSUPPORTED", edge));
       return null;
     }
-    if (key != null && !canReadKey(event,key)) {
+    if (key != null && !canReadKey(event,key) && !SamplingPlan.groupsMembers(target, event)) {
       issues.add(at("PARTITION_KEY_UNAVAILABLE",edge));
       return null;
     }

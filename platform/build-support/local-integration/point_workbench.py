@@ -103,7 +103,8 @@ def prepare_assets(env, api, space, tokens, topic, asset):
     return verify_assets(env, api, tokens, asset, stream, prepare_only=True)
 
 
-def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None, scenario=None):
+def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None, scenario=None,
+          prepare_scenario=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -167,6 +168,8 @@ gewu.run-preparation.enabled=true
         if "sourceInstanceId" in config:
             config["sourceInstanceId"] = snapshot["stream"]["ref"]["sourceInstanceId"]
         binding["configJson"] = json.dumps(config, separators=(",", ":"))
+    if prepare_scenario:
+        prepare_scenario(api, tokens["assets"], snapshot, profile)
     if transfer:
         sink, = [item for item in profile["bindings"] if item["role"] == "SINK"]
         for version in ("V4", "V4-denied", "V5"):

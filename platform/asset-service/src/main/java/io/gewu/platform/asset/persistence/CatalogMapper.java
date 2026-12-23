@@ -7,7 +7,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /** 写入使用稳定唯一键。命中旧键时由应用层核实存量内容，冲突不得覆盖。 */
-public interface CatalogMapper extends DirectoryMapper {
+public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
   record Row(String deviceId, String path, String pointId) {}
 
   void ensureDirectory(@Param("space") String space);
@@ -35,6 +35,7 @@ public interface CatalogMapper extends DirectoryMapper {
   List<String> devices(@Param("ref") StreamRef ref, @Param("after") String after, @Param("limit") int limit);
   void ensurePoints(@Param("ref") StreamRef ref, @Param("rows") List<Row> rows);
   List<Row> selectPoints(@Param("ref") StreamRef ref, @Param("devices") List<String> devices);
+  List<Row> comparisonPoints(@Param("ref") StreamRef ref, @Param("limit") int limit);
   void ensureSnapshot(@Param("space") String space, @Param("groupId") String group,
                       @Param("revision") String revision, @Param("body") String body);
   String snapshot(@Param("space") String space, @Param("groupId") String group,

@@ -438,6 +438,13 @@ public final class AssetManagement {
     return result;
   }
 
+  /** 读取精确引用时沿用空间授权和读后过期检查，旧版业务仍只接收单角色快照。 */
+  public BindingSnapshot readAny(Access access, SnapshotRef ref) {
+    var result = catalog.readAny(access.scope(ref), ref);
+    access.check(false);
+    return result;
+  }
+
   public record Comparison(AssetBindingSnapshot before, Difference difference) {}
 
   /** 对比历史与待补绑候选，基准必须是仍可读的同空间机组精确版本。 */

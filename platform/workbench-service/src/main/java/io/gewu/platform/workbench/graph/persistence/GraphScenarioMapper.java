@@ -11,6 +11,7 @@ public interface GraphScenarioMapper {
   record Trial(String revision, String fingerprint, String reportId, boolean passed) {}
 
   List<Template> directory(@Param("a") GraphActor actor);
+  Template published(@Param("a") GraphActor actor, @Param("id") String id);
   Template lock(@Param("a") GraphActor actor, @Param("id") String id);
   int insert(@Param("a") GraphActor actor, @Param("t") Template template);
   int update(@Param("a") GraphActor actor, @Param("t") Template template);

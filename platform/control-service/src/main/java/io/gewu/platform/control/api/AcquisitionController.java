@@ -93,7 +93,7 @@ public final class AcquisitionController extends CatalogController {
     return service.access(bearer(request), space, write);
   }
 
-  private static Map<Identity, Map<String, Identity>> devices(JsonNode devices) {
+  static Map<Identity, Map<String, Identity>> devices(JsonNode devices) {
     if (!devices.isArray()) throw invalid();
     var result = new HashMap<Identity, Map<String, Identity>>();
     for (var device : devices) {

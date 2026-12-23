@@ -1,0 +1,77 @@
+{
+  "graphId": "f6230a6f-7511-4ff2-a098-1f70bbb749c8",
+  "title": "G1 停用后修订",
+  "revision": "2",
+  "templateSource": {
+    "templateId": "9df986e4-55b2-4fe5-adc9-ecc52c6590d1",
+    "templateRevision": "1"
+  },
+  "graph": {
+    "edges": [
+      {
+        "edgeId": "edge-0",
+        "from": {
+          "nodeId": "input",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "associate",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "edge-1",
+        "from": {
+          "nodeId": "associate",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "mean",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "edge-2",
+        "from": {
+          "nodeId": "mean",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "output",
+          "portId": "result"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:13f28f2427c0c8596ac07dbe685a13b412be2f09115ff1bca55cc7bf4766fb8b\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.w99BMKsITx2MTSlO9W2K-g.dTn2IBDdR9KYr5bec4B9Ig\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}",
+        "nodeId": "input",
+        "operatorType": "gewu.point.input",
+        "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:13f28f2427c0c8596ac07dbe685a13b412be2f09115ff1bca55cc7bf4766fb8b\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":1.5E+4}",
+        "nodeId": "associate",
+        "operatorType": "gewu.member.association",
+        "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}",
+        "nodeId": "mean",
+        "operatorType": "gewu.set.mean",
+        "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837"
+      },
+      {
+        "catalogGeneration": "2",
+        "configJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}",
+        "nodeId": "output",
+        "operatorType": "gewu.result.output",
+        "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d"
+      }
+    ],
+    "terminals": []
+  }
+}

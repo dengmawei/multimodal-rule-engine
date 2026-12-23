@@ -1,16 +1,48 @@
 """通过独立 MySQL、Nacos 和 Nginx 验证真实模板与图草稿，重启工作台后复核。"""
 import argparse
+import json
 from pathlib import Path
 import sys
 import tempfile
+from urllib.parse import urlencode
 
-from fixture import Environment, stop
+from fixture import Environment, check, request, stop
 from point_workbench import setup, browser
+
+
+def prepare_group(api, token, snapshot, profile):
+    """第二组仅复用一台泵。只为实际冻结的输入、关联配置追加本轮精确许可。"""
+    base = f'/api/control/spaces/{snapshot["ref"]["spaceId"]}/assets'
+
+    def call(path, data=None):
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+        return json.loads(request(api, base + path, "POST" if data else "GET",
+                                  json.dumps(data).encode() if data else None, headers))
+
+    call("/bindings", dict(id="P103", expectedRevision="1", businessPointId="bp103de",
+                           stream=snapshot["stream"]["ref"], acquisitionPointId="cp3de",
+                           deviceId="D3", fieldPath="properties.de"))
+    members = ["P102", "P103"]
+    call("/groups", dict(id="G2", expectedRevision="0", members=members))
+    call("/snapshots", dict(id="G2", expectedRevision="1", templatePointId="pump.driveTemperature", revision="1"))
+    group, = [g for g in call("")["groups"] if g["groupId"] == "G2"]
+    ref, = group["snapshots"]
+    query = urlencode({k: ref[k] for k in ("revision", "contentDigest")})
+    second = call("/groups/G2/snapshot?" + query)
+    check(second["members"] == members and second["stream"] == snapshot["stream"], "second group binding")
+
+    for binding in list(profile["bindings"]):
+        config = json.loads(binding["configJson"])
+        if "snapshot" in config:
+            config["snapshot"] = second["ref"]
+            if "members" in config:
+                config.update(groupId="G2", members=members)
+            profile["bindings"].append(binding | dict(configJson=json.dumps(config)))
 
 
 def verify(env, output):
     services = {}
-    _, data = setup(env, scenario=services)
+    _, data = setup(env, scenario=services, prepare_scenario=prepare_group)
     graph = browser(data, output, "create")["graph"]
     result = browser(data, output, "scenario-create", graph=graph,
                      **{role: services[role] for role in ("reader", "editor", "other")})

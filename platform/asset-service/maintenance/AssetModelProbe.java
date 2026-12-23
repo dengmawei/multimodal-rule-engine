@@ -4,6 +4,8 @@ import io.gewu.platform.asset.AssetDirectory.*;
 import io.gewu.platform.asset.AssetGraph.*;
 import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.contracts.PublicValue;
+import io.gewu.platform.contracts.Revision;
+import io.gewu.platform.contracts.SourceCatalog;
 import java.nio.file.*;
 import java.util.*;
 
@@ -114,10 +116,39 @@ class AssetModelProbe extends MultiRolePersistence {
     var last = service.freezeModel(WRITE, "U01", "5", "3", "pump", roles).contract();
     equal(new AssetManagement.ModelDifference(List.of(), List.of(), List.of("P061"), List.of(), false),
         service.compareModels(WRITE, first, last));
+    verifySourceRename(catalog, local);
     equal(frozen, service.readModel(WRITE, first));
     equal(before, service.read(WRITE, ref));
     equal(List.of(), service.compareCurrent(WRITE, ref).difference().bindingChanges());
     System.out.println("PASS five rows, three selected, retained bindings, graph " + graph.scope()
         + " frozen " + first + " delta " + service.compareModels(WRITE, first, last));
+  }
+
+  /** 来源同步只拥有采集展示名，确认和幂等重投均不可修改已升级实例、绑定或集合。 */
+  private static void verifySourceRename(AssetCatalog catalog, Origin local) {
+    var before = service.directory(WRITE);
+    var stream = catalog.directory(GRANT, SPACE, id(local.streamId()), new Revision(local.streamRevision()),
+        new Revision(local.parserRevision()), null, 100).stream();
+    var sync = catalog.synchronization();
+    for (int i = 1; i <= 2; i++) {
+      var name = "采集设备 " + i;
+      var entries = stream.fields().stream().map(field ->
+          new SourceCatalog.Entry(id("D061"), name, field.pointCode().value(), field)).toList();
+      var batch = SourceBatch.local(SourceCatalog.Source.of(stream.ref()), rev(i), entries);
+      var preview = sync.preview(GRANT, stream, CatalogSync.Method.CSV, batch);
+      var expected = i == 1 ? CatalogSync.State.MATCH : CatalogSync.State.RENAME;
+      equal(List.of(expected, expected), preview.rows().stream().filter(row -> row.deviceId().equals("D061"))
+          .map(CatalogSync.Change::state).toList());
+      var confirmed = sync.confirm(GRANT, stream, rev(i), Optional.empty(), Map.of());
+      equal(true, confirmed.confirmed());
+      equal(confirmed, sync.confirm(GRANT, stream, rev(i), Optional.empty(), Map.of()));
+    }
+    var after = service.directory(WRITE);
+    equal(before.directoryRevision(), after.directoryRevision());
+    equal(before.attributes(), after.attributes());
+    equal(before.inheritedRevisions(), after.inheritedRevisions());
+    equal(List.copyOf(before.assets()), List.copyOf(after.assets()));
+    equal(List.copyOf(before.groups()), List.copyOf(after.groups()));
+    System.out.println("PASS D061 MATCH -> RENAME, idempotent confirmation, assets and groups unchanged");
   }
 }

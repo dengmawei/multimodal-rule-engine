@@ -1,0 +1,92 @@
+{
+  "crossSpace": {
+    "group": {
+      "code": "SAMPLING_SNAPSHOT_REQUIRED",
+      "nodeId": "group",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "relation",
+      "detail": null
+    },
+    "http": {
+      "code": "TARGET_SCOPE_DENIED",
+      "nodeId": "http",
+      "edgeId": null,
+      "portId": "result",
+      "fieldPath": "target",
+      "detail": null
+    },
+    "point": {
+      "code": "TARGET_SCOPE_DENIED",
+      "nodeId": "point",
+      "edgeId": null,
+      "portId": "result",
+      "fieldPath": "target",
+      "detail": null
+    },
+    "source": {
+      "code": "SAMPLING_SNAPSHOT_REQUIRED",
+      "nodeId": "source",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "snapshot",
+      "detail": null
+    },
+    "stats": {
+      "code": "SAMPLING_SNAPSHOT_REQUIRED",
+      "nodeId": "stats",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "relation",
+      "detail": null
+    },
+    "summary": {
+      "code": "TARGET_SCOPE_DENIED",
+      "nodeId": "summary",
+      "edgeId": null,
+      "portId": "result",
+      "fieldPath": "target",
+      "detail": null
+    }
+  },
+  "offline": {
+    "group": {
+      "code": "NODE_RESOLUTION_UNAVAILABLE",
+      "nodeId": "group",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "relation",
+      "detail": null
+    },
+    "source": {
+      "code": "NODE_RESOLUTION_UNAVAILABLE",
+      "nodeId": "source",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "snapshot",
+      "detail": null
+    },
+    "stats": {
+      "code": "NODE_RESOLUTION_UNAVAILABLE",
+      "nodeId": "stats",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "relation",
+      "detail": null
+    }
+  },
+  "revoked": [
+    {
+      "code": "PLAN_NODE_PROOF_MISSING",
+      "nodeId": "http",
+      "edgeId": null,
+      "portId": null
+    },
+    {
+      "code": "TARGET_SCOPE_DENIED",
+      "nodeId": "http",
+      "edgeId": null,
+      "portId": "result"
+    }
+  ]
+}

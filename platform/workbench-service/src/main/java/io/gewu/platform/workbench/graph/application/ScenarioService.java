@@ -83,7 +83,27 @@ public final class ScenarioService {
   }
 
   private static List<TemperatureTemplate> versions(Template t) {
-    return Arrays.asList(decode(t.versions(),TemperatureTemplate[].class));
+    return TemperatureTemplate.versions(t.versions());
+  }
+
+  private static TemperatureTemplate version(Template template, String revision) {
+    new Revision(revision);
+    var recipes = versions(template);
+    if (revision.length()>3 || Integer.parseInt(revision)<1 || Integer.parseInt(revision)>recipes.size())
+      throw new GraphException("TEMPLATE_REVISION_NOT_FOUND",404);
+    return recipes.get(Integer.parseInt(revision)-1);
+  }
+
+  /** 停用后仍可核对历史图映射。读取只返回本空间已发布的公开定义，不返回作者或试算依据。 */
+  public Object revision(String bearer, String space, String templateId, String revision) {
+    var actor = permissions.authorize(bearer,space,false);
+    var template = mapper.published(actor,id(templateId));
+    if (template==null) throw new GraphException("TEMPLATE_REVISION_NOT_FOUND",404);
+
+    var recipe = version(template,revision);
+    live(actor);
+    return Map.of("spaceId",space,"templateId",templateId,"templateRevision",revision,
+        "nodes",recipe.nodes(),"definition",recipe.definition());
   }
 
   public Object directory(String bearer,String space) {
@@ -92,9 +112,10 @@ public final class ScenarioService {
     for (var t : mapper.directory(actor)) {
       if (items.size()==200) throw new GraphException("TEMPLATE_DIRECTORY_LIMIT",413);
       var revisions = new ArrayList<Object>();
-      int count = versions(t).size();
+      var recipes = versions(t);
+      int count = recipes.size();
       for (int i=count;i>0;i--) {
-        var declaration = new HashMap<>(TemperatureTemplate.declarations());
+        var declaration = new HashMap<>(recipes.get(i-1).definition().declarations());
         declaration.put("revision",Integer.toString(i));
         revisions.add(declaration);
       }
@@ -144,18 +165,16 @@ public final class ScenarioService {
   }
 
   // 复制仅重建本修订开放的参数。原规则身份和修订必须精确命中，布局、绑定、目标、凭据均不复制。
-  private void verifyCopy(GraphActor actor,JsonNode copy,String templateId,String revision) {
+  private void verifyCopy(GraphActor actor, JsonNode copy, String templateId, String revision,
+                          TemperatureTemplate recipe) {
     exact(copy,"graphId","revision");
     var graph = current(actor,string(copy,"graphId"),string(copy,"revision"));
     var source = read(graph.analysisJson()).path("templateSource");
     if (!templateId.equals(source.path("templateId").asString("")) ||
         !revision.equals(source.path("templateRevision").asString("")))
       throw new GraphException("TEMPLATE_REVISION_CONFLICT",409);
-    var nodes = read(graph.graphJson()).path("nodes");
-    var associations = nodes.valueStream().filter(n -> "gewu.member.association".equals(
-        n.path("operatorType").asString(""))).toList();
-    if (associations.size()!=1 || !TemperatureTemplate.supportedValidity(string(associations.get(0),"configJson")))
-      throw new GraphException("TEMPLATE_PARAMETER_INVALID",422);
+
+    recipe.verifyParameterSource(graph.graphJson());
   }
 
   public JsonNode apply(String bearer,String space,JsonNode body) {
@@ -168,23 +187,14 @@ public final class ScenarioService {
     var revision = string(body,"templateRevision");
     return execute(actor,Action.APPLY,templateId,body,request -> {
       // 与停用共用模板行锁，直至新图、图审计、场景回执同事务落库。
-      var recipes = versions(active(actor,templateId));
-      new Revision(revision);
-      if (revision.length()>3 || Integer.parseInt(revision)<1 || Integer.parseInt(revision)>recipes.size())
-        throw new GraphException("TEMPLATE_REVISION_NOT_FOUND",404);
-      if (body.has("copyFrom")) verifyCopy(actor,body.get("copyFrom"),templateId,revision);
-      var result = new HashMap<String,Object>();
-      if (body.has("overrides")) {
-        var values = body.get("overrides");
-        if (!values.isArray() || values.size()!=1) throw new GraphException("TEMPLATE_PARAMETER_INVALID",422);
-        var value = values.get(0);
-        exact(value,"id","value");
-        if (!"validForMillis".equals(string(value,"id")) || !"15000".equals(string(value,"value")))
-          throw new GraphException("TEMPLATE_PARAMETER_INVALID",422);
-        result.put("overrides",values);
-      }
-      var initial = recipes.get(Integer.parseInt(revision)-1).initial(string(body,"title"),templateId,revision);
+      var recipe = version(active(actor,templateId),revision);
+      if (body.has("copyFrom")) verifyCopy(actor,body.get("copyFrom"),templateId,revision,recipe);
+
+      var initial = recipe.initial(string(body,"title"),templateId,revision,body.get("overrides"));
       var created = drafts.createInitial(actor,uuid(),initial);
+
+      var result = new HashMap<String,Object>();
+      if (body.has("overrides")) result.put("overrides",body.get("overrides"));
       result.putAll(Map.of("spaceId",space,"requestId",request,"templateId",templateId,
           "templateRevision",revision,"graphId",created.graphId(),"resultRevision",created.resultRevision()));
       result.put("copyFrom",body.get("copyFrom"));
@@ -247,7 +257,7 @@ public final class ScenarioService {
     var trial = new HashMap<>(source);
     trial.putAll(Map.of("reportId",basis.reportId(),"scope","WHOLE_GRAPH","coverage","COMPLETE",
         "execution","SUCCEEDED","isolation","SIMULATED_ONLY","assertions","PASSED"));
-    var review = new HashMap<>(TemperatureTemplate.declarations());
+    var review = new HashMap<>(basis.recipe().definition().declarations());
     review.putAll(source);
     review.putAll(Map.of("reviewId",basis.reviewId(),"trial",trial,"canCreate",true,
         "validation","VALID","sanitized",true,"rebuildable",true));

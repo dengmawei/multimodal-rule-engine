@@ -12,6 +12,12 @@ gewu.assets.space-id=${gewu.kafka-source.space-id:}
 gewu.acquisition.enabled=false
 # 同空间额外可预览主题，由管理员逗号分隔列出。默认仅允许上述 topic。
 gewu.acquisition.additional-topics=
+# Nacos 来源登记 JSON 数组，默认空。启用同步需资产库 V005。每项指定授权 topic、stream、origin（本地为空）、scheduled（仅外部）。
+gewu.acquisition.catalog-sources=[]
+# Nacos 外部定时预览间隔秒，30～86400，默认 300。仅 scheduled=true 启动，只生成候选。
+gewu.acquisition.catalog-interval-seconds=300
+# 主机私有 Properties 路径，默认空。外部来源必需，按实例提供对端令牌和定时预览委托。
+gewu.acquisition.catalog-credentials-file=${CONTROL_CATALOG_CREDENTIALS_FILE:}
 # gewu.run-start.sample-commit-permit-millis=60000
 # 严格异步运行和查询由 Nacos 启用；需已迁移控制库、启用固定 Worker 并准备只读执行器。
 gewu.strict-async.enabled=false

@@ -61,7 +61,10 @@ abstract class CatalogController {
         || error instanceof org.springframework.web.bind.ServletRequestBindingException
         || error instanceof org.springframework.beans.TypeMismatchException) {
       return switch (String.valueOf(error.getMessage())) {
-        case "STREAM_NOT_FOUND", "SNAPSHOT_UNAVAILABLE" -> reply(404, Map.of("code", error.getMessage()));
+        case "STREAM_NOT_FOUND", "SNAPSHOT_UNAVAILABLE", "PREVIEW_NOT_FOUND" ->
+            reply(404, Map.of("code", error.getMessage()));
+        case "POINT_CODE_REUSED", "STALE_SNAPSHOT", "SNAPSHOT_CONFLICT", "SNAPSHOT_CHANGED", "FIELD_MISMATCH" ->
+            reply(409, Map.of("code", error.getMessage()));
         case "DIRECTORY_LIMIT" -> reply(413, Map.of("code", "DIRECTORY_LIMIT"));
         case "ASSET_REVISION_CONFLICT", "SNAPSHOT_REVISION_CONFLICT" -> reply(409, Map.of("code", error.getMessage()));
         case "ACQUISITION_POINT_CONFLICT", "STREAM_REVISION_CONFLICT" -> reply(409, Map.of("code", error.getMessage()));

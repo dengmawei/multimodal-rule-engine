@@ -4,6 +4,8 @@
 
 工作台支持[双来源压力试解析、真实 Kafka 采样与观测核对](pressure/README.md)。
 
+多来源目录的服务端预览、文件导入、定时拉取和确认见[同步接口与交接](catalog-sync/service.md)。
+
 ## 2026-12-20 验收记录
 
 [#13 · C08](https://github.com/dengmawei/multimodal-rule-engine/issues/13) · [目录导出与逐条解析结果](results.json) · [浏览器回读](catalog.png)

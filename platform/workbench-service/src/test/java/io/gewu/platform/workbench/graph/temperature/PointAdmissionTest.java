@@ -2,6 +2,9 @@ package io.gewu.platform.workbench.graph.temperature;
 
 import static org.junit.jupiter.api.Assertions.*;
 import io.gewu.platform.plan.PointAdmission;
+import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.sdk.ResolvedNode;
 import io.gewu.platform.plan.PointAdmission.*;
 import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
 import java.util.*;
@@ -13,6 +16,25 @@ class PointAdmissionTest {
   private final String grant = "plant-a/worker/" + sdk;
   private final Set<String> capabilities = Set.of("KEYED_STATE_V1");
   private final List<String> members = List.of("P101", "P102");
+
+  @Test void pointScopeKeepsEachOutputIdentityWhileSingleChainConsumersRejectAmbiguity() throws Exception {
+    var plan = TemperaturePlan.fixed().compile();
+    var specs = new ArrayList<>(plan.nodes());
+    var original = specs.stream().filter(n -> n.role() == ExecutionPlan.Role.SINK).findFirst().orElseThrow();
+    var node = original.resolved();
+    var extra = new ResolvedNode(new Identity("branch"), node.operatorType(), node.packageDigest(),
+        node.canonicalConfig(), node.configFingerprint(), node.portShape(), node.outputContracts(),
+        node.stateDescriptors(), node.requirements(), node.fixedDependencies(), node.requiredCapabilities(), List.of());
+    specs.add(new ExecutionPlan.NodeSpec(extra, original.catalogGeneration(), original.validationAttempt(),
+        original.role(), original.connector(), original.resourceContextFingerprint()));
+    // 此处单独测试范围投影。阶段覆盖和端口基数由完整采样图测试走编译、冻结、读回。
+    var branched = new ExecutionPlan(plan.rules(), plan.graphFingerprint(), plan.planningInputFingerprint(),
+        plan.planFingerprint(), specs, plan.stages(), plan.exchanges(), plan.terminals());
+    var scope = PointAdmission.scope(branched, "plant-a");
+    assertEquals(List.of("input", "associate", "mean", "output", "branch"),
+        scope.compare(List.of(), members, List.of()).nodeIds());
+    assertThrows(IllegalArgumentException.class, () -> PointAdmission.requireTemperatureChain(branched));
+  }
 
   @Test void changesRequireNewPlanAndAreNeverSilentlyApplied() throws Exception {
     var draft = TemperaturePlan.fixed();
