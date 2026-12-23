@@ -11,6 +11,8 @@ import java.util.function.Function;
 /** 空间内的一致编辑视图。一次事务只修改本次读出的副本，快照正文与持有者不在目录内。 */
 public record AssetDirectory(Map<String, Template> templates, Map<String, Asset> assets,
                              Map<String, Group> groups) {
+  public enum Kind { TEMPLATE, ASSET, GROUP }
+
   public record Spec(String templatePointId, String name, String pointCode, String type, String unit) {
     public Spec {
       new Identity(templatePointId);

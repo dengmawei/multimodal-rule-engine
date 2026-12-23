@@ -2,14 +2,31 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
   <insert id="ensureDirectory">
-    INSERT INTO asset_directory (space_id, directory_body) VALUES (#{space}, #{body})
+    INSERT INTO asset_directory (space_id, directory_body, normalized, legacy_digest)
+    VALUES (#{space}, '{"templates":{},"assets":{},"groups":{}}', TRUE,
+            SHA2('{"templates":{},"assets":{},"groups":{}}', 256))
     ON DUPLICATE KEY UPDATE space_id = space_id
   </insert>
-  <select id="directory" resultType="string">
-    SELECT directory_body FROM asset_directory WHERE space_id = #{space}
+  <select id="normalized" resultType="boolean">
+    SELECT normalized FROM asset_directory WHERE space_id = #{space}
     <if test="lock">FOR UPDATE</if>
   </select>
-  <update id="saveDirectory">
-    UPDATE asset_directory SET directory_body = #{body} WHERE space_id = #{space}
+  <update id="edited">
+    UPDATE asset_directory SET edit_count = edit_count + 1 WHERE space_id = #{space}
+  </update>
+  <select id="spaces" resultType="string">
+    SELECT space_id FROM asset_directory WHERE space_id &gt; #{after} ORDER BY space_id LIMIT 100
+  </select>
+  <select id="legacy" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Legacy">
+    SELECT directory_body, normalized, (legacy_digest &lt;=&gt; SHA2(directory_body, 256)), edit_count
+    FROM asset_directory WHERE space_id = #{space} FOR UPDATE
+  </select>
+  <update id="activate">
+    UPDATE asset_directory SET normalized = TRUE, legacy_digest = SHA2(directory_body, 256), edit_count = 0
+    WHERE space_id = #{space}
+  </update>
+  <update id="restore">
+    UPDATE asset_directory SET normalized = FALSE, directory_body = #{body}, legacy_digest = NULL, edit_count = 0
+    WHERE space_id = #{space}
   </update>
 </mapper>

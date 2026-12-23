@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertGroup">
+    INSERT INTO asset_group
+      (space_id, group_id, revision)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.groupId}, #{row.revision})
+    </foreach>
+  </insert>
+  <select id="groupRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$GroupRow">
+    SELECT group_id, revision
+    FROM asset_group
+    WHERE space_id = #{space} AND group_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY group_id
+  </select>
+  <select id="countGroup" resultType="int">
+    SELECT COUNT(*) FROM asset_group WHERE space_id = #{space}
+  </select>
+  <delete id="clearGroup">
+    DELETE FROM asset_group WHERE space_id = #{space}
+  </delete>
+  <select id="pageGroup" resultType="string">
+    SELECT group_id FROM asset_group WHERE space_id = #{space}
+    <if test="after != null">AND group_id &gt; #{after}</if>
+    ORDER BY group_id LIMIT #{limit}
+  </select>
+  <update id="advanceGroup">
+    UPDATE asset_group SET revision = #{revision}
+    WHERE space_id = #{space} AND group_id = #{id} AND revision = #{expected}
+  </update>
+  <update id="advanceMemberships">
+    UPDATE asset_group SET revision = CAST(revision AS SIGNED) + 1
+    WHERE space_id = #{space} AND group_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </update>
+</mapper>

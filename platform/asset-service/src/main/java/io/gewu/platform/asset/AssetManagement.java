@@ -4,14 +4,13 @@ import static io.gewu.platform.asset.AssetDirectory.*;
 
 import io.gewu.platform.asset.persistence.CatalogMapper;
 import io.gewu.platform.asset.persistence.CatalogSessions;
+import io.gewu.platform.asset.persistence.DirectoryStore;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.json.DataStreamJsonCodec;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BiFunction;
-import tools.jackson.databind.json.JsonMapper;
 
 /** 资产库独占编辑权。授权由受信宿主逐次签发，客户端不能传入目录、绑定修订或快照正文。 */
 public final class AssetManagement {
@@ -34,7 +33,6 @@ public final class AssetManagement {
   public record Difference(List<String> members, List<String> added, List<String> removed,
                            List<String> missing, List<String> bindingChanges) {}
 
-  private static final JsonMapper JSON = JsonMapper.builder().build();
   private final CatalogSessions sessions;
   private final AssetCatalog catalog;
   private final DataStreamJsonCodec streams = new DataStreamJsonCodec();
@@ -47,44 +45,111 @@ public final class AssetManagement {
 
   public View directory(Access access) {
     access.check(false);
-    var directory = sessions.transaction(mapper -> load(mapper, access.space().value(), false));
+    var directory = sessions.read(mapper -> open(mapper, access, false).all());
     access.check(false);
     return new View(access.space().value(), access.writable(), directory.templates().values(),
         directory.assets().values(), directory.groups().values());
   }
 
+  public record Page(View items, String nextAfter) {}
+
+  /** 各类对象独立翻页。点和成员随所属对象完整返回，游标是该页最后一个稳定标识。 */
+  public Page page(Access access, Kind kind, Identity after, int limit) {
+    access.check(false);
+    if (limit < 1 || limit > 100) throw new IllegalArgumentException("PAGE_LIMIT");
+
+    return sessions.read(mapper -> {
+      var store = open(mapper, access, false);
+      var ids = store.keys(kind, after == null ? null : after.value(), limit + 1);
+      var result = AssetDirectory.empty();
+      store.load(result, kind, ids.subList(0, Math.min(ids.size(), limit)));
+      access.check(false);
+
+      var items = new View(access.space().value(), access.writable(), result.templates().values(),
+          result.assets().values(), result.groups().values());
+      return new Page(items, ids.size() > limit ? ids.get(limit - 1) : null);
+    });
+  }
+
   public Receipt template(Access access, String id, String expected, String name, List<Spec> points) {
-    return edit(access, id, (directory, mapper) -> {
+    return edit(access, id, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.TEMPLATE, List.of(id));
       directory.createTemplate(id, expected, name, points);
+      require(!store.occupied(Kind.TEMPLATE, points.stream().map(Spec::templatePointId).toList()),
+          "/points", "DUPLICATE_POINT");
+      store.insert(directory.templates().values(), List.of(), List.of(), Map.of());
       return directory.templates().get(id).revision();
     });
   }
 
   public Receipt asset(Access access, String id, String expected, String name, String templateId,
                        String templateRevision, List<Inherited> points) {
-    return edit(access, id, (directory, mapper) -> {
-      directory.createAsset(id, expected, name, templateId, templateRevision, points);
-      return directory.assets().get(id).revision();
+    return assets(access, List.of(new Creation(id, expected, name, templateId, templateRevision, points))).get(0);
+  }
+
+  public record Creation(String id, String expected, String name, String templateId,
+                         String templateRevision, List<Inherited> points) {}
+
+  /** 同一批次共用授权与空间锁。任一实例或业务点被占用，整批撤销。 */
+  public List<Receipt> assets(Access access, List<Creation> requests) {
+    access.check(true);
+    var batch = List.copyOf(requests);
+    if (batch.isEmpty() || batch.size() > 100) throw new IllegalArgumentException("BATCH_LIMIT");
+    String space = access.space().value();
+
+    return sessions.transaction(mapper -> {
+      var store = open(mapper, access, true);
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.TEMPLATE, batch.stream().map(Creation::templateId).distinct().toList());
+      store.load(directory, Kind.ASSET, batch.stream().map(Creation::id).distinct().toList());
+
+      var receipts = new ArrayList<Receipt>();
+      var points = new ArrayList<String>();
+      for (var item : batch) {
+        new Identity(item.id());
+        directory.createAsset(item.id(), item.expected(), item.name(), item.templateId(),
+            item.templateRevision(), item.points());
+        item.points().forEach(p -> points.add(p.businessPointId()));
+        receipts.add(new Receipt(space, item.id(), directory.assets().get(item.id()).revision()));
+      }
+      require(!store.occupied(Kind.ASSET, points), "/points", "DUPLICATE_POINT");
+
+      store.insert(List.of(), directory.assets().values(), List.of(), directory.templates());
+      mapper.edited(space);
+      access.check(true);
+      return List.copyOf(receipts);
     });
   }
 
   public Receipt extend(Access access, String id, String expected, Extension point) {
-    return edit(access, id, (directory, mapper) -> {
+    return edit(access, id, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.ASSET, List.of(id));
       directory.extend(directory.asset(id, expected), point);
+      require(!store.occupied(Kind.ASSET, List.of(point.businessPointId())), "/point", "DUPLICATE_POINT");
+      store.updateAsset(directory.assets().get(id), expected, null);
       return directory.assets().get(id).revision();
     });
   }
 
   public Receipt members(Access access, String id, String expected, List<String> members) {
-    return edit(access, id, (directory, mapper) -> {
+    return edit(access, id, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.GROUP, List.of(id));
+      store.load(directory, Kind.ASSET, members);
+      var previous = directory.groups().get(id);
       directory.members(id, expected, members);
+      store.updateGroup(previous, directory.groups().get(id));
       return directory.groups().get(id).revision();
     });
   }
 
   public Receipt bind(Access access, String id, String expected, String business, Origin origin,
                       String acquisition, String device, String path) {
-    return edit(access, id, (directory, mapper) -> {
+    return edit(access, id, (store, mapper) -> {
+      var directory = AssetDirectory.empty();
+      store.load(directory, Kind.ASSET, List.of(id));
       var asset = directory.asset(id, expected);
       var stream = stream(mapper, access, origin);
       var row = new CatalogMapper.Row(new Identity(device).value(), path, new Identity(acquisition).value());
@@ -92,6 +157,7 @@ public final class AssetManagement {
           "/acquisitionPointId", "UNREGISTERED_BINDING");
 
       directory.bind(asset, business, origin, acquisition, device, path, stream);
+      store.updateAsset(directory.assets().get(id), expected, business);
       return directory.assets().get(id).revision();
     });
   }
@@ -108,7 +174,8 @@ public final class AssetManagement {
 
   /** 先锁空间目录再写精确快照，正文与目录引用同时提交。缺绑时既不缩减分母也不消耗修订。 */
   public Receipt freeze(Access access, String id, String expected, String templatePointId, String revision) {
-    return edit(access, id, (directory, mapper) -> {
+    return edit(access, id, (store, mapper) -> {
+      var directory = store.selection(id, List.of(templatePointId));
       var group = directory.group(id, expected);
       var selection = directory.select(group, templatePointId);
       if (!selection.missing().isEmpty())
@@ -123,7 +190,7 @@ public final class AssetManagement {
       var ref = Reference.of(snapshot.ref());
       if (!refs.contains(ref)) refs.add(ref);
       var updated = new Group(id, next(expected), group.members(), refs);
-      directory.groups().put(id, updated);
+      store.updateGroup(group, updated);
       return updated.revision();
     });
   }
@@ -134,7 +201,8 @@ public final class AssetManagement {
     access.check(true);
 
     return sessions.transaction(mapper -> {
-      var directory = load(mapper, access.space().value(), true);
+      var directory = open(mapper, access, true).selection(groupId.value(),
+          selection.templateByRole().values().stream().map(Identity::value).distinct().toList());
       access.check(true);
       var group = directory.group(groupId.value(), expected.value());
       var content = directory.selectRoles(group, selection, origin -> stream(mapper, access, origin));
@@ -166,7 +234,8 @@ public final class AssetManagement {
 
   private Comparison compareDirectory(Access access, SnapshotRef ref, String groupRevision) {
     var before = read(access, ref);
-    var directory = sessions.transaction(mapper -> load(mapper, access.space().value(), false));
+    var directory = sessions.read(mapper -> open(mapper, access, false).selection(
+        ref.groupId().value(), List.of(before.template().templatePointId().value())));
     var group = groupRevision == null ? directory.groups().get(ref.groupId().value())
         : directory.group(ref.groupId().value(), groupRevision);
     if (group == null) throw new IllegalArgumentException("SNAPSHOT_UNAVAILABLE");
@@ -204,29 +273,24 @@ public final class AssetManagement {
         previous.stream().filter(id -> !current.contains(id)).toList(), missing, List.copyOf(changed));
   }
 
-  private Receipt edit(Access access, String id, BiFunction<AssetDirectory, CatalogMapper, String> update) {
+  private Receipt edit(Access access, String id, BiFunction<DirectoryStore, CatalogMapper, String> update) {
     access.check(true);
     new Identity(id);
     String space = access.space().value();
 
     return sessions.transaction(mapper -> {
-      mapper.ensureDirectory(space, JSON.writeValueAsString(AssetDirectory.empty()));
-      var directory = load(mapper, space, true);
-      access.check(true);
-
-      var revision = update.apply(directory, mapper);
-      String body = JSON.writeValueAsString(directory);
-      if (body.getBytes(StandardCharsets.UTF_8).length > 1_048_576)
-        throw new IllegalArgumentException("DIRECTORY_LIMIT");
-
-      mapper.saveDirectory(space, body);
+      var store = open(mapper, access, true);
+      var revision = update.apply(store, mapper);
+      mapper.edited(space);
       access.check(true);
       return new Receipt(space, id, revision);
     });
   }
 
-  private AssetDirectory load(CatalogMapper mapper, String space, boolean lock) {
-    String body = mapper.directory(space, lock);
-    return body == null ? AssetDirectory.empty() : JSON.readValue(body, AssetDirectory.class);
+  private DirectoryStore open(CatalogMapper mapper, Access access, boolean edit) {
+    var store = new DirectoryStore(mapper, access.space().value());
+    store.open(edit);
+    access.check(edit);
+    return store;
   }
 }

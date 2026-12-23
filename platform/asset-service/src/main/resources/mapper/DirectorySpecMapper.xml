@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <insert id="insertSpec">
+    INSERT INTO asset_template_point
+      (space_id, template_id, position_index, template_point_id, name, point_code, value_type, unit)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{space}, #{row.templateId}, #{row.positionIndex}, #{row.templatePointId}, #{row.name}, #{row.pointCode}, #{row.valueType}, #{row.unit})
+    </foreach>
+  </insert>
+  <select id="specRows" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$SpecRow">
+    SELECT template_id, position_index, template_point_id, name, point_code, value_type, unit
+    FROM asset_template_point
+    WHERE space_id = #{space} AND template_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY template_id, position_index
+  </select>
+  <select id="countSpec" resultType="int">
+    SELECT COUNT(*) FROM asset_template_point WHERE space_id = #{space}
+  </select>
+  <delete id="clearSpec">
+    DELETE FROM asset_template_point WHERE space_id = #{space}
+  </delete>
+  <select id="ownersOfSpec" resultType="string">
+    SELECT DISTINCT template_id FROM asset_template_point
+    WHERE space_id = #{space} AND template_point_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    ORDER BY template_id
+  </select>
+</mapper>

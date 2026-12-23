@@ -140,6 +140,25 @@ class AssetDirectoryTest {
   }
 
   @Test
+  void pageAndBatchBoundariesFailBeforeOpeningStorage() {
+    var service = new AssetManagement(null, null);
+    var space = new Identity("plant-a");
+    var writer = new AssetManagement.Access(space, true, Long.MAX_VALUE);
+    var reader = new AssetManagement.Access(space, false, Long.MAX_VALUE);
+    var expired = new AssetManagement.Access(space, true, 1);
+    var request = new AssetManagement.Creation("P001", "0", "泵", "pump", "1", List.of());
+
+    assertThrows(SecurityException.class, () -> service.page(expired, Kind.ASSET, null, 1));
+    assertThrows(SecurityException.class, () -> service.assets(reader, List.of(request)));
+    for (int bad : List.of(0, 101)) {
+      assertEquals("PAGE_LIMIT", assertThrows(IllegalArgumentException.class,
+          () -> service.page(reader, Kind.GROUP, null, bad)).getMessage());
+      assertEquals("BATCH_LIMIT", assertThrows(IllegalArgumentException.class,
+          () -> service.assets(writer, Collections.nCopies(bad, request))).getMessage());
+    }
+  }
+
+  @Test
   void expiredOrReadonlyDelegationFailsBeforeDatabaseAccess() {
     var service = new AssetManagement(null, null);
     var space = new Identity("plant-a");
