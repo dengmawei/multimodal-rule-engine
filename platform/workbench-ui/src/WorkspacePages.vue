@@ -365,7 +365,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
     :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"
-    :binding="debugGraph" @run-saved="openSavedRun"/>
+    :binding="debugGraph" :editor="graphView" @run-saved="openSavedRun"/>
   <TimeRunWorkspace :target="route" @locate="locate('run',$event)" v-show="section==='run'" :active="section==='run'" :client="api" :space="space"
     :prepared-graph="preparedGraph">
     <RunMonitor :monitor="monitor" @locate="locate('run',$event)"/>

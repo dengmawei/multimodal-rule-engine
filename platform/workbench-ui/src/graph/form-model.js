@@ -1,4 +1,65 @@
 import {configForPage} from './configuration-wire.js';
+import {canonicalWireValue} from '../preview/wire-values.js';
+
+// 本地序号属于当前编辑器，不能作为服务端修订提交。表单和画布共享同一条编辑历史。
+export function draftRevision(space,state){
+  if(!state.draft)return null;
+  const {graphId,revision}=state.draft;
+  return Object.freeze({space,graphId,revision,localRevision:state.localRevision});
+}
+
+export function fieldChange(base,node,parameter,value){
+  const {nodeId,packageDigest,catalogGeneration,configJson}=node;
+  return Object.freeze({base,nodeId,packageDigest,catalogGeneration,configJson,parameter,value});
+}
+
+// 仅开放已知关联包的时效参数。其余参数走原包配置页、字段继承和服务端校验。
+export function changeValidity(space,state,event){
+  const current=draftRevision(space,state);
+  const node=state.draft?.graph.nodes.find(row=>row.nodeId===event.nodeId);
+  if(!current||Object.keys(current).some(k=>current[k]!==event.base?.[k])||
+      node?.operatorType!=='gewu.member.association'||event.parameter!=='validForMillis'||
+      ['packageDigest','catalogGeneration','configJson'].some(k=>event[k]!==node[k])){
+    throw new Error('STALE_NODE_CONFIG');
+  }
+  if(!Number.isSafeInteger(event.value)||event.value<0)throw new Error('VALIDITY_INVALID');
+  const config=configForPage(node.configJson);
+  return {node,configJson:canonicalWireValue({...config,validForMillis:event.value})};
+}
+
+/** 以节点和端口身份解释当前配置。未声明的复杂配置只交给包页面，不展开现场原文。 */
+export function ruleFields(graph,analysis){
+  return graph.nodes.map(node=>{
+    const proof=analysis?.nodes?.find(row=>row.nodeId===node.nodeId&&row.packageDigest===node.packageDigest
+      &&row.catalogGeneration===node.catalogGeneration);
+    const stage=analysis?.plan?.stages.find(s=>s.nodeIds.includes(node.nodeId));
+    const incoming=graph.edges.filter(edge=>edge.to.nodeId===node.nodeId);
+    const downstream=graph.edges.filter(edge=>edge.from.nodeId===node.nodeId);
+    const info=[];
+    let seconds;
+    try{
+      const raw=configForPage(node.configJson);
+      const config=proof?configForPage(proof.normalizedConfigJson):raw;
+      if(node.operatorType==='gewu.member.association'){
+        if(Number.isSafeInteger(raw.validForMillis))seconds=raw.validForMillis/1000;
+        if(Array.isArray(config.members))info.push(config.groupId+' · 分母 '+config.members.length);
+        if(config.trigger==='EACH_NEW_SAMPLE')info.push('每次新采样触发');
+        if(config.missing==='WAIT_FOR_ALL')info.push('等待全员有效');
+      }else if(node.operatorType==='gewu.point.input'){
+        info.push(config.snapshot?'快照 R'+config.snapshot.revision:'待绑定',config.fieldPath);
+      }else if(node.operatorType==='gewu.set.mean'&&config.weight==='EQUAL_PER_ASSET'){
+        info.push('逐泵等权',config.valueField,config.unit);
+      }else if(node.operatorType==='gewu.result.output'&&Array.isArray(config.targets)){
+        info.push('拟输出至 '+config.targets.length+' 个目标');
+      }else{
+        for(const [key,value] of Object.entries(config)){
+          if(isField(key)&&typeof value==='string')info.push(key+' = '+value);
+        }
+      }
+    }catch{info.push('配置需在节点中核对');}
+    return {node,proof,stage,incoming,downstream,seconds,info:info.filter(Boolean)};
+  });
+}
 
 const supported=['string','integer','number','boolean'];
 const scalar=value=>['string','number','boolean'].includes(typeof value);

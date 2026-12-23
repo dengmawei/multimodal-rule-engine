@@ -5,6 +5,7 @@ import GraphCanvas from '../graph/GraphCanvas.vue';
 import PointLifecycle from '../graph/PointLifecycle.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
+import RuleForm from '../graph/RuleForm.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
@@ -12,7 +13,7 @@ import {kindLabel,portDecision,resolvedNode,sameEnd} from '../graph/port-contrac
 import PortSummary from '../catalog/PortSummary.vue';
 import {recommendations,sampleNodes} from '../graph/temperature.js';
 import SignalIcon from './SignalIcon.vue';
-import {sourceKey,upstreamFields,matchingParameters} from '../graph/form-model.js';
+import {sourceKey,upstreamFields,matchingParameters,draftRevision,fieldChange,changeValidity as validityPatch} from '../graph/form-model.js';
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {GraphApi} from '../api/graph-api.js';
 import {GraphEditor,fieldReferences,withReferences} from '../graph/graph-editor.js';
@@ -187,7 +188,7 @@ async function debugSaved(){
   try{
     const report=await api.contractReport(snapshot.graphId,snapshot.revision);
     if(snapshot!==draft.value)return;
-    if(report.planEvidence==='FROZEN_PLAN')emit('debug-saved',report);
+    if(report.planEvidence==='FROZEN_PLAN'&&report.planFingerprint===hasPlan.value?.planFingerprint)emit('debug-saved',report);
     else localError.value='当前修订未保留完整计划，请重新校验并保存。';
   }catch{if(snapshot===draft.value)localError.value='未能读取已保存的规则，请稍后重试。';}
 }
@@ -288,7 +289,8 @@ function invalidateInput(context){
   editor.discardPreview();
   editor.publish({analysisCurrent:false,analyzing:false});
 }
-const pointPreview=ref(null),lifecycle=ref(null);
+const pointPreview=ref(null),lifecycle=ref(null),ruleForm=ref(null);
+function recordTrial(summary){ruleForm.value?.record(summary);}
 async function refreshAfterBinding(context){
   clearTimeout(previewTimer);
   const analysis=await editor.preview();
@@ -319,6 +321,7 @@ async function openInstance(receipt,current){
   return current()&&draft.value?.graphId===receipt.graphId&&!state.value.error;
 }
 defineExpose({
+  recordTrial,
   canSwitch,sourceTarget,openInstance,
   offer,references,referenceTarget,
   locateNode:id=>canvas.value?.locate(id)??false,
@@ -454,7 +457,14 @@ function changeValidity(event){
     event.target.value=associationConfig.value.validForMillis/1000;
     return;
   }
-  updateNode(selectedNode.value,{configJson:canonicalWireValue({...associationConfig.value,validForMillis:seconds*1000})});
+  applyField(fieldChange(draftRevision(props.space,state.value),selectedNode.value,'validForMillis',seconds*1000));
+}
+function applyField(event){
+  if(!writable.value||state.value.pending||state.value.saving||state.value.conflict)return;
+  try{
+    const {node,configJson}=validityPatch(props.space,state.value,event);
+    updateNode(node,{configJson});
+  }catch{localError.value='STALE_NODE_CONFIG';}
 }
 const inputConfig=computed(()=>{
   if(selectedNode.value?.operatorType!=='gewu.point.input')return null;
@@ -517,11 +527,12 @@ function openConfig(node){
   // 连续配置时合并中间预览。若停留在表单，仍要解析刚连好的上游字段。
   if(!state.value.analysisCurrent&&!state.value.analyzing)schedulePreview(1600);
   selection(node);localError.value='';
-  void config.value.open({...node,graphId:draft.value.graphId,revision:draft.value.revision},item);
+  void config.value.open({...node,...draftRevision(props.space,state.value)},item);
 }
 function applyConfig(binding,json,choices){
   const node=selectedNode.value;
-  if(!node||draft.value.graphId!==binding.graphId||draft.value.revision!==binding.revision||node.nodeId!==binding.nodeId
+  if(!writable.value||!node||props.space!==binding.space||binding.localRevision!==state.value.localRevision||
+    draft.value.graphId!==binding.graphId||draft.value.revision!==binding.revision||node.nodeId!==binding.nodeId
     ||node.packageDigest!==binding.packageDigest||node.catalogGeneration!==binding.catalogGeneration||node.configJson!==binding.configJson){
     localError.value='STALE_NODE_CONFIG';return;
   }
@@ -709,6 +720,9 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" aria-label="放大画布" :disabled="zoom>=1.5" @click="zoom=(Math.round(zoom*10)+1)/10">＋</button>
       </div>
     </div>
+    <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected"
+      :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
+      @configure="openConfig" @locate="locate" @field-change="applyField"/>
     <div v-if="draft" class="graph-layout">
       <aside class="graph-palette">
         <div class="section-heading"><h2>可用算子</h2><button class="text-button" @click="emit('import')">导入</button></div>
@@ -858,7 +872,7 @@ onBeforeUnmount(()=>editor.discardPreview());
           <PointPreview v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
             ref="pointPreview" :active="active"
             :api="api" :draft="draft" :analysis="state.analysis" :saved="Boolean(hasPlan)"
-            :catalog="catalog" @locate="locate" @run="lifecycle?.open()"/>
+            :catalog="catalog" @locate="locate" @run="lifecycle?.open()" @trial="recordTrial"/>
           <p>{{ state.analysis.plan.stages.length }} 个执行阶段 · {{ state.analysis.plan.exchanges.length }} 条阶段交换</p>
           <div v-for="stage in state.analysis.plan.stages" :key="stage.stageId" class="graph-result-row">
             <strong>{{ {SOURCE:'来源',OPERATOR:'计算',SINK:'输出'}[stage.role]||stage.role }}</strong>

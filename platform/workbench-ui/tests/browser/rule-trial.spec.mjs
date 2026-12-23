@@ -1,0 +1,212 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'vite';
+import {mkdir,readFile} from 'node:fs/promises';
+import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
+
+const evidence=process.env.RULE_TRIAL_EVIDENCE;
+const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
+const graphId='trial-only-temperature',revision='7',digest=plan.snapshot.contentDigest;
+const catalog=Object.entries(plan.nodes).map(([key,node],i)=>({
+  operationId:key,packageId:node.packageId,packageVersion:node.packageVersion,operatorType:node.operatorType,
+  displayName:['数据输入','成员关联','集合均值','结果输出'][i],state:'AVAILABLE',selection:'LISTED',catalogGeneration:'2',
+  packageDigest:Object.keys(guides).find(d=>guides[d].operatorType===node.operatorType&&guides[d].packageVersion===node.packageVersion)
+}));
+const graph={edges:plan.edges,nodes:catalog.map(({operationId:nodeId,operatorType,packageDigest,catalogGeneration},i)=>({
+  nodeId,operatorType,packageDigest,catalogGeneration,configJson:JSON.stringify({...plan.nodes[nodeId].config,
+    ...i<2?{snapshot:plan.snapshot}:{}})
+}))};
+const analysis=g=>({status:'VALID',diagnostics:[],nodes:g.nodes.map(n=>({...n,validationAttempt:'checked',
+  normalizedConfigJson:n.configJson,ports:guides[n.packageDigest].ports})),plan:{graphFingerprint:digest,
+  planningInputFingerprint:digest,planFingerprint:digest,exchanges:[],stages:[
+    {stageId:'read',role:'SOURCE',nodeIds:['input']},{stageId:'calculate',role:'OPERATOR',nodeIds:['associate','mean']},
+    {stageId:'capture',role:'SINK',nodeIds:['output']}
+  ]}});
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+let vite,origin;
+test.beforeAll(async()=>{
+  if(evidence)await mkdir(evidence,{recursive:true});
+  vite=await createServer({server:{host:'127.0.0.1',port:0,hmr:false}});
+  await vite.listen();
+  origin='http://localhost:'+vite.httpServer.address().port;
+});
+test.afterAll(async()=>{await vite?.close();});
+async function shot(locator,name){
+  if(evidence)await locator.screenshot({path:evidence+'/'+name+'.png',animations:'disabled'});
+}
+
+// 固定示例独立列出采样位置、两个成员与逐笔期望。仅用于浏览器验收，不包含引擎或持久化。
+function pointResult(request,foreign){
+  const readings=[10,40,20,30].map((temperature,i)=>({position:i,assetId:i===1?'P102':'P101',
+    deviceId:i===1?'D2':'D1',businessPointId:i===1?'second':'first',pointCode:'de',temperature,
+    sampleTime:['1767225600000','1767225600000','1767225605000','1767225609000'][i]}));
+  return {graphId,graphRevision:revision,planFingerprint:digest,selectedNodeId:request.selectedNodeId,
+    groupId:'G1',snapshotDigest:digest,steps:[null,25,30,35].map((meanC,i)=>({
+      position:i,raw:request.messages[i],reading:readings[i],complete:i>0,
+      members:[{assetId:'P101',status:'VALID',sample:readings[[0,0,2,3][i]]},
+        {assetId:'P102',status:i?'VALID':'NOT_SEEN',sample:i?readings[1]:null}],
+      meanC,output:i&&!request.selectedNodeId?{ruleVersion:'V3',groupId:'G1',meanC,
+        targets:[{id:foreign?'other':'A',bindingRevision:'7'}]}:null
+    }))};
+}
+
+async function open(page){
+  const state={writes:[],foreign:false,truncated:true,previews:[]};
+  await page.route('**/workbench-runtime.json',route=>route.fulfill({json:{pluginOrigin:'http://127.0.0.1:55999'}}));
+  await page.route(origin+'/api/**',async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(req.method()!=='GET')state.writes.push(path.split('/').at(-1));
+    const send=json=>route.fulfill({json});
+    if(path.endsWith('/operator-access'))return send({actorId:'writer',spaceId:'plant-a',upload:false,manage:false,graphWrite:true});
+    if(path.endsWith('/catalog'))return send({items:catalog,nextAfter:null});
+    const title='机组实时均温（固定样本）';
+    if(path.endsWith('/graph-directory'))return send({items:[{graphId,title,revision,analysisState:'VALID'}],nextAfter:null});
+    if(path.endsWith('/graphs/'+graphId))return send({graphId,revision,title,graphJson:JSON.stringify(graph),
+      editorStateJson:'{}',analysis:analysis(graph)});
+    if(path.endsWith('/point-rules/'+graphId))return send({graphId,controlRevision:'0',ownerEpoch:'0',
+      actions:[],instance:'IDLE',published:null,run:null,reason:null});
+    if(path.endsWith('/point-trial')){
+      const body=req.postDataJSON();
+      expect(body).toMatchObject({graphRevision:revision,planFingerprint:digest});
+      return send(pointResult(body,state.foreign));
+    }
+    if(path.endsWith('/plan-preview')){
+      const body=req.postDataJSON(),changed=JSON.parse(body.graphJson);
+      state.previews.push(changed);
+      return send({graphId,revision,saveId:body.saveId,inputFingerprint:digest,analysis:analysis(changed)});
+    }
+    if(path.endsWith('/contract-report'))return send({graphId,revision,status:'VALID',snapshotDigest:digest,
+      planFingerprint:digest,planEvidence:'FROZEN_PLAN',bindings:analysis(graph).nodes,diagnostics:[]});
+    const session={sessionId:'sample-session',requestId:'sample-request',graphId,graphRevision:revision,phase:'COMPLETED',
+      snapshotDigest:digest,planFingerprint:digest,fixtureDigest:digest,specDigest:digest,selectedNodeId:null,
+      version:7,driverCursor:5,operationId:'trial-operation',runScope:'trial-only',releaseState:'RELEASED'};
+    if(path.endsWith('/debug-sessions/sample-session'))return send(session);
+    if(path.endsWith('/sample-session/report'))return send({session,execution:'COMPLETED',assertionStatus:'PASSED',
+      businessCompleteness:'COMPLETE',captureCompleteness:'COMPLETE',totalEffects:1,truncated:state.truncated,
+      effects:[{effectId:'trial-effect',nodeId:'output',trigger:'DATA',eventPayload:'{"meanC":25}'}],
+      assertions:[{recordKind:'result',entity:'G1',field:'meanC',expectedOccurrences:1,observedOccurrences:1,status:'PASSED'}],
+      evidence:{admitted:4,settled:4,committedFrames:4,confirmedFrames:4,heldReferences:0,releasedReferences:4},limitations:[]});
+    return route.fulfill({status:404,json:{code:'NOT_FOUND'}});
+  });
+  await page.goto(origin);
+  await page.getByLabel('空间 ID').fill('plant-a');
+  await page.getByLabel('测试访问凭据').fill('T'.repeat(40));
+  await button(page,'连接工作台').click();
+  await button(page,'规则编排').click();
+  await page.locator('.rule-row').click();
+  await button(page,'业务配置').click();
+  return state;
+}
+
+test('同一修订双向编辑、计划与报告过期，试算不发送正式命令',async({page})=>{
+  await page.setViewportSize({width:1440,height:980});
+  const state=await open(page);
+  const form=page.getByRole('region',{name:'业务配置与试算'});
+  await expect(form).toContainText('分母 2');
+  await button(page,'隔离试算').click();
+  const dialog=page.getByRole('dialog'),report=page.getByTestId('trial-report');
+  await button(dialog,'开始试算').click();
+  await expect(report.getByRole('status')).toContainText('样本断言通过');
+  await expect(report).toContainText('拟输出 3 次');
+  await shot(dialog,'temperature-report');
+  await dialog.getByLabel('逐条预期').fill('无,25,31,35');
+  await expect(report).toHaveCount(0);
+  await button(dialog,'开始试算').click();
+  await expect(report.getByRole('status')).toContainText('预期不符');
+  await button(dialog,'关闭').click();
+  await expect(form.locator('summary')).toContainText('预期不符');
+  await button(page,'隔离试算').click();
+  await dialog.getByLabel('逐条预期').fill('无,25,30,35');
+  await dialog.getByLabel('执行范围').selectOption('mean');
+  await button(dialog,'开始试算').click();
+  await expect(report).toContainText('仅覆盖至集合均值');
+  await expect(report).not.toContainText('拟输出');
+  await expect(form.locator('summary')).toContainText('仅覆盖所选节点');
+  await dialog.getByLabel('执行范围').selectOption('');
+  state.foreign=true;
+  await button(dialog,'开始试算').click();
+  await expect(dialog.getByRole('alert')).toContainText('已拒绝使用');
+  state.foreign=false;
+  await button(dialog,'开始试算').click();
+  await expect(report.getByRole('status')).toContainText('样本断言通过');
+  await button(dialog,'关闭').click();
+  await expect(form.locator('summary')).toContainText('本修订整图样本已核对');
+  await form.locator('summary').click();
+  await expect(button(form,'创建模板草稿')).toHaveCount(0);
+  const saveTemplate=button(page,'另存为模板草稿');
+  await expect(saveTemplate).toBeEnabled();
+  await shot(form,'form-saved');
+  // 本地断言不能代替服务端整图审阅。审阅缺失时保留本页报告，但不能提交模板。
+  const review=page.waitForRequest(req=>req.method()==='GET'&&req.url().endsWith(
+    '/graphs/'+graphId+'/revisions/'+revision+'/scenario-template-review'));
+  await saveTemplate.click();
+  await review;
+  const authoring=page.getByRole('dialog',{name:'另存为模板草稿'});
+  await expect(authoring.getByRole('alert')).toContainText('未找到另存审阅接口');
+  await expect(button(authoring,'确认另存模板草稿')).toHaveCount(0);
+  await button(authoring,'关闭').click();
+  await expect(form.locator('summary')).toContainText('本修订整图样本已核对');
+  await button(form,'画布定位 成员关联').click();
+  const seconds=form.getByLabel('采样时效'),canvas=page.getByLabel('有效期（秒）',{exact:true});
+  await seconds.fill('12');
+  await seconds.press('Tab');
+  await expect(canvas).toHaveValue('12');
+  await expect(form).toContainText('报告已失效');
+  await expect(saveTemplate).toBeDisabled();
+  await expect(button(page,'隔离试算')).toHaveCount(0);
+  await canvas.fill('9');
+  await canvas.press('Tab');
+  await expect(seconds).toHaveValue('9');
+  await expect(form).toContainText('修订 7 · 本地 2');
+  await expect.poll(()=>state.previews.length).toBeGreaterThan(0);
+  await expect(page.getByTestId('point-preview')).toContainText('9 秒');
+  await expect(saveTemplate).toBeDisabled();
+  expect(state.previews.at(-1).edges).toEqual(graph.edges);
+  await shot(form,'form-changed');
+  await button(page,'撤销').click();
+  await expect(seconds).toHaveValue('12');
+  await expect(form).toContainText('报告已失效');
+  expect(state.writes.filter(path=>path!=='plan-preview')).toEqual(Array(5).fill('point-trial'));
+});
+
+test('隔离调试对截断回执收紧结论，重新查证后只交接当前整图摘要',async({page})=>{
+  const state=await open(page);
+  await button(page,'调试规则').click();
+  await page.getByLabel('查回标识').fill('sample-session');
+  await button(page,'查回调试').click();
+  await button(page,'查看调试报告').click();
+  const report=page.getByRole('region',{name:'调试报告'});
+  await expect(report).toContainText('证据不足');
+  await expect(report).not.toContainText('通过');
+  await shot(report,'debug-truncated');
+  state.truncated=false;
+  await button(page,'查看调试报告').click();
+  await expect(report).toContainText('样本断言通过');
+  await button(page,'规则编排').click();
+  const form=page.getByRole('region',{name:'业务配置与试算'});
+  await expect(form).toContainText('样本断言通过');
+  await expect(form).toContainText('sample-session');
+  expect(state.writes).toEqual([]);
+});
+
+test('窄屏可核对成员与表单，未设预期、缺少步骤和改样本都不能沿用结论',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await open(page);
+  const form=page.getByRole('region',{name:'业务配置与试算'});
+  await expect(form).toContainText('分母 2');
+  expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await button(page,'隔离试算').click();
+  const dialog=page.getByRole('dialog'),report=page.getByTestId('trial-report');
+  await dialog.getByLabel('逐条预期').fill('25');
+  await button(dialog,'开始试算').click();
+  await expect(dialog.getByRole('alert')).toContainText('每条报文');
+  await dialog.getByLabel('逐条预期').fill('');
+  await button(dialog,'开始试算').click();
+  await expect(report.getByRole('status')).toContainText('未设预期');
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await dialog.locator('summary').first().click();
+  await dialog.locator('textarea').fill('{"deviceId":"D1"}');
+  await expect(report).toHaveCount(0);
+  await button(dialog,'关闭').click();
+  await expect(form).toContainText('尚未试算');
+  expect(state.writes).toEqual(['point-trial']);
+});
