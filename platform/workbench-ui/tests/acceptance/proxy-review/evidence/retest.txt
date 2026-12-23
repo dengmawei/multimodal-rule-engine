@@ -1,0 +1,114 @@
+da1e181400fcbde38a43867f8f4430781d85d2db
+2026-12-23 Asia/Shanghai
+
+npm run build
+> vue-tsc --noEmit
+dist/index.html                         0.42 kB │ gzip:   0.32 kB
+dist/assets/BindingList-CiN4uz3x.css    0.46 kB │ gzip:   0.27 kB
+dist/assets/AssetTree-99H426D6.css      3.10 kB │ gzip:   0.87 kB
+dist/assets/index-DOipJA_f.css         56.31 kB │ gzip:  12.06 kB
+dist/assets/BindingList-CIkOGImq.js    10.95 kB │ gzip:   5.61 kB
+dist/assets/AssetTree-BZBxPE5-.js      12.41 kB │ gzip:   4.87 kB
+dist/assets/index-CwiPsUpo.js         489.79 kB │ gzip: 165.32 kB
+✓ built in 2.43s
+
+npm test
+ℹ tests 146
+ℹ suites 0
+ℹ pass 146
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9597.0516
+
+Chrome / Vite
+  ok  1 tests\browser\assets.spec.mjs:135:32 › 五项配对与资产树预演 1440 (8.8s)
+  ok  2 tests\browser\assets.spec.mjs:135:32 › 五项配对与资产树预演 390 (4.0s)
+  ok  3 tests\browser\assets.spec.mjs:167:1 › 选择器按字段定位、缺绑禁选、取消保留原实例 (2.1s)
+  ok  4 tests\browser\assets.spec.mjs:185:32 › 选择升级保留旧版，U01 独立变更 1440 (3.1s)
+  ok  5 tests\browser\assets.spec.mjs:185:32 › 选择升级保留旧版，U01 独立变更 390 (3.5s)
+  ok  6 tests\browser\assets.spec.mjs:226:1 › 单点首绑回读修订跳号，禁止返回成功或重发 (1.8s)
+  ok  7 tests\browser\assets.spec.mjs:240:1 › 公式、隐藏行和数字修订阻断整表，换回文本表恢复预检 (2.1s)
+  ok  8 tests\browser\assets.spec.mjs:263:1 › 批量绑定中断后刷新，已成功行不再可选，撤权清空 (2.9s)
+  ok  9 tests\browser\assets.spec.mjs:288:1 › 百泵初始清单按资产返回，缺出口和直报使用各自的模板 (2.5s)
+  ok 10 tests\browser\assets.spec.mjs:326:1 › 资产筛选按历史页恢复，切换分类后不保留上个对象 (2.3s)
+  ok 11 tests\browser\assets.spec.mjs:351:1 › 模板继承、受控扩展、两泵绑定、冻结、增加成员与重查原修订 (9.8s)
+  ok 12 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1920×1080 (5.9s)
+  ok 13 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1440×900 (4.1s)
+  ok 14 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1366×768 (4.8s)
+  ok 15 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 1038×617 (4.5s)
+  ok 16 tests\browser\assets.spec.mjs:367:3 › 目录预选、确认、返回与缺绑定位 390×844 (5.1s)
+  ok 17 tests\browser\assets.spec.mjs:384:1 › 同型异义、过时差异与撤权不展示原清单 (3.9s)
+  ok 18 tests\browser\assets.spec.mjs:403:44 › 写入未确认时清空待写基准且不自动重试 unknown (2.5s)
+  ok 19 tests\browser\assets.spec.mjs:403:44 › 写入未确认时清空待写基准且不自动重试 stale (3.0s)
+  ok 20 tests\browser\assets.spec.mjs:417:1 › 输入节点取消保留阻断，补绑重查全员和原稿计划，不改写 R1 (4.6s)
+  ok 21 tests\browser\assets.spec.mjs:442:1 › 补绑提交未返回时切换规则，迟到的回执不能更新新草稿 (3.5s)
+  ok 22 tests\browser\debug-workspace.spec.mjs:27:1 › an incomplete source revision selects registered ports from another revision, and only certifies the node (8.6s)
+  ok 23 tests\browser\debug-workspace.spec.mjs:73:1 › fixed revision, ordered steps, original commands, stale reads and restricted reports (7.2s)
+  ok 24 tests\browser\graph-temperature.spec.mjs:137:1 › 空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复 (11.1s)
+  ok 25 tests\browser\graph-temperature.spec.mjs:198:1 › 确认前限制原包时整组拒绝 (3.2s)
+  ok 26 tests\browser\graph-temperature.spec.mjs:205:1 › 不完整草稿、本地恢复、超时后再刷新只查询原保存 (5.1s)
+  ok 27 tests\browser\graph-temperature.spec.mjs:227:1 › 断网时保留编辑和保存身份，重连后只读查证 (2.7s)
+  ok 28 tests\browser\graph-temperature.spec.mjs:242:1 › 冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容 (4.6s)
+  ok 29 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1920×1080 (2.7s)
+  ok 30 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1440×900 (3.3s)
+  ok 31 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1366×768 (3.8s)
+  ok 32 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 1038×617 (3.5s)
+  ok 33 tests\browser\graph-temperature.spec.mjs:260:3 › 四节点查询、定位与返回 390×844 (4.3s)
+  ok 34 tests\browser\graph-temperature.spec.mjs:279:1 › 均温计划按保存修订重查成员、能力和资源 (5.5s)
+  ok 35 tests\browser\graph-temperature.spec.mjs:322:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (2.8s)
+  ok 36 tests\browser\graph-temperature.spec.mjs:347:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (3.3s)
+  ok 37 tests\browser\graph-temperature.spec.mjs:385:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (4.0s)
+  ok 38 tests\browser\run-monitor.spec.mjs:90:3 › 1920 查询、节点定位、样本冻结和返回 (6.7s)
+  ok 39 tests\browser\run-monitor.spec.mjs:90:3 › 1440 查询、节点定位、样本冻结和返回 (2.6s)
+  ok 40 tests\browser\run-monitor.spec.mjs:90:3 › 1366 查询、节点定位、样本冻结和返回 (2.6s)
+  ok 41 tests\browser\run-monitor.spec.mjs:90:3 › 1038 查询、节点定位、样本冻结和返回 (2.7s)
+  ok 42 tests\browser\run-monitor.spec.mjs:90:3 › 390 查询、节点定位、样本冻结和返回 (3.7s)
+  ok 43 tests\browser\run-monitor.spec.mjs:128:1 › 首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件 (3.7s)
+  ok 44 tests\browser\run-monitor.spec.mjs:190:1 › 运行换版不接管旧地址，快照失效时不保留异常数和操作 (2.4s)
+  ok 45 tests\browser\run-monitor.spec.mjs:210:1 › 样例启动查询迟到，不能把正式运行切换到旧操作 (3.1s)
+  ok 46 tests\browser\run-monitor.spec.mjs:236:1 › 同一运行总览多次进入，前进后退分别恢复筛选与正式版本 (3.0s)
+  ok 47 tests\browser\run-monitor.spec.mjs:261:1 › causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应 (2.9s)
+  ok 48 tests\browser\run-monitor.spec.mjs:302:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (4.6s)
+  ok 49 tests\browser\run-monitor.spec.mjs:338:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (3.9s)
+  ok 50 tests\browser\run-monitor.spec.mjs:372:1 › reconnect 阈值、首页共用摘要、停更、失联和重连、拒读清除 (3.2s)
+  ok 51 tests\browser\run-monitor.spec.mjs:406:1 › 运行图可定位，拖动和投放均不修改图或请求草稿写入 (1.7s)
+  ok 52 tests\browser\workspace.spec.mjs:81:1 › 六入口、三类布局、主题密度、键盘焦点与带前缀的刷新返回 (5.3s)
+  ok 53 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1920×1080 (1.6s)
+  ok 54 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1440×900 (1.7s)
+  ok 55 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1366×768 (1.8s)
+  ok 56 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1038×617 (1.7s)
+  ok 57 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 390×844 (1.6s)
+  ok 58 tests\browser\workspace.spec.mjs:165:1 › 同空间离页后重新读取，晚到的旧目录不能覆盖新页 (1.8s)
+  ok 59 tests\browser\workspace.spec.mjs:190:1 › 管理记录按安装身份返回，不回退到上一次管理的算子 (1.8s)
+  ok 60 tests\browser\workspace.spec.mjs:211:1 › 失权、退出和后退不会重新发起旧查询 (1.8s)
+  ok 61 tests\browser\workspace.spec.mjs:238:1 › 授权拒绝、对象拒绝、过期修订及 401 均不显示无权对象 (1.8s)
+  ok 62 tests\browser\workspace.spec.mjs:260:1 › 同名规则跨空间隔离，迟到响应与旧历史项无法覆盖新空间 (1.6s)
+  62 passed (4.1m)
+  ok 1 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (11.3s)
+  ok 2 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (2.9s)
+  ok 3 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (2.4s)
+  ok 4 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (2.4s)
+  4 passed (31.4s)
+
+Maven -Pmember-pipeline test
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.58 s -- in io.gewu.platform.packages.validation.ControlledEntryValidationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.178 s -- in io.gewu.platform.worker.host.OutputBranchesIT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.592 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.270 s -- in io.gewu.examples.members.MemberSemanticsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 50.84 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.964 s -- in io.gewu.examples.output.OutputMappingTest
+[INFO] BUILD SUCCESS
+
+check-archive.py
+Static checks passed sha256:48c7c2b8003b5d5e830ffc03473f398c295476726eb8ec7729378e7e51f47d81 SDK sha256:b57ac5cfbb4564b917d1b9d22bc644b86a5855217e357a488c84ca68148cf9f7
+Resolved point sha256:0fb5b0feb66508a6dd49165c37f0134e17f5d5392de4a4108e11e3b13258cb83
+Resolved each sha256:669b3875576229e6f5a7934c27186474a5215eb753ced806c7dba762851face9
+Resolved change sha256:ca6e99dac4efefbbdc789c96a538606b4c8205af010537b1956e36285de311bb
+Resolved period sha256:ec952f059bf3c341fbf76426d5af893169cfa162d425a898112ee67934819cff
+Resolved fresh sha256:07ab57953f1371b8532d381869a0a555dbd4fc9583d3afd00c5659e0afc49a6a
+
+MemberPipelineIT
+relation-group-2.0.0.zip c624956941ff33e3e75ccea1af0ab8a925acad10da9f75c094c967c232811764
+set-statistics-2.0.0.zip 2ad6a16954d77e1fd264ea1cd642dbe596714830c29d1752caf54374be04e91b
