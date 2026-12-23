@@ -4,6 +4,7 @@ import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import PointLifecycle from '../graph/PointLifecycle.vue';
 import PointPreview from '../graph/PointPreview.vue';
+import TemplateDraft from '../graph/TemplateDraft.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
@@ -610,6 +611,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
         <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
+        <TemplateDraft v-if="access.graphWrite" :active="active" :draft="draft" :ready="canSwitch && !state.analyzing"
+          :fingerprint="hasPlan?.planFingerprint"/>
         <button v-if="hasPlan" class="secondary" @click="debugSaved">调试规则</button>
         <button v-if="hasPlan&&!graph.nodes.some(n=>n.operatorType==='gewu.member.association')" class="primary" @click="run">运行此修订</button>
       </div>
