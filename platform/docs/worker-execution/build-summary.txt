@@ -1,0 +1,43 @@
+=== verify ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.631 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.859 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 71, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:51 min
+[INFO] Finished at: 2026-12-23T09:34:46+08:00
+=== integration ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/10]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/10]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/10]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/10]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/10]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/10]
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/10]
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/10]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.33 s -- in io.gewu.platform.packages.validation.SamplingPackageTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                 [9/10]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [10/10]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.984 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.919 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.560 s -- in io.gewu.platform.worker.host.SamplingPackageIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.19 s -- in io.gewu.platform.worker.host.SamplingSchedulerIT
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:07 min
+[INFO] Finished at: 2026-12-23T09:36:09+08:00
