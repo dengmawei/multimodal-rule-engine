@@ -35,6 +35,7 @@
     <module>operator-examples/meter-shift</module>
     <module>operator-examples/mode-duration</module>
     <module>operator-examples/device-area-lookup</module>
+    <module>operator-examples/result-output</module>
     <module>build-verification</module>
   </modules>
   <dependencyManagement>

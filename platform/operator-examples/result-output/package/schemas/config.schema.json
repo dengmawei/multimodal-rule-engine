@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ruleVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sourceNode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sourcePort": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "structure": {
+      "enum": [
+        "INPUT",
+        "ROW",
+        "COLLECTION"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "POINT",
+        "HTTP"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "bindingRevision": {
+      "type": "string",
+      "pattern": "^[0-9]{1,128}$"
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "spec": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "name",
+          "spec"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "publish": {
+      "enum": [
+        "EVERY_RESULT",
+        "ON_CHANGE",
+        "PERIODIC"
+      ]
+    },
+    "compare": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "periodMillis": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "repeat": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ruleVersion",
+    "sourceNode",
+    "sourcePort",
+    "structure",
+    "kind",
+    "target",
+    "bindingRevision",
+    "fields",
+    "publish"
+  ]
+}
