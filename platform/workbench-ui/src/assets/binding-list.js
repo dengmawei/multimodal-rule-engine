@@ -67,6 +67,21 @@ export async function preflight(data, rows, api, active) {
   });
 }
 
+// 授权服务复核全空间占用。行号、动作或字段不一致时保留其他可提交行，不使用旧预检授权写入。
+export function reconcile(items, checks) {
+  check(Array.isArray(checks) && checks.length === items.length);
+  return items.map((item,i) => {
+    const {line,code,fieldPath} = checks[i];
+    check(line === item.line);
+    const expected = item.reason === '无变化' ? 'UNCHANGED' : item.before ? 'REPLACE' : 'ADD';
+    if (code === expected && fieldPath === item.body.fieldPath) return item;
+    if (item.reason && item.reason !== '无变化') return item;
+    const reason = code === 'SOURCE_OCCUPIED' ? '采集点已占用' :
+      code === 'ASSET_REVISION_CONFLICT' ? '实例修订已过时' : '目录不一致，请刷新后预检';
+    return {...item,reason,action:reason};
+  });
+}
+
 // 当前服务只提供单点事务。按原行序串行推进同一实例的修订，首个失败即停，不回滚或重发已提交的行。
 export async function commitBindings(api, selected, active, progress) {
   check(selected.length && selected.every(item => !item.reason));

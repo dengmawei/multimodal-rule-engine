@@ -5,15 +5,20 @@ import {validId} from '../acquisition/stream.js';
 
 const props = defineProps({kind:String, data:Object, current:Object, busy:Boolean});
 const emit = defineEmits(['submit','cancel']);
-const titles = {templates:'新建模板',assets:'新建实例',extensions:'扩展业务点',groups:'新建机组'};
-const id = ref(props.current?.assetId ?? props.current?.groupId ?? '');
+const release = props.kind === 'releases';
+const latest = props.data.versions?.find(v => v.templateId === props.current?.templateId &&
+  v.revision === props.current.revision);
+const allowExtensions = ref(latest?.allowExtensions);
+const attributes = ref([]);
+const titles = {releases:'发布模板新版',templates:'新建模板',assets:'新建实例',extensions:'扩展业务点',groups:'新建机组'};
+const id = ref(props.current?.assetId ?? props.current?.groupId ?? props.current?.templateId ?? '');
 const name = ref(''), templateId = ref(props.data.templates[0]?.templateId ?? '');
 const template = computed(() => props.data.templates.find(t => t.templateId === templateId.value));
 const ids = ref([]);
 watch(template,t => { ids.value = t?.points.map(() => '') ?? []; },{immediate:true});
 const members = ref([...(props.current?.members ?? [])]);
 const newPoint = () => ({id:'',name:'',pointCode:'',type:'FLOAT64',unit:''});
-const points = ref([newPoint()]);
+const points = ref(release ? [] : [newPoint()]);
 const invalid = computed(() => {
   if (!validId(id.value)) return 'ID 须以字母或数字开头，最多 128 个字符。';
   if (props.kind === 'groups') return members.value.length ? '' : '至少选择一个成员。';
@@ -22,8 +27,17 @@ const invalid = computed(() => {
     if (!ids.value.every(validId) || new Set(ids.value).size !== ids.value.length) return '请为每个继承点填写独立的业务点 ID。';
     return '';
   }
+  if (release) {
+    if (!points.value.length && !attributes.value.length && allowExtensions.value === latest.allowExtensions)
+      return '请追加测点、属性或调整扩展权限。';
+    const keys = new Set(latest.attributes.map(a => a.id));
+    for (const attr of attributes.value) {
+      if (!validId(attr.id) || keys.has(attr.id)) return '请填写有效且不重复的属性 ID。';
+      keys.add(attr.id);
+    }
+  }
   const codes = new Set(props.current?.points.map(p => p.pointCode));
-  const used = new Set(props.current?.points.map(p => p.businessPointId));
+  const used = new Set(props.current?.points.map(p => p.businessPointId ?? p.templatePointId));
   for (const point of points.value) {
     if (!validId(point.id) || !validId(point.pointCode)) return '请填写有效的测点 ID 和点码。';
     if (used.has(point.id) || codes.has(point.pointCode)) return 'ID 或点码已使用，不能覆盖已有业务点。';
@@ -42,9 +56,10 @@ function submit() {
     templateRevision:template.value.revision,points:template.value.points.map((p,i) =>
       ({templatePointId:p.templatePointId,businessPointId:ids.value[i]}))};
   else {
-    const key = props.kind === 'templates' ? 'templatePointId' : 'businessPointId';
+    const key = release || props.kind === 'templates' ? 'templatePointId' : 'businessPointId';
     const specs = points.value.map(({id,...fields}) => ({[key]:id,...fields}));
-    body = props.kind === 'templates' ? {name:name.value,points:specs} : {point:specs[0]};
+    body = release ? {points:specs,attributes:attributes.value,allowExtensions:allowExtensions.value} :
+      props.kind === 'templates' ? {name:name.value,points:specs} : {point:specs[0]};
   }
   emit('submit',{kind:props.kind,id:id.value,expectedRevision:props.current?.revision ?? '0',body});
 }
@@ -74,7 +89,18 @@ function submit() {
         </label>
       </template>
       <template v-else>
-        <p v-if="current" class="muted">仅为此实例添加新业务点，继承点保持只读。</p>
+        <template v-if="release">
+          <p class="notice">基于 R{{current.revision}} 追加定义。已有实例保持原版，需逐台预检升级。</p>
+          <label class="member"><input type="checkbox" v-model="allowExtensions">允许这一版的实例扩展业务点</label>
+          <div v-for="(attr,i) in attributes" :key="i" class="fields point">
+            <label>属性 ID<input v-model.trim="attr.id" required maxlength="128"></label>
+            <label>属性类型<select v-model="attr.type"><option v-for="type in types" :key="type">{{type}}</option></select></label>
+            <label>属性单位<input v-model.trim="attr.unit" required maxlength="32"></label>
+            <button type="button" class="text-button danger" @click="attributes.splice(i,1)">移除属性</button>
+          </div>
+          <button type="button" class="text-button" @click="attributes.push({id:'',type:'FLOAT64',unit:''})">添加静态属性</button>
+        </template>
+        <p v-else-if="current" class="muted">仅为此实例添加新业务点，继承点保持只读。</p>
         <div v-for="(p,i) in points" :key="i" class="fields point">
           <label>测点 ID<input v-model.trim="p.id" required maxlength="128"></label>
           <label>测点名称<input v-model.trim="p.name" required pattern=".*\S.*" maxlength="128"></label>
@@ -83,13 +109,13 @@ function submit() {
           <label>单位<input v-model.trim="p.unit" required pattern=".*\S.*" maxlength="32"></label>
           <button v-if="points.length>1" type="button" class="text-button danger" @click="points.splice(i,1)">移除此点</button>
         </div>
-        <button v-if="!current" type="button" class="text-button" @click="points.push(newPoint())">添加模板测点</button>
+        <button v-if="release || !current" type="button" class="text-button" @click="points.push(newPoint())">添加模板测点</button>
       </template>
     </fieldset>
     <p v-if="attempted && invalid" class="error" role="alert">{{invalid}}</p>
     <div class="actions">
       <button type="button" :disabled="busy" @click="emit('cancel')">取消</button>
-      <button class="primary" :disabled="busy">保存{{kind==='groups' ? '完整清单' : ''}}</button>
+      <button class="primary" :disabled="busy">{{release ? '确认发布新版' : kind==='groups' ? '保存完整清单' : '保存'}}</button>
     </div>
   </form>
 </template>

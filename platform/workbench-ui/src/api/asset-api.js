@@ -14,6 +14,23 @@ export class AssetApi {
     return this.client.checked(this.client.call(this.base), data => directory(data,this.space));
   }
 
+  graph(group) {
+    return this.client.call(this.base + '/groups/' + identity(group) + '/graph');
+  }
+
+  parts(asset) {
+    return this.client.call(this.base + '/instances/' + identity(asset) + '/parts');
+  }
+
+  preflight(rows) {
+    return this.client.call(this.base + '/bindings/preflight', 'POST', {rows});
+  }
+
+  preview(kind, body, apply = false) {
+    check(['relations','upgrades'].includes(kind));
+    return this.client.call(this.base + '/' + kind + (apply ? '/apply' : '/preview'), 'POST', body);
+  }
+
   compare(group, ref) {
     const query = new URLSearchParams({revision:ref.revision, contentDigest:ref.contentDigest,
       groupRevision:group.revision});

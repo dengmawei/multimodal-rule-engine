@@ -71,7 +71,7 @@ const hasVisits=computed(()=>summaries.value.size>0);
     <slot v-if="hasRuns&&!hasVisits"/>
     <section v-if="!hasVisits&&!reading&&!message" class="guide">
       <h2>先核对数据来源与资产</h2>
-      <p v-if="!access.graphWrite">规则只读。如需调整接入或绑定，请联系对应负责人。</p>
+      <p v-if="!access.graphWrite">规则只读。数据接入和业务资产按各自授权操作。</p>
       <ol>
         <li v-for="[view,title,description] in steps" :key="view">
           <button @click="navigate(view,{})"><SignalIcon :name="view"/>
