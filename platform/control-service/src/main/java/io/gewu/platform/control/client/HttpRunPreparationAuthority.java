@@ -11,6 +11,8 @@ import io.gewu.platform.control.domain.SampleResume;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.plan.SamplingResources;
+import java.nio.charset.StandardCharsets;
 import java.net.URI;
 import io.gewu.platform.servicehttp.FeignJsonTransport;
 import java.time.Duration;
@@ -123,17 +125,33 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
   }
 
   private ExecutionPlanCodec.Frozen frozenPlan(String bearer, Actor actor, Command command, String suffix) {
+    return export(bearer, actor, command, suffix, false).frozen();
+  }
+
+  public record SamplingExport(ExecutionPlanCodec.Frozen frozen, SamplingResources resources) {}
+
+  public SamplingExport sampling(String bearer, Actor actor, Command command, boolean published) {
+    if (debug) throw new RunStartException("DEBUG_SESSION_PLAN_REQUIRED", 409);
+    return export(bearer, actor, command, published ? "/sampling/published" : "/sampling/current", true);
+  }
+
+  private SamplingExport export(String bearer, Actor actor, Command command, String suffix, boolean sampling) {
     String url = "/internal/workbench/spaces/" + actor.spaceId() + "/graphs/" + command.graphId() + "/run-preparation" + suffix;
     byte[] bytes = send(workbench, url, "POST", credential(bearer), "X-Gewu-Run-Preparation-Authorization", workbenchBearer,
         write(Map.of("graphRevision",command.graphRevision(),"planFingerprint",command.planFingerprint())), 200, RESPONSE_LIMIT);
-    var json = fields(bytes,"tenantId","orgId","spaceId","graphId","graphRevision","planFingerprint","payloadDigest","payload");
+    var names = new ArrayList<>(List.of("tenantId", "orgId", "spaceId", "graphId",
+        "graphRevision", "planFingerprint", "payloadDigest", "payload"));
+    if (sampling) names.add("resources");
+    var json = fields(bytes, names.toArray(String[]::new));
     expect(json,"tenantId",actor.tenantId());
     expect(json,"orgId",actor.orgId());
     expect(json,"spaceId",actor.spaceId());
     expect(json,"graphId",command.graphId());
     expect(json,"graphRevision",command.graphRevision());
     expect(json,"planFingerprint",command.planFingerprint());
-    return new ExecutionPlanCodec.Frozen(new PackageDigest(text(json,"payloadDigest")),text(json,"payload"));
+    var frozen = new ExecutionPlanCodec.Frozen(new PackageDigest(text(json,"payloadDigest")),text(json,"payload"));
+    return new SamplingExport(frozen, sampling
+        ? read(text(json, "resources").getBytes(StandardCharsets.UTF_8), SamplingResources.class) : null);
   }
 
   @Override

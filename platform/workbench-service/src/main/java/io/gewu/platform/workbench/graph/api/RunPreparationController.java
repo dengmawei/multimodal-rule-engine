@@ -60,7 +60,18 @@ public final class RunPreparationController {
     return export(space,graph,null,Mode.PUBLISHED,request);
   }
 
-  private enum Mode { CURRENT, PUBLISHED, ACTIVE }
+  private enum Mode { CURRENT, PUBLISHED, ACTIVE, SAMPLING, PINNED_SAMPLING }
+
+  @PostMapping(path="/sampling/{phase}", consumes="application/json")
+  public ResponseEntity<Map<String,String>> sampling(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String phase, HttpServletRequest request) throws IOException {
+    var mode = switch (phase) {
+      case "current" -> Mode.SAMPLING;
+      case "published" -> Mode.PINNED_SAMPLING;
+      default -> throw new IllegalArgumentException();
+    };
+    return export(space, graph, null, mode, request);
+  }
 
   @PostMapping(path="/active", consumes="application/json")
   public ResponseEntity<Map<String,String>> active(@PathVariable String space, @PathVariable String graph,
@@ -92,21 +103,26 @@ public final class RunPreparationController {
     if (user.size()!=1) throw new GraphException("UNAUTHENTICATED",401);
     var revision = new Revision(GraphDocuments.string(input,"graphRevision"));
     var fingerprint = new PackageDigest(GraphDocuments.string(input,"planFingerprint"));
+    String resources = null;
     GraphRunPreparation.Prepared value;
     GraphRunPreparation.Verified active = null;
     if (session == null) {
       var actor = packages.authorize(user.get(0),space);
-      boolean published = mode != Mode.CURRENT;
+      boolean published = mode != Mode.CURRENT && mode != Mode.SAMPLING;
       if (mode == Mode.ACTIVE) active = preparation.active(actor,graph,revision,fingerprint);
       value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
           : preparation.forRun(actor,graph,revision,fingerprint);
       boolean sampling = SamplingPlan.uses(value.plan());
+      boolean withResources = mode == Mode.SAMPLING || mode == Mode.PINNED_SAMPLING;
+      if (withResources && !sampling) throw new GraphException("POINT_PLAN_REQUIRED", 409);
       if (published && !PointAdmission.uses(value.plan()) && !sampling) throw new GraphException("PLAN_MISMATCH",409);
       if (PointAdmission.uses(value.plan()) || sampling) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
         // 采样图必须复核完整冻结计划，避免旧目标修订或已撤回的成员授权随准备材料流出。
-        if (active != null && !sampling) planner.recheckPointAccess(user.get(0), actor, active.graph());
+        if (withResources) resources = GraphDocuments.write(
+            planner.samplingResources(user.get(0), actor, graph, revision, value.plan(), published));
+        else if (active != null && !sampling) planner.recheckPointAccess(user.get(0), actor, active.graph());
         else if (published) planner.recheckPublishedPointPlan(user.get(0), actor, graph, revision, value.plan());
         else planner.recheckPointPlan(user.get(0), actor, graph, revision, value.plan());
       }
@@ -116,9 +132,11 @@ public final class RunPreparationController {
       value = sessions.preparation(user.get(0),space,session,graph,revision,fingerprint,preparation);
     }
     var frozen = active == null ? ExecutionPlanCodec.freeze(value.plan()) : active.frozen();
-    return reply(200,Map.of("tenantId",value.tenantId(),"orgId",value.orgId(),"spaceId",value.spaceId(),
+    var result = new LinkedHashMap<>(Map.of("tenantId",value.tenantId(),"orgId",value.orgId(),"spaceId",value.spaceId(),
         "graphId",value.graphId(),"graphRevision",value.revision().value(),"planFingerprint",value.plan().planFingerprint().value(),
         "payloadDigest",frozen.digest().value(),"payload",frozen.payload()));
+    if (resources != null) result.put("resources", resources);
+    return reply(200, result);
   }
 
   @ExceptionHandler(Exception.class)

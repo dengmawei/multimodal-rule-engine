@@ -458,6 +458,8 @@ Worker 使用独立 Java 17 制品和默认端口 8084。通过 `WORKER_PREPARAT
 
 ### 单机均温发布与启停
 
+**通用采样规则的发布和启动**。在隔离环境停写备份后，控制库顺序升级至 V045，资产库升级至 V009。Nacos 显式配置 `gewu.run-start.point-execution-owner=worker` 和 `gewu.run-start.point-lifecycle-enabled=true` 才启用[采样准入](../docs/sampling/admission/README.md)。需要运行控制、资产、工作台运行准备、固定 Worker 准备及相应的包、快照和输出授权。关闭生命周期不清除决定，回退前须先停止实例、核对待结算命令和持有引用，保留新表。不能跨宿主续接旧日志。
+
 **升级前确认均温执行归属**。控制服务从 Nacos 读取 `gewu.run-start.point-execution-owner`，默认 `worker`。缺失、未知值和 Worker 不可用均不会启动旧会话、驱动或命令入口。此键不签发 Worker 许可。沿用旧单机部署须在升级前显式设为 `control`，同时保留 `gewu.run-start.point-lifecycle-enabled=true`（默认 `false`）。切换前先停领、核清原提交与回执、停止所有旧实例并隔离原授权，修改配置后重启验证。禁止热切换、自动回落或将旧单帧日志当作新分区日志续跑。
 
 在隔离联调环境启用旧单机模式前，先对控制库按序执行到 [V044](../control-service/src/main/resources/db/migration/V044__point_rule_lifecycle.sql)，确认包服务的运行引用、工作台的运行准备和上述均温准入依赖可用。使用已配置的 `gewu.kafka-source.bootstrap-servers`、`topic`、`space-id` 与 `credentials-file`，资产和 Kafka 必须同空间。指定的单个主题从位置 0 读取，须保留本轮所需输入。当前仅支持单个控制实例驱动，禁止多个副本共同接管同一控制库。

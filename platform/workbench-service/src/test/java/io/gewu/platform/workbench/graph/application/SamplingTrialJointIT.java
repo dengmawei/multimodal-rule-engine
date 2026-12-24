@@ -16,6 +16,9 @@ import io.gewu.platform.worker.api.SamplingTrialController;
 import io.gewu.platform.worker.commit.*;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.host.SamplingTrialHost;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.host.PassiveOperatorLoader;
+import io.gewu.platform.worker.host.PackageMaterialClient;
 import java.net.*;
 import java.nio.file.*;
 import java.time.Duration;
@@ -105,6 +108,80 @@ class SamplingTrialJointIT {
     var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
     gateway = new HttpSamplingTrials(() -> uri, () -> uri, token, Duration.ofSeconds(15));
     trials = service(gateway, compiler.trialSnapshot(), base, candidate);
+  }
+
+  /** 用相同冻结计划复核正式装配。包材料应答由回环夹具提供，ZIP、类加载、会话与许可检查均走正式实现。 */
+  @Test void samplingWorkerActivation() throws Exception {
+    var frozen = ExecutionPlanCodec.freeze(base);
+    var sdk = PackageDigest.ofBytes("local-sdk".getBytes(UTF_8)).value();
+    var host = new WorkerPreparation.IdentityProof("worker", "session", sdk);
+    var spec = WorkerPreparation.fingerprint("pressure", "7", frozen.digest().value());
+    var bindings = new TreeMap<String, WorkerPreparation.Binding>();
+    for (var node : base.nodes()) {
+      String digest = node.resolved().packageDigest().value();
+      bindings.putIfAbsent(digest, new WorkerPreparation.Binding("ref-" + bindings.size(), digest,
+          node.catalogGeneration().value(), node.validationAttempt().value()));
+    }
+    var command = new WorkerPreparation.Command("prepare", "worker", "session", "plant", "run", "run",
+        "pressure", "7", spec, frozen.digest().value(), frozen.payload(), List.copyOf(bindings.values()));
+    for (var binding : command.bindings()) {
+      server.createContext("/internal/package-runs/spaces/plant/references/" + binding.referenceId() + "/material",
+          exchange -> {
+            try (exchange) {
+              var headers = exchange.getResponseHeaders();
+              headers.set("Content-Type", "application/octet-stream");
+              headers.set("X-Gewu-Run-Id", "run");
+              headers.set("X-Gewu-RunSpec-Fingerprint", spec);
+              headers.set("X-Gewu-Package-Digest", binding.packageDigest());
+              headers.set("X-Gewu-Catalog-Generation", binding.catalogGeneration());
+              headers.set("X-Gewu-Validation-Attempt", binding.validationAttemptId());
+              headers.set("X-Gewu-Validated-Sdk", sdk);
+              var bytes = Files.readAllBytes(packages.resolve(binding.packageDigest().substring(7) + ".zip"));
+              exchange.sendResponseHeaders(200, bytes.length);
+              exchange.getResponseBody().write(bytes);
+            }
+          });
+    }
+
+    var material = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(), token, Duration.ofSeconds(10));
+    var loader = new PassiveOperatorLoader(packages, material, null, sdk);
+    try (var ledger = new PreparationLedger(host, 2)) {
+      ledger.prepare("prepare", "session", "run", command.digest(), () -> loader.open(command));
+      var ready = ledger.prepareUnits(command);
+      assertThrows(IllegalStateException.class, () -> ledger.activation("prepare"));
+      var permits = InitialUnitPreparation.Layout.from(command).units().stream().map(unit ->
+          new Permit(new Partition(new Identity("plant"), new Identity("run"), new Identity("V7"),
+              new Identity(unit.stageId()), new Identity(unit.unitId())), 1, new Identity(UUID.randomUUID().toString()))).toList();
+      long until = System.currentTimeMillis() + 60000;
+      var stage = SamplingPlan.compile(command.plan()).nodes().stream()
+          .filter(node -> node.nodeId().equals("point")).findFirst().orElseThrow().stageId();
+      var asset = new Identity("P101");
+      var spaceId = new Identity("plant");
+      var writes = List.of(new SamplingActivation.Output(new Identity(stage), new Identity("point"),
+          new Identity("point"), new Revision("7"), new MultiRoleSnapshot.BusinessPointKey(spaceId, asset,
+              new Identity("P101.dp")), "value", List.of(
+              new MultiRoleSnapshot.BusinessPointKey(spaceId, asset, new Identity("P101.inlet")),
+              new MultiRoleSnapshot.BusinessPointKey(spaceId, asset, new Identity("P101.outlet")))));
+      var incomplete = new SamplingActivation(host, ready, permits.subList(1, permits.size()), until, writes);
+      assertThrows(IllegalArgumentException.class, () -> ledger.activate(incomplete));
+      assertThrows(IllegalArgumentException.class, () -> ledger.activate(new SamplingActivation(host, ready, permits, 1, writes)));
+      assertThrows(IllegalStateException.class, () -> ledger.activation("prepare"));
+      var full = new SamplingActivation(host, ready, permits, until, writes);
+      assertEquals(full.ack(), ledger.activate(full));
+      assertEquals(full.ack(), ledger.activate(full));
+      assertEquals(full, ledger.activation("prepare"));
+      for (var permit : permits) {
+        var bindingsForStage = ledger.pointBindings("prepare", permit, 15000);
+        if (permit.partition().stageId().value().equals(stage)) {
+          assertEquals(1, bindingsForStage.size());
+          assertEquals("P101.dp", bindingsForStage.get(0).point().businessPointId().value());
+          assertEquals(2, bindingsForStage.get(0).upstream().size());
+        } else assertTrue(bindingsForStage.isEmpty());
+      }
+      ledger.close("prepare", "session", "run", command.digest());
+      assertThrows(IllegalStateException.class, () -> ledger.activate(full));
+      assertThrows(IllegalStateException.class, () -> ledger.activation("prepare"));
+    }
   }
 
   @AfterEach void close() {
