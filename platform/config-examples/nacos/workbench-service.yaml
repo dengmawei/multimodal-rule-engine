@@ -22,6 +22,8 @@ gewu:
     enabled: true
     request-timeout-millis: 25000
   graph-workbench:
+    # 图资产复核与授权取样共用控制服务，启用采样试算前填写 control-service，默认不连接。
+    # asset-service-id: control-service
     # 均温规划必需，Nacos 按空间/目标/绑定修订授权，逗号分隔，如 plant-a/A/7。默认空，拒绝所有目标。
     result-target-grants: ""
     # Nacos 通用结果目标授权，配置 gewu.result.publish 时必需。默认空数组，禁止所有写点和 HTTP 目标。格式见配置说明。
@@ -31,6 +33,11 @@ gewu:
     planning-budget-millis: 30000
   run-preparation:
     enabled: true
+  sampling-trial:
+    # 默认关闭。启用需图工作台、资产服务及主机环境 SAMPLING_TRIAL_SERVICE_TOKEN。
+    enabled: false
+    # 应仅发现已预置获批包的实例，默认 worker-service。
+    worker-service-id: worker-service
   debug-sessions:
     # 工作台 V004～V006、控制面 V035/V036、调试入口及专用凭据就绪后开启，默认关闭。
     enabled: false

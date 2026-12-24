@@ -71,6 +71,12 @@ final class SamplingGroupRunner {
 
   Candidate invoke(SamplingEvent sampling, List<InputEvent> inputsForGroup, PublicValue.TimestampValue clock,
       Optional<Snapshot> committed) {
+    return invoke(sampling, inputsForGroup, clock, committed, null);
+  }
+
+  /** 只在宿主已核实冻结成员关系的换键边上允许保留原事件实体。 */
+  Candidate invoke(SamplingEvent sampling, List<InputEvent> inputsForGroup, PublicValue.TimestampValue clock,
+      Optional<Snapshot> committed, Identity member) {
     var group = new SamplingGroup(node.nodeId(), SamplingEventJsonCodec.sampleGroupId(sampling),
         sampling, inputsForGroup);
     for (var input : group.inputs()) {
@@ -78,6 +84,7 @@ final class SamplingGroupRunner {
       if (contract == null) throw new IllegalArgumentException("SAMPLING_INPUT_MISMATCH");
       records.requireContract(input.event(), contract);
       if (!input.event().entityKey().equals(group.businessKey())
+          && !(member != null && input.event().entityKey().equals(new PublicValue.TextValue(member.value())))
           && !input.event().entityKey().equals(new PublicValue.TextValue(sampling.rule().device().deviceId().value())))
         throw new IllegalArgumentException("SAMPLING_ENTITY_MISMATCH");
       var time = java.time.Instant.ofEpochMilli(sampling.reports().get(0).timestampMillis());
@@ -85,7 +92,20 @@ final class SamplingGroupRunner {
         throw new IllegalArgumentException("SAMPLING_TIME_MISMATCH");
     }
 
-    var subject = sampling.rule().subjectId();
+    return evaluate(group, clock, committed);
+  }
+
+  /** 来源没有画布入边，由输入包依据已冻结的设备、流、角色和原位置复核连接器交接。 */
+  Candidate source(SamplingEvent sampling, List<InputEvent> readings, PublicValue.TimestampValue clock,
+      Optional<Snapshot> committed) {
+    if (!inputs.isEmpty() || !"asset.input".equals(node.operatorType()))
+      throw new IllegalArgumentException("SAMPLING_SOURCE_MISMATCH");
+    return evaluate(new SamplingGroup(node.nodeId(), SamplingEventJsonCodec.sampleGroupId(sampling),
+        sampling, readings), clock, committed);
+  }
+
+  private Candidate evaluate(SamplingGroup group, PublicValue.TimestampValue clock, Optional<Snapshot> committed) {
+    var subject = group.sampling().rule().subjectId();
     var working = new HashMap<String, String>();
     committed.ifPresent(snapshot -> {
       // 恢复前逐项检查所有状态，防止未读的超限值、其他泵或旧包状态被原样带入候选。

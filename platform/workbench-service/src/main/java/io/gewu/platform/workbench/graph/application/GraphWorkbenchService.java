@@ -329,6 +329,11 @@ public final class GraphWorkbenchService {
   /** 受控发布端口只重编译已保存的指定修订，包、精确资产和目标权限仍按本次调用核对。 */
   public Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> recheckPublishedPointPlan(
       String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
+    return Map.copyOf(recheckResources(bearer, actor, graph, revision, frozen).snapshots());
+  }
+
+  GraphPointBindings.Result recheckResources(
+      String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
     var snapshot = drafts.snapshot(actor, graph, revision);
     var input = GraphDocuments.input("point-check", revision.value(), snapshot.title(),
         snapshot.graphJson(), snapshot.editorStateJson());
@@ -347,7 +352,7 @@ public final class GraphWorkbenchService {
     if (!frozen.equals(current.plan())) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
 
     // 试算使用本次重编译已核权的同一份快照，不能再次读取最新绑定。
-    return Map.copyOf(current.prepared().snapshots());
+    return current.prepared();
   }
 
   private GraphDraft current(GraphActor actor,String graph,Revision expected) {
@@ -444,7 +449,7 @@ public final class GraphWorkbenchService {
       boolean previewFields) throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
       return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
-          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of()));
+          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of()));
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
     long deadline = System.nanoTime() + budget.toNanos();

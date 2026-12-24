@@ -151,7 +151,7 @@ class SamplingCompilationTest {
           Set.of(), false, false, false, ref));
     }
     var settings = new GraphPlanningProfile.Settings("sampling", Set.of("ordered"),
-        Set.of("sampling"), Set.of("append", "EVERY_RESULT"), Set.of("default", "standard"),
+        Set.of("sampling"), Set.of("append", "EVERY_RESULT", "ON_CHANGE", "PERIODIC"), Set.of("default", "standard"),
         Map.of(Mode.KEY_BY, Set.of("ordered")), approvals, "1", null,
         Set.of(new GraphPlanningProfile.StateFormat(StateDescriptor.Kind.MAP, "public-value-json", "1")),
         null, null, Set.of("text"), false, null, null, null);
@@ -169,6 +169,34 @@ class SamplingCompilationTest {
   private StagePlanner.Result compile() throws Exception {
     return compile("{}");
   }
+
+  ExecutionPlan trialPlan(Map<String, PackageDigest> archives, boolean changed, boolean grouped) throws Exception {
+    pressure();
+    sink("change", "calc", "dp", "HTTP");
+    sink("period", "calc", "dp", "HTTP");
+    if (grouped) {
+      statistics();
+      targets.set(targets.size() - 1, targets.get(targets.size() - 1).replace("P101", "G1"));
+    }
+    nodes.replaceAll(node -> {
+      var binding = node.packageBinding();
+      if (!archives.isEmpty())
+        binding = new GraphPackageBinding(archives.get(binding.operatorType()).value(), binding.operatorType(), 1);
+      var config = node.configJson();
+      config = switch (node.nodeId()) {
+        case "change" -> config.replace("\"EVERY_RESULT\"", "\"ON_CHANGE\",\"compare\":[\"value\"]");
+        case "period" -> config.replace("\"EVERY_RESULT\"", "\"PERIODIC\",\"periodMillis\":5000");
+        case "http" -> changed ? config : config.replace("mid", "dp");
+        default -> config;
+      };
+      return new Node(node.nodeId(), binding, config);
+    });
+    var compiled = compile();
+    assertEquals(List.of(), compiled.issues());
+    return compiled.plan();
+  }
+
+  MultiRoleSnapshot trialSnapshot() { return snapshot; }
 
   private StagePlanner.Result compile(String layout) throws Exception {
     draftJson = GraphDocuments.write(Map.of("nodes", nodes.stream().map(node -> Map.of(
