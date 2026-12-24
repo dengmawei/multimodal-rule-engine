@@ -95,8 +95,7 @@ public final class GraphWorkbenchService {
       SamplingPlan.Description sampling) {}
   public record Analysis(String status,List<Issue> diagnostics,List<Node> nodes,Plan plan) {}
   private record Analyzed(Analysis view, ExecutionPlan plan,
-      Map<String, GraphSemanticAnalyzer.Discovery> declarations,
-      Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> snapshots) {}
+      Map<String, GraphSemanticAnalyzer.Discovery> declarations, GraphPointBindings.Result prepared) {}
 
   private final GraphDraftStore drafts;
   private final GraphSaveStore intents;
@@ -247,7 +246,7 @@ public final class GraphWorkbenchService {
     var compiled = analyze(bearer, space, input.graph(), input.terminals(), true);
     var scope = points.pressureScope(bearer, new Identity(space), input.editorStateJson());
     var result = GraphExplanation.compare(preview(graph, input, compiled), input, base,
-        compiled.plan(), compiled.declarations(), scope);
+        compiled.plan(), compiled.declarations(), compiled.prepared().contexts(), scope);
 
     current(actor, graph, input.expected());
     return result;
@@ -348,7 +347,7 @@ public final class GraphWorkbenchService {
     if (!frozen.equals(current.plan())) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
 
     // 试算使用本次重编译已核权的同一份快照，不能再次读取最新绑定。
-    return Map.copyOf(current.snapshots());
+    return Map.copyOf(current.prepared().snapshots());
   }
 
   private GraphDraft current(GraphActor actor,String graph,Revision expected) {
@@ -445,7 +444,7 @@ public final class GraphWorkbenchService {
       boolean previewFields) throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
       return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
-          List.of(), null), null, Map.of(), Map.of());
+          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of()));
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
     long deadline = System.nanoTime() + budget.toNanos();
@@ -491,7 +490,7 @@ public final class GraphWorkbenchService {
     var plan = generated.plan();
     String state = unavailable ? "FAILED" : plan == null ? "INVALID" : "VALID";
     return new Analyzed(new Analysis(state, List.copyOf(issues), discovered, plan == null ? null : project(plan)),
-        plan, resolved.discovered(), prepared.snapshots());
+        plan, resolved.discovered(), prepared);
   }
 
   static Plan project(ExecutionPlan plan) {

@@ -275,6 +275,12 @@ class GraphPointBindingsTest {
     assertEquals(planned.plan(), frozen);
     assertEquals(3, frozen.exchanges().size());
     assertEquals(List.of("P101", "P102"), PointAdmission.scope(frozen, "plant-a").members());
+    var inputs = GraphExplanation.inputs(frozen, prepared.contexts());
+    assertEquals(1, inputs.size());
+    assertEquals("G1", inputs.get(0).groupId());
+    assertEquals(2, inputs.get(0).denominator());
+    assertEquals(List.of("P101", "P102"), inputs.get(0).bindings().stream()
+        .map(GraphWorkbenchService.PointInput::assetId).toList());
     var sink = frozen.nodes().stream().filter(node -> "output".equals(node.resolved().nodeId().value()))
         .findFirst().orElseThrow().resolved();
     assertEquals(Set.of(new Identity("A")), sink.fixedDependencies().keySet());

@@ -1,7 +1,9 @@
 package io.gewu.platform.workbench.graph.application;
 
+import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PortContract;
 import io.gewu.platform.contracts.PublicValue.*;
+import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService.*;
 import io.gewu.platform.workbench.graph.domain.LogicalGraph;
@@ -17,7 +19,8 @@ public record GraphExplanation(Preview preview, String baselinePlanFingerprint, 
   public record InputGroup(String nodeId, String groupId, int denominator, List<PointInput> bindings) {}
 
   static GraphExplanation compare(Preview preview, GraphDocuments.DraftInput input, PreparedGraphSnapshot base,
-      ExecutionPlan compiled, Map<String, GraphSemanticAnalyzer.Discovery> declarations, PressureScope scope) {
+      ExecutionPlan compiled, Map<String, GraphSemanticAnalyzer.Discovery> declarations,
+      Map<Identity, Context> contexts, PressureScope scope) {
     var graph = input.graph();
     var analysis = preview.analysis();
     var ports = new HashMap<Endpoint, Port>();
@@ -57,7 +60,7 @@ public record GraphExplanation(Preview preview, String baselinePlanFingerprint, 
       }
     }
     return new GraphExplanation(preview, baseline == null ? null : baseline.planFingerprint().value(),
-        blocker(analysis), links, List.copyOf(impacts), inputs(compiled), scope);
+        blocker(analysis), links, List.copyOf(impacts), inputs(compiled, contexts), scope);
   }
 
   // 两端身份相同才恢复原线。未获发现证据时保留原端点，绝不按端口顺序、显示名或类型猜测。
@@ -112,13 +115,14 @@ public record GraphExplanation(Preview preview, String baselinePlanFingerprint, 
   }
 
   /** 仅解释本轮编译已核权的源节点，不能用旧计划或编辑器草案补齐读取失败的对象。 */
-  private static List<InputGroup> inputs(ExecutionPlan compiled) {
+  static List<InputGroup> inputs(ExecutionPlan compiled, Map<Identity, Context> contexts) {
     if (compiled == null) return List.of();
     var groups = new ArrayList<InputGroup>();
     for (var spec : compiled.nodes()) {
       if (spec.role() != ExecutionPlan.Role.SOURCE) continue;
       var node = spec.resolved().nodeId().value();
-      for (var resource : spec.resourceSnapshots().values()) {
+      // 均温链只冻结依赖摘要。两类输入统一从本次实际交给源节点解析的资源中取点，不重复读最新目录。
+      for (var resource : contexts.get(spec.resolved().nodeId()).resources().values()) {
         var bindings = new ArrayList<PointInput>();
         switch (spec.resolved().operatorType()) {
           case "asset.input" -> bindings.addAll(GraphWorkbenchService.pointInputs(node, resource));
