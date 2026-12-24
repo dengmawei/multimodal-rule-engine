@@ -1,0 +1,398 @@
+[
+  {
+    "commandId": "prepare-a964b2f7-e161-4820-a10e-6a651cf4ca1c",
+    "host": {
+      "workerId": "worker",
+      "sessionId": "session",
+      "sdkDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "ready": {
+      "commandId": "prepare-a964b2f7-e161-4820-a10e-6a651cf4ca1c",
+      "sessionId": "session",
+      "commandDigest": "sha256:2446495f9dd0ff1e09459c9322045e8e47748fe55a00b9b23c57f65349413003",
+      "layoutDigest": "sha256:c1ca8a55dd088d18254a53fc60292487f9ae77afd0538ca2a92e692521335bb2"
+    },
+    "permits": [
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-7cd725f9-7dd3-4d3a-9e81-4d08a699a46e"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-004f516108d389b43247e02106c11208ea9bc812ad30eff726dd1aad02b476df"
+          },
+          "partitionId": {
+            "value": "unit-4635cd67c00f31deeacea7a5f4168d6cf355b73de3bae900219ccb00b5e388a1"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-dacb2151-608d-4e20-9b41-c3a7b07cab78"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-7cd725f9-7dd3-4d3a-9e81-4d08a699a46e"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+          },
+          "partitionId": {
+            "value": "unit-27c7873678e12362bc47d3f956201688b1042c1bf20ba7ac785c9904b72237c3"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-0ebbd4d5-34eb-4115-a596-1029d785a46d"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-7cd725f9-7dd3-4d3a-9e81-4d08a699a46e"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1"
+          },
+          "partitionId": {
+            "value": "unit-b850cf68188cb48619ca3eb1d679cb3328a1c89f4cc6686dc28114d3ca1cfec6"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-6aa07ae8-6dbf-4386-906b-1a968417a115"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-7cd725f9-7dd3-4d3a-9e81-4d08a699a46e"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4"
+          },
+          "partitionId": {
+            "value": "unit-6706f568c2cbaa77050935fc852e3043545a7dc066a50342f8a0f44da009b213"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-7a79e572-208b-4aa9-9a4a-bc428ac56977"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-7cd725f9-7dd3-4d3a-9e81-4d08a699a46e"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6"
+          },
+          "partitionId": {
+            "value": "unit-720a92e34e8d131355486b11be7ecff16209d8c360ec0aace262b93c464e3f83"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-f5137d66-57c1-4664-85cb-ae7563b1d5dc"
+        }
+      }
+    ],
+    "validUntilMillis": 9223372036854775807
+  },
+  {
+    "commandId": "prepare-b4eabd7a-4ce9-44bd-93b7-178a3ffa311a",
+    "host": {
+      "workerId": "worker",
+      "sessionId": "session",
+      "sdkDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "ready": {
+      "commandId": "prepare-b4eabd7a-4ce9-44bd-93b7-178a3ffa311a",
+      "sessionId": "session",
+      "commandDigest": "sha256:b089a2ab514801d8f2eb616c5205e76e13b632dac5c81163ed302734d357de19",
+      "layoutDigest": "sha256:1d8762faf75ec9507280d6d183d5c872efa6768d7ab5f5f73be8fb194a31f736"
+    },
+    "permits": [
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-004f516108d389b43247e02106c11208ea9bc812ad30eff726dd1aad02b476df"
+          },
+          "partitionId": {
+            "value": "unit-1378d4d482a90b889c2995c61cecc797856a19e07db4462ad4a192804db45b6c"
+          }
+        },
+        "ownerEpoch": 2,
+        "permitId": {
+          "value": "permit-6a2199e8-cfaf-4ba7-8c3f-0f072e35ec85"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+          },
+          "partitionId": {
+            "value": "unit-2c5f9f4d78a688723507658c3d6990f8ff9808e799cdb70fc92e2972169a6d49"
+          }
+        },
+        "ownerEpoch": 2,
+        "permitId": {
+          "value": "permit-803dc4c8-d0c3-4230-92b2-a7e8b0451e0b"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1"
+          },
+          "partitionId": {
+            "value": "unit-c9767473b3341b890848ae0d689a906c285c6d89cd5865c7b1fffb6c14d28e0f"
+          }
+        },
+        "ownerEpoch": 2,
+        "permitId": {
+          "value": "permit-f1460a0a-8038-4b9c-b348-e139588d92d8"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4"
+          },
+          "partitionId": {
+            "value": "unit-2b0b1a0c6514e0510d68dc5b05546e73e4ec2a37c9949543036549554f2af01e"
+          }
+        },
+        "ownerEpoch": 2,
+        "permitId": {
+          "value": "permit-df87f30b-bf3b-4179-bb9a-541c4b949639"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6"
+          },
+          "partitionId": {
+            "value": "unit-ad4e554c9f7926bbd0fa676e099a866e664f4958be294d5ba36b05270af71797"
+          }
+        },
+        "ownerEpoch": 2,
+        "permitId": {
+          "value": "permit-643c9769-ba1d-447a-b572-11312a5f99d0"
+        }
+      }
+    ],
+    "validUntilMillis": 9223372036854775807
+  },
+  {
+    "commandId": "prepare-2ec4a87c-477c-49c0-9574-2abd7757b254",
+    "host": {
+      "workerId": "worker",
+      "sessionId": "session",
+      "sdkDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "ready": {
+      "commandId": "prepare-2ec4a87c-477c-49c0-9574-2abd7757b254",
+      "sessionId": "session",
+      "commandDigest": "sha256:0b8e2195fd6513cc27f0955325aedf9ce5e92a6c012c4f76a930e0853b7002d7",
+      "layoutDigest": "sha256:b903cf09b92c351d068265729ab00cbd1f21c93025f85632314f3799f9860b90"
+    },
+    "permits": [
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-004f516108d389b43247e02106c11208ea9bc812ad30eff726dd1aad02b476df"
+          },
+          "partitionId": {
+            "value": "unit-1378d4d482a90b889c2995c61cecc797856a19e07db4462ad4a192804db45b6c"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-3c1512c1-f160-43f4-8ca1-8f85a24fd1c2"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+          },
+          "partitionId": {
+            "value": "unit-2c5f9f4d78a688723507658c3d6990f8ff9808e799cdb70fc92e2972169a6d49"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-29b3c362-ee19-4d60-9e26-9300656d4426"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1"
+          },
+          "partitionId": {
+            "value": "unit-c9767473b3341b890848ae0d689a906c285c6d89cd5865c7b1fffb6c14d28e0f"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-5747aa8a-9c49-4979-be50-183eadbffc27"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4"
+          },
+          "partitionId": {
+            "value": "unit-2b0b1a0c6514e0510d68dc5b05546e73e4ec2a37c9949543036549554f2af01e"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-4d1e2487-7ac2-4034-861d-85191e35ea29"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-f94512f8-bbe1-4b96-8bd0-5217af9ebf69"
+          },
+          "version": {
+            "value": "V7"
+          },
+          "stageId": {
+            "value": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6"
+          },
+          "partitionId": {
+            "value": "unit-ad4e554c9f7926bbd0fa676e099a866e664f4958be294d5ba36b05270af71797"
+          }
+        },
+        "ownerEpoch": 1,
+        "permitId": {
+          "value": "permit-334ed0b0-7b0d-4ce1-a518-0444e5d40814"
+        }
+      }
+    ],
+    "validUntilMillis": 9223372036854775807
+  }
+]
