@@ -35,7 +35,7 @@ public final class ScenarioService {
     this.clock = clock;
   }
 
-  public enum Action { APPLY, DISABLE, AUTHOR, PUBLISH }
+  public enum Action { APPLY, DISABLE, AUTHOR, PUBLISH, PRESSURE_DRAFT }
 
   private static String id(String value) { return new Identity(value).value(); }
   private static String uuid() { return UUID.randomUUID().toString(); }
@@ -200,6 +200,55 @@ public final class ScenarioService {
       result.put("copyFrom",body.get("copyFrom"));
       return result;
     });
+  }
+
+  /** 每份方案单独提交。图修订和项号由服务生成命令身份，查证已成功项无需重新访问资产或锁定新修订。 */
+  JsonNode pressureReceipt(GraphActor actor, String request) {
+    var command = mapper.find(actor, Action.PRESSURE_DRAFT.name(), request, false);
+    live(actor);
+    return command == null || command.receipt() == null ? null : read(command.receipt());
+  }
+
+  JsonNode pressureDraft(GraphActor actor, String graph, String revision, String request,
+                         int index, PreparedGraphSnapshot initial) {
+    var command = read(write(Map.of("requestId", request, "revision", revision, "index", index)));
+    return execute(actor, Action.PRESSURE_DRAFT, graph, command, ignored -> {
+      current(actor, graph, revision);
+      var created = drafts.createInitial(actor, uuid(), initial);
+      return Map.of("requestId", request, "sourceGraphId", graph, "sourceRevision", revision,
+          "index", index, "graphId", created.graphId(), "resultRevision", created.resultRevision());
+    });
+  }
+
+  /** 只接受从真实来源向活动新版的显式选择。已保存的选择可原样延续，停用不追溯撤销既有草稿。 */
+  void verifyUpgrade(GraphActor actor, PreparedGraphSnapshot base, DraftInput input) {
+    var previous = read(base.editorStateJson()).get("parameterUpgrade");
+    var choice = read(input.editorStateJson()).get("parameterUpgrade");
+    if (Objects.equals(previous, choice)) return;
+    var source = read(base.analysisJson()).get("templateSource");
+    if (source == null || choice == null) throw new GraphException("TEMPLATE_REVISION_CONFLICT", 409);
+    exact(choice, "templateId", "original", "revision", "choice");
+    String templateId = string(source, "templateId");
+    String original = string(source, "templateRevision");
+    String target = string(choice, "revision");
+    if (!templateId.equals(string(choice, "templateId")) || !original.equals(string(choice, "original"))
+        || !Set.of("local", "latest").contains(string(choice, "choice")))
+      throw new GraphException("TEMPLATE_REVISION_CONFLICT", 409);
+
+    var template = mapper.published(actor, templateId);
+    if (template == null) throw new GraphException("TEMPLATE_REVISION_NOT_FOUND", 404);
+    if (!"ACTIVE".equals(template.state())) throw new GraphException("TEMPLATE_DISABLED", 409);
+    String adopted = previous == null ? original : string(previous, "revision");
+    var recipes = versions(template);
+    if (!Integer.toString(recipes.size()).equals(target) || !adopted.matches("[1-9][0-9]{0,2}")
+        || Integer.parseInt(adopted) >= recipes.size())
+      throw new GraphException("TEMPLATE_REVISION_CONFLICT", 409);
+
+    // 当前均温契约只开放有效期，默认和可保留范围均为 15000 ms。升级不换包、迁移绑定或转移写权。
+    var from = recipes.get(Integer.parseInt(adopted) - 1);
+    var to = recipes.get(recipes.size() - 1);
+    if (!from.definition().equals(to.definition())) throw new GraphException("TEMPLATE_REBUILD_UNSUPPORTED", 422);
+    version(template, original).verifyParameterSource(input.graphJson());
   }
 
   /** 按每次采样独立复算两泵等权均温，只有产生过完整拟输出的整图才具备另存依据。 */

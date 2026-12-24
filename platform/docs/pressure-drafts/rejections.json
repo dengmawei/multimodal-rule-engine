@@ -1,0 +1,90 @@
+{
+  "stale": {
+    "code": "GRAPH_REVISION_CONFLICT"
+  },
+  "mismatch": {
+    "code": "PRESSURE_SCOPE_CHANGED"
+  },
+  "firstBlocker": {
+    "code": "EDGE_SOURCE_PORT_NOT_FOUND",
+    "severity": "ERROR",
+    "nodeId": "b02b63e3-b625-435b-89a3-315143a00231",
+    "edgeId": "99369a5e-da61-4597-a568-57ae361533dc",
+    "portId": "missing",
+    "fieldPath": null
+  },
+  "impacts": [
+    {
+      "edge": {
+        "edgeId": "3fcb8aab-9318-463c-a116-c6b2bb7e1567",
+        "from": {
+          "nodeId": "162f6a57-b311-4180-ba67-704458e43252",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "2e895af4-d822-4f19-b379-daf5f2aa6708",
+          "portId": "collection"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "groupId",
+        "members"
+      ],
+      "affectedNodes": [
+        "2e895af4-d822-4f19-b379-daf5f2aa6708",
+        "83c11a8f-24b6-4ebb-a39f-da8983447cb2"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "95be7a3f-adde-48af-a17d-e51f2e33e3c6",
+        "from": {
+          "nodeId": "2e895af4-d822-4f19-b379-daf5f2aa6708",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "83c11a8f-24b6-4ebb-a39f-da8983447cb2",
+          "portId": "result"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "groupId",
+        "mean",
+        "memberCount"
+      ],
+      "affectedNodes": [
+        "83c11a8f-24b6-4ebb-a39f-da8983447cb2"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "99369a5e-da61-4597-a568-57ae361533dc",
+        "from": {
+          "nodeId": "b02b63e3-b625-435b-89a3-315143a00231",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "162f6a57-b311-4180-ba67-704458e43252",
+          "portId": "sample"
+        }
+      },
+      "reason": "EDGE_CHANGED",
+      "fields": [
+        "assetId",
+        "businessPointId",
+        "groupId",
+        "partition",
+        "position",
+        "subItem",
+        "temperature"
+      ],
+      "affectedNodes": [
+        "162f6a57-b311-4180-ba67-704458e43252",
+        "2e895af4-d822-4f19-b379-daf5f2aa6708",
+        "83c11a8f-24b6-4ebb-a39f-da8983447cb2"
+      ]
+    }
+  ]
+}

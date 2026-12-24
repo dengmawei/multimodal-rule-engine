@@ -170,6 +170,12 @@ async function create(){
   const read='/graphs/'+id;
   const initial=await api(read);
   unbound(initial,source);
+  const upgrade={templateId,original:'1',revision:'2',choice:'latest'};
+  const submit=parameterUpgrade=>({saveId:uuid(),title,expectedRevision:initial.revision,
+    graphJson:initial.graphJson,editorStateJson:JSON.stringify({parameterUpgrade})});
+  for(const invalid of [{original:'2'},{revision:'3'},{templateId:'other'},{choice:'unknown'}])
+    assert.equal((await api(read+'/saves',submit({...upgrade,...invalid}),409)).code,'TEMPLATE_REVISION_CONFLICT');
+  assert.deepEqual(await api(read),initial);
   const doc=JSON.parse(initial.graphJson);
   assert.deepEqual(doc.nodes.map(({configJson,...node})=>node),first.nodes);
   assert.deepEqual(doc.edges,first.definition.edges);

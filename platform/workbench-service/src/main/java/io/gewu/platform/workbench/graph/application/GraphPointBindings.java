@@ -54,10 +54,14 @@ public final class GraphPointBindings {
   PressureScope pressureScope(String bearer, Identity space, String editor) throws InterruptedException {
     var scope = GraphDocuments.read(editor).get("pressureScope");
     if (scope == null) return null;
+    return PressureScope.verify(scope, space, assets(bearer, space));
+  }
+
+  JsonNode assets(String bearer, Identity space) throws InterruptedException {
     try {
       var directory = reader.directory(bearer, space);
       if (directory == null) throw new GraphException("ASSET_SCOPE_DENIED", 403);
-      return PressureScope.verify(scope, space, directory);
+      return directory;
     } catch (IOException error) {
       throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
     }

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {at,directorySample} from '../acceptance/pump-journey/sample.mjs';
 import {observations,pointObservation} from '../acceptance/pump-journey/observations.mjs';
@@ -133,9 +133,18 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   for (const member of scope.members) expect(member.points).toEqual([[member.id+'.inlet','1'],[member.id+'.outlet','1']]);
 
   if (linked) {
+    // 两个样本的来源组名与缺绑方向不同。跨样本核对生产成员、业务点和绑定修订，流声明仍按各自模式解析。
+    let production=scope;
+    if (process.env.PUMP_BATCH_SCOPE) {
+      production=JSON.parse(await readFile(process.env.PUMP_BATCH_SCOPE,'utf8'));
+      const bindings=value=>value.members.map(({id,points})=>({id,points}));
+      expect(bindings(production)).toEqual(bindings(scope));
+      expect(production.excluded).toEqual(scope.excluded);
+      expect(production.plans.flatMap(plan=>plan.members)).toEqual(scope.plans.flatMap(plan=>plan.members));
+    }
     state.bridge=startJourney(mode);
     page.once('close',()=>state.bridge.close());
-    state.result=await state.bridge.exchange(scope);
+    state.result=await state.bridge.exchange(production);
     state.sample=0;
   }
   await connect(page,'home');

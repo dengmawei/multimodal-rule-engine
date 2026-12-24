@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
-const {number,space,token,output,explain}=JSON.parse(readFileSync(0,'utf8'));
+const {number,space,token,reader,editor,output,explain}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+number;
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:1040};
@@ -17,6 +17,72 @@ const response=async(path,name)=>{
   assert.ok(reply.ok(),path+' '+reply.status());
   return reply.json();
 };
+const root=origin+'/api/workbench/spaces/'+space;
+const intent={sources:['G1','G2'].map(g=>({id:'pressure-'+g,revision:'1',seconds:g==='G1'?null:20})),
+  split:true,excluded:[],overrides:[]};
+async function api(path,method='GET',data,status=200,actor=token){
+  const reply=await page.request.fetch(root+path,{method,data,headers:{Authorization:'Bearer '+actor}});
+  const body=await reply.json();
+  assert.equal(reply.status(),status,path+' '+body.code);
+  return body;
+}
+async function checkBatch(before,doc,plan,initial){
+  const graph='/graphs/'+doc.graphId;
+  const revision=graph+'/revisions/'+doc.revision;
+  const changes=await api(revision+'/pressure-changes/from/'+before.revision);
+  assert.deepEqual(changes.added,['P061']);
+  assert.deepEqual(changes.removed,[]);
+  assert.deepEqual(changes.changed,plan.members.filter(m=>m.source==='机组继承').map(m=>m.id).sort());
+
+  // 补绑会推进成员所在来源组的修订。先验证旧意图被拒绝，再使用页面回读的当前修订。
+  const expand={...intent,excluded:['P062'],overrides:[{id:'P061',seconds:30}]};
+  assert.equal((await api('/pressure-preflight','POST',expand,409)).code,'PRESSURE_SCOPE_CHANGED');
+  assert.deepEqual(plan.sources.map(g=>[g.id,g.revision]),[['pressure-G1','1'],['pressure-G2','2']]);
+  const next=await api('/pressure-preflight','POST',{...expand,sources:plan.sources});
+  assert.equal(next.ready,99);
+  assert.deepEqual(next.scope.members,plan.members);
+  assert.deepEqual(next.scope.plans,plan.plans);
+  const save=pressureScope=>({saveId:crypto.randomUUID(),title:doc.title,expectedRevision:doc.revision,
+    graphJson:doc.graphJson,editorStateJson:JSON.stringify({pressureScope})});
+  const invalid=structuredClone(plan);
+  invalid.members[0].points[0][1]='999';
+  assert.equal((await api(graph+'/saves','POST',save(invalid),409)).code,'PRESSURE_SCOPE_CHANGED');
+  assert.equal((await api(graph+'/saves','POST',save(undefined),409)).code,'PRESSURE_REMOVAL_UNCONFIRMED');
+
+  const item=revision+'/pressure-drafts/';
+  const a=await api(item+'0','POST');
+  assert.equal((await api(item+'1','POST',undefined,403,reader)).code,'GRAPH_WRITE_FORBIDDEN');
+  assert.deepEqual(await api(item+'0'),a);
+  assert.equal((await api(item+'0','GET',undefined,404,editor)).code,'PRESSURE_RECEIPT_NOT_FOUND');
+  assert.equal((await api(item+'1','GET',undefined,404)).code,'PRESSURE_RECEIPT_NOT_FOUND');
+  assert.deepEqual(await api(graph),doc);
+  const [b,retry]=await Promise.all([api(item+'1','POST'),api(item+'1','POST')]);
+  assert.deepEqual(b,retry);
+  assert.deepEqual(await api(item+'1'),b);
+  assert.deepEqual(await api(item+'0','POST'),a);
+  assert.notEqual(a.graphId,b.graphId);
+  const children=[];
+  for(const receipt of [a,b]){
+    const child=await api('/graphs/'+receipt.graphId);
+    assert.equal(child.revision,'0');
+    assert.equal(child.analysis.status,'PARTIAL');
+    assert.deepEqual(JSON.parse(child.graphJson).nodes,[]);
+    const scope=JSON.parse(child.editorStateJson).pressureScope;
+    children.push(scope);
+    assert.deepEqual(scope.plans,[plan.plans[receipt.index]]);
+    assert.deepEqual(scope.members,plan.members.filter(m=>m.groupId===scope.sources[0].id));
+    assert.deepEqual(scope.excluded,receipt.index===0?[]:['P062']);
+  }
+  assert.deepEqual(await api(graph),doc);
+  const combined=Object.fromEntries(['sources','members','plans','excluded','productionGroups']
+    .map(key=>[key,children.flatMap(child=>child[key])]));
+  const restored={...combined,split:true};
+  assert.deepEqual(restored,plan);
+  writeFileSync(join(output,'scope.json'),JSON.stringify(restored,null,2));
+  writeFileSync(join(output,'batch.json'),JSON.stringify({initial,changes,
+    sources:plan.sources,sourceRevision:doc.revision,counts:plan.plans.map(p=>p.members.length),receipts:[a,b],
+    secondWriteDenied:true,concurrentRetry:retry,firstReplay:a},null,2));
+}
 async function create(prefix,count){
   await box.getByLabel('生产组 ID 前缀').fill(prefix);
   await box.getByLabel('确认新增以上未完成的生产组').check();
@@ -32,6 +98,8 @@ try {
   await click('批量应用');
   for(const g of ['G1','G2'])await box.getByLabel('pressure-'+g+' ·').check();
   await expect(box.locator('.summary')).toContainText('98 台符合');
+  const initial=await api('/pressure-preflight','POST',intent);
+  assert.deepEqual(initial,{total:100,ready:98,issues:{P061:'OUTLET_MISSING',P062:'DIRECT_REPORT'},scope:null});
   await shot('initial');
   await click('排除 P061');
   await click('排除 P062');
@@ -79,6 +147,7 @@ try {
   assert.equal(plan.members.length,99);
   const seconds=Object.fromEntries([15,20,30].map(s=>[s,plan.members.filter(m=>m.seconds===s).length]));
   assert.deepEqual(seconds,{15:60,20:38,30:1});
+  await checkBatch(before,doc,plan,initial);
   await click('批量应用');
   await click('排除 P062');
   await box.getByLabel('统一一份').check();

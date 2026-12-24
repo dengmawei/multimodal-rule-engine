@@ -2,6 +2,8 @@ package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.workbench.graph.application.PointTrials.*;
 import io.gewu.platform.workbench.graph.domain.*;
+import io.gewu.platform.workbench.graph.persistence.GraphScenarioMapper;
+import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -71,6 +73,33 @@ class ScenarioServiceTest {
         "[{\"packages\":"+write(template(7).packages())+",\"definition\":null}]"));
     assertThrows(GraphException.class,()->TemperatureTemplate.versions(
         write(List.of(Map.of("packages",template(7).packages(),"secretKey","private")))));
+  }
+
+  @Test void upgradeUsesRealSourceAndOriginalPackageEvenWhenAdoptingNewDefaults() {
+    var actor = new GraphActor("tenant", "org", "space", "author", "service", Long.MAX_VALUE, true);
+    var mapper = mock(GraphScenarioMapper.class);
+    var scenarios = new ScenarioService(null, null, null, null, mapper, null, java.time.Clock.systemUTC());
+    var versions = write(List.of(template(7), template(8)));
+    when(mapper.published(actor, "source")).thenReturn(
+        new GraphScenarioMapper.Template("source", "author", "均温", "ACTIVE", versions));
+    var base = template(7).initial("均温", "source", "1", null);
+    for (var action : List.of("local", "latest")) {
+      String editor = write(Map.of("parameterUpgrade",
+          Map.of("templateId", "source", "original", "1", "revision", "2", "choice", action)));
+      var keep = input("save", "0", base.title(), base.graphJson(), editor);
+      scenarios.verifyUpgrade(actor, base, keep);
+      var replaced = template(8).initial("均温", "source", "2", null);
+      var wrong = input("save", "0", base.title(), replaced.graphJson(), editor);
+      assertEquals("TEMPLATE_PARAMETER_INVALID", assertThrows(GraphException.class,
+          () -> scenarios.verifyUpgrade(actor, base, wrong)).code());
+      assertThrows(GraphException.class, () -> scenarios.verifyUpgrade(actor, PreparedGraphSnapshot.empty("空"), keep));
+    }
+    when(mapper.published(actor, "source")).thenReturn(
+        new GraphScenarioMapper.Template("source", "author", "均温", "DISABLED", versions));
+    var choice = Map.of("templateId", "source", "original", "1", "revision", "2", "choice", "latest");
+    var draft = input("save", "0", base.title(), base.graphJson(), write(Map.of("parameterUpgrade", choice)));
+    assertEquals("TEMPLATE_DISABLED", assertThrows(GraphException.class,
+        () -> scenarios.verifyUpgrade(actor, base, draft)).code());
   }
 
   @Test void copyRequiresOriginalParameterNodeAndExactPackage() {

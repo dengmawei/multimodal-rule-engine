@@ -15,7 +15,8 @@ from point_workbench import setup
 
 
 def verify(env, output, explain=False):
-    _, data = setup(env, planning_budget_millis=60000 if explain else None)
+    actors = {}
+    _, data = setup(env, scenario=actors, planning_budget_millis=60000 if explain else None)
     space = data["snapshot"]["ref"]["spaceId"]
     number = data["number"]
     headers = {"Authorization": "Bearer " + data["token"], "Content-Type": "application/json"}
@@ -58,6 +59,7 @@ def verify(env, output, explain=False):
     print("Prepared 100 pumps", flush=True)
     subprocess.run(["node", "tests/acceptance/pressure-batch.mjs"], cwd=ui, check=True, timeout=540 if explain else 180,
                    text=True, input=json.dumps(dict(number=number, space=space, token=data["token"],
+                                                    reader=actors["reader"], editor=actors["editor"],
                                                     output=str(output), explain=explain)))
 
     fresh = call("/assets")

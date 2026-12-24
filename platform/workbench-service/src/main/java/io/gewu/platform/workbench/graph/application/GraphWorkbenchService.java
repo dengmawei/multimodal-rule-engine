@@ -107,10 +107,12 @@ public final class GraphWorkbenchService {
   private final GraphPlanningProfile profile;
   private final Duration budget;
   private final GraphPointBindings points;
+  private final ScenarioService scenarios;
 
   public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
       HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
-      GraphPlanningProfile profile,Duration budget,GraphPointBindings points) {
+      GraphPlanningProfile profile,Duration budget,GraphPointBindings points, ScenarioService scenarios) {
+    this.scenarios = scenarios;
     this.points = points;
     this.drafts = drafts;
     this.intents = intents;
@@ -400,6 +402,44 @@ public final class GraphWorkbenchService {
     return draft;
   }
 
+  public PressureScope.Check pressurePreflight(String bearer, String space, JsonNode intent)
+      throws InterruptedException {
+    saves.authorize(bearer, space, true);
+    var id = new Identity(space);
+    return PressureScope.preflight(intent, id, points.assets(bearer, id));
+  }
+
+  public PressureScope.Changes pressureChanges(String bearer, String space, String graph,
+                                               Revision before, Revision after) {
+    var actor = saves.authorize(bearer, space, false);
+    var previous = drafts.snapshot(actor, graph, before);
+    var next = drafts.snapshot(actor, graph, after);
+    return PressureScope.compare(pressure(previous), pressure(next));
+  }
+
+  private static JsonNode pressure(PreparedGraphSnapshot snapshot) {
+    return GraphDocuments.read(snapshot.editorStateJson()).get("pressureScope");
+  }
+
+  /** 批次由已保存的不可变修订确定，按原项号独立查证。未提交项只能在原图仍为当前修订时创建。 */
+  public JsonNode pressureItem(String bearer, String space, String graph, Revision revision,
+                               int index, boolean create) throws InterruptedException {
+    var actor = saves.authorize(bearer, space, create);
+    var base = drafts.snapshot(actor, graph, revision);
+    var scope = pressure(base);
+    if (scope == null || index < 0 || !scope.path("plans").has(index))
+      throw new GraphException("PRESSURE_ITEM_NOT_FOUND", 404);
+
+    String request = PreparedGraphSnapshot.digest(List.of(graph, revision.value(), Integer.toString(index))).value();
+    var receipt = scenarios.pressureReceipt(actor, request);
+    if (receipt != null) return receipt;
+    if (!create) throw new GraphException("PRESSURE_RECEIPT_NOT_FOUND", 404);
+
+    var id = new Identity(space);
+    var initial = PressureScope.initial(scope, index, id, points.assets(bearer, id), base.title());
+    return scenarios.pressureDraft(actor, graph, revision.value(), request, index, initial);
+  }
+
   public SaveView save(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
     var actor = saves.authorize(bearer,space,true);
     var previous = intents.query(actor,input.saveId());
@@ -407,6 +447,20 @@ public final class GraphWorkbenchService {
     // 实例来源由首次建图事务生成，后续只从本图已提交版本延续，忽略可编辑布局中的同名字段。
     var base = drafts.get(actor,graph);
     var source = GraphDocuments.read(base.snapshot().analysisJson()).get("templateSource");
+    var editor = GraphDocuments.read(input.editorStateJson());
+    var previousEditor = GraphDocuments.read(base.snapshot().editorStateJson());
+    boolean pressure = editor.has("pressureScope") || previousEditor.has("pressureScope");
+    boolean upgrade = editor.has("parameterUpgrade") || previousEditor.has("parameterUpgrade");
+    if ((pressure || upgrade) && !base.revision().equals(input.expected().value()))
+      throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
+
+    // 预检不授予写权。新请求重新核对资产，已接纳的保存由上方原意图查证，避免补绑后重裁历史请求。
+    if (pressure) {
+      points.pressureScope(bearer, new Identity(space), input.editorStateJson());
+      PressureScope.confirmRemovals(previousEditor.get("pressureScope"), editor.get("pressureScope"));
+    }
+    if (upgrade) scenarios.verifyUpgrade(actor, base.snapshot(), input);
+
     var analysis = analyze(bearer,space,input);
     if (analysis.view().status().equals("FAILED")) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE",503);
     // 缺少节点发现证明时，配置还不能进入持久图。保留编辑期诊断，由用户修复后重新保存。
