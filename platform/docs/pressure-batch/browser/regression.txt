@@ -1,0 +1,49 @@
+npm.cmd test
+ℹ tests 180
+ℹ suites 0
+ℹ pass 180
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8626.441
+
+npm.cmd run test:browser
+  ok  90 tests\browser\rule-trial.spec.mjs:122:1 › 同一修订双向编辑、计划与报告过期，试算不发送正式命令 (11.8s)
+  ok  91 tests\browser\rule-trial.spec.mjs:193:1 › 隔离调试对截断回执收紧结论，重新查证后只交接当前整图摘要 (4.6s)
+  ok  92 tests\browser\rule-trial.spec.mjs:213:1 › 窄屏可核对成员与表单，未设预期、缺少步骤和改样本都不能沿用结论 (4.2s)
+  ok  93 tests\browser\rule-trial.spec.mjs:252:1 › 百泵补绑与扩围分开确认，按组失败后仅提交未确认组，回执丢失只查证 (9.2s)
+  ok  94 tests\browser\rule-trial.spec.mjs:302:1 › 手机预检回读不符不能扩围，失权清空目录 (7.3s)
+  ok  95 tests\browser\rule-trial.spec.mjs:317:1 › 重新确认前成员已变，不写入旧范围 (5.5s)
+  ok  96 tests\browser\rule-trial.spec.mjs:328:1 › 三方冲突保留现场字段，应用新版更新同一表单并支持撤销，停用后拒绝套用 (6.3s)
+  165 passed (12.7m)
+
+a14cf04
+npm.cmd run build
+✓ built in 1.10s
+npm.cmd test
+ℹ tests 185
+ℹ suites 0
+ℹ pass 185
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3330.4624
+> playwright test --workers=2 assets.spec.mjs scenarios.spec.mjs graph-pressure.spec.mjs graph-temperature.spec.mjs rule-trial.spec.mjs run-monitor.spec.mjs
+  77 passed (1.8m)
+
+2231842
+npm.cmd run build
+✓ built in 1.19s
+npm.cmd test
+ℹ tests 189
+ℹ suites 0
+ℹ pass 189
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3954.435
+> playwright test --workers=2 rule-trial.spec.mjs run-monitor.spec.mjs home.spec.mjs
+  38 passed (1.0m)
