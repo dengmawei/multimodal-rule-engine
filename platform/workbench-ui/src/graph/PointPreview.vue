@@ -1,6 +1,7 @@
 <script setup>
 import {computed,ref,watch} from 'vue';
 import PointTrial from './PointTrial.vue';
+import {admissionMessage} from './admission.js';
 import {stages} from './temperature.js';
 import guides from '../catalog/group-temperature-guide.json' with {type:'json'};
 import {configForPage} from './configuration-wire.js';
@@ -34,15 +35,6 @@ const preview=computed(()=>{
   }catch{return null;}
 });
 
-const messages={
-  PUBLISHABLE:'发布检查通过，尚未发布。',STARTABLE:'启动检查通过，尚未启动。',
-  MEMBERS_CHANGED:'成员范围已变化，请重新选点并保存计划后重新确认。',
-  SNAPSHOT_MISMATCH:'测点绑定已变化，请重新选点并重新确认。',BINDING_MISSING:'请先补齐缺失绑定，重新确认范围。',
-  SCOPE_DENIED:'Worker 失权，已阻止启动。',SDK_MISMATCH:'Worker SDK 版本不匹配。',
-  CAPABILITY_MISSING:'Worker 能力不足，无法执行标出的节点。',WAITING_CAPACITY:'等待资源，空位可用后请重新检查。',
-  TARGET_SCOPE_DENIED:'目标授权已失效，请核对绑定修订。',GRAPH_PLAN_CHANGED:'包版本或执行许可已变化，请重新编译。',
-  GRAPH_REVISION_CONFLICT:'规则修订已变化，请重新打开。',WORKER_PREPARATION_DISABLED:'未启用 Worker，无法检查启动条件。'
-};
 const result=ref(null),busy=ref(false);
 let ticket=0;
 watch(()=>[props.analysis,props.draft,props.saved],()=>{ticket++;busy.value=false;result.value=null;});
@@ -92,7 +84,7 @@ async function check(phase){
       <div role="status">
         <p v-if="busy">正在重新核对计划与授权…</p>
         <template v-if="result">
-          <p>{{messages[result.code]||'检查未通过，请核对权限或稍后重试。'}} <small>{{result.code}}</small></p>
+          <p>{{admissionMessage(result.code)}} <small>{{result.code}}</small></p>
           <p v-if="result.trafficWarning">吞吐未知，未作流量估算。</p>
           <template v-for="(label,key) in {added:'新增',removed:'移除',missing:'缺绑',bindingChanges:'绑定变化'}" :key="key">
             <p v-if="result[key]?.length">{{label}} {{result[key].join('、')}}</p>

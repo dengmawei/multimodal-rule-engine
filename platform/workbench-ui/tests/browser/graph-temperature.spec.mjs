@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
+import {projection} from '../run-fixture.mjs';
 
 const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
 const keys=['input','associate','mean','output'];
@@ -85,7 +86,7 @@ async function fixture(req,res,next){
   if(path.includes('/sample-starts/admission/')){
     const phase=path.split('/').at(-1);
     const changed=state.verdict==='MEMBERS_CHANGED';
-    return send({...body,phase,decision:{code:state.verdict,nodeIds:changed?keys:state.verdict==='CAPABILITY_MISSING'?['associate']:[],
+    return send({...body,phase,decision:{code:state.verdict??'PUBLISHABLE',nodeIds:changed?keys:state.verdict==='CAPABILITY_MISSING'?['associate']:[],
       added:changed?['P103']:[],removed:[],bindingChanges:changed?['P103']:[],missing:changed?['P103']:[],trafficWarning:state.verdict==='STARTABLE'}});
   }
   if(path.endsWith('/saves')){
@@ -330,6 +331,7 @@ test('正式发布独立确认，拒绝后重查权限，不能把启动检查�
   const panel=page.getByTestId('point-versions');
   await expect(panel).toContainText('已发布 · 暂无');
   await expect(button(page,'启动已发布版')).toHaveCount(0);
+  state.verdict='PUBLISHABLE';
   await button(page,'发布此修订').click();
   await button(page,'核对并发布').click();
   expect(state.writes).toBe(0);
@@ -393,6 +395,12 @@ test('交接拒绝不兼容节点，响应丢失后只查原命令，迟到确�
     transfer:{segments:[],commitSeq:'3',nextPosition:'3'}};
   let submitted;
   const methods=[];
+  let seq=0;
+  await page.route('**/plant-a/runs',route=>{
+    const snapshot=projection(++seq);
+    const item={...snapshot.items[0],...row,runScope:'run',latestVersion:'V4'};
+    return route.fulfill({json:{...snapshot,spaceId:'plant-a',items:[item]}});
+  });
   await page.route('**/point-rules/'+graphId,route=>route.fulfill({json:row}));
   await page.route('**/runs/run/commands**',route=>{
     const request=route.request();
@@ -421,6 +429,16 @@ test('交接拒绝不兼容节点，响应丢失后只查原命令，迟到确�
   await button(page,'重查版本').click();
   for(const name of ['切换版本','核对并切换版本','确认提交'])await button(page,name).click();
   await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await button(page,'关闭').click();
+  await button(page,'运行监控').click();
+  await page.locator('button.obs-row:visible').first().click();
+  const controls=page.locator('.obs-commands');
+  await expect(controls.getByRole('button',{name:'切换版本'})).toHaveCount(0);
+  await controls.getByRole('button',{name:/查看请求/}).click();
+  await expect(page.getByRole('dialog')).toContainText(submitted.requestId);
+  await button(page,'关闭').click();
+  await button(page,'规则编排').click();
+  await panel.getByRole('button',{name:/查看请求/}).click();
   await button(page,'查证原请求').click();
   await expect(page.getByRole('dialog')).toContainText('已确认交接到 V4');
   await button(page,'关闭').click();
