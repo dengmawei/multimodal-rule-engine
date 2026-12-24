@@ -1,0 +1,111 @@
+{
+  "round": "a0d1d5f44519",
+  "plan": {
+    "sha256": "0f6d4fe8991de2d8752568a24a9d6ca78e09feea14fd08ef05761d3938cdb3ce",
+    "packages": {
+      "asset.input": "7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57",
+      "asset.associate": "b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198",
+      "field.arithmetic": "530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e",
+      "gewu.result.publish": "48c7c2b8003b5d5e830ffc03473f398c295476726eb8ec7729378e7e51f47d81"
+    }
+  },
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 44,
+        "tables": 73
+      },
+      "workbench": {
+        "migrations": 7,
+        "tables": 15
+      },
+      "asset": {
+        "migrations": 9,
+        "tables": 22
+      }
+    },
+    "denied1142": 24
+  },
+  "pressure-1": {
+    "epoch": 1,
+    "healthy": 1,
+    "sessionHash": "e698fb27f2e2ea42cd477608c727b7bfbfcead7c5393d6f48ecbaddb19514bef",
+    "sdk": "sha256:ff6f06ff219b68d47aa2607ac39cc4258d8eb68a8fd36ce37933467c44621cc7"
+  },
+  "pressure-2": {
+    "epoch": 2,
+    "healthy": 2,
+    "sessionHash": "fd95c8606527474273e5423f880618c7087cc280b5976146bdfab3b54b840564",
+    "sdk": "sha256:ff6f06ff219b68d47aa2607ac39cc4258d8eb68a8fd36ce37933467c44621cc7"
+  },
+  "journal": {
+    "fenced": "InvalidProducerEpochException",
+    "lookup": "NOT_COMMITTED",
+    "replayEpoch": 3,
+    "committed": [
+      {
+        "eventTime": {
+          "epochSeconds": 1798070400,
+          "nanoAdjustment": 0
+        },
+        "fieldTimes": {
+          "value": {
+            "epochSeconds": 1798070400,
+            "nanoAdjustment": 0
+          }
+        },
+        "fields": {
+          "value": 0.7
+        },
+        "objectId": "P101",
+        "outputId": "output-eb3581812ed1208952226f5d7d4fa45f8a5165e2c20a3ecf68bafd76dd4715b8",
+        "resultTime": {
+          "epochSeconds": 1798070400,
+          "nanoAdjustment": 0
+        },
+        "units": {
+          "value": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "point",
+        "updateId": "sha256:20f5e4d5692816029b33acb2967a141cb30fb1825544eb24e2ab3f21bda39671"
+      },
+      {
+        "eventTime": {
+          "epochSeconds": 1798070401,
+          "nanoAdjustment": 0
+        },
+        "fieldTimes": {
+          "value": {
+            "epochSeconds": 1798070401,
+            "nanoAdjustment": 0
+          }
+        },
+        "fields": {
+          "value": 0.65
+        },
+        "objectId": "P101",
+        "outputId": "output-626cb3d9bac2a5ed39a5d5d37baf0b41e4e71c5504731f7e770c5c6e5a93e8e4",
+        "resultTime": {
+          "epochSeconds": 1798070401,
+          "nanoAdjustment": 0
+        },
+        "units": {
+          "value": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "point",
+        "updateId": "sha256:589c471e79ec9da47d2606a7db3ccf561a01b711f7197c0a11cbf26b4bb53bf1"
+      }
+    ]
+  },
+  "projection": {
+    "late": "STALE_POINT_WINDOW",
+    "pendingDecision": "UNKNOWN"
+  }
+}
