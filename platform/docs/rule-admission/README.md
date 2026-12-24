@@ -1,5 +1,7 @@
 # 规则发布、启动与原命令查证
 
+后续[写权预检、等待首值与未授权激活联验](../run-joint/admission.md)单独记录。
+
 2026-12-24，北京时间。[任务 #75](https://github.com/dengmawei/multimodal-rule-engine/issues/75)，基线 `50ecf4ea62de0e73e5bf590c45b07c0d8f392d51`，前端实现及测试 `cbb1e3dfe6478aee15a93d38f0dce641ad4d17c2`。
 
 ## F3 与 F5 的真实均温链路
