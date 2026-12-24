@@ -309,7 +309,7 @@ public final class PassiveOperatorLoader {
       hold(() -> Files.deleteIfExists(directory));
     }
 
-    private void hold(AutoCloseable release) { releases.push(release); }
+    void hold(AutoCloseable release) { releases.push(release); }
 
     Path file(String suffix) throws IOException {
       var path = Files.createTempFile(directory,"material-",suffix);
