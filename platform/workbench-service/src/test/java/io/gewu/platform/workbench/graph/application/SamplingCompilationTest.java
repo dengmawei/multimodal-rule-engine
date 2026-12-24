@@ -319,6 +319,85 @@ class SamplingCompilationTest {
         result.issues().toString());
   }
 
+  @Test void explainsStableLinksAndOnlyTheConsumersOfTheRemovedColumn() throws Exception {
+    pressure();
+    statistics();
+    var plan = compile().plan();
+    var input = GraphDocuments.input("original", "1", "pressure", draftJson, "{}");
+    var saved = GraphPlanStorage.store(new GraphWorkbenchService.Analysis("VALID", List.of(), List.of(),
+        GraphWorkbenchService.project(plan)), plan);
+    var base = input.withAnalysis("VALID", saved);
+    var user = new GraphActor("tenant", "org", "plant", "editor", "workbench", Long.MAX_VALUE, true);
+    var access = mock(GraphSaveCoordinator.class);
+    var drafts = mock(GraphDraftStore.class);
+    var client = mock(HttpPackagePlanningClient.class);
+    when(access.authorize("actor", "plant", true)).thenReturn(user);
+    when(drafts.get(user, "pressure")).thenReturn(new GraphDraft("pressure", "tenant", "org", "plant", "1", base));
+    when(client.bind(eq("actor"), eq(SPACE), anyMap(), any(Duration.class)))
+        .thenAnswer(invocation -> local(invocation.getArgument(2)));
+    var resources = new GraphPointBindings((bearer, ref, remaining) -> snapshot, () -> "",
+        () -> "[" + String.join(",", targets) + "]");
+    var service = new GraphWorkbenchService(drafts, null, access, client, new GraphSemanticAnalyzer(),
+        new StagePlanner(), profile(), Duration.ofSeconds(10), resources);
+
+    Collections.reverse(nodes);
+    Collections.reverse(edges);
+    compile();
+    var renamed = GraphDocuments.input("renamed", "1", "泵站压差", draftJson, """
+        {"labels":{"source":"同名","join":"同名"}}
+        """);
+    var report = service.explain("actor", "plant", "pressure", renamed);
+    assertEquals(service.preview("actor", "plant", "pressure", renamed), report.preview());
+    assertEquals(plan.planFingerprint().value(), report.baselinePlanFingerprint());
+    assertEquals(report.baselinePlanFingerprint(), report.preview().analysis().plan().planFingerprint());
+    assertEquals(8, report.links().size());
+    assertTrue(report.links().stream().allMatch(link -> link.status().equals("CONNECTED")));
+    var point = report.links().stream().filter(link -> link.edge().edgeId().equals("point.result")).findFirst().orElseThrow();
+    assertNotNull(point.sourceRole());
+    assertNotNull(point.targetRole());
+    assertEquals(List.of("dp"), point.requiredFields());
+    assertTrue(report.impacts().isEmpty());
+    assertNull(report.firstBlocker());
+    assertEquals(1, report.inputs().get(0).denominator());
+    assertEquals(2, report.inputs().get(0).bindings().size());
+    assertFalse(GraphDocuments.write(report).contains("payloadDigest"));
+    Files.writeString(Path.of("target", "graph-renamed.json"), GraphDocuments.write(report));
+
+    var edit = GraphDocuments.read(renamed.graphJson());
+    for (var node : edit.get("nodes")) {
+      if (!"calc".equals(node.get("nodeId").asString())) continue;
+      var config = GraphDocuments.read(node.get("configJson").asString());
+      ((tools.jackson.databind.node.ArrayNode) config.get("formulas")).remove(0);
+      ((tools.jackson.databind.node.ObjectNode) node).put("configJson", config.toString());
+    }
+    var removed = GraphDocuments.input("removed", "1", "泵站压差", edit.toString(), "{}");
+    var invalid = service.explain("actor", "plant", "pressure", removed);
+    assertNull(invalid.preview().analysis().plan());
+    assertEquals("INPUT_FIELD_MISSING", invalid.firstBlocker().code());
+    assertEquals("dp", invalid.firstBlocker().fieldPath());
+    assertEquals(List.of("group.member", "point.result"), invalid.impacts().stream()
+        .filter(i -> i.reason().equals("FIELD_REMOVED") && i.fields().equals(List.of("dp")))
+        .map(i -> i.edge().edgeId()).toList());
+    assertEquals(List.of("group", "stats", "summary"), invalid.impacts().get(0).affectedNodes());
+    assertTrue(invalid.impacts().stream().noneMatch(i -> i.affectedNodes().contains("http")));
+    Files.writeString(Path.of("target", "graph-removed.json"), GraphDocuments.write(invalid));
+    assertEquals(report, service.explain("actor", "plant", "pressure", renamed));
+
+    var missing = GraphDocuments.input("detached", "1", "泵站压差",
+        renamed.graphJson().replace("\"portId\":\"outlet\"", "\"portId\":\"deleted\""), "{}");
+    var detached = service.explain("actor", "plant", "pressure", missing);
+    assertTrue(detached.links().stream().anyMatch(link -> link.status().equals("PORT_MISSING")
+        && link.edge().edgeId().equals("join.outlet")));
+    assertEquals("EDGE_SOURCE_PORT_NOT_FOUND", detached.firstBlocker().code());
+    assertTrue(detached.impacts().stream().noneMatch(i -> i.reason().equals("FIELD_REMOVED")));
+
+    var old = new GraphDraft("pressure", "tenant", "org", "plant", "1", base);
+    var changed = new GraphDraft("pressure", "tenant", "org", "plant", "2", base);
+    when(drafts.get(user, "pressure")).thenReturn(old, changed);
+    assertEquals("GRAPH_REVISION_CONFLICT", assertThrows(GraphException.class,
+        () -> service.explain("actor", "plant", "pressure", renamed)).code());
+  }
+
   @Test void previewRechecksCurrentBindingsWithoutExposingTheFrozenPayload() throws Exception {
     pressure();
     statistics();

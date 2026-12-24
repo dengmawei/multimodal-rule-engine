@@ -7,6 +7,7 @@ import io.gewu.platform.workbench.graph.application.PointTrials;
 import io.gewu.platform.workbench.graph.application.ScenarioService;
 import io.gewu.platform.json.WireException;
 import io.gewu.platform.workbench.graph.application.GraphDocuments;
+import io.gewu.platform.workbench.graph.application.GraphExplanation;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService.*;
 import io.gewu.platform.workbench.graph.domain.GraphException;
@@ -174,6 +175,13 @@ public final class GraphWorkbenchController {
       throws IOException,InterruptedException {
     var bearer = caller(space,request,response);
     return workbench.preview(bearer,space,graph,draft(request));
+  }
+
+  @PostMapping(path="/graphs/{graph}/plan-explanation", consumes="application/json")
+  public GraphExplanation explain(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request, HttpServletResponse response) throws IOException, InterruptedException {
+    var bearer = caller(space, request, response);
+    return workbench.explain(bearer, space, graph, draft(request));
   }
 
   @GetMapping("/graphs/{graph}/revisions/{revision}/contract-report")

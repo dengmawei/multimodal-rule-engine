@@ -7,6 +7,7 @@ import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.sdk.PointResources;
 import io.gewu.platform.sdk.ResourceSnapshot;
+import io.gewu.platform.workbench.graph.domain.GraphException;
 import io.gewu.platform.workbench.graph.domain.LogicalGraph;
 import java.io.IOException;
 import java.time.Duration;
@@ -19,6 +20,10 @@ public final class GraphPointBindings {
   public interface Reader {
     BindingSnapshot read(String bearer, SnapshotRef reference, Duration remaining)
         throws IOException, InterruptedException;
+
+    default JsonNode directory(String bearer, Identity space) throws IOException, InterruptedException {
+      throw new IOException("ASSET_SERVICE_UNAVAILABLE");
+    }
   }
 
   private static final String INPUT = "gewu.point.input";
@@ -43,6 +48,19 @@ public final class GraphPointBindings {
 
   Map<String, JsonNode> directory(Identity space) {
     return OutputTargets.read(outputTargets.get(), space);
+  }
+
+  /** 仅按需核对本次编辑范围。资产目录不跨用户缓存，拒绝和服务故障都不能退回编辑器计数。 */
+  PressureScope pressureScope(String bearer, Identity space, String editor) throws InterruptedException {
+    var scope = GraphDocuments.read(editor).get("pressureScope");
+    if (scope == null) return null;
+    try {
+      var directory = reader.directory(bearer, space);
+      if (directory == null) throw new GraphException("ASSET_SCOPE_DENIED", 403);
+      return PressureScope.verify(scope, space, directory);
+    } catch (IOException error) {
+      throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
+    }
   }
 
   record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures,

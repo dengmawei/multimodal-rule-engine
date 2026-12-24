@@ -3,10 +3,11 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
-const {number,space,token,output}=JSON.parse(readFileSync(0,'utf8'));
+const {number,space,token,output,explain}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+number;
 const browser=await chromium.launch({channel:'chrome'});
-const page=await browser.newPage({viewport:{width:1440,height:1040}});
+const viewport={width:1440,height:1040};
+const page=await browser.newPage({viewport,recordVideo:explain?{dir:output,size:viewport}:undefined});
 page.setDefaultTimeout(15000);
 const click=name=>page.getByRole('button',{name,exact:true}).click();
 const box=page.getByRole('dialog');
@@ -84,10 +85,17 @@ try {
   await click('核对 1 份方案');
   await create('unified',1);
   await shot('unified');
+  if(explain){
+    const {checkExplanations}=await import('./plan-explanation.mjs');
+    await checkExplanations(page,url,headers,doc,output);
+  }
   writeFileSync(join(output,'draft.json'),JSON.stringify({chrome:browser.version(),graphId,
     previousRevision:before.revision,previousCount:98,revision:doc.revision,analysis:doc.analysis.status,
     seconds,groups:plan.productionGroups},null,2));
 } catch(e) {
   await shot('error');
   throw e;
-} finally {await browser.close();}
+} finally {
+  await page.context().close();
+  await browser.close();
+}
