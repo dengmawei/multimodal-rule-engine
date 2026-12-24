@@ -1,0 +1,44 @@
+{
+  "source": "fixture",
+  "stream": {
+    "spaceId": "plant-a",
+    "sourceInstanceId": "kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ",
+    "streamId": "pump-pressure",
+    "streamRevision": "1",
+    "parserRevision": "1"
+  },
+  "writes": [
+    "POST /api/control/spaces/plant-a/assets/bindings",
+    "POST /api/workbench/spaces/plant-a/graphs/U/saves"
+  ],
+  "checks": [
+    {
+      "spaceId": "plant-a",
+      "operationId": "local-H",
+      "runScope": "local-run-H",
+      "version": "V5",
+      "ownerEpoch": "7",
+      "groupId": "GB20",
+      "outputId": "GB20-16",
+      "effectId": "local-effect-B",
+      "targetId": "B",
+      "bindingVersion": "7",
+      "attemptId": "local-try-B",
+      "payloadDigest": "sha256:93e6de63d140c095af1f57d1573500fb06fe8ee004145202701c774873f5643e"
+    },
+    {
+      "spaceId": "plant-a",
+      "operationId": "local-H",
+      "runScope": "local-run-H",
+      "version": "V5",
+      "ownerEpoch": "7",
+      "groupId": "GB20",
+      "outputId": "GB20-16",
+      "effectId": "local-effect-B",
+      "targetId": "B",
+      "bindingVersion": "7",
+      "attemptId": "local-try-B",
+      "payloadDigest": "sha256:93e6de63d140c095af1f57d1573500fb06fe8ee004145202701c774873f5643e"
+    }
+  ]
+}

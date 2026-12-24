@@ -1,0 +1,23 @@
+{
+  "chrome": "159.0.8154.113",
+  "graphId": "6cbada47-73b6-4921-8c4c-801e19c91919",
+  "previousRevision": "1",
+  "previousCount": 98,
+  "revision": "2",
+  "analysis": "PARTIAL",
+  "seconds": {
+    "15": 60,
+    "20": 38,
+    "30": 1
+  },
+  "groups": [
+    {
+      "id": "producer-pressure-G1",
+      "revision": "1"
+    },
+    {
+      "id": "producer-pressure-G2",
+      "revision": "1"
+    }
+  ]
+}

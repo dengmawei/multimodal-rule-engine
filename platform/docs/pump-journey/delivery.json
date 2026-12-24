@@ -1,0 +1,169 @@
+{
+  "parallel": {
+    "cluster": "pWREDslxSDCxuT5Y_CVbEQ",
+    "topic": "gewu-receipts-a1f59683-c698-4818-89ce-c1cbc8712cd6",
+    "topicId": "AQXyynsyQI-fk22DHFTXwA",
+    "redisStage": "projection-ebed47a8-5d75-4dfe-83fc-5238f8e4922e",
+    "backlog": [
+      "phase,each,change,period,fresh",
+      "queued,5,4,3,2",
+      "second_receipt_lost,5,3,3,2",
+      "others_drained,0,3,0,0",
+      "reopened_blocked,0,3,0,0",
+      "confirmed_by_get,0,2,0,0",
+      "drained,0,0,0,0",
+      "reopened_confirmed,0,0,0,0"
+    ]
+  },
+  "saturated": {
+    "cluster": "7xzF72wYSHmvHFo-JGei4A",
+    "topic": "gewu-receipts-5e542586-8757-44b9-8825-d6295d808086",
+    "topicId": "HqYcIyatR0yjZaafZ5z5LQ",
+    "redisStage": "projection-f6e62c05-ac7a-45f2-acd1-2164179e342a",
+    "backlog": [
+      "phase,each,change,period,fresh",
+      "queued,5,4,3,2",
+      "second_receipt_lost,5,3,3,2",
+      "saturated_1_active_1_queued,5,3,3,2",
+      "deferred_no_put,0,3,0,2",
+      "others_drained,0,3,0,0",
+      "reopened_blocked,0,3,0,0",
+      "confirmed_by_get,0,2,0,0",
+      "drained,0,0,0,0",
+      "reopened_confirmed,0,0,0,0"
+    ]
+  },
+  "common": {
+    "steps": "sha256:a8e3828dc96d482433f31040964ce4daa360895a81c00323aa4c1e639fe88ba1",
+    "lostEffect": "effect-a84a656108b633016db5fd4e63faa5d7d69b27e7ddc180865b2fb808462073fd",
+    "queries": 3,
+    "blocked": 2,
+    "attemptNo": 1,
+    "states": [
+      "UNKNOWN",
+      "ACKNOWLEDGED"
+    ],
+    "confirmedReceipt": "receipt-352bcc3081cbad7867e4040b241237c15ff292d890100cdb15ac6a7d02f07a06",
+    "receipts": [
+      {
+        "target": "joint-each",
+        "effectId": "effect-eb4d7917653ea3823825dbc67400f50348b728635f392559474e91bb0d5fb3c7",
+        "attemptId": "attempt-f9bf7bcaed60cd4d2e86880c51b1fdd8ab8c84a2968773e4545b2ce8940c4b6a",
+        "receiptId": "receipt-a54a097b24a0035739e4ccf46e7bea6b0ec3f661e91a5b6cd0fc055ed03484fc",
+        "payloadDigest": "sha256:422c2d327eb7041b369f1149461716ab7a436378c4904a5220450c737af9628d",
+        "body": "{\"eventTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":1,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.65},\"objectId\":\"P101\",\"outputId\":\"output-5f7983ba1c6249826d34ea906be04993ae0a2e1e484bf014d191a13fc6506987\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-each",
+        "effectId": "effect-a7d2a634f2c2c63528b998283db15d922941612ffceb46ee915d2c5661802eaf",
+        "attemptId": "attempt-3ae9038bac112b009e42d8f2782c92458a0a7f803dc2b1eb8d91039b23a6be6f",
+        "receiptId": "receipt-86b86f32ac3b517f9cbf5116bfcc4afa617b64ea9c425998e6c93398228edf48",
+        "payloadDigest": "sha256:b89fe692beec8ac5eca7f83feecb8b03b1311ea752389817f532660da7aaa1a3",
+        "body": "{\"eventTime\":{\"epochSeconds\":3,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":3,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.8},\"objectId\":\"P101\",\"outputId\":\"output-340e72bb206be5ffba68d691c02269daa6d4f5b92e5a90b5f9992f71ddd5be2e\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-each",
+        "effectId": "effect-f29af9399dabc9c5b2666ea7f9cde1113cbec14e546ee602f89988544a0a038b",
+        "attemptId": "attempt-e6ef32d2aa34493d5263d16cae6f0bf8cea3edec82fd2379059d5815599762cb",
+        "receiptId": "receipt-a3c3468fafaad5b082640f3f5cd029dafefc7770c8307d370d87a62b1bd8917e",
+        "payloadDigest": "sha256:130fd5c3cb18952b4478f1f4c19e454e9010a7f7619708029e4368c505a725a1",
+        "body": "{\"eventTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":4,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-d6f4b1c470e517df3343004dd36b4665181289613098eb73303345976f0480fa\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-each",
+        "effectId": "effect-bb261dec80776fdbd06ba2493b4315789f491e3254a4bcf961101e928ddad57c",
+        "attemptId": "attempt-e720854c5c5332225b95a285ae96b610dc2ed3a78efaf7650db44173f2abfd67",
+        "receiptId": "receipt-38897deef309989f750f69bee8cb50493c49b9a8c00f363084a16984db529f13",
+        "payloadDigest": "sha256:bcbf39bbdb91018ceddc003879ebcbf3fca3b8a5d2aca168a954b12bc977c03e",
+        "body": "{\"eventTime\":{\"epochSeconds\":6,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":6,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-a2c04e4a2d23edb812cf80b097e5182c6a47b4ecb62fbc2f936e1d728071eb76\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-each",
+        "effectId": "effect-3f205b37a46f48a175587b1dc076079c819a76e025f583aab3abc1785e9b0a92",
+        "attemptId": "attempt-28be5f9d7b6bccfb66cce1e00f05c221bcd19ebc59974d4c38ff75e0bb627487",
+        "receiptId": "receipt-e096acd159b231d3f357d23845cb0cc9fc957e1b0801d04f48dc9509a4f61f20",
+        "payloadDigest": "sha256:ce51eaba5b4fd0b3d558c3b661f7f9cff7118cf58a9f89b20a891ef057862114",
+        "body": "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-change",
+        "effectId": "effect-acadd9b2fc98900cd970a90dd0e45ebf59f530cb44f4b66e4aac16f01e8e9941",
+        "attemptId": "attempt-67654be5cb40629dae4a22818c65112ee2205e46d9f4836d3cca044b70e5a63b",
+        "receiptId": "receipt-416244dfde111a470cafea688e256de70e3e10bfc7cbcec50397470a71d2ebad",
+        "payloadDigest": "sha256:422c2d327eb7041b369f1149461716ab7a436378c4904a5220450c737af9628d",
+        "body": "{\"eventTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":1,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.65},\"objectId\":\"P101\",\"outputId\":\"output-5f7983ba1c6249826d34ea906be04993ae0a2e1e484bf014d191a13fc6506987\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-change",
+        "effectId": "effect-a84a656108b633016db5fd4e63faa5d7d69b27e7ddc180865b2fb808462073fd",
+        "attemptId": "attempt-970d181fde8b38c76caddb6622d470c1e18db313a14f88760c2d8037b16c62f8",
+        "receiptId": "receipt-352bcc3081cbad7867e4040b241237c15ff292d890100cdb15ac6a7d02f07a06",
+        "payloadDigest": "sha256:b89fe692beec8ac5eca7f83feecb8b03b1311ea752389817f532660da7aaa1a3",
+        "body": "{\"eventTime\":{\"epochSeconds\":3,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":3,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.8},\"objectId\":\"P101\",\"outputId\":\"output-340e72bb206be5ffba68d691c02269daa6d4f5b92e5a90b5f9992f71ddd5be2e\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-change",
+        "effectId": "effect-393ab057754e917987ea04374e80573a0f7f0fd2e88ea84ea1613157f59a4a7d",
+        "attemptId": "attempt-c018c0adcea2d967572a354ef2ad5f31391c62e4851eba763bb5d4f66e7ca042",
+        "receiptId": "receipt-c3fcddbf6d1977e46ea990bfc50d0cf428803a76cbf410e964c6b3797e650455",
+        "payloadDigest": "sha256:130fd5c3cb18952b4478f1f4c19e454e9010a7f7619708029e4368c505a725a1",
+        "body": "{\"eventTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":4,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-d6f4b1c470e517df3343004dd36b4665181289613098eb73303345976f0480fa\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-change",
+        "effectId": "effect-43e0a09972b2342a453de409625ed63ca620f8b9281f2ec382fda4f2cd64c537",
+        "attemptId": "attempt-1fe88a2ad99d546e2dbfca4b50ba1582a9d18bf4f90bc76e771238aa68576f6e",
+        "receiptId": "receipt-88ea7d54dfb8a784138829aeae645012ba102861dc599d9cd1dfff46cfa4f2e2",
+        "payloadDigest": "sha256:ce51eaba5b4fd0b3d558c3b661f7f9cff7118cf58a9f89b20a891ef057862114",
+        "body": "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-period",
+        "effectId": "effect-ce78851651899dbb32f324948256b9e414b99c5ade0fef13b288ca61a550d367",
+        "attemptId": "attempt-77eaa92ca2c1234b63524426da0421294668e4202ed48ab80f2ecb91c0ae872d",
+        "receiptId": "receipt-9ee6388dd24f86368e82f707bff17f3b46e0c4b998ee42108542b9decbed9cb8",
+        "payloadDigest": "sha256:124f891c1d02a6599eaae2477db951ab285e863ed6e338d37fd0bdfad1d9f120",
+        "body": "{\"eventTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":4,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-d6f4b1c470e517df3343004dd36b4665181289613098eb73303345976f0480fa\",\"plannedAt\":5000,\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-period",
+        "effectId": "effect-5248b3dfd84e244a698826b4922018a4052f81929aa7824399442d0e03e65d33",
+        "attemptId": "attempt-bb270a4bd96d51134a8299c352dfd60e625d201277983af6730c13c5007228f4",
+        "receiptId": "receipt-95bb1bc1fddccc8da2bd38291514e306454924995d24aa87e57b580c2e66f497",
+        "payloadDigest": "sha256:14383d46088a1050c2b9341ea470efe6362ed8c80976b22f1244bab0dca1a1c8",
+        "body": "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"plannedAt\":10000,\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-period",
+        "effectId": "effect-10af97eb09f63c0060471681d8fe6ba4dc9ac9bee9061de3a80462b95ff067bc",
+        "attemptId": "attempt-6d3004d174f8438dbf80d86466ad3b025a3df12aaab1198c66bc16f67b13c082",
+        "receiptId": "receipt-3ebd685abb2f3c7928cc457ca822d4d1c074806c464a7335cd702abff1740966",
+        "payloadDigest": "sha256:1f44c8cde6a9d122b5c20b87c784d64174115606a98b2a99ca7f2766f0a8dfbb",
+        "body": "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"plannedAt\":15000,\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-fresh",
+        "effectId": "effect-f419c4600054d6bda7fbf74679262a73b357a863d389f6d89ae4553f95746408",
+        "attemptId": "attempt-c48a66fbd7f6501501469cdeb72eee6b0edc26d9e21bf0912ed480f5782f1139",
+        "receiptId": "receipt-e2810e241d065ee17c449f2e75f5093168aa8fdeedfaad1202335281467165dc",
+        "payloadDigest": "sha256:124f891c1d02a6599eaae2477db951ab285e863ed6e338d37fd0bdfad1d9f120",
+        "body": "{\"eventTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":4,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-d6f4b1c470e517df3343004dd36b4665181289613098eb73303345976f0480fa\",\"plannedAt\":5000,\"units\":{\"dp\":\"MPa\"}}"
+      },
+      {
+        "target": "joint-fresh",
+        "effectId": "effect-fff446855d9ef7725f9c6b6110e1b6e0a09e419681e3205dc2988eba250eae35",
+        "attemptId": "attempt-e0aa5804f5548ebafb9966a53a1894b5952ae1b12b575d22270c420e7afb91fb",
+        "receiptId": "receipt-7f12d3007d04f0e6a46a2f4be77e5e295727909a32aebbf4a6816fce30cda2a4",
+        "payloadDigest": "sha256:14383d46088a1050c2b9341ea470efe6362ed8c80976b22f1244bab0dca1a1c8",
+        "body": "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"plannedAt\":10000,\"units\":{\"dp\":\"MPa\"}}"
+      }
+    ],
+    "redisReadback": [
+      "{\"eventTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":1,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.65},\"objectId\":\"P101\",\"outputId\":\"output-5f7983ba1c6249826d34ea906be04993ae0a2e1e484bf014d191a13fc6506987\",\"resultTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"units\":{\"dp\":\"MPa\"},\"kind\":\"VALUE\",\"nodeId\":\"point\",\"updateId\":\"sha256:bc425707a39106822f64687d63aebc54d99736e6df1bec1a9be9b1ea925e9fe5\"}",
+      "{\"eventTime\":{\"epochSeconds\":3,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":3,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.8},\"objectId\":\"P101\",\"outputId\":\"output-340e72bb206be5ffba68d691c02269daa6d4f5b92e5a90b5f9992f71ddd5be2e\",\"resultTime\":{\"epochSeconds\":3,\"nanoAdjustment\":0},\"units\":{\"dp\":\"MPa\"},\"kind\":\"VALUE\",\"nodeId\":\"point\",\"updateId\":\"sha256:9046227b45754e83b8b6e43e3944449e8115769ef2452a9ef1ae9d1bd36e4cb1\"}",
+      "{\"eventTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":4,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-d6f4b1c470e517df3343004dd36b4665181289613098eb73303345976f0480fa\",\"resultTime\":{\"epochSeconds\":4,\"nanoAdjustment\":0},\"units\":{\"dp\":\"MPa\"},\"kind\":\"VALUE\",\"nodeId\":\"point\",\"updateId\":\"sha256:e946d20152890c5bf03c0bef5825a088e963a43d42f33b818e33adaea69c66ff\"}",
+      "{\"eventTime\":{\"epochSeconds\":6,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":6,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-a2c04e4a2d23edb812cf80b097e5182c6a47b4ecb62fbc2f936e1d728071eb76\",\"resultTime\":{\"epochSeconds\":6,\"nanoAdjustment\":0},\"units\":{\"dp\":\"MPa\"},\"kind\":\"VALUE\",\"nodeId\":\"point\",\"updateId\":\"sha256:89df4f04b3e512e6d418bea016d1e0563518f69bc2c65ef0f3c3c69ef9fdb311\"}",
+      "{\"eventTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"fieldTimes\":{\"dp\":{\"epochSeconds\":8,\"nanoAdjustment\":0}},\"fields\":{\"dp\":0.85},\"objectId\":\"P101\",\"outputId\":\"output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f\",\"resultTime\":{\"epochSeconds\":8,\"nanoAdjustment\":0},\"units\":{\"dp\":\"MPa\"},\"kind\":\"VALUE\",\"nodeId\":\"point\",\"updateId\":\"sha256:eb2ab4a9c24efed23fb962cbe0cf36dda65854bd3feb5ebc3809bd86feb7c1f3\"}"
+    ]
+  }
+}
