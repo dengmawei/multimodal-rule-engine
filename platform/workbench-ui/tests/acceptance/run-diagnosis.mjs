@@ -87,6 +87,9 @@ try{
   await click('首页');
   await click('已核实异常 1');
   const home=page.getByRole('region',{name:'运行摘要'});
+  await expect(button(home,'运行中实例 1')).toBeVisible();
+  await expect(button(home,'等待成员的机组 1')).toBeVisible();
+  await expect(button(home,'回执待查的机组 0')).toBeVisible();
   const selected=home.locator('button.obs-row');
   await expect(selected).toContainText(missing.eventId);
   await selected.click();
@@ -117,6 +120,28 @@ try{
   const [delivery]=unknown.deliveries;
   assert.equal(delivery.effectId,pending.deliveries[0].effectId);
   await expect(detail).toContainText(delivery.attemptId);
+  // 同一运行从缺员变成回执未知，首页不能沿用旧首因，详情返回仍保留原目标和运行版。
+  await click('首页');
+  await expect(button(home,'等待成员的机组 0')).toBeVisible();
+  await click('回执待查的机组 1');
+  const range=page.getByLabel('关注范围'),filter=page.getByLabel('按交付目标筛选');
+  await expect(range).toHaveValue('receipt');
+  await filter.selectOption(delivery.targetId);
+  await expect(selected).toHaveCount(1);
+  await selected.click();
+  const link=Object.fromEntries(new URL(page.url()).searchParams);
+  for(const [key,value] of Object.entries({space,graph,operation:unknown.operationId,group:unknown.groupId,
+    scope:unknown.runScope,version:unknown.version,event:unknown.eventId,node:nodes.output})) {
+    assert.equal(link[key],value);
+  }
+  await expect(detail).toContainText(delivery.attemptId);
+  await click('返回运行总览');
+  await expect(selected).toBeFocused();
+  await expect(range).toHaveValue('receipt');
+  await expect(filter).toHaveValue(delivery.targetId);
+  report.receiptReturn={link,range:await range.inputValue(),target:await filter.inputValue()};
+  await shot('receipt-return');
+  await selected.click();
   const url=await inspect('UNKNOWN');
   await expect(detail).toContainText('仍待核实');
   await shot('UNKNOWN');
@@ -129,7 +154,12 @@ try{
   assert.equal(await inspect('ACKNOWLEDGED'),url);
   await expect(detail).toContainText('已确认回执 '+report.receiptId);
 
-  const failed=await observe('FAILED',nodes.associate,'执行失败',()=>next('persist'));
+  await click('返回运行总览');
+  await click('清空筛选');
+  const failed=await observe('FAILED',nodes.associate,'执行失败',async()=>{
+    advance('persist');
+    await click('刷新观测');
+  });
   assert.equal(failed.commit,'NOT_COMMITTED');
   assert.equal(failed.delivery,'ACKNOWLEDGED');
   assert.equal(failed.deliveries[0].receiptId,report.receiptId);
