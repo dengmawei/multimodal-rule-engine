@@ -24,6 +24,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration(proxyBeanMethods = false)
+// 只有显式指定旧控制宿主才能恢复会话、取数和提交。Worker 不可达时也不得启动旧驱动。
+@ConditionalOnProperty(name="gewu.run-start.point-execution-owner", havingValue="control")
 @ConditionalOnProperty(name="gewu.run-start.point-lifecycle-enabled", havingValue="true")
 public class PointLifecycleConfiguration {
   private final PointRuleMapper db;
