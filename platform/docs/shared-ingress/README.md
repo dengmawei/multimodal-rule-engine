@@ -30,6 +30,8 @@ mvn -B -ntp -o -f platform/pom.xml verify
 
 ## 样本与实际对账
 
+全量 Maven `verify` 覆盖 23 个模块，909 项测试全部通过。专项复跑 5 项，其中 4 项单测与全量重合，另含 1 项双集群 Kafka 联验。两轮均无失败、错误或跳过。
+
 [单测](../../worker-service/src/test/java/io/gewu/platform/worker/ingress/SharedIngressTest.java) 使用内存日志，检查授权撤销、解析修订隔离、起点分离、保管失败、同位置异文、错运行、缺口、目标队列满载及确认未提交后的恢复。满载时第二笔仍待交接，第一笔提交后按原顺序接续。更换订阅起点摘要或目标历史的原文均拒绝恢复。
 
 [双集群联验](../../worker-service/src/test/java/io/gewu/platform/worker/commit/SharedIngressIT.java) 使用两个本机回环 KRaft 单节点、独立数据目录和随机主题。A 持有原报，B 持有三个运行入口和五个目标分区的事务日志。来源 JSON、授权、分区函数、运行许可、保管回调和计数处理器由测试提供。所有原报时间、温度相同。Kafka 发送、中止事务、读取、调度、提交、换代、重放和查证实际执行。在两次真实提交成功后分别注入异常，模拟应答丢失。
