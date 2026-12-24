@@ -1,0 +1,7 @@
+Kafka Binding[clusterId=QlxSeLP-QJ2A0HLyPx0Kiw, topicId=9bh2Dv3cTTCEbi3jysF8pg, log=gewu-scheduler-5185de28-c07b-4dd3-a74e-b65cf0217110-0] Redis localhost:58194
+Redis position=4 value=35; frozen position=2 value=30; replay after=2 values=35,35
+rollback 4 -> 2 -> 4 and DEL -> 4; verified complete hash including header
+idle expiry due=25 sample=10 timer=1 inputNext=24 still invalid at 99
+explicit invalidation x2 -> one event at 101, sample=100, cause=P101/de; recovery at 103
+takeover epoch=2 checkpointBatch=1 headBatch=6 Redis=8 all 8 events equal
+missing batch [2,2] -> PARTITION_REPLAY_GAP; Redis unchanged

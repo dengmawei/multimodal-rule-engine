@@ -5,6 +5,9 @@ import io.gewu.platform.asset.AssetGraph.*;
 import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.asset.PointProduction.Decision;
 import io.gewu.platform.asset.PointProduction.Publication;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.MultiRoleSnapshot.BusinessPointKey;
+import io.gewu.platform.contracts.PointEvent;
 import io.gewu.platform.contracts.PublicValue;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.contracts.SourceCatalog;
@@ -413,6 +416,29 @@ class AssetModelProbe extends MultiRolePersistence {
       equal(input.point(), registry.detail(WRITE, key).activity().cause());
       equal("EXPIRED", registry.detail(WRITE, key).activity().invalidReason());
       System.out.println("PASS point subscriptions 5/1/5, restored 3, same-position replay and expiry cause");
+
+      var target = new BusinessPointKey(SPACE, new Identity(key.assetId()), new Identity(key.businessPointId()));
+      var cause = new BusinessPointKey(SPACE, new Identity(input.point().assetId()),
+          new Identity(input.point().businessPointId()));
+      var sample = java.time.Instant.parse("2026-12-23T00:00:22Z");
+      var recovered = new PointEvent(target, new Revision("1"), 7, new Identity("restored"),
+          sample.toString(), sample.toString(), sample.plusSeconds(15).toString(), "0.85", null, null);
+      var offline = new PointEvent(target, new Revision("1"), 8, new Identity("offline"),
+          sample.toString(), sample.plusSeconds(1).toString(), sample.plusSeconds(15).toString(),
+          null, "SENSOR_OFFLINE", cause);
+      registry.observeCommitted(WRITE, owner, key, 2, 3, sample, 7, List.of(recovered), List.of());
+      equal("0.85", registry.detail(WRITE, key).activity().value());
+      var page = List.of(recovered, offline);
+      for (int i = 0; i < 2; i++)
+        registry.observeCommitted(WRITE, owner, key, 2, 4, sample.plusSeconds(1), 8, page, List.of());
+      var withdrawn = registry.detail(WRITE, key).activity();
+      equal("SENSOR_OFFLINE", withdrawn.invalidReason());
+      equal(sample.toString(), withdrawn.sampleTime());
+      equal(input.point(), withdrawn.cause());
+      equal(true, withdrawn.value() == null);
+      reject("POINT_WRITE_DENIED", () -> registry.observeCommitted(WRITE, cancelled, key, 2, 5,
+          sample.plusSeconds(1), 8, page, List.of()));
+      System.out.println("PASS committed recovery, explicit withdrawal with original time, replay and revoked write");
       equal(1, registry.detail(WRITE, input.point()).downstream().size());
       var readonly = new AssetManagement.Access(WRITE.space(), false, Long.MAX_VALUE);
       equal(true, registry.detail(readonly, key).restricted());

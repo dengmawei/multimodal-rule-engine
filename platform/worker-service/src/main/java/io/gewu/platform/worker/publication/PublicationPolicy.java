@@ -4,6 +4,7 @@ import static io.gewu.platform.worker.publication.PublicationPlan.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.MultiRoleSnapshot.BusinessPointKey;
 import io.gewu.platform.contracts.PublicValue.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.plan.PartitionUpdate;
@@ -124,11 +125,28 @@ public final class PublicationPolicy {
 
   /** 上游过期等没有数值的动作也须有独立结果身份。失效只撤销当前分支，不产生空 HTTP 请求。 */
   public Decision invalidate(State before, Result result, TimestampValue at, long clock) {
+    return invalidate(before, result, at, clock, null, null);
+  }
+
+  /** 有确切影响边时冻结原因与实际上游点。重试改变原因或来源视为同身份异文。 */
+  public Decision invalidate(State before, Result result, TimestampValue at, long clock,
+                             Identity reason, BusinessPointKey cause) {
     plan.verifyResult(result);
-    var digest = PlanningFingerprint.of("publication-invalid-v1", at);
+    require(cause == null && reason == null || plan.point && reason != null && cause != null
+        && plan.partition.spaceId().equals(cause.spaceId()), "OUTPUT_CAUSE_MISMATCH");
+    var digest = cause == null ? PlanningFingerprint.of("publication-invalid-v1", at)
+        : PlanningFingerprint.of("publication-invalid-v2", List.of(at, reason, cause.spaceId(),
+            cause.assetId(), cause.businessPointId()));
     if (result.outputId().equals(before.lastInput())) return duplicate(before, digest);
     check(before, clock);
-    return unavailable(before, result.outputId(), digest, at, clock, Status.INVALIDATED);
+    var decision = unavailable(before, result.outputId(), digest, at, clock, Status.INVALIDATED);
+    if (cause == null || decision.points().isEmpty()) return decision;
+
+    var point = decision.points().get(0);
+    var body = (tools.jackson.databind.node.ObjectNode) JSON.readTree(PartitionUpdate.decode(point.payload()));
+    body.put("invalidReason", reason.value()).set("cause", JSON.valueToTree(cause));
+    var update = new PointUpdate(point.point(), point.binding(), PartitionUpdate.encode(JSON.writeValueAsBytes(body)));
+    return new Decision(decision.state(), decision.status(), decision.changes(), List.of(update), List.of());
   }
 
   private Decision unavailable(State before, Identity output, PackageDigest digest, TimestampValue time,

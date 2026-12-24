@@ -2,6 +2,8 @@ package io.gewu.platform.asset;
 
 import io.gewu.platform.asset.PointProduction.Key;
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.MultiRoleSnapshot.BusinessPointKey;
+import io.gewu.platform.contracts.PointEvent;
 import io.gewu.platform.contracts.Revision;
 import java.time.Instant;
 import java.util.*;
@@ -11,6 +13,28 @@ public final class PointActivity {
   private PointActivity() {}
 
   public enum Mode { RESIDENT, FIRST, RESTORED }
+
+  /** 受信宿主提供最后一页连续事件和真实确认区间，禁止把补读中间页或过期旧值发布为正常。 */
+  public static Window committed(BusinessPointKey point, long epoch, long sequence, Instant observedAt,
+                                 long head, List<PointEvent> page, List<Cursor> cursors) {
+    if (page.isEmpty() || page.size() > 1000) throw new IllegalArgumentException("INVALID_POINT_WINDOW");
+    var last = page.get(page.size() - 1);
+    if (observedAt.isBefore(Instant.parse(last.effectiveAt())))
+      throw new IllegalArgumentException("POINT_TIME_MISMATCH");
+    var events = new ArrayList<Event>();
+    long position = head - page.size();
+    for (var entry : page) {
+      if (!point.equals(entry.point()) || !last.binding().equals(entry.binding())
+          || ++position != entry.position()) throw new IllegalArgumentException("POINT_WINDOW_GAP");
+      var cause = entry.cause();
+      events.add(new Event(entry.position(), entry.eventId().value(), entry.sampleTime(), entry.value(),
+          entry.invalidReason(), cause == null ? null : new Key(cause.assetId().value(), cause.businessPointId().value())));
+    }
+    if (last.value() != null && !observedAt.isBefore(Instant.parse(last.expiresAt())))
+      throw new IllegalArgumentException("POINT_EXPIRY_PENDING");
+    return new Window(last.binding().value(), epoch, sequence, observedAt.toString(), events, cursors);
+  }
+
   public record Event(long position, String eventId, String sampleTime, String value, String invalidReason,
                       Key cause) {
     public Event {

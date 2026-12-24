@@ -4,8 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.gewu.platform.asset.PointActivity.*;
 import io.gewu.platform.asset.PointProduction.*;
+import io.gewu.platform.contracts.PointEvent;
+import java.nio.file.*;
+import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class PointActivityTest {
   private static final String TIME = "2026-12-23T08:00:00Z";
@@ -29,6 +33,36 @@ class PointActivityTest {
   }
 
   private Event sample(int pos) { return new Event(pos, "event" + pos, TIME, "0.75", null, null); }
+
+  @Test void committedWorkerSequenceFeedsSubscriptionAndDiagnosticViews() throws Exception {
+    var json = JsonMapper.builder().build();
+    var bytes = Files.readAllBytes(Path.of("../docs/point-stream/point-sequence.json"));
+    var events = List.of(json.readValue(bytes, PointEvent[].class));
+    var point = events.get(0).point();
+    var views = new ArrayList<View>();
+    for (int head : List.of(5, 6, 7, 8)) {
+      var cursors = List.of(new Cursor("resident", Mode.RESIDENT, 0, head, 0, 0),
+          new Cursor("first", Mode.FIRST, 4, head, 0, 0),
+          new Cursor("restored", Mode.RESTORED, 0, head, 2, 4));
+      var at = Instant.parse(events.get(head - 1).effectiveAt());
+      var window = PointActivity.committed(point, 2, head, at, head, events.subList(0, head), cursors);
+      views.add(window.view());
+    }
+    assertEquals("EXPIRED", views.get(0).invalidReason());
+    assertEquals(Instant.ofEpochSecond(10).toString(), views.get(0).sampleTime());
+    assertEquals(List.of(5, 1, 5), views.get(1).subscriptions().stream().map(Subscription::count).toList());
+    assertEquals(2, views.get(1).subscriptions().get(2).recovered());
+    assertEquals("SENSOR_OFFLINE", views.get(2).invalidReason());
+    assertEquals(new Key("P101", "de"), views.get(2).cause());
+    assertNull(views.get(2).value());
+    assertEquals("37", views.get(3).value());
+    assertEquals(2, views.get(3).subscriptions().get(0).invalidations());
+    assertThrows(IllegalArgumentException.class, () -> PointActivity.committed(point, 2, 9,
+        Instant.ofEpochSecond(103), 8, List.of(events.get(5), events.get(7)), List.of()));
+    assertThrows(IllegalArgumentException.class, () -> PointActivity.committed(point, 2, 9,
+        Instant.ofEpochSecond(25), 4, events.subList(0, 4), List.of()));
+    Files.writeString(Path.of("target/point-views.json"), json.writeValueAsString(views));
+  }
 
   @Test void gapsStopOnlyAffectedReadersAndRepeatedExpiryCountsOnce() {
     var cursors = List.of(new Cursor("live", Mode.RESIDENT, 0, 5, 0, 0),

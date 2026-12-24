@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.commit;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.gewu.platform.contracts.Identity;
@@ -8,9 +9,11 @@ import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.worker.commit.KafkaBatchLog.Binding;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 
 /** 复用分区事务联验的独占回环 broker。仅控制授权为测试替身。 */
 public final class SchedulerKafka implements AutoCloseable {
@@ -30,7 +33,21 @@ public final class SchedulerKafka implements AutoCloseable {
       var result = admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1)
           .configs(Map.of("cleanup.policy", "delete", "retention.ms", "-1", "retention.bytes", "-1"))));
       result.all().get(30, SECONDS);
-      return new Binding(broker.clusterId, result.topicId(topic).get(15, SECONDS), new TopicPartition(topic, 0));
+      var topicId = result.topicId(topic).get(15, SECONDS);
+      // 建题确认可能先于 broker 可见。仅在独占夹具等待同一主题和分区就绪，生产恢复仍严格核对原绑定。
+      await().atMost(30, SECONDS).until(() -> {
+        try {
+          var actual = admin.describeTopics(List.of(topic)).topicNameValues().get(topic).get(15, SECONDS);
+          assertEquals(topicId, actual.topicId());
+          assertEquals(1, actual.partitions().size());
+          var partition = actual.partitions().get(0);
+          return partition.partition() == 0 && partition.leader() != null && !partition.isr().isEmpty();
+        } catch (ExecutionException failure) {
+          if (failure.getCause() instanceof UnknownTopicOrPartitionException) return false;
+          throw failure;
+        }
+      });
+      return new Binding(broker.clusterId, topicId, new TopicPartition(topic, 0));
     }
   }
 
