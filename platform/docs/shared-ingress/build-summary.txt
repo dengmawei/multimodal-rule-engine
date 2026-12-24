@@ -1,0 +1,8 @@
+4acb842dc18665a8ee1a34ed47296cf1dcfad437
+mvn -B -ntp -o -f platform/pom.xml -pl worker-service -am test -Dtest=SharedIngressTest,SharedIngressIT -Dsurefire.failIfNoSpecifiedTests=false
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 69.45 s -- in io.gewu.platform.worker.commit.SharedIngressIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.387 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:07 min
+[INFO] Finished at: 2026-12-24T11:44:28+08:00
