@@ -98,6 +98,20 @@ public final class PartitionCoordinator implements AutoCloseable {
     return next;
   }
 
+  /** 探活期间不持有分区锁。换主和复用原许可都必须复核探活前的持有者与前沿。 */
+  record Placement(long epoch, Boundary head, Grant owner) {}
+
+  synchronized Placement placement() {
+    requireLive();
+    return new Placement(epoch(), head, owner);
+  }
+
+  synchronized Grant retain(Placement expected) {
+    if (!placement().equals(expected)) throw new IllegalStateException("PARTITION_ASSIGNMENT_CHANGED");
+    requireAccess(owner);
+    return owner;
+  }
+
   public synchronized Grant owner() {
     requireLive();
     return owner;

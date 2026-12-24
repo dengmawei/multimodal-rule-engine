@@ -10,7 +10,10 @@ import io.gewu.platform.json.*;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.sdk.*;
+import integration.PressureChannel;
 import io.gewu.platform.worker.WorkerServiceApplication;
+import io.gewu.platform.worker.application.PreparationLedger;
+import org.springframework.boot.SpringApplication;
 import io.gewu.platform.worker.commit.*;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.publication.PublicationPolicy;
@@ -23,7 +26,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.*;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 只在隔离演练中启动。服务提供真实会话，私有文件传递演练许可，不新增 Worker 网络入口。 */
+/** 两种隔离演练共用相同的算子与快照。自动调度只从本轮 Kafka 收件，不读取手动换权标记。 */
 public final class DependencyWorker extends FieldPipelineFixture {
   private final Map<String, ExecutionPlan.NodeSpec> nodes = new HashMap<>();
   private final Map<String, Operator> operators = new HashMap<>();
@@ -35,13 +38,14 @@ public final class DependencyWorker extends FieldPipelineFixture {
   private OutputBranches outputs;
 
   public static void main(String[] args) throws Exception {
-    WorkerServiceApplication.main(Arrays.copyOfRange(args, 6, args.length));
+    var context = SpringApplication.run(WorkerServiceApplication.class, Arrays.copyOfRange(args, 6, args.length));
     var worker = new DependencyWorker();
     worker.root = Path.of("").toAbsolutePath();
     worker.round = Path.of(args[0]);
     try {
       worker.start();
-      worker.execute(args);
+      if (args[5].startsWith("auto-")) worker.listen(args, context.getBean(PreparationLedger.class).identity());
+      else worker.execute(args);
     } catch (Throwable failure) {
       failure.printStackTrace();
       System.exit(1);
@@ -107,12 +111,17 @@ public final class DependencyWorker extends FieldPipelineFixture {
 
   /** 第二次仅上报入口。关联状态及发布游标均从第一批已提交的变更恢复。 */
   private PartitionBatch compute(PartitionJournal log, double inlet, String attempt) {
-    var position = log.head().nextPosition();
+    var prior = log.head().nextPosition() == 0 ? null : log.committed(1).steps().get(0);
+    return compute(log.head(), prior, inlet, attempt);
+  }
+
+  private PartitionBatch compute(Boundary head, Step prior, double inlet, String attempt) {
+    var position = head.nextPosition();
     var policy = outputs.policy(id("point"));
     var state = policy.initial();
     Optional<SamplingGroupRunner.Snapshot> restored = Optional.empty();
     if (position == 1) {
-      var changes = log.committed(1).steps().get(0).changes();
+      var changes = prior.changes();
       var slots = new HashMap<String, String>();
       var join = nodes.get("join").resolved();
       for (var change : changes) {
@@ -141,7 +150,31 @@ public final class DependencyWorker extends FieldPipelineFixture {
         row.state().subject(), id(key), PartitionUpdate.encode(value.getBytes(UTF_8)))));
     var step = new Step(position, event.kind(), event.trigger(), event.source(), changes, candidate.points(),
         List.of(), List.of());
-    return new PartitionBatch(writer, log.head(), id(attempt), VERSION, List.of(step));
+    return new PartitionBatch(writer, head, id(attempt), VERSION, List.of(step));
+  }
+
+  private void listen(String[] args, WorkerPreparation.IdentityProof self) throws Exception {
+    var part = new Partition(id(args[1]), id("pressure-run"), id("v1"), id("point"), id("p0"));
+    prepare(part);
+    try (var channel = new PressureChannel(args[2], args[4], Integer.parseInt(args[5].substring(5)))) {
+      while (true) {
+        var work = channel.receive(PressureChannel.Work.class);
+        assertEquals(self, work.target());
+        assertEquals(part, work.permit().partition());
+        assertEquals(part, work.head().partition());
+        writer = work.permit();
+        var previous = work.previous() == null ? null
+            : WorkerPreparationCodec.read(PartitionUpdate.decode(work.previous()), Step.class);
+        var batch = compute(work.head(), previous, work.inlet(), "pressure-" + work.head().nextPosition());
+        var step = batch.steps().get(0);
+        var input = new Input(step.position(), step.nextPosition(), step.trigger(),
+            PackageDigest.ofBytes(PartitionUpdate.decode(step.source())));
+        var delta = PartitionUpdate.encode(WorkerPreparationCodec.write(step).getBytes(UTF_8));
+        var candidate = new PartitionUpdate(input, step.source(), delta, List.of()).prepare(writer, work.head());
+        channel.send(PressureChannel.RESULTS, new PressureChannel.Reply(self, candidate));
+        if (work.head().nextPosition() == 1) return;
+      }
+    }
   }
 
   private void execute(String[] args) throws Exception {
