@@ -1,0 +1,207 @@
+{
+  "before": {
+    "partition": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "runScope": {
+        "value": "live"
+      },
+      "version": {
+        "value": "v1"
+      },
+      "stageId": {
+        "value": "publish"
+      },
+      "partitionId": {
+        "value": "p0"
+      }
+    },
+    "commitSeq": 1,
+    "nextPosition": 1,
+    "frameDigest": {
+      "value": "sha256:1a53adc968d6c10338ba0809495f4c87b462c40fd28edb8c254240fe1d84d2c1"
+    }
+  },
+  "after": {
+    "partition": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "runScope": {
+        "value": "live"
+      },
+      "version": {
+        "value": "v1"
+      },
+      "stageId": {
+        "value": "publish"
+      },
+      "partitionId": {
+        "value": "p0"
+      }
+    },
+    "commitSeq": 1,
+    "nextPosition": 1,
+    "frameDigest": {
+      "value": "sha256:1a53adc968d6c10338ba0809495f4c87b462c40fd28edb8c254240fe1d84d2c1"
+    }
+  },
+  "otherLoopbackCalls": 0,
+  "full": {
+    "base": {
+      "runScope": "trial-159d7143-3a4e-46e3-b63a-2b0f39b1cc05",
+      "planFingerprint": "sha256:5d5202346302868d30e9c394d2846f57fcdc2d4820fb542102575ba8bc0fdd7c",
+      "fixtureDigest": "sha256:49f50b3f102a8946bc0111bd1117ade2e1a168487371556b804fd528038d9629",
+      "total": 59,
+      "truncated": false
+    },
+    "candidate": {
+      "runScope": "trial-351345f7-1805-4560-9996-c85ed1f1deed",
+      "planFingerprint": "sha256:07df4c44aa7937cce3083866c808edbe36918c6b0542173a5a11e6497ccab081",
+      "fixtureDigest": "sha256:49f50b3f102a8946bc0111bd1117ade2e1a168487371556b804fd528038d9629",
+      "total": 59,
+      "truncated": false
+    }
+  },
+  "short": {
+    "base": {
+      "runScope": "trial-bbcffb39-0713-4daf-8888-3440e0e59653",
+      "planFingerprint": "sha256:5d5202346302868d30e9c394d2846f57fcdc2d4820fb542102575ba8bc0fdd7c",
+      "fixtureDigest": "sha256:8e292aff73d167ec6a0dcb3efce09c95e9f996dda0386bc4847439edd49e7e90",
+      "total": 59,
+      "truncated": true
+    },
+    "candidate": {
+      "runScope": "trial-ca0e8413-9f14-430e-9f97-211ccf8458ab",
+      "planFingerprint": "sha256:07df4c44aa7937cce3083866c808edbe36918c6b0542173a5a11e6497ccab081",
+      "fixtureDigest": "sha256:8e292aff73d167ec6a0dcb3efce09c95e9f996dda0386bc4847439edd49e7e90",
+      "total": 59,
+      "truncated": true
+    }
+  },
+  "result-base-http": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.65
+    },
+    {
+      "at": 3000,
+      "position": 2,
+      "value": 0.8
+    },
+    {
+      "at": 4000,
+      "position": 3,
+      "value": 0.75
+    },
+    {
+      "at": 6000,
+      "position": 4,
+      "value": 0.75
+    },
+    {
+      "at": 8000,
+      "position": 5,
+      "value": 0.85
+    }
+  ],
+  "result-base-point": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.65
+    },
+    {
+      "at": 3000,
+      "position": 2,
+      "value": 0.8
+    },
+    {
+      "at": 4000,
+      "position": 3,
+      "value": 0.75
+    },
+    {
+      "at": 6000,
+      "position": 4,
+      "value": 0.75
+    },
+    {
+      "at": 8000,
+      "position": 5,
+      "value": 0.85
+    }
+  ],
+  "result-candidate-http": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.875
+    },
+    {
+      "at": 3000,
+      "position": 2,
+      "value": 0.95
+    },
+    {
+      "at": 4000,
+      "position": 3,
+      "value": 0.975
+    },
+    {
+      "at": 6000,
+      "position": 4,
+      "value": 0.975
+    },
+    {
+      "at": 8000,
+      "position": 5,
+      "value": 1.075
+    }
+  ],
+  "result-candidate-point": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.65
+    },
+    {
+      "at": 3000,
+      "position": 2,
+      "value": 0.8
+    },
+    {
+      "at": 4000,
+      "position": 3,
+      "value": 0.75
+    },
+    {
+      "at": 6000,
+      "position": 4,
+      "value": 0.75
+    },
+    {
+      "at": 8000,
+      "position": 5,
+      "value": 0.85
+    }
+  ],
+  "short-base-http": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.65
+    }
+  ],
+  "short-base-point": [],
+  "short-candidate-http": [
+    {
+      "at": 1000,
+      "position": 1,
+      "value": 0.875
+    }
+  ],
+  "short-candidate-point": []
+}

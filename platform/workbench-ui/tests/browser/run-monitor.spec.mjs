@@ -3,6 +3,7 @@ import {createServer} from 'vite';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {projection} from '../run-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
+import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
 const evidence=process.env.RUN_EVIDENCE;
@@ -219,6 +220,35 @@ test('sampling 仅授权节点跟随已有轮询，限时退出，缺口和撤�
   await expect(proof).not.toContainText('短样本隔离对比');
   expect(state.posts).toEqual([]);
 });
+
+for (const [node,short,verdict] of [['point',false,'样本断言通过'],['http',false,'预期不符'],['http',true,'证据不足']]) {
+  test('隔离报告 '+node+' '+verdict+'，限时观察只跟随现有读取',async({page})=>{
+    const frames=trialFrames(node,short);
+    await page.clock.install();
+    let index=0;
+    state.project=data=>{data.items[0]=frames[index];};
+    await login(page);
+    await rows(page).filter({hasText:'压差隔离对照'}).click();
+    const proof=page.getByRole('region',{name:'节点证据'});
+    await button(page,'限时取样').click();
+    await expect(proof).toContainText('取样中 · 1 条');
+    const before=state.reads;
+    for (let i=1;i<frames.length;i++) {
+      index=i;
+      await button(page,'刷新观测').click();
+      await expect(proof).toContainText('取样中 · '+(i+1)+' 条');
+    }
+    expect(state.reads).toBe(before+frames.length-1);
+    await page.clock.fastForward(15001);
+    await expect(proof).toContainText('短样本隔离对比 · '+verdict+' · '+frames.length+' 条');
+    if (short) await expect(proof).not.toContainText('通过');
+    await expect(button(page,'查询原回执')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/重发/})).toHaveCount(0);
+    expect(state.posts).toEqual([]);
+    expect(state.checks).toEqual([]);
+    await capture(page,short?'trial-short':'trial-'+node);
+  });
+}
 
 test('首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
