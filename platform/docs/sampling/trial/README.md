@@ -1,5 +1,7 @@
 # 采样图隔离试算与调试报告
 
+规则编排入口见[同修订试算联验](../../rule-trial/joint/README.md)，运行只读对比见[诊断联验](../../node-diagnosis/joint/README.md)。
+
 [F2 · #87](https://github.com/dengmawei/multimodal-rule-engine/issues/87) · 2026-12-24 北京时间。本机 Windows 11、Java 17.0.19、Maven 3.9.10、Kafka 4.1.2、Node 24.14.1。基线 `9576e4c`，实现及样本 [f7fda37](https://github.com/dengmawei/multimodal-rule-engine/commit/f7fda376358654e54763db520d1a22c168e8b024)。合入上游 #97 后两条路径共用包加载器的资源释放方法。
 
 ## 使用与范围

@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {at} from './sample.mjs';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -63,8 +64,33 @@ export function bindResults(items,result,confirmed) {
     }
   }
   assert.equal(result['out-B-15000'],'NO_VALUE');
+  assert.equal(result['GB20-15000'].point.kind,'INVALIDATED');
+  assert.equal(h.history[0].members[0].state,'INVALIDATED');
+  assert.deepEqual(result['GB20-15000'].expired,[h.history[0].members[0].cause.assetId]);
   assert.equal(result['out-B-20000'],'PUBLISHED');
   assert.equal(Number(h.nodes[0].reading.value),JSON.parse(result['waiting-18000'].fields).mean);
   h.deliveries=[result.deliveries[0],confirmed??result.deliveries[1]];
   return items;
+}
+
+// 取样授权、事件窗口及接口字段由联调适配器提供。两次位置、输入摘要和数值来自独立算子回放。
+export function bindComparison(row,comparison,index) {
+  const {partition,operationId,pairs,releaseState}=comparison;
+  const {position,inputDigest,ms,value,candidate}=pairs[index];
+  const frame=row.history.find(f=>f.elapsedMillis===14999);
+  assert.equal(frame.nodes.find(n=>n.nodeId==='mean').reading.value,String(value));
+  assert.equal(row.groupId,'GB20');
+  assert.equal(partition.stageId.value,row.graphId);
+  assert.equal(Number(position),Number(pairs[0].position)+index);
+  assert.equal(frame.members.filter(m=>m.state==='VALID').length,40);
+  Object.assign(row,frame,{history:[],elapsedMillis:ms,observedAt:at(ms),
+    latestVersion:partition.version.value,eventId:'GB20-window'});
+  const node=row.nodes.find(n=>n.nodeId==='mean');
+  node.samplingAllowed=true;
+  node.sample={position,inputDigest,value:String(value),unit:'MPa',coverage:'COMPLETE',trial:{
+    position,inputDigest,nodeId:node.nodeId,groupId:row.groupId,graphId:row.graphId,
+    version:row.latestVersion,operationId,runScope:partition.runScope.value,unit:'MPa',value:String(candidate),
+    coverage:'COMPLETE',truncated:false,externalWrites:0,phase:'COMPLETED',releaseState,
+    occurrences:1,assertionStatus:candidate===value?'PASSED':'FAILED'
+  }};
 }

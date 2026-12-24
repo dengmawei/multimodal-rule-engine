@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {bindResults} from '../acceptance/pump-journey/bridge.mjs';
+import {bindComparison,bindResults} from '../acceptance/pump-journey/bridge.mjs';
+import {comparePairs,readPair} from '../../src/run/node-samples.js';
 import {directorySample} from '../acceptance/pump-journey/sample.mjs';
 import {observations} from '../acceptance/pump-journey/observations.mjs';
 import {buildScope,pressureGroups,settingsFrom} from '../../src/graph/batch/pressure-scope.js';
@@ -116,4 +117,30 @@ for (const mode of ['local','hybrid']) test(mode+' 联验归档的提交、订�
   }
   result['GB20-15000'].expired=['P062'];
   assert.throws(project,assert.AssertionError);
+});
+
+for (const mode of ['local','hybrid']) test(mode+' 真实连续位置的隔离对比，缺员或释放证据缺失不能通过',()=>{
+  const path=new URL('../../../docs/node-diagnosis/joint/'+mode+'.json',import.meta.url);
+  const {result,receipts,checks}=JSON.parse(readFileSync(path));
+  const data=repaired(mode);
+  const {comparison}=result;
+  const pairs=comparison.pairs.map(({ms,position,inputDigest,value},index)=>{
+    assert.equal(result['members-'+position],inputDigest);
+    assert.equal(result['GB20-'+ms].point.fields.mean,value);
+    const row=bindResults(observations(mode,data,review(data).scope),result)[2];
+    bindComparison(row,comparison,index);
+    const node=row.nodes.find(n=>n.nodeId==='mean');
+    const pair=readPair(row,node);
+    assert.equal(readPair({...row,members:row.members.slice(1)},node).status,'INCONCLUSIVE');
+    delete node.sample.trial.releaseState;
+    assert.equal(readPair(row,node).status,'INCONCLUSIVE');
+    return pair;
+  });
+  assert.deepEqual(pairs.map(p=>[p.position,p.value,p.candidate]),[['99','0.7975','0.7975'],['100','0.7975','0.7975']]);
+  assert.notEqual(pairs[0].inputDigest,pairs[1].inputDigest);
+  assert.equal(comparePairs(pairs,false),'PASSED');
+  assert.equal(comparePairs(pairs.slice(1),false),'INCONCLUSIVE');
+  assert.deepEqual(receipts.requestsB.map(r=>r.method),['PUT','GET','GET']);
+  assert.deepEqual(checks,[checks[0],checks[0]]);
+  assert.equal(checks[0].attemptId,receipts.requestsB[0].attemptId);
 });

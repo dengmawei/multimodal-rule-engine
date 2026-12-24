@@ -1,0 +1,523 @@
+{
+  "MISSING": {
+    "operationId": "run-pump",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "runScope": "run-pump-scope",
+    "groupId": "G1",
+    "observedAt": "2026-12-24T05:48:22.527802500Z",
+    "title": "G1 循环泵驱动端均温",
+    "graphId": "4afe63a7-c667-4e54-8497-14884200bb6b",
+    "controlRevision": "1",
+    "instance": "RUNNING",
+    "calculation": "WAITING",
+    "commit": "COMMITTED",
+    "delivery": "NONE",
+    "cause": "MISSING",
+    "reason": "等待 P101 的有效采样，全员有效后计算均温",
+    "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+    "nodes": [
+      {
+        "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+        "operatorType": "成员关联",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+        "operatorType": "集合均值",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+        "operatorType": "结果输出",
+        "state": "WAITING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "EXPIRED",
+        "lastValidAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      }
+    ],
+    "deliveries": [],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-b4c28fe6d3c4f93699ef3bdcda983263872a72d4f07ae0397ed73c720fab9826",
+    "sources": [
+      {
+        "sourcePartition": 1,
+        "sourceInstance": "kafka.MjoEftnaSWaRC4iXzgms2Q.sqBn8-L1SMSRUg4e0BoWSg",
+        "offset": "1"
+      }
+    ],
+    "frames": [
+      {
+        "nextPosition": "2",
+        "frameDigest": "sha256:717276be8bb46434d66bd04c312a87d4e8326ab9167d76f31b0992eb3ba2ac22",
+        "commitSeq": "2",
+        "stageId": "mean",
+        "partitionId": "G1",
+        "state": "COMMITTED"
+      }
+    ],
+    "actions": [],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [
+      "新增成员 P103",
+      "新增目标 B 绑定 1"
+    ]
+  },
+  "homeReturn": {
+    "target": {
+      "space": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "view": "run",
+      "operation": "run-pump",
+      "group": "G1",
+      "node": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+      "graph": "4afe63a7-c667-4e54-8497-14884200bb6b",
+      "version": "V3",
+      "scope": "run-pump-scope",
+      "observedAt": "2026-12-24T05:48:22.527802500Z",
+      "event": "trigger-b4c28fe6d3c4f93699ef3bdcda983263872a72d4f07ae0397ed73c720fab9826"
+    },
+    "filter": "MISSING",
+    "query": "5a9d4184-c505-45f8-9476-2b0ec7feae3c"
+  },
+  "PENDING": {
+    "operationId": "run-pump",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "runScope": "run-pump-scope",
+    "groupId": "G1",
+    "observedAt": "2026-12-24T05:48:30.392607300Z",
+    "title": "G1 循环泵驱动端均温",
+    "graphId": "4afe63a7-c667-4e54-8497-14884200bb6b",
+    "controlRevision": "1",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "PENDING",
+    "cause": "PENDING",
+    "reason": "目标 A 的结果已提交，等待发布",
+    "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+    "nodes": [
+      {
+        "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+        "operatorType": "结果输出",
+        "state": "PENDING"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:16Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "effectId": "effect-dccfc48ab85916b86682ee76b10dfd6b240ce5b64db1d38b3c89d22e7acf6a7e",
+        "outputId": "output-123a96ae8b903ced81990599c60aade1b2fa8a8e9f9fc048a089468508633cd0",
+        "state": "PENDING",
+        "targetId": "A",
+        "bindingVersion": "7",
+        "payloadDigest": "sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35"
+      }
+    ],
+    "deliveryBacklog": "1",
+    "eventId": "trigger-7a4ac6c4f2abb16e7c12f8f5e176d0fa3f30908d21faca76775b58989b382cef",
+    "sources": [
+      {
+        "sourcePartition": 1,
+        "sourceInstance": "kafka.MjoEftnaSWaRC4iXzgms2Q.sqBn8-L1SMSRUg4e0BoWSg",
+        "offset": "2"
+      }
+    ],
+    "frames": [
+      {
+        "nextPosition": "3",
+        "frameDigest": "sha256:77dc1d480763d42ee65179e9b47df12c20595b6fee3aec0c075f941a6458300a",
+        "commitSeq": "3",
+        "stageId": "mean",
+        "partitionId": "G1",
+        "state": "COMMITTED"
+      }
+    ],
+    "actions": [],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [
+      "新增成员 P103",
+      "新增目标 B 绑定 1"
+    ]
+  },
+  "UNKNOWN": {
+    "operationId": "run-pump",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "runScope": "run-pump-scope",
+    "groupId": "G1",
+    "observedAt": "2026-12-24T05:48:30.873663700Z",
+    "title": "G1 循环泵驱动端均温",
+    "graphId": "4afe63a7-c667-4e54-8497-14884200bb6b",
+    "controlRevision": "1",
+    "instance": "RUNNING",
+    "calculation": "NORMAL",
+    "commit": "COMMITTED",
+    "delivery": "UNKNOWN",
+    "cause": "UNKNOWN",
+    "reason": "目标 A 尚未确认原尝试，请查证回执",
+    "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+    "nodes": [
+      {
+        "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+        "operatorType": "成员关联",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+        "operatorType": "集合均值",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+        "operatorType": "结果输出",
+        "state": "UNKNOWN"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:16Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "effectId": "effect-dccfc48ab85916b86682ee76b10dfd6b240ce5b64db1d38b3c89d22e7acf6a7e",
+        "outputId": "output-123a96ae8b903ced81990599c60aade1b2fa8a8e9f9fc048a089468508633cd0",
+        "targetId": "A",
+        "payloadDigest": "sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35",
+        "state": "UNKNOWN",
+        "bindingVersion": "7",
+        "attemptId": "attempt-2b2df83d786e0cf49cb69ced3ed33335a8ed5d31547389f656ef43b7e7aacb16"
+      }
+    ],
+    "deliveryBacklog": "1",
+    "eventId": "trigger-7a4ac6c4f2abb16e7c12f8f5e176d0fa3f30908d21faca76775b58989b382cef",
+    "sources": [
+      {
+        "sourcePartition": 1,
+        "sourceInstance": "kafka.MjoEftnaSWaRC4iXzgms2Q.sqBn8-L1SMSRUg4e0BoWSg",
+        "offset": "2"
+      }
+    ],
+    "frames": [
+      {
+        "nextPosition": "3",
+        "frameDigest": "sha256:77dc1d480763d42ee65179e9b47df12c20595b6fee3aec0c075f941a6458300a",
+        "commitSeq": "3",
+        "stageId": "mean",
+        "partitionId": "G1",
+        "state": "COMMITTED"
+      }
+    ],
+    "actions": [],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [
+      "新增成员 P103",
+      "新增目标 B 绑定 1"
+    ]
+  },
+  "receiptId": "receipt-b8b373f0a4e52408e77c494cd6114822e767df7bb21b3e60fbd8bb0649973e59",
+  "FAILED": {
+    "operationId": "run-pump",
+    "ownerEpoch": "1",
+    "version": "V3",
+    "runScope": "run-pump-scope",
+    "groupId": "G1",
+    "observedAt": "2026-12-24T05:48:36.562750800Z",
+    "title": "G1 循环泵驱动端均温",
+    "graphId": "4afe63a7-c667-4e54-8497-14884200bb6b",
+    "controlRevision": "1",
+    "instance": "FAILED",
+    "calculation": "FAILED",
+    "commit": "NOT_COMMITTED",
+    "delivery": "ACKNOWLEDGED",
+    "cause": "FAILED",
+    "reason": "采样时间早于机组最近一次采样，成员关联失败（EVENT_TIME_REGRESSION）",
+    "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+    "nodes": [
+      {
+        "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+        "operatorType": "数据输入",
+        "state": "NORMAL"
+      },
+      {
+        "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+        "operatorType": "成员关联",
+        "state": "FAILED"
+      },
+      {
+        "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+        "operatorType": "集合均值",
+        "state": "WAITING"
+      },
+      {
+        "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+        "operatorType": "结果输出",
+        "state": "ACKNOWLEDGED"
+      }
+    ],
+    "edges": [
+      {
+        "edgeId": "reading",
+        "from": {
+          "nodeId": "3ed83881-e271-4d4f-920d-d79682cc8a4d",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "sample"
+        }
+      },
+      {
+        "edgeId": "members",
+        "from": {
+          "nodeId": "5a9d4184-c505-45f8-9476-2b0ec7feae3c",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "collection"
+        }
+      },
+      {
+        "edgeId": "average",
+        "from": {
+          "nodeId": "0276efec-dbe8-447c-b35c-717040453c32",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "098e5691-2435-4a4e-aa59-c0461ebc8d11",
+          "portId": "result"
+        }
+      }
+    ],
+    "members": [
+      {
+        "assetId": "P101",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:16Z"
+      },
+      {
+        "assetId": "P102",
+        "state": "VALID",
+        "lastValidAt": "2026-01-01T00:00:15Z"
+      }
+    ],
+    "deliveries": [
+      {
+        "effectId": "effect-dccfc48ab85916b86682ee76b10dfd6b240ce5b64db1d38b3c89d22e7acf6a7e",
+        "outputId": "output-123a96ae8b903ced81990599c60aade1b2fa8a8e9f9fc048a089468508633cd0",
+        "targetId": "A",
+        "payloadDigest": "sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35",
+        "state": "ACKNOWLEDGED",
+        "receiptId": "receipt-b8b373f0a4e52408e77c494cd6114822e767df7bb21b3e60fbd8bb0649973e59",
+        "bindingVersion": "7",
+        "attemptId": "attempt-2b2df83d786e0cf49cb69ced3ed33335a8ed5d31547389f656ef43b7e7aacb16"
+      }
+    ],
+    "deliveryBacklog": "0",
+    "eventId": "trigger-aab92f229d1a01771a684047eeffa2c34625b71e6d3439559a03c38b8ee5419d",
+    "sources": [
+      {
+        "sourcePartition": 1,
+        "sourceInstance": "kafka.MjoEftnaSWaRC4iXzgms2Q.sqBn8-L1SMSRUg4e0BoWSg",
+        "offset": "3"
+      }
+    ],
+    "frames": [
+      {
+        "nextPosition": "3",
+        "frameDigest": "sha256:77dc1d480763d42ee65179e9b47df12c20595b6fee3aec0c075f941a6458300a",
+        "commitSeq": "3",
+        "stageId": "mean",
+        "partitionId": "G1",
+        "state": "COMMITTED"
+      }
+    ],
+    "actions": [],
+    "history": [],
+    "queues": [],
+    "recovery": [],
+    "latestVersion": "V4",
+    "changes": [
+      "新增成员 P103",
+      "新增目标 B 绑定 1"
+    ]
+  },
+  "seen": [
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+    "GET"
+  ]
+}

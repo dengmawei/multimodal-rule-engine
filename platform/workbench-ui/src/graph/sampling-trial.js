@@ -7,6 +7,18 @@ const equal = (a,b) => a === b || (a && b && typeof a === 'object' && typeof b =
   && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length
   && Object.keys(a).every(k => Object.hasOwn(b,k) && equal(a[k],b[k])));
 
+// 只展示窗口内当前对象和端口的实际值。预热和其他分支即使同名也不能计入断言。
+export function observedValues(observations,startMillis,expectation) {
+  const values=[];
+  for(const row of observations) {
+    if(row.nodeId!==expectation.nodeId || row.objectId!==expectation.objectId || row.port!==expectation.port
+      || row.atMillis<=startMillis || !['EMITTED','PUBLISHED'].includes(row.status)) continue;
+    const fields=JSON.parse(row.fields);
+    if(Object.hasOwn(fields,expectation.field)) values.push(fields[expectation.field]);
+  }
+  return values;
+}
+
 // 只消费已保存修订的短样本。缺少任一对象的观察范围时，不能把零次捕获当作符合预期。
 export function checkSamplingTrial(graph, input, result) {
   const {fixture,base,candidate,comparison} = result;
@@ -48,11 +60,12 @@ export function checkSamplingTrial(graph, input, result) {
     const verdicts = assertions.map(({expectation,observedOccurrences,status},i) => {
       requireValid(equal(expectation,input.expectations[i]));
       const covered = coverage.some(c => c.nodeId === expectation.nodeId && c.objectId === expectation.objectId);
-      const matches = observations.filter(row => row.nodeId === expectation.nodeId
-        && row.objectId === expectation.objectId && row.port === expectation.port && row.atMillis > fixture.startMillis
-        && ['EMITTED','PUBLISHED'].includes(row.status) && Object.hasOwn(JSON.parse(row.fields),expectation.field));
-      requireValid(matches.length === observedOccurrences);
-      return assertionVerdict({...expectation,observedOccurrences,status},complete && covered);
+      const values=observedValues(observations,fixture.startMillis,expectation);
+      requireValid(values.length===observedOccurrences);
+      const verdict=assertionVerdict({...expectation,observedOccurrences,status},complete && covered);
+      requireValid(verdict===status && (status!=='PASSED' || expectation.expectedValues==null
+        || equal(values,expectation.expectedValues)));
+      return verdict;
     });
     const expected = !verdicts.length ? 'NOT_EVALUATED' : verdicts.includes('FAILED') ? 'FAILED'
       : verdicts.every(v => v === 'PASSED') ? 'PASSED' : 'INCONCLUSIVE';
@@ -64,6 +77,7 @@ export function checkSamplingTrial(graph, input, result) {
     requireValid(candidate.evidence.runScope !== base.evidence.runScope
       && candidate.evidence.fixtureDigest === base.evidence.fixtureDigest
       && (comparison === 'INCONCLUSIVE' || (base.complete && candidate.complete
+        && base.status!=='INCONCLUSIVE' && candidate.status!=='INCONCLUSIVE'
         && comparison === (equal(base.evidence.observations,candidate.evidence.observations) ? 'SAME' : 'DIFFERENT'))));
   } else requireValid(candidate === null && comparison === null);
   return result;

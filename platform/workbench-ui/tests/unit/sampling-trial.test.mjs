@@ -36,6 +36,8 @@ test('不同计划、复用同一运行、输入漂移或证据缺口不能认�
     r => {r.base.coverage = [];},
     r => {r.base.evidence.observations.pop();},
     r => {r.base.assertions[0].observedOccurrences = 4;},
+    r => {r.base.evidence.observations.find(o=>o.nodeId==='http'&&o.atMillis>0).fields='{"value":91}';},
+    r => {r.candidate.assertions[0].status='PASSED';r.candidate.status='PASSED';},
     r => {r.comparison = 'SAME';}
   ]) {
     const result = load('result');
