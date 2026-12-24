@@ -1,4 +1,4 @@
-Kafka Binding[clusterId=RcJLxR7kS1ui8l2Jnug2Eg, topicId=DRE-sNWaRJ-JAqfesB_Kvw, log=gewu-scheduler-fc7c95fb-c2d9-47ef-bcc2-d37db6c3b9b7-0] Redis localhost:50497
+Kafka Binding[clusterId=QlxSeLP-QJ2A0HLyPx0Kiw, topicId=9bh2Dv3cTTCEbi3jysF8pg, log=gewu-scheduler-5185de28-c07b-4dd3-a74e-b65cf0217110-0] Redis localhost:58194
 Redis position=4 value=35; frozen position=2 value=30; replay after=2 values=35,35
 rollback 4 -> 2 -> 4 and DEL -> 4; verified complete hash including header
 idle expiry due=25 sample=10 timer=1 inputNext=24 still invalid at 99
