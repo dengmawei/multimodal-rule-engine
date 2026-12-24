@@ -1,0 +1,32 @@
+source=kafka.F-ZwyMGzRsGbh-ks22LzqA.hH_hKif4QqSeGHoAHq-tJg destination=JuTN_86GSLucHeamJlFljw
+ingress lostAck=UNKNOWN takeover=COMMITTED fast=1 slow=1 limited=0 before separate read
+unique=5 sharedWithOneReplay=6 separate=5 total=11 logical=15
+fast source=0/0 device=D1 stagePosition=0 targets=[p1]
+fast source=1/0 device=D2 stagePosition=1 targets=[p2]
+fast source=0/3 device=D3 stagePosition=2 targets=[p1,p2]
+fast source=1/1 device=D9 stagePosition=3 targets=[]
+fast source=0/4 device=D1 stagePosition=4 targets=[p1]
+slow source=0/0 device=D1 stagePosition=0 targets=[p1]
+slow source=1/0 device=D2 stagePosition=1 targets=[p2]
+slow source=0/3 device=D3 stagePosition=2 targets=[p1,p2]
+slow source=1/1 device=D9 stagePosition=3 targets=[]
+slow source=0/4 device=D1 stagePosition=4 targets=[p1]
+limited source=0/0 device=D1 stagePosition=0 targets=[]
+limited source=1/0 device=D2 stagePosition=1 targets=[p2]
+limited source=0/3 device=D3 stagePosition=2 targets=[]
+limited source=1/1 device=D9 stagePosition=3 targets=[]
+limited source=0/4 device=D1 stagePosition=4 targets=[]
+fast/p1 next=1 source=0/0 effect-d3146050346c776a7f6f4603a637bf5e61447fa81662d3106dbbb7256e3e0d34
+fast/p1 next=2 source=0/3 effect-e1cb9591e0eb76192f58fb4ce5cc1970dc231d82781fcb657d971daa1cbdc601
+fast/p1 next=3 source=0/4 effect-0b5dd8fce48e39f3b1145c169c005545d61c2fc0ca147aa620f4c7303519ea23
+fast/p2 next=1 source=1/0 effect-b46fe286e19bf55810deefbaaaa70e4639335866df9147e7574d017d5387e3ea
+fast/p2 next=2 source=0/3 effect-a12dc24eec22906c98ba4671b9585b34fffb908233aabdd099e3ec172f56df94
+slow/p2 next=1 source=1/0 effect-61f6d83364f10ccc3c51432ea118286b553f7163d340aebed6474c6c75473323
+slow/p2 next=2 source=0/3 effect-8e20cff850c157a2d4eb50a1f65574a0bc4a01a7908faf2cfedf40a513b59dd6
+limited/p2 next=1 source=1/0 effect-85b830f24c4248eb8f8445ceffa53733d078d85f635cfc7b6a003636dcb63fb1
+slow/p1 UNKNOWN localNext=0 otherCommitted=8
+slow/p1 takeover=COMMITTED resume=1
+slow/p1 next=1 source=0/0 effect-1a7ae6f622daf5320be69f513bf87e018f590e426b61636db34bc4b745c33b2e
+slow/p1 next=2 source=0/3 effect-0d8f420514c44d8b7ccabd294ef89248d4a2e1cc68ff2515a242fc4fc572066d
+slow/p1 next=3 source=0/4 effect-d88228d0c215afcc665d43b47eeca45ff7c4b67226de04caf9dbb85a92f0b8b6
+uniqueEffectIds=11

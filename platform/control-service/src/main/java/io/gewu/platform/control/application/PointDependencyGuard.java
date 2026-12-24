@@ -34,27 +34,24 @@ public final class PointDependencyGuard {
     }
   }
 
-  public record Publication(String graphId, String graphRevision, String directoryRevision,
+  public record Proposal(String graphId, String graphRevision, String directoryRevision,
                             Frozen frozen, Map<String, Selection> byNode, String previousRequest) {
-    public Publication {
+    public Proposal {
       byNode = Map.copyOf(byNode);
     }
   }
 
-  public Check preview(Access access, Publication publication) {
+  public Check preview(Access access, Proposal publication) {
     return registry.previewChange(access, compile(access, publication));
   }
 
-  /** 原请求同文重试查证。结果未知时保持预留，不能另起请求或自动撤销。 */
-  public String reserve(Access access, String request, Publication publication) {
-    return registry.reserveChange(access, request, compile(access, publication));
+  /** 宿主在预留前保存完整发布身份。决定未知时只用原身份查证，不重新编译或用新目录重建。 */
+  public Publication prepare(Access access, String request, Proposal publication) {
+    var change = compile(access, publication);
+    return new Publication(access.space().value(), request, change);
   }
 
-  public String decide(Access access, String request, boolean commit) {
-    return registry.decide(access, request, commit);
-  }
-
-  static Change compile(Access access, Publication publication) {
+  static Change compile(Access access, Proposal publication) {
     access.check(true);
     var space = access.space().value();
     var plan = ExecutionPlanCodec.read(publication.frozen);

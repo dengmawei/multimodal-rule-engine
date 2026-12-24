@@ -25,10 +25,10 @@ class PointDependencyGuardTest {
     }
   }
 
-  private Publication publication(String target) throws IOException {
+  private Proposal publication(String target) throws IOException {
     var payload = sample("pressure");
     var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(payload.getBytes(StandardCharsets.UTF_8)), payload);
-    return new Publication("pressure", "7", "1", frozen,
+    return new Proposal("pressure", "7", "1", frozen,
         Map.of("point", new Selection(target, Set.of(), Set.of("P101"))), null);
   }
 
@@ -60,7 +60,7 @@ class PointDependencyGuardTest {
         PointDependencyGuard.compile(WRITE, publication(target.replace("P101.dp", "other"))));
     assertEquals("POINT_SCOPE_MISMATCH", mismatch.getMessage());
     assertThrows(IllegalArgumentException.class, () -> PointDependencyGuard.compile(WRITE,
-        new Publication("pressure", "7", "1", publication.frozen(), Map.of(), null)));
+        new Proposal("pressure", "7", "1", publication.frozen(), Map.of(), null)));
     for (var access : List.of(new Access(WRITE.space(), false, Long.MAX_VALUE),
         new Access(new Identity("other"), true, Long.MAX_VALUE), new Access(WRITE.space(), true, 0)))
       assertThrows(SecurityException.class, () -> PointDependencyGuard.compile(access, publication));

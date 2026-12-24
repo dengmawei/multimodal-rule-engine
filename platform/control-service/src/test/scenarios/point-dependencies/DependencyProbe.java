@@ -51,15 +51,19 @@ class DependencyProbe {
     var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(payload),
         Files.readString(samples.resolve("scoped-pressure.json")));
     var target = new Selection(Files.readString(samples.resolve("scoped-target.json")), Set.of(), Set.of("P101"));
-    var publication = new Publication("pressure", "7", assets.directory(access).directoryRevision(),
+    var publication = new Proposal("pressure", "7", assets.directory(access).directoryRevision(),
         frozen, Map.of("point", target), null);
 
     var guard = new PointDependencyGuard(assets);
     var check = guard.preview(access, publication);
     check(check.issues().isEmpty() && check.edges().size() == 10);
-    check(guard.reserve(access, "publish", publication).equals("RESERVED"));
-    check(guard.decide(access, "publish", true).equals("BOUND"));
-    check(guard.reserve(access, "publish", publication).equals("BOUND"));
+    var owner = guard.prepare(access, "publish", publication);
+    var registry = assets.production();
+    check(registry.reserve(access, owner).equals("RESERVED"));
+    check(registry.decide(access, owner, PointProduction.Decision.UNKNOWN).equals("RESERVED"));
+    check(registry.decide(access, owner, PointProduction.Decision.COMMITTED).equals("BOUND"));
+    check(registry.query(access, owner).equals("BOUND"));
+    check(registry.reserve(access, owner).equals("BOUND"));
 
     var key = new PointProduction.Key("P101", "P101.dp");
     var reader = new AssetManagement.Access(space, false, Long.MAX_VALUE);

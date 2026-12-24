@@ -235,14 +235,14 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   /** 恢复与发布镜像时重查实时许可。零号边界和编码均取自已核验的日志会话。 */
-  synchronized Boundary recoveryHead(Permit owner) {
+  public synchronized Boundary recoveryHead(Permit owner) {
     requireLive();
     if (!current.equals(owner)) throw new IllegalStateException("JOURNAL_FENCED");
     access.requireWriter(current);
     return head;
   }
 
-  Boundary start() { return start; }
+  public Boundary start() { return start; }
   Identity stateVersion() { return stateVersion; }
 
   public synchronized PartitionBatch committed(long sequence) {
