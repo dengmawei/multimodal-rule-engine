@@ -4,6 +4,8 @@
 
 **保留工单待联调。** 已验证两套来源的页面流程，并分项实测资产、计算、交付。仍缺同一批正式运行中 U 的点更新被 V 接管、V 的均值与失效被 H 接管、H 的原尝试与接收端一致的证据。测试只新增到 workbench-ui/tests 和本目录，未改生产代码、配置、权限或存储。
 
+同步 [#97](https://github.com/dengmawei/multimodal-rule-engine/pull/97) 后在 `29831ef` 重跑 193 项前端单测及 3 项新增 Chrome 用例，均通过。该合并涉及均温 Worker 和旧控制入口，百泵脚本未指定旧生命周期选项。下文 Maven、服务联验、截图和 12 项浏览器回归均取自同步前，未在新基线上重跑服务。
+
 ## 两套固定响应的 Chrome 记录
 
 [浏览器用例](../../workbench-ui/tests/browser/pump-journey.spec.mjs)在回环 Vite 上操作 Vue，拦截 API。[目录和时间脚本](../../workbench-ui/tests/acceptance/pump-journey/sample.mjs)从同一百泵名册构造设计场景，[运行投影](../../workbench-ui/tests/acceptance/pump-journey/observations.mjs)分开生成三个运行、四行观测。U 的范围读自页面实际提交的草稿，V 保留原机组分母，H 取 GB20 恢复值。发布和启动由独立用例覆盖，保存草稿不会实际创建三个运行。
