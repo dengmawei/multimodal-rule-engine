@@ -34,7 +34,11 @@ async function checkBatch(before,doc,plan,initial){
   assert.deepEqual(changes.removed,[]);
   assert.deepEqual(changes.changed,plan.members.filter(m=>m.source==='机组继承').map(m=>m.id).sort());
 
-  const next=await api('/pressure-preflight','POST',{...intent,excluded:['P062'],overrides:[{id:'P061',seconds:30}]});
+  // 补绑会推进成员所在来源组的修订。先验证旧意图被拒绝，再使用页面回读的当前修订。
+  const expand={...intent,excluded:['P062'],overrides:[{id:'P061',seconds:30}]};
+  assert.equal((await api('/pressure-preflight','POST',expand,409)).code,'PRESSURE_SCOPE_CHANGED');
+  assert.deepEqual(plan.sources.map(g=>[g.id,g.revision]),[['pressure-G1','1'],['pressure-G2','2']]);
+  const next=await api('/pressure-preflight','POST',{...expand,sources:plan.sources});
   assert.equal(next.ready,99);
   assert.deepEqual(next.scope.members,plan.members);
   assert.deepEqual(next.scope.plans,plan.plans);
@@ -76,7 +80,7 @@ async function checkBatch(before,doc,plan,initial){
   assert.deepEqual(restored,plan);
   writeFileSync(join(output,'scope.json'),JSON.stringify(restored,null,2));
   writeFileSync(join(output,'batch.json'),JSON.stringify({initial,changes,
-    sourceRevision:doc.revision,counts:plan.plans.map(p=>p.members.length),receipts:[a,b],
+    sources:plan.sources,sourceRevision:doc.revision,counts:plan.plans.map(p=>p.members.length),receipts:[a,b],
     secondWriteDenied:true,concurrentRetry:retry,firstReplay:a},null,2));
 }
 async function create(prefix,count){
