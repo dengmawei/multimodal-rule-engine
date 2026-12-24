@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>点更新与订阅联验</title></head>
+<body>
+<div id="activity"></div>
+<script type="module">
+  import {createApp} from 'vue';
+  import PointActivity from '../../src/assets/PointActivity.vue';
+
+  const client = {
+    call: (path, method, body, signal) => fetch(path, {method, signal}).then(r => r.json()),
+    checked: (result, check) => result.then(check)
+  };
+  createApp(PointActivity, {
+    api: {base:'/api/control/spaces/plant/assets', space:'plant', client},
+    asset: {assetId:'G1', name:'机组'},
+    point: {businessPointId:'mean', name:'均温', unit:'℃'},
+    directoryRevision:'9'
+  }).mount('#activity');
+</script>
+</body>
+</html>

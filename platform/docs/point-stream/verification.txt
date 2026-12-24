@@ -1,0 +1,70 @@
+Maven verify / 0cb4cb8
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 170, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 93, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.782 s]
+[INFO] contracts .......................................... SUCCESS [  6.234 s]
+[INFO] operator-sdk ....................................... SUCCESS [  3.611 s]
+[INFO] contract-json ...................................... SUCCESS [  6.741 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 41.268 s]
+[INFO] execution-plan ..................................... SUCCESS [  6.923 s]
+[INFO] service-http ....................................... SUCCESS [ 10.785 s]
+[INFO] package-service .................................... SUCCESS [03:24 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  6.811 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  9.325 s]
+[INFO] result-output-operator ............................. SUCCESS [  7.745 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  9.096 s]
+[INFO] workbench-service .................................. SUCCESS [01:06 min]
+[INFO] asset-service ...................................... SUCCESS [  6.916 s]
+[INFO] control-service .................................... SUCCESS [01:22 min]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.107 s]
+[INFO] worker-service ..................................... SUCCESS [ 49.431 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  5.061 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  4.743 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  6.957 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  7.057 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  5.904 s]
+[INFO] build-verification ................................. SUCCESS [02:22 min]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T14:51:04+08:00
+
+Point integration / 468465d
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.232 s -- in io.gewu.platform.asset.PointActivityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.080 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.12 s -- in io.gewu.platform.worker.commit.PartitionProjectionIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.431 s -- in io.gewu.platform.worker.commit.PartitionProjectionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.92 s -- in io.gewu.platform.worker.commit.PointStreamIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.478 s -- in io.gewu.platform.worker.commit.PointStreamTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.74 s -- in io.gewu.platform.worker.commit.SharedIngressIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.561 s -- in io.gewu.platform.worker.host.OutputBranchesIT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.539 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.276 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 43, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T14:52:48+08:00
+
+Shared ingress
+ingress lostAck=UNKNOWN takeover=COMMITTED fast=1 slow=1 limited=0 before separate read
+unique=5 sharedWithOneReplay=6 separate=5 total=11 logical=15
+slow/p1 takeover=COMMITTED resume=1
+uniqueEffectIds=11

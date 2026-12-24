@@ -12,6 +12,8 @@ import io.gewu.platform.plan.ResultDelivery.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.sdk.*;
 import io.gewu.platform.worker.commit.PartitionBatch;
+import io.gewu.platform.worker.commit.InMemoryJournal;
+import io.gewu.platform.worker.commit.PointStream;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.publication.PublicationPolicy;
 import io.gewu.platform.worker.publication.PublicationPolicy.Status;
@@ -235,6 +237,37 @@ class OutputBranchesIT {
     input(6, reading(6, 11, "0.65"), 11000);
     assertEquals(List.of("0.65", "0.65"), values("change"));
     assertThrows(IllegalArgumentException.class, () -> tick(PERIOD, 0));
+  }
+
+  @Test void pointStreamConsumesPackageOutputAndActualInvalidationCause() throws Exception {
+    rows();
+    var owner = new Permit(PART, 1, id("permit"));
+    var version = id("publication-v1");
+    var point = new MultiRoleSnapshot.BusinessPointKey(PART.spaceId(), id("P101"), id("dp"));
+    var inlet = new MultiRoleSnapshot.BusinessPointKey(PART.spaceId(), id("P101"), id("inlet"));
+    var binding = new PointStream.Binding(id("demo-point"), point, new Revision("7"),
+        id("point"), "dp", 15000, Set.of(inlet));
+    try (var journal = new InMemoryJournal().open(head, version, owner)) {
+      var stream = journal.trackPoints(owner, List.of(binding), new PointStream.Access() {
+        public void requireWrite(Permit permit, PointStream.Binding b) { assertEquals(binding, b); }
+        public void requireRead(Permit permit, PointStream.Binding b, Identity id) { assertEquals(binding, b); }
+      });
+      input(2, reading(2, 1, "0.65"), 1000);
+      var invalid = branches.policy(id("point")).invalidate(states.get(id("point")), result(3),
+          new TimestampValue(3, 0), 3000, id("SOURCE_DOWN"), inlet);
+      capture(new Step(position++, Kind.INPUT, result(3).trigger(), PartitionUpdate.encode(new byte[0]),
+          invalid.changes(), invalid.points(), List.of(), List.of()));
+      var batch = journal.preparePoints(new PartitionBatch(owner, journal.head(), id("both"), version, steps));
+      journal.submit(batch);
+      var events = stream.read(point, id("reader"), journal.head(), 0, 10).events();
+      assertEquals(2, events.size());
+      assertEquals("0.65", events.get(0).value());
+      assertEquals("SOURCE_DOWN", events.get(1).invalidReason());
+      assertEquals(inlet, events.get(1).cause());
+      assertEquals(events.get(0).sampleTime(), events.get(1).sampleTime());
+      assertEquals(steps.get(0).deliveries(), batch.steps().get(0).deliveries());
+      assertTrue(batch.steps().get(1).deliveries().isEmpty());
+    }
   }
 
   @Test void rejectForeignInputOrIntentBeforeChangingState() throws Exception {

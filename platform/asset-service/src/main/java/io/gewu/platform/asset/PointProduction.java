@@ -7,8 +7,11 @@ import io.gewu.platform.asset.persistence.CatalogMapper;
 import io.gewu.platform.asset.persistence.CatalogSessions;
 import io.gewu.platform.asset.persistence.DirectoryStore;
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.MultiRoleSnapshot.BusinessPointKey;
 import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.contracts.PointEvent;
 import io.gewu.platform.contracts.Revision;
+import java.time.Instant;
 import java.util.*;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -256,6 +259,19 @@ public final class PointProduction {
   private static PointActivity.Window readWindow(CatalogMapper db, String space, Key key, String binding) {
     var body = db.activity(space, key.assetId, key.businessPointId, binding);
     return body == null ? null : JSON.readValue(body, PointActivity.Window.class);
+  }
+
+  /** Worker 仅交付已确认的单点末页。空间和目标取自原发布，写入仍由资产事务复核绑定和实际影响边。 */
+  public void observeCommitted(Access access, Publication owner, Key key, long epoch, long sequence,
+                               Instant observedAt, long head, List<PointEvent> events,
+                               List<PointActivity.Cursor> cursors) {
+    access.check(true);
+    owner.authorize(access);
+
+    var point = new BusinessPointKey(new Identity(owner.spaceId()), new Identity(key.assetId()),
+        new Identity(key.businessPointId()));
+    var window = PointActivity.committed(point, epoch, sequence, observedAt, head, events, cursors);
+    observe(access, owner, key, window);
   }
 
   /** 直报投影不能代替规则来源提交观测。 */

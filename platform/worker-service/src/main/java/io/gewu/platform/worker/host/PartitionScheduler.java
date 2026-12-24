@@ -17,7 +17,9 @@ import io.gewu.platform.worker.commit.PartitionJournal;
 import io.gewu.platform.worker.commit.PartitionJournal.Decision;
 import io.gewu.platform.worker.commit.PartitionProjection;
 import io.gewu.platform.worker.commit.PartitionSnapshot;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -112,6 +114,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     final PartitionProjection projection;
     final PartitionRotation<Lane>.Run run;
     final ArrayDeque<Queued> inputs = new ArrayDeque<>();
+    Event expiry;
     Boundary head;
     S committed;
     long tail;
@@ -151,7 +154,9 @@ public final class PartitionScheduler<S> implements AutoCloseable {
 
     void discard(int size) {
       for (int i = 0; i < size; i++) {
-        int released = inputs.removeFirst().bytes();
+        var queued = inputs.removeFirst();
+        if (queued.event() == expiry) expiry = null;
+        int released = queued.bytes();
         bytes -= released;
         totalBytes -= released;
         totalItems--;
@@ -260,6 +265,10 @@ public final class PartitionScheduler<S> implements AutoCloseable {
 
   /** 仅 ACCEPTED 转移本地排队责任，不能凭此确认共享来源位置。拒绝时由上游保留原位置。 */
   public Admission offer(Permit permit, Event event) {
+    return offer(permit, event, false);
+  }
+
+  private Admission offer(Permit permit, Event event, boolean expiry) {
     var id = permit.partition();
     var owner = routing.partition(id.spaceId(), id.runScope(), id.version(), id.stageId(), event.trigger().groupId());
     if (!id.partitionId().equals(owner)) return Admission.MISROUTED;
@@ -268,6 +277,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     synchronized (this) {
       var lane = lanes.get(id);
       if (lane == null || !permit.equals(lane.permit)) return Admission.FENCED;
+      if (!expiry && event.kind() == Kind.TIMER && lane.journal.pointTimer(event.trigger()))
+        throw new IllegalArgumentException("POINT_TIMER_RESERVED");
       if (closed || lane.cancelling || lane.phase == Phase.FAILED
           || lane.phase == Phase.UNKNOWN || lane.phase == Phase.RETIRED) return Admission.STOPPED;
       if (lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) return Admission.FULL;
@@ -278,6 +289,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
           || limits.partition().full(lane.inputs.size(), lane.bytes, bytes)) return Admission.FULL;
 
       lane.inputs.addLast(new Queued(event, bytes, System.nanoTime()));
+      if (expiry) lane.expiry = event;
       if (event.kind() == Kind.INPUT) lane.tail++;
       lane.bytes += bytes;
       totalBytes += bytes;
@@ -287,6 +299,35 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         dispatch();
       }
       return Admission.ACCEPTED;
+    }
+  }
+
+  /** 宿主持有时钟池和返回的任务。撤权、路由或容量配置错误停止时钟并由宿主查证，换权前取消任务。 */
+  public ScheduledFuture<?> startPointClock(Permit permit, ScheduledExecutorService clockPool,
+                                             Clock clock, Duration interval) {
+    Objects.requireNonNull(clock);
+    return clockPool.scheduleWithFixedDelay(() -> {
+      var admission = expirePoints(permit, clock.instant());
+      if (admission.isPresent() && admission.get() != Admission.ACCEPTED && admission.get() != Admission.FULL)
+        throw new IllegalStateException("POINT_TIMER_" + admission.get());
+    }, 0, interval.toNanos(), TimeUnit.NANOSECONDS);
+  }
+
+  /** 每分区最多排一个到期动作。其他键持续输入时也能排到队尾，前序输入替换样本时由计算池撤销。 */
+  public Optional<Admission> expirePoints(Permit permit, Instant now) {
+    Lane lane;
+    synchronized (this) {
+      lane = require(permit);
+      if (lane.expiry != null || lane.cancelling || lane.phase == Phase.UNKNOWN
+          || lane.phase == Phase.RETIRED || lane.phase == Phase.FAILED) return Optional.empty();
+    }
+    var due = lane.journal.duePoint(now);
+    if (due.isEmpty()) return Optional.empty();
+    var step = due.get();
+    synchronized (this) {
+      if (lane != require(permit) || lane.expiry != null) return Optional.empty();
+      var event = new Event(lane.tail, step.kind(), step.trigger(), step.source());
+      return Optional.of(offer(permit, event, true));
     }
   }
 
@@ -334,6 +375,17 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       long start = System.nanoTime();
       for (var event : events) {
         if (lane.cancelling) break;
+        // 点到期只占提交顺序，保留算子状态，不重跑上游或生成 HTTP 责任。
+        if (event.kind() == Kind.TIMER && lane.journal.pointTimer(event.trigger())) {
+          var update = WorkerPreparationCodec.read(PartitionUpdate.decode(event.source()), PointUpdate.class);
+          if (!lane.journal.currentPointTimer(event.trigger(), update)) {
+            discardReplacedTimer(lane);
+            return;
+          }
+          steps.add(new Step(event.position(), event.kind(), event.trigger(), event.source(),
+              List.of(), List.of(update), List.of(), List.of()));
+          continue;
+        }
         var result = lane.processor.apply(state, event);
         var step = result.step();
         if (step.position() != event.position() || step.kind() != event.kind()
@@ -349,8 +401,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         finishCalculation(lane, null);
         return;
       }
-      batch = new PartitionBatch(lane.permit, lane.head, new Identity(UUID.randomUUID().toString()),
-          lane.stateVersion, steps);
+      batch = lane.journal.preparePoints(new PartitionBatch(lane.permit, lane.head,
+          new Identity(UUID.randomUUID().toString()), lane.stateVersion, steps));
       // 输入可以很小，算子输出却可能膨胀。拒绝无法回放的超限候选，避免占用提交队列。
       if (WorkerPreparationCodec.write(batch).getBytes(UTF_8).length > WorkerPreparationCodec.MAX_BYTES) {
         throw new IllegalArgumentException("WORKER_BATCH_TOO_LARGE");
@@ -382,6 +434,18 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   private synchronized void finishCalculation(Lane lane, Throwable failure) {
     calculating--;
     finish(lane, Outcome.NOT_COMMITTED, failure);
+  }
+
+  /** 定时动作独占队首，未形成尝试且不推进输入位置。只归还本地排队和线程额度。 */
+  private synchronized void discardReplacedTimer(Lane lane) {
+    lane.discard(1);
+    calculating--;
+    reserved--;
+    lane.run.release();
+    if (lane.cancelling) lane.stop();
+    else lane.ready();
+    if (closed && reserved == 0) io.shutdown();
+    dispatch();
   }
 
   private void submit(Lane lane, PartitionBatch batch) {
