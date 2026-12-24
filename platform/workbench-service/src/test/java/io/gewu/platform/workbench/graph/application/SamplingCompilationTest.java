@@ -42,13 +42,14 @@ class SamplingCompilationTest {
   private final List<Node> nodes = new ArrayList<>();
   private final List<Edge> edges = new ArrayList<>();
   private final List<String> targets = new ArrayList<>();
-  private final MultiRoleSnapshot snapshot = snapshot();
+  private Identity space = SPACE;
+  private MultiRoleSnapshot snapshot = snapshot(space);
   private String draftJson;
 
   private static Identity id(String value) { return new Identity(value); }
 
-  private static MultiRoleSnapshot snapshot() {
-    var stream = new StreamRef(SPACE, id("sensors"), id("pumps"), REV, REV);
+  private static MultiRoleSnapshot snapshot(Identity space) {
+    var stream = new StreamRef(space, id("sensors"), id("pumps"), REV, REV);
     var fields = new ArrayList<PointField>();
     var templates = new HashMap<Identity, TemplatePoint>();
     var bindings = new HashMap<Identity, MultiRoleSnapshot.RoleBinding>();
@@ -61,7 +62,7 @@ class SamplingCompilationTest {
     var content = new MultiRoleSnapshot.Content(Set.of(new DataStreamContract(1, stream, fields)), templates,
         Map.of(), Map.of(id("P101"), new MultiRoleSnapshot.Member(id("pump"), Map.of())),
         Map.of(id("P101"), bindings));
-    return new AssetBindingSnapshotJsonCodec().freezeRoles(SPACE, id("G1"), REV, content);
+    return new AssetBindingSnapshotJsonCodec().freezeRoles(space, id("G1"), REV, content);
   }
 
   private static JsonNode examples(String module) throws IOException {
@@ -100,6 +101,27 @@ class SamplingCompilationTest {
     edge("join", "row", "calc", "input");
     sink("point", "calc", "dp", "POINT");
     sink("http", "calc", "mid", "HTTP");
+  }
+
+  /** 回环联验共用编译入口。目录与授权为演练输入，包摘要来自本轮实际加载的 ZIP。 */
+  public static void main(String[] args) throws Exception {
+    var fixture = new SamplingCompilationTest();
+    fixture.space = id(args[0]);
+    fixture.snapshot = snapshot(fixture.space);
+    var folder = Path.of(args[1]);
+    fixture.pressure();
+    fixture.targets.set(0, Files.readString(folder.resolve("scoped-target.json")));
+    fixture.targets.set(1, fixture.targets.get(1).replace("plant", args[0]));
+    for (int i = 0; i < fixture.nodes.size(); i++) {
+      var node = fixture.nodes.get(i);
+      var type = node.packageBinding().operatorType();
+      var digest = PackageDigest.ofBytes(Files.readAllBytes(folder.resolve(type + ".zip")));
+      fixture.nodes.set(i, new Node(node.nodeId(), new GraphPackageBinding(digest.value(), type, 1), node.configJson()));
+    }
+    var result = fixture.compile();
+    assertTrue(result.issues().isEmpty(), result.issues().toString());
+    Files.writeString(folder.resolve("scoped-pressure.json"), ExecutionPlanCodec.freeze(result.plan()).payload());
+    Files.writeString(folder.resolve("snapshot.json"), new AssetBindingSnapshotJsonCodec().writeRoles(fixture.snapshot));
   }
 
   private void statistics() throws IOException {
@@ -146,7 +168,7 @@ class SamplingCompilationTest {
       var ref = SamplingAssets.requiresSnapshot(node.packageBinding().operatorType(), node.configJson())
           ? new GraphPlanningProfile.SamplingSnapshot("G1", "1", snapshot.ref().contentDigest().value()) : null;
       var binding = node.packageBinding();
-      approvals.add(new GraphPlanningProfile.Binding("plant", binding.digest(), node.configJson(), role,
+      approvals.add(new GraphPlanningProfile.Binding(space.value(), binding.digest(), node.configJson(), role,
           role == Role.OPERATOR ? null : "sampling", role == Role.OPERATOR ? null : binding.digest(),
           Set.of(), false, false, false, ref));
     }
@@ -178,7 +200,7 @@ class SamplingCompilationTest {
     var graph = GraphDocuments.input("save", "1", "pressure", draftJson, layout).graph();
     var profile = profile();
     var calls = new ArrayList<SnapshotRef>();
-    var prepared = prepare(profile, SPACE, (bearer, ref, remaining) -> {
+    var prepared = prepare(profile, space, (bearer, ref, remaining) -> {
       assertEquals("actor", bearer);
       calls.add(ref);
       return snapshot;
@@ -187,12 +209,12 @@ class SamplingCompilationTest {
     var contexts = prepared.contexts();
     assertEquals(FrozenAssets.project(snapshot, Set.of("readPoints")), contexts.get(id("source")).resources().get(id("G1")));
     if (contexts.containsKey(id("group"))) {
-      var expected = FrozenRelation.project(id("membership"), new ReadScope(SPACE, Set.of(id("G1"))), snapshot,
+      var expected = FrozenRelation.project(id("membership"), new ReadScope(space, Set.of(id("G1"))), snapshot,
           List.of(new FrozenRelation.Edge(id("P101"), id("G1"))), Map.of());
       assertEquals(expected, contexts.get(id("group")).resources().get(id("membership")));
     }
     var resolved = new GraphSemanticAnalyzer().analyze(graph, local(contexts), prepared.failures());
-    return new StagePlanner().plan(resolved, profile.approved(SPACE, resolved), List.of(), profile.capabilities(), Map.of(), contexts);
+    return new StagePlanner().plan(resolved, profile.approved(space, resolved), List.of(), profile.capabilities(), Map.of(), contexts);
   }
 
   @Test void compilesMemberRoutingAndIndependentSinks() throws Exception {

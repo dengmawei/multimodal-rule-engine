@@ -119,6 +119,17 @@ nacos.core.auth.enabled=true
         number = port()
         name = module + "-service"
         self.publish(name, f"spring.application.name={name}\nserver.port={number}\n" + settings)
+        params = self.bootstrap(name, local)
+        folder = env.root / name
+        folder.mkdir()
+        config = properties(folder / "bootstrap.properties", params)
+        jar = PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar"
+        child = env.start(name, env.java + [f"-Duser.home={folder}", "-jar", jar,
+                          "--spring.config.additional-location=" + config.as_uri()], number, cwd=folder)
+        self.registered(name, number)
+        return child, number
+
+    def bootstrap(self, name, local):
         imports = [f"nacos:{key}.properties?group={self.group}&refreshEnabled=false"
                    for key in ("common", name)]
         params = {"spring.profiles.active": "t02-isolated-test", "server.address": HOST,
@@ -128,14 +139,7 @@ nacos.core.auth.enabled=true
             params.update({prefix + "enabled": "true", prefix + "server-addr": f"{HOST}:{self.number}",
                            prefix + "group": self.group, prefix + "username": "nacos",
                            prefix + "password": self.password})
-        folder = env.root / name
-        folder.mkdir()
-        config = properties(folder / "bootstrap.properties", params | (local or {}))
-        jar = PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar"
-        child = env.start(name, env.java + [f"-Duser.home={folder}", "-jar", jar,
-                          "--spring.config.additional-location=" + config.as_uri()], number, cwd=folder)
-        self.registered(name, number)
-        return child, number
+        return params | (local or {})
 
     def clear(self):
         for key, content in self.configs.items():
