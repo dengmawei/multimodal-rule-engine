@@ -12,7 +12,7 @@ class SavedContractReportTest {
   private final GraphDraftStore drafts = mock(GraphDraftStore.class);
   private final GraphSaveCoordinator access = mock(GraphSaveCoordinator.class);
   private final GraphWorkbenchService service = new GraphWorkbenchService(drafts, null, access,
-      null, null, null, null, Duration.ofSeconds(5), null);
+      null, null, null, null, Duration.ofSeconds(5), null, null);
   private final GraphActor reader = new GraphActor("tenant", "org", "space", "reader", "workbench", Long.MAX_VALUE, false);
   private final Revision revision = new Revision("3");
 

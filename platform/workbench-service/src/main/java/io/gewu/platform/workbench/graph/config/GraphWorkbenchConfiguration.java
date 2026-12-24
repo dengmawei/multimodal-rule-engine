@@ -126,7 +126,7 @@ public class GraphWorkbenchConfiguration {
   @Bean
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   GraphWorkbenchService graphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator coordinator,
-      HttpPackagePlanningClient client,GraphSemanticAnalyzer analyzer,StagePlanner planner,Environment env,
+      HttpPackagePlanningClient client,GraphSemanticAnalyzer analyzer,StagePlanner planner,Environment env, ScenarioService scenarios,
       ObjectProvider<LoadBalancerClient> balancer) throws IOException {
     var path = Path.of(env.getRequiredProperty("gewu.graph-workbench.profile-file"));
     if (!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) || Files.size(path) > GraphDocuments.MAX_BYTES)
@@ -144,7 +144,7 @@ public class GraphWorkbenchConfiguration {
     return new GraphWorkbenchService(drafts, intents, coordinator, client, analyzer, planner,
         new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader,
             () -> env.getProperty("gewu.graph-workbench.result-target-grants", ""),
-            () -> env.getProperty("gewu.graph-workbench.output-targets", "[]")));
+            () -> env.getProperty("gewu.graph-workbench.output-targets", "[]")), scenarios);
   }
 
   @Bean

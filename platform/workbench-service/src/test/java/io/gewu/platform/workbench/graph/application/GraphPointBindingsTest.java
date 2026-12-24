@@ -137,7 +137,7 @@ class GraphPointBindingsTest {
           """;
     });
     var service = new GraphWorkbenchService(null, null, authority, null, null, null, null,
-        Duration.ofSeconds(5), points);
+        Duration.ofSeconds(5), points, null);
     var controller = new io.gewu.platform.workbench.graph.api.GraphWorkbenchController(service, null, null, java.util.Optional.empty());
     var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
     var path = "/api/workbench/spaces/{space}/output-targets";

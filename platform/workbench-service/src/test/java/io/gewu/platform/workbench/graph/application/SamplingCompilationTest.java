@@ -295,7 +295,7 @@ class SamplingCompilationTest {
     var points = new GraphPointBindings((token, ref, budget) -> snapshot, () -> "",
         () -> "[" + String.join(",", targets) + "]");
     var service = new GraphWorkbenchService(store, null, authority, null, null, null, profile(),
-        Duration.ofSeconds(5), points);
+        Duration.ofSeconds(5), points, null);
     var report = service.pointInputs("actor", "plant", "dp", REV);
     assertEquals(plan.planFingerprint().value(), report.planFingerprint());
     assertEquals(Set.of(new GraphWorkbenchService.PointInput("source", "inlet", "P101", "P101.inlet"),
@@ -389,7 +389,7 @@ class SamplingCompilationTest {
     var resources = new GraphPointBindings((bearer, ref, remaining) -> snapshot, () -> "",
         () -> "[" + String.join(",", targets) + "]");
     var service = new GraphWorkbenchService(drafts, null, access, client, new GraphSemanticAnalyzer(),
-        new StagePlanner(), profile(), Duration.ofSeconds(10), resources);
+        new StagePlanner(), profile(), Duration.ofSeconds(10), resources, null);
 
     Collections.reverse(nodes);
     Collections.reverse(edges);
@@ -464,7 +464,7 @@ class SamplingCompilationTest {
     var resources = new GraphPointBindings((bearer, ref, remaining) -> snapshot, () -> "",
         () -> "[" + String.join(",", targets) + "]");
     var service = new GraphWorkbenchService(drafts, null, access, client, new GraphSemanticAnalyzer(),
-        new StagePlanner(), profile(), Duration.ofSeconds(10), resources);
+        new StagePlanner(), profile(), Duration.ofSeconds(10), resources, null);
 
     var input = GraphDocuments.input("save", "1", "pressure", draftJson, "{}");
     var accepted = service.preview("actor", "plant", "pressure", input);

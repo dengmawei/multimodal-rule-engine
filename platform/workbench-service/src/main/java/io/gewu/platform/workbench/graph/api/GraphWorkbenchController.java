@@ -55,6 +55,31 @@ public final class GraphWorkbenchController {
     return workbench.pointInputs(caller(space, request, response), space, graph, new Revision(revision));
   }
 
+  @PostMapping(path="/pressure-preflight", consumes="application/json")
+  public Object pressurePreflight(@PathVariable String space, HttpServletRequest request, HttpServletResponse response)
+      throws IOException, InterruptedException {
+    return workbench.pressurePreflight(caller(space, request, response), space, body(request));
+  }
+
+  @GetMapping("/graphs/{graph}/revisions/{revision}/pressure-changes/from/{before}")
+  public Object pressureChanges(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String revision, @PathVariable String before, HttpServletRequest request,
+      HttpServletResponse response) {
+    return workbench.pressureChanges(caller(space, request, response), space, graph,
+        new Revision(before), new Revision(revision));
+  }
+
+  @RequestMapping(path="/graphs/{graph}/revisions/{revision}/pressure-drafts/{index}",
+      method={RequestMethod.GET, RequestMethod.POST})
+  public Object pressureItem(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String revision, @PathVariable int index, HttpServletRequest request, HttpServletResponse response)
+      throws IOException, InterruptedException {
+    var bearer = caller(space, request, response);
+    empty(request);
+    return workbench.pressureItem(bearer, space, graph, new Revision(revision), index,
+        "POST".equals(request.getMethod()));
+  }
+
   @GetMapping("/scenario-templates")
   public Object scenarioDirectory(@PathVariable String space,
       HttpServletRequest request, HttpServletResponse response) {
