@@ -318,8 +318,12 @@ def main():
     parser.add_argument("--case", choices=("all", "late", "normal", "trial", "lifecycle", "transfer",
                                             "commission", "load"), default="all")
     parser.add_argument("--batch", type=int, choices=(2, 16))
+    parser.add_argument("--planning-budget-millis", type=int,
+                        help="仅 lifecycle 可指定本轮独占 Nacos 的整图规划预算，默认沿用服务配置")
     parser.add_argument("--branch", choices=("normal", "replay", "beforeExpiry", "expiryRefill"))
     args = parser.parse_args()
+    if args.planning_budget_millis is not None and (args.case != "lifecycle" or not 500 <= args.planning_budget_millis <= 75000):
+        parser.error("--planning-budget-millis 仅用于 lifecycle，范围 500～75000")
     if args.batch and args.case != "load":
         parser.error("--batch 仅用于负载联验")
     if args.branch and args.case != "commission":
