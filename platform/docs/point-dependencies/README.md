@@ -1,5 +1,7 @@
 # 点级依赖和并发换版
 
+[双 Worker 接管、浏览器权限和换版环路联验](joint.md)
+
 [议题 #88](https://github.com/dengmawei/multimodal-rule-engine/issues/88) · F3 发布预检及写权 · F4 影响查询和权限 · [验证记录](verification.md)
 
 ## 从计划到依赖
