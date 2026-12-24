@@ -172,7 +172,7 @@ test('随发布建点清单在保存、重开与目录改版时复核',async({pa
   expect(requests).toEqual([]);
 });
 
-test('冻结修订复核实际点、触发回路、未决与独立分支',async({page})=>{
+async function savedPressure(page){
   await page.setViewportSize({width:1440,height:900});
   const state=await setup(page);
   const input={assetId:'P001',businessPointId:'P001.inlet'};
@@ -192,6 +192,7 @@ test('冻结修订复核实际点、触发回路、未决与独立分支',async(
   state.editor.pointIntents={publish:{target:'dp',bindingRevision:'2',scopeRevision:'9',create:['P001'],excluded:[]}};
   state.savedAnalysis={...analysis(state.graph),status:'VALID',diagnostics:[],plan:{planFingerprint,
     graphFingerprint:planFingerprint,planningInputFingerprint:planFingerprint,stages:[],exchanges:[]}};
+  state.savedAnalysis.nodes.find(n=>n.nodeId==='pair').ports[2].fields[0].outputSpec=spec;
   const inlet={...spec,templatePointId:'pump.inlet',pointCode:'inlet',name:'入口压力'};
   await page.route('**/plant/assets',route=>route.fulfill({json:{spaceId:'plant',directoryRevision:'9',writable:true,
     templates:[{templateId:'pump',revision:'1',points:[inlet]}],versions:[{templateId:'pump',revision:'1',pointCount:1,allowExtensions:true}],
@@ -208,9 +209,15 @@ test('冻结修订复核实际点、触发回路、未决与独立分支',async(
     const edge={from:input,to:point,kind:'TRIGGER',role:'inlet',graphId:'pressure',graphRevision:'7',
       nodeId:'publish',field:'dp',bindingRevision:'2',phase:'CANDIDATE'};
     const loop=[edge,{...edge,from:point,to:input,kind:'VALUE',phase:'BOUND',graphId:'supply'}];
-    return route.fulfill({json:{directoryRevision:'9',issues:scenario==='cycle'?['DEPENDENCY_CYCLE']:[],
+    const issues={cycle:['DEPENDENCY_CYCLE'],unbound:['UNBOUND_INPUT'],occupied:['POINT_PRODUCER_CONFLICT']};
+    return route.fulfill({json:{directoryRevision:'9',issues:issues[scenario]??[],
       cycle:scenario==='cycle'?loop:[],edges:scenario==='cycle'?loop:[edge]}});
   });
+  return {state,planFingerprint,setScenario:value=>scenario=value,calls:()=>calls};
+}
+
+test('冻结修订复核实际点、触发回路、未决与独立分支',async({page})=>{
+  const {setScenario,calls}=await savedPressure(page);
   await open(page);
   const run=button(page,'运行此修订'),panel=page.getByRole('region',{name:'虚拟点预检'});
   const check=button(panel,'核对写权与依赖');
@@ -220,19 +227,121 @@ test('冻结修订复核实际点、触发回路、未决与独立分支',async(
   await expect(panel).toContainText('P001.inlet');
   await expect(run).toBeDisabled();
   if(evidence)await panel.screenshot({path:evidence+'/point-cycle.png'});
-  scenario='wrong';
+  setScenario('wrong');
   await check.click();
   await expect(panel).toContainText('实际输入与冻结计划不一致');
-  expect(calls).toBe(1);
-  scenario='clear';
+  expect(calls()).toBe(1);
+  setScenario('clear');
   await check.click();
   await expect(panel).toContainText('预检通过');
   await expect(run).toBeEnabled();
-  scenario='offline';
+  setScenario('offline');
   await check.click();
   await expect(panel).toContainText('状态未知');
   await expect(run).toBeDisabled();
   await expect(panel).not.toContainText('P001.inlet');
+});
+
+test('压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动',async({page})=>{
+  test.setTimeout(60000);
+  const {state,setScenario,planFingerprint}=await savedPressure(page);
+  const expected={graphId:'pressure',graphRevision:'7',planFingerprint};
+  const row={graphId:'pressure',controlRevision:'0',ownerEpoch:'0',actions:[],instance:'IDLE',published:null,run:null};
+  const writes=[],reads=[],checks=[];
+  let verdict='PUBLISHABLE';
+  const evidence=process.env.ADMISSION_EVIDENCE;
+  const shot=async(part,name)=>{if(evidence)await part.screenshot({path:evidence+'/'+name+'.png',animations:'disabled'});};
+  await page.route('**/point-rules/pressure',r=>r.fulfill({json:row}));
+  await page.route('**/sample-starts/admission/*',route=>{
+    const req=route.request(),phase=req.url().split('/').at(-1);
+    checks.push(phase);
+    expect(req.postDataJSON()).toEqual(expected);
+    return route.fulfill({json:{...expected,phase,decision:{code:verdict,nodeIds:[],added:[],removed:[],
+      missing:[],bindingChanges:[],trafficWarning:true}}});
+  });
+  await page.route('**/point-rules/pressure/commands**',route=>{
+    const req=route.request();
+    if(req.method()==='POST'){
+      const body=req.postDataJSON();
+      writes.push(body);
+      expect(body).toMatchObject({...expected,controlRevision:row.controlRevision});
+      if(body.action==='START')return route.abort();
+      expect(body.action).toBe('PUBLISH');
+      row.controlRevision='1';
+      row.published={id:'release',groupId:'G1',version:'v1',members:['P001'],targets:['dp R2'],changes:[],
+        graphRevision:'7',snapshotRevision:'9',planFingerprint};
+      return route.fulfill({json:{...body,phase:'CONFIRMED',revision:'1',instance:'IDLE',effectiveOperation:null}});
+    }
+    reads.push(req.url().split('/').at(-1));
+    if(reads.length===1)return route.fulfill({json:{...writes[1],phase:'PENDING'},status:202});
+    if(reads.length===2)return route.fulfill({json:{code:'SCOPE_DENIED'},status:403});
+    Object.assign(row,{instance:'RUNNING',run:{...row.published,id:'run'},operationId:'run',controlRevision:'2',
+      ownerEpoch:'1',reason:'等待上游供压规则的首个有效值'});
+    return route.fulfill({json:{...writes[1],phase:'CONFIRMED',revision:'2',instance:'RUNNING',effectiveOperation:'run'}});
+  });
+  await open(page);
+  const panel=page.getByTestId('point-versions'),dialog=page.getByRole('dialog');
+  const preflight=page.getByRole('region',{name:'虚拟点预检'});
+  const click=name=>button(page,name).click();
+  for(const [scenario,reason] of [['unbound','输入点尚未绑定'],['occupied','已有写入来源或预留']]){
+    setScenario(scenario);
+    await click('核对写权与依赖');
+    await expect(preflight).toContainText(reason);
+    await expect(button(page,'运行此修订')).toBeDisabled();
+  }
+  setScenario('clear');
+  await click('核对写权与依赖');
+  await click('运行此修订');
+  await expect(panel).toContainText('运行实例 · 暂无');
+  state.targets[0].bindingRevision='3';
+  await click('发布此修订');
+  await expect(panel).toContainText('未就绪');
+  expect(checks).toEqual([]);
+  state.targets[0].bindingRevision='2';
+  await click('手动重试检查');
+  await click('核对并发布');
+  await expect(dialog).toContainText('发布不会启动');
+  expect(writes).toHaveLength(0);
+  await click('确认提交');
+  await expect(dialog).toContainText('发布已确认');
+  await click('关闭');
+  await click('结束核对');
+  await expect(panel).toContainText('已发布 · v1');
+  await expect(panel).toContainText('运行实例 · 暂无');
+  await shot(panel,'published');
+  verdict='UNBOUND_INPUT';
+  await click('启动已发布版');
+  await expect(panel).toContainText('输入点尚未绑定');
+  await expect(button(page,'核对并启动')).toHaveCount(0);
+  verdict='WAITING_CAPACITY';
+  await click('手动重试检查');
+  await expect(panel).toContainText('等待资源');
+  await shot(panel,'capacity');
+  expect(writes.map(w=>w.action)).toEqual(['PUBLISH']);
+  verdict='STARTABLE';
+  await click('手动重试检查');
+  await click('核对并启动');
+  await click('确认提交');
+  await expect(dialog).toContainText('结果待核实');
+  await open(page);
+  await panel.locator('summary').click();
+  await panel.getByRole('button',{name:/查看请求/}).click();
+  await expect(dialog).toContainText(writes[1].requestId);
+  await shot(dialog,'unconfirmed');
+  for(let i=0;i<2;i++){
+    await click('查证原请求');
+    await expect(dialog).toContainText('结果待核实');
+    await expect(button(page,'确认提交')).toHaveCount(0);
+  }
+  await click('查证原请求');
+  await expect(dialog).toContainText('操作已确认');
+  await click('关闭');
+  await click('结束核对');
+  await expect(panel).toContainText('等待上游供压规则的首个有效值');
+  await shot(panel,'waiting');
+  expect(checks).toEqual(['PUBLISH','START','START','START']);
+  expect(writes.map(w=>w.action)).toEqual(['PUBLISH','START']);
+  expect(reads).toEqual(Array(3).fill(writes[1].requestId));
 });
 
 test('双端口拖连与点击等价，集合误接定位，重开草稿后只恢复精确的原字段',async({page})=>{

@@ -182,7 +182,8 @@ export class GraphApi {
       if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
         ||(row.instance==='IDLE')!==(row.run===null))throw new Error('RESPONSE_INVALID');
       revision(row.controlRevision);revision(row.ownerEpoch);
-      if(row.transfer)identity(row.operationId);
+      array(row.actions,7).forEach(identity);
+      if(row.run)identity(row.operationId);
       checkTransfer(row);
       for(const value of [row.published,row.run]){
         if(value===null)continue;
@@ -209,7 +210,10 @@ export class GraphApi {
       const lists=['nodeIds','added','removed','missing','bindingChanges'];
       exactFields(result,['code','trafficWarning',...lists]);
       for(const key of lists)array(result[key],10000).forEach(identity);
+      if(['PUBLISHABLE','STARTABLE'].includes(result.code)&&lists.some(key=>result[key].length))
+        throw new Error('RESPONSE_INVALID');
       if(typeof result.trafficWarning!=='boolean'||!['MEMBERS_CHANGED','SNAPSHOT_MISMATCH','BINDING_MISSING',
+        'UNBOUND_INPUT','POINT_PRODUCER_CONFLICT','DEPENDENCY_CYCLE','DIRECT_SOURCE','STALE_DIRECTORY',
         'SCOPE_DENIED','SDK_MISMATCH','CAPABILITY_MISSING',...(phase==='PUBLISH'?['PUBLISHABLE']:['STARTABLE','WAITING_CAPACITY'])]
         .includes(result.code))throw new Error('RESPONSE_INVALID');
       return result;

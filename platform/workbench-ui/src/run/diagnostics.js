@@ -1,5 +1,4 @@
 import {identity,revision} from '../preview/wire-values.js';
-import {readFailure} from '../shared/interaction.js';
 
 export const causes = {
   MISSING:'缺少成员', PENDING:'等待发布', UNKNOWN:'回执待确认', FAILED:'执行失败',
@@ -12,8 +11,10 @@ export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停�
 // 运行身份不随版本改变，目标由服务器按原控制修订选择。缺少差异报告时禁止确认。
 export function transferable(row,action){
   const report=row?.[action];
-  return row?.instance==='RUNNING'&&row.actions?.includes(action)&&report?.from===(row.version??row.run?.version)
-    &&!!report?.to&&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer;
+  return row?.instance==='RUNNING'&&Array.isArray(row.actions)&&row.actions.includes(action)
+    &&report?.from===(row.version??row.run?.version)&&!!report?.to&&report.from!==report.to
+    &&(action!=='ACTIVATE'||report.to===(row.latestVersion??row.published?.version))
+    &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer;
 }
 export function checkTransfer(row){
   for(const action of Object.keys(transfers)){
@@ -205,7 +206,7 @@ export class RunApi {
     return '仍待核实';
   }
   // 命令作用于整个规则实例。确认后只按原请求 GET，网络失败或竞争结果不明时不生成第二次写入。
-  async command(intent,verify,destination) {
+  async command(intent,verify,destination,prior=null) {
     const graphCommand=['PUBLISH','START'].includes(intent.action);
     const path=graphCommand ? '/api/control/spaces/'+this.space+'/point-rules/'+identity(intent.graphId)+'/commands'
       : this.base+'/'+identity(intent.operationId)+'/commands';
@@ -213,24 +214,40 @@ export class RunApi {
       const receipt=await (verify ? this.client.call(path+'/'+identity(intent.requestId)) :
         this.client.call(path,'POST',intent,undefined,{timeoutMillis:85000}));
       if (!matches(receipt,intent)) return null;
-      if (graphCommand && receipt.phase==='CONFIRMED' &&
-          (revision(receipt.revision)!==revision(intent.controlRevision)+1n ||
-            (intent.action==='START' && (receipt.instance!=='RUNNING'||!identity(receipt.effectiveOperation))))) return null;
+      if (receipt.phase==='REJECTED' && (!receipt.reason || receipt.revision!=null ||
+          receipt.effectiveOperation!=null || receipt.instance!=null)) return null;
+      // 正式回执必须推进且只推进一次控制修订。发布不能改变实例或接管旧运行。
+      if (receipt.phase==='CONFIRMED') {
+        if (revision(receipt.revision)!==revision(intent.controlRevision)+1n) return null;
+        if (intent.action==='PUBLISH') {
+          if (!prior || receipt.instance!==prior.instance ||
+              (receipt.effectiveOperation??null)!==prior.operationId) return null;
+        } else if (intent.action==='START') {
+          if (receipt.instance!=='RUNNING'||!identity(receipt.effectiveOperation)) return null;
+        } else {
+          const expected={PAUSE:'PAUSED',STOP:'STOPPED',RESUME:'RUNNING',ACTIVATE:'RUNNING',ROLLBACK:'RUNNING'};
+          if (receipt.instance!==expected[intent.action]||receipt.effectiveOperation!==intent.operationId) return null;
+        }
+      }
       if (Object.hasOwn(transfers,intent.action) && receipt.phase==='CONFIRMED') {
-        if(receipt.instance!=='RUNNING'||receipt.effectiveOperation!==intent.operationId||
-          revision(receipt.revision)!==revision(intent.controlRevision)+1n||
-          identity(receipt.effectiveVersion)===intent.version||
+        if(identity(receipt.effectiveVersion)===intent.version||
           (destination&&receipt.effectiveVersion!==destination))return null;
         revision(receipt.nextPosition);
         return {requestId:intent.requestId,phase:receipt.phase,
           message:'已确认交接到 '+receipt.effectiveVersion+'，接续位置 '+receipt.nextPosition+'。当前状态请看最新观测。'};
+      }
+      if(receipt.phase==='REJECTED'&&receipt.reason==='WAITING_CAPACITY'){
+        return {requestId:intent.requestId,phase:'REJECTED',
+          message:'执行资源未就绪，本次操作已拒绝。请结束核对，待有空位后手动重试。'};
       }
       const reason=receipt.reason && /^[A-Z0-9_]+$/.test(receipt.reason) ? ' · '+receipt.reason : '';
       return {requestId:intent.requestId,phase:receipt.phase,
         message:receipt.phase==='REJECTED'?'操作被拒绝，请重新核对权限和运行状态。'+reason:
           intent.action==='PUBLISH'?'发布已确认，未自动启动。':'操作已确认，实例状态以最新观测为准。'};
     } catch (error) {
-      if (!verify && (readFailure(error)==='DENIED' || error.code==='CONTROL_REVISION_CONFLICT')) {
+      // 网关故障可能包含上游的错误码。只有提交时明确的拒绝可结束等待。
+      if (!verify && ([401,403].includes(error?.status) ||
+          (error?.status===409 && error.code==='CONTROL_REVISION_CONFLICT'))) {
         return {requestId:intent.requestId,phase:'REJECTED',message:'权限或运行版本已变更，请重新查询。'};
       }
       return null;

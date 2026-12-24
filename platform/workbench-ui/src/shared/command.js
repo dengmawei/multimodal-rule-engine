@@ -5,9 +5,9 @@ import {readonly, shallowReactive} from 'vue';
  * submit / verify 由领域适配器注入，负责鉴权、校对回执并返回原操作的结论。
  * 查证接口本身被拒绝或出错不代表原写入失败。关闭弹窗也不重置在途请求。
  */
-export function createCommand({requestId, submit, verify, timeoutMs, signal}) {
+export function createCommand({requestId, submit, verify, timeoutMs, signal, unconfirmed=false}) {
   if (typeof requestId !== 'string' || !requestId.trim()) throw new Error('REQUEST_ID_REQUIRED');
-  const state = shallowReactive({requestId, phase:'READY', message:''});
+  const state = shallowReactive({requestId, phase:unconfirmed?'UNCONFIRMED':'READY', message:''});
   let sequence = 0;
   let timer;
 
