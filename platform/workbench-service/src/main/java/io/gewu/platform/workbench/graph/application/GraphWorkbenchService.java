@@ -95,7 +95,7 @@ public final class GraphWorkbenchService {
       SamplingPlan.Description sampling) {}
   public record Analysis(String status,List<Issue> diagnostics,List<Node> nodes,Plan plan) {}
   private record Analyzed(Analysis view, ExecutionPlan plan,
-      Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> snapshots) {}
+      Map<String, GraphSemanticAnalyzer.Discovery> declarations, GraphPointBindings.Result prepared) {}
 
   private final GraphDraftStore drafts;
   private final GraphSaveStore intents;
@@ -168,7 +168,7 @@ public final class GraphWorkbenchService {
     return new PointInputs(space, graph, revision.value(), plan.planFingerprint().value(), List.copyOf(inputs));
   }
 
-  private static List<PointInput> pointInputs(String nodeId, ResourceSnapshot source) {
+  static List<PointInput> pointInputs(String nodeId, ResourceSnapshot source) {
     if (!source.permittedActions().contains("readPoints")) throw new GraphException("POINT_INPUT_UNRESOLVED", 409);
     var rows = new ArrayList<PointInput>();
     source.description().values().forEach((asset, member) -> {
@@ -231,9 +231,28 @@ public final class GraphWorkbenchService {
   public Preview preview(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
     var actor = saves.authorize(bearer,space,true);
     current(actor,graph,input.expected());
-    var result = analyze(bearer,space,input.graph(),input.terminals(),true);
+    var result = analyze(bearer, space, input.graph(), input.terminals(), true);
     // 规划期间允许其他编辑者保存。不让迟到的分析继续声称基于当前修订。
     current(actor,graph,input.expected());
+    return preview(graph, input, result);
+  }
+
+  /** 表单和画布共用编辑原文与编译证据。仅从当前已保存修订取比较基线，不接收客户端历史计划。 */
+  public GraphExplanation explain(String bearer, String space, String graph, DraftInput input)
+      throws InterruptedException {
+    var actor = saves.authorize(bearer, space, true);
+    var base = current(actor, graph, input.expected()).snapshot();
+
+    var compiled = analyze(bearer, space, input.graph(), input.terminals(), true);
+    var scope = points.pressureScope(bearer, new Identity(space), input.editorStateJson());
+    var result = GraphExplanation.compare(preview(graph, input, compiled), input, base,
+        compiled.plan(), compiled.declarations(), compiled.prepared().contexts(), scope);
+
+    current(actor, graph, input.expected());
+    return result;
+  }
+
+  private static Preview preview(String graph, DraftInput input, Analyzed result) {
     var fingerprint = PreparedGraphSnapshot.digest(List.of(graph,input.expected().value(),input.title(),
         input.graphJson(),input.editorStateJson())).value();
     return new Preview(graph,input.saveId(),input.expected().value(),fingerprint,result.view());
@@ -328,12 +347,14 @@ public final class GraphWorkbenchService {
     if (!frozen.equals(current.plan())) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
 
     // 试算使用本次重编译已核权的同一份快照，不能再次读取最新绑定。
-    return Map.copyOf(current.snapshots());
+    return Map.copyOf(current.prepared().snapshots());
   }
 
-  private void current(GraphActor actor,String graph,Revision expected) {
-    if (!expected.value().equals(drafts.get(actor,graph).revision()))
+  private GraphDraft current(GraphActor actor,String graph,Revision expected) {
+    var draft = drafts.get(actor,graph);
+    if (!expected.value().equals(draft.revision()))
       throw new GraphException("GRAPH_REVISION_CONFLICT",409);
+    return draft;
   }
 
   public SaveView save(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
@@ -422,7 +443,8 @@ public final class GraphWorkbenchService {
   private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
       boolean previewFields) throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
-      return new Analyzed(new Analysis("PARTIAL",List.of(new Issue("GRAPH_EMPTY","ERROR",null,null,null,null)),List.of(),null),null,Map.of());
+      return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
+          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of()));
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
     long deadline = System.nanoTime() + budget.toNanos();
@@ -467,7 +489,8 @@ public final class GraphWorkbenchService {
         .contains(issue.code()));
     var plan = generated.plan();
     String state = unavailable ? "FAILED" : plan == null ? "INVALID" : "VALID";
-    return new Analyzed(new Analysis(state,List.copyOf(issues),discovered,plan == null ? null : project(plan)),plan,prepared.snapshots());
+    return new Analyzed(new Analysis(state, List.copyOf(issues), discovered, plan == null ? null : project(plan)),
+        plan, resolved.discovered(), prepared);
   }
 
   static Plan project(ExecutionPlan plan) {

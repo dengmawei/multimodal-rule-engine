@@ -1,0 +1,1307 @@
+{
+  "preview": {
+    "graphId": "pressure",
+    "saveId": "removed",
+    "revision": "1",
+    "inputFingerprint": "sha256:2aa8eb145afa7a0c137048427a6a45b1bc412c815014a3c422788120ec5ac81f",
+    "analysis": {
+      "status": "INVALID",
+      "diagnostics": [
+        {
+          "code": "INPUT_FIELD_MISSING",
+          "severity": "ERROR",
+          "nodeId": "group",
+          "edgeId": "group.member",
+          "portId": "member",
+          "fieldPath": "dp"
+        },
+        {
+          "code": "INPUT_FIELD_MISSING",
+          "severity": "ERROR",
+          "nodeId": "point",
+          "edgeId": "point.result",
+          "portId": "result",
+          "fieldPath": "dp"
+        },
+        {
+          "code": "BLOCKED_BY_UPSTREAM",
+          "severity": "ERROR",
+          "nodeId": "stats",
+          "edgeId": "stats.members",
+          "portId": "members",
+          "fieldPath": null
+        },
+        {
+          "code": "BLOCKED_BY_UPSTREAM",
+          "severity": "ERROR",
+          "nodeId": "summary",
+          "edgeId": "summary.result",
+          "portId": "result",
+          "fieldPath": null
+        },
+        {
+          "code": "NODE_EXECUTION_EVIDENCE_REQUIRED",
+          "severity": "ERROR",
+          "nodeId": "calc",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "group",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "point",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "stats",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        },
+        {
+          "code": "PLAN_NODE_PROOF_MISSING",
+          "severity": "ERROR",
+          "nodeId": "summary",
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "nodes": [
+        {
+          "nodeId": "calc",
+          "packageDigest": "sha256:cf622d03cdd68022b2a61ad7d861a4d1b115d82cd5a210c0caf289e5e2b824cd",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"formulas\":[{\"expression\":\"(outlet + inlet) / 2\",\"id\":\"mid\"},{\"expression\":\"outlet / inlet\",\"id\":\"ratio\"}],\"inputs\":[{\"id\":\"inlet\",\"unit\":\"MPa\"},{\"id\":\"outlet\",\"unit\":\"MPa\"}],\"kind\":\"ROW\",\"node\":\"join\",\"port\":\"row\"}",
+          "ports": [
+            {
+              "portId": "input",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "inlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "outlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldTimes",
+                    "type": "OBJECT[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "changedRoles",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldErrors",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            },
+            {
+              "portId": "row",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "changedRoles",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/changedRoles",
+                  "kind": null
+                },
+                {
+                  "path": "fieldErrors",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/fieldErrors",
+                  "kind": null
+                },
+                {
+                  "path": "fieldTimes",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/fieldTimes",
+                  "kind": null,
+                  "outputSpec": {
+                    "type": "MEMBERS",
+                    "columns": [
+                      {
+                        "name": "at",
+                        "type": "TIMESTAMP"
+                      },
+                      {
+                        "name": "field",
+                        "type": "STRING"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "inlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "join/row/inlet",
+                  "kind": null
+                },
+                {
+                  "path": "mid",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "calc/row/mid",
+                  "kind": null
+                },
+                {
+                  "path": "outlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "join/row/outlet",
+                  "kind": null
+                },
+                {
+                  "path": "ratio",
+                  "type": "FLOAT64",
+                  "unit": "1",
+                  "meaning": "calc/row/ratio",
+                  "kind": null
+                },
+                {
+                  "path": "sampleGroup",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "join/row/sampleGroup",
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "inlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "outlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "mid",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "ratio",
+                    "type": "FLOAT64",
+                    "unit": "1",
+                    "nullable": true
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldTimes",
+                    "type": "OBJECT[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "changedRoles",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldErrors",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "group",
+                    "portId": "member",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "http",
+                    "portId": "result",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "inlet",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "outlet",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "point",
+                    "portId": "result",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "stats",
+                    "portId": "members",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "summary",
+                    "portId": "result",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "group",
+          "packageDigest": "sha256:7692ff997b7b3c08c905a3bd47adeef1958ee360972dff56b0f9659d729000a4",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"ageMs\":1.5E+4,\"fields\":[{\"id\":\"dp\",\"unit\":\"MPa\"}],\"kind\":\"ROW\",\"node\":\"calc\",\"port\":\"row\",\"relation\":\"membership\"}",
+          "ports": [
+            {
+              "portId": "member",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "dp",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldTimes",
+                    "type": "OBJECT[]",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            },
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "guidance": {
+                "kinds": [
+                  "COLLECTION"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "dp",
+                    "type": "OBJECT[]",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "expectedCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "ageMs",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "snapshot",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "http",
+          "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"bindingRevision\":\"7\",\"fields\":[{\"name\":\"value\",\"source\":\"mid\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}],\"kind\":\"HTTP\",\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"v1\",\"sourceNode\":\"calc\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"target\":\"http\"}",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "mid",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "join",
+          "packageDigest": "sha256:7f316475d65b4bbcfd7ef7ab6b40f07ba86664da9089467469f3984ea472bb05",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"roles\":[{\"ageMs\":1.5E+4,\"field\":\"inlet\",\"id\":\"inlet\",\"kind\":\"INPUT\",\"node\":\"source\",\"point\":\"inlet\",\"port\":\"inlet\",\"unit\":\"MPa\"},{\"ageMs\":1.5E+4,\"field\":\"outlet\",\"id\":\"outlet\",\"kind\":\"INPUT\",\"node\":\"source\",\"point\":\"outlet\",\"port\":\"outlet\",\"unit\":\"MPa\"}]}",
+          "ports": [
+            {
+              "portId": "inlet",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "INPUT"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "inlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            },
+            {
+              "portId": "outlet",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "INPUT"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "outlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            },
+            {
+              "portId": "row",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "changedRoles",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/changedRoles",
+                  "kind": null
+                },
+                {
+                  "path": "fieldErrors",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/fieldErrors",
+                  "kind": null
+                },
+                {
+                  "path": "fieldTimes",
+                  "type": "ARRAY",
+                  "unit": null,
+                  "meaning": "join/row/fieldTimes",
+                  "kind": null,
+                  "outputSpec": {
+                    "type": "MEMBERS",
+                    "columns": [
+                      {
+                        "name": "at",
+                        "type": "TIMESTAMP"
+                      },
+                      {
+                        "name": "field",
+                        "type": "STRING"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "inlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "join/row/inlet",
+                  "kind": null
+                },
+                {
+                  "path": "outlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "join/row/outlet",
+                  "kind": null
+                },
+                {
+                  "path": "sampleGroup",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "join/row/sampleGroup",
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "inlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "outlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldTimes",
+                    "type": "OBJECT[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "changedRoles",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "fieldErrors",
+                    "type": "STRING[]",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "calc",
+                    "portId": "input",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "group",
+                    "portId": "member",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "http",
+                    "portId": "result",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "mid"
+                  },
+                  {
+                    "nodeId": "point",
+                    "portId": "result",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "stats",
+                    "portId": "members",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "summary",
+                    "portId": "result",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "point",
+          "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"bindingRevision\":\"7\",\"fields\":[{\"name\":\"value\",\"source\":\"dp\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}],\"kind\":\"POINT\",\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"v1\",\"sourceNode\":\"calc\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"target\":\"point\"}",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "dp",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "source",
+          "packageDigest": "sha256:f887dd21394de5b236dca3d049ae47dd451ffb7b5975e3cfa355a886e982e364",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"roles\":[{\"id\":\"inlet\",\"unit\":\"MPa\"},{\"id\":\"outlet\",\"unit\":\"MPa\"}],\"snapshot\":\"G1\"}",
+          "ports": [
+            {
+              "portId": "inlet",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "inlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "source/inlet/inlet",
+                  "kind": null
+                },
+                {
+                  "path": "pointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "source/inlet/pointId",
+                  "kind": null
+                },
+                {
+                  "path": "sampleGroup",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "source/inlet/sampleGroup",
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "INPUT"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "inlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "pointId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "calc",
+                    "portId": "input",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "outlet"
+                  },
+                  {
+                    "nodeId": "group",
+                    "portId": "member",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "http",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mid"
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "inlet",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "outlet",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "outlet"
+                  },
+                  {
+                    "nodeId": "point",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "stats",
+                    "portId": "members",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "summary",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            },
+            {
+              "portId": "outlet",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "outlet",
+                  "type": "FLOAT64",
+                  "unit": "MPa",
+                  "meaning": "source/outlet/outlet",
+                  "kind": null
+                },
+                {
+                  "path": "pointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "source/outlet/pointId",
+                  "kind": null
+                },
+                {
+                  "path": "sampleGroup",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": "source/outlet/sampleGroup",
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "INPUT"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "outlet",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "pointId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "calc",
+                    "portId": "input",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "inlet"
+                  },
+                  {
+                    "nodeId": "group",
+                    "portId": "member",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "http",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mid"
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "inlet",
+                    "code": "FIELD_MISSING",
+                    "fieldPath": "inlet"
+                  },
+                  {
+                    "nodeId": "join",
+                    "portId": "outlet",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "point",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "stats",
+                    "portId": "members",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "dp"
+                  },
+                  {
+                    "nodeId": "summary",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "stats",
+          "packageDigest": "sha256:71e7aa567301a872ed37e40d6a2bd6d225f3f563935a706262763cca46622fbb",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"field\":\"dp\",\"metrics\":[{\"id\":\"mean\",\"method\":\"MEAN\"},{\"id\":\"min\",\"method\":\"MIN\"},{\"id\":\"max\",\"method\":\"MAX\"},{\"id\":\"count\",\"method\":\"COUNT\"}],\"node\":\"group\",\"port\":\"members\",\"relation\":\"membership\",\"unit\":\"MPa\"}",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "COLLECTION"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "dp",
+                    "type": "OBJECT[]",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "expectedCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "ageMs",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "snapshot",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            },
+            {
+              "portId": "row",
+              "direction": "OUTPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 0,
+                "max": 256,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "sampleGroup",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "expectedCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "participantCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "mean",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "min",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "max",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": false
+                  },
+                  {
+                    "path": "count",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "summary",
+          "packageDigest": "sha256:b4fc112ebb2483b31275fe24c3a90ac3ec2b376a732bbbe7a71991046874dcb4",
+          "catalogGeneration": "1",
+          "validationAttempt": "attempt",
+          "normalizedConfigJson": "{\"bindingRevision\":\"7\",\"fields\":[{\"name\":\"value\",\"source\":\"mean\",\"spec\":{\"type\":\"FLOAT64\",\"unit\":\"MPa\"}}],\"kind\":\"HTTP\",\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"v1\",\"sourceNode\":\"stats\",\"sourcePort\":\"row\",\"structure\":\"ROW\",\"target\":\"summary\"}",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "ROW"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "mean",
+                    "type": "FLOAT64",
+                    "unit": "MPa",
+                    "nullable": true
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        }
+      ],
+      "plan": null
+    }
+  },
+  "baselinePlanFingerprint": "sha256:9a4387cb8bcb6e3d7335ad9fd4d7507b50059a38571d4ee06e6c923a0d743463",
+  "firstBlocker": {
+    "code": "INPUT_FIELD_MISSING",
+    "severity": "ERROR",
+    "nodeId": "group",
+    "edgeId": "group.member",
+    "portId": "member",
+    "fieldPath": "dp"
+  },
+  "links": [
+    {
+      "edge": {
+        "edgeId": "calc.input",
+        "from": {
+          "nodeId": "join",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "calc",
+          "portId": "input"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "row",
+      "targetRole": "input",
+      "requiredFields": [
+        "changedRoles",
+        "fieldErrors",
+        "fieldTimes",
+        "inlet",
+        "outlet",
+        "sampleGroup"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "group.member",
+        "from": {
+          "nodeId": "calc",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "group",
+          "portId": "member"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "row",
+      "targetRole": "member",
+      "requiredFields": [
+        "dp",
+        "fieldTimes",
+        "sampleGroup"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "http.result",
+        "from": {
+          "nodeId": "calc",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "http",
+          "portId": "result"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "row",
+      "targetRole": "result",
+      "requiredFields": [
+        "mid"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "join.inlet",
+        "from": {
+          "nodeId": "source",
+          "portId": "inlet"
+        },
+        "to": {
+          "nodeId": "join",
+          "portId": "inlet"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "inlet",
+      "targetRole": "inlet",
+      "requiredFields": [
+        "inlet",
+        "sampleGroup"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "join.outlet",
+        "from": {
+          "nodeId": "source",
+          "portId": "outlet"
+        },
+        "to": {
+          "nodeId": "join",
+          "portId": "outlet"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "outlet",
+      "targetRole": "outlet",
+      "requiredFields": [
+        "outlet",
+        "sampleGroup"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "point.result",
+        "from": {
+          "nodeId": "calc",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "point",
+          "portId": "result"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "row",
+      "targetRole": "result",
+      "requiredFields": [
+        "dp"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "stats.members",
+        "from": {
+          "nodeId": "group",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "stats",
+          "portId": "members"
+        }
+      },
+      "status": "UNRESOLVED",
+      "sourceRole": "members",
+      "targetRole": "members",
+      "requiredFields": [
+        "ageMs",
+        "dp",
+        "expectedCount",
+        "sampleGroup",
+        "snapshot"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "summary.result",
+        "from": {
+          "nodeId": "stats",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "summary",
+          "portId": "result"
+        }
+      },
+      "status": "UNRESOLVED",
+      "sourceRole": "row",
+      "targetRole": "result",
+      "requiredFields": [
+        "mean"
+      ]
+    }
+  ],
+  "impacts": [
+    {
+      "edge": {
+        "edgeId": "group.member",
+        "from": {
+          "nodeId": "calc",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "group",
+          "portId": "member"
+        }
+      },
+      "reason": "FIELD_REMOVED",
+      "fields": [
+        "dp"
+      ],
+      "affectedNodes": [
+        "group",
+        "stats",
+        "summary"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "point.result",
+        "from": {
+          "nodeId": "calc",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "point",
+          "portId": "result"
+        }
+      },
+      "reason": "FIELD_REMOVED",
+      "fields": [
+        "dp"
+      ],
+      "affectedNodes": [
+        "point"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "stats.members",
+        "from": {
+          "nodeId": "group",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "stats",
+          "portId": "members"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "ageMs",
+        "dp",
+        "expectedCount",
+        "sampleGroup",
+        "snapshot"
+      ],
+      "affectedNodes": [
+        "stats",
+        "summary"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "summary.result",
+        "from": {
+          "nodeId": "stats",
+          "portId": "row"
+        },
+        "to": {
+          "nodeId": "summary",
+          "portId": "result"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "mean"
+      ],
+      "affectedNodes": [
+        "summary"
+      ]
+    }
+  ],
+  "inputs": [],
+  "pressureScope": null
+}

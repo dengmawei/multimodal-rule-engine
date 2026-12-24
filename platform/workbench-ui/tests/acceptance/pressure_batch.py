@@ -14,8 +14,8 @@ from fixture import Environment, check, request
 from point_workbench import setup
 
 
-def verify(env, output):
-    _, data = setup(env)
+def verify(env, output, explain=False):
+    _, data = setup(env, planning_budget_millis=60000 if explain else None)
     space = data["snapshot"]["ref"]["spaceId"]
     number = data["number"]
     headers = {"Authorization": "Bearer " + data["token"], "Content-Type": "application/json"}
@@ -56,8 +56,9 @@ def verify(env, output):
         call("/assets/groups", dict(id=group, expectedRevision="0", members=members))
 
     print("Prepared 100 pumps", flush=True)
-    subprocess.run(["node", "tests/acceptance/pressure-batch.mjs"], cwd=ui, check=True, timeout=180,
-                   text=True, input=json.dumps(dict(number=number, space=space, token=data["token"], output=str(output))))
+    subprocess.run(["node", "tests/acceptance/pressure-batch.mjs"], cwd=ui, check=True, timeout=540 if explain else 180,
+                   text=True, input=json.dumps(dict(number=number, space=space, token=data["token"],
+                                                    output=str(output), explain=explain)))
 
     fresh = call("/assets")
     groups = {g["groupId"]: sorted(g["members"]) for g in fresh["groups"]}
@@ -77,6 +78,7 @@ def verify(env, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--explain", action="store_true", help="录制草稿操作并核对两份计划解释")
     for key in ("mysql", "kafka", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(strict=False), required=True)
     args = parser.parse_args()
@@ -90,7 +92,7 @@ if __name__ == "__main__":
         env = Environment(Path(root.removeprefix("\\\\?\\")), args)
         env.java.extend(["-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=3"])
         try:
-            verify(env, args.output)
+            verify(env, args.output, args.explain)
             print("PASS pressure batch")
         finally:
             env.close()
