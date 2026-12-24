@@ -231,8 +231,7 @@ class AssetModelProbe extends MultiRolePersistence {
           return rejected.diagnostic().code();
         }
       }));
-      var owners = new HashMap<String, Publication>();
-    for (var side : sides) {
+      for (var side : sides) {
         var result = results.get(side).get(20, java.util.concurrent.TimeUnit.SECONDS);
         if (result.equals("RESERVED")) {
           if (winner != null) throw new AssertionError("both reserved");
