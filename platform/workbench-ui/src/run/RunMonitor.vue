@@ -5,7 +5,9 @@ import {runVisits} from '../home/run-visits.js';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import {useWorkspace} from '../shell/workspace.js';
 import {attention,deliveryLabel,label} from './diagnostics.js';
-import {runAssessment} from '../home/run-summary.js';
+import {memberFacts,runAssessment} from '../home/run-summary.js';
+import {memberCoverage} from './node-samples.js';
+import NodeEvidence from './NodeEvidence.vue';
 import RunSummary from './RunSummary.vue';
 import RunControls from './RunControls.vue';
 import RunEvidence from './RunEvidence.vue';
@@ -25,6 +27,11 @@ const row=computed(()=>m.phase==='FROZEN' && sample.value ? sample.value : curre
 // 冻结的采样有自己的节点和证据，浏览历史节点不能改写实时运行的返回地址。
 const historyNode=ref(null);
 const selected=computed(()=>sample.value ? historyNode.value : route.value.node || row.value?.nodeId);
+const selectedNode=computed(()=>row.value?.nodes.find(n=>n.nodeId===selected.value));
+const expanded=ref(false);
+const members=computed(()=>row.value.members.filter(m=>expanded.value||row.value.members.length<=6||
+  !['VALID','RECOVERED'].includes(m.state)));
+watch([()=>route.value.operation,()=>route.value.group,sample],()=>expanded.value=false);
 const visits=runVisits(m);
 const visit=computed(()=>{
   if (!current.value || m.phase!=='LIVE' || notice.value) return null;
@@ -126,11 +133,23 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
         <button v-for="point in current.history" :key="point.observedAt" :aria-pressed="row===point"
           :disabled="m.phase!=='FROZEN'&&assessment.expired"
           @click="freeze(point)">{{point.elapsedMillis/1000}} 秒</button>
+        <small v-if="current.history.length">按采样时间查看，仅冻结观察</small>
+      </div>
+      <div v-if="row.members.length" class="obs-line obs-coverage">
+        <strong v-if="row.expectedMembers!=null">有效成员 {{memberCoverage(row).valid}} / {{row.expectedMembers}}</strong>
+        <span>{{memberFacts(row.members)}}</span>
+        <span v-if="row.expectedMembers>row.members.length" class="obs-wait">成员明细不全</span>
+        <button v-if="row.members.length>6" class="text-button" :aria-expanded="expanded"
+          @click="expanded=!expanded">{{expanded?'收起成员':'查看全部 '+row.members.length+' 条读数'}}</button>
       </div>
       <div class="obs-members">
           <p v-if="!row.members.length">本次观测未提供成员读数。</p>
-        <div v-for="member in row.members" :key="member.assetId">
-          <strong :class="{'obs-wait':['EXPIRED','MISSING'].includes(member.state)}">{{member.assetId}} · {{label(member.state)}}</strong>
+        <div v-for="member in members" :key="member.assetId">
+          <strong :class="{'obs-wait':['EXPIRED','MISSING','INVALIDATED'].includes(member.state)}">{{member.assetId}} · {{label(member.state)}}</strong>
+          <span v-if="member.state==='EXPIRED'">采样自然过期</span>
+          <span v-if="member.state==='INVALIDATED'">{{member.invalidReason??'原因未知'}}
+            <template v-if="member.cause"> · 来自 {{member.cause.assetId}} / {{member.cause.businessPointId}}</template>
+          </span>
           <span>最后有效 {{member.lastValidAt??'未知'}}</span>
         </div>
       </div>
@@ -138,6 +157,9 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
         :has-issue="n=>n.nodeId===causeNode?.nodeId" @select="select">
         <template #default="{node}"><small :title="node.nodeId">{{node.nodeId}}</small><strong>{{deliveryLabel(node.state)}}</strong></template>
       </GraphCanvas>
+      <NodeEvidence v-if="!assessment.expired&&selectedNode" :node="selectedNode" :row="row" :monitor="m"
+        @locate="id=>canvas.locate(id)"/>
+      <p v-else-if="!assessment.expired&&!selected&&row.nodes.length" class="muted">选择节点查看端口与运行证据。</p>
       <p v-if="selected&&!row.nodes.some(n=>n.nodeId===selected)" class="obs-warning">此快照没有指定节点。</p>
       <RunEvidence v-if="!assessment.expired" :row="row" :monitor="m"/>
     </template>

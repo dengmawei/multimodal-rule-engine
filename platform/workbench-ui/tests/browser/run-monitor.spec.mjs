@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {projection} from '../run-fixture.mjs';
+import {pressureRun} from '../pressure-diagnosis.mjs';
 
 let server,origin,state;
 const evidence=process.env.RUN_EVIDENCE;
@@ -60,7 +61,7 @@ async function fixture(req,res,next) {
     return send({...query,state:'COMMITTED'});
   }
   if (s.noReceipt) return send({code:'UNAVAILABLE'},503);
-  return send({...query,state:'ACKNOWLEDGED',receiptId:'receipt-A'});
+  return send({...query,state:'ACKNOWLEDGED',receiptId:'receipt-'+query.targetId});
 }
 test.beforeAll(async()=>{
   if (evidence) await mkdir(evidence,{recursive:true});
@@ -125,6 +126,100 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,
     expect(state.posts).toEqual([]);
   });
 }
+async function openPressure(page) {
+  state.project=data=>{data.items[0]=pressureRun();};
+  await login(page);
+  await rows(page).filter({hasText:'GB20'}).click();
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+}
+
+test('pressure 读图核对缺员、恢复、等待周期和原请求，冻结不借实时交付',async({page})=>{
+  await page.setViewportSize({width:1440,height:960});
+  await openPressure(page);
+  const proof=page.getByRole('region',{name:'节点证据'});
+  await button(page,'15 秒').click();
+  await expect(page.locator('.obs-coverage')).toContainText('39 / 40');
+  await expect(page.locator('.obs-members')).toContainText('P061 · 到期');
+  await expect(page.locator('.obs-members')).toContainText('采样自然过期');
+  await expect(proof).toContainText('成员关联');
+  await expect(button(page,'查询原回执')).toHaveCount(0);
+  await capture(page,'missing-pressure');
+  await button(page,'16 秒').click();
+  await expect(page.locator('.obs-coverage')).toContainText('40 / 40');
+  await expect(proof).toContainText('0.79 MPa');
+  await expect(button(page,'限时取样')).toBeDisabled();
+  await capture(page,'mean-pressure');
+  await proof.getByRole('button',{name:'output / result'}).click();
+  await expect(proof).toContainText('结果输出');
+  await button(page,'18 秒').click();
+  await expect(proof).toContainText('等待周期');
+  await expect(proof).toContainText('04:00:20');
+  await expect(page.locator('.obs-targets')).toContainText('未提供交付记录');
+  await capture(page,'period-pressure');
+  await button(page,'返回实时').click();
+  await expect(page.locator('.obs-targets')).toContainText('目标等待 1200 ms');
+  await button(page,'查询原回执').click();
+  await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-B');
+  expect(state.checks).toEqual([expect.objectContaining({targetId:'B',effectId:'effect-B',attemptId:'try-B',
+    version:'V3',operationId:'pressure-run',groupId:'GB20',ownerEpoch:'7'})]);
+  await capture(page,'receipt-pressure');
+  state.project=data=>{
+    const row=data.items[0]=pressureRun();
+    Object.assign(row.history[0].members[0],{state:'INVALIDATED',invalidReason:'UPSTREAM_EXPIRED',
+      cause:{assetId:'P061',businessPointId:'inlet'}});
+    row.history[0].reason='上游已明确撤回压差';
+  };
+  await button(page,'刷新观测').click();
+  await expect(button(page,'刷新观测')).toBeEnabled();
+  await button(page,'15 秒').click();
+  await expect(page.locator('.obs-members')).toContainText('明确失效');
+  await expect(page.locator('.obs-members')).toContainText('P061 / inlet');
+  await expect(page.locator('.obs-members')).not.toContainText('自然过期');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await page.locator('.obs-members').evaluate(el=>el.scrollIntoView({block:'center'}));
+  if (evidence) await page.screenshot({path:evidence+'/invalidated-mobile.png'});
+  expect(state.posts).toEqual([]);
+});
+
+test('sampling 仅授权节点跟随已有轮询，限时退出，缺口和撤权不能保留通过结论',async({page})=>{
+  await page.clock.install();
+  await openPressure(page);
+  await expect(button(page,'限时取样')).toBeDisabled();
+  await page.locator('.graph-node[data-node-id="mean"] button').click();
+  const proof=page.getByRole('region',{name:'节点证据'});
+  await button(page,'限时取样').click();
+  await expect(proof).toContainText('取样中 · 1 条');
+  const reads=state.reads;
+  state.project=data=>{data.items[0]=pressureRun(2);};
+  await button(page,'刷新观测').click();
+  await expect(proof).toContainText('取样中 · 2 条');
+  expect(state.reads).toBe(reads+1);
+  await page.clock.fastForward(15001);
+  await expect(proof).toContainText('短样本隔离对比 · 样本断言通过');
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await capture(page,'comparison');
+  await button(page,'限时取样').click();
+  state.project=data=>{data.items[0]=pressureRun(4);};
+  await button(page,'刷新观测').click();
+  await expect(proof).toContainText('取样中 · 2 条');
+  await page.clock.fastForward(15001);
+  await expect(proof).toContainText('短样本隔离对比 · 证据不足');
+  await expect(proof).not.toContainText('通过');
+  await capture(page,'gap');
+  await button(page,'限时取样').click();
+  await button(page,'停止取样').click();
+  await expect(proof).toContainText('已提前停止');
+  state.project=data=>{
+    const row=data.items[0]=pressureRun(5);
+    row.nodes.find(n=>n.nodeId==='mean').samplingAllowed=false;
+  };
+  await button(page,'刷新观测').click();
+  await expect(button(page,'限时取样')).toBeDisabled();
+  await expect(proof).not.toContainText('短样本隔离对比');
+  expect(state.posts).toEqual([]);
+});
+
 test('首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   state.project=({items})=>{

@@ -35,7 +35,8 @@
 .obs-fail { color:var(--red) }
 .obs-states { gap:8px 30px; padding:10px 0; border-block:1px solid var(--line) }
 .obs-timeline [aria-pressed=true] { color:var(--cyan); border-color:currentColor; background:var(--tint) }
-.obs-members { display:flex; flex-wrap:wrap; gap:10px 32px; margin:12px 0 }
+.obs-coverage { margin-top:10px }
+.obs-members { display:flex; flex-wrap:wrap; gap:10px 32px; margin:12px 0; max-height:260px; overflow:auto }
 .observations .graph-surface { height:188px; border-radius:6px }
 .observations .graph-node-handle { max-width:100%; cursor:pointer; touch-action:auto }
 .observations .graph-node small { padding-left:4px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }

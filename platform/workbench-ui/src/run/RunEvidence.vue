@@ -53,6 +53,7 @@ async function inspect(kind,item) {
       <p v-if="!row.sources.length">未提供</p>
     </section>
     <section><h3>{{row.cause==='FAILED'&&row.commit==='NOT_COMMITTED'?'此前分区提交':'分区提交'}}</h3>
+      <p v-if="row.commit==='UNCONFIRMED'">仅按原帧查证提交结果，不会再次提交。</p>
       <div v-for="f in row.frames" :key="frameKey(f)">
         <p>{{f.stageId}} / {{f.partitionId}} · 序号 {{f.commitSeq}} · 阶段下一位置 {{f.nextPosition}} · {{label(f.state)}}</p>
         <small class="mono">{{f.frameDigest}}</small>
@@ -76,6 +77,7 @@ async function inspect(kind,item) {
       <div class="obs-line">
         <strong>目标 {{d.targetId}} · 绑定 {{d.bindingVersion}}</strong>
         <span>{{deliveryLabel(d.state)}}</span>
+        <span v-if="d.waitMillis!=null">目标等待 {{d.waitMillis}} ms</span>
         <span v-if="d.receiptId">回执 {{d.receiptId}}</span>
         <button v-if="d.state==='UNKNOWN'&&d.attemptId" class="text-button" :disabled="monitor.phase!=='LIVE'||!!checks.get(key('deliveries',d))?.request"
           @click="inspect('deliveries',d)">查询原回执</button>

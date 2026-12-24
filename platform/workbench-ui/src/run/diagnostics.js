@@ -42,6 +42,7 @@ export function checkTransfer(row){
 const labels = {
   RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
+  INVALIDATED:'明确失效', WAITING_PERIOD:'等待周期',
   GAP:'材料不足', COMMITTED:'已提交', NOT_COMMITTED:'未提交', UNCONFIRMED:'待核实', PENDING:'等待发布',
   REJECTED:'目标拒绝', CONFLICT:'回执冲突', NONE:'暂无记录',
   ACKNOWLEDGED:'已确认', BACKPRESSURE:'积压', NORMAL:'正常'
@@ -62,12 +63,35 @@ function requireValid(condition) {
 function unique(rows,key) {
   requireValid(Array.isArray(rows) && new Set(rows.map(key)).size===rows.length);
 }
+function checkFrame(frame) {
+  identity(frame.stageId);
+  identity(frame.partitionId);
+  revision(frame.commitSeq);
+  revision(frame.nextPosition);
+  requireValid(typeof frame.frameDigest==='string' && /^sha256:[a-f0-9]{64}$/.test(frame.frameDigest));
+}
+function checkDelivery(item) {
+  for (const field of ['outputId','effectId','targetId','bindingVersion']) identity(item[field]);
+  if (item.attemptId!=null) identity(item.attemptId);
+  if (item.waitMillis!=null) revision(item.waitMillis);
+  requireValid(typeof item.payloadDigest==='string' && /^sha256:[a-f0-9]{64}$/.test(item.payloadDigest));
+  if (item.state==='ACKNOWLEDGED') identity(item.receiptId);
+}
 function checkSample(row) {
   requireValid(Number.isFinite(Date.parse(row.observedAt)));
   for (const key of ['instance','calculation','commit','delivery','cause']) requireValid(typeof row[key]==='string');
   if (row.waitMillis!=null) revision(row.waitMillis);
   if (row.deliveryBacklog!=null) revision(row.deliveryBacklog);
   unique(row.nodes,n=>identity(n.nodeId));
+  for (const node of row.nodes) {
+    if (node.reading!=null) {
+      requireValid(typeof node.reading.value==='string' && /^-?\d+(\.\d+)?$/.test(node.reading.value));
+      requireValid(typeof node.reading.unit==='string' && node.reading.unit.trim());
+    }
+    if (node.nextDueAt!=null) {
+      requireValid(typeof node.nextDueAt==='string' && Number.isFinite(Date.parse(node.nextDueAt)));
+    }
+  }
   const nodes = new Set(row.nodes.map(n=>n.nodeId));
   if (row.nodeId!=null) requireValid(nodes.has(row.nodeId));
   unique(row.edges,e=>identity(e.edgeId));
@@ -78,27 +102,29 @@ function checkSample(row) {
     }
   }
   unique(row.members,m=>identity(m.assetId));
-  unique(row.deliveries,d=>identity(d.effectId));
-  for (const d of row.deliveries) {
-    identity(d.targetId);
-    identity(d.bindingVersion);
-    identity(d.outputId);
-    if (d.attemptId!=null) identity(d.attemptId);
-    requireValid(/^sha256:[a-f0-9]{64}$/.test(d.payloadDigest));
-    if (d.state==='ACKNOWLEDGED') identity(d.receiptId);
+  if (row.expectedMembers!=null) {
+    requireValid(Number.isSafeInteger(row.expectedMembers) && row.expectedMembers>0 &&
+      row.members.length<=row.expectedMembers);
   }
+  for (const member of row.members) {
+    if (member.invalidReason!=null) {
+      requireValid(member.state==='INVALIDATED');
+      identity(member.invalidReason);
+    }
+    if (member.cause!=null) {
+      requireValid(!!member.invalidReason);
+      identity(member.cause.assetId);
+      identity(member.cause.businessPointId);
+    }
+  }
+  unique(row.deliveries,d=>identity(d.effectId));
+  row.deliveries.forEach(checkDelivery);
   for (const list of [row.queues,row.recovery]) {
     unique(list,r=>JSON.stringify([identity(r.stageId),identity(r.partitionId)]));
   }
   unique(row.sources,s=>JSON.stringify([identity(s.sourceInstance),s.sourcePartition]));
   unique(row.frames,frameKey);
-  for (const f of row.frames) {
-    identity(f.stageId);
-    identity(f.partitionId);
-    revision(f.commitSeq);
-    revision(f.nextPosition);
-    requireValid(/^sha256:[a-f0-9]{64}$/.test(f.frameDigest));
-  }
+  row.frames.forEach(checkFrame);
 }
 export function checkProjection(space,data,previous) {
   requireValid(data.spaceId===space && Number.isFinite(Date.parse(data.observedAt)));
@@ -147,7 +173,8 @@ const checks={
   frames:['stageId','partitionId','commitSeq','nextPosition','frameDigest'],
   deliveries:['outputId','effectId','targetId','bindingVersion','attemptId','payloadDigest']
 };
-export const evidenceKey=(row,kind,item)=>JSON.stringify([pick(row,scopeKeys),kind,pick(item,checks[kind]),item.state]);
+export const evidenceKey=(row,kind,item)=>JSON.stringify([pick(row,scopeKeys),row.graphId,row.eventId,
+  kind,pick(item,checks[kind]),item.state]);
 export class RunApi {
   constructor(client,space) {
     this.client=client;
@@ -160,9 +187,14 @@ export class RunApi {
   async inspect(row,kind,item,signal) {
     // 未决责任只能按原尝试查证。缺少标识时禁止退化成按目标或效果查询。
     if (kind==='deliveries') {
-      requireValid(item.state==='UNKNOWN');
-      identity(item.attemptId);
+      requireValid(item.state==='UNKNOWN' && item.attemptId!=null);
+      checkDelivery(item);
+    } else {
+      requireValid(kind==='frames');
+      checkFrame(item);
     }
+    for (const field of ['runScope','version','groupId']) identity(row[field]);
+    revision(row.ownerEpoch);
     const expected={spaceId:this.space,...pick(row,scopeKeys),...pick(item,checks[kind])};
     const params=new URLSearchParams(Object.entries(expected).filter(([,v])=>v!=null));
     const result=await this.client.call(this.base+'/'+identity(row.operationId)+'/'+kind+'?'+params,'GET',null,signal);

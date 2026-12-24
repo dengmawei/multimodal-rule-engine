@@ -37,6 +37,10 @@ async function observe(cause,node,label,action){
   await expect(list).toContainText(label);
   await list.click();
   await expect(detail.locator('.graph-node-selected')).toHaveAttribute('data-node-id',node);
+  const proof=detail.getByRole('region',{name:'节点证据'});
+  await expect(proof).toContainText(node);
+  await expect(proof).toContainText(node===nodes.associate?'members':'result');
+  await expect(button(proof,'限时取样')).toBeDisabled();
   await expect(detail.locator('.graph-node-selected button')).toBeFocused();
   await expect(detail).toContainText(row.reason);
   await expect(detail).toContainText(node);
