@@ -27,8 +27,14 @@ class DiagnosisEnvironment(Environment):
             for name in archive.namelist():
                 if name.startswith("BOOT-INF/lib/") and name.endswith(".jar"):
                     (libs / Path(name).name).write_bytes(archive.read(name))
+        # 探针只借用 Worker 字节码。其 ClickHouse 模板与应用配置归 Worker 所有，
+        # 整个 classes 目录入路径会让控制服务的 MyBatis 误加载另一服务的 SQL。
+        worker = PLATFORM / "worker-service/target/classes"
+        with zipfile.ZipFile(libs / "diagnosis-worker-classes.jar", "w") as archive:
+            for path in (worker / "io/gewu/platform/worker").rglob("*.class"):
+                archive.write(path, path.relative_to(worker))
         self.cp = os.pathsep.join(map(str, (self.root, PLATFORM / "control-service/target/classes",
-                                           libs / "*", PLATFORM / "worker-service/target/classes")))
+                                           libs / "*")))
         target = PLATFORM / "build-verification/src/test/java/io/gewu/platform/verification/ReceiptTargetProcess.java"
         subprocess.run(["javac", "-encoding", "UTF-8", "-cp", self.cp, "-d", self.root,
                         Path(__file__).with_name("RunDiagnosisProbe.java"), target], check=True)
