@@ -328,6 +328,22 @@ public final class DirectoryStore {
     return false;
   }
 
+  /** 发布建点在原空间锁下批量插入，按实例核对修订，多个同组成员只推进一次机组修订。 */
+  public void appendPoints(Map<String, Asset> before, Map<String, Asset> after) {
+    var rows = new ArrayList<PointRow>();
+    var affected = new TreeSet<String>();
+    for (var prior : before.values()) {
+      var id = prior.assetId();
+      var current = after.get(id);
+      if (db.advanceInstance(space, id, prior.revision(), current.revision()) != 1) throw conflict();
+      for (int i = prior.points().size(); i < current.points().size(); i++)
+        rows.add(point(id, i, current.points().get(i)));
+    }
+    batches(rows, page -> db.insertPoint(space, page));
+    batches(List.copyOf(before.keySet()), ids -> affected.addAll(db.ownersOfMember(space, ids)));
+    batches(List.copyOf(affected), ids -> db.advanceMemberships(space, ids));
+  }
+
   /** 换绑保留业务点及其他绑定。成员反向索引只推进受影响机组，历史版本不参与更新。 */
   public void updateAsset(Asset asset, String expected, String business) {
     var id = asset.assetId();

@@ -15,6 +15,7 @@ import {revision} from '../preview/wire-values.js';
 const props = defineProps({preset:Object, source:Object, context:Object});
 const DirectoryTree = defineAsyncComponent(() => import('./DirectoryTree.vue'));
 const AssetTree = defineAsyncComponent(() => import('./AssetTree.vue'));
+const PointActivity = defineAsyncComponent(() => import('./PointActivity.vue'));
 const BindingList = defineAsyncComponent(() => import('./BindingList.vue'));
 const emit = defineEmits(['return','locate','binding-changed']);
 const {space,client,route,signal} = useWorkspace();
@@ -129,6 +130,7 @@ function fail(cause, writing = false, receipt = null) {
     UNREGISTERED_BINDING:'设备与采集点不匹配，请重新查询采集目录。',
     DUPLICATE_POINT:'业务点或点码已使用，请刷新并核对。',
     DUPLICATE_BINDING:'机组内设备重复，请核对绑定。',
+    POINT_PRODUCER_CONFLICT:'该测点已有规则来源或预留，请先核对影响路径。',
     FIELD_MISMATCH:'采集点用途不符。',TYPE_MISMATCH:'类型不兼容。',UNIT_MISMATCH:'单位不兼容。',
     STREAM_MISMATCH:'来源或流修订不一致。',BINDING_MISSING:'成员缺绑，请先补齐。'
   };
@@ -256,17 +258,22 @@ void load();
                   <small>{{p.binding.acquisitionPointId}} · 绑定修订 {{p.binding.bindingRevision}}</small>
                   <small>{{p.binding.stream.sourceInstanceId}} / {{p.binding.stream.streamId}} · 流 {{p.binding.stream.streamRevision}} / 解析 {{p.binding.stream.parserRevision}}</small>
                 </span>
-                <span v-else class="danger">未绑定</span>
+                <span v-else class="danger">未绑定采集点</span>
                 <span v-if="preset && mismatch(p,preset)" class="danger">{{mismatch(p,preset)}}</span>
-                <button v-else-if="data.writable" @click="bind(current,p)">{{p.binding ? '换绑' : '绑定'}}</button>
+                <div v-else class="point-actions">
+                  <button v-if="!preset&&!context" class="text-button" @click="open('activity',current,p)">影响与订阅</button>
+                  <button v-if="data.writable" @click="bind(current,p)">{{p.binding ? '换绑' : '绑定'}}</button>
+                </div>
               </template>
             </div>
           </template>
         </template>
       </section>
     </div>
-    <dialog ref="dialog" :class="{wide:['tree','directory','list','picker'].includes(form?.kind)}" @cancel.prevent="close">
-      <DirectoryTree v-if="form?.kind==='directory'" :data="data" :api="api" :initial="current"
+    <dialog ref="dialog" :class="{wide:['tree','directory','list','picker','activity'].includes(form?.kind)}" @cancel.prevent="close">
+      <PointActivity v-if="form?.kind==='activity'" :api="api" :asset="form.item" :point="form.point"
+        :directory-revision="data.directoryRevision" @close="close"/>
+      <DirectoryTree v-else-if="form?.kind==='directory'" :data="data" :api="api" :initial="current"
         @busy="busy=$event" @updated="data=$event; checked=changed=null; notice=''" @cancel="close"
         @failed="(cause,writing)=>fail(cause,writing)"/>
       <AssetTree v-else-if="form?.kind==='tree'" :data="data" :initial="tab==='assets' ? id : ''" @cancel="close"/>
@@ -286,6 +293,7 @@ void load();
 .asset-panel{max-width:1440px;margin:auto;min-width:0;overflow-wrap:anywhere}
 .asset-panel:not(.embedded){padding:var(--gap)}
 .asset-panel h1{margin:0}
+.point-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .asset-grid{display:grid;grid-template-columns:minmax(260px,29%) minmax(0,1fr);gap:var(--gap);align-items:start}
 .asset-grid.single{grid-template-columns:minmax(0,1fr)}
 .asset-grid>aside,.detail{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:var(--gap);min-width:0}

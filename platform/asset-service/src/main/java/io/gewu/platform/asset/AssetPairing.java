@@ -78,11 +78,13 @@ public final class AssetPairing {
       registered.put(origin, points);
     });
 
+    var producers = PointProduction.occupied(mapper, access.space().value());
     var result = new ArrayList<Check>();
     for (var row : rows) {
       int line = result.size() + 2;
       try {
         require(targets.get(row.businessPointId()) == 1, "/rows", "DUPLICATE_TARGET");
+        require(!producers.contains(row.businessPointId()), "/rows", "POINT_PRODUCER_CONFLICT");
         require(sources.get(row.key()) == 1, "/rows", "DUPLICATE_SOURCE");
         var asset = directory.assets().get(row.assetId());
         require(asset != null, "/assetId", "ASSET_NOT_FOUND");

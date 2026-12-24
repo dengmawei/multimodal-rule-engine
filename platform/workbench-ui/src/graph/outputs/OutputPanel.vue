@@ -1,6 +1,7 @@
 <script setup>
 import {computed} from 'vue';
 import PointScopePicker from './PointScopePicker.vue';
+import {pointIntent} from './point-scope.js';
 import {changePolicy,configure,draftPatch,policies,reviewOutputs} from './output-model.js';
 import {previewOutput} from './output-preview.js';
 
@@ -20,7 +21,8 @@ function update(value, intent = current.value.intent) {
 }
 function choose(id) {
   const target = review.value.targets.find(t => t.id === id);
-  if (target) update(configure(current.value.source,target,props.context.ruleVersion),null);
+  if (target) update(configure(current.value.source,target,props.context.ruleVersion),
+    target.candidates ? pointIntent(target,[],[]) : null);
 }
 function mapField(name, source) {
   update({...config.value, fields:config.value.fields.map(f => f.name === name ? {...f,source} : f)});

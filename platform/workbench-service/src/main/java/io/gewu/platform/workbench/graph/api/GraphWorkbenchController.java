@@ -43,6 +43,12 @@ public final class GraphWorkbenchController {
     return workbench.outputTargets(caller(space, request, response), space);
   }
 
+  @GetMapping("/graphs/{graph}/revisions/{revision}/point-inputs")
+  public Object pointInputs(@PathVariable String space, @PathVariable String graph,
+      @PathVariable String revision, HttpServletRequest request, HttpServletResponse response) {
+    return workbench.pointInputs(caller(space, request, response), space, graph, new Revision(revision));
+  }
+
   @GetMapping("/scenario-templates")
   public Object scenarioDirectory(@PathVariable String space,
       HttpServletRequest request, HttpServletResponse response) {

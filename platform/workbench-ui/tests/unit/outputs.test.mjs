@@ -28,7 +28,9 @@ test('单泵十秒压差，虚拟点保留同值新结果，HTTP 独立 5/4/2，
   assert.equal(values('change').length,5);
   ctx.targets[1].minIntervalMillis = 5000;
   assert.equal(preview(ctx,'each').messages.length,2);
-  assert.equal(values('point').length,5);
+  Object.assign(ctx.targets[0],{minIntervalMillis:5000,maxBytes:1});
+  assert.deepEqual(preview(ctx,'point',input).messages.map(m=>[m.outputId,m.eventTime.epochSeconds]),
+    [['s2',1],['s4',3],['s5',4],['s6',6],['s7',8]]);
 });
 
 test('首值前不发，周期重发保留原时间，明确失效撤销最近值，同值恢复重新比较',() => {
@@ -109,6 +111,8 @@ test('百泵确认清单只接收缺失且兼容的对象，复用 98、新建 1
   const {scope,issues} = report(ctx,'point');
   assert.deepEqual(issues,[]);
   assert.deepEqual([scope.reuse.length,scope.create.length,scope.excluded.length],[98,1,1]);
+  ctx.intents.point = pointIntent(target,['P061','P061'],['P062']);
+  assert.match(report(ctx,'point').issues.join(),/清单已失效/);
   ctx.intents.point = pointIntent(target,['P061','P062'],[]);
   assert.deepEqual(report(ctx,'point').scope.conflict,['P062']);
   assert.equal(reviewOutputs(ctx).blocked,true);

@@ -117,6 +117,7 @@ class AssetModelProbe extends MultiRolePersistence {
     equal(new AssetManagement.ModelDifference(List.of(), List.of(), List.of("P061"), List.of(), false),
         service.compareModels(WRITE, first, last));
     verifySourceRename(catalog, local);
+    verifyProduction();
     equal(frozen, service.readModel(WRITE, first));
     equal(before, service.read(WRITE, ref));
     equal(List.of(), service.compareCurrent(WRITE, ref).difference().bindingChanges());
@@ -150,5 +151,98 @@ class AssetModelProbe extends MultiRolePersistence {
     equal(List.copyOf(before.assets()), List.copyOf(after.assets()));
     equal(List.copyOf(before.groups()), List.copyOf(after.groups()));
     System.out.println("PASS D061 MATCH -> RENAME, idempotent confirmation, assets and groups unchanged");
+  }
+
+  static void verifyProduction() throws Exception {
+    var registry = service.production();
+    var key = new PointProduction.Key("P064", "P064.dp");
+    var input = new PointProduction.Input(new PointProduction.Key("P061", "P061.inlet"),
+        PointProduction.Kind.TRIGGER, "inlet");
+    var output = new PointProduction.Write(key, "dp", "FLOAT64", "MPa", true,
+        "publish", "delta", "1", List.of(input));
+    var revision = service.directory(WRITE).directoryRevision();
+    var plan = new PointProduction.Plan("pressure", "7", revision, List.of(output));
+    var back = new PointProduction.Write(input.point(), "inlet", "FLOAT64", "MPa", false, "back",
+        "delta", "1", List.of(new PointProduction.Input(key, PointProduction.Kind.VALUE, "dp")));
+    var cyclic = new PointProduction.Plan("pressure", "7", revision, List.of(output, back));
+    var blocked = registry.preview(WRITE, cyclic);
+    equal(true, blocked.issues().containsAll(List.of("DEPENDENCY_CYCLE", "DIRECT_SOURCE")));
+    equal(2, blocked.cycle().size());
+    equal(true, blocked.cycle().stream().anyMatch(e -> e.kind() == PointProduction.Kind.TRIGGER));
+    var independent = new PointProduction.Write(new PointProduction.Key("P064", "P064.outlet"), "outlet",
+        "FLOAT64", "MPa", false, "branch", "value", "1", List.of(input));
+    equal(List.of(), registry.preview(WRITE, new PointProduction.Plan("pressure", "7", revision,
+        List.of(output, independent))).issues());
+    System.out.println("PASS actual trigger cycle blocked, independent branch accepted");
+    equal(List.of(), registry.preview(WRITE, plan).issues());
+    equal(revision, service.directory(WRITE).directoryRevision());
+    equal("RESERVED", registry.reserve(WRITE, "cancelled", plan));
+    equal("RELEASED", registry.decide(WRITE, "cancelled", false));
+    reject("DECISION_CONFLICT", () -> registry.decide(WRITE, "cancelled", true));
+    equal(false, asset("P064").points().stream().anyMatch(p -> p.pointCode().equals("dp")));
+
+    var next = new PointProduction.Plan("pressure", "7", service.directory(WRITE).directoryRevision(),
+        List.of(output));
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    var gate = new java.util.concurrent.CyclicBarrier(2);
+    var contenders = new ArrayList<java.util.concurrent.Future<String>>();
+    try {
+      for (var request : List.of("first", "second")) contenders.add(pool.submit(() -> {
+        gate.await();
+        try {
+          equal("RESERVED", registry.reserve(WRITE, request, next));
+          return request;
+        } catch (io.gewu.platform.json.WireException conflict) {
+          equal("STALE_DIRECTORY", conflict.diagnostic().code());
+          return "";
+        }
+      }));
+      var winners = new ArrayList<String>();
+      for (var contender : contenders) {
+        var result = contender.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        if (!result.isEmpty()) winners.add(result);
+      }
+      equal(1, winners.size());
+      var owner = winners.get(0);
+      equal("RESERVED", registry.reserve(WRITE, owner, next));
+      equal("BOUND", registry.decide(WRITE, owner, true));
+      equal("BOUND", registry.decide(WRITE, owner, true));
+      equal("BOUND", registry.reserve(WRITE, owner, next));
+      reject("REQUEST_CONFLICT", () -> registry.reserve(WRITE, owner, plan));
+      equal(1L, asset("P064").points().stream().filter(p -> p.pointCode().equals("dp")).count());
+      equal("BOUND", registry.detail(WRITE, key).source());
+      var events = new ArrayList<PointActivity.Event>();
+      for (String value : List.of("0.65", "0.80", "0.75", "0.75", "0.85")) {
+        int n = events.size() + 1;
+        events.add(new PointActivity.Event(n, "s" + n, "2026-12-23T00:00:0" + n + "Z", value, null, null));
+      }
+      var cursors = List.of(
+          new PointActivity.Cursor("live", PointActivity.Mode.RESIDENT, 0, 5, 0, 0),
+          new PointActivity.Cursor("late", PointActivity.Mode.FIRST, 4, 5, 0, 0),
+          new PointActivity.Cursor("return", PointActivity.Mode.RESTORED, 0, 5, 2, 5));
+      var observation = new PointActivity.Window("1", 2, 1, "2026-12-23T00:00:06Z", events, cursors);
+      registry.observe(WRITE, key, observation);
+      registry.observe(WRITE, key, observation);
+      reject("STALE_POINT_WINDOW", () -> registry.observe(WRITE, key,
+          new PointActivity.Window("1", 1, 99, observation.observedAt(), events, cursors)));
+      var readers = registry.detail(WRITE, key).activity().subscriptions();
+      equal(List.of(5, 1, 5), readers.stream().map(PointActivity.Subscription::count).toList());
+      equal(3, readers.get(2).recovered());
+      events.add(new PointActivity.Event(6, "expired", "2026-12-23T00:00:20Z", null, "EXPIRED", input.point()));
+      registry.observe(WRITE, key, new PointActivity.Window("1", 2, 2, "2026-12-23T00:00:21Z", events, cursors));
+      equal(input.point(), registry.detail(WRITE, key).activity().cause());
+      equal("EXPIRED", registry.detail(WRITE, key).activity().invalidReason());
+      System.out.println("PASS point subscriptions 5/1/5, restored 3, same-position replay and expiry cause");
+      equal(1, registry.detail(WRITE, input.point()).downstream().size());
+      var readonly = new AssetManagement.Access(WRITE.space(), false, Long.MAX_VALUE);
+      equal(true, registry.detail(readonly, key).restricted());
+      equal(List.of(), registry.detail(readonly, key).upstream());
+      reject("SCOPE_DENIED", () -> registry.preview(readonly, next));
+      reject("POINT_PRODUCER_CONFLICT", () -> service.bind(WRITE, "P064", asset("P064").revision(),
+          "P064.dp", null, null, null, null));
+      System.out.println("PASS point preview, cancellation, concurrent reservation, readback and redaction");
+    } finally {
+      pool.shutdownNow();
+    }
   }
 }

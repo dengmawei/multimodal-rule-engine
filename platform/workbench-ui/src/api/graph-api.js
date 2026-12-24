@@ -1,5 +1,7 @@
 import {checkGuidance} from '../graph/port-contract.js';
 import {checkTransfer} from '../run/diagnostics.js';
+import {AssetApi} from './asset-api.js';
+import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
 import {templateSource} from './scenario-api.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
 
@@ -74,15 +76,22 @@ const requestPath=(space,kind,id)=>`/api/workbench/spaces/${identity(space)}/gra
 /** 专用图接口继续复用现有仅内存凭据、同源 HTTP 和响应额度。 */
 export class GraphApi {
   constructor(client,space){this.client=client;this.space=identity(space);}
-  outputTargets(){
-    return this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
+  async outputTargets(){
+    const targets=await this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
       array(rows,256).map(target=>{
         exactFields(target,['id','spaceId','objectId','bindingRevision','kind','fields'],
-          ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis']);
+          ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis','pointScope']);
         identity(target.id);identity(target.objectId);revision(target.bindingRevision);
         if(target.spaceId!==this.space||!['POINT','HTTP'].includes(target.kind))throw new Error('RESPONSE_INVALID');
         return {...target,authorized:true,label:target.kind==='POINT'?'虚拟测点':'HTTP'};
       }));
+    if(!targets.some(t=>t.pointScope))return targets;
+    const directory=await new AssetApi(this.client,this.space).read();
+    return targets.map(t=>attachScope(t,directory));
+  }
+  pointPreflight(plan,signal){
+    const path='/api/control/spaces/'+this.space+'/assets/point-preflight';
+    return this.client.checked(this.client.call(path,'POST',plan,signal),result=>checkReport(result,plan));
   }
   directory(after=null){
     const path=`/api/workbench/spaces/${this.space}/graph-directory`+(after?'/after/'+identity(after):'');

@@ -1,0 +1,356 @@
+package io.gewu.platform.asset;
+
+import static io.gewu.platform.asset.AssetDirectory.*;
+
+import io.gewu.platform.asset.AssetManagement.Access;
+import io.gewu.platform.asset.persistence.CatalogMapper;
+import io.gewu.platform.asset.persistence.CatalogSessions;
+import io.gewu.platform.asset.persistence.DirectoryStore;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.Revision;
+import java.util.*;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 资产侧持有点与来源。控制侧提供冻结的实际影响边，不能从规则名或同名模板推导连接。 */
+public final class PointProduction {
+  public record Key(String assetId, String businessPointId) {
+    public Key {
+      new Identity(assetId);
+      new Identity(businessPointId);
+    }
+  }
+
+  public enum Kind { VALUE, TRIGGER, STATE, MEMBER, VALIDITY, REQUIRED }
+  public record Input(Key point, Kind kind, String role) {
+    public Input {
+      Objects.requireNonNull(point);
+      Objects.requireNonNull(kind);
+      new Identity(role);
+    }
+  }
+
+  public record Write(Key point, String pointCode, String type, String unit, boolean create,
+                      String nodeId, String field, String bindingRevision, List<Input> inputs) {
+    public Write {
+      Objects.requireNonNull(point);
+      validatePoint(pointCode, pointCode, type, unit);
+      new Identity(nodeId);
+      new Identity(field);
+      new Revision(bindingRevision);
+      inputs = List.copyOf(inputs);
+      if (inputs.isEmpty() || inputs.size() > 10000) throw new IllegalArgumentException("IMPACT_REQUIRED");
+    }
+  }
+
+  public record Plan(String graphId, String graphRevision, String directoryRevision, List<Write> writes) {
+    public Plan {
+      new Identity(graphId);
+      new Revision(graphRevision);
+      new Revision(directoryRevision);
+      writes = List.copyOf(writes);
+      if (writes.isEmpty() || writes.size() > 1000) throw new IllegalArgumentException("OUTPUT_LIMIT");
+    }
+  }
+
+  public record Edge(Key from, Key to, Kind kind, String role, String graphId, String graphRevision,
+                     String nodeId, String field, String bindingRevision, String phase) {}
+  public record Check(String directoryRevision, List<String> issues, List<Edge> edges, List<Edge> cycle) {}
+  public record Detail(String spaceId, Key point, String directoryRevision, String source,
+                       List<Edge> upstream, List<Edge> downstream, boolean restricted,
+                       String bindingRevision, PointActivity.View activity) {}
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private final CatalogSessions sessions;
+
+  PointProduction(CatalogSessions sessions) {
+    this.sessions = sessions;
+  }
+
+  private record Entry(Plan plan, String phase, String request) {}
+
+  private static List<Entry> active(CatalogMapper db, String space) {
+    var result = new ArrayList<Entry>();
+    String after = "";
+    while (true) {
+      var page = db.activeProductions(space, after);
+      for (var row : page)
+        result.add(new Entry(JSON.readValue(row.planBody(), Plan.class), row.phase(), row.requestId()));
+      if (page.size() < 100) return result;
+      after = page.get(page.size() - 1).requestId();
+    }
+  }
+
+  static Set<String> occupied(CatalogMapper db, String space) {
+    var ids = new HashSet<String>();
+    for (var entry : active(db, space))
+      for (var write : entry.plan.writes) ids.add(write.point.businessPointId);
+    return ids;
+  }
+
+  private static List<Edge> edges(List<Entry> entries) {
+    var result = new ArrayList<Edge>();
+    for (var entry : entries) {
+      var plan = entry.plan;
+      for (var write : plan.writes)
+        for (var input : write.inputs)
+          result.add(new Edge(input.point, write.point, input.kind, input.role, plan.graphId,
+              plan.graphRevision, write.nodeId, write.field, write.bindingRevision, entry.phase));
+    }
+    return result;
+  }
+
+  // 迭代深搜保留回边起点和完整证据。已退出的独立分支不会被当作当前路径。
+  static List<Edge> cycle(List<Edge> edges) {
+    var outgoing = new LinkedHashMap<Key, List<Edge>>();
+    for (var edge : edges) outgoing.computeIfAbsent(edge.from, k -> new ArrayList<>()).add(edge);
+    var visited = new HashSet<Key>();
+    var path = new LinkedHashMap<Key, Edge>();
+    var stack = new ArrayDeque<Iterator<Edge>>();
+    for (var root : outgoing.keySet()) {
+      if (!visited.add(root)) continue;
+      path.put(root, null);
+      stack.push(outgoing.get(root).iterator());
+      Key current = root;
+      while (!stack.isEmpty()) {
+        if (!stack.peek().hasNext()) {
+          stack.pop();
+          var via = path.remove(current);
+          if (via != null) current = via.from;
+          continue;
+        }
+        var edge = stack.peek().next();
+        if (path.containsKey(edge.to)) {
+          var result = new ArrayList<Edge>();
+          for (var key = current; !key.equals(edge.to); key = path.get(key).from) result.add(path.get(key));
+          Collections.reverse(result);
+          result.add(edge);
+          return result;
+        }
+        if (!visited.add(edge.to)) continue;
+        current = edge.to;
+        path.put(current, edge);
+        stack.push(outgoing.getOrDefault(current, List.of()).iterator());
+      }
+    }
+    return List.of();
+  }
+
+  private static List<Edge> reach(List<Edge> edges, Collection<Key> start, boolean reverse) {
+    var index = new HashMap<Key, List<Edge>>();
+    for (var edge : edges)
+      index.computeIfAbsent(reverse ? edge.to : edge.from, k -> new ArrayList<>()).add(edge);
+    var result = new ArrayList<Edge>();
+    var seen = new HashSet<Key>();
+    var queue = new ArrayDeque<>(start);
+    while (!queue.isEmpty()) {
+      var key = queue.remove();
+      if (!seen.add(key)) continue;
+      for (var edge : index.getOrDefault(key, List.of())) {
+        result.add(edge);
+        queue.add(reverse ? edge.from : edge.to);
+      }
+    }
+    return result;
+  }
+
+  public Detail detail(Access access, Key key) {
+    access.check(false);
+    return sessions.read(db -> detail(db, access, key, false));
+  }
+
+  private Detail detail(CatalogMapper db, Access access, Key key, boolean lock) {
+      String space = access.space().value();
+      var store = new DirectoryStore(db, space);
+      store.open(lock);
+      var directory = AssetDirectory.empty();
+      store.load(directory, AssetDirectory.Kind.ASSET, List.of(key.assetId));
+      var asset = directory.assets().get(key.assetId);
+      require(asset != null, "/asset", "ASSET_NOT_FOUND");
+      var point = asset.points().stream().filter(p -> p.businessPointId().equals(key.businessPointId))
+          .findFirst().orElseThrow(() -> failure("/point", "POINT_NOT_FOUND"));
+
+      var all = edges(active(db, space));
+      var up = reach(all, List.of(key), true);
+      var down = reach(all, List.of(key), false);
+      String source = point.binding() != null ? "DIRECT" : up.isEmpty() ? "UNBOUND" : up.get(0).phase;
+      boolean hidden = !access.writable();
+      var binding = point.binding() != null ? point.binding().bindingRevision()
+          : up.isEmpty() ? null : up.get(0).bindingRevision;
+      var window = hidden || binding == null || lock ? null : readWindow(db, space, key, binding);
+      access.check(false);
+      return new Detail(space, key, store.revision(), source, hidden ? List.of() : up,
+          hidden ? List.of() : down, hidden, binding, window == null ? null : window.view());
+  }
+
+  private static PointActivity.Window readWindow(CatalogMapper db, String space, Key key, String binding) {
+    var body = db.activity(space, key.assetId, key.businessPointId, binding);
+    return body == null ? null : JSON.readValue(body, PointActivity.Window.class);
+  }
+
+  /** 仅供持有正式提交证据的宿主投影，未开放浏览器写入。按空间锁复核来源，旧代次和异文重放均拒绝。 */
+  public void observe(Access access, Key key, PointActivity.Window window) {
+    access.check(true);
+    sessions.transaction(db -> {
+      var current = detail(db, access, key, true);
+      require(Set.of("DIRECT", "BOUND").contains(current.source)
+          && window.bindingRevision().equals(current.bindingRevision), "/point", "POINT_SOURCE_CHANGED");
+      var causes = new HashSet<Key>();
+      for (var edge : current.upstream) if (edge.phase.equals("BOUND")) causes.add(edge.from);
+      for (var event : window.events())
+        require(event.cause() == null || causes.contains(event.cause()), "/point", "POINT_CAUSE_UNKNOWN");
+
+      if (window.advances(readWindow(db, current.spaceId, key, current.bindingRevision))) {
+        db.putActivity(current.spaceId, key.assetId, key.businessPointId, current.bindingRevision,
+            JSON.writeValueAsString(window));
+      }
+      access.check(true);
+      return null;
+    });
+  }
+
+  /** 只读候选不能登记边或签发运行许可。范围修订变化后必须重新核对。 */
+  public Check preview(Access access, Plan plan) {
+    access.check(true);
+    return sessions.read(db -> {
+      var store = new DirectoryStore(db, access.space().value());
+      store.open(false);
+      var result = inspect(db, store, access, plan, null);
+      access.check(true);
+      return result;
+    });
+  }
+
+  private static Check inspect(CatalogMapper db, DirectoryStore store, Access access, Plan plan, String committing) {
+    var issues = new LinkedHashSet<String>();
+    var revision = store.revision();
+    if (!plan.directoryRevision.equals(revision)) issues.add("STALE_DIRECTORY");
+    var entries = active(db, access.space().value());
+    entries.removeIf(entry -> entry.request.equals(committing));
+    var occupied = new HashSet<String>();
+    var sources = new HashSet<Key>();
+    for (var entry : entries) {
+      for (var write : entry.plan.writes) {
+        occupied.add(write.point.businessPointId);
+        if (entry.phase.equals("BOUND")) sources.add(write.point);
+      }
+    }
+
+    var ids = new LinkedHashSet<String>();
+    var outputs = new LinkedHashSet<Key>();
+    for (var write : plan.writes) {
+      outputs.add(write.point);
+      ids.add(write.point.assetId);
+      for (var input : write.inputs) ids.add(input.point.assetId);
+    }
+    var directory = AssetDirectory.empty();
+    store.load(directory, AssetDirectory.Kind.ASSET, List.copyOf(ids));
+    var assets = directory.assets();
+    store.load(directory, AssetDirectory.Kind.TEMPLATE,
+        assets.values().stream().map(Asset::templateId).distinct().toList());
+    var versions = store.versions(directory.templates().values());
+    var points = new HashMap<Key, Point>();
+    for (var asset : assets.values())
+      for (var p : asset.points()) {
+        var key = new Key(asset.assetId(), p.businessPointId());
+        points.put(key, p);
+        if (p.binding() != null) sources.add(key);
+      }
+
+    var additions = new ArrayList<String>();
+    var newCodes = new HashMap<String, Set<String>>();
+    for (var write : plan.writes) {
+      var key = write.point;
+      var asset = assets.get(key.assetId);
+      if (!occupied.add(key.businessPointId)) issues.add("POINT_PRODUCER_CONFLICT");
+      if (asset == null) issues.add("ASSET_NOT_FOUND");
+      else if (write.create) {
+        additions.add(key.businessPointId);
+        var version = AssetModel.version(versions, asset.templateId(), store.inherited().get(key.assetId));
+        if (!version.allowExtensions() || !newCodes.computeIfAbsent(key.assetId, id -> new HashSet<>()).add(write.pointCode)
+            || asset.points().stream().anyMatch(p -> p.pointCode().equals(write.pointCode)))
+          issues.add("CREATE_CONFLICT");
+      } else {
+        var point = points.get(key);
+        if (point == null || !point.pointCode().equals(write.pointCode)
+            || !point.type().equals(write.type) || !point.unit().equals(write.unit)) issues.add("POINT_MISMATCH");
+        else if (point.binding() != null) issues.add("DIRECT_SOURCE");
+      }
+      for (var input : write.inputs)
+        if (!sources.contains(input.point) && !outputs.contains(input.point)) issues.add("UNBOUND_INPUT");
+    }
+    if (store.occupied(AssetDirectory.Kind.ASSET, additions)) issues.add("CREATE_CONFLICT");
+
+    entries.add(new Entry(plan, "CANDIDATE", null));
+    var all = edges(entries);
+    var loop = cycle(all);
+    if (!loop.isEmpty()) issues.add("DEPENDENCY_CYCLE");
+    var paths = new LinkedHashSet<>(reach(all, outputs, true));
+    paths.addAll(reach(all, outputs, false));
+    return new Check(revision, List.copyOf(issues), List.copyOf(paths), loop);
+  }
+
+  /** 只供持有已核权冻结计划的控制宿主调用。原请求同文重试，释放只允许发生在发布决定前。 */
+  public String reserve(Access access, String request, Plan plan) {
+    access.check(true);
+    new Identity(request);
+    String body = JSON.writeValueAsString(plan);
+    String space = access.space().value();
+    return sessions.transaction(db -> {
+      var store = new DirectoryStore(db, space);
+      store.open(true);
+      var prior = db.production(space, request);
+      if (prior != null) {
+        require(prior.planBody().equals(body), "/request", "REQUEST_CONFLICT");
+        access.check(true);
+        return prior.phase();
+      }
+
+      var check = inspect(db, store, access, plan, null);
+      if (!check.issues.isEmpty()) throw failure("/writes", check.issues.get(0));
+      db.reserveProduction(space, request, body);
+      db.edited(space);
+      access.check(true);
+      return "RESERVED";
+    });
+  }
+
+  public String decide(Access access, String request, boolean commit) {
+    access.check(true);
+    new Identity(request);
+    String space = access.space().value();
+    return sessions.transaction(db -> {
+      var store = new DirectoryStore(db, space);
+      store.open(true);
+      var prior = db.production(space, request);
+      String phase = commit ? "BOUND" : "RELEASED";
+      require(prior != null, "/request", "REQUEST_NOT_FOUND");
+      if (prior.phase().equals(phase)) {
+        access.check(true);
+        return phase;
+      }
+      require(prior.phase().equals("RESERVED"), "/request", "DECISION_CONFLICT");
+      if (commit) {
+        var plan = JSON.readValue(prior.planBody(), Plan.class);
+        var expected = new java.math.BigInteger(plan.directoryRevision).add(java.math.BigInteger.ONE).toString();
+        var current = new Plan(plan.graphId, plan.graphRevision, expected, plan.writes);
+        var check = inspect(db, store, access, current, request);
+        if (!check.issues.isEmpty()) throw failure("/writes", check.issues.get(0));
+        var directory = AssetDirectory.empty();
+        var additions = plan.writes.stream().filter(Write::create).toList();
+        store.load(directory, AssetDirectory.Kind.ASSET,
+            additions.stream().map(w -> w.point.assetId).distinct().toList());
+        var before = new TreeMap<>(directory.assets());
+        for (var write : additions) {
+          var asset = directory.assets().get(write.point.assetId);
+          directory.extend(asset, new Extension(write.point.businessPointId, write.pointCode,
+              write.pointCode, write.type, write.unit));
+        }
+        store.appendPoints(before, directory.assets());
+      }
+      require(db.finishProduction(space, request, phase) == 1, "/request", "DECISION_CONFLICT");
+      db.edited(space);
+      access.check(true);
+      return phase;
+    });
+  }
+}

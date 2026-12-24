@@ -47,6 +47,10 @@ public final class AssetManagement {
     this.catalog = catalog;
   }
 
+  public PointProduction production() {
+    return new PointProduction(sessions);
+  }
+
   public View directory(Access access) {
     access.check(false);
     return sessions.read(mapper -> {
@@ -285,6 +289,8 @@ public final class AssetManagement {
       var directory = AssetDirectory.empty();
       store.load(directory, Kind.ASSET, List.of(id));
       var asset = directory.asset(id, expected);
+      require(!PointProduction.occupied(mapper, access.space().value()).contains(business),
+          "/businessPointId", "POINT_PRODUCER_CONFLICT");
       var stream = stream(mapper, access, origin);
       var row = new CatalogMapper.Row(new Identity(device).value(), path, new Identity(acquisition).value());
       require(mapper.selectPoints(stream.ref(), List.of(device)).contains(row),

@@ -66,6 +66,12 @@ const pending=computed(()=>{
     }));
     editor=withReferences({graph,editor},node,refs);
   }
+  const intents=new Map(Object.entries(editor.pointIntents??{}));
+  for(const [node,change] of changes.value){
+    if(change.intent)intents.set(node,change.intent);
+    else intents.delete(node);
+  }
+  if(intents.size||editor.pointIntents)editor={...editor,pointIntents:Object.fromEntries(intents)};
   return {graph,editor};
 });
 const context=computed(()=>{
@@ -76,14 +82,14 @@ const context=computed(()=>{
   return {...base,spaceId:base.space,objectId:objectId.value,ruleVersion:version.value,
     graph:pending.value.graph,analysis:props.state.analysis,
     analysisCurrent:props.state.analysisCurrent&&!props.state.analyzing&&!props.state.error,
-    targets:targets.value,references};
+    targets:targets.value,references,intents:pending.value.editor.pointIntents};
 });
 const editable=computed(()=>props.writable&&validVersion.value&&!!objectId.value&&!loading.value&&
   !failed.value&&context.value.analysisCurrent);
 const canApply=computed(()=>editable.value&&changes.value.size>0&&panel.review(context.value).rows
   .every(row=>!changes.value.has(row.node.nodeId)||(!row.issues.length&&props.available(row.node))));
 function stage(change){
-  if(!editable.value||change.binding.nodeId!==selected.value||change.intent)return;
+  if(!editable.value||change.binding.nodeId!==selected.value)return;
   changes.value=new Map(changes.value).set(selected.value,change);
 }
 function apply(){

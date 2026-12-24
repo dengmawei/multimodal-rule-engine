@@ -8,6 +8,19 @@ import org.apache.ibatis.annotations.Param;
 
 /** 写入使用稳定唯一键。命中旧键时由应用层核实存量内容，冲突不得覆盖。 */
 public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
+  String activity(@Param("space") String space, @Param("asset") String asset,
+                  @Param("point") String point, @Param("binding") String binding);
+  void putActivity(@Param("space") String space, @Param("asset") String asset, @Param("point") String point,
+                   @Param("binding") String binding, @Param("body") String body);
+
+  record Production(String requestId, String phase, String planBody) {}
+  Production production(@Param("space") String space, @Param("request") String request);
+  List<Production> activeProductions(@Param("space") String space, @Param("after") String after);
+  void reserveProduction(@Param("space") String space, @Param("request") String request,
+                         @Param("body") String body);
+  int finishProduction(@Param("space") String space, @Param("request") String request,
+                       @Param("phase") String phase);
+
   record Row(String deviceId, String path, String pointId) {}
 
   void ensureDirectory(@Param("space") String space);
