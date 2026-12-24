@@ -32,7 +32,7 @@ async function fixture(req,res,next) {
     if (s.conflict) return send({code:'CONTROL_REVISION_CONFLICT'},409);
     if (s.lost) return send({code:'RESULT_UNKNOWN'},504);
     s.instance=intent.action==='RESUME'?'RUNNING':intent.action==='STOP'?'STOPPED':'PAUSED';
-    return send({...intent,phase:'CONFIRMED'});
+    return send({...intent,phase:'CONFIRMED',revision:'5',instance:s.instance,effectiveOperation:intent.operationId});
   }
   if (pathname===base) {
     s.reads++;
@@ -51,7 +51,7 @@ async function fixture(req,res,next) {
   if (intent && pathname===base+'/'+intent.operationId+'/commands/'+intent.requestId) {
     s.verified.push(intent.requestId);
     s.instance='PAUSED';
-    return send({...intent,phase:'CONFIRMED'});
+    return send({...intent,phase:'CONFIRMED',revision:'5',instance:s.instance,effectiveOperation:intent.operationId});
   }
   const query=Object.fromEntries(searchParams);
   s.checks.push(query);
@@ -334,6 +334,30 @@ test('commands 确认后单写，按原请求查证，授权变化和竞争拒�
   await button(page,'结束核对').click();
   await expect(page.locator('.obs-commands')).toContainText('当前仅可观察');
   expect(state.posts.map(p=>p.action)).toEqual(['PAUSE','RESUME','STOP','PAUSE']);
+});
+test('版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认',async({page})=>{
+  let actions=[],to='V4';
+  state.project=({items})=>Object.assign(items[0],{actions,latestVersion:to,
+    transfer:{segments:[],commitSeq:'3',nextPosition:'23'},
+    ACTIVATE:{from:'V3',to,affected:[],differences:[]}});
+  await login(page,'run&operation=op-1&group=G1');
+  const activate=button(page,'切换版本'),confirm=button(page,'核对并切换版本');
+  await expect(page.locator('.obs-commands')).toContainText('上游依赖与状态格式兼容');
+  await expect(activate).toHaveCount(0);
+  actions=['ACTIVATE'];
+  await button(page,'刷新观测').click();
+  await activate.click();
+  await expect(confirm).toBeEnabled();
+  to='V5';
+  await button(page,'刷新观测').click();
+  await expect(confirm).toHaveCount(0);
+  await activate.click();
+  await expect(confirm).toBeEnabled();
+  actions=[];
+  await button(page,'刷新观测').click();
+  await expect(confirm).toHaveCount(0);
+  await expect(activate).toHaveCount(0);
+  expect(state.posts).toEqual([]);
 });
 test('controlScope 失效意图不再可提交，离页后仍按原运行核对',async({page})=>{
   await login(page,'run&operation=op-1&group=G1&node=mean');
