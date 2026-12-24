@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {bindResults} from '../acceptance/pump-journey/bridge.mjs';
 import {directorySample} from '../acceptance/pump-journey/sample.mjs';
 import {observations} from '../acceptance/pump-journey/observations.mjs';
 import {buildScope,pressureGroups,settingsFrom} from '../../src/graph/batch/pressure-scope.js';
@@ -77,4 +79,41 @@ test('回执错配不得结清，已确认目标和缺尝试目标不发查证',
   }
   assert.deepEqual(calls,['GET']);
   assert.equal(b.state,'UNKNOWN');
+});
+
+for (const mode of ['local','hybrid']) test(mode+' 联验归档的提交、订阅和原回执相互吻合',()=>{
+  const path=new URL('../../../docs/pump-journey/linked/'+mode+'.json',import.meta.url);
+  const {result,checks,answers,receipts}=JSON.parse(readFileSync(path));
+  const data=repaired(mode);
+  const project=()=>bindResults(observations(mode,data,review(data).scope),result);
+  checkProjection('plant-a',{spaceId:'plant-a',sequence:'1',observedAt:'2026-12-22T02:00:20Z',items:project()});
+  assert.deepEqual([result.U,result.V,result.H].map(r=>[r.commitSeq,r.nextPosition]),[[1,100],[1,103],[6,4]]);
+  for (const [reader,key,count,invalid] of [['V','P061-16000',2,0],['H','GB20-16000',3,1]]) {
+    const view=result[reader+'-subscription'],[sub]=view.subscriptions;
+    const event=result[key].point??result[key];
+    assert.equal('sha256:'+view.eventId,event.updateId);
+    assert.deepEqual([sub.id,sub.state,sub.verifiedThrough,sub.count,sub.invalidations],
+      [reader,'CURRENT',String(count+invalid),count,invalid]);
+  }
+  assert.equal(checks.length,2);
+  assert.deepEqual(checks[0],checks[1]);
+  assert.deepEqual(answers.map(r=>r.state),['UNKNOWN','ACKNOWLEDGED']);
+  assert.deepEqual(receipts.requestsA.map(r=>r.method),['PUT']);
+  assert.deepEqual(receipts.requestsB.map(r=>[r.method,r.fault]),[['PUT','LOST'],['GET','UNAVAILABLE'],['GET','NONE']]);
+  for (const target of result.deliveries) {
+    const id=target.targetId;
+    const effects=receipts['effects'+id];
+    assert.deepEqual(Object.keys(effects),[target.effectId]);
+    const {payload,proof,attemptId}=effects[target.effectId];
+    assert.equal('sha256:'+createHash('sha256').update(payload).digest('hex'),target.payloadDigest);
+    const body=JSON.parse(payload);
+    assert.equal(body.outputId,result['waiting-18000'].outputId.value);
+    assert.deepEqual([body.fields.mean,body.eventTime.epochSeconds,body.plannedAt],[.79,16,20000]);
+    assert.equal(proof.receiptId,id==='A'?target.receiptId:answers[1].receiptId);
+    const records=[target,...receipts['requests'+id],...id==='B'?[...checks,...answers]:[]];
+    for (const row of records) assert.deepEqual([row.effectId,row.attemptId,row.payloadDigest],
+      [proof.effectId,attemptId,proof.payloadDigest]);
+  }
+  result['GB20-15000'].expired=['P062'];
+  assert.throws(project,assert.AssertionError);
 });

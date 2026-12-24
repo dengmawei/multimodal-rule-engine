@@ -1,0 +1,25 @@
+"""在 platform 下运行，只编译联验探针。依赖前一步 Maven 的测试类和本机类路径。"""
+import os
+from pathlib import Path
+import subprocess
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[4]
+src = Path(__file__).resolve().parent
+out = root / "target" / "journey-classes"
+out.mkdir(parents=True, exist_ok=True)
+paths = [str(out), str(root / "asset-service/target/classes")]
+for module, case in [("field-calculation", "FieldPipelineIT"), ("member-aggregation", "MemberPipelineIT")]:
+    target = root / "operator-examples" / module / "target"
+    report, = (target / "surefire-reports").glob("TEST-*." + case + ".xml")
+    suite = ET.parse(report)
+    if int(suite.getroot().get("tests")) < 1 or any(suite.findall(".//" + tag) for tag in ("error", "failure", "skipped")):
+        raise RuntimeError(f"需先运行通过 {case}")
+    cp = suite.find(".//property[@name='java.class.path']").get("value")
+    paths.extend(cp.split(os.pathsep))
+
+cp = os.pathsep.join(dict.fromkeys(paths)).replace("\\", "/")
+args = out / "classpath.args"
+args.write_text(f'-cp "{cp}"\n', encoding="utf-8")
+subprocess.run(["javac", "--release", "17", "-encoding", "UTF-8", "@" + str(args),
+                "-d", out, src / "PumpOperators.java", src / "PumpJourney.java", src / "PressureSubscriptions.java"], check=True)

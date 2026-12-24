@@ -2,7 +2,9 @@
 
 [#89](https://github.com/dengmawei/multimodal-rule-engine/issues/89) · 2026-12-24 北京时间 · main 基线 `9576e4c` · [用例 aff9092](https://github.com/dengmawei/multimodal-rule-engine/commit/aff90928c469b704f032762112d38f252c9908c1)
 
-**保留工单待联调。** 已验证两套来源的页面流程，并分项实测资产、计算、交付。仍缺同一批正式运行中 U 的点更新被 V 接管、V 的均值与失效被 H 接管、H 的原尝试与接收端一致的证据。测试只新增到 workbench-ui/tests 和本目录，未改生产代码、配置、权限或存储。
+**第 7 批百泵联验通过。** 独立与混合两轮都从 Chrome 保存的范围出发，在隔离环境将 U、V、H 串到同一批点更新和原回执。[联合记录及复跑步骤](linked/README.md)区分了实际执行的算子、Kafka、HTTP 与测试代管的控制入口、订阅和时钟。没有改生产代码、配置、权限或存储。完整双模式代理验收留给第 9 批。
+
+以下保留 [#98](https://github.com/dengmawei/multimodal-rule-engine/pull/98) 的固定响应和分项实测。初轮三条规则各用一组输入，当时未签收。下文各项结果及限制均以初轮为准。
 
 同步 [#97](https://github.com/dengmawei/multimodal-rule-engine/pull/97) 后在 `29831ef` 重跑 193 项前端单测及 3 项新增 Chrome 用例，均通过。该合并涉及均温 Worker 和旧控制入口，百泵脚本未指定旧生命周期选项。下文 Maven、服务联验、截图和 12 项浏览器回归均取自同步前，未在新基线上重跑服务。
 
@@ -50,7 +52,7 @@
 
 另跑 Worker [HttpDeliveryIT](../../worker-service/src/test/java/io/gewu/platform/worker/commit/HttpDeliveryIT.java) 及[独立校验](../http-delivery/worker/verify_receipts.py)。A 为 4 请求、4 笔确认，B 为 8 请求、3 笔确认。两个接收端文件与归档一致，积压文件仅经过毫秒数不同，轮次文件仅集群和主题标识不同。该双目标故障专项没有百泵输入。
 
-## 待联验范围
+## 初轮差异和正式环境交接
 
 [批量应用 #73](https://github.com/dengmawei/multimodal-rule-engine/issues/73)、[测点 #74](https://github.com/dengmawei/multimodal-rule-engine/issues/74) 已关闭。[发布 #75](https://github.com/dengmawei/multimodal-rule-engine/issues/75)、[运行 #45](https://github.com/dengmawei/multimodal-rule-engine/issues/45)、[诊断 #76](https://github.com/dengmawei/multimodal-rule-engine/issues/76) 尚开放。C50、C52、C53、C68 是实施计划代号。核对本地任务草案和主线，尚未取得这四项串联同一批运行的正式样本。
 

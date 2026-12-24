@@ -4,7 +4,9 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {at,directorySample} from '../acceptance/pump-journey/sample.mjs';
 import {observations,pointObservation} from '../acceptance/pump-journey/observations.mjs';
+import {bindResults,startJourney} from '../acceptance/pump-journey/bridge.mjs';
 
+const linked=process.env.PUMP_JOURNEY_LINKED==='1';
 const evidence=process.env.PUMP_JOURNEY_EVIDENCE;
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const rows=page=>page.locator('button.obs-row:visible');
@@ -32,7 +34,7 @@ async function connect(page,target) {
 async function serve(page,mode) {
   const {data,catalog}=directorySample(mode);
   const graphId='U',title='同泵压差生产';
-  const state={data,writes:[],checks:[],errors:[],sequence:0,confirmed:false};
+  const state={data,writes:[],checks:[],answers:[],errors:[],sequence:0,confirmed:false};
   page.on('pageerror',e=>state.errors.push(e.message));
   await page.route('**/workbench-runtime.json',r=>r.fulfill({json:{pluginOrigin:'http://localhost:54000'}}));
   await page.route(origin+'/api/**',async route=>{
@@ -76,11 +78,17 @@ async function serve(page,mode) {
       actions:[],instance:'IDLE',published:null,run:null,reason:null});
     if (path.endsWith('/runs')) {
       const items=state.editor?observations(mode,data,state.editor.pressureScope,state.confirmed):[];
+      if (state.result) bindResults(items,state.result,state.confirmed?state.answers.at(-1):null);
       return send({spaceId,sequence:String(++state.sequence),observedAt:at(20000+state.sequence),fresh:true,items});
     }
     if (path.endsWith('/runs/'+mode+'-H/deliveries')) {
       const query=Object.fromEntries(url.searchParams);
       state.checks.push(query);
+      if (state.bridge) {
+        const answer=await state.bridge.exchange(query);
+        state.answers.push(answer);
+        return send({...query,...answer});
+      }
       return send({...query,...state.checks.length===1?{state:'UNKNOWN'}:{state:'ACKNOWLEDGED',receiptId:'receipt-B'}});
     }
     return send({code:'NOT_FOUND'},404);
@@ -89,7 +97,7 @@ async function serve(page,mode) {
 }
 
 for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行与原回执查证',async({page})=>{
-  test.setTimeout(60000);
+  test.setTimeout(linked?180000:60000);
   await page.setViewportSize({width:1440,height:1000});
   const state=await serve(page,mode);
   const shot=name=>capture(page,mode+'-'+name);
@@ -123,6 +131,11 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   expect(scope.members.map(r=>r.id)).toEqual(ids.filter(id=>id!=='P062'));
   for (const member of scope.members) expect(member.points).toEqual([[member.id+'.inlet','1'],[member.id+'.outlet','1']]);
 
+  if (linked) {
+    state.bridge=startJourney(mode);
+    page.once('close',()=>state.bridge.close());
+    state.result=await state.bridge.exchange(scope);
+  }
   await connect(page,'home');
   await expect(button(page,'运行中实例 3')).toBeVisible();
   await button(page,'运行中实例 3').click();
@@ -173,18 +186,20 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   await expect(button(page,'查询原回执')).toHaveCount(0);
   await shot('period');
   await button(page,'返回实时').click();
-  await expect(targets).toContainText('回执 receipt-A');
+  await expect(targets).toContainText(linked?'回执 saved-A-1':'回执 receipt-A');
   await button(page,'查询原回执').click();
   await expect(targets).toContainText('仍待核实');
   await shot('unknown');
   await button(page,'查询原回执').click();
-  await expect(targets).toContainText('已确认回执 receipt-B');
+  await expect(targets).toContainText(linked?'已确认回执 saved-B-1':'已确认回执 receipt-B');
   await expect(targets).toContainText('回执待确认');
   const [first,second]=state.checks;
   expect(state.checks).toHaveLength(2);
+  const key=state.result?.deliveries[1]??{outputId:'GB20-16',bindingVersion:'7',effectId:mode+'-effect-B',
+    attemptId:mode+'-try-B',payloadDigest:expect.stringMatching(/^sha256:[0-9a-f]{64}$/)};
   expect(first).toEqual({spaceId,operationId:mode+'-H',runScope:mode+'-run-H',ownerEpoch:'7',version:'V5',
-    groupId:'GB20',outputId:'GB20-16',targetId:'B',bindingVersion:'7',effectId:mode+'-effect-B',
-    attemptId:mode+'-try-B',payloadDigest:expect.stringMatching(/^sha256:[0-9a-f]{64}$/)});
+    groupId:'GB20',targetId:'B',outputId:key.outputId,bindingVersion:key.bindingVersion,effectId:key.effectId,
+    attemptId:key.attemptId,payloadDigest:key.payloadDigest});
   expect(second).toEqual(first);
   state.confirmed=true;
   await button(page,'刷新观测').click();
@@ -197,8 +212,10 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   expect(state.writes).toEqual(['POST /api/control/spaces/plant-a/assets/bindings',
     'POST /api/workbench/spaces/plant-a/graphs/U/saves']);
   expect(state.errors).toEqual([]);
+  const linkedEvidence=linked?{result:state.result,answers:state.answers,receipts:await state.bridge.finish()}:{};
   if (evidence) await writeFile(join(evidence,mode+'.json'),JSON.stringify({
-    source:'fixture',stream:state.data.assets[0].points[0].binding.stream,writes:state.writes,checks:state.checks
+    source:linked?'fixture-api+kafka+http':'fixture',stream:state.data.assets[0].points[0].binding.stream,
+    writes:state.writes,checks:state.checks,...linkedEvidence
   },null,2)+'\n');
 });
 

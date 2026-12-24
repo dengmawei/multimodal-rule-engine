@@ -12,6 +12,28 @@ import tools.jackson.databind.json.JsonMapper;
 public final class PressureSubscriptions {
   private static final Instant START = Instant.parse("2026-12-22T02:00:00Z");
 
+  /** 以生产者和订阅者各自回读的原文对账。仅核对同一绑定内的连续次序。 */
+  public static View verify(String reader, List<String> produced, List<String> consumed) {
+    if (produced.isEmpty() || !produced.equals(consumed)) throw new AssertionError("上下游点更新不一致");
+    var events = new ArrayList<Event>();
+    var mapper = JsonMapper.builder().build();
+    for (String raw : produced) {
+      var update = mapper.readTree(raw);
+      var time = update.get("eventTime");
+      var at = START.plusSeconds(time.get("epochSeconds").asLong()).plusNanos(time.get("nanoAdjustment").asLong());
+      boolean invalid = update.get("kind").asString().equals("INVALIDATED");
+      String value = invalid ? null : update.get("fields").get(reader.equals("V") ? "dp" : "mean").asString();
+      events.add(new Event(events.size() + 1, update.get("updateId").asString().substring(7), at.toString(), value,
+          invalid ? "UPSTREAM_EXPIRED" : null, invalid ? new PointProduction.Key("P061", "P061.dp") : null));
+    }
+    var cursor = new Cursor(reader, Mode.RESIDENT, 0, consumed.size(), 0, 0);
+    var view = new Window("1", 7, 1, START.plusSeconds(20).toString(), events, List.of(cursor)).view();
+    var sub = view.subscriptions().get(0);
+    if (!sub.state().equals("CURRENT") || sub.count() != (reader.equals("V") ? 2 : 3)
+        || sub.invalidations() != (reader.equals("V") ? 0 : 1)) throw new AssertionError("订阅计数异常");
+    return view;
+  }
+
   public static void main(String[] args) throws Exception {
     var events = new ArrayList<Event>();
     // 仅取单点已提交值，绝不能用 HTTP 投递或重试次数推进订阅位置。
