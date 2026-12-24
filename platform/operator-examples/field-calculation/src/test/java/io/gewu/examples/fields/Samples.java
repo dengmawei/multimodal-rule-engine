@@ -53,8 +53,12 @@ public final class Samples {
 
   public static SamplingGroup sample(MultiRoleSnapshot snapshot, String asset, long offset, long millis,
       Map<String, Double> readings) {
-    var source = new RecordPosition(STREAM, 0, offset);
-    var device = id("device." + asset);
+    return sample(snapshot, asset, STREAM, id("device." + asset), offset, millis, readings);
+  }
+
+  public static SamplingGroup sample(MultiRoleSnapshot snapshot, String asset, StreamRef stream, Identity device,
+      long offset, long millis, Map<String, Double> readings) {
+    var source = new RecordPosition(stream, 0, offset);
     var points = new HashSet<Identity>();
     var inputs = new ArrayList<InputEvent>();
     var resolver = snapshot.resolver();
@@ -65,7 +69,7 @@ public final class Samples {
       points.add(field.pointCode());
       inputs.add(DataInput.reading(resolver.resolve(reading).orElseThrow(), id("event." + offset + "." + inputs.size())));
     }
-    var rule = new SamplingEvent.Rule(new SourceCatalog.DeviceKey(SourceCatalog.Source.of(STREAM), device), id(asset),
+    var rule = new SamplingEvent.Rule(new SourceCatalog.DeviceKey(SourceCatalog.Source.of(stream), device), id(asset),
         SamplingEvent.Policy.PER_REPORT, snapshot.content().componentRoles().keySet());
     var report = new SamplingEvent.Report(source, device, millis, points,
         PackageDigest.ofBytes(new TreeMap<>(readings).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));

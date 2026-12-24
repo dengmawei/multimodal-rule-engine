@@ -1,5 +1,7 @@
 # F3、F4 验证记录
 
+后续[双 Worker 和 Chrome 联验](joint.md)已补充接管、真实代理、换版预检和只读页面证据。下文保留首次验证时的范围。
+
 2026-12-24 北京时间 · [#88](https://github.com/dengmawei/multimodal-rule-engine/issues/88) · 主线基线 `cace99501c27edea1bb85e2b1085330de13a7e07` · 整合提交 `e55ae69979aa8069bbae5f935319031d3e9fc250` · 并发探针修正 `11263833f86075cd086230e2436f953bdaf7e352`。Windows 11，Temurin 17.0.19，Maven 3.9.10，Python 3.11，MySQL Community 8.0.46 / InnoDB。
 
 ## 本机验证
