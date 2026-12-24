@@ -1,0 +1,25 @@
+{
+  "seq": 3,
+  "reads": 3,
+  "epoch": "7",
+  "instance": "RUNNING",
+  "posts": [],
+  "verified": [],
+  "checks": [
+    {
+      "spaceId": "plant",
+      "operationId": "pressure-run",
+      "runScope": "run-2",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "groupId": "GB20",
+      "outputId": "out-102",
+      "effectId": "effect-B",
+      "targetId": "B",
+      "bindingVersion": "7",
+      "attemptId": "try-B",
+      "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "errors": []
+}

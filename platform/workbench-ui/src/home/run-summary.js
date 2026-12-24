@@ -9,7 +9,8 @@ function corroborated(row,node) {
   switch(row.cause) {
     case 'MISSING':
       return row.calculation==='WAITING' && node.state==='WAITING' &&
-        row.members.some(m=>m.state==='MISSING'||m.state==='EXPIRED');
+        row.members.some(m=>m.state==='MISSING'||m.state==='EXPIRED'||
+          (m.state==='INVALIDATED'&&!!m.invalidReason));
     case 'FAILED':
       return row.calculation==='FAILED' && node.state==='FAILED';
     case 'PENDING':
@@ -84,7 +85,7 @@ export function emptyFilters() {
 export function memberFacts(members) {
   const counts=new Map();
   for (const {state} of members) counts.set(state,(counts.get(state)??0)+1);
-  return [['VALID','有效'],['EXPIRED','到期'],['MISSING','缺少'],['RECOVERED','已恢复']]
+  return [['VALID','有效'],['EXPIRED','到期'],['INVALIDATED','明确失效'],['MISSING','缺少'],['RECOVERED','已恢复']]
     .filter(([state])=>counts.has(state))
     .map(([state,name])=>name+' '+counts.get(state)).join(' · ');
 }
