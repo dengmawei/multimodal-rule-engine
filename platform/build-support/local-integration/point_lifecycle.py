@@ -4,6 +4,7 @@ import json
 import pymysql
 from urllib.parse import urlsplit
 import time
+import uuid
 from confluent_kafka import Producer
 
 from fixture import PLATFORM, check, request, write
@@ -12,7 +13,7 @@ from point_workbench import browser, setup
 
 def verify_lifecycle(env, output):
     resources = {}
-    _, data = setup(env, lifecycle=resources)
+    _, data = setup(env, lifecycle=resources, planning_budget_millis=env.tools.planning_budget_millis)
     graph = browser(data, output, "create")["graph"]
     space = data["snapshot"]["ref"]["spaceId"]
     base = f"/api/control/spaces/{space}"
@@ -50,6 +51,21 @@ def verify_lifecycle(env, output):
     run = publish["run"]
     release = publish["release"]
     evidence = {"graph": graph, "release": release, "operation": run, "readOnlyDenied": True}
+    # 只读身份携带真实运行身份和当前修订也不能激活。请求前尚无采样，启动只进入等待。
+    waiting = wait_for("RUNNING", 0)
+    check(not waiting["deliveries"] and not waiting["frames"], "output before first sample")
+    check(waiting["calculation"] == "WAITING" and waiting["cause"] == "MISSING"
+          and {m["assetId"]: m["state"] for m in waiting["members"]} == {"P101": "MISSING", "P102": "MISSING"},
+          "bound members must wait for first readings")
+    identity = ("operationId", "runScope", "version", "controlRevision", "ownerEpoch")
+    intent = {key: waiting[key] for key in identity}
+    intent.update(action="ACTIVATE", requestId=str(uuid.uuid4()))
+    denied = request(data["number"], base + "/runs/" + run + "/commands", "POST",
+                     json.dumps(intent).encode(), {"Authorization": "Bearer " + resources["reader"],
+                                                    "Content-Type": "application/json"}, expected=403)
+    unchanged = wait_for("RUNNING", 0)
+    check(all(unchanged[key] == waiting[key] for key in identity), "activation changed the run")
+    evidence.update(waiting=waiting, deniedActivation=dict(intent=intent, status=403, code=json.loads(denied)["code"]))
     send(0)
     send(1)
     evidence["started"] = wait_for("RUNNING", 2)
@@ -110,6 +126,8 @@ def verify_lifecycle(env, output):
               for out in item["update"]["outputs"]]
     check(values == [25, 30], "unexpected mean")
     actions = sorted(item["intent"]["action"] for item in receipts if item["phase"] == "CONFIRMED")
+    check(all(item["intent"]["requestId"] != intent["requestId"] for item in receipts),
+          "unauthorized activation recorded")
     check(actions == ["PAUSE", "PUBLISH", "RESUME", "START", "STOP"], "command count mismatch")
     evidence.update(committedMeans=values, commands=actions, kafkaOffsets=[0, 1, 2, 3])
     write(output / "progress.json", json.dumps(evidence, ensure_ascii=False, indent=2))

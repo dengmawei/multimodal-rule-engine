@@ -2,6 +2,7 @@ import {chromium, expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {checkReport,reasons} from '../../src/graph/outputs/point-dependencies.js';
 
 // 浏览器与 API 均只连接本轮回环代理。凭据从标准输入读取，不进 URL、截图和报告。
 const {number, space, tokens, output} = JSON.parse(readFileSync(0, 'utf8'));
@@ -89,10 +90,25 @@ try {
       nodeId: 'point', field: 'value', bindingRevision: '8',
       inputs: [{point: key(code), kind: 'TRIGGER', role: code}]}]
   });
+  // 与发布页使用同一套修订和候选边校验。上游未绑定要阻断，已有绑定无需等待首个读数。
+  async function preview(input, previous = true) {
+    const plan = candidate(input);
+    const path = previous ? preflight : base + '/point-preflight';
+    return checkReport(await request(writer, 'assets', path, plan, 200), plan);
+  }
+  const missing = await preview('unbound');
+  assert.deepEqual(missing.issues, ['UNBOUND_INPUT']);
+  assert.match(reasons[missing.issues[0]], /尚未绑定/);
+  const conflict = await preview('direct', false);
+  assert.deepEqual(conflict.issues, ['POINT_PRODUCER_CONFLICT']);
+  const upstream = await request(writer, 'assets', base + '/instances/P101/points/P101.direct/dependencies',
+    undefined, 200);
+  assert.equal(upstream.source, 'BOUND');
+  assert.equal(upstream.activity, null);
   // 同图独立输出可用。读另一支时才与待决 STATE 边闭环。
-  const valid = await request(writer, 'assets', preflight, candidate('direct'), 200);
+  const valid = await preview('direct');
   assert.deepEqual(valid.issues, []);
-  const cycle = await request(writer, 'assets', preflight, candidate('extra'), 200);
+  const cycle = await preview('extra');
   assert.deepEqual(cycle.issues, ['DEPENDENCY_CYCLE']);
   assert.deepEqual(cycle.cycle.map(e => e.phase + '/' + e.kind).sort(), ['CANDIDATE/TRIGGER', 'RESERVED/STATE']);
   const [first, last] = cycle.cycle;
