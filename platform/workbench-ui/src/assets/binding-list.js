@@ -76,7 +76,8 @@ export function reconcile(items, checks) {
     const expected = item.reason === '无变化' ? 'UNCHANGED' : item.before ? 'REPLACE' : 'ADD';
     if (code === expected && fieldPath === item.body.fieldPath) return item;
     if (item.reason && item.reason !== '无变化') return item;
-    const reason = code === 'SOURCE_OCCUPIED' ? '采集点已占用' :
+    const reason = code === 'POINT_PRODUCER_CONFLICT' ? '业务点已有规则来源或预留' :
+      code === 'SOURCE_OCCUPIED' ? '采集点已占用' :
       code === 'ASSET_REVISION_CONFLICT' ? '实例修订已过时' : '目录不一致，请刷新后预检';
     return {...item,reason,action:reason};
   });

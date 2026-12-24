@@ -75,9 +75,9 @@ async function setup(page){
     if(path.endsWith('/plant/output-targets'))return state.refused?send({code:'FORBIDDEN'},403):send(state.targets??[]);
     if(path.endsWith('/graph-directory'))return send({items:[{graphId,title,revision:state.revision,analysisState:'PARTIAL'}],nextAfter:null});
     if(path.endsWith('/graphs/pressure'))return send({graphId,title,revision:state.revision,
-      graphJson:JSON.stringify(state.graph),editorStateJson:JSON.stringify(state.editor),analysis:analysis(state.graph)});
+      graphJson:JSON.stringify(state.graph),editorStateJson:JSON.stringify(state.editor),analysis:state.savedAnalysis??analysis(state.graph)});
     if(path.endsWith('/plan-preview'))return send({graphId,revision:body.expectedRevision,saveId:body.saveId,
-      inputFingerprint:items[0].packageDigest,analysis:analysis(JSON.parse(body.graphJson))});
+      inputFingerprint:items[0].packageDigest,analysis:state.savedAnalysis??analysis(JSON.parse(body.graphJson))});
     if(path.endsWith('/saves')){
       state.editor=JSON.parse(body.editorStateJson);
       state.graph=JSON.parse(body.graphJson);
@@ -123,6 +123,117 @@ async function open(page){
   await page.locator('.rule-row').click();
   await expect(page.getByTestId('graph-node')).toHaveCount(4);
 }
+
+test('随发布建点清单在保存、重开与目录改版时复核',async({page})=>{
+  await page.setViewportSize({width:1440,height:1200});
+  const state=await setup(page);
+  state.graph.nodes[3]=binding('publish',3);
+  state.editor.positions.publish=state.editor.positions.group;
+  state.graph.edges=[{edgeId:'pipe',from:{nodeId:'pair',portId:'difference'},to:{nodeId:'publish',portId:'result'}}];
+  state.savedAnalysis=analysis(state.graph);
+  const field=state.savedAnalysis.nodes.find(n=>n.nodeId==='pair').ports[2].fields[0];
+  field.type='FLOAT64';
+  delete field.outputSpec;
+  const spec={type:'FLOAT64',unit:'MPa'};
+  const point={assetId:'P001',businessPointId:'P001.in'};
+  state.targets=[{spaceId:'plant',id:'pressurePoint',objectId:'P001',kind:'POINT',bindingRevision:'2',fields:{delta:spec},
+    pointScope:{pointCode:'dp',members:[{assetId:'P001',businessPointId:'P001.dp',inputs:[{point,kind:'VALUE',role:'inlet'}]}]}}];
+  let revision='9';
+  const inlet={...spec,templatePointId:'pump.in',pointCode:'in',name:'入口压力'};
+  const requests=[];
+  page.on('request',req=>{if(req.url().includes('/assets')&&req.method()!=='GET')requests.push(req.url());});
+  await page.route('**/plant/assets',route=>route.fulfill({json:{spaceId:'plant',directoryRevision:revision,writable:true,
+    templates:[{templateId:'pump',revision:'1',points:[inlet]}],versions:[{templateId:'pump',revision:'1',pointCount:1,allowExtensions:true}],
+    inheritedRevisions:{P001:'1'},groups:[],assets:[{assetId:'P001',revision:'2',templateId:'pump',points:[{...inlet,...point}]}]}}));
+  await open(page);
+  const panel=page.getByRole('dialog',{name:'配置结果输出'});
+  await button(node(page,'publish'),'配置').click();
+  await panel.getByLabel('规则版本').fill('v1');
+  await panel.getByLabel('授权目标').selectOption('pressurePoint');
+  await expect(button(panel,'应用到草稿')).toBeDisabled();
+  await button(panel,'确认随发布建点 1 个').click();
+  await expect(panel).toContainText('拟新建 1');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await expect(button(panel,'应用到草稿')).toBeEnabled();
+  await button(panel,'应用到草稿').click();
+  await button(page,'保存草稿').click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 8');
+  expect(state.editor.pointIntents.publish).toEqual({target:'pressurePoint',bindingRevision:'2',scopeRevision:'9',
+    create:['P001'],excluded:[]});
+  expect(state.graph.nodes[3].configJson).not.toContain('P001');
+  await open(page);
+  await button(node(page,'publish'),'配置').click();
+  await expect(panel).toContainText('拟新建 1');
+  if(evidence)await panel.screenshot({path:evidence+'/point-intent.png'});
+  revision='10';
+  await button(panel,'刷新目标').click();
+  await expect(panel).toContainText('修订已变');
+  await expect(button(panel,'应用到草稿')).toBeDisabled();
+  expect(requests).toEqual([]);
+});
+
+test('冻结修订复核实际点、触发回路、未决与独立分支',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const state=await setup(page);
+  const input={assetId:'P001',businessPointId:'P001.inlet'};
+  const point={assetId:'P001',businessPointId:'P001.dp'};
+  const spec={type:'FLOAT64',unit:'MPa'};
+  const planFingerprint=items[0].packageDigest;
+  const field={name:'dp',source:'delta',spec};
+  const target={spaceId:'plant',id:'dp',objectId:'P001',kind:'POINT',bindingRevision:'2',fields:{dp:spec},
+    pointScope:{pointCode:'dp',members:[{...point,inputs:[{point:input,kind:'TRIGGER',role:'inlet'}]}]}};
+  state.targets=[target];
+  state.graph.nodes[0].operatorType='asset.input';
+  state.graph.nodes[3]=binding('publish',3,{kind:'POINT',target:'dp',bindingRevision:'2',sourceNode:'pair',
+    sourcePort:'difference',ruleVersion:'v1',structure:'ROW',fields:[field],publish:'EVERY_RESULT'});
+  state.graph.edges=[{edgeId:'read',from:{nodeId:'in',portId:'reading'},to:{nodeId:'pair',portId:'inlet'}},
+    {edgeId:'write',from:{nodeId:'pair',portId:'difference'},to:{nodeId:'publish',portId:'result'}}];
+  state.editor.positions.publish=state.editor.positions.group;
+  state.editor.pointIntents={publish:{target:'dp',bindingRevision:'2',scopeRevision:'9',create:['P001'],excluded:[]}};
+  state.savedAnalysis={...analysis(state.graph),status:'VALID',diagnostics:[],plan:{planFingerprint,
+    graphFingerprint:planFingerprint,planningInputFingerprint:planFingerprint,stages:[],exchanges:[]}};
+  const inlet={...spec,templatePointId:'pump.inlet',pointCode:'inlet',name:'入口压力'};
+  await page.route('**/plant/assets',route=>route.fulfill({json:{spaceId:'plant',directoryRevision:'9',writable:true,
+    templates:[{templateId:'pump',revision:'1',points:[inlet]}],versions:[{templateId:'pump',revision:'1',pointCount:1,allowExtensions:true}],
+    inheritedRevisions:{P001:'1'},groups:[],assets:[{assetId:'P001',revision:'2',templateId:'pump',points:[{...inlet,...input}]}]}}));
+  let scenario='cycle',calls=0;
+  await page.route('**/revisions/7/point-inputs',route=>route.fulfill({json:{spaceId:'plant',graphId:'pressure',
+    revision:'7',planFingerprint,inputs:[{nodeId:'in',portId:'reading',...input,
+      businessPointId:scenario==='wrong'?'other':input.businessPointId}]}}));
+  await page.route('**/assets/point-preflight',route=>{
+    calls++;
+    const body=route.request().postDataJSON();
+    expect(body.writes).toMatchObject([{point,create:true,nodeId:'publish',inputs:[{point:input,kind:'TRIGGER'}]}]);
+    if(scenario==='offline')return route.fulfill({status:503,json:{code:'RESULT_UNKNOWN'}});
+    const edge={from:input,to:point,kind:'TRIGGER',role:'inlet',graphId:'pressure',graphRevision:'7',
+      nodeId:'publish',field:'dp',bindingRevision:'2',phase:'CANDIDATE'};
+    const loop=[edge,{...edge,from:point,to:input,kind:'VALUE',phase:'BOUND',graphId:'supply'}];
+    return route.fulfill({json:{directoryRevision:'9',issues:scenario==='cycle'?['DEPENDENCY_CYCLE']:[],
+      cycle:scenario==='cycle'?loop:[],edges:scenario==='cycle'?loop:[edge]}});
+  });
+  await open(page);
+  const run=button(page,'运行此修订'),panel=page.getByRole('region',{name:'虚拟点预检'});
+  const check=button(panel,'核对写权与依赖');
+  await expect(run).toBeDisabled();
+  await check.click();
+  await expect(panel).toContainText('触发回路');
+  await expect(panel).toContainText('P001.inlet');
+  await expect(run).toBeDisabled();
+  if(evidence)await panel.screenshot({path:evidence+'/point-cycle.png'});
+  scenario='wrong';
+  await check.click();
+  await expect(panel).toContainText('实际输入与冻结计划不一致');
+  expect(calls).toBe(1);
+  scenario='clear';
+  await check.click();
+  await expect(panel).toContainText('预检通过');
+  await expect(run).toBeEnabled();
+  scenario='offline';
+  await check.click();
+  await expect(panel).toContainText('状态未知');
+  await expect(run).toBeDisabled();
+  await expect(panel).not.toContainText('P001.inlet');
+});
 
 test('双端口拖连与点击等价，集合误接定位，重开草稿后只恢复精确的原字段',async({page})=>{
   await page.setViewportSize({width:1600,height:960});

@@ -46,7 +46,8 @@ export function pointScope(target, intent) {
     else groups.conflict.push(id);
   }
 
-  if (current && (intent.create.length !== groups.create.length || intent.excluded.length !== groups.excluded.length))
+  if (current && (intent.create.length !== groups.create.length || intent.excluded.length !== groups.excluded.length ||
+      create.size !== intent.create.length || excluded.size !== intent.excluded.length))
     issues.push('建点或排除清单已失效，请重新核对。');
   if (groups.missing.length) issues.push('存在缺失测点，请确认随发布建点或排除对象。');
   if (groups.conflict.length) issues.push('存在直报、已占用或不兼容的测点，请核对来源。');

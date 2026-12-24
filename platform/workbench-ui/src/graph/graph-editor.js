@@ -59,6 +59,11 @@ export class GraphEditor {
     this.discardPreview();
     this.sequence++;
     const draft={...this.state.draft,...change};
+    if(change.graph&&draft.editor.pointIntents){
+      const nodes=new Set(change.graph.nodes.filter(n=>n.operatorType==='gewu.result.publish').map(n=>n.nodeId));
+      draft.editor={...draft.editor,pointIntents:Object.fromEntries(
+        Object.entries(draft.editor.pointIntents).filter(([id])=>nodes.has(id)))};
+    }
     if(change.graph&&Array.isArray(draft.editor.fieldReferences)){
       draft.editor={...draft.editor,fieldReferences:fieldReferences(draft)};
     }

@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.ExecutionPlan.*;
+import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
 import io.gewu.platform.workbench.graph.domain.*;
@@ -141,6 +142,45 @@ public final class GraphWorkbenchService {
     return points.directory(new Identity(space)).values();
   }
 
+  public record PointInput(String nodeId, String portId, String assetId, String businessPointId) {}
+  public record PointInputs(String spaceId, String graphId, String revision, String planFingerprint,
+                            List<PointInput> inputs) {}
+
+  /** 仅返回当前已保存计划实际使用的点与端口。重核冻结引用，不能从可编辑的布局或点码推断来源。 */
+  public PointInputs pointInputs(String bearer, String space, String graph, Revision revision) {
+    var actor = saves.authorize(bearer, space, false);
+    current(actor, graph, revision);
+    var snapshot = drafts.snapshot(actor, graph, revision);
+    var plan = GraphPlanStorage.plan(snapshot.analysisJson());
+    if (plan == null || !SamplingPlan.uses(plan)) throw new GraphException("POINT_PLAN_REQUIRED", 409);
+    var graphInput = GraphRunPreparation.verifyGraph(snapshot, revision, plan);
+    var checked = checkedResources(bearer, actor, graphInput);
+    var inputs = new ArrayList<PointInput>();
+    for (var spec : plan.nodes()) {
+      if (!checked.contexts().get(spec.resolved().nodeId()).resources().equals(spec.resourceSnapshots()))
+        throw new GraphException("GRAPH_PLAN_CHANGED", 409);
+      if (spec.role() != Role.SOURCE) continue;
+      if (!"asset.input".equals(spec.resolved().operatorType()) || spec.resourceSnapshots().size() != 1)
+        throw new GraphException("POINT_INPUT_UNRESOLVED", 409);
+      inputs.addAll(pointInputs(spec.resolved().nodeId().value(), spec.resourceSnapshots().values().iterator().next()));
+    }
+    current(actor, graph, revision);
+    return new PointInputs(space, graph, revision.value(), plan.planFingerprint().value(), List.copyOf(inputs));
+  }
+
+  private static List<PointInput> pointInputs(String nodeId, ResourceSnapshot source) {
+    if (!source.permittedActions().contains("readPoints")) throw new GraphException("POINT_INPUT_UNRESOLVED", 409);
+    var rows = new ArrayList<PointInput>();
+    source.description().values().forEach((asset, member) -> {
+      var points = (PublicValue.ObjectValue) ((PublicValue.ObjectValue) member).values().get("points");
+      points.values().forEach((role, value) -> {
+        var id = (PublicValue.TextValue) ((PublicValue.ObjectValue) value).values().get("id");
+        rows.add(new PointInput(nodeId, role, asset, id.value()));
+      });
+    });
+    return rows;
+  }
+
   public GraphDraftStore.Page directory(String bearer, String space, String after) {
     return drafts.directory(saves.authorize(bearer, space, false), after);
   }
@@ -249,6 +289,10 @@ public final class GraphWorkbenchService {
 
   /** 运行期间只复核已冻结图请求的资源许可，不为每条输入启动新的规划进程。调用方先验证原计划和图用途。 */
   public void recheckPointAccess(String bearer, GraphActor actor, LogicalGraph graph) {
+    checkedResources(bearer, actor, graph);
+  }
+
+  private GraphPointBindings.Result checkedResources(String bearer, GraphActor actor, LogicalGraph graph) {
     var space = new Identity(actor.spaceId());
     try {
       var result = points.prepare(bearer, space, graph, profile.context(space),
@@ -256,6 +300,7 @@ public final class GraphWorkbenchService {
       if (!result.failures().isEmpty()) {
         throw new GraphException(result.failures().values().iterator().next().code(), 403);
       }
+      return result;
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);

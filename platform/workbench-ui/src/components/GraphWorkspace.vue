@@ -3,6 +3,7 @@ import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
 import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import PointLifecycle from '../graph/PointLifecycle.vue';
+import PointPreflight from '../graph/outputs/PointPreflight.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
 import RuleForm from '../graph/RuleForm.vue';
@@ -90,6 +91,13 @@ const outputs=computed(()=>selectedNode.value&&state.value.analysisCurrent
   ?(analysisNode(selectedNode.value)?.ports??[]).filter(p=>p.direction==='OUTPUT')
     .flatMap(p=>(p.fields??[]).map(field=>({...field,port:p.portId}))):[]);
 const hasPlan=computed(()=>!state.value.conflict&&!state.value.dirty&&state.value.analysisCurrent&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
+const pointDecision=shallowRef(null);
+const needsPointCheck=computed(()=>graph.value?.nodes.some(node=>{
+  if(node.operatorType!==outputType)return false;
+  try{return configForPage(node.configJson).kind==='POINT';}catch{return true;}
+}));
+const pointReady=computed(()=>!needsPointCheck.value||(props.active&&!!hasPlan.value&&
+  pointDecision.value?.draft===draft.value&&pointDecision.value.fingerprint===hasPlan.value.planFingerprint));
 const canUndo=ref(false),canRedo=ref(false);
 const referenceId=ref(''),reference=shallowRef(null),readingReference=ref(false),referenceError=ref('');
 const switcher=ref(false), zoom=ref(1);
@@ -185,7 +193,7 @@ function locate(node){
   canvas.value?.locate(node.nodeId,node.focusPort);
 }
 function run(){
-  if(hasPlan.value)emit('run-saved',{graphId:draft.value.graphId,graphRevision:draft.value.revision,planFingerprint:hasPlan.value.planFingerprint});
+  if(hasPlan.value&&pointReady.value)emit('run-saved',{graphId:draft.value.graphId,graphRevision:draft.value.revision,planFingerprint:hasPlan.value.planFingerprint});
 }
 async function debugSaved(){
   const snapshot=draft.value;
@@ -677,7 +685,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <TemplateDraft v-if="access.graphWrite" :active="active" :draft="draft" :ready="canSwitch && !state.analyzing"
           :fingerprint="hasPlan?.planFingerprint"/>
         <button v-if="hasPlan" class="secondary" @click="debugSaved">调试规则</button>
-        <button v-if="hasPlan&&!graph.nodes.some(n=>n.operatorType==='gewu.member.association')" class="primary" @click="run">运行此修订</button>
+        <button v-if="hasPlan&&!graph.nodes.some(n=>n.operatorType==='gewu.member.association')" class="primary"
+          :disabled="!pointReady" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
     </div>
@@ -924,9 +933,11 @@ onBeforeUnmount(()=>editor.discardPreview());
       <section v-if="state.analysis" id="plan-diagnostics"><h2>执行计划与诊断</h2>
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
         <p v-else class="graph-pill" data-testid="graph-analysis-status">{{ statusLabels[state.analysis.status] }}</p>
+        <PointPreflight v-if="needsPointCheck" :draft="draft" :active="active" :api="api"
+          :fingerprint="hasPlan?.planFingerprint" @decision="pointDecision=$event" @locate="canvas.locate($event)"/>
         <PointLifecycle v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
             :key="draft.graphId" ref="lifecycle" :api="api" :draft="draft" :active="active"
-            :fingerprint="hasPlan?.planFingerprint" :dirty="state.dirty"/>
+            :fingerprint="hasPlan?.planFingerprint" :dirty="state.dirty" :point-ready="pointReady"/>
         <template v-if="state.analysisCurrent&&state.analysis.plan">
           <PointPreview v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
             ref="pointPreview" :active="active"

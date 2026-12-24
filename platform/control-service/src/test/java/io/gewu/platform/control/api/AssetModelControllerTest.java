@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.gewu.platform.asset.AssetDirectory.Inherited;
 import io.gewu.platform.asset.AssetManagement;
+import io.gewu.platform.asset.PointProduction;
 import io.gewu.platform.asset.AssetManagement.Access;
 import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.contracts.Identity;
@@ -21,6 +22,32 @@ class AssetModelControllerTest {
   private final String base = "/api/control/spaces/plant/assets/";
   private final Access reader = new Access(new Identity("plant"), false, Long.MAX_VALUE);
   private final Access writer = new Access(new Identity("plant"), true, Long.MAX_VALUE);
+
+  @Test void pointPreviewRequiresWriteAndNeverReserves() throws Exception {
+    var mvc = MockMvcBuilders.standaloneSetup(new AssetController("plant", authority, service)).build();
+    var points = mock(PointProduction.class);
+    when(service.production()).thenReturn(points);
+    when(authority.authorizeAssets(token, "plant")).thenReturn(reader, writer, reader);
+    when(points.preview(eq(writer), any())).thenReturn(new PointProduction.Check("8", List.of("UNBOUND_INPUT"),
+        List.of(), List.of()));
+    var body = """
+        {"graphId":"dp","graphRevision":"3","directoryRevision":"8","writes":[{
+          "point":{"assetId":"P1","businessPointId":"dp"},"pointCode":"dp","type":"FLOAT64","unit":"MPa",
+          "create":true,"nodeId":"result","field":"value","bindingRevision":"1",
+          "inputs":[{"point":{"assetId":"P1","businessPointId":"in"},"kind":"TRIGGER","role":"inlet"}]}]}
+        """;
+    mvc.perform(post(base + "point-preflight").header("Authorization", token)
+        .contentType("application/json").content(body)).andExpect(status().isForbidden());
+    mvc.perform(post(base + "point-preflight").header("Authorization", token)
+        .contentType("application/json").content(body)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.issues[0]").value("UNBOUND_INPUT")).andExpect(header().string("Cache-Control","no-store"));
+    var key = new PointProduction.Key("P1", "dp");
+    when(points.detail(reader, key)).thenReturn(new PointProduction.Detail("plant", key, "8", "BOUND",
+        List.of(), List.of(), true, "1", null));
+    mvc.perform(get(base + "instances/P1/points/dp/dependencies").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.restricted").value(true));
+    verify(points, never()).reserve(any(), any(), any());
+  }
 
   @Test
   void previewAndApplyAuthorizeSeparatelyAndPreserveStringRevisions() throws Exception {

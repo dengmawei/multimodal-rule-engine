@@ -135,7 +135,7 @@ function inspect(ctx, node, targets) {
     issues.push('请连接一条已解析的结果流，核对端口和字段。');
 
   let config, target, scope, staleSource = false;
-  const intent = ctx.intents?.[node.nodeId];
+  const intent = Object.hasOwn(ctx.intents??{},node.nodeId) ? ctx.intents[node.nodeId] : null;
   try {
     config = configForPage(node.configJson);
     target = targets.find(t => t.id === config.target);
@@ -169,9 +169,9 @@ export function reviewOutputs(ctx) {
   for (const row of rows) {
     const {source,target,scope} = row;
     if (!target) continue;
-    const keys = target.kind === 'HTTP' ? [[source.nodeId,source.portId,target.id]]
+    const keys = target.kind === 'HTTP' ? [['HTTP',source.nodeId,source.portId,target.id]]
       : scope ? target.candidates.filter(c => !scope.excluded.includes(c.assetId))
-        .map(c => [c.businessPointId ?? [c.assetId,target.id]]) : [[target.id]];
+        .map(c => ['POINT',c.assetId,c.businessPointId ?? target.id]) : [['POINT',target.objectId,target.id]];
     for (const key of keys) {
       const id = JSON.stringify(key);
       const prior = owners.get(id);

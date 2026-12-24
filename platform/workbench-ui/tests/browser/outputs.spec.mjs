@@ -40,6 +40,7 @@ test('逐目标切换、必填阻断与原时间',async ({page}) => {
 
   await nav.getByText('泵压差测点').click();
   await expect(page.getByText('拟更新 5 次')).toBeVisible();
+  await capture(page,'point-updates');
   await expect(page.getByLabel('发布策略')).toHaveCount(0);
   await nav.getByText('变化通知 HTTP').click();
   await expect(page.getByLabel('映射 note')).toHaveValue('');

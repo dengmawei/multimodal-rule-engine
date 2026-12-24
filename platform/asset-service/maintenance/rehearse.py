@@ -94,7 +94,8 @@ def rehearse(env, run):
                 "asset_template", "asset_template_point", "asset_instance", "asset_business_point",
                 "asset_point_binding", "asset_group", "asset_group_member", "asset_group_snapshot",
                 "asset_source_preview", "asset_source_point", "asset_template_release",
-                "asset_attribute_definition", "asset_attribute_confirmation", "asset_relation"}
+                "asset_attribute_definition", "asset_attribute_confirmation", "asset_relation",
+                "asset_point_production", "asset_point_activity"}
             check(tables == dict.fromkeys(expected, "InnoDB"), f"schema mismatch: {tables}")
             print("schema", len(ddl), "migrations", len(tables), "InnoDB tables", flush=True)
 

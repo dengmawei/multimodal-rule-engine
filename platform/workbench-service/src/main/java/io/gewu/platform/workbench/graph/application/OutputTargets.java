@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode;
 final class OutputTargets {
   static final String OPERATOR = "gewu.result.publish";
   private static final Set<String> KEYS = Set.of("id", "spaceId", "objectId", "bindingRevision",
-      "kind", "fields", "acceptsMembers", "maxMembers", "maxBytes", "minIntervalMillis");
+      "kind", "fields", "acceptsMembers", "maxMembers", "maxBytes", "minIntervalMillis", "pointScope");
 
   private OutputTargets() {}
 
@@ -55,6 +55,10 @@ final class OutputTargets {
             }
           }
         }
+        if (row.has("pointScope")) {
+          if (!"POINT".equals(kind)) throw new IllegalArgumentException();
+          validateScope(row.path("pointScope"));
+        }
         if (row.has("acceptsMembers") && !row.path("acceptsMembers").isBoolean()) throw new IllegalArgumentException();
         for (var limit : List.of("maxMembers", "maxBytes", "minIntervalMillis")) {
           if (row.has(limit) && (!row.path(limit).isIntegralNumber() || row.path(limit).asLong() <= 0))
@@ -64,6 +68,31 @@ final class OutputTargets {
       return targets;
     } catch (RuntimeException invalid) {
       throw new GraphException("OUTPUT_DIRECTORY_INVALID", 503);
+    }
+  }
+
+  // 目录只声明允许预览的对象映射。资产修订、实际来源与权限均须另查，不能在目录中授予。
+  private static void validateScope(JsonNode scope) {
+    new Identity(required(scope, "pointCode"));
+    var members = scope.path("members");
+    if (scope.size() != 2 || !members.isArray() || members.isEmpty() || members.size() > 1000)
+      throw new IllegalArgumentException();
+    var assets = new HashSet<Identity>();
+    var points = new HashSet<Identity>();
+    for (var member : members) {
+      var inputs = member.path("inputs");
+      if (member.size() != 3 || !assets.add(new Identity(required(member, "assetId")))
+          || !points.add(new Identity(required(member, "businessPointId")))
+          || !inputs.isArray() || inputs.isEmpty() || inputs.size() > 10000) throw new IllegalArgumentException();
+      for (var input : inputs) {
+        var key = input.path("point");
+        new Identity(required(key, "assetId"));
+        new Identity(required(key, "businessPointId"));
+        new Identity(required(input, "role"));
+        if (input.size() != 3 || key.size() != 2 ||
+            !Set.of("VALUE", "TRIGGER", "STATE", "MEMBER", "VALIDITY", "REQUIRED").contains(required(input, "kind")))
+          throw new IllegalArgumentException();
+      }
     }
   }
 
@@ -91,12 +120,16 @@ final class OutputTargets {
     var id = new Identity(required(row, "id"));
     var fields = new TreeMap<String, JsonNode>();
     row.properties().forEach(entry -> {
-      if (!entry.getKey().equals("id")) fields.put(entry.getKey(), entry.getValue());
+      if (!Set.of("id", "pointScope").contains(entry.getKey())) fields.put(entry.getKey(), entry.getValue());
     });
     var canonical = new ConfigurationJsonCodec().canonicalize(GraphDocuments.write(fields));
+    // 范围影响冻结摘要，但不向输出包泄露其他成员的实际点。旧目录保持原摘要算法。
+    var digest = row.has("pointScope")
+        ? PlanningFingerprint.of("result-output-point-scope-v1", List.of(id, canonical.fingerprint(),
+            GraphDocuments.write(row.path("pointScope"))))
+        : PlanningFingerprint.of("result-output-target-v1", List.of(id, canonical.fingerprint()));
     var action = "POINT".equals(required(row, "kind")) ? "point.write" : "result.publish";
     return new ResourceSnapshot(id, ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
-        PlanningFingerprint.of("result-output-target-v1", List.of(id, canonical.fingerprint())),
-        canonical.value(), Set.of(action));
+        digest, canonical.value(), Set.of(action));
   }
 }

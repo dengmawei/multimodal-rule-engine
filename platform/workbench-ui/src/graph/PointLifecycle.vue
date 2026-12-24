@@ -11,7 +11,8 @@ import {createCommand} from '../shared/command.js';
 import CommandConfirmation from '../shared/CommandConfirmation.vue';
 import {readFailure} from '../shared/interaction.js';
 
-const props=defineProps({api:Object,draft:Object,active:Boolean,fingerprint:String,dirty:Boolean});
+const props=defineProps({api:Object,draft:Object,active:Boolean,fingerprint:String,dirty:Boolean,
+  pointReady:{type:Boolean,default:true}});
 const {signal,navigate}=useWorkspace();
 const api=new RunApi(props.api.client,props.api.space);
 const graph=props.draft.graphId;
@@ -22,7 +23,7 @@ const loading=ref(false),notice=ref('');
 let sequence=0;
 const same=computed(()=>data.value?.published?.graphRevision===props.draft.revision&&
   data.value?.published?.planFingerprint===props.fingerprint);
-const publishable=computed(()=>props.fingerprint&&!props.dirty&&!same.value);
+const publishable=computed(()=>props.pointReady&&props.fingerprint&&!props.dirty&&!same.value);
 const startable=computed(()=>data.value?.published&&['IDLE','STOPPED'].includes(data.value.instance));
 const terminal=computed(()=>['CONFIRMED','REJECTED'].includes(pending.value?.command.state.phase));
 const canSubmit=computed(()=>props.active&&data.value&&!loading.value&&pending.value&&

@@ -6,6 +6,8 @@ import io.gewu.platform.asset.AssetGraph.*;
 import io.gewu.platform.asset.AssetModel.*;
 import io.gewu.platform.asset.AssetPairing;
 import io.gewu.platform.asset.AssetManagement;
+import io.gewu.platform.asset.PointProduction;
+import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.asset.AssetManagement.Access;
 import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
 import io.gewu.platform.contracts.Identity;
@@ -50,6 +52,23 @@ public final class AssetController extends CatalogController {
   @GetMapping
   public ResponseEntity<?> directory(@PathVariable String space, HttpServletRequest request) {
     return reply(200, assets.directory(access(request, space, false)));
+  }
+
+  /** 候选来自画布，只做只读核验。发布宿主须用自己的冻结计划在目录锁内重新裁决。 */
+  @PostMapping(value = "/point-preflight", consumes = "application/json")
+  public ResponseEntity<?> preflightPoints(@PathVariable String space, HttpServletRequest request) throws IOException {
+    var access = access(request, space, true);
+    var input = body(request, "graphId", "graphRevision", "directoryRevision", "writes");
+    var plan = ControlJson.read(ControlJson.write(input).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        PointProduction.Plan.class);
+    return reply(200, assets.production().preview(access, plan));
+  }
+
+  @GetMapping("/instances/{asset}/points/{point}/dependencies")
+  public ResponseEntity<?> dependencies(@PathVariable String space, @PathVariable String asset,
+                                         @PathVariable String point, HttpServletRequest request) {
+    var access = access(request, space, false);
+    return reply(200, assets.production().detail(access, new PointProduction.Key(asset, point)));
   }
 
   @PostMapping(value = "/templates", consumes = "application/json")

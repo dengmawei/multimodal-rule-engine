@@ -26,7 +26,8 @@ const status = {DIRECT:'已有直报',MISSING:'缺少实例点',UNBOUND:'已预�
     <p>拟复用 {{scope.reuse.length}} · 拟新建 {{scope.create.length}} · 排除 {{scope.excluded.length}} · 冲突 {{scope.conflict.length}}</p>
     <div class="choices">
       <div v-for="row in rows" :key="row.assetId">
-        <span>{{row.assetId}} · {{status[row.status] || '来源未知'}}
+        <span>{{row.assetId}} · {{row.businessPointId}} · {{status[row.status] || '来源未知'}}
+          {{row.compatible!==true?' · 不兼容':''}}
           {{scope.create.includes(row.assetId) ? ' · 拟新建' : ''}}</span>
         <button type="button" :disabled="!writable" @click="toggle(row.assetId)">
           {{scope.excluded.includes(row.assetId) ? '恢复' : '排除'}} {{row.assetId}}

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {readFileSync} from 'node:fs';
+import {mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {unzipSync,zipSync,strFromU8,strToU8} from 'fflate';
 import {bindingReview} from '../acceptance/binding-review.mjs';
@@ -105,6 +106,49 @@ async function connect(page,target) {
   await page.locator('#credential').fill(credential);
   await button(page,'连接工作台').click();
 }
+
+for(const width of [1440,390]) test('实际点失效、订阅恢复与观测撤回 '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await fixture(page);
+  state.data.directoryRevision='9';
+  const point={assetId:'P103',businessPointId:'bp103de'};
+  const from={assetId:'P101',businessPointId:'bp101de'};
+  const edge={from,to:point,kind:'VALIDITY',role:'temperature',graphId:'avg',graphRevision:'7',
+    nodeId:'publish',field:'meanC',bindingRevision:'3',phase:'BOUND'};
+  const subscriptions=['RESIDENT','FIRST','RESTORED'].map((mode,i)=>({id:['live','new','recover'][i],
+    mode,startAfter:i===1?'4':'0',confirmed:'5',verifiedThrough:'5',state:'CURRENT',count:i===1?1:5,
+    recovered:i===2?2:0,invalidations:0}));
+  const activity={bindingRevision:'3',epoch:'2',sequence:'5',observedAt:'2026-12-23T08:00:17Z',position:'5',
+    eventId:'sample107',sampleTime:'2026-12-23T08:00:16Z',value:'37',invalidReason:null,cause:null,subscriptions};
+  let response={spaceId,point,directoryRevision:'9',source:'BOUND',upstream:[edge],downstream:[],restricted:false,
+    bindingRevision:'3',activity};
+  await page.route('**/instances/P103/points/bp103de/dependencies',route=>route.fulfill({json:response}));
+  await connect(page,'assets&asset=P103');
+  await button(page,'影响与订阅').click();
+  const panel=page.getByRole('region',{name:'测点影响与订阅'});
+  await expect(panel).toContainText('最近有效值');
+  await expect(panel.locator('.reader')).toHaveText([/常驻.*有效 5 次/,/首次.*有效 1 次/,/恢复.*有效 5 次.*补读 2 次/]);
+  await expect(panel).toContainText('avg R7');
+  const evidence=process.env.POINT_ACTIVITY_EVIDENCE;
+  if(evidence){
+    await mkdir(evidence,{recursive:true});
+    await page.screenshot({path:evidence+'/subscriptions-'+width+'.png'});
+  }
+  Object.assign(activity,{sequence:'6',value:null,invalidReason:'EXPIRED',cause:from,position:'7',eventId:'expired',
+    sampleTime:'2026-12-23T08:00:31Z',observedAt:'2026-12-23T08:00:32Z'});
+  subscriptions.forEach(s=>s.state='GAP');
+  await button(panel,'重查测点').click();
+  await expect(panel).toContainText('已失效');
+  await expect(panel).toContainText('缺口暂停');
+  await expect(panel).not.toContainText('最近有效值');
+  expect(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+  if(evidence)await page.screenshot({path:evidence+'/expired-'+width+'.png'});
+  response={...response,directoryRevision:'10'};
+  await button(panel,'重查测点').click();
+  await expect(panel).toContainText('状态未知');
+  await expect(panel).not.toContainText('bp101de');
+  expect(state.writes).toHaveLength(0);
+});
 
 const workbook=fileURLToPath(new URL('./fixtures/pump-bindings.xlsx',import.meta.url));
 async function pumps(page,upgradeSample=false) {

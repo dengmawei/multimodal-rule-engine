@@ -22,9 +22,12 @@ export function previewOutput(row, sample) {
   function send(time) {
     if (!latest || (periodic && config.repeat === false && !fresh)) return;
     const body = periodic ? {...latest, plannedAt:time} : latest;
-    if (new TextEncoder().encode(JSON.stringify(body)).length > target.maxBytes)
-      return invalidate(time,'报文超限，整份跳过');
-    if (time - lastSent < target.minIntervalMillis) return invalidate(time,'目标频率超限');
+    // 外发报文的限额不能丢弃同一提交中的虚拟点更新。同值新位置仍保留原时间。
+    if (target.kind==='HTTP') {
+      if (new TextEncoder().encode(JSON.stringify(body)).length > target.maxBytes)
+        return invalidate(time,'报文超限，整份跳过');
+      if (time - lastSent < target.minIntervalMillis) return invalidate(time,'目标频率超限');
+    }
     messages.push(body);
     lastSent = time;
     fresh = false;

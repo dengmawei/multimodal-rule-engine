@@ -224,6 +224,38 @@ class SamplingCompilationTest {
     Files.writeString(Path.of("target", "sampling-frozen.json"), ExecutionPlanCodec.freeze(plan).payload());
   }
 
+  @Test void checksCurrentGrantsBeforeReturningFrozenPointIdentities() throws Exception {
+    pressure();
+    targets.set(0, targets.get(0).replace("\"kind\"", """
+        "pointScope":{"pointCode":"dp","members":[{"assetId":"P101","businessPointId":"P101.dp",
+          "inputs":[{"kind":"TRIGGER","role":"inlet","point":{"assetId":"P101","businessPointId":"P101.inlet"}},
+                    {"kind":"VALUE","role":"outlet","point":{"assetId":"P101","businessPointId":"P101.outlet"}}]}]},"kind"
+        """));
+    var plan = compile().plan();
+    var saved = GraphPlanStorage.store(new GraphWorkbenchService.Analysis("VALID", List.of(), List.of(),
+        GraphWorkbenchService.project(plan)), plan);
+    var prepared = new PreparedGraphSnapshot("pressure", draftJson, "{}", saved.toString(), "VALID");
+    var actor = new GraphActor("tenant", "org", "plant", "user", "service", Long.MAX_VALUE, false);
+    var authority = mock(GraphSaveCoordinator.class);
+    var store = mock(GraphDraftStore.class);
+    when(authority.authorize("actor", "plant", false)).thenReturn(actor);
+    when(store.get(actor, "dp")).thenReturn(new GraphDraft("dp", "tenant", "org", "plant", "1", prepared));
+    when(store.snapshot(actor, "dp", REV)).thenReturn(prepared);
+    var points = new GraphPointBindings((token, ref, budget) -> snapshot, () -> "",
+        () -> "[" + String.join(",", targets) + "]");
+    var service = new GraphWorkbenchService(store, null, authority, null, null, null, profile(),
+        Duration.ofSeconds(5), points);
+    var report = service.pointInputs("actor", "plant", "dp", REV);
+    assertEquals(plan.planFingerprint().value(), report.planFingerprint());
+    assertEquals(Set.of(new GraphWorkbenchService.PointInput("source", "inlet", "P101", "P101.inlet"),
+        new GraphWorkbenchService.PointInput("source", "outlet", "P101", "P101.outlet")), Set.copyOf(report.inputs()));
+    assertThrows(GraphException.class, () -> service.pointInputs("actor", "plant", "dp", new Revision("2")));
+    targets.set(0, targets.get(0).replace("P101.dp", "P101.other"));
+    assertThrows(GraphException.class, () -> service.pointInputs("actor", "plant", "dp", REV));
+    targets.clear();
+    assertThrows(GraphException.class, () -> service.pointInputs("actor", "plant", "dp", REV));
+  }
+
   @Test void layoutAndInputOrderAreNotExecutionSemantics() throws Exception {
     pressure();
     var first = compile().plan();

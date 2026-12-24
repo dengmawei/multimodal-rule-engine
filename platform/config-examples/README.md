@@ -494,3 +494,23 @@ gewu:
 - `fields` 是目标必填字段。按上游实际类型填写，例如浮点数用 `FLOAT64`，定点数用 `DECIMAL:8:2`。虚拟点只允许一个标量。HTTP 集合目标需要 `MEMBERS` 类型和按列名升序的 `columns`（每列包含 `name` 与 `type`），并设置 `acceptsMembers: true`、`maxMembers`、`maxBytes` 和 `minIntervalMillis`。
 - 在规则编排中将上游输出接到 `result`，点击结果节点的“配置”，选择对象、填写规则版本、选择授权目标，核对字段和策略，点击“应用到草稿”后保存。每个目标使用一个节点。同一结果流可按上游连接上限分发。规则版本由业务指定，与编辑器草稿修订、目标绑定修订分别维护。
 - 工作台通过 `GET /api/workbench/spaces/{space}/output-targets` 返回当前空间可见的目标声明。规划时由服务端重新查验目标和修订，实际包校验类型及单位。旧均温包 `gewu.result.output` 继续读取 `result-target-grants`。新目录只供编辑及规划，不代替执行计划准入、建点、HTTP 发送或回执确认。
+
+### 虚拟点的写入范围
+
+沿用工作台服务 Nacos 的 `gewu.graph-workbench.output-targets`，默认空数组。旧目标仍可编辑和预览。需要实际点预检时，在对应 POINT 项中声明 `pointScope`，使用资产目录支持的单值类型和单位。缺少范围时无法放行该点的预检。以下是单泵入口触发、出口参与计算的声明示例。
+
+```json
+{
+  "spaceId":"plant","objectId":"P101","id":"point","bindingRevision":"7","kind":"POINT",
+  "fields":{"value":{"type":"FLOAT64","unit":"MPa"}},
+  "pointScope":{"pointCode":"dp","members":[{
+    "assetId":"P101","businessPointId":"P101.dp",
+    "inputs":[
+      {"kind":"TRIGGER","role":"inlet","point":{"assetId":"P101","businessPointId":"P101.inlet"}},
+      {"kind":"VALUE","role":"outlet","point":{"assetId":"P101","businessPointId":"P101.outlet"}}
+    ]
+  }]}
+}
+```
+
+配置来自已批准的对象和影响关系。每个目标最多 1000 个对象，按实际点选择 VALUE、TRIGGER、STATE、MEMBER、VALIDITY 或 REQUIRED。调整范围或触发语义后推进绑定修订，并重新预览和保存。范围参与冻结摘要，资产目录的扩展许可、占用状态和修订仍需在线复核。缺点只在允许扩展的实例上预览。部署前先完成[资产库升级与验证](../docs/point-impact/README.md)。

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
+  <select id="activity" resultType="string">
+    SELECT observation FROM asset_point_activity
+    WHERE space_id=#{space} AND asset_id=#{asset} AND business_point_id=#{point} AND binding_revision=#{binding}
+  </select>
+  <insert id="putActivity">
+    INSERT INTO asset_point_activity (space_id,asset_id,business_point_id,binding_revision,observation)
+    VALUES (#{space},#{asset},#{point},#{binding},#{body})
+    ON DUPLICATE KEY UPDATE observation=#{body}
+  </insert>
+</mapper>
