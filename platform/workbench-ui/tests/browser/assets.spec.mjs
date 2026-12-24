@@ -150,6 +150,34 @@ for(const width of [1440,390]) test('实际点失效、订阅恢复与观测撤�
   expect(state.writes).toHaveLength(0);
 });
 
+test('Worker 已提交点序列经资产观测展示到期、同值恢复和实际失效来源',async({page})=>{
+  const file=new URL('../../../docs/point-stream/point-views.json',import.meta.url);
+  const views=JSON.parse(readFileSync(file,'utf8'));
+  const point={assetId:'G1',businessPointId:'mean'};
+  const edge={from:{assetId:'P101',businessPointId:'de'},to:point,kind:'MEMBER',role:'temperature',
+    graphId:'avg',graphRevision:'7',nodeId:'publish',field:'temperature',bindingRevision:'3',phase:'BOUND'};
+  let index=0;
+  await page.route('**/instances/G1/points/mean/dependencies',route=>route.fulfill({json:{
+    spaceId:'plant',point,directoryRevision:'9',source:'BOUND',upstream:[edge],downstream:[],
+    restricted:false,bindingRevision:'3',activity:views[index++]
+  }}));
+  await page.goto(root+'tests/acceptance/point-stream.html');
+  const panel=page.getByRole('region',{name:'测点影响与订阅'});
+  await expect(panel.getByRole('alert')).toContainText('EXPIRED');
+  await expect(panel).toContainText('原时间 1970-01-01T00:00:10Z');
+  await button(panel,'重查测点').click();
+  await expect(panel).toContainText(/最近有效值\s+37 ℃/);
+  await expect(panel.locator('.reader')).toHaveText([/常驻.*有效 5 次/,/首次.*有效 1 次/,/恢复.*有效 5 次.*补读 2 次/]);
+  await button(panel,'重查测点').click();
+  await expect(panel.getByRole('alert')).toContainText('SENSOR_OFFLINE · 来自 P101 / de');
+  await expect(panel).not.toContainText('最近有效值');
+  await expect(panel).toContainText('原时间 1970-01-01T00:01:40Z');
+  await button(panel,'重查测点').click();
+  await expect(panel).toContainText(/最近有效值\s+37 ℃/);
+  await expect(panel).toContainText('位置 8');
+  expect(index).toBe(4);
+});
+
 const workbook=fileURLToPath(new URL('./fixtures/pump-bindings.xlsx',import.meta.url));
 async function pumps(page,upgradeSample=false) {
   const state=await fixture(page,true);

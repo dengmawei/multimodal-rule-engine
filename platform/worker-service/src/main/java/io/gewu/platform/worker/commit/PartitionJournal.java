@@ -70,6 +70,7 @@ public final class PartitionJournal implements AutoCloseable {
   private final Set<Identity> attempts = new HashSet<>();
   private final Set<Trigger> triggers = new HashSet<>();
   private final DeliveryLedger ledger = new DeliveryLedger();
+  private volatile PointStream points;
   private Boundary head;
   private Permit current;
   private boolean stopped;
@@ -160,6 +161,10 @@ public final class PartitionJournal implements AutoCloseable {
     if (batch.equals(batches.get(ref.result().commitSeq()))) return new Decision(ref, Outcome.COMMITTED);
     var entry = new Entry(Entry.FORMAT, current, ref.result(), batch);
     validate(entry);
+    if (points != null) {
+      points.prepare(batch, true);
+      points.authorize(batch);
+    }
     access.requireAccepted(batch);
     ledger.checkCapacity(batch);
 
@@ -169,13 +174,57 @@ public final class PartitionJournal implements AutoCloseable {
       log.append(entry, () -> {
         access.requireWriter(current);
         access.requireAccepted(batch);
+        if (points != null) points.authorize(batch);
       });
       install(entry);
+      if (points != null) points.install(batch);
       stopped = false;
       return new Decision(ref, Outcome.COMMITTED);
     } catch (RuntimeException failure) {
       throw new Uncertain(ref, failure);
     }
+  }
+
+  /** 受信宿主在注册调度前一次性装配。接管须用原冻结绑定逐批核对，缺帧或异文不能开放读取。 */
+  public synchronized PointStream trackPoints(Permit owner, List<PointStream.Binding> bindings,
+                                              PointStream.Access authorization) {
+    var target = recoveryHead(owner);
+    if (points != null) throw new IllegalStateException("POINT_STREAM_ALREADY_OPEN");
+    var stream = new PointStream(this, owner, bindings, authorization);
+    var cursor = start;
+    while (cursor.commitSeq() < target.commitSeq()) {
+      var batch = PartitionSnapshot.next(this, cursor);
+      stream.prepare(batch, true);
+      stream.install(batch);
+      cursor = batch.reference().result();
+    }
+    if (!cursor.equals(recoveryHead(owner))) throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
+    points = stream;
+    return stream;
+  }
+
+  /** 在保管原尝试前固定点序号和状态槽。普通旧分区保持原编码。 */
+  public PartitionBatch preparePoints(PartitionBatch batch) {
+    if (points == null) return batch;
+    synchronized (this) {
+      requireLive();
+      if (!current.equals(batch.writer()) || !head.equals(batch.predecessor()))
+        throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
+      return points.prepare(batch, false);
+    }
+  }
+
+  public Optional<PartitionBatch.Step> duePoint(java.time.Instant now) {
+    return points == null ? Optional.empty() : points.due(now);
+  }
+
+  public boolean pointTimer(Trigger trigger) {
+    return points != null && PointStream.isExpiry(trigger);
+  }
+
+  public synchronized boolean currentPointTimer(Trigger trigger, PartitionBatch.PointUpdate update) {
+    requireLive();
+    return points.currentTimer(trigger, update);
   }
 
   /** 调度池在保留原尝试前检查，提交时再校验。额度不足不会产生未决事务。 */
