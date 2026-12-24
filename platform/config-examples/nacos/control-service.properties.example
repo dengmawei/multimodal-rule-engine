@@ -51,9 +51,9 @@ gewu.stage-placement.enabled=false
 
 # 均温准入必需，Nacos 授予空间/Worker标识/SDK摘要，默认空，拒绝启动。更换 SDK 后重新核对。
 gewu.run-start.point-worker-grant=
-# Nacos 单机均温生命周期，默认关闭。启用需运行控制、资产库、固定 Worker 授权与同空间 Kafka 来源。
+# Nacos 规则生命周期，默认关闭。启用需运行控制、资产库和固定 Worker 授权，旧均温另需同空间 Kafka 来源。
 gewu.run-start.point-lifecycle-enabled=false
-# Nacos 均温执行归属默认 worker，隔离旧控制入口。仅旧单机环境显式设 control 且开启生命周期时由控制进程消费。
+# Nacos 执行归属默认 worker，开启生命周期后使用采样分区准入。仅旧均温环境显式设 control。
 gewu.run-start.point-execution-owner=worker
 # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
 gewu.run-start.point-batch-size=16

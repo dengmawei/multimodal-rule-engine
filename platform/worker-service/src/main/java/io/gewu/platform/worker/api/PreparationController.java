@@ -86,6 +86,12 @@ public final class PreparationController {
     return reply(200,ledger.prepareUnits(read(request)));
   }
 
+  @PostMapping(path="/sampling-activations", consumes="application/json")
+  public ResponseEntity<io.gewu.platform.plan.SamplingActivation.Ack> activate(HttpServletRequest request) throws IOException {
+    var activation = readAsync(request, io.gewu.platform.plan.SamplingActivation.class);
+    return reply(200, ledger.activate(activation));
+  }
+
   @PostMapping(path="/sample-round",consumes="application/json")
   public ResponseEntity<SampleRound.Result> sampleRound(HttpServletRequest request) throws IOException {
     authorize(request);

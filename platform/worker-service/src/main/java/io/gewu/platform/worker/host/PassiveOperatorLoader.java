@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.ManifestJsonCodec;
 import io.gewu.platform.plan.BoundedStagePlan;
 import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.SamplePlanAdmission;
 import io.gewu.platform.plan.TimeProfile;
 import io.gewu.platform.plan.StrictAsyncPlan;
@@ -59,6 +60,7 @@ public final class PassiveOperatorLoader {
 
   public AutoCloseable open(Command command) throws Exception {
     var plan = command.plan();
+    if (SamplingPlan.uses(plan)) return prepareSampling(command, plan);
     boolean bounded = SamplePlanAdmission.usesBoundedStageTime(plan);
     boolean strict = StrictAsyncPlan.uses(plan);
     boolean stageExchange = timeExecution && SamplePlanAdmission.usesStageExchangeTime(plan);
@@ -169,6 +171,64 @@ public final class PassiveOperatorLoader {
       if (failure instanceof Exception expected) throw expected;
       throw new IOException("WORKER_PLUGIN_PREPARATION_FAILED",failure);
     }
+  }
+
+  /** 固定会话被动装配整个采样计划。任一节点或输入端口缺失时统一关闭，不能签发局部就绪。 */
+  private AutoCloseable prepareSampling(Command command, ExecutionPlan plan) throws Exception {
+    if (command.selectedStageId() != null || command.recoveryPoint() != null)
+      throw new IllegalArgumentException("SAMPLING_FULL_PLAN_REQUIRED");
+    SamplingPlan.compile(plan);
+    var resources = new OwnedPreparation(Files.createTempDirectory(workspace, "sampling-run-"));
+    try {
+      var inputs = new HashMap<Identity, Map<String, EventContract>>();
+      plan.exchanges().forEach(exchange -> connect(inputs, exchange.edge()));
+      plan.stages().forEach(stage -> stage.internalEdges().forEach(edge -> connect(inputs, edge)));
+
+      var opened = new HashMap<Identity, Object>();
+      for (var binding : command.bindings()) {
+        var archive = resources.file(".zip");
+        material.fetch(command, binding, sdkDigest, archive);
+        try (var zip = new ZipFile(archive.toFile())) {
+          var manifest = manifest(zip);
+          var factory = factory(zip, manifest.backend(), resources);
+          var loader = factory.getClass().getClassLoader();
+          for (var spec : plan.nodes()) {
+            var node = spec.resolved();
+            if (!node.packageDigest().value().equals(binding.packageDigest())) continue;
+            if (!node.operatorType().equals(manifest.operatorType())) throw new IOException("WORKER_PACKAGE_TYPE_MISMATCH");
+            var context = new OperatorExecutionContext(new Identity(command.runScope()), node, spec.resourceSnapshots());
+            try (var invocation = new PluginInvocationScope(loader)) {
+              var operator = factory.create(node, context);
+              holdPlugin(operator::close, loader, resources);
+              operator.open();
+              Object instance = spec.role() == ExecutionPlan.Role.SINK ? (ReceiptOutput) operator
+                  : new SamplingGroupRunner(manifest, node, context, operator, inputs.getOrDefault(node.nodeId(), Map.of()));
+              if (opened.put(node.nodeId(), instance) != null) throw new IOException("SAMPLING_NODE_DUPLICATE");
+            }
+          }
+        }
+      }
+      if (opened.size() != plan.nodes().size()) throw new IOException("SAMPLING_NODE_MISSING");
+      return new PreparedSampling(Map.copyOf(opened), resources);
+    } catch (Exception | LinkageError | AssertionError error) {
+      try { resources.close(); }
+      catch (Exception release) {
+        error.addSuppressed(release);
+        throw new io.gewu.platform.worker.application.PreparationLedger.Unreleased(resources, error);
+      }
+      if (error instanceof Exception expected) throw expected;
+      throw new IOException("WORKER_PLUGIN_PREPARATION_FAILED", error);
+    }
+  }
+
+  private record PreparedSampling(Map<Identity, Object> nodes, OwnedPreparation resources) implements AutoCloseable {
+    public void close() throws Exception { resources.close(); }
+  }
+
+  private static void connect(Map<Identity, Map<String, EventContract>> inputs, ExecutionPlan.EdgeSpec edge) {
+    var ports = inputs.computeIfAbsent(edge.to().nodeId(), ignored -> new HashMap<>());
+    var old = ports.putIfAbsent(edge.to().portId().value(), edge.contract());
+    if (old != null && !old.equals(edge.contract())) throw new IllegalArgumentException("SAMPLING_PORT_CONFLICT");
   }
 
   private static PreparedTimeRun openTimeStages(Command command, ExecutionPlan plan,

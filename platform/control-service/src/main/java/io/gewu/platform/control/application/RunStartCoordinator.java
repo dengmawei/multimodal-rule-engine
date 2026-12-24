@@ -937,7 +937,7 @@ public final class RunStartCoordinator {
     return issued.wire(row,store.references(actor,row));
   }
 
-  private WorkerPreparationAuthority requireWorker() {
+  public WorkerPreparationAuthority requireWorker() {
     if (worker==null) throw new RunStartException("WORKER_PREPARATION_DISABLED",503);
     return worker;
   }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.SamplingRuleMapper">
+  <sql id="ticketFields">space_id,request_id,actor_id,intent_body,result_body,settlement_body</sql>
+  <select id="ticket" resultType="io.gewu.platform.control.persistence.SamplingRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM sampling_rule_command
+    WHERE space_id=#{space} AND request_id=#{request}
+  </select>
+  <insert id="reserve">
+    INSERT INTO sampling_rule_command(space_id,request_id,actor_id,intent_body,settlement_body,pending_until)
+    VALUES(#{spaceId},#{requestId},#{actorId},#{intentBody},#{settlementBody},CURRENT_TIMESTAMP(3) + INTERVAL 5 MINUTE)
+  </insert>
+  <update id="stage">
+    UPDATE sampling_rule_command SET settlement_body=#{body}
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NULL
+  </update>
+  <update id="finish">
+    UPDATE sampling_rule_command SET result_body=#{result}, proof_body=#{proof},
+      settlement_body=#{settlement}, pending_until=NULL,
+      cleanup_due=IF(#{settlement} IS NOT NULL AND JSON_EXTRACT(#{settlement}, '$.publication') IS NULL
+        AND JSON_EXTRACT(#{settlement}, '$.activate') IS NULL, CURRENT_TIMESTAMP(3) + INTERVAL 1 MINUTE, NULL)
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NULL
+      AND pending_until &gt; CURRENT_TIMESTAMP(3)
+  </update>
+  <update id="reject">
+    UPDATE sampling_rule_command SET result_body=#{result}, pending_until=NULL,
+      cleanup_due=IF(settlement_body IS NOT NULL AND JSON_EXTRACT(settlement_body, '$.publication') IS NULL,
+        CURRENT_TIMESTAMP(3) + INTERVAL 1 MINUTE, NULL)
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NULL
+  </update>
+  <select id="abandoned" resultType="io.gewu.platform.control.persistence.SamplingRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM sampling_rule_command
+    WHERE space_id=#{space} AND pending_until &lt;= CURRENT_TIMESTAMP(3) ORDER BY pending_until LIMIT 16
+  </select>
+  <select id="due" resultType="io.gewu.platform.control.persistence.SamplingRuleMapper$Ticket">
+    SELECT <include refid="ticketFields"/> FROM sampling_rule_command
+    WHERE space_id=#{space} AND cleanup_due &lt;= CURRENT_TIMESTAMP(3) ORDER BY cleanup_due LIMIT 16
+  </select>
+  <update id="settled">
+    UPDATE sampling_rule_command SET settlement_body=NULL, cleanup_due=NULL
+    WHERE space_id=#{space} AND request_id=#{request} AND result_body IS NOT NULL
+  </update>
+</mapper>
