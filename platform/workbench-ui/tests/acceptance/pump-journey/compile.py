@@ -21,5 +21,8 @@ for module, case in [("field-calculation", "FieldPipelineIT"), ("member-aggregat
 cp = os.pathsep.join(dict.fromkeys(paths)).replace("\\", "/")
 args = out / "classpath.args"
 args.write_text(f'-cp "{cp}"\n', encoding="utf-8")
+# 其他 Maven 测试配置可能清理 field-pipeline 的专用测试类，探针独立编译所用夹具。
+fixture = root / "operator-examples/field-calculation/src/test/java/io/gewu/platform/worker/host/FieldPipelineFixture.java"
 subprocess.run(["javac", "--release", "17", "-encoding", "UTF-8", "@" + str(args),
-                "-d", out, src / "PumpOperators.java", src / "PumpJourney.java", src / "PressureSubscriptions.java"], check=True)
+                "-d", out, fixture, src / "PumpOperators.java", src / "PumpJourney.java",
+                src / "PressureSubscriptions.java"], check=True)

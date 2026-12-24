@@ -108,7 +108,10 @@ public final class RunDiagnosisProbe {
             var batch = new PointHandoff.BatchId(key.runScope(), router.planDigest(), step.source());
             var update = PointCommit.freeze(key, i, raw.getBytes(UTF_8), batch, step, running.targets());
             control.submit(WORKER, update.prepare(grant.permit(), control.head()));
-            if (i == 1) await("complete-members");
+            if (i == 1) {
+              Files.createFile(ROOT.resolve("missing-committed"));
+              await("complete-members");
+            }
           }
           await("send");
           var lost = control.deliverNext(grant, sink).orElseThrow().progress();

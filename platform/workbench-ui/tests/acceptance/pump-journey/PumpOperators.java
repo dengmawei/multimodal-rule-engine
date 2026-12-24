@@ -308,7 +308,11 @@ public final class PumpOperators implements AutoCloseable {
             ((TextValue) member.field("status").value()).value());
       }
       long valid = Collections.frequency(statuses.values(), "VALID");
-      var input = new InputEvent("members", new EventRecord(id("members." + pos), set, Map.of()));
+      var event = new EventRecord(id("members." + pos), set, Map.of());
+      if (group.equals("GB20") && valid == count && now < 15000) {
+        evidence.put("members-" + pos, PackageDigest.ofBytes(EVENTS.encode(event).getBytes(UTF_8)).value());
+      }
+      var input = new InputEvent("members", event);
       var rows = stats.invoke(sample.sampling(), List.of(input), CLOCK, Optional.empty()).outputs();
       assertEquals(valid == count ? 1 : 0, rows.size());
       if (rows.isEmpty() && !available) {
@@ -365,6 +369,33 @@ public final class PumpOperators implements AutoCloseable {
 
   @FunctionalInterface public interface Commit {
     List<Step> append(List<Step> steps) throws Exception;
+  }
+
+  // 在独立包实例中重算已提交输入。候选只产生内存结果，没有分区写入器或目标客户端。
+  public void compare(String mode, Partition live, List<Step> pressure, List<Step> means) throws Exception {
+    var operation = "trial-" + UUID.randomUUID();
+    var trial = new Partition(live.spaceId(), id(operation + "-run"), id("V4"), live.stageId(), live.partitionId());
+    var pairs = new ArrayList<Map<String, Object>>();
+    try (var isolated = new PumpOperators(mode, scope)) {
+      var replay = isolated.aggregate(trial, pressure);
+      assertEquals(means.size(), replay.size());
+      for (int i = 0; i < means.size(); i++) {
+        var digest = (String) evidence.get("members-" + i);
+        if (digest == null) continue;
+        assertEquals(digest, isolated.evidence.get("members-" + i));
+        var actual = point(means.get(i));
+        var candidate = point(replay.get(i));
+        assertEquals(millis(actual), millis(candidate));
+        assertEquals("GB20", candidate.get("objectId").asString());
+        assertEquals(actual.get("fields"), candidate.get("fields"));
+        assertNotEquals(actual.get("outputId"), candidate.get("outputId"));
+        pairs.add(Map.of("position", String.valueOf(i), "inputDigest", digest, "ms", millis(actual),
+            "value", actual.at("/fields/mean").asDouble(), "candidate", candidate.at("/fields/mean").asDouble()));
+      }
+    }
+    assertEquals(List.of(12000L, 14999L), pairs.stream().map(p -> p.get("ms")).toList());
+    evidence.put("comparison", Map.of("operationId", operation, "partition", trial,
+        "pairs", pairs, "releaseState", "RELEASED"));
   }
 
   public void dashboard(Partition part, List<Step> committed, Commit commit) throws Exception {

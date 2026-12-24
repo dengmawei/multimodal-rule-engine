@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {at,directorySample} from '../acceptance/pump-journey/sample.mjs';
 import {observations,pointObservation} from '../acceptance/pump-journey/observations.mjs';
-import {bindResults,startJourney} from '../acceptance/pump-journey/bridge.mjs';
+import {bindComparison,bindResults,startJourney} from '../acceptance/pump-journey/bridge.mjs';
 
 const linked=process.env.PUMP_JOURNEY_LINKED==='1';
 const evidence=process.env.PUMP_JOURNEY_EVIDENCE;
@@ -79,6 +79,7 @@ async function serve(page,mode) {
     if (path.endsWith('/runs')) {
       const items=state.editor?observations(mode,data,state.editor.pressureScope,state.confirmed):[];
       if (state.result) bindResults(items,state.result,state.confirmed?state.answers.at(-1):null);
+      if (state.sample!=null) bindComparison(items[2],state.result.comparison,state.sample);
       return send({spaceId,sequence:String(++state.sequence),observedAt:at(20000+state.sequence),fresh:true,items});
     }
     if (path.endsWith('/runs/'+mode+'-H/deliveries')) {
@@ -135,6 +136,7 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
     state.bridge=startJourney(mode);
     page.once('close',()=>state.bridge.close());
     state.result=await state.bridge.exchange(scope);
+    state.sample=0;
   }
   await connect(page,'home');
   await expect(button(page,'运行中实例 3')).toBeVisible();
@@ -145,6 +147,20 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   const targets=page.locator('.obs-targets');
   const open=async text=>rows(page).filter({hasText:text}).click();
   const back=async()=>button(page,'返回运行总览').click();
+  if (linked) {
+    await open('机组平均压差 · GB20');
+    await expect(proof).toContainText('0.7975 MPa');
+    await button(page,'限时取样').click();
+    await expect(proof).toContainText('取样中 · 1 条');
+    state.sample=1;
+    await button(page,'刷新观测').click();
+    await expect(proof).toContainText('取样中 · 2 条');
+    await expect(proof).toContainText('短样本隔离对比 · 样本断言通过 · 2 条',{timeout:20000});
+    await shot('comparison');
+    await back();
+    state.sample=null;
+    await button(page,'刷新观测').click();
+  }
   await open('同泵压差生产');
   await expect(coverage).toContainText('99 / 99');
   await expect(page.locator('.obs-evidence')).toContainText(state.data.assets[0].points[0].binding.stream.sourceInstanceId);
@@ -177,7 +193,9 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   await expect(page).toHaveURL(/event=H-GB20-20000/);
   await button(page,'15 秒').click();
   await expect(page.locator('.obs-members')).toContainText('P061 / P061.dp');
+  await expect(page.locator('.obs-members')).toContainText('失效');
   await expect(targets).toContainText('未提供交付记录');
+  await shot('invalidated');
   await button(page,'18 秒').click();
   await expect(page.locator('.obs-members')).toContainText('02:00:16');
   await expect(proof).toContainText('等待周期');
