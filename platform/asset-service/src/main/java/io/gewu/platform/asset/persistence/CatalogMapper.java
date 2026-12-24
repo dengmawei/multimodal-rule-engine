@@ -16,8 +16,11 @@ public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
   record Production(String requestId, String phase, String planBody) {}
   Production production(@Param("space") String space, @Param("request") String request);
   List<Production> activeProductions(@Param("space") String space, @Param("after") String after);
+  List<Production> pendingProductions(@Param("space") String space, @Param("after") String after);
   void reserveProduction(@Param("space") String space, @Param("request") String request,
                          @Param("body") String body);
+  void recordAbortedProduction(@Param("space") String space, @Param("request") String request,
+                               @Param("body") String body);
   int finishProduction(@Param("space") String space, @Param("request") String request,
                        @Param("phase") String phase);
 

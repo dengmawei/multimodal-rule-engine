@@ -130,6 +130,10 @@ public final class AssetManagement {
         receipts.add(new Receipt(space, item.id(), directory.assets().get(item.id()).revision()));
       }
       require(!store.occupied(Kind.ASSET, points), "/points", "DUPLICATE_POINT");
+      var reservations = PointProduction.pending(mapper, space);
+      for (var receipt : receipts)
+        for (var point : directory.assets().get(receipt.id()).points())
+          reservations.check(receipt.id(), point.businessPointId(), point.pointCode());
 
       store.insert(List.of(), directory.assets().values(), List.of(), directory.templates());
       mapper.edited(space);
@@ -176,6 +180,10 @@ public final class AssetManagement {
       var ids = additions.stream().map(Point::businessPointId).toList();
       require(new HashSet<>(ids).size() == ids.size() && !store.occupied(Kind.ASSET, ids),
           "/points", "DUPLICATE_POINT");
+      var reservations = PointProduction.pending(mapper, access.space().value());
+      reservations.checkUpgrade(id, to.allowExtensions());
+      for (var point : additions)
+        reservations.check(id, point.businessPointId(), point.pointCode());
 
       var confirmed = store.values(List.of(id)).getOrDefault(id, Map.of());
       var pending = to.attributes().stream().map(Attribute::id).filter(k -> !confirmed.containsKey(k)).toList();
@@ -264,6 +272,8 @@ public final class AssetManagement {
       require(inherited(store, directory, asset).allowExtensions(), "/point", "EXTENSION_DISABLED");
       directory.extend(asset, point);
       require(!store.occupied(Kind.ASSET, List.of(point.businessPointId())), "/point", "DUPLICATE_POINT");
+      PointProduction.pending(mapper, access.space().value()).check(id, point.businessPointId(), point.pointCode());
+
       store.updateAsset(directory.assets().get(id), expected, null);
       return directory.assets().get(id).revision();
     });

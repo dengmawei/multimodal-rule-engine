@@ -46,7 +46,37 @@ class AssetModelControllerTest {
         List.of(), List.of(), true, "1", null));
     mvc.perform(get(base + "instances/P1/points/dp/dependencies").header("Authorization", token))
         .andExpect(status().isOk()).andExpect(jsonPath("$.restricted").value(true));
-    verify(points, never()).reserve(any(), any(), any());
+    verify(points).preview(eq(writer), any());
+    verify(points).detail(reader, key);
+    verifyNoMoreInteractions(points);
+  }
+
+  @Test void mixedPointIntentOnlyReachesPreview() throws Exception {
+    var mvc = MockMvcBuilders.standaloneSetup(new AssetController("plant", authority, service)).build();
+    var points = mock(PointProduction.class);
+    when(service.production()).thenReturn(points);
+    when(authority.authorizeAssets(token, "plant")).thenReturn(writer);
+    when(points.preview(eq(writer), any())).thenReturn(new PointProduction.Check("12", List.of(), List.of(), List.of()));
+    try (var sample = getClass().getResourceAsStream("/point-binding/preflight.json")) {
+      mvc.perform(post(base + "point-preflight").header("Authorization", token)
+          .contentType("application/json").content(sample.readAllBytes()))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.issues").isEmpty());
+    }
+    verify(points).preview(eq(writer), argThat(plan -> plan.writes().size() == 2
+        && !plan.writes().get(0).create() && plan.writes().get(0).unit().equals("个")
+        && plan.writes().get(1).create() && plan.writes().get(1).point().businessPointId().equals("P002.dp")));
+    verifyNoMoreInteractions(points);
+  }
+
+  @Test void canvasCannotSubmitAPublicationDecision() throws Exception {
+    var mvc = MockMvcBuilders.standaloneSetup(new AssetController("plant", authority, service)).build();
+    when(authority.authorizeAssets(token, "plant")).thenReturn(writer);
+    mvc.perform(post(base + "point-preflight").header("Authorization", token)
+        .contentType("application/json").content("""
+            {"graphId":"dp","graphRevision":"3","directoryRevision":"8","writes":[],
+             "requestId":"publish-7","decision":"COMMITTED"}
+            """)).andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
   }
 
   @Test

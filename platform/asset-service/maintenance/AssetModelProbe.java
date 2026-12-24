@@ -3,6 +3,8 @@ import io.gewu.platform.asset.*;
 import io.gewu.platform.asset.AssetDirectory.*;
 import io.gewu.platform.asset.AssetGraph.*;
 import io.gewu.platform.asset.AssetModel.*;
+import io.gewu.platform.asset.PointProduction.Decision;
+import io.gewu.platform.asset.PointProduction.Publication;
 import io.gewu.platform.contracts.PublicValue;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.contracts.SourceCatalog;
@@ -39,6 +41,10 @@ class AssetModelProbe extends MultiRolePersistence {
     source.setPassword(properties.getProperty("jdbc.password"));
     var catalog = new AssetCatalog(source);
     service = catalog.management();
+    if (args.length == 3) {
+      PointCommitProbe.run(service, args[1], args[2]);
+      return;
+    }
 
     var local = register(catalog, Path.of(args[1]), "local", "D061", "D063", "D064");
     for (var id : List.of("P061", "P063", "P064", "unitMeter"))
@@ -117,7 +123,7 @@ class AssetModelProbe extends MultiRolePersistence {
     equal(new AssetManagement.ModelDifference(List.of(), List.of(), List.of("P061"), List.of(), false),
         service.compareModels(WRITE, first, last));
     verifySourceRename(catalog, local);
-    verifyProduction();
+    verifyProduction(local);
     equal(frozen, service.readModel(WRITE, first));
     equal(before, service.read(WRITE, ref));
     equal(List.of(), service.compareCurrent(WRITE, ref).difference().bindingChanges());
@@ -153,7 +159,7 @@ class AssetModelProbe extends MultiRolePersistence {
     System.out.println("PASS D061 MATCH -> RENAME, idempotent confirmation, assets and groups unchanged");
   }
 
-  static void verifyProduction() throws Exception {
+  static void verifyProduction(Origin local) throws Exception {
     var registry = service.production();
     var key = new PointProduction.Key("P064", "P064.dp");
     var input = new PointProduction.Input(new PointProduction.Key("P061", "P061.inlet"),
@@ -176,9 +182,43 @@ class AssetModelProbe extends MultiRolePersistence {
     System.out.println("PASS actual trigger cycle blocked, independent branch accepted");
     equal(List.of(), registry.preview(WRITE, plan).issues());
     equal(revision, service.directory(WRITE).directoryRevision());
-    equal("RESERVED", registry.reserve(WRITE, "cancelled", plan));
-    equal("RELEASED", registry.decide(WRITE, "cancelled", false));
-    reject("DECISION_CONFLICT", () -> registry.decide(WRITE, "cancelled", true));
+    var delayed = new Publication(SPACE.value(), "delayed", plan);
+    equal("RELEASED", registry.decide(WRITE, delayed, Decision.ABORTED));
+    equal("RELEASED", registry.reserve(WRITE, delayed));
+    equal(revision, service.directory(WRITE).directoryRevision());
+    var cancelled = new Publication(SPACE.value(), "cancelled", plan);
+    reject("REQUEST_NOT_FOUND", () -> registry.boundWrites(WRITE, cancelled));
+    reject("POINT_NOT_FOUND", () -> registry.detail(WRITE, key));
+    equal("RESERVED", registry.reserve(WRITE, cancelled));
+    var held = service.directory(WRITE).directoryRevision();
+    equal("RESERVED", registry.decide(WRITE, cancelled, Decision.UNKNOWN));
+    reject("POINT_WRITE_DENIED", () -> registry.boundWrites(WRITE, cancelled));
+    reject("POINT_NOT_FOUND", () -> registry.detail(WRITE, key));
+    var altered = new Publication(SPACE.value(), "cancelled", new PointProduction.Plan(
+        "pressure", "8", revision, List.of(output)));
+    reject("REQUEST_CONFLICT", () -> registry.decide(WRITE, altered, Decision.ABORTED));
+    reject("POINT_PRODUCER_CONFLICT", () -> service.bind(WRITE, "P061", asset("P061").revision(),
+        "P061.inlet", null, null, null, null));
+    reject("POINT_PRODUCER_CONFLICT", () -> service.upgrade(WRITE,
+        new Upgrade("P064", asset("P064").revision(), "2",
+            List.of(new Inherited("pump.speed", "P064.speed"))), true));
+    reject("POINT_PRODUCER_CONFLICT", () -> service.asset(WRITE, "P065", "0", "extra", "pump", "2",
+        List.of(new Inherited("pump.inlet", "P065.inlet"), new Inherited("pump.outlet", "P065.outlet"),
+            new Inherited("pump.speed", "P064.dp"))));
+    reject("POINT_PRODUCER_CONFLICT", () -> service.extend(WRITE, "P064", asset("P064").revision(),
+        new Extension("P064.other", "压差", "dp", "FLOAT64", "MPa")));
+    reject("POINT_PRODUCER_CONFLICT", () -> service.extend(WRITE, "unitMeter", asset("unitMeter").revision(),
+        new Extension("P064.dp", "压差", "other", "FLOAT64", "MPa")));
+    var alias = new PointProduction.Write(new PointProduction.Key("P064", "P064.other"), "dp",
+        "FLOAT64", "MPa", true, "publish", "delta", "1", List.of(input));
+    var other = new Publication(SPACE.value(), "alias",
+        new PointProduction.Plan("pressure", "8", held, List.of(alias)));
+    reject("CREATE_CONFLICT", () -> registry.reserve(WRITE, other));
+    equal(held, service.directory(WRITE).directoryRevision());
+    equal("RELEASED", registry.decide(WRITE, cancelled, Decision.ABORTED));
+    equal("RELEASED", registry.reserve(WRITE, cancelled));
+    reject("POINT_WRITE_DENIED", () -> registry.boundWrites(WRITE, cancelled));
+    reject("DECISION_CONFLICT", () -> registry.decide(WRITE, cancelled, Decision.COMMITTED));
     equal(false, asset("P064").points().stream().anyMatch(p -> p.pointCode().equals("dp")));
 
     var next = new PointProduction.Plan("pressure", "7", service.directory(WRITE).directoryRevision(),
@@ -190,7 +230,7 @@ class AssetModelProbe extends MultiRolePersistence {
       for (var request : List.of("first", "second")) contenders.add(pool.submit(() -> {
         gate.await();
         try {
-          equal("RESERVED", registry.reserve(WRITE, request, next));
+          equal("RESERVED", registry.reserve(WRITE, new Publication(SPACE.value(), request, next)));
           return request;
         } catch (io.gewu.platform.json.WireException conflict) {
           equal("STALE_DIRECTORY", conflict.diagnostic().code());
@@ -203,12 +243,19 @@ class AssetModelProbe extends MultiRolePersistence {
         if (!result.isEmpty()) winners.add(result);
       }
       equal(1, winners.size());
-      var owner = winners.get(0);
-      equal("RESERVED", registry.reserve(WRITE, owner, next));
-      equal("BOUND", registry.decide(WRITE, owner, true));
-      equal("BOUND", registry.decide(WRITE, owner, true));
-      equal("BOUND", registry.reserve(WRITE, owner, next));
-      reject("REQUEST_CONFLICT", () -> registry.reserve(WRITE, owner, plan));
+      var owner = new Publication(SPACE.value(), winners.get(0), next);
+      equal("RESERVED", registry.reserve(WRITE, owner));
+      var branch = new Publication(SPACE.value(), "branch", new PointProduction.Plan(
+          "other", "1", service.directory(WRITE).directoryRevision(), List.of(independent)));
+      equal("RESERVED", registry.reserve(WRITE, branch));
+      equal("BOUND", registry.decide(WRITE, owner, Decision.COMMITTED));
+      equal("RELEASED", registry.decide(WRITE, branch, Decision.ABORTED));
+      equal("UNBOUND", registry.detail(WRITE, independent.point()).source());
+      equal("BOUND", registry.decide(WRITE, owner, Decision.COMMITTED));
+      equal("BOUND", registry.reserve(WRITE, owner));
+      equal(next.writes(), registry.boundWrites(WRITE, owner));
+      reject("DECISION_CONFLICT", () -> registry.decide(WRITE, owner, Decision.ABORTED));
+      reject("REQUEST_CONFLICT", () -> registry.reserve(WRITE, new Publication(SPACE.value(), owner.requestId(), plan)));
       equal(1L, asset("P064").points().stream().filter(p -> p.pointCode().equals("dp")).count());
       equal("BOUND", registry.detail(WRITE, key).source());
       var events = new ArrayList<PointActivity.Event>();
@@ -221,15 +268,18 @@ class AssetModelProbe extends MultiRolePersistence {
           new PointActivity.Cursor("late", PointActivity.Mode.FIRST, 4, 5, 0, 0),
           new PointActivity.Cursor("return", PointActivity.Mode.RESTORED, 0, 5, 2, 5));
       var observation = new PointActivity.Window("1", 2, 1, "2026-12-23T00:00:06Z", events, cursors);
-      registry.observe(WRITE, key, observation);
-      registry.observe(WRITE, key, observation);
-      reject("STALE_POINT_WINDOW", () -> registry.observe(WRITE, key,
+      reject("POINT_SOURCE_CHANGED", () -> registry.observe(WRITE, key, observation));
+      reject("POINT_WRITE_DENIED", () -> registry.observe(WRITE, cancelled, key, observation));
+      registry.observe(WRITE, owner, key, observation);
+      registry.observe(WRITE, owner, key, observation);
+      reject("STALE_POINT_WINDOW", () -> registry.observe(WRITE, owner, key,
           new PointActivity.Window("1", 1, 99, observation.observedAt(), events, cursors)));
       var readers = registry.detail(WRITE, key).activity().subscriptions();
       equal(List.of(5, 1, 5), readers.stream().map(PointActivity.Subscription::count).toList());
       equal(3, readers.get(2).recovered());
       events.add(new PointActivity.Event(6, "expired", "2026-12-23T00:00:20Z", null, "EXPIRED", input.point()));
-      registry.observe(WRITE, key, new PointActivity.Window("1", 2, 2, "2026-12-23T00:00:21Z", events, cursors));
+      registry.observe(WRITE, owner, key,
+          new PointActivity.Window("1", 2, 2, "2026-12-23T00:00:21Z", events, cursors));
       equal(input.point(), registry.detail(WRITE, key).activity().cause());
       equal("EXPIRED", registry.detail(WRITE, key).activity().invalidReason());
       System.out.println("PASS point subscriptions 5/1/5, restored 3, same-position replay and expiry cause");
@@ -241,8 +291,49 @@ class AssetModelProbe extends MultiRolePersistence {
       reject("POINT_PRODUCER_CONFLICT", () -> service.bind(WRITE, "P064", asset("P064").revision(),
           "P064.dp", null, null, null, null));
       System.out.println("PASS point preview, cancellation, concurrent reservation, readback and redaction");
+      competeWithDirectSource(local, input, pool);
     } finally {
       pool.shutdownNow();
     }
+  }
+
+  /** 同一预建点上，直报提交和正式发布竞争空间锁。无论调度顺序，都只能出现一个来源。 */
+  private static void competeWithDirectSource(Origin local, PointProduction.Input input,
+                                              java.util.concurrent.ExecutorService pool) throws Exception {
+    var registry = service.production();
+    var target = new PointProduction.Key("P064", "P064.inlet");
+    var write = new PointProduction.Write(target, "inlet", "FLOAT64", "MPa", false,
+        "publish", "value", "1", List.of(input));
+    var plan = new PointProduction.Plan("feed", "1", service.directory(WRITE).directoryRevision(), List.of(write));
+    var owner = new Publication(SPACE.value(), "race", plan);
+    var revision = asset("P064").revision();
+    var barrier = new java.util.concurrent.CyclicBarrier(2);
+    var direct = pool.submit(() -> {
+      barrier.await();
+      try {
+        service.bind(WRITE, "P064", revision, "P064.inlet", local, "local.D064.inlet", "D064", "properties.inlet");
+        return true;
+      } catch (io.gewu.platform.json.WireException conflict) {
+        equal("POINT_PRODUCER_CONFLICT", conflict.diagnostic().code());
+        return false;
+      }
+    });
+    var virtual = pool.submit(() -> {
+      barrier.await();
+      try {
+        equal("RESERVED", registry.reserve(WRITE, owner));
+        return true;
+      } catch (io.gewu.platform.json.WireException conflict) {
+        equal("STALE_DIRECTORY", conflict.diagnostic().code());
+        return false;
+      }
+    });
+    var won = virtual.get(20, java.util.concurrent.TimeUnit.SECONDS);
+    equal(!won, direct.get(20, java.util.concurrent.TimeUnit.SECONDS));
+    if (won) equal("BOUND", registry.decide(WRITE, owner, Decision.COMMITTED));
+    else reject("REQUEST_NOT_FOUND", () -> registry.query(WRITE, owner));
+    var source = registry.detail(WRITE, target).source();
+    equal(won ? "BOUND" : "DIRECT", source);
+    System.out.println("PASS one winner for direct vs virtual " + source);
   }
 }

@@ -37,13 +37,16 @@ def compile_tools(env, libraries):
 
     compile_to(old, (legacy / "java").rglob("*.java"))
     compile_to(current, [LAB / "MultiRolePersistence.java", HERE / "CatalogProbe.java",
-                         HERE / "CatalogMigration.java", HERE / "AssetModelProbe.java"])
+                         HERE / "CatalogMigration.java", HERE / "AssetModelProbe.java",
+                         HERE / "PointCommitProbe.java"])
 
     def run(name, *args, baseline=False, reject=None):
         paths = [current, libraries / "*"]
         if baseline:
             paths = [old, legacy / "resources", *paths]
-        result = subprocess.run(env.java + ["-cp", os.pathsep.join(map(str, paths)), name, *map(str, args)],
+        # 每步启动短生命周期 JVM，限制并行编译开销，保留驱动的 TLS 协商与全部断言。
+        result = subprocess.run(env.java + ["-XX:ActiveProcessorCount=2", "-XX:TieredStopAtLevel=1",
+                                           "-cp", os.pathsep.join(map(str, paths)), name, *map(str, args)],
                                 env=env.env, cwd=env.root, timeout=150, stderr=subprocess.PIPE)
         error = result.stderr.decode("utf-8", errors="replace")
         if reject:
@@ -101,6 +104,8 @@ def rehearse(env, run):
 
         version = scalar("SELECT VERSION()")
         check(version.startswith("8.0."), version)
+        # 仅限本轮创建的回环实例，为负载较高时的首次 TLS 握手留出时间。
+        cur.execute("SET GLOBAL connect_timeout = 60")
         print("baseline", BASE, "MySQL", version, "loopback port", port, flush=True)
         cur.execute(f"CREATE USER 'asset'@'{HOST}' IDENTIFIED BY %s", (auth,))
         for index, schema in enumerate(schemas):
@@ -119,6 +124,28 @@ def rehearse(env, run):
                 run("CatalogMigration", "verify", config)
                 check(scalar("SELECT COUNT(*) FROM asset_group_snapshot") == 1, "v1 selector")
                 check(scalar("SELECT COUNT(*) FROM asset_binding_snapshot") == 4, "both formats")
+                # 仅在临时空库注入故障。追加实体、推进修订之后使终态更新失败，逐表核对回滚。
+                revision = scalar("SELECT edit_count FROM asset_directory WHERE space_id='plant-a'")
+                history = snapshot()
+                run("AssetModelProbe", config, "reserve", revision)
+                held = {name: records(name) for name in (
+                    "asset_directory", "asset_instance", "asset_group", "asset_business_point",
+                    "asset_point_production", "asset_point_activity")}
+                cur.execute("""CREATE TRIGGER reject_binding BEFORE UPDATE ON asset_point_production
+                               FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='INJECTED_BINDING_FAILURE'""")
+                run("AssetModelProbe", config, "commit", revision, reject="INJECTED_BINDING_FAILURE")
+                cur.execute("DROP TRIGGER reject_binding")
+                check(held == {name: records(name) for name in held}, "partial point commit")
+                run("CatalogMigration", "rollback", config, reject="MODEL_MIGRATION_REQUIRED")
+                run("AssetModelProbe", config, "commit", revision)
+                committed = {name: records(name) for name in held}
+                check(len(committed["asset_business_point"]) == len(held["asset_business_point"]) + 1,
+                      "mixed binding point count")
+                run("AssetModelProbe", config, "recover", revision)
+                run("CatalogMigration", "rollback", config, reject="MODEL_MIGRATION_REQUIRED")
+                check(committed == {name: records(name) for name in held}, "query changed binding")
+                check(history == snapshot(), "point commit changed historical references")
+                print("PASS atomic rollback, restart, owner lookup and old reference protection", flush=True)
                 run("MultiRolePersistence", config, PLATFORM, "recover", *digests)
                 print("PASS fresh v1 selector and v2 recovery", flush=True)
                 run("AssetModelProbe", config, PLATFORM)
