@@ -219,6 +219,7 @@ class SamplingCompilationTest {
   }
 
   MultiRoleSnapshot trialSnapshot() { return snapshot; }
+  String trialGraph() { return draftJson; }
 
   private StagePlanner.Result compile(String layout) throws Exception {
     draftJson = GraphDocuments.write(Map.of("nodes", nodes.stream().map(node -> Map.of(

@@ -98,6 +98,11 @@ def verify(env, output):
         write(env.root / (key + ".json"), json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
     properties(env.root / "probe.properties", settings)
     (env.root / "drive").touch()
+    # 计划复核和 Kafka 建日志属于探针准备，第二帧提交后再独立计时浏览器的观测请求。
+    deadline = time.monotonic() + 100
+    while not (env.root / "missing-committed").exists():
+        check(time.monotonic() < deadline, "missing member frame not committed")
+        time.sleep(.2)
     params = dict(root=str(env.root), output=str(output), graph=graph, nodes=node_ids,
                   denied=broker["denied"], other=broker["other"])
     subprocess.run(["node", "tests/acceptance/run-diagnosis.mjs"], cwd=UI, check=True,

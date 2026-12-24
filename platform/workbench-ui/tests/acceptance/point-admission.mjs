@@ -107,6 +107,7 @@ async function trial(graphId=graph,whole=stage==='whole'){
   const saved=await request(graphs+'/'+graphId);
   const nodes=JSON.parse(saved.graphJson).nodes;
   const associate=nodes.find(n=>n.operatorType==='gewu.member.association').nodeId;
+  if(stage==='whole'||stage==='associate')await click('业务配置');
   await click('隔离试算');
   const dialog=page.getByRole('dialog');
   if(!whole)await dialog.getByLabel('执行范围').selectOption(associate);
@@ -141,6 +142,66 @@ async function trial(graphId=graph,whole=stage==='whole'){
   await expect(table.locator('pre').first()).toHaveText(samples[0]);
   await shot(stage,dialog);
   report.trial=result;
+  if(stage==='whole')await reviewRevision(saved,dialog,table);
+  if(stage==='associate'){
+    await expect(page.getByRole('region',{name:'业务配置与试算'}).locator('summary'))
+      .toContainText('仅覆盖所选节点');
+  }
+}
+
+// 只改变预期和本地参数，下一轮节点试算仍须读到相同的服务修订。
+async function reviewRevision(saved,dialog,table){
+  const form=page.getByRole('region',{name:'业务配置与试算'});
+  const expected=dialog.getByLabel('逐条预期');
+  const status=table.getByRole('status');
+  await expect(status).toContainText('样本断言通过');
+  report.assertions=[];
+  for(const [values,label] of [['无,25,31,35','预期不符'],['','未设预期'],['无,25,30,35','样本断言通过']]){
+    await expected.fill(values);
+    await expect(table).toHaveCount(0);
+    const repeat=await responseTo('/point-trial',()=>click('开始试算'));
+    assert.deepEqual(repeat,report.trial);
+    await expect(status).toContainText(label);
+    report.assertions.push({values,verdict:await status.innerText()});
+  }
+  await button(dialog,'关闭').click();
+  await expect(form.locator('summary')).toContainText('本修订整图样本已核对');
+  await form.locator('summary').click();
+  await button(form,'画布定位 成员关联').click();
+  const seconds=form.getByLabel('采样时效'),canvas=page.getByLabel('有效期（秒）',{exact:true});
+  await expect(seconds).toHaveValue('15');
+  report.edits=[];
+  // 环境精确批准 15 秒。先验证越权拒绝，再恢复原值，恢复参数也不能复用旧报告。
+  for(const [source,field,other,value] of [['form',seconds,canvas,'90'],['canvas',canvas,seconds,'15']]){
+    const reply=await responseTo('/plan-preview',async()=>{
+      await field.fill(value);
+      await field.blur();
+    });
+    assert.equal(reply.graphId,saved.graphId);
+    assert.equal(reply.revision,saved.revision);
+    await expect(other).toHaveValue(value);
+    const {status,diagnostics,plan}=reply.analysis;
+    if(source==='form'){
+      assert.equal(status,'INVALID');
+      assert.ok(diagnostics.some(d=>d.code==='VALIDITY_SCOPE_DENIED'&&d.fieldPath==='validForMillis'));
+      await expect(preview).toHaveCount(0);
+    }else{
+      assert.equal(status,'VALID');
+      assert.equal(plan.planFingerprint,report.trial.planFingerprint);
+      await expect(preview).toContainText('有效期 15 秒');
+    }
+    await expect(form).toContainText('报告已失效');
+    await expect(button(page,'另存为模板草稿')).toBeDisabled();
+    await expect(button(page,'隔离试算')).toHaveCount(0);
+    report.edits.push({source,seconds:value,revision:reply.revision,status,codes:diagnostics.map(d=>d.code),
+      input:reply.inputFingerprint,plan:plan?.planFingerprint??null,summary:await form.getByRole('status').innerText()});
+  }
+  await expect(form).toContainText('修订 '+saved.revision+' · 本地 2');
+  assert.notEqual(report.edits[0].input,report.edits[1].input);
+  const persisted=await request(graphs+'/'+saved.graphId);
+  assert.equal(persisted.revision,saved.revision);
+  assert.equal(persisted.graphJson,saved.graphJson);
+  await shot('changed',form);
 }
 async function commission(){
   // 目录的四个精确引用和端口须与后续保存的节点一致，不能只按显示名称匹配。

@@ -159,6 +159,7 @@ public final class PumpJourney {
       var h = new Run(kafka, mode, "H", "V5");
       var pressure = u.replay(operators.produce(u.part), operators.evidence);
       var means = v.replay(operators.aggregate(v.part, pressure), operators.evidence);
+      operators.compare(mode, v.part, pressure, means);
       // 比对全部计算点的有序原文。直报和两次保留原时间的判定回调单独计数。
       var updates = pressure.stream().map(step -> new String(
           PartitionUpdate.decode(step.points().get(0).payload()), UTF_8)).toList();

@@ -5,6 +5,7 @@ import GraphCanvas from '../graph/GraphCanvas.vue';
 import PointLifecycle from '../graph/PointLifecycle.vue';
 import PointPreflight from '../graph/outputs/PointPreflight.vue';
 import PointPreview from '../graph/PointPreview.vue';
+import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
 import RuleForm from '../graph/RuleForm.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
@@ -961,6 +962,9 @@ onBeforeUnmount(()=>editor.discardPreview());
             :key="draft.graphId" ref="lifecycle" :api="api" :draft="draft" :active="active"
             :fingerprint="hasPlan?.planFingerprint" :dirty="state.dirty" :point-ready="pointReady"/>
         <template v-if="state.analysisCurrent&&state.analysis.plan">
+          <SamplingTrial v-if="active&&hasPlan?.sampling?.nodes?.length&&graph.nodes.some(n=>n.operatorType==='asset.input')"
+            :key="JSON.stringify([space,draft.graphId,draft.revision,hasPlan.planFingerprint])"
+            :api="api" :draft="draft" :fingerprint="hasPlan.planFingerprint"/>
           <PointPreview v-if="graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
             ref="pointPreview" :active="active"
             :api="api" :draft="draft" :analysis="state.analysis" :saved="Boolean(hasPlan)"
