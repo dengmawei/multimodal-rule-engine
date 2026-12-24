@@ -1,0 +1,19 @@
+baseline 7664da56f1246830e239f63b919f144f192426d2 MySQL 8.0.46 loopback port 61684
+schema 9 migrations 22 InnoDB tables
+PASS prebuilt + create reserve original revision 12
+rejected INJECTED_BINDING_FAILURE
+rejected MODEL_MIGRATION_REQUIRED
+PASS prebuilt + create commit original revision 12
+PASS prebuilt + create recover original revision 12
+rejected MODEL_MIGRATION_REQUIRED
+PASS atomic rollback, restart, owner lookup and old reference protection
+PASS fresh v1 selector and v2 recovery
+PASS D061 MATCH -> RENAME, idempotent confirmation, assets and groups unchanged
+PASS actual trigger cycle blocked, independent branch accepted
+PASS point subscriptions 5/1/5, restored 3, same-position replay and expiry cause
+PASS point preview, cancellation, concurrent reservation, readback and redaction
+PASS one winner for direct vs virtual BOUND
+R47 both previews clear -> inlet RESERVED -> outlet STALE_DIRECTORY
+PASS release -> outlet BOUND R51 -> reverse blocked, read-only paths hidden
+PASS independent branches BOUND, upstream depths 2 and 1
+rejected MODEL_MIGRATION_REQUIRED

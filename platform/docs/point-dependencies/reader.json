@@ -1,0 +1,14 @@
+{
+  "spaceId": "plant",
+  "point": {
+    "assetId": "P101",
+    "businessPointId": "P101.dp"
+  },
+  "directoryRevision": "6",
+  "source": "BOUND",
+  "upstream": [],
+  "downstream": [],
+  "restricted": true,
+  "bindingRevision": "7",
+  "activity": null
+}

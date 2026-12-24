@@ -1,0 +1,195 @@
+{
+  "spaceId": "plant",
+  "point": {
+    "assetId": "P101",
+    "businessPointId": "P101.dp"
+  },
+  "directoryRevision": "6",
+  "source": "BOUND",
+  "upstream": [
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.inlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "VALUE",
+      "role": "inlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.inlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "TRIGGER",
+      "role": "inlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.inlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "STATE",
+      "role": "inlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.inlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "VALIDITY",
+      "role": "inlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.inlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "REQUIRED",
+      "role": "inlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.outlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "VALUE",
+      "role": "outlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.outlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "TRIGGER",
+      "role": "outlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.outlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "STATE",
+      "role": "outlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.outlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "VALIDITY",
+      "role": "outlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "P101",
+        "businessPointId": "P101.outlet"
+      },
+      "to": {
+        "assetId": "P101",
+        "businessPointId": "P101.dp"
+      },
+      "kind": "REQUIRED",
+      "role": "outlet",
+      "graphId": "pressure",
+      "graphRevision": "7",
+      "nodeId": "point",
+      "field": "value",
+      "bindingRevision": "7",
+      "phase": "BOUND"
+    }
+  ],
+  "downstream": [],
+  "restricted": false,
+  "bindingRevision": "7",
+  "activity": null
+}
