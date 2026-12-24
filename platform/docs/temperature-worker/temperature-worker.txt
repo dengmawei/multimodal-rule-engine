@@ -1,0 +1,36 @@
+workerPid=15436 sdk=sha256:b57ac5cfbb4564b917d1b9d22bc644b86a5855217e357a488c84ca68148cf9f7 plan=sha256:477bf9d8bb4002db63b3b10c3ea0c818b74c4399c0dfbc94e84f27dc62defd78
+source=StreamRef[spaceId=Identity[value=plant-a], sourceInstanceId=Identity[value=kafka.GauD3uYHS6WRL6YTgoaIQA._e6LGKoeRmOV8UdUXjtiIw], streamId=Identity[value=pump-temperature], streamRevision=Revision[value=1], parserRevision=Revision[value=3]] target=Binding[target=Target[targetId=Identity[value=A], bindingVersion=Revision[value=7]], endpoint=PackageDigest[value=sha256:c61327a01ac73b9287369af5cf69b1f07a10343d69e5dbbbf0f4ea51acb3b0a7], capability=LOOKUP, maxAttempts=1]
+intake=Binding[clusterId=GauD3uYHS6WRL6YTgoaIQA, topicId=oLySzxs9SYWbE85BIU3wTQ, log=gewu-scheduler-8c141ab8-38c6-4ca5-aa44-a6fe226319fd-0] compute=Binding[clusterId=GauD3uYHS6WRL6YTgoaIQA, topicId=mIRoCZyfQE2tpvUufB1Kng, log=gewu-scheduler-585c7009-bdd7-403d-b72f-98aeec1d18d3-0]
+PointLifecycleConfiguration - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+PointLifecycleController - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+controlPid=34540 PointSessions/Kafka consumer/producer threads=0
+offset=0 {"deviceId":"D1","timestamp":1767225600000,"properties":{"de":10,"nde":41}}
+offset=1 {"deviceId":"D2","timestamp":1767225600000,"properties":{"de":40,"nde":42}}
+offset=2 {"deviceId":"D1","timestamp":1767225605000,"properties":{"de":20,"nde":43}}
+offset=3 {"deviceId":"D1","timestamp":1767225609000,"properties":{"de":30,"nde":44}}
+M1 PointGroup=[25.0, 30.0, 35.0]
+target substitution rejected before polling
+set-mean 1.0.1 substituted for 1.0.0 rejected before polling
+loaded member-association-1.0.0.zip sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db
+loaded set-mean-1.0.0.zip sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837
+loaded point-input-1.0.0.zip sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040
+loaded result-output-1.0.0.zip sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d
+epoch=1 offsetNext=1 fetched=1 head=1 IDLE Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=0, confirmed=0]
+checkpoint=Checkpoint[at=Boundary[partition=Partition[spaceId=Identity[value=plant-a], runScope=Identity[value=temperature-run], version=Identity[value=V3], stageId=Identity[value=associate], partitionId=Identity[value=G1]], commitSeq=1, nextPosition=1, frameDigest=PackageDigest[value=sha256:3f0b22d5f2e38e7e988c67750ca434e196b2068ac7e2c6afd636fcf6446c8d95]], snapshotDigest=PackageDigest[value=sha256:697d301f5433c81a654908c28b47751ead5816872ff84cc3a48b2aa53a9e45b8]]
+epoch=1 offsetNext=2 fetched=2 head=2 PUT Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=1, confirmed=1]
+epoch=1 offsetNext=3 fetched=3 head=3 PUT Backlog[outstanding=1, bytes=29, unknown=1, held=0, attempts=2, confirmed=1]
+read grant revoked, offset 3 not fetched
+PointLifecycleConfiguration - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+PointLifecycleController - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+controlPid=34540 PointSessions/Kafka consumer/producer threads=0
+Redis key deleted and restored from checkpoint 1 plus batches 2 and 3
+epoch=2 offsetNext=3 fetched=0 head=3 GET Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+epoch=2 offsetNext=4 fetched=1 head=3 IDLE Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=2, confirmed=2]
+epoch=3 offsetNext=4 fetched=0 head=4 PUT Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=3, confirmed=3]
+epoch=4 offsetNext=4 fetched=0 head=4 IDLE Backlog[outstanding=0, bytes=0, unknown=0, held=0, attempts=3, confirmed=3]
+Kafka consumer groups=0
+PointLifecycleConfiguration - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+PointLifecycleController - @ConditionalOnProperty (gewu.run-start.point-execution-owner=control) found different value in property 'gewu.run-start.point-execution-owner' (OnPropertyCondition)
+controlPid=34540 PointSessions/Kafka consumer/producer threads=0
+[{"method":"PUT","effectId":"effect-5bc8a05ec2635634e0d02bfe2321899a263e4e20dd8fa038f982124c639c2ff5","attemptId":"attempt-56258cb0e91278b15e5d543d65eb710ea0ff3482b40bce1818996b4efe5d35c6","payloadDigest":"sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35","payload":"{\"groupId\":\"G1\",\"meanC\":25.0}","fault":"NONE"},{"method":"PUT","effectId":"effect-c864eb002292248fb7bacf38ccdd71b99da686e7940bbb91e5f5f9534d7a93fd","attemptId":"attempt-34a82ee699895645e422732d6cca0eec060b3e1bdb4b4779d20b6c8a69d36a33","payloadDigest":"sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11","payload":"{\"groupId\":\"G1\",\"meanC\":30.0}","fault":"LOST"},{"method":"GET","effectId":"effect-c864eb002292248fb7bacf38ccdd71b99da686e7940bbb91e5f5f9534d7a93fd","attemptId":"attempt-34a82ee699895645e422732d6cca0eec060b3e1bdb4b4779d20b6c8a69d36a33","payloadDigest":"sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11","payload":"","fault":"NONE"},{"method":"PUT","effectId":"effect-a05330b78fcbd9ab2b1b1400275276c7de8e522ee0db769ce78534e4089132cb","attemptId":"attempt-4db02a2e6de08ed17302c9bf923f0e6fbf1d990a8fc2878652ad530fbefe45d4","payloadDigest":"sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1","payload":"{\"groupId\":\"G1\",\"meanC\":35.0}","fault":"NONE"}]
+{"effect-5bc8a05ec2635634e0d02bfe2321899a263e4e20dd8fa038f982124c639c2ff5":{"proof":{"targetId":"A","effectId":"effect-5bc8a05ec2635634e0d02bfe2321899a263e4e20dd8fa038f982124c639c2ff5","payloadDigest":"sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35","receiptId":"saved-A-1"},"payload":"{\"groupId\":\"G1\",\"meanC\":25.0}","attemptId":"attempt-56258cb0e91278b15e5d543d65eb710ea0ff3482b40bce1818996b4efe5d35c6"},"effect-c864eb002292248fb7bacf38ccdd71b99da686e7940bbb91e5f5f9534d7a93fd":{"proof":{"targetId":"A","effectId":"effect-c864eb002292248fb7bacf38ccdd71b99da686e7940bbb91e5f5f9534d7a93fd","payloadDigest":"sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11","receiptId":"saved-A-2"},"payload":"{\"groupId\":\"G1\",\"meanC\":30.0}","attemptId":"attempt-34a82ee699895645e422732d6cca0eec060b3e1bdb4b4779d20b6c8a69d36a33"},"effect-a05330b78fcbd9ab2b1b1400275276c7de8e522ee0db769ce78534e4089132cb":{"proof":{"targetId":"A","effectId":"effect-a05330b78fcbd9ab2b1b1400275276c7de8e522ee0db769ce78534e4089132cb","payloadDigest":"sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1","receiptId":"saved-A-3"},"payload":"{\"groupId\":\"G1\",\"meanC\":35.0}","attemptId":"attempt-4db02a2e6de08ed17302c9bf923f0e6fbf1d990a8fc2878652ad530fbefe45d4"}}
