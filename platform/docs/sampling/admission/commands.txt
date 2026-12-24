@@ -1,0 +1,18 @@
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 45, "tables": 75}, "workbench": {"migrations": 7, "tables": 15}, "asset": {"migrations": 9, "tables": 22}}, "denied1142": 24}
+activate REJECTED ACTIVATION_NOT_GRANTED None None
+expired REJECTED SCOPE_DENIED None None
+finish CONFIRMED None STOPPED 7
+late REJECTED CONTROL_REVISION_CONFLICT None None
+left CONFIRMED None RUNNING 6
+manual REJECTED WAITING_CAPACITY None None
+partial REJECTED PARTITIONS_INCOMPLETE None None
+pause CONFIRMED None PAUSED 3
+publish CONFIRMED None IDLE 1
+resume CONFIRMED None RUNNING 4
+revoked REJECTED RUN_PACKAGE_REFERENCE_INACTIVE None None
+right REJECTED CONTROL_REVISION_CONFLICT None None
+stale REJECTED STALE_DIRECTORY None None
+start CONFIRMED None RUNNING 2
+stop CONFIRMED None STOPPED 5
+timeout REJECTED RETRY_EXPIRED None None
+PASS sampling admission

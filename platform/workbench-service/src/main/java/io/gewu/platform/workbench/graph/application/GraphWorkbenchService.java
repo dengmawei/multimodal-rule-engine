@@ -3,6 +3,7 @@ package io.gewu.platform.workbench.graph.application;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.SamplingResources;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
@@ -332,6 +333,43 @@ public final class GraphWorkbenchService {
   public Map<AssetBindingSnapshot.SnapshotRef, AssetBindingSnapshot> recheckPublishedPointPlan(
       String bearer, GraphActor actor, String graph, Revision revision, ExecutionPlan frozen) {
     return Map.copyOf(recheckResources(bearer, actor, graph, revision, frozen).snapshots());
+  }
+
+  /** 只导出本次重新编译所用的引用与保存稿意图。目标原文必须由控制侧再次对照计划摘要。 */
+  public SamplingResources samplingResources(String bearer, GraphActor actor, String graph,
+      Revision revision, ExecutionPlan frozen, boolean published) {
+    if (!actor.writable()) throw new GraphException("GRAPH_WRITE_FORBIDDEN", 403);
+    if (!published) current(actor, graph, revision);
+    var resources = recheckResources(bearer, actor, graph, revision, frozen);
+    var snapshot = drafts.snapshot(actor, graph, revision);
+    var intents = GraphDocuments.read(snapshot.editorStateJson()).path("pointIntents");
+    var targets = points.directory(new Identity(actor.spaceId()));
+    var outputs = new TreeMap<String, SamplingResources.Selection>();
+    for (var spec : frozen.nodes()) {
+      if (spec.role() != Role.SINK) continue;
+      var target = spec.resourceSnapshots().values().iterator().next();
+      if (!target.permittedActions().contains("point.write")) continue;
+
+      var id = spec.resolved().nodeId().value();
+      var intent = intents.path(id);
+      var row = targets.get(target.resourceId().value());
+      if (row == null || !row.path("id").equals(intent.path("target"))
+          || !row.path("bindingRevision").equals(intent.path("bindingRevision")))
+        throw new GraphException("POINT_SCOPE_MISMATCH", 409);
+      outputs.put(id, new SamplingResources.Selection(
+          new Revision(GraphDocuments.string(intent, "scopeRevision")).value(), GraphDocuments.write(row),
+          selectedAssets(intent.path("excluded")), selectedAssets(intent.path("create"))));
+    }
+
+    var refs = resources.sampling().values().stream().map(MultiRoleSnapshot::ref).distinct()
+        .sorted(Comparator.comparing(ref -> ref.contentDigest().value())).toList();
+    if (!published) current(actor, graph, revision);
+    return new SamplingResources(refs, outputs);
+  }
+
+  private static List<String> selectedAssets(JsonNode ids) {
+    if (!ids.isArray() || ids.size() > 1000) throw new GraphException("POINT_SCOPE_MISMATCH", 409);
+    return ids.valueStream().map(id -> new Identity(id.asString("")).value()).toList();
   }
 
   GraphPointBindings.Result recheckResources(

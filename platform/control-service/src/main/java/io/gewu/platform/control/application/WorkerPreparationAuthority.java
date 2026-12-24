@@ -13,6 +13,9 @@ public interface WorkerPreparationAuthority {
   default PointAdmission.Host pointHost() {
     throw new io.gewu.platform.control.domain.RunStartException("WORKER_EVIDENCE_UNAVAILABLE", 503);
   }
+  default io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
+    throw new io.gewu.platform.control.domain.RunStartException("ACTIVATION_UNAVAILABLE", 503);
+  }
   Receipt query(Command command);
   Receipt prepare(Command command);
   InitialUnitPreparation.Ready prepareUnits(Command command);

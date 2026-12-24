@@ -6,6 +6,10 @@ import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
 import io.gewu.platform.plan.WorkerPreparation.Receipt;
 import io.gewu.platform.plan.WorkerPreparation.Command;
 import io.gewu.platform.plan.InitialUnitPreparation;
+import io.gewu.platform.plan.SamplingActivation;
+import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.PartitionCommit.Permit;
+import io.gewu.platform.worker.commit.PointStream;
 import io.gewu.platform.plan.SampleRound;
 import io.gewu.platform.plan.ExecutionFrame;
 import io.gewu.platform.plan.TimeExecutionWork;
@@ -55,6 +59,8 @@ public final class PreparationLedger implements AutoCloseable {
   private record Slot(Receipt receipt, AutoCloseable resource, InitialUnitPreparation.Layout units) {}
   private final IdentityProof identity;
   private final int capacity;
+  private final Map<String,Command> sampling = new HashMap<>();
+  private final Map<String,SamplingActivation> active = new HashMap<>();
   private final Map<String,Slot> slots = new LinkedHashMap<>();
 
   public PreparationLedger(IdentityProof identity, int capacity) {
@@ -97,8 +103,36 @@ public final class PreparationLedger implements AutoCloseable {
       // 本会话固定无键 Unit 和直连端口，保持被动状态直到独立的运行门决定。
       layout = InitialUnitPreparation.Layout.from(command);
       slots.put(command.commandId(),new Slot(current.receipt(),current.resource(),layout));
+      if (SamplingPlan.uses(command.plan())) sampling.put(command.commandId(), command);
     }
     return new InitialUnitPreparation.Ready(command.commandId(),command.sessionId(),command.digest(),layout.digest());
+  }
+
+  /** 被动装配不允许领数。相同会话的同一命令只能安装一套完整许可，关闭后迟到的请求不可复活。 */
+  public synchronized SamplingActivation.Ack activate(SamplingActivation request) {
+    var key = request.ready().commandId();
+    var command = sampling.get(key);
+    if (command == null || !identity.equals(request.host())) throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
+    request.verify(command, slots.get(key).units(), System.currentTimeMillis());
+    var prior = active.putIfAbsent(key, request);
+    if (prior != null && !prior.equals(request)) throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+    return request.ack();
+  }
+
+  public synchronized SamplingActivation activation(String commandId) {
+    var current = active.get(commandId);
+    if (current == null || System.currentTimeMillis() >= current.validUntilMillis())
+      throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
+    return current;
+  }
+
+  /** 点流只接收本分区的实际写点。有效期由数据通道显式提供，后续提交仍需核实实时运行门。 */
+  public synchronized List<PointStream.Binding> pointBindings(String commandId, Permit owner, long validMillis) {
+    var current = activation(commandId);
+    if (!current.permits().contains(owner)) throw new SecurityException("EXECUTION_PERMIT_REVOKED");
+    return current.outputs().stream().filter(out -> out.stage().equals(owner.partition().stageId()))
+        .map(out -> new PointStream.Binding(out.target(), out.point(), out.binding(), out.node(),
+            out.field(), validMillis, Set.copyOf(out.upstream()))).toList();
   }
 
   public SampleRound.Result execute(SampleRound.Work work) {
@@ -141,6 +175,8 @@ public final class PreparationLedger implements AutoCloseable {
   public synchronized Receipt close(String key, String session, String run, String digest) throws Exception {
     var prior = slot(key,session,run,digest);
     if (prior==null) requireSpace();
+    active.remove(key);
+    sampling.remove(key);
     if (prior!=null && prior.resource()!=null) {
       slots.put(key,new Slot(receipt(key,run,digest,Receipt.CLOSING),prior.resource(),null));
       prior.resource().close();

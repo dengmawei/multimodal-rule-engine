@@ -1,0 +1,93 @@
+--- final ---
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 93, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  2.492 s]
+[INFO] contracts .......................................... SUCCESS [  7.633 s]
+[INFO] operator-sdk ....................................... SUCCESS [  2.775 s]
+[INFO] contract-json ...................................... SUCCESS [  5.409 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 33.439 s]
+[INFO] execution-plan ..................................... SUCCESS [  6.298 s]
+[INFO] service-http ....................................... SUCCESS [  6.601 s]
+[INFO] package-service .................................... SUCCESS [01:40 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  4.369 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  3.614 s]
+[INFO] result-output-operator ............................. SUCCESS [  3.118 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  3.387 s]
+[INFO] workbench-service .................................. SUCCESS [ 34.227 s]
+[INFO] asset-service ...................................... SUCCESS [  5.048 s]
+[INFO] control-service .................................... SUCCESS [ 36.365 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.433 s]
+[INFO] worker-service ..................................... SUCCESS [ 24.340 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  3.263 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  3.160 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  3.272 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  2.780 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  2.400 s]
+[INFO] build-verification ................................. SUCCESS [01:12 min]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T15:03:26+08:00
+--- probe ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  2.156 s]
+[INFO] contracts .......................................... SUCCESS [  0.663 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.100 s]
+[INFO] contract-json ...................................... SUCCESS [  0.236 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.132 s]
+[INFO] service-http ....................................... SUCCESS [  0.575 s]
+[INFO] asset-service ...................................... SUCCESS [  0.116 s]
+[INFO] control-service .................................... SUCCESS [ 13.076 s]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T15:04:16+08:00
+--- joint ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  1.983 s]
+[INFO] contracts .......................................... SUCCESS [  0.622 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.089 s]
+[INFO] contract-json ...................................... SUCCESS [  0.161 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.114 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.123 s]
+[INFO] service-http ....................................... SUCCESS [  0.501 s]
+[INFO] field-calculation-operators ........................ SUCCESS [  0.083 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  0.078 s]
+[INFO] result-output-operator ............................. SUCCESS [  0.078 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  0.103 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.069 s]
+[INFO] worker-service ..................................... SUCCESS [  0.932 s]
+[INFO] workbench-service .................................. SUCCESS [ 14.275 s]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T15:04:43+08:00
+--- npm ---
+ℹ tests 203
+ℹ pass 203
+ℹ fail 0
+ℹ skipped 0
+--- browser ---
+  ok 1 tests\browser\graph-pressure.spec.mjs:127:1 › 随发布建点清单在保存、重开与目录改版时复核 (7.4s)
+  ok 2 tests\browser\graph-pressure.spec.mjs:245:1 › 压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动 (5.4s)
+  ok 3 tests\browser\graph-temperature.spec.mjs:323:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (5.6s)
+  ok 4 tests\browser\graph-temperature.spec.mjs:349:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (4.6s)
+  ok 5 tests\browser\graph-temperature.spec.mjs:387:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (5.4s)
+  ok 6 tests\browser\run-monitor.spec.mjs:427:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (9.2s)
+  ok 7 tests\browser\run-monitor.spec.mjs:463:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (4.5s)
+  ok 8 tests\browser\run-monitor.spec.mjs:487:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (3.9s)
+  8 passed (55.3s)

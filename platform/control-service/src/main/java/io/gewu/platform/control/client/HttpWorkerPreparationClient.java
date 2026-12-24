@@ -45,6 +45,11 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
   }
 
+  @Override public io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
+    return exchange("POST", "/internal/worker/sampling-activations", WorkerPreparationCodec.write(request),
+        io.gewu.platform.plan.SamplingActivation.Ack.class);
+  }
+
   public Receipt query(Command command) {
     try {
       return proof(exchange("GET","/internal/worker/sessions/"+command.sessionId()+"/preparations/"+command.commandId(),"",

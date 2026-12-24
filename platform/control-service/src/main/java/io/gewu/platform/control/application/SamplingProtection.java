@@ -1,0 +1,197 @@
+package io.gewu.platform.control.application;
+
+import static io.gewu.platform.control.domain.PointRule.*;
+import static io.gewu.platform.control.client.ControlJson.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import io.gewu.platform.asset.*;
+import io.gewu.platform.asset.AssetManagement.Access;
+import io.gewu.platform.asset.PointProduction.*;
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.AssetBindingSnapshot.SnapshotRef;
+import io.gewu.platform.control.client.HttpRunPreparationAuthority;
+import io.gewu.platform.control.domain.RunStart.*;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.plan.*;
+import java.util.*;
+import java.util.function.Supplier;
+
+/** 图、快照、包和目标分别由工作台、资产与包服务掌握。控制侧只保管已核实的引用。 */
+public final class SamplingProtection {
+  record Evidence(List<SnapshotRef> snapshots, Publication publication) {}
+
+  private final HttpRunPreparationAuthority authority;
+  private final AssetCatalog catalog;
+  private final PointDependencyGuard guard;
+  private final PointProduction production;
+  private final Supplier<String> grant;
+
+  public SamplingProtection(HttpRunPreparationAuthority authority, AssetCatalog catalog, AssetManagement assets,
+                            PointDependencyGuard guard, Supplier<String> grant) {
+    this.authority = authority;
+    this.catalog = catalog;
+    this.guard = guard;
+    this.production = assets.production();
+    this.grant = grant;
+  }
+
+  Actor authorize(String bearer, String space) {
+    var actor = authority.authorize(bearer, space);
+    if (!actor.spaceId().equals(space) || actor.validUntilMillis() <= System.currentTimeMillis())
+      throw new RunStartException("SCOPE_DENIED", 403);
+    return actor;
+  }
+
+  Access access(String bearer, String space) {
+    var access = authority.authorizeAssets(bearer, space);
+    if (!space.equals(access.space().value())) throw new SecurityException();
+    access.check(false);
+    return access;
+  }
+
+  static Evidence evidence(Material material) {
+    return read(material.snapshotBody().getBytes(UTF_8), Evidence.class);
+  }
+
+  Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
+    var export = authority.sampling(bearer, actor, command, false);
+    Spec.from(command, export.frozen());
+    var plan = ExecutionPlanCodec.read(export.frozen());
+    var nodes = SamplingPlan.compile(plan).nodes();
+    if (nodes.stream().noneMatch(n -> !n.writes().isEmpty())) throw new RunStartException("POINT_TARGET_REQUIRED", 409);
+
+    var sources = new HashSet<String>();
+    var points = new HashSet<String>();
+    for (var node : nodes) {
+      for (var item : node.reads()) if (item.action().equals("readPoints")) sources.add(item.digest());
+      for (var item : node.writes()) if (item.action().equals("point.write")) points.add(node.nodeId());
+    }
+    var refs = export.resources().snapshots();
+    var digests = new HashSet<String>();
+    for (var ref : refs) {
+      access.scope(ref);
+      digests.add(ref.contentDigest().value());
+    }
+    if (sources.isEmpty() || !sources.equals(digests) || !points.equals(export.resources().outputs().keySet()))
+      throw new RunStartException("POINT_SCOPE_MISMATCH", 409);
+
+    var prior = before.published() == null ? null : evidence(before.published()).publication();
+    if (prior != null && (points.isEmpty() || before.status() == Status.RUNNING || before.status() == Status.PAUSED))
+      throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
+
+    Publication owner = null;
+    if (!points.isEmpty()) {
+      var selections = new TreeMap<String, PointDependencyGuard.Selection>();
+      var revisions = new HashSet<String>();
+      export.resources().outputs().forEach((node, output) -> {
+        revisions.add(output.directoryRevision());
+        selections.put(node, new PointDependencyGuard.Selection(output.targetJson(),
+            Set.copyOf(output.excluded()), Set.copyOf(output.create())));
+      });
+      if (revisions.size() != 1) throw new RunStartException("STALE_DIRECTORY", 409);
+      var proposal = new PointDependencyGuard.Proposal(command.graphId(), command.graphRevision(),
+          revisions.iterator().next(), export.frozen(), selections, prior == null ? null : prior.requestId());
+      owner = guard.prepare(access, command.requestId(), proposal);
+      var issues = production.previewChange(access, owner.change()).issues();
+      if (!issues.isEmpty()) throw new RunStartException(issues.get(0), 409);
+    }
+
+    return new Material("release-" + UUID.randomUUID(), actor.actorId(), command.graphId(),
+        command.graphRevision(), command.planFingerprint(), export.frozen().digest().value(),
+        export.frozen().payload(), write(new Evidence(refs, owner)), "V" + command.graphRevision());
+  }
+
+  void acquire(String bearer, Scope scope, Access access, Material material, boolean publish) {
+    var evidence = evidence(material);
+    for (var ref : evidence.snapshots())
+      catalog.retain(access.scope(ref), ref, holder(ref, material));
+    var row = material.row(scope);
+    for (var reference : material.references()) authority.acquire(bearer, row, reference);
+
+    if (publish && evidence.publication() != null
+        && !"RESERVED".equals(production.reserve(access, evidence.publication())))
+      throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
+  }
+
+  void release(Scope scope, Material material) {
+    var row = material.row(scope);
+    for (var reference : material.references()) authority.close(row, reference);
+    for (var ref : evidence(material).snapshots()) catalog.release(ref, holder(ref, material));
+  }
+
+  private AssetCatalog.Holder holder(SnapshotRef ref, Material material) {
+    return new AssetCatalog.Holder(ref.spaceId(), new Identity(material.owner()));
+  }
+
+  void decide(Access access, Publication owner, Decision decision) {
+    production.decide(access, owner, decision);
+  }
+
+  void check(String bearer, Actor actor, Access access, Material material, boolean publish) {
+    var export = authority.sampling(bearer, actor, material.command(), !publish);
+    var evidence = evidence(material);
+    if (!material.frozen().equals(export.frozen()) || !evidence.snapshots().equals(export.resources().snapshots()))
+      throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
+
+    for (var ref : evidence.snapshots()) catalog.heldAny(access.scope(ref), ref, holder(ref, material));
+    var row = material.row(Scope.of(actor));
+    for (var reference : material.references()) {
+      if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);
+    }
+    var owner = evidence.publication();
+    if (owner != null) {
+      if (publish) {
+        if (!"RESERVED".equals(production.query(access, owner)))
+          throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
+      } else if (!owner.plan().writes().equals(production.boundWrites(access, owner))) {
+        throw new RunStartException("POINT_WRITE_DENIED", 403);
+      }
+    }
+    access.check(owner != null);
+  }
+
+  void host(String space, Material material, PointAdmission.Host host, boolean capacity) {
+    var id = host.identity();
+    var expected = space + "/" + id.workerId() + "/";
+    var current = grant.get();
+    if (!current.startsWith(expected)) throw new RunStartException("SCOPE_DENIED", 403);
+    if (!current.equals(expected + id.sdkDigest())) throw new RunStartException("SDK_MISMATCH", 409);
+    for (var node : ExecutionPlanCodec.read(material.frozen()).nodes())
+      if (!host.capabilities().containsAll(node.resolved().requiredCapabilities()))
+        throw new RunStartException("CAPABILITY_MISSING", 409);
+    if (capacity && host.availableSlots() < 1) throw new RunStartException("WAITING_CAPACITY", 409);
+  }
+
+  static List<SamplingActivation.Output> outputs(Material material) {
+    var owner = evidence(material).publication();
+    if (owner == null) return List.of();
+    var nodes = new HashMap<String, SamplingPlan.Node>();
+    SamplingPlan.compile(ExecutionPlanCodec.read(material.frozen())).nodes().forEach(node -> nodes.put(node.nodeId(), node));
+    var space = new Identity(owner.spaceId());
+    return owner.plan().writes().stream().map(write -> {
+      var node = nodes.get(write.nodeId());
+      var target = new Identity(node.writes().get(0).resourceId());
+      var upstream = write.inputs().stream().map(input -> point(space, input.point())).distinct().toList();
+      return new SamplingActivation.Output(new Identity(node.stageId()), new Identity(write.nodeId()),
+          target, new Revision(write.bindingRevision()), point(space, write.point()), write.field(), upstream);
+    }).toList();
+  }
+
+  private static MultiRoleSnapshot.BusinessPointKey point(Identity space, Key key) {
+    return new MultiRoleSnapshot.BusinessPointKey(space, new Identity(key.assetId()), new Identity(key.businessPointId()));
+  }
+
+  static Map<String, Object> summary(Material material) {
+    if (material == null) return null;
+    var ref = evidence(material).snapshots().get(0);
+    var plan = ExecutionPlanCodec.read(material.frozen());
+    var members = new TreeSet<String>();
+    for (var node : plan.nodes()) if (node.role() == ExecutionPlan.Role.SOURCE)
+      node.resourceSnapshots().values().forEach(resource -> members.addAll(resource.description().values().keySet()));
+    var targets = SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
+        .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
+    return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),
+        "graphRevision", material.revision(), "planFingerprint", material.fingerprint(),
+        "snapshotRevision", ref.revision().value(), "members", members, "targets", targets, "changes", List.of());
+  }
+}

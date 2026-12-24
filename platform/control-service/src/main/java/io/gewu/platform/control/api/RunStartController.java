@@ -44,6 +44,9 @@ public final class RunStartController {
     }
   }
 
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private io.gewu.platform.control.application.SamplingLifecycle sampling;
+
   private final RunStartCoordinator coordinator;
   private final SampleDeliveryCoordinator delivery;
   private final AppendEventJsonCodec eventCodec = new AppendEventJsonCodec();
@@ -69,7 +72,8 @@ public final class RunStartController {
       throw invalidRequest();
     }
 
-    var result = coordinator.admission(bearer, space, command, check);
+    var result = sampling == null ? coordinator.admission(bearer, space, command, check)
+        : sampling.preview(bearer, space, command, check);
     return reply(200, Map.of("graphId", command.graphId(), "graphRevision", command.graphRevision(),
         "planFingerprint", command.planFingerprint(), "phase", phase, "decision", result));
   }

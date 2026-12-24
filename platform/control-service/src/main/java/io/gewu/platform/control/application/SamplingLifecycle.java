@@ -1,0 +1,467 @@
+package io.gewu.platform.control.application;
+
+import static io.gewu.platform.control.application.SamplingProtection.*;
+import static io.gewu.platform.control.client.ControlJson.*;
+import static io.gewu.platform.control.domain.PointRule.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import io.gewu.platform.asset.AssetManagement.Access;
+import io.gewu.platform.asset.PointProduction.*;
+import io.gewu.platform.control.application.PointLifecycle.Receipt;
+import io.gewu.platform.control.domain.RunStart.*;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.domain.SamplingGate;
+import io.gewu.platform.control.persistence.SamplingRuleMapper;
+import io.gewu.platform.control.persistence.SamplingRuleMapper.Ticket;
+import io.gewu.platform.json.WireException;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
+import java.util.*;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 控制库独占命令决定。远程准备只能产生被动候选，规则行锁内一次放行全部分区。 */
+public final class SamplingLifecycle {
+  record Request(Scope scope, Intent intent, long retryUntilMillis) {}
+  record Head(State state, SamplingGate gate) {
+    Head {
+      if ((state.status() == Status.RUNNING) != (gate != null)) throw conflict();
+    }
+  }
+  record Preparation(Material run, IdentityProof host, String id) {
+    WorkerPreparation.Command command(Scope scope) { return SamplingGate.command(scope, run, host, id); }
+  }
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  record Settlement(Publication publication, Material release, Preparation close, String activate) {
+    Settlement(Publication publication, Material release, Preparation close) {
+      this(publication, release, close, null);
+    }
+  }
+  private final SamplingRuleMapper db;
+  private final TransactionTemplate tx;
+  private final SamplingProtection protection;
+  private final WorkerPreparationAuthority worker;
+  private final String space;
+
+  public SamplingLifecycle(SamplingRuleMapper db, TransactionTemplate tx, SamplingProtection protection,
+                           WorkerPreparationAuthority worker, String space) {
+    this.db = db;
+    this.tx = tx;
+    this.protection = protection;
+    this.worker = worker;
+    this.space = space;
+  }
+
+  private Actor authorize(String bearer, String requested) {
+    if (!space.equals(requested)) throw denied();
+    return protection.authorize(bearer, space);
+  }
+
+  private static RunStartException denied() { return new RunStartException("SCOPE_DENIED", 403); }
+
+  private Head head(Scope scope, String graph, String operation) {
+    var body = graph == null ? db.byOperation(space, operation) : db.state(space, graph);
+    if (body == null) {
+      if (graph == null) throw new RunStartException("POINT_RUN_NOT_FOUND", 404);
+      return new Head(new State(scope, graph, 0, null, null, Status.IDLE, null, 0, null, null), null);
+    }
+    var head = read(body.getBytes(UTF_8), Head.class);
+    if (!scope.equals(head.state.scope())) throw denied();
+    return head;
+  }
+
+  public Map<String, Object> versions(String bearer, String requested, String graph) {
+    var actor = authorize(bearer, requested);
+    var access = protection.access(bearer, space);
+    var state = head(Scope.of(actor), graph, null).state;
+    var result = new LinkedHashMap<String, Object>();
+    result.put("graphId", graph);
+    result.put("controlRevision", Long.toString(state.revision()));
+    result.put("published", summary(state.published()));
+    result.put("run", summary(state.run()));
+    result.put("operationId", state.operation());
+    result.put("instance", state.status());
+    result.put("ownerEpoch", Long.toString(state.epoch()));
+    result.put("actions", state.actions().stream().filter(action -> !action.transfer()).toList());
+    result.put("reason", state.reason());
+    validate(actor, access, 0);
+    return result;
+  }
+
+  /** 运行监控仅展示已确认的控制事实。尚无分区帧时不能推断读数、交付成功或来源进度。 */
+  List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer) {
+    if (!space.equals(viewer.space())) return List.of();
+    var scope = new Scope(viewer.tenant(), viewer.org(), space, viewer.service());
+    boolean writable;
+    try {
+      writable = scope.equals(Scope.of(authorize(bearer, space)));
+    } catch (RunStartException denied) {
+      writable = false;
+    }
+
+    var rows = new ArrayList<Map<String, Object>>();
+    for (var body : db.runs(space)) {
+      var head = read(body.getBytes(UTF_8), Head.class);
+      var state = head.state;
+      if (!scope.equals(state.scope())) continue;
+      var run = state.run();
+      var row = new LinkedHashMap<String, Object>();
+      row.put("operationId", state.operation());
+      row.put("runScope", state.operation());
+      row.put("graphId", state.graph());
+      row.put("title", state.graph());
+      row.put("groupId", evidence(run).snapshots().get(0).groupId().value());
+      row.put("version", run.version());
+      row.put("latestVersion", state.published().version());
+      row.put("ownerEpoch", Long.toString(state.epoch()));
+      row.put("controlRevision", Long.toString(state.revision()));
+      row.put("instance", state.status().name());
+      row.put("observedAt", java.time.Instant.now().toString());
+      row.put("actions", writable ? state.actions().stream().filter(action -> !action.transfer()).toList() : List.of());
+      boolean expired = head.gate != null && head.gate.validUntilMillis() <= System.currentTimeMillis();
+      row.put("calculation", head.gate == null ? state.status().name() : expired ? "BLOCKED" : "WAITING");
+      row.put("cause", expired ? "EXECUTION_PERMIT_REVOKED" : head.gate == null ? state.status().name() : "WAITING_INPUT");
+      row.put("commit", "NONE");
+      row.put("delivery", "NONE");
+      for (var field : List.of("changes", "history", "nodes", "edges", "members", "queues", "sources",
+          "deliveries", "frames", "recovery")) row.put(field, List.of());
+      rows.add(row);
+    }
+    return rows;
+  }
+
+  /** 预览不登记命令或保留槽位。启动只核实原发布的引用，不让草稿替换它。 */
+  public PointAdmission.Decision preview(String bearer, String requested, Command command, PointAdmission.Phase phase) {
+    var actor = authorize(bearer, requested);
+    var state = head(Scope.of(actor), command.graphId(), null).state;
+    boolean start = phase == PointAdmission.Phase.START;
+    try {
+      var access = protection.access(bearer, space);
+      Material candidate;
+      if (start) {
+        candidate = state.published();
+        if (candidate == null || !candidate.revision().equals(command.graphRevision())
+            || !candidate.fingerprint().equals(command.planFingerprint()) || !state.actions().isEmpty()) throw conflict();
+        protection.check(bearer, actor, access, candidate, false);
+      } else {
+        candidate = protection.candidate(bearer, actor, command, state, access);
+      }
+      protection.host(space, candidate, worker.pointHost(), start);
+      validate(actor, access, 0);
+      return decision(start ? "STARTABLE" : "PUBLISHABLE", true);
+    } catch (SecurityException denied) {
+      throw denied();
+    } catch (RunStartException failure) {
+      if (failure.status() != 409) throw failure;
+      return decision(failure.code(), false);
+    } catch (WireException invalid) {
+      return decision(invalid.diagnostic().code(), false);
+    }
+  }
+
+  private static PointAdmission.Decision decision(String code, boolean warning) {
+    return new PointAdmission.Decision(code, List.of(), List.of(), List.of(), List.of(), List.of(), warning);
+  }
+
+  public Receipt query(String bearer, String requested, String request, String operation, String graph) {
+    var actor = authorize(bearer, requested);
+    var ticket = db.ticket(space, request);
+    if (ticket == null) throw missing();
+    var original = read(ticket.intentBody().getBytes(UTF_8), Request.class);
+    if (!Objects.equals(graph, original.intent.graphId()) || !Objects.equals(operation, original.intent.operationId()))
+      throw missing();
+    return replay(bearer, actor, ticket, original);
+  }
+
+  private static RunStartException missing() { return new RunStartException("POINT_COMMAND_NOT_FOUND", 404); }
+
+  private Receipt replay(String bearer, Actor actor, Ticket ticket, Request request) {
+    if (!ticket.actorId().equals(actor.actorId()) || !request.scope.equals(Scope.of(actor))) throw denied();
+    if (!ticket.intentBody().equals(write(request))) throw new RunStartException("COMMAND_ID_CONFLICT", 409);
+    if (ticket.resultBody() == null) return new Receipt(request.intent, "PENDING", null, null, null, null);
+
+    var receipt = read(ticket.resultBody().getBytes(UTF_8), Receipt.class);
+    if (ticket.settlementBody() != null) {
+      // 只补做已持久决定所对应的绑定或释放。任一远端结果未知时保留原持有者供原请求查证。
+      var work = read(ticket.settlementBody().getBytes(UTF_8), Settlement.class);
+      if (work.publication != null) {
+        protection.decide(protection.access(bearer, space), work.publication,
+            receipt.phase().equals("CONFIRMED") ? Decision.COMMITTED : Decision.ABORTED);
+      }
+      if (work.activate != null) install(bearer, actor, receipt.effectiveOperation(), work.activate);
+      cleanup(ticket, request.scope, work);
+    }
+    return receipt;
+  }
+
+  private void install(String bearer, Actor actor, String operation, String commandId) {
+    // 崩溃或回执丢失后只重装仍属当前运行的原许可。已暂停、停止或换代的历史决定不再下发。
+    var body = db.byOperation(space, operation);
+    if (body == null) return;
+    var current = read(body.getBytes(UTF_8), Head.class);
+    var gate = current.gate;
+    if (gate == null || !commandId.equals(gate.commandId())) return;
+    if (!Scope.of(actor).equals(current.state.scope()) || !actor.actorId().equals(current.state.run().actor())) throw denied();
+
+    var access = protection.access(bearer, space);
+    protection.check(bearer, actor, access, current.state.run(), false);
+    var host = worker.pointHost();
+    protection.host(space, current.state.run(), host, false);
+    var refreshed = refresh(bearer, actor);
+    validate(refreshed, access, 0);
+    gate.require(host.identity(), gate.permits().get(0), System.currentTimeMillis());
+    var grant = new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
+        outputs(current.state.run()));
+    if (!grant.ack().equals(worker.activate(grant))) throw new RunStartException("ACTIVATION_UNKNOWN", 503);
+  }
+
+  private void cleanup(Ticket ticket, Scope scope, Settlement work) {
+    if (work.close != null) {
+      var command = work.close.command(scope);
+      var identity = worker.identity();
+      if (work.close.host.equals(identity)) {
+        var proof = worker.close(command);
+        proof.require(command);
+        if (!WorkerPreparation.Receipt.CLOSED.equals(proof.state()))
+          throw new RunStartException("WORKER_CLOSE_PENDING", 503);
+      } else if (!work.close.host.workerId().equals(identity.workerId())) {
+        throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+      }
+    }
+    if (work.release != null) protection.release(scope, work.release);
+    db.settled(space, ticket.requestId());
+  }
+
+  public Receipt submit(String bearer, String requested, Intent intent, long retryUntil) {
+    var actor = authorize(bearer, requested);
+    var scope = Scope.of(actor);
+    var request = new Request(scope, intent, retryUntil);
+    var prior = db.ticket(space, intent.requestId());
+    if (prior != null) return replay(bearer, actor, prior, request);
+
+    var before = head(scope, intent.graphId(), intent.operationId());
+    var ticket = new Ticket(space, intent.requestId(), actor.actorId(), write(request), null, null);
+    try {
+      db.reserve(ticket);
+    } catch (DuplicateKeyException raced) {
+      return replay(bearer, actor, db.ticket(space, intent.requestId()), request);
+    }
+
+    try {
+      execute(bearer, actor, before, request);
+    } catch (RunStartException refused) {
+      reject(intent, refused.code());
+    } catch (SecurityException denied) {
+      reject(intent, "SCOPE_DENIED");
+    } catch (WireException invalid) {
+      reject(intent, invalid.diagnostic().code());
+    } catch (RuntimeException unknown) {
+      // 提交回执可能已丢失。条件拒绝不能覆盖原决定，也不能释放已生效候选。
+      LoggerFactory.getLogger(getClass()).warn("采样准备待核对 {}", unknown.getClass().getSimpleName());
+      reject(intent, "POINT_PREPARATION_FAILED");
+    }
+    return replay(bearer, actor, db.ticket(space, intent.requestId()), request);
+  }
+
+  private void execute(String bearer, Actor actor, Head before, Request request) {
+    var intent = request.intent;
+    var action = intent.action();
+    var state = before.state;
+    if (action.transfer()) throw new RunStartException("ACTIVATION_NOT_GRANTED", 403);
+    state.require(intent);
+    if (action == Action.RESUME && !actor.actorId().equals(state.run().actor())) throw denied();
+    boolean publish = action == Action.PUBLISH;
+    boolean start = action == Action.START;
+    boolean activate = start || action == Action.RESUME;
+    long deadline = request.retryUntilMillis;
+    if (deadline != 0 && (!activate || deadline > actor.validUntilMillis()
+        || deadline > System.currentTimeMillis() + 30000)) throw new RunStartException("RETRY_NOT_AUTHORIZED", 403);
+    validate(actor, null, deadline);
+
+    Material acquired = null;
+    Preparation preparation = null;
+    Access access = null;
+    if (publish || activate) {
+      access = protection.access(bearer, space);
+      if (publish) {
+        var command = new Command(intent.requestId(), state.graph(), state.graph(),
+            intent.graphRevision(), intent.planFingerprint());
+        acquired = protection.candidate(bearer, actor, command, state, access);
+      } else {
+        if (start) protection.check(bearer, actor, access, state.published(), false);
+        acquired = start ? state.published().forRun(actor.actorId()) : state.run();
+      }
+      var host = awaitHost(bearer, actor, acquired, activate, deadline);
+      if (activate) preparation = new Preparation(acquired, host, "prepare-" + UUID.randomUUID());
+
+      // 跨库调用前记下失败时要中止的原预留、独立引用和被动会话。恢复失败仍由暂停实例持有引用。
+      var abort = new Settlement(publish ? evidence(acquired).publication() : null,
+          publish || start ? acquired : null, preparation);
+      if (db.stage(space, intent.requestId(), write(abort)) != 1) throw conflict();
+      if (publish || start) protection.acquire(bearer, request.scope, access, acquired, publish);
+    }
+
+    InitialUnitPreparation.Ready ready = null;
+    if (activate) {
+      var command = preparation.command(request.scope);
+      WorkerPreparation.Receipt receipt;
+      try {
+        receipt = worker.prepare(command);
+      } catch (RunStartException failure) {
+        if (!"WORKER_COMMAND_CAPACITY".equals(failure.code())) throw failure;
+        // 容量检查后可能被抢占。Worker 明确未接单时无需写关闭墓碑，释放本次新申请的引用。
+        var cleanup = new Settlement(null, start ? acquired : null, null);
+        if (db.stage(space, intent.requestId(), write(cleanup)) != 1) throw conflict();
+        throw new RunStartException("WAITING_CAPACITY", 409);
+      }
+      receipt.require(command);
+      if (!WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(receipt.state())) throw conflict();
+      ready = worker.prepareUnits(command);
+      try {
+        ready.require(command, InitialUnitPreparation.Layout.from(command));
+      } catch (IllegalArgumentException partial) {
+        throw new RunStartException("PARTITIONS_INCOMPLETE", 409);
+      }
+    }
+
+    if (acquired != null) {
+      access = protection.access(bearer, space);
+      protection.check(bearer, actor, access, acquired, publish);
+      var host = worker.pointHost();
+      protection.host(space, acquired, host, false);
+      if (activate) {
+        if (!preparation.host.equals(host.identity())) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+        var command = preparation.command(request.scope);
+        var live = worker.query(command);
+        if (live == null || !WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(live.state())) throw conflict();
+        live.require(command);
+      }
+    }
+    var current = refresh(bearer, actor);
+    if (state.revision() == 0) db.ensure(space, state.graph(), write(before));
+    commit(before, request, acquired, preparation, ready, current, access);
+  }
+
+  private IdentityProof awaitHost(String bearer, Actor actor, Material candidate, boolean capacity, long deadline) {
+    while (true) {
+      validate(actor, null, deadline);
+      var host = worker.pointHost();
+      try {
+        protection.host(space, candidate, host, capacity);
+        return host.identity();
+      } catch (RunStartException unavailable) {
+        if (deadline == 0 || !"WAITING_CAPACITY".equals(unavailable.code())) throw unavailable;
+      }
+
+      // 只在本次显式授权窗口内等容量，不保存凭据或在重启后自动重试。
+      try {
+        Thread.sleep(Math.min(250, Math.max(1, deadline - System.currentTimeMillis())));
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        throw new RunStartException("RETRY_INTERRUPTED", 409);
+      }
+      refresh(bearer, actor);
+    }
+  }
+
+  private Actor refresh(String bearer, Actor original) {
+    var current = authorize(bearer, space);
+    if (!Scope.of(original).equals(Scope.of(current)) || !original.actorId().equals(current.actorId())
+        || original.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+    return new Actor(current.tenantId(), current.orgId(), space, current.actorId(), current.serviceActor(),
+        Math.min(current.validUntilMillis(), original.validUntilMillis()));
+  }
+
+  private static void validate(Actor actor, Access access, long deadline) {
+    long now = System.currentTimeMillis();
+    if (now >= actor.validUntilMillis()) throw denied();
+    if (access != null) access.check(false);
+    if (deadline != 0 && now >= deadline) throw new RunStartException("RETRY_EXPIRED", 409);
+  }
+
+  private void commit(Head before, Request request, Material acquired, Preparation preparation,
+                      InitialUnitPreparation.Ready ready, Actor actor, Access access) {
+    var intent = request.intent;
+    var previous = before.state;
+    var next = previous.transition(intent, acquired, preparation == null ? null : preparation.host);
+    var gate = before.gate;
+    if (preparation != null) {
+      gate = SamplingGate.issue(next, preparation.command(request.scope), preparation.host, ready,
+          Math.min(actor.validUntilMillis(), access.validUntilMillis()));
+    } else if (next.status() != Status.RUNNING) gate = null;
+    var result = new Head(next, gate);
+    var receipt = new Receipt(intent, "CONFIRMED", null, next.status().name(),
+        Long.toString(next.revision()), next.operation());
+    var close = before.gate != null && gate == null
+        ? new Preparation(previous.run(), before.gate.host(), before.gate.commandId()) : null;
+    var work = switch (intent.action()) {
+      case PUBLISH -> new Settlement(evidence(acquired).publication(), previous.published(), null);
+      case STOP -> new Settlement(null, previous.run(), close);
+      case PAUSE -> new Settlement(null, null, close);
+      case START, RESUME -> new Settlement(null, null, null, preparation.id);
+      default -> null;
+    };
+
+    tx.executeWithoutResult(status -> {
+      if (db.lock(space, previous.graph()) != previous.revision()) throw conflict();
+      validate(actor, access, request.retryUntilMillis);
+      if (db.update(space, next.graph(), next.operation(), next.revision(), write(result)) != 1
+          || db.finish(space, intent.requestId(), write(receipt), ready == null ? null : write(result.gate),
+              work == null ? null : write(work)) != 1) throw conflict();
+      validate(actor, access, request.retryUntilMillis);
+    });
+  }
+
+  /** 正式提交方在同一规则行锁内使用许可。暂停、停止、换代或任一依赖撤权后，旧凭据全部失效。 */
+  public void withPermit(String bearer, IdentityProof host, PartitionCommit.Permit permit, Runnable append) {
+    var key = permit.partition();
+    var actor = authorize(bearer, key.spaceId().value());
+    var head = head(Scope.of(actor), null, key.runScope().value());
+    if (head.gate == null || !head.state.run().actor().equals(actor.actorId())) throw denied();
+    head.gate.require(host, permit, System.currentTimeMillis());
+
+    var access = protection.access(bearer, space);
+    protection.check(bearer, actor, access, head.state.run(), false);
+    var current = worker.pointHost();
+    protection.host(space, head.state.run(), current, false);
+    var command = SamplingGate.command(head.state.scope(), head.state.run(), host, head.gate.commandId());
+    var live = worker.query(command);
+    if (live == null || !WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(live.state())) throw denied();
+    live.require(command);
+    var refreshed = refresh(bearer, actor);
+
+    tx.executeWithoutResult(status -> {
+      if (db.lock(space, head.state.graph()) != head.state.revision()) throw conflict();
+      validate(refreshed, access, 0);
+      head.gate.require(current.identity(), permit, System.currentTimeMillis());
+      append.run();
+      validate(refreshed, access, 0);
+      head.gate.require(current.identity(), permit, System.currentTimeMillis());
+    });
+  }
+
+  private void reject(Intent intent, String reason) {
+    var receipt = new Receipt(intent, "REJECTED", reason, null, null, null);
+    db.reject(space, intent.requestId(), write(receipt));
+  }
+
+  public void expire() {
+    for (var ticket : db.abandoned(space)) {
+      var request = read(ticket.intentBody().getBytes(UTF_8), Request.class);
+      reject(request.intent, "PREPARATION_EXPIRED");
+    }
+    // 释放本地已知的包、快照和会话不需要用户令牌。写权决定及许可安装只能由原请求重新核权。
+    for (var ticket : db.due(space)) {
+      try {
+        var work = read(ticket.settlementBody().getBytes(UTF_8), Settlement.class);
+        if (work.publication == null && work.activate == null) {
+          var request = read(ticket.intentBody().getBytes(UTF_8), Request.class);
+          cleanup(ticket, request.scope, work);
+        }
+      } catch (RuntimeException unavailable) {
+        LoggerFactory.getLogger(getClass()).warn("采样引用释放待重试 {}", unavailable.getClass().getSimpleName());
+      }
+    }
+  }
+}
