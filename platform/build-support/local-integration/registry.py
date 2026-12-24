@@ -114,7 +114,7 @@ nacos.core.auth.enabled=true
             time.sleep(.5)
         raise TimeoutError(name + " registration")
 
-    def service(self, module, settings="", local=None):
+    def service(self, module, settings="", local=None, *, launcher=None):
         env = self.env
         number = port()
         name = module + "-service"
@@ -124,8 +124,9 @@ nacos.core.auth.enabled=true
         folder.mkdir()
         config = properties(folder / "bootstrap.properties", params)
         jar = PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar"
-        child = env.start(name, env.java + [f"-Duser.home={folder}", "-jar", jar,
-                          "--spring.config.additional-location=" + config.as_uri()], number, cwd=folder)
+        command = env.java + [f"-Duser.home={folder}"] + (launcher or ["-jar", jar])
+        child = env.start(name, command + ["--spring.config.additional-location=" + config.as_uri()],
+                          number, cwd=folder)
         self.registered(name, number)
         return child, number
 

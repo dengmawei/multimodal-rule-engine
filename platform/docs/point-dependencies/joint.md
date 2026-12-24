@@ -1,5 +1,7 @@
 # 压差依赖、双 Worker 与浏览器联验
 
+后续[同机多 Worker 自动调度联验](automatic.md)覆盖容量互换、进程退出和自动接管。下文保留手动换权的原始记录。
+
 2026-12-24 北京时间，关联 [#88](https://github.com/dengmawei/multimodal-rule-engine/issues/88) 的 F3、F4。主线基线 `9576e4c`，联验代码 `28b5de2287b2fb642d8d9b8276581bd498fa7034`。本轮延续[并发次序和环路报告](verification.md)，不修改生产服务、前端实现或数据库结构。
 
 ## 同一轮的提交和查询

@@ -132,7 +132,7 @@ def services(env, db, space, endpoint, topic):
     return gateway(env, api, workbench), tokens
 
 
-def start_control(env, registry, db, space, endpoint, topic, tokens, extra_settings="", runtime=None):
+def start_control(env, registry, db, space, endpoint, topic, tokens, extra_settings="", runtime=None, *, launcher=None):
     control = properties(env.root / "control.properties", {
         "connections.file": properties(env.root / "run.properties", db["control"]).as_posix(),
         "service.actor": "control", "packages.token": tokens["control"], "workbench.token": secret(),
@@ -147,7 +147,7 @@ gewu.kafka-source.space-id={space}
 """ + extra_settings, {"gewu.run-start.runtime-file": control.as_posix(),
       "gewu.acquisition.database-file": properties(env.root / "asset.properties", db["asset"]).as_posix(),
       "gewu.kafka-source.credentials-file": properties(env.root / "broker-client.properties",
-                                                       {"security.protocol": "PLAINTEXT"}).as_posix()})
+                                                       {"security.protocol": "PLAINTEXT"}).as_posix()}, launcher=launcher)
     return api
 
 
