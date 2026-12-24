@@ -4,7 +4,7 @@
 
 ## 本机验证
 
-- 整合后专项测试 15 项通过，含资产模块 6 项、控制模块 9 项。
+- 整合后[离线全量 Maven verify](build.txt) 23 个模块成功，共 919 项，失败、错误、跳过均为 0，含 8 项工程检查。另跑专项测试 15 项通过，含资产模块 6 项、控制模块 9 项。
 - [压差计划](../../control-service/src/test/resources/point-dependencies/scoped-pressure.json)和[带点范围的目标](../../control-service/src/test/resources/point-dependencies/scoped-target.json)取自工作台 `SamplingCompilationTest.checksCurrentGrantsBeforeReturningFrozenPointIdentities` 的离线编译，使用合成的目录、授权、成员及包摘要。点读 `calc.row.dp`，HTTP 读 `calc.row.mid`。同一输出没有混入 HTTP 的字段。默认任意角色触发，入口和出口各有 VALUE、TRIGGER、STATE、VALIDITY、REQUIRED 共十条边。目标样本只列两条输入说明，不能用它代替派生结果。替换目标点、遗漏输出、换空间、撤销写权和权限过期都被拒。指定角色、周期、未选中公式和静态属性另有单元测试。
 - [控制器测试](../../control-service/src/test/java/io/gewu/platform/control/api/AssetModelControllerTest.java)使用 MockMvc、模拟授权和模拟资产服务。覆盖旧预检、带前任请求的预检、只读拒绝、非法字段和路径隐藏，不作为实际网关证据。
 
