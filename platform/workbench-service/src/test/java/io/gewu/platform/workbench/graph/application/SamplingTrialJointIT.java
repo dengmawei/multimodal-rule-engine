@@ -38,6 +38,7 @@ class SamplingTrialJointIT {
   private ExecutionPlan base;
   private ExecutionPlan candidate;
   private SamplingTrials trials;
+  private String graph;
 
   @BeforeEach void prepare() throws Exception {
     var root = Path.of("../operator-examples");
@@ -54,6 +55,7 @@ class SamplingTrialJointIT {
     }
     var compiler = new SamplingCompilationTest();
     base = compiler.trialPlan(digests, false, true);
+    graph = compiler.trialGraph();
     candidate = new SamplingCompilationTest().trialPlan(digests, true, true);
     var worker = new SamplingTrialController(new MockEnvironment()
         .withProperty("gewu.sampling-trial.package-directory", packages.toString())
@@ -115,6 +117,40 @@ class SamplingTrialJointIT {
     request.addHeader("Authorization", BEARER);
     request.setContent(GraphDocuments.write(data).getBytes(UTF_8));
     return controller.samplingTrial("plant", "pressure", request, new MockHttpServletResponse());
+  }
+
+  // 页面从同一次编译取得图和计划。每次试算经独立回环入口调用工作台，避免占用 Worker 的处理线程。
+  private void browser(Request sample) throws Exception {
+    var api = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var path = "/" + UUID.randomUUID();
+    api.createContext(path, exchange -> {
+      try (exchange) {
+        var input = new String(exchange.getRequestBody().readAllBytes(), UTF_8);
+        var reply = run(GraphDocuments.decode(input, Request.class));
+        var bytes = GraphDocuments.write(reply).getBytes(UTF_8);
+        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.getResponseBody().write(bytes);
+      } catch (Exception e) {
+        throw new AssertionError(e);
+      }
+    });
+    api.start();
+    try {
+      var command = new ProcessBuilder("node", "tests/acceptance/sampling-trial.mjs")
+          .directory(Path.of("../workbench-ui").toFile()).inheritIO();
+      command.environment().put("TRIAL_ENDPOINT", "http://127.0.0.1:" + api.getAddress().getPort() + path);
+      Files.writeString(Path.of("target/browser-trial.json"), GraphDocuments.write(Map.of(
+          "graphJson", graph, "plan", GraphWorkbenchService.project(base), "request", sample)));
+      var child = command.start();
+      try {
+        assertTrue(child.waitFor(120, java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals(0, child.exitValue());
+      } finally {
+        if (child.isAlive()) child.destroyForcibly();
+      }
+    } finally {
+      api.stop(0);
+    }
   }
 
   @Test void actualCallbacksAndGroupRekey() throws Exception {
@@ -179,6 +215,7 @@ class SamplingTrialJointIT {
         assertEquals("SAME", sampled.comparison());
         assertEquals("PASSED", sampled.base().status());
         assertFalse(GraphDocuments.write(sampled).contains("rawJson"));
+        if (Boolean.getBoolean("sampling.trial.browser")) browser(sample);
 
         // 仅破坏本测试的临时副本，验证晚期加载失败不会污染正式边界或返回成功。
         Files.writeString(packages.resolve(digests.get("gewu.result.publish").value().substring(7) + ".zip"), "invalid");
