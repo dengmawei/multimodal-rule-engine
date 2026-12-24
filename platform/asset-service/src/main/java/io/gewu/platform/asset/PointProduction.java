@@ -7,6 +7,7 @@ import io.gewu.platform.asset.persistence.CatalogMapper;
 import io.gewu.platform.asset.persistence.CatalogSessions;
 import io.gewu.platform.asset.persistence.DirectoryStore;
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
 import java.util.*;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,12 +53,32 @@ public final class PointProduction {
     }
   }
 
+  /** 前任请求只允许同图、同一组写点的整批换版。冻结摘要参与防重，旧请求仍按原文查证。 */
+  public record Change(Plan plan, String previousRequest, PackageDigest frozenDigest) {
+    public Change {
+      Objects.requireNonNull(plan);
+      if (previousRequest != null) new Identity(previousRequest);
+    }
+  }
+
   /** 由控制宿主从已核权的发布命令恢复。请求标识只在所属空间内唯一，不能单独充当释放凭据。 */
-  public record Publication(String spaceId, String requestId, Plan plan) {
+  public record Publication(String spaceId, String requestId, Change change) {
+    public Publication(String spaceId, String requestId, Plan plan) {
+      this(spaceId, requestId, new Change(plan, null, null));
+    }
+
+    public Plan plan() {
+      return change.plan;
+    }
+
+    private String digest() {
+      return change.frozenDigest == null ? null : change.frozenDigest.value();
+    }
+
     public Publication {
       new Identity(spaceId);
       new Identity(requestId);
-      Objects.requireNonNull(plan);
+      Objects.requireNonNull(change);
     }
 
     void authorize(Access access) {
@@ -67,7 +88,9 @@ public final class PointProduction {
 
     String phase(CatalogMapper.Production row) {
       require(row != null, "/request", "REQUEST_NOT_FOUND");
-      require(requestId.equals(row.requestId()) && JSON.writeValueAsString(plan).equals(row.planBody()),
+      require(requestId.equals(row.requestId()) && JSON.writeValueAsString(plan()).equals(row.planBody())
+          && Objects.equals(change.previousRequest, row.previousRequestId())
+          && Objects.equals(digest(), row.frozenPlanDigest()),
           "/request", "REQUEST_CONFLICT");
       return row.phase();
     }
@@ -201,27 +224,33 @@ public final class PointProduction {
   }
 
   private Detail detail(CatalogMapper db, Access access, Key key, boolean lock) {
-      String space = access.space().value();
-      var store = new DirectoryStore(db, space);
-      store.open(lock);
-      var directory = AssetDirectory.empty();
-      store.load(directory, AssetDirectory.Kind.ASSET, List.of(key.assetId));
-      var asset = directory.assets().get(key.assetId);
-      require(asset != null, "/asset", "ASSET_NOT_FOUND");
-      var point = asset.points().stream().filter(p -> p.businessPointId().equals(key.businessPointId))
-          .findFirst().orElseThrow(() -> failure("/point", "POINT_NOT_FOUND"));
+    String space = access.space().value();
+    var store = new DirectoryStore(db, space);
+    store.open(lock);
+    var directory = AssetDirectory.empty();
+    store.load(directory, AssetDirectory.Kind.ASSET, List.of(key.assetId));
+    var asset = directory.assets().get(key.assetId);
+    require(asset != null, "/asset", "ASSET_NOT_FOUND");
+    var point = asset.points().stream().filter(p -> p.businessPointId().equals(key.businessPointId))
+        .findFirst().orElseThrow(() -> failure("/point", "POINT_NOT_FOUND"));
 
-      var all = edges(active(db, space));
-      var up = reach(all, List.of(key), true);
-      var down = reach(all, List.of(key), false);
-      String source = point.binding() != null ? "DIRECT" : up.isEmpty() ? "UNBOUND" : up.get(0).phase;
-      boolean hidden = !access.writable();
-      var binding = point.binding() != null ? point.binding().bindingRevision()
-          : up.isEmpty() ? null : up.get(0).bindingRevision;
-      var window = hidden || binding == null || lock ? null : readWindow(db, space, key, binding);
-      access.check(false);
-      return new Detail(space, key, store.revision(), source, hidden ? List.of() : up,
-          hidden ? List.of() : down, hidden, binding, window == null ? null : window.view());
+    // 待决边参与影响查询，但在新版本决定前，来源与观测仍归原绑定。观测原因不能穿越待决边。
+    var entries = active(db, space);
+    if (lock) entries.removeIf(entry -> !entry.phase.equals("BOUND"));
+    entries.sort(Comparator.comparing(Entry::phase));
+    var all = edges(entries);
+    var owner = all.stream().filter(edge -> edge.to.equals(key)).findFirst().orElse(null);
+    boolean hidden = !access.writable();
+    var direct = point.binding();
+    String source = direct != null ? "DIRECT" : owner == null ? "UNBOUND" : owner.phase;
+    var binding = direct != null ? direct.bindingRevision() : owner == null ? null : owner.bindingRevision;
+    var window = hidden || binding == null || lock || source.equals("RESERVED")
+        ? null : readWindow(db, space, key, binding);
+    var up = hidden ? List.<Edge>of() : reach(all, List.of(key), true);
+    var down = hidden ? List.<Edge>of() : reach(all, List.of(key), false);
+    var revision = store.revision();
+    access.check(false);
+    return new Detail(space, key, revision, source, up, down, hidden, binding, window == null ? null : window.view());
   }
 
   private static PointActivity.Window readWindow(CatalogMapper db, String space, Key key, String binding) {
@@ -264,17 +293,39 @@ public final class PointProduction {
 
   /** 只读候选不能登记边或签发运行许可。范围修订变化后必须重新核对。 */
   public Check preview(Access access, Plan plan) {
+    return previewChange(access, new Change(plan, null, null));
+  }
+
+  public Check previewChange(Access access, Change change) {
     access.check(true);
     return sessions.read(db -> {
       var store = new DirectoryStore(db, access.space().value());
       store.open(false);
-      var result = inspect(db, store, access, plan, null);
+      var result = inspect(db, store, access, change.plan, change.previousRequest, null);
       access.check(true);
       return result;
     });
   }
 
-  private static Check inspect(CatalogMapper db, DirectoryStore store, Access access, Plan plan, String committing) {
+  private static void verifyReplacement(List<Entry> entries, String previous, Plan plan) {
+    var owner = entries.stream().filter(e -> e.request.equals(previous) && e.phase.equals("BOUND"))
+        .findFirst().orElseThrow(() -> failure("/previousRequest", "POINT_PRODUCER_CONFLICT"));
+    var prior = owner.plan();
+    require(prior.graphId.equals(plan.graphId) && prior.writes.size() == plan.writes.size()
+        && new Revision(plan.graphRevision).compareTo(new Revision(prior.graphRevision)) > 0,
+        "/graphRevision", "POINT_PRODUCER_CONFLICT");
+
+    var bindings = new HashMap<Key, Revision>();
+    for (var write : prior.writes) bindings.put(write.point, new Revision(write.bindingRevision));
+    for (var write : plan.writes) {
+      var old = bindings.remove(write.point);
+      require(!write.create && old != null && new Revision(write.bindingRevision).compareTo(old) > 0,
+          "/writes", "POINT_PRODUCER_CONFLICT");
+    }
+  }
+
+  private static Check inspect(CatalogMapper db, DirectoryStore store, Access access, Plan plan,
+                               String previous, String committing) {
     var issues = new LinkedHashSet<String>();
     var revision = store.revision();
     // 预留时严格核对目录版本。此后已锁定目标身份、扩展许可和输入来源，
@@ -282,12 +333,14 @@ public final class PointProduction {
     if (committing == null && !plan.directoryRevision.equals(revision)) issues.add("STALE_DIRECTORY");
     var entries = active(db, access.space().value());
     entries.removeIf(entry -> entry.request.equals(committing));
+    // 校验前任所有权后仅让出本次的写点。旧边在提交前仍可运行，其他预留也必须参加防环。
+    if (previous != null) verifyReplacement(entries, previous, plan);
     var occupied = new HashSet<String>();
     var pending = new PointReservations();
     var sources = new HashSet<Key>();
     for (var entry : entries) {
       for (var write : entry.plan.writes) {
-        occupied.add(write.point.businessPointId);
+        if (!entry.request.equals(previous)) occupied.add(write.point.businessPointId);
         if (entry.phase.equals("RESERVED")) pending.retain(write);
         if (entry.phase.equals("BOUND")) sources.add(write.point);
       }
@@ -372,7 +425,7 @@ public final class PointProduction {
   private static List<Write> boundWrites(CatalogMapper db, Publication owner) {
     var phase = owner.phase(db.production(owner.spaceId, owner.requestId));
     require("BOUND".equals(phase), "/request", "POINT_WRITE_DENIED");
-    return owner.plan.writes;
+    return owner.plan().writes;
   }
 
   /** 只接受已核权的冻结发布计划。预留只占用来源与拟建身份，不修改实例点。 */
@@ -389,9 +442,10 @@ public final class PointProduction {
         return phase;
       }
 
-      var check = inspect(db, store, access, owner.plan, null);
+      var check = inspect(db, store, access, owner.plan(), owner.change.previousRequest, null);
       if (!check.issues.isEmpty()) throw failure("/writes", check.issues.get(0));
-      db.reserveProduction(space, owner.requestId, JSON.writeValueAsString(owner.plan));
+      db.reserveProduction(space, owner.requestId, JSON.writeValueAsString(owner.plan()),
+          owner.change.previousRequest, owner.digest());
       db.edited(space);
       access.check(true);
       return "RESERVED";
@@ -411,23 +465,24 @@ public final class PointProduction {
       var prior = db.production(space, request);
       // 确认中止可能先于迟到的预留。只登记该请求的终态，不占点、不推进目录修订。
       if (prior == null && decision == Decision.ABORTED) {
-        db.recordAbortedProduction(space, request, JSON.writeValueAsString(owner.plan));
+        db.recordAbortedProduction(space, request, JSON.writeValueAsString(owner.plan()),
+            owner.change.previousRequest, owner.digest());
         access.check(true);
         return "RELEASED";
       }
 
       String phase = decision == Decision.COMMITTED ? "BOUND" : "RELEASED";
       String previous = owner.phase(prior);
-      if (previous.equals(phase)) {
+      if (previous.equals(phase) || decision == Decision.COMMITTED && previous.equals("SUPERSEDED")) {
         access.check(true);
-        return phase;
+        return previous;
       }
       require(previous.equals("RESERVED"), "/request", "DECISION_CONFLICT");
 
       // 追加点、推进实例与机组修订、切换写权同事务提交，任一步失败都回到原预留。
       if (decision == Decision.COMMITTED) {
-        var plan = owner.plan;
-        var check = inspect(db, store, access, plan, request);
+        var plan = owner.plan();
+        var check = inspect(db, store, access, plan, owner.change.previousRequest, request);
         if (!check.issues.isEmpty()) throw failure("/writes", check.issues.get(0));
         var directory = AssetDirectory.empty();
         var additions = plan.writes.stream().filter(Write::create).toList();
@@ -440,6 +495,10 @@ public final class PointProduction {
               write.pointCode, write.type, write.unit));
         }
         store.appendPoints(before, directory.assets());
+
+        // 新旧来源在同一空间锁和事务中切换。撤销或失败不影响旧写权，历史请求保留终态。
+        if (owner.change.previousRequest != null)
+          require(db.supersedeProduction(space, owner.change.previousRequest) == 1, "/request", "DECISION_CONFLICT");
       }
       require(db.finishProduction(space, request, phase) == 1, "/request", "DECISION_CONFLICT");
       db.edited(space);

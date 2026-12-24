@@ -1,0 +1,118 @@
+{
+  "directoryRevision": "48",
+  "issues": [
+    "DEPENDENCY_CYCLE"
+  ],
+  "edges": [
+    {
+      "from": {
+        "assetId": "P061",
+        "businessPointId": "P061.outlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "kind": "VALUE",
+      "role": "outlet",
+      "graphId": "outlet",
+      "graphRevision": "1",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "1",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.inlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "kind": "STATE",
+      "role": "inlet",
+      "graphId": "outlet",
+      "graphRevision": "2",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "2",
+      "phase": "CANDIDATE"
+    },
+    {
+      "from": {
+        "assetId": "P061",
+        "businessPointId": "P061.inlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.inlet"
+      },
+      "kind": "VALUE",
+      "role": "inlet",
+      "graphId": "inlet",
+      "graphRevision": "1",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "1",
+      "phase": "BOUND"
+    },
+    {
+      "from": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.inlet"
+      },
+      "kind": "TRIGGER",
+      "role": "outlet",
+      "graphId": "inlet",
+      "graphRevision": "2",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "2",
+      "phase": "RESERVED"
+    }
+  ],
+  "cycle": [
+    {
+      "from": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.inlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "kind": "STATE",
+      "role": "inlet",
+      "graphId": "outlet",
+      "graphRevision": "2",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "2",
+      "phase": "CANDIDATE"
+    },
+    {
+      "from": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "to": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.inlet"
+      },
+      "kind": "TRIGGER",
+      "role": "outlet",
+      "graphId": "inlet",
+      "graphRevision": "2",
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "2",
+      "phase": "RESERVED"
+    }
+  ]
+}

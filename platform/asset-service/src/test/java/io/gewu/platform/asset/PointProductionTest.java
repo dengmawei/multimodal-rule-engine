@@ -38,10 +38,10 @@ class PointProductionTest {
 
   @Test void ownerRequiresOriginalRequestAndEntireFrozenBody() {
     var body = JsonMapper.builder().build().writeValueAsString(PLAN);
-    var row = new Production("publish-7", "RESERVED", body);
+    var row = new Production("publish-7", "RESERVED", body, null, null);
     assertEquals("RESERVED", OWNER.phase(row));
     assertThrows(WireException.class, () -> OWNER.phase(null));
-    assertThrows(WireException.class, () -> OWNER.phase(new Production("publish-8", "RESERVED", body)));
+    assertThrows(WireException.class, () -> OWNER.phase(new Production("publish-8", "RESERVED", body, null, null)));
     var changed = new Publication("plant", "publish-7", new Plan("pressure", "8", "9", List.of(OUTPUT)));
     assertThrows(WireException.class, () -> changed.phase(row));
   }

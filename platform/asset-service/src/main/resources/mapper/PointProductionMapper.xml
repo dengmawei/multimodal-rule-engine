@@ -2,26 +2,30 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.gewu.platform.asset.persistence.CatalogMapper">
   <select id="production" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Production">
-    SELECT request_id, phase, plan_body FROM asset_point_production
+    SELECT request_id, phase, plan_body, previous_request_id, frozen_plan_digest FROM asset_point_production
     WHERE space_id=#{space} AND request_id=#{request}
   </select>
   <select id="activeProductions" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Production">
-    SELECT request_id, phase, plan_body FROM asset_point_production
+    SELECT request_id, phase, plan_body, previous_request_id, frozen_plan_digest FROM asset_point_production
     WHERE space_id=#{space} AND phase IN ('RESERVED','BOUND') AND request_id &gt; #{after}
     ORDER BY request_id LIMIT 100
   </select>
   <select id="pendingProductions" resultType="io.gewu.platform.asset.persistence.CatalogMapper$Production">
-    SELECT request_id, phase, plan_body FROM asset_point_production
+    SELECT request_id, phase, plan_body, previous_request_id, frozen_plan_digest FROM asset_point_production
     WHERE space_id=#{space} AND phase='RESERVED' AND request_id &gt; #{after}
     ORDER BY request_id LIMIT 100
   </select>
   <insert id="reserveProduction">
-    INSERT INTO asset_point_production (space_id, request_id, phase, plan_body)
-    VALUES (#{space}, #{request}, 'RESERVED', #{body})
+    INSERT INTO asset_point_production (space_id, request_id, phase, plan_body, previous_request_id, frozen_plan_digest)
+    VALUES (#{space}, #{request}, 'RESERVED', #{body}, #{previous}, #{digest})
   </insert>
+  <update id="supersedeProduction">
+    UPDATE asset_point_production SET phase='SUPERSEDED'
+    WHERE space_id=#{space} AND request_id=#{previous} AND phase='BOUND'
+  </update>
   <insert id="recordAbortedProduction">
-    INSERT INTO asset_point_production (space_id, request_id, phase, plan_body)
-    VALUES (#{space}, #{request}, 'RELEASED', #{body})
+    INSERT INTO asset_point_production (space_id, request_id, phase, plan_body, previous_request_id, frozen_plan_digest)
+    VALUES (#{space}, #{request}, 'RELEASED', #{body}, #{previous}, #{digest})
   </insert>
   <update id="finishProduction">
     UPDATE asset_point_production SET phase=#{phase}

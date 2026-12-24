@@ -13,14 +13,18 @@ public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
   void putActivity(@Param("space") String space, @Param("asset") String asset, @Param("point") String point,
                    @Param("binding") String binding, @Param("body") String body);
 
-  record Production(String requestId, String phase, String planBody) {}
+  record Production(String requestId, String phase, String planBody, String previousRequestId,
+                    String frozenPlanDigest) {}
   Production production(@Param("space") String space, @Param("request") String request);
   List<Production> activeProductions(@Param("space") String space, @Param("after") String after);
   List<Production> pendingProductions(@Param("space") String space, @Param("after") String after);
   void reserveProduction(@Param("space") String space, @Param("request") String request,
-                         @Param("body") String body);
+                         @Param("body") String body, @Param("previous") String previous,
+                         @Param("digest") String digest);
+  int supersedeProduction(@Param("space") String space, @Param("previous") String previous);
   void recordAbortedProduction(@Param("space") String space, @Param("request") String request,
-                               @Param("body") String body);
+                               @Param("body") String body, @Param("previous") String previous,
+                               @Param("digest") String digest);
   int finishProduction(@Param("space") String space, @Param("request") String request,
                        @Param("phase") String phase);
 

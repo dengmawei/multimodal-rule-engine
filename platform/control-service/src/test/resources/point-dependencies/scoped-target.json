@@ -1,0 +1,40 @@
+{
+  "spaceId": "plant",
+  "objectId": "P101",
+  "id": "point",
+  "bindingRevision": "7",
+  "pointScope": {
+    "pointCode": "dp",
+    "members": [
+      {
+        "assetId": "P101",
+        "businessPointId": "P101.dp",
+        "inputs": [
+          {
+            "kind": "TRIGGER",
+            "role": "inlet",
+            "point": {
+              "assetId": "P101",
+              "businessPointId": "P101.inlet"
+            }
+          },
+          {
+            "kind": "VALUE",
+            "role": "outlet",
+            "point": {
+              "assetId": "P101",
+              "businessPointId": "P101.outlet"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kind": "POINT",
+  "fields": {
+    "value": {
+      "type": "FLOAT64",
+      "unit": "MPa"
+    }
+  }
+}

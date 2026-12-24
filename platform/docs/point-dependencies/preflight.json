@@ -1,0 +1,30 @@
+{
+  "graphId": "outlet",
+  "graphRevision": "2",
+  "directoryRevision": "48",
+  "writes": [
+    {
+      "point": {
+        "assetId": "unitMeter",
+        "businessPointId": "unitMeter.outlet"
+      },
+      "pointCode": "outlet",
+      "type": "FLOAT64",
+      "unit": "MPa",
+      "create": false,
+      "nodeId": "publish",
+      "field": "value",
+      "bindingRevision": "2",
+      "inputs": [
+        {
+          "point": {
+            "assetId": "unitMeter",
+            "businessPointId": "unitMeter.inlet"
+          },
+          "kind": "STATE",
+          "role": "inlet"
+        }
+      ]
+    }
+  ]
+}
