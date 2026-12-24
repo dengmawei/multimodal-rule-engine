@@ -158,6 +158,19 @@ public class GraphWorkbenchConfiguration {
   }
 
   @Bean
+  @ConditionalOnProperty(name = "gewu.sampling-trial.enabled", havingValue = "true")
+  SamplingTrials samplingTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
+      GraphWorkbenchService workbench, Environment env, ObjectProvider<LoadBalancerClient> balancer) {
+    var control = ServiceEndpoint.configured(null, env.getRequiredProperty("gewu.graph-workbench.asset-service-id"),
+        balancer.getIfAvailable());
+    var worker = ServiceEndpoint.configured(null, env.getRequiredProperty("gewu.sampling-trial.worker-service-id"),
+        balancer.getIfAvailable());
+    var gateway = new io.gewu.platform.workbench.graph.client.HttpSamplingTrials(control, worker,
+        env.getRequiredProperty("gewu.sampling-trial.service-token"), timeout);
+    return new SamplingTrials(permissions, preparation, workbench, gateway, Clock.systemUTC());
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   PointTrials pointTrials(HttpPackageGraphClient permissions, GraphRunPreparation preparation,
                          GraphWorkbenchService workbench, ScenarioService scenarios) {

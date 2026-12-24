@@ -1,4 +1,5 @@
 import {checkGuidance} from '../graph/port-contract.js';
+import {checkSamplingTrial} from '../graph/sampling-trial.js';
 import {checkTransfer} from '../run/diagnostics.js';
 import {AssetApi} from './asset-api.js';
 import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
@@ -139,6 +140,11 @@ export class GraphApi {
       array(row.diagnostics,10000).forEach(issue => identity(issue.code));
       return row;
     });
+  }
+  samplingTrial(graph,input,signal){
+    const path=graphPath(this.space,graph)+'/sampling-trial';
+    return this.client.checked(this.client.call(path,'POST',input,signal,{timeoutMillis:previewTimeout}),
+      report=>checkSamplingTrial(graph,input,report));
   }
   pointTrial(graph,input,signal){
     const path=graphPath(this.space,graph)+'/point-trial';

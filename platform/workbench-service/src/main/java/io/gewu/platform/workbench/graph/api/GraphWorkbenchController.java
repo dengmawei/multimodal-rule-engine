@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.workbench.graph.application.PointTrials;
+import io.gewu.platform.workbench.graph.application.SamplingTrials;
 import io.gewu.platform.workbench.graph.application.ScenarioService;
 import io.gewu.platform.json.WireException;
 import io.gewu.platform.workbench.graph.application.GraphDocuments;
@@ -33,7 +34,11 @@ public final class GraphWorkbenchController {
 
   private final ScenarioService scenarios;
 
-  public GraphWorkbenchController(GraphWorkbenchService workbench, PointTrials trials, ScenarioService scenarios) {
+  private final SamplingTrials sampling;
+
+  public GraphWorkbenchController(GraphWorkbenchService workbench, PointTrials trials, ScenarioService scenarios,
+      Optional<SamplingTrials> sampling) {
+    this.sampling = sampling.orElse(null);
     this.scenarios = scenarios;
     this.workbench = workbench;
     this.trials = trials;
@@ -140,6 +145,28 @@ public final class GraphWorkbenchController {
     return trials.run(bearer, space, graph, new Revision(GraphDocuments.string(fields, "graphRevision")),
         new PackageDigest(GraphDocuments.string(fields, "planFingerprint")), selected,
         messages.valueStream().map(JsonNode::stringValue).toList());
+  }
+
+  @PostMapping(path="/graphs/{graph}/sampling-trial", consumes="application/json")
+  public SamplingTrials.Result samplingTrial(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
+    var bearer = caller(space, request, response);
+    if (sampling == null) throw new GraphException("TRIAL_DISABLED", 503);
+    var fields = body(request);
+    GraphDocuments.exact(fields, "base", "candidate", "selectedNodeId", "startMillis", "endMillis",
+        "captureLimit", "rows", "simulatedPoints", "preview", "expectations");
+    if (!fields.path("expectations").isArray()) throw new GraphException("TRIAL_ASSERTION_INVALID", 400);
+    for (var item : fields.path("expectations")) {
+      if (!item.path("expectedOccurrences").isIntegralNumber())
+        throw new GraphException("TRIAL_ASSERTION_INVALID", 400);
+    }
+    try {
+      return sampling.run(bearer, space, graph, GraphDocuments.decode(fields.toString(), SamplingTrials.Request.class));
+    } catch (IllegalArgumentException error) {
+      String code = error.getMessage();
+      if (code == null || !code.matches("TRIAL_[A-Z_]+")) throw error;
+      throw new GraphException(code, code.endsWith("_DENIED") ? 403 : 400);
+    }
   }
 
   @PostMapping(path="/graphs",consumes="application/json")

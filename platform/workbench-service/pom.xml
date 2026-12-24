@@ -99,6 +99,29 @@
     </dependency>
   </dependencies>
   <profiles>
+    <!-- 仅 test 阶段联跑 Worker 普通类与独占回环 Kafka，不进入工作台制品。 -->
+    <profile>
+      <id>sampling-trial-joint</id>
+      <activation><property><name>sampling.trial.joint</name></property></activation>
+      <dependencies>
+        <dependency>
+          <groupId>io.gewu.platform</groupId><artifactId>worker-service</artifactId>
+          <version>${project.version}</version><scope>test</scope>
+        </dependency>
+        <dependency>
+          <groupId>io.gewu.platform</groupId><artifactId>worker-service</artifactId>
+          <version>${project.version}</version><type>test-jar</type><scope>test</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>sampling-trial-standalone</id>
+      <activation><property><name>!sampling.trial.joint</name></property></activation>
+      <build><plugins><plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration><testExcludes><testExclude>**/SamplingTrialJointIT.java</testExclude></testExcludes></configuration>
+      </plugin></plugins></build>
+    </profile>
     <profile>
       <id>graph-external</id>
       <build>

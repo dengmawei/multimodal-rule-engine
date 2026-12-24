@@ -64,7 +64,7 @@ public final class GraphPointBindings {
   }
 
   record Result(Map<Identity, Context> contexts, Map<String, GraphSemanticAnalyzer.Issue> failures,
-                Map<SnapshotRef, AssetBindingSnapshot> snapshots) {}
+                Map<SnapshotRef, AssetBindingSnapshot> snapshots, Map<PackageDigest, MultiRoleSnapshot> sampling) {}
 
   Result prepare(String bearer, Identity space, LogicalGraph graph, Context base, long deadline)
       throws InterruptedException {
@@ -78,6 +78,7 @@ public final class GraphPointBindings {
     var failures = new LinkedHashMap<String, GraphSemanticAnalyzer.Issue>();
     var references = new HashMap<String, SnapshotRef>();
     var loaded = new HashMap<SnapshotRef, AssetBindingSnapshot>();
+    var sampling = new HashMap<PackageDigest, MultiRoleSnapshot>();
     var snapshots = new SnapshotReads(bearer, deadline);
     Map<String, JsonNode> directory = null;
     for (var node : graph.nodes()) {
@@ -95,6 +96,7 @@ public final class GraphPointBindings {
           var code = snapshots.unavailable.contains(ref) ? "NODE_RESOLUTION_UNAVAILABLE" : "SAMPLING_SNAPSHOT_REQUIRED";
           failures.put(node.nodeId(), new GraphSemanticAnalyzer.Issue(code, node.nodeId(), null, null, field, null));
         } else {
+          sampling.put(resource.contentDigest(), (MultiRoleSnapshot) fetched);
           contexts.put(id, new Context(base.revision(), Map.of(resource.resourceId(), resource)));
         }
         continue;
@@ -178,7 +180,7 @@ public final class GraphPointBindings {
             edge.edgeId(), "sample", "snapshot", null));
       }
     }
-    return new Result(contexts, failures, loaded);
+    return new Result(contexts, failures, loaded, Map.copyOf(sampling));
   }
 
   /** 单次分析内共享读取结果，明确缺失和读取不可用分别缓存。跨请求必须重新授权。 */

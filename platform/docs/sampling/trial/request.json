@@ -1,0 +1,129 @@
+{
+  "base": {
+    "graphRevision": "1",
+    "planFingerprint": "sha256:5d5202346302868d30e9c394d2846f57fcdc2d4820fb542102575ba8bc0fdd7c"
+  },
+  "candidate": {
+    "graphRevision": "2",
+    "planFingerprint": "sha256:07df4c44aa7937cce3083866c808edbe36918c6b0542173a5a11e6497ccab081"
+  },
+  "selectedNodeId": null,
+  "startMillis": 0,
+  "endMillis": 10000,
+  "captureLimit": 512,
+  "rows": [
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 0,
+      "values": {
+        "inlet": 0.5,
+        "outlet": 1.2
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 1000,
+      "values": {
+        "$test": 0.55
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 3000,
+      "values": {
+        "outlet": 1.35
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 4000,
+      "values": {
+        "$test": 0.6
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 6000,
+      "values": {
+        "$test": 0.6
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 8000,
+      "values": {
+        "inlet": 0.65,
+        "outlet": 1.5
+      }
+    }
+  ],
+  "simulatedPoints": [
+    {
+      "name": "test",
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "role": "inlet"
+    }
+  ],
+  "preview": null,
+  "expectations": [
+    {
+      "nodeId": "http",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 5,
+      "expectedValues": [
+        0.65,
+        0.8,
+        0.75,
+        0.75,
+        0.85
+      ]
+    },
+    {
+      "nodeId": "change",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 4,
+      "expectedValues": [
+        0.65,
+        0.8,
+        0.75,
+        0.85
+      ]
+    },
+    {
+      "nodeId": "period",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 2,
+      "expectedValues": [
+        0.75,
+        0.85
+      ]
+    },
+    {
+      "nodeId": "point",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 5,
+      "expectedValues": [
+        0.65,
+        0.8,
+        0.75,
+        0.75,
+        0.85
+      ]
+    }
+  ]
+}

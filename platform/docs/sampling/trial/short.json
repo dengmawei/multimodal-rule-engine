@@ -1,0 +1,577 @@
+{
+  "graphId": "pressure",
+  "inputMode": "SIMULATED",
+  "fixture": {
+    "startMillis": 0,
+    "endMillis": 10000,
+    "rows": [
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 0,
+        "values": {
+          "inlet": 0.5,
+          "outlet": 1.2
+        }
+      },
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 1000,
+        "values": {
+          "inlet": 0.55
+        }
+      },
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 3000,
+        "values": {
+          "outlet": 1.35
+        }
+      },
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 4000,
+        "values": {
+          "inlet": 0.6
+        }
+      },
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 6000,
+        "values": {
+          "inlet": 0.6
+        }
+      },
+      {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 8000,
+        "values": {
+          "inlet": 0.65,
+          "outlet": 1.5
+        }
+      }
+    ],
+    "captureLimit": 12
+  },
+  "preview": null,
+  "simulatedPoints": [
+    {
+      "name": "test",
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "role": "inlet"
+    }
+  ],
+  "base": {
+    "version": {
+      "graphRevision": "1",
+      "planFingerprint": "sha256:5d5202346302868d30e9c394d2846f57fcdc2d4820fb542102575ba8bc0fdd7c"
+    },
+    "evidence": {
+      "runScope": "trial-70392b32-0a6e-4fa7-9bf8-7006de6e4b98",
+      "planFingerprint": "sha256:5d5202346302868d30e9c394d2846f57fcdc2d4820fb542102575ba8bc0fdd7c",
+      "fixtureDigest": "sha256:8e292aff73d167ec6a0dcb3efce09c95e9f996dda0386bc4847439edd49e7e90",
+      "selectedNodeId": null,
+      "nodes": [
+        "source",
+        "join",
+        "calc",
+        "change",
+        "group",
+        "http",
+        "period",
+        "point",
+        "stats",
+        "summary"
+      ],
+      "processed": 6,
+      "total": 59,
+      "truncated": true,
+      "observations": [
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "inlet",
+          "status": "EMITTED",
+          "fields": "{\"inlet\":0.5,\"pointId\":\"P101.inlet\",\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "outlet",
+          "status": "EMITTED",
+          "fields": "{\"outlet\":1.2,\"pointId\":\"P101.outlet\",\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "join",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\",\"outlet\"],\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"}],\"inlet\":0.5,\"outlet\":1.2,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "calc",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\",\"outlet\"],\"dp\":0.7,\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"dp\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"mid\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"ratio\"}],\"inlet\":0.5,\"mid\":0.85,\"outlet\":1.2,\"ratio\":2.4,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "group",
+          "objectId": "G1",
+          "port": "members",
+          "status": "EMITTED",
+          "fields": "{\"ageMs\":15000,\"dp\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"member\":\"P101\",\"status\":\"VALID\",\"value\":0.7}],\"expectedCount\":1,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\",\"snapshot\":\"sha256:ef45b81697a7fa4f70150fb69a12cabe1986921da384186b80f8aecfc54dfce5\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "stats",
+          "objectId": "G1",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"count\":1,\"expectedCount\":1,\"max\":0.7,\"mean\":0.7,\"min\":0.7,\"participantCount\":1,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "inlet",
+          "status": "EMITTED",
+          "fields": "{\"inlet\":0.55,\"pointId\":\"P101.inlet\",\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "join",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\"],\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"}],\"inlet\":0.55,\"outlet\":1.2,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "calc",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\"],\"dp\":0.65,\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"dp\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"mid\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"ratio\"}],\"inlet\":0.55,\"mid\":0.875,\"outlet\":1.2,\"ratio\":2.1818181818181817,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "change",
+          "objectId": "P101",
+          "port": "result",
+          "status": "PUBLISHED",
+          "fields": "{\"value\":0.65}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "group",
+          "objectId": "G1",
+          "port": "members",
+          "status": "EMITTED",
+          "fields": "{\"ageMs\":15000,\"dp\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"member\":\"P101\",\"status\":\"VALID\",\"value\":0.65}],\"expectedCount\":1,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\",\"snapshot\":\"sha256:ef45b81697a7fa4f70150fb69a12cabe1986921da384186b80f8aecfc54dfce5\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "http",
+          "objectId": "P101",
+          "port": "result",
+          "status": "PUBLISHED",
+          "fields": "{\"value\":0.65}"
+        }
+      ]
+    },
+    "complete": false,
+    "coverage": [
+      {
+        "nodeId": "source",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "join",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "calc",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "change",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "group",
+        "objectId": "G1",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "http",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      }
+    ],
+    "assertions": [
+      {
+        "expectation": {
+          "nodeId": "http",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 5,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 1,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "change",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 4,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 1,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "period",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 2,
+          "expectedValues": [
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 0,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "point",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 5,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 0,
+        "status": "INCONCLUSIVE"
+      }
+    ],
+    "status": "INCONCLUSIVE"
+  },
+  "candidate": {
+    "version": {
+      "graphRevision": "2",
+      "planFingerprint": "sha256:07df4c44aa7937cce3083866c808edbe36918c6b0542173a5a11e6497ccab081"
+    },
+    "evidence": {
+      "runScope": "trial-3e91bd50-6292-48c8-9166-0b7aa23886e0",
+      "planFingerprint": "sha256:07df4c44aa7937cce3083866c808edbe36918c6b0542173a5a11e6497ccab081",
+      "fixtureDigest": "sha256:8e292aff73d167ec6a0dcb3efce09c95e9f996dda0386bc4847439edd49e7e90",
+      "selectedNodeId": null,
+      "nodes": [
+        "source",
+        "join",
+        "calc",
+        "change",
+        "group",
+        "http",
+        "period",
+        "point",
+        "stats",
+        "summary"
+      ],
+      "processed": 6,
+      "total": 59,
+      "truncated": true,
+      "observations": [
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "inlet",
+          "status": "EMITTED",
+          "fields": "{\"inlet\":0.5,\"pointId\":\"P101.inlet\",\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "outlet",
+          "status": "EMITTED",
+          "fields": "{\"outlet\":1.2,\"pointId\":\"P101.outlet\",\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "join",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\",\"outlet\"],\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"}],\"inlet\":0.5,\"outlet\":1.2,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "calc",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\",\"outlet\"],\"dp\":0.7,\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"dp\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"mid\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"ratio\"}],\"inlet\":0.5,\"mid\":0.85,\"outlet\":1.2,\"ratio\":2.4,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "group",
+          "objectId": "G1",
+          "port": "members",
+          "status": "EMITTED",
+          "fields": "{\"ageMs\":15000,\"dp\":[{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"member\":\"P101\",\"status\":\"VALID\",\"value\":0.7}],\"expectedCount\":1,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\",\"snapshot\":\"sha256:ef45b81697a7fa4f70150fb69a12cabe1986921da384186b80f8aecfc54dfce5\"}"
+        },
+        {
+          "position": 0,
+          "atMillis": 0,
+          "nodeId": "stats",
+          "objectId": "G1",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"count\":1,\"expectedCount\":1,\"max\":0.7,\"mean\":0.7,\"min\":0.7,\"participantCount\":1,\"sampleGroup\":\"group-8486ccf8707a376d36f68ffe474f144e7683ef44f86fff099af9c0d125586217\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "source",
+          "objectId": "P101",
+          "port": "inlet",
+          "status": "EMITTED",
+          "fields": "{\"inlet\":0.55,\"pointId\":\"P101.inlet\",\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "join",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\"],\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"}],\"inlet\":0.55,\"outlet\":1.2,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "calc",
+          "objectId": "P101",
+          "port": "row",
+          "status": "EMITTED",
+          "fields": "{\"changedRoles\":[\"inlet\"],\"dp\":0.65,\"fieldErrors\":[],\"fieldTimes\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"inlet\"},{\"at\":{\"epochSeconds\":\"0\",\"nanoAdjustment\":0},\"field\":\"outlet\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"dp\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"mid\"},{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"field\":\"ratio\"}],\"inlet\":0.55,\"mid\":0.875,\"outlet\":1.2,\"ratio\":2.1818181818181817,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "change",
+          "objectId": "P101",
+          "port": "result",
+          "status": "PUBLISHED",
+          "fields": "{\"value\":0.65}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "group",
+          "objectId": "G1",
+          "port": "members",
+          "status": "EMITTED",
+          "fields": "{\"ageMs\":15000,\"dp\":[{\"at\":{\"epochSeconds\":\"1\",\"nanoAdjustment\":0},\"member\":\"P101\",\"status\":\"VALID\",\"value\":0.65}],\"expectedCount\":1,\"sampleGroup\":\"group-dd262ed51a74a659da3f916344542db378a8de6111acb4314a7bef2e935d6c9f\",\"snapshot\":\"sha256:ef45b81697a7fa4f70150fb69a12cabe1986921da384186b80f8aecfc54dfce5\"}"
+        },
+        {
+          "position": 1,
+          "atMillis": 1000,
+          "nodeId": "http",
+          "objectId": "P101",
+          "port": "result",
+          "status": "PUBLISHED",
+          "fields": "{\"value\":0.875}"
+        }
+      ]
+    },
+    "complete": false,
+    "coverage": [
+      {
+        "nodeId": "source",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "join",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "calc",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "change",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "group",
+        "objectId": "G1",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      },
+      {
+        "nodeId": "http",
+        "objectId": "P101",
+        "firstMillis": 1000,
+        "lastMillis": 1000,
+        "observations": 1
+      }
+    ],
+    "assertions": [
+      {
+        "expectation": {
+          "nodeId": "http",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 5,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 1,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "change",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 4,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 1,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "period",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 2,
+          "expectedValues": [
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 0,
+        "status": "INCONCLUSIVE"
+      },
+      {
+        "expectation": {
+          "nodeId": "point",
+          "objectId": "P101",
+          "port": "result",
+          "field": "value",
+          "expectedOccurrences": 5,
+          "expectedValues": [
+            0.65,
+            0.8,
+            0.75,
+            0.75,
+            0.85
+          ]
+        },
+        "observedOccurrences": 0,
+        "status": "INCONCLUSIVE"
+      }
+    ],
+    "status": "INCONCLUSIVE"
+  },
+  "comparison": "INCONCLUSIVE"
+}

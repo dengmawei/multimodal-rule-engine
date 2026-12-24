@@ -1,5 +1,7 @@
 # Nacos Data ID：worker-service.properties。原包下载继续使用流式校验。
 gewu.worker-preparation.package-service-id=package-service
+# 采样试算默认关闭。启用需主机提供独立服务凭据和受信 ZIP 目录，见隔离试算说明。
+gewu.sampling-trial.enabled=false
 
 # 启用受管异步维表查询前，须为本环境提供审核过的固定来源。
 gewu.strict-async.enabled=false
