@@ -1,0 +1,127 @@
+[ {
+  "bindingRevision" : "3",
+  "epoch" : "2",
+  "sequence" : "1",
+  "observedAt" : "2026-12-22T02:00:09Z",
+  "position" : "5",
+  "eventId" : "output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f",
+  "sampleTime" : "2026-12-22T02:00:08Z",
+  "value" : "0.85",
+  "invalidReason" : null,
+  "cause" : null,
+  "subscriptions" : [ {
+    "id" : "resident",
+    "mode" : "RESIDENT",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "1",
+    "state" : "GAP",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "first",
+    "mode" : "FIRST",
+    "startAfter" : "4",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "restored",
+    "mode" : "RESTORED",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "1",
+    "state" : "GAP",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  } ]
+}, {
+  "bindingRevision" : "3",
+  "epoch" : "2",
+  "sequence" : "2",
+  "observedAt" : "2026-12-22T02:00:10Z",
+  "position" : "5",
+  "eventId" : "output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f",
+  "sampleTime" : "2026-12-22T02:00:08Z",
+  "value" : "0.85",
+  "invalidReason" : null,
+  "cause" : null,
+  "subscriptions" : [ {
+    "id" : "resident",
+    "mode" : "RESIDENT",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "0",
+    "state" : "RETENTION",
+    "count" : 0,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "first",
+    "mode" : "FIRST",
+    "startAfter" : "4",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "restored",
+    "mode" : "RESTORED",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "0",
+    "state" : "RETENTION",
+    "count" : 0,
+    "recovered" : 0,
+    "invalidations" : 0
+  } ]
+}, {
+  "bindingRevision" : "3",
+  "epoch" : "2",
+  "sequence" : "3",
+  "observedAt" : "2026-12-22T02:00:11Z",
+  "position" : "5",
+  "eventId" : "output-45cb466a781f8f7fad20c2efdf2f473b2635d4d221c7839494e4c008c9c6e64f",
+  "sampleTime" : "2026-12-22T02:00:08Z",
+  "value" : "0.85",
+  "invalidReason" : null,
+  "cause" : null,
+  "subscriptions" : [ {
+    "id" : "resident",
+    "mode" : "RESIDENT",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 5,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "first",
+    "mode" : "FIRST",
+    "startAfter" : "4",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "restored",
+    "mode" : "RESTORED",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 5,
+    "recovered" : 3,
+    "invalidations" : 0
+  } ]
+} ]

@@ -131,7 +131,8 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
     if lifecycle is not None:
         lifecycle.update(endpoint=endpoint, topic=topic, pkg=pkg, control=tokens["control"], asset=asset,
                          reader=tokens["reader"], database=db["control"])
-        options = "gewu.run-start.point-lifecycle-enabled=true\n"
+        # 仅隔离的旧单机对照环境显式授权控制进程消费。
+        options = "gewu.run-start.point-lifecycle-enabled=true\ngewu.run-start.point-execution-owner=control\n"
     if transfer or register or load:
         from point_transfer import receivers
         if load:

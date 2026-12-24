@@ -243,7 +243,7 @@ public final class PassiveOperatorLoader {
         schemas.get(declaration.continuationSchema()),List.copyOf(executors));
   }
 
-  private static void holdPlugin(AutoCloseable handle,ClassLoader loader,OwnedPreparation resources) {
+  static void holdPlugin(AutoCloseable handle,ClassLoader loader,OwnedPreparation resources) {
     resources.hold(() -> {
       try (var invocation = new PluginInvocationScope(loader)) { handle.close(); }
     });
@@ -309,9 +309,9 @@ public final class PassiveOperatorLoader {
       hold(() -> Files.deleteIfExists(directory));
     }
 
-    private void hold(AutoCloseable release) { releases.push(release); }
+    void hold(AutoCloseable release) { releases.push(release); }
 
-    private Path file(String suffix) throws IOException {
+    Path file(String suffix) throws IOException {
       var path = Files.createTempFile(directory,"material-",suffix);
       hold(() -> Files.deleteIfExists(path));
       return path;
