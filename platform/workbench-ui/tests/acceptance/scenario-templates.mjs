@@ -179,8 +179,23 @@ async function create(){
   await expect(page.locator('.wire')).toHaveCount(3);
   await shot('unbound');
   console.log('PASS independent R0 and scope checks');
+  // 当前包只允许 15 秒。先制造本地越界值，再从真实 R2 声明恢复，不能把现场值带到新版。
+  await click('业务配置');
+  const validity=page.getByRole('region',{name:'业务配置与试算'}).getByLabel('采样时效（秒）');
+  await validity.fill('20');
+  await validity.blur();
+  await click('模板升级');
+  const diff=page.getByRole('dialog',{name:'模板升级 · 三方差异'});
+  await expect(diff).toContainText('当前值超出新版范围');
+  await expect(diff.getByLabel('保留当前值')).toBeDisabled();
+  await diff.getByLabel('采用新版默认').check();
+  await shot('parameter-upgrade');
+  await capture('/plan-preview',()=>click('应用到当前草稿'));
+  await expect(validity).toHaveValue('15');
+  await click('收起业务配置');
   await bindGroup('G1');
   const saved=await api(read);
+  assert.deepEqual(JSON.parse(saved.editorStateJson).parameterUpgrade,{templateId,original:'1',revision:'2',choice:'latest'});
   assert.deepEqual(saved.templateSource,source);
   assert.equal(saved.analysis.status,'VALID');
   assert.deepEqual(await api(url),original);
@@ -267,6 +282,8 @@ async function restart(){
   unbound(await api('/graphs/'+result.concurrentGraph),source);
   const saved=await api('/graphs/'+created.graphId);
   assert.deepEqual(saved.templateSource,source);
+  const parameterUpgrade=JSON.parse(saved.editorStateJson).parameterUpgrade;
+  assert.deepEqual(parameterUpgrade,{templateId:source.templateId,original:'1',revision:'2',choice:'latest'});
   assert.equal(saved.analysis.plan.planFingerprint,fingerprint);
   for(const expected of result.after){
     const row=await api('/graphs/'+expected.graphId);
@@ -290,7 +307,7 @@ async function restart(){
   await expect(page.getByText(/模板已停用。所有修订/)).toBeVisible();
   await expect(page.getByRole('button',{name:'生成独立草稿'})).toHaveCount(0);
   await shot('disabled');
-  return {mysql,chrome:browser.version(),...result,state:row.state,history:row.revisions.map(r=>r.revision)};
+  return {mysql,chrome:browser.version(),...result,parameterUpgrade,state:row.state,history:row.revisions.map(r=>r.revision)};
 }
 try{
   const evidence=stage==='scenario-create'?await create():await restart();

@@ -26,6 +26,8 @@ import GraphNodeConfig from './GraphNodeConfig.vue';
 import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
+const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
+const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
@@ -304,6 +306,13 @@ function invalidateInput(context){
   // 已落库的绑定变更无法通过返回键撤销。即使后续重读失败，也不能继续使用之前的分析结果。
   editor.discardPreview();
   editor.publish({analysisCurrent:false,analyzing:false});
+}
+const batchReady=computed(()=>writable.value&&!state.value.pending&&!state.value.saving&&
+  !state.value.conflict&&!state.value.creating&&!checking.value);
+function applyBatch({base,change}){
+  if(!props.active||!batchReady.value||base!==draft.value)return;
+  // 与画布共用编辑历史。方案随草稿保存，真实机组与补绑归资产服务，撤销编辑不回滚资产。
+  edit(change);
 }
 const pointPreview=ref(null),lifecycle=ref(null),ruleForm=ref(null);
 function recordTrial(summary){ruleForm.value?.record(summary);}
@@ -686,6 +695,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
         <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
+        <PressureBatch v-if="access.graphWrite" :client="client" :space="space" :active="active" :draft="draft"
+          :ready="batchReady" @binding="invalidateInput" @apply="applyBatch"/>
         <TemplateDraft v-if="access.graphWrite" :active="active" :draft="draft" :ready="canSwitch && !state.analyzing"
           :fingerprint="hasPlan?.planFingerprint"/>
         <button v-if="hasPlan" class="secondary" @click="debugSaved">调试规则</button>
@@ -694,9 +705,15 @@ onBeforeUnmount(()=>editor.discardPreview());
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
     </div>
+    <p v-if="draft?.editor.pressureScope?.members" class="notice">
+      压差方案 · {{draft.editor.pressureScope.members.length}} 台 · {{draft.editor.pressureScope.plans?.length}} 份。
+      范围与周期仅供草稿复核，运行仍按原图快照和参数执行。
+    </p>
     <div v-if="sourceTarget" class="actions graph-origin">
       <span>来源模板</span>
       <button class="text-button" @click="emit('scenarios',sourceTarget)">{{sourceTarget.scenario}} · 修订 {{sourceTarget.templateRevision}}</button>
+      <TemplateUpgrade v-if="access.graphWrite" :client="client" :space="space" :active="active" :state="state"
+        :ready="batchReady" @apply="applyBatch"/>
       <button v-if="access.graphWrite" class="secondary" :disabled="!canSwitch"
         @click="emit('scenarios',{...sourceTarget,copyFrom:draft.graphId,copyRevision:draft.revision})">另存为独立规则</button>
       <small v-if="state.dirty">先保存当前修改再另存。</small>

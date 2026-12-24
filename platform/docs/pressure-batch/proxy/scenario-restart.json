@@ -1,0 +1,167 @@
+{
+  "mysql": "8.0.46",
+  "chrome": "159.0.8154.113",
+  "source": {
+    "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+    "templateRevision": "1"
+  },
+  "created": {
+    "copyFrom": null,
+    "graphId": "a2e3fde0-6e67-4410-bed1-83382afb579b",
+    "requestId": "0d462b95-4d0f-4b40-86ce-f762be5ad81a",
+    "resultRevision": "0",
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+    "templateRevision": "1"
+  },
+  "request": {
+    "requestId": "0d462b95-4d0f-4b40-86ce-f762be5ad81a",
+    "title": "泵组均温 · 独立规则",
+    "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+    "templateRevision": "1"
+  },
+  "copy": "36a7cf9f-fa71-4b7f-a028-a502bd55e5c8",
+  "original": "0bb1cbcf-04c0-4189-9cf4-7c66ca9adeff",
+  "means": [
+    null,
+    25,
+    30,
+    35
+  ],
+  "concurrentGraph": "d44a9c27-cf19-43fb-8e75-b991c4f189ff",
+  "disabled": "cfb0f08c-e485-4f54-9b2e-bf26108b5c25",
+  "before": [
+    {
+      "graphId": "a2e3fde0-6e67-4410-bed1-83382afb579b",
+      "title": "泵组均温 · 独立规则",
+      "revision": "1",
+      "source": {
+        "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+        "templateRevision": "1"
+      },
+      "snapshot": {
+        "contentDigest": "sha256:22df417d1b21fb42e1a59dd834fe01d3e41c174c2fae3384f53598417f87ca43",
+        "groupId": "G1",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "fieldPath": "properties.de",
+      "validForMillis": 15000,
+      "ruleVersion": "V3",
+      "targets": [
+        {
+          "bindingRevision": "7",
+          "id": "A"
+        }
+      ],
+      "fingerprint": "sha256:9e17e22b1f064eb6904e9923b065c8fe0f7c238384098b45b908d0b7d2a7c694"
+    },
+    {
+      "graphId": "e34e1113-db96-446a-8401-e7526df7b445",
+      "title": "第二组独立均温",
+      "revision": "1",
+      "source": {
+        "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+        "templateRevision": "2"
+      },
+      "snapshot": {
+        "contentDigest": "sha256:24ace29b282d130ee4e96e982b9a708c76583143f3e7bc4260466cc023b18062",
+        "groupId": "G2",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "members": [
+        "P102",
+        "P103"
+      ],
+      "fieldPath": "properties.de",
+      "validForMillis": 15000,
+      "ruleVersion": "V3",
+      "targets": [
+        {
+          "bindingRevision": "7",
+          "id": "A"
+        }
+      ],
+      "fingerprint": "sha256:1f5e5c0025d26145d4af4ecac9a0831149e8db390fb319608e8514129e6687a7"
+    }
+  ],
+  "after": [
+    {
+      "graphId": "a2e3fde0-6e67-4410-bed1-83382afb579b",
+      "title": "G1 停用后修订",
+      "revision": "2",
+      "source": {
+        "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+        "templateRevision": "1"
+      },
+      "snapshot": {
+        "contentDigest": "sha256:22df417d1b21fb42e1a59dd834fe01d3e41c174c2fae3384f53598417f87ca43",
+        "groupId": "G1",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "fieldPath": "properties.de",
+      "validForMillis": 15000,
+      "ruleVersion": "V3",
+      "targets": [
+        {
+          "bindingRevision": "7",
+          "id": "A"
+        }
+      ],
+      "fingerprint": "sha256:9e17e22b1f064eb6904e9923b065c8fe0f7c238384098b45b908d0b7d2a7c694"
+    },
+    {
+      "graphId": "e34e1113-db96-446a-8401-e7526df7b445",
+      "title": "G2 独立修订",
+      "revision": "2",
+      "source": {
+        "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e",
+        "templateRevision": "2"
+      },
+      "snapshot": {
+        "contentDigest": "sha256:24ace29b282d130ee4e96e982b9a708c76583143f3e7bc4260466cc023b18062",
+        "groupId": "G2",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "members": [
+        "P102",
+        "P103"
+      ],
+      "fieldPath": "properties.de",
+      "validForMillis": 15000,
+      "ruleVersion": "V3",
+      "targets": [
+        {
+          "bindingRevision": "7",
+          "id": "A"
+        }
+      ],
+      "fingerprint": "sha256:1f5e5c0025d26145d4af4ecac9a0831149e8db390fb319608e8514129e6687a7"
+    }
+  ],
+  "stripped": "d8304341-bb16-4fc1-a7a2-160b25bdb493",
+  "disableRace": "02b14d7a-ce8c-45a2-a0b2-d7e60bc2dff2",
+  "fingerprint": "sha256:9e17e22b1f064eb6904e9923b065c8fe0f7c238384098b45b908d0b7d2a7c694",
+  "parameterUpgrade": {
+    "choice": "latest",
+    "original": "1",
+    "revision": "2",
+    "templateId": "28b7c4a9-d860-41ee-9783-e91b39ac079e"
+  },
+  "state": "DISABLED",
+  "history": [
+    "2",
+    "1"
+  ]
+}
