@@ -34,7 +34,11 @@ final class ReceiptPeer implements AutoCloseable {
   volatile Fault fault = Fault.NONE;
 
   ReceiptPeer(String name) throws IOException {
-    target = new Target(id(name), new Revision("1"));
+    this(new Target(id(name), new Revision("1")));
+  }
+
+  ReceiptPeer(Target target) throws IOException {
+    this.target = target;
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 8);
     server.setExecutor(pool);
     server.createContext("/effects/", this::handle);

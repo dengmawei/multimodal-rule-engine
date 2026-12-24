@@ -15,6 +15,7 @@ import tools.jackson.core.JacksonException;
 
 @RestController
 @RequestMapping(path="/api/control/spaces/{space}", produces="application/json")
+@ConditionalOnProperty(name="gewu.run-start.point-execution-owner", havingValue="control")
 @ConditionalOnProperty(name="gewu.run-start.point-lifecycle-enabled", havingValue="true")
 public final class PointLifecycleController {
   private final PointLifecycle lifecycle;
