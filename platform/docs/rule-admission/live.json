@@ -1,0 +1,216 @@
+{
+  "graph": "7c8c5271-5a65-417e-8a4a-232ac481479f",
+  "release": "release-8c702307-5f4e-4111-a624-ed35d1826fd2",
+  "operation": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+  "readOnlyDenied": true,
+  "committedMeans": [
+    25.0,
+    30.0
+  ],
+  "commands": [
+    "PAUSE",
+    "PUBLISH",
+    "RESUME",
+    "START",
+    "STOP"
+  ],
+  "kafkaOffsets": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "admission": [
+    {
+      "graphId": "7c8c5271-5a65-417e-8a4a-232ac481479f",
+      "phase": "PUBLISH",
+      "planFingerprint": "sha256:d6236f3f17fbd459adc9e5086d6dafa7d3be8d6421364894af50856888de4954",
+      "decision": {
+        "code": "PUBLISHABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "graphRevision": "1"
+    },
+    {
+      "graphId": "7c8c5271-5a65-417e-8a4a-232ac481479f",
+      "phase": "START",
+      "planFingerprint": "sha256:d6236f3f17fbd459adc9e5086d6dafa7d3be8d6421364894af50856888de4954",
+      "decision": {
+        "code": "STARTABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "graphRevision": "1"
+    }
+  ],
+  "requests": [
+    {
+      "receipt": {
+        "requestId": "d4151091-1025-4d66-aa03-fc9eec58c532",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "7c8c5271-5a65-417e-8a4a-232ac481479f",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:d6236f3f17fbd459adc9e5086d6dafa7d3be8d6421364894af50856888de4954",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "IDLE",
+        "revision": "1",
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    },
+    {
+      "receipt": {
+        "requestId": "555b9340-6310-4ba9-ab37-51845dce1080",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "7c8c5271-5a65-417e-8a4a-232ac481479f",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:d6236f3f17fbd459adc9e5086d6dafa7d3be8d6421364894af50856888de4954",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "2",
+        "effectiveOperation": "run-82439088-6d96-4454-a91b-7994ce6b34c4"
+      },
+      "writes": 1,
+      "lose": true,
+      "verified": true,
+      "duplicate": "same",
+      "collision": 409
+    },
+    {
+      "receipt": {
+        "requestId": "817474f9-bf47-4da0-9cd9-1193267cabc1",
+        "action": "PAUSE",
+        "controlRevision": "2",
+        "operationId": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "runScope": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "PAUSED",
+        "revision": "3",
+        "effectiveOperation": "run-82439088-6d96-4454-a91b-7994ce6b34c4"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    },
+    {
+      "receipt": {
+        "requestId": "668614ad-3407-480e-bdcd-c1765ff0f775",
+        "action": "RESUME",
+        "controlRevision": "3",
+        "operationId": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "runScope": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "4",
+        "effectiveOperation": "run-82439088-6d96-4454-a91b-7994ce6b34c4"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    },
+    {
+      "receipt": {
+        "requestId": "c8e6350b-4b2c-45b5-af32-2ce7a90e17e5",
+        "action": "STOP",
+        "controlRevision": "5",
+        "operationId": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "runScope": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+        "version": "V3",
+        "ownerEpoch": "2",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "STOPPED",
+        "revision": "6",
+        "effectiveOperation": "run-82439088-6d96-4454-a91b-7994ce6b34c4"
+      },
+      "writes": 1,
+      "lose": false,
+      "verified": false,
+      "duplicate": "same",
+      "collision": 409
+    }
+  ],
+  "stalePause": {
+    "requestId": "525c1fe9-2f0e-45a8-a801-3e08ba8acbe7",
+    "action": "PAUSE",
+    "controlRevision": "2",
+    "operationId": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+    "runScope": "run-82439088-6d96-4454-a91b-7994ce6b34c4",
+    "version": "V3",
+    "ownerEpoch": "1",
+    "phase": "REJECTED",
+    "reason": "CONTROL_REVISION_CONFLICT",
+    "instance": null,
+    "revision": null,
+    "effectiveOperation": null
+  },
+  "states": {
+    "started": {
+      "instance": "RUNNING",
+      "version": "V3",
+      "ownerEpoch": "1",
+      "reason": "目标 A 的结果已提交，等待发布",
+      "controlRevision": "2",
+      "commitSeq": "2"
+    },
+    "paused": {
+      "instance": "PAUSED",
+      "version": "V3",
+      "ownerEpoch": "1",
+      "reason": "目标 A 的结果已提交，等待发布",
+      "controlRevision": "3",
+      "commitSeq": "2"
+    },
+    "resumed": {
+      "instance": "RUNNING",
+      "version": "V3",
+      "ownerEpoch": "2",
+      "reason": "目标 A 的结果已提交，等待发布",
+      "controlRevision": "4",
+      "commitSeq": "3"
+    },
+    "revoked": {
+      "instance": "PAUSED",
+      "version": "V3",
+      "ownerEpoch": "2",
+      "reason": "规则已暂停 · RUN_PACKAGE_REFERENCE_INACTIVE",
+      "controlRevision": "5",
+      "commitSeq": "3"
+    },
+    "stopped": {
+      "instance": "STOPPED",
+      "version": "V3",
+      "ownerEpoch": "2",
+      "reason": "目标 A 的结果已提交，等待发布",
+      "controlRevision": "6",
+      "commitSeq": "3"
+    }
+  }
+}
