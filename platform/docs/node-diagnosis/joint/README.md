@@ -17,6 +17,22 @@
 
 短窗口使用同一份已提交压差序列，在不同运行标识和包实例中独立执行相同计算配置。候选只有内存输出，未接入写入器或交付客户端，关闭资源后才交给页面。授权与窗口归属是联调配置，未给生产运行添加采样权限。采样上限、断档、撤权、换版、提前停止和迟到响应走浏览器固定样本。归档测试另外删除成员和释放证明，逐条结论均收紧为证据不足。
 
+## 真实代理复验
+
+另用本机独占 Nginx、MySQL 8.0.46、MinIO、Nacos 和 Kafka 复跑 G1 均温规则。浏览器加载生产构建，读取实际 Control 接口，未拦截业务响应。控制服务测试宿主装载 Worker 计算类，用真实图修订和两份冻结快照驱动分区。V4 发布元数据由探针指定。该路径独立核对运行诊断、权限与查证，没有把均温图当作百泵在线服务。
+
+- [浏览器记录](browser.json)中的图为 `4afe63a7-c667-4e54-8497-14884200bb6b`，运行 V3、最新 V4、持有代次 1。8 次运行请求均为 GET。成员关联、结果输出和端口可定位，服务未授予取样时按钮禁用。[缺员](MISSING.png)后从[首页返回](home-return.png)，保留正式版、原事件、节点和筛选。
+- [目标 A 丢回执](UNKNOWN.png)后先查未知，再以同一尝试查回。重开[事务日志对账](journal.json)，接收器只收到一次写入，生效一次，同一效果查证三次，含协调器查证。无凭据、跨租户、权限不足、替换尝试和重复参数均拒绝。
+- [第四次输入时间倒退](FAILED.png)未提交，保留第三帧和已确认回执。首轮浏览器在 25 秒内未见缺员，第二轮发布检查返回 503，均记为失败。探针改为先确认第二帧提交再开始浏览器计时，分开启动负载后第三轮完整通过，未延长页面断言时限。
+
+使用[隔离工具与服务制品](../../local-integration/README.md)，在 platform 执行下列命令。每轮用新的输出目录。本机 Nacos 另加回环监听限制。
+
+~~~powershell
+& $python -B build-support/local-integration/run_diagnosis.py --mysql $mysql --minio $minio --kafka $kafka --nacos $nacos --nginx $nginx --output $diagnosisOutput
+~~~
+
+同步 `6fb3a7e` 后复测 PointRunObservationsTest、PartitionCoordinatorTest、PartitionPlacementTest 和 PointExecutionOwnerTest，30 项通过，含与前一批重复的用例。代理使用同步前构建的制品。新增调度方法和可选启动参数未改变本次代理路径的调用方式。本轮未跑全量 Maven verify。
+
 ## 复跑
 
 Windows 11、Java 17、Maven 3.9.10、Node 24、Chrome 159、Kafka 4.1.2。按[百泵联验](../../pump-journey/linked/README.md)准备独占回环资源，在 platform 执行。先运行其中 47 项 Java 定向测试，随后执行下列命令。切换 Maven 配置曾清理 FieldPipelineFixture，首次联验因此失败。compile.py 现在将该夹具编入探针目录。修复后两类来源及订阅缺口恢复共 3 项通过。
