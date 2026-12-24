@@ -184,7 +184,7 @@ public final class KafkaPointReader implements AutoCloseable {
 
   boolean roundFinished() { return merge == null; }
 
-  private static String decode(byte[] payload) {
+  static String decode(byte[] payload) {
     if (payload == null) throw new IllegalArgumentException("EMPTY_RECORD");
     try {
       return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(payload)).toString();
