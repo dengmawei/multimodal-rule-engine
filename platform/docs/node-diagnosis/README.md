@@ -1,5 +1,7 @@
 # 运行图、节点证据与隔离对比
 
+后续[百泵双来源、短窗口与代理联验](joint/README.md)补充了本页固定时序的验证范围。
+
 [任务 #76](https://github.com/dengmawei/multimodal-rule-engine/issues/76)，2026-12-24 北京时间。基线 `50ecf4e`，[代码和用例 527241f](https://github.com/dengmawei/multimodal-rule-engine/commit/527241f7b22d7b12443faf2cd99d5d2742754efe)。Windows 11、Java 17.0.19、Maven 3.9.10、Node 24.14.1、Vue 3.5.46、Playwright 1.65.1、Chrome 159.0.8154.113。
 
 ## 变更范围与依赖
