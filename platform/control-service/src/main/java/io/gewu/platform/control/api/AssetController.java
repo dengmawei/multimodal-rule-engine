@@ -61,7 +61,11 @@ public final class AssetController extends CatalogController {
     var input = body(request, "graphId", "graphRevision", "directoryRevision", "writes");
     var plan = ControlJson.read(ControlJson.write(input).getBytes(java.nio.charset.StandardCharsets.UTF_8),
         PointProduction.Plan.class);
-    return reply(200, assets.production().preview(access, plan));
+    var previous = request.getParameter("previousRequest");
+    if (previous == null) return reply(200, assets.production().preview(access, plan));
+
+    // 换版必须指明原已绑定请求。只读预检不改变写权，旧版与待决版都参与防环。
+    return reply(200, assets.production().previewChange(access, new PointProduction.Change(plan, previous, null)));
   }
 
   @GetMapping("/instances/{asset}/points/{point}/dependencies")

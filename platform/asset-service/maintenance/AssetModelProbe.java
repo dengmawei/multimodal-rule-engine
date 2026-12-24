@@ -118,6 +118,8 @@ class AssetModelProbe extends MultiRolePersistence {
         service.compareModels(WRITE, first, last));
     verifySourceRename(catalog, local);
     verifyProduction();
+    verifyMutualChange();
+    verifyIndependentBranches();
     equal(frozen, service.readModel(WRITE, first));
     equal(before, service.read(WRITE, ref));
     equal(List.of(), service.compareCurrent(WRITE, ref).difference().bindingChanges());
@@ -153,6 +155,124 @@ class AssetModelProbe extends MultiRolePersistence {
     System.out.println("PASS D061 MATCH -> RENAME, idempotent confirmation, assets and groups unchanged");
   }
 
+  static void verifyIndependentBranches() {
+    // pressure 规则已有 inlet → dp，再添加 dp → outlet 和另一入口 → 另一输出。
+    // 按规则名称会误报自环，按点则只有第一支的上游经过已绑定的 dp。
+    var registry = service.production();
+    var dp = new PointProduction.Key("P064", "P064.dp");
+    var direct = new PointProduction.Key("P061", "P061.outlet");
+    var first = new PointProduction.Write(new PointProduction.Key("P064", "P064.outlet"), "outlet",
+        "FLOAT64", "MPa", false, "left", "value", "1",
+        List.of(new PointProduction.Input(dp, PointProduction.Kind.TRIGGER, "dp")));
+    var second = new PointProduction.Write(new PointProduction.Key("P064", "P064.inlet"), "inlet",
+        "FLOAT64", "MPa", false, "right", "value", "1",
+        List.of(new PointProduction.Input(direct, PointProduction.Kind.STATE, "outlet")));
+    var plan = new PointProduction.Plan("pressure", "7", service.directory(WRITE).directoryRevision(),
+        List.of(first, second));
+    equal(List.of(), registry.preview(WRITE, plan).issues());
+    equal("RESERVED", registry.reserve(WRITE, "branches", plan));
+    equal("BOUND", registry.decide(WRITE, "branches", true));
+    equal(2, registry.detail(WRITE, first.point()).upstream().size());
+    equal(1, registry.detail(WRITE, second.point()).upstream().size());
+    equal(first.point(), registry.detail(WRITE, dp).downstream().get(0).to());
+    System.out.println("PASS independent branches BOUND, upstream depths 2 and 1");
+  }
+
+  static PointProduction.Change replacement(String side, String revision) {
+    String other = side.equals("inlet") ? "outlet" : "inlet";
+    var dependency = new PointProduction.Input(new PointProduction.Key("unitMeter", "unitMeter." + other),
+        side.equals("inlet") ? PointProduction.Kind.TRIGGER : PointProduction.Kind.STATE, other);
+    var output = new PointProduction.Write(new PointProduction.Key("unitMeter", "unitMeter." + side),
+        side, "FLOAT64", "MPa", false, "publish", "value", "2", List.of(dependency));
+    return new PointProduction.Change(new PointProduction.Plan(side, "2", revision, List.of(output)),
+        "base." + side, io.gewu.platform.contracts.PackageDigest.ofBytes(new byte[]{2}));
+  }
+
+  /** 两个已绑定输出从同一修订出发，各自单独合法。用真实事务次序验证互加，不能靠未绑定或写点冲突拒绝。 */
+  static void verifyMutualChange() throws Exception {
+    var registry = service.production();
+    var sides = List.of("inlet", "outlet");
+    for (var side : sides) {
+      var input = new PointProduction.Input(new PointProduction.Key("P061", "P061." + side),
+          PointProduction.Kind.VALUE, side);
+      var output = new PointProduction.Write(new PointProduction.Key("unitMeter", "unitMeter." + side),
+          side, "FLOAT64", "MPa", false, "publish", "value", "1", List.of(input));
+      var plan = new PointProduction.Plan(side, "1", service.directory(WRITE).directoryRevision(), List.of(output));
+      equal("RESERVED", registry.reserve(WRITE, "base." + side, plan));
+      equal("BOUND", registry.decide(WRITE, "base." + side, true));
+    }
+
+    var revision = service.directory(WRITE).directoryRevision();
+    for (var side : sides) equal(List.of(), registry.previewChange(WRITE, replacement(side, revision)).issues());
+    var gate = new java.util.concurrent.CyclicBarrier(2);
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    var results = new TreeMap<String, java.util.concurrent.Future<String>>();
+    String winner = null;
+    try {
+      for (var side : sides) results.put(side, pool.submit(() -> {
+        gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        try {
+          return registry.reserveChange(WRITE, "change." + side, replacement(side, revision));
+        } catch (io.gewu.platform.json.WireException rejected) {
+          return rejected.diagnostic().code();
+        }
+      }));
+      for (var side : sides) {
+        var result = results.get(side).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        if (result.equals("RESERVED")) {
+          if (winner != null) throw new AssertionError("both reserved");
+          winner = side;
+        } else equal("STALE_DIRECTORY", result);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+
+    String first = Objects.requireNonNull(winner);
+    String second = sides.get(1 - sides.indexOf(first));
+    String request = "change." + first;
+    var old = replacement(first, revision);
+    var point = old.plan().writes().get(0).point();
+    equal("RESERVED", registry.reserveChange(WRITE, request, old));
+    reject("REQUEST_CONFLICT", () -> registry.reserveChange(WRITE, request,
+        new PointProduction.Change(old.plan(), old.previousRequest(), null)));
+    var pending = registry.detail(WRITE, point);
+    equal("1", pending.bindingRevision());
+    equal(List.of("BOUND", "RESERVED"), pending.upstream().stream().filter(e -> e.to().equals(point))
+        .map(PointProduction.Edge::phase).toList());
+    var retry = replacement(second, pending.directoryRevision());
+    var cycle = registry.previewChange(WRITE, retry);
+    equal(List.of("DEPENDENCY_CYCLE"), cycle.issues());
+    equal(2, cycle.cycle().size());
+    equal(Set.of(PointProduction.Kind.TRIGGER, PointProduction.Kind.STATE),
+        Set.of(cycle.cycle().get(0).kind(), cycle.cycle().get(1).kind()));
+    equal(cycle.cycle().get(0).from(), cycle.cycle().get(1).to());
+    equal(cycle.cycle().get(1).from(), cycle.cycle().get(0).to());
+    reject("DEPENDENCY_CYCLE", () -> registry.reserveChange(WRITE, "retry." + second, retry));
+    System.out.println("R" + revision + " both previews clear -> " + first + " RESERVED -> " + second
+        + " STALE_DIRECTORY -> " + tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(cycle));
+
+    var read = new AssetManagement.Access(WRITE.space(), false, Long.MAX_VALUE);
+    equal(List.of(), registry.detail(read, point).upstream());
+    equal(List.of(), registry.detail(read, point).downstream());
+    reject("SCOPE_DENIED", () -> registry.previewChange(read, retry));
+    equal("RELEASED", registry.decide(WRITE, request, false));
+    equal(1, registry.detail(WRITE, point).upstream().size());
+    var change = replacement(second, service.directory(WRITE).directoryRevision());
+    equal("RESERVED", registry.reserveChange(WRITE, "retry." + second, change));
+    equal("BOUND", registry.decide(WRITE, "retry." + second, true));
+    equal("BOUND", registry.decide(WRITE, "retry." + second, true));
+    equal("SUPERSEDED", registry.decide(WRITE, "base." + second, true));
+    var bound = registry.detail(WRITE, change.plan().writes().get(0).point());
+    equal("2", bound.bindingRevision());
+    equal(2, bound.upstream().size());
+    equal(1, registry.detail(WRITE, point).downstream().size());
+    reject("DEPENDENCY_CYCLE", () -> registry.reserveChange(WRITE, "late",
+        replacement(first, bound.directoryRevision())));
+    System.out.println("PASS release -> " + second + " BOUND R" + bound.directoryRevision()
+        + " -> reverse blocked, read-only paths hidden");
+  }
+
   static void verifyProduction() throws Exception {
     var registry = service.production();
     var key = new PointProduction.Key("P064", "P064.dp");
@@ -177,7 +297,10 @@ class AssetModelProbe extends MultiRolePersistence {
     equal(List.of(), registry.preview(WRITE, plan).issues());
     equal(revision, service.directory(WRITE).directoryRevision());
     equal("RESERVED", registry.reserve(WRITE, "cancelled", plan));
+    equal("RESERVED", registry.detail(WRITE, key).source());
+    reject("POINT_NOT_FOUND", () -> registry.detail(new AssetManagement.Access(WRITE.space(), false, Long.MAX_VALUE), key));
     equal("RELEASED", registry.decide(WRITE, "cancelled", false));
+    reject("POINT_NOT_FOUND", () -> registry.detail(WRITE, key));
     reject("DECISION_CONFLICT", () -> registry.decide(WRITE, "cancelled", true));
     equal(false, asset("P064").points().stream().anyMatch(p -> p.pointCode().equals("dp")));
 

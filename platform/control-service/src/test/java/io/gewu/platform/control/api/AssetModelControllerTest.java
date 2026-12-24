@@ -46,7 +46,15 @@ class AssetModelControllerTest {
         List.of(), List.of(), true, "1", null));
     mvc.perform(get(base + "instances/P1/points/dp/dependencies").header("Authorization", token))
         .andExpect(status().isOk()).andExpect(jsonPath("$.restricted").value(true));
+    when(authority.authorizeAssets(token, "plant")).thenReturn(writer);
+    when(points.previewChange(eq(writer), any())).thenReturn(new PointProduction.Check("8",
+        List.of("POINT_PRODUCER_CONFLICT"), List.of(), List.of()));
+    mvc.perform(post(base + "point-preflight").queryParam("previousRequest", "old")
+        .header("Authorization", token).contentType("application/json").content(body))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.issues[0]").value("POINT_PRODUCER_CONFLICT"));
+    verify(points).previewChange(eq(writer), argThat(change -> change.previousRequest().equals("old")));
     verify(points, never()).reserve(any(), any(), any());
+    verify(points, never()).reserveChange(any(), any(), any());
   }
 
   @Test

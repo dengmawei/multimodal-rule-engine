@@ -22,7 +22,7 @@
 ## 切换清单
 
 1. 限定为授权的独立资产库，先在隔离副本复跑。停掉新旧写入方、登记和持有变更，保存可恢复备份、各表有序导出和计数。留足全库单事务的 undo 空间及维护窗口。停写贯穿全部核对与版本切换。
-2. 新库按序执行 V001 至 V008。已有 V003 及以上版本的副本按顺序补齐至 V008。V006 库只追加 [V007 来源预留](../src/main/resources/db/migration/V007__point_production.sql) 和 [V008 测点观测](../src/main/resources/db/migration/V008__point_activity.sql)。MySQL DDL 有独立提交边界，部分失败从备份恢复副本再试。服务启动不执行迁移。V004 保留旧正文，已有行默认未激活，访问返回 `DIRECTORY_MIGRATION_REQUIRED`。空库首笔编辑事务自动建立已激活空间。
+2. 新库按序执行 V001 至 V009。已有 V003 及以上版本的副本按顺序补齐至 V009。V006 库追加 [V007 来源预留](../src/main/resources/db/migration/V007__point_production.sql)、[V008 测点观测](../src/main/resources/db/migration/V008__point_activity.sql) 和 [V009 依赖换版](../src/main/resources/db/migration/V009__point_dependency_change.sql)。V008 库只需执行最后一项。V009 原表新增两个可空列，历史请求保留原文及阶段，不回填伪造的计划摘要。停写核对请求数、原文和阶段，见[换版协议](../../docs/point-dependencies/README.md)。MySQL DDL 有独立提交边界，部分失败从备份恢复副本再试。服务启动不执行迁移。V004 保留旧正文，已有行默认未激活，访问返回 `DIRECTORY_MIGRATION_REQUIRED`。空库首笔编辑事务自动建立已激活空间。
 3. 用本次构建的模块和 Connector/J 运行下方工具。参数文件为仓库外 UTF-8 普通 Properties，按字面提供 `jdbc.url`、`jdbc.username`、`jdbc.password`，均无默认值，不解析 Spring 占位符。见[连接示例](../../config-examples/acquisition-database.properties.example)。服务沿用 SELECT、INSERT、UPDATE。独立回退账号另需对八张新表的 DELETE。严禁将凭据或备份提交到仓库。
 4. 先执行 `upgrade` 再执行 `verify`。每个操作在单个事务中按空间顺序加锁，逐项核验后统一提交。旧空间的目标行必须为空，普通建档和迁移严格插入。完成后重试只校验已迁移空间，保留期间的受支持编辑。比对旧表有序导出，核对每空间八项计数、两代快照数及活跃和释放数。只有退出码为零且显示 committed 才可切换。断连或结果未知时保持停写，重查状态、使用同一操作复核，禁止强制覆盖。
 5. 回退前再次备份、停写并执行 `verify`。用同一版本工具执行 `rollback`，无编辑时保持旧正文字节，已有编辑则反向组装并回读比对，事务内清除拆表行并关闭切换标识。复核快照、持有和采集表无变化，旧版进程试读并核对修订后再恢复旧版。保留兼容的 V004 结构，再升级只运行工具。未完成时禁止切换。

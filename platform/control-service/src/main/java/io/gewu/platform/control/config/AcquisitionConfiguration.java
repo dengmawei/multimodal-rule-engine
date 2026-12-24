@@ -5,6 +5,7 @@ import io.gewu.platform.asset.AssetCatalog;
 import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.AcquisitionService;
+import io.gewu.platform.control.application.PointDependencyGuard;
 import io.gewu.platform.control.application.CatalogSynchronization;
 import io.gewu.platform.control.application.CatalogSynchronization.Route;
 import io.gewu.platform.control.client.ControlJson;
@@ -40,6 +41,11 @@ public class AcquisitionConfiguration {
   @Bean
   AssetCatalog assetCatalog(AssetDatabase db) {
     return new AssetCatalog(db.pool());
+  }
+
+  @Bean
+  PointDependencyGuard pointDependencyGuard(AssetManagement assets) {
+    return new PointDependencyGuard(assets);
   }
 
   @Bean
