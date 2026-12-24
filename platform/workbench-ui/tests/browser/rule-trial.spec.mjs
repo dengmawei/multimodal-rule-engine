@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {mkdir,readFile} from 'node:fs/promises';
 import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
+import {pumps,templates} from '../fixtures/pressure-batch.mjs';
 
 const evidence=process.env.RULE_TRIAL_EVIDENCE;
 const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
@@ -49,7 +50,7 @@ function pointResult(request,foreign){
     }))};
 }
 
-async function open(page){
+async function open(page,batch=null){
   const state={writes:[],foreign:false,truncated:true,previews:[]};
   await page.route('**/workbench-runtime.json',route=>route.fulfill({json:{pluginOrigin:'http://127.0.0.1:55999'}}));
   await page.route(origin+'/api/**',async route=>{
@@ -57,10 +58,31 @@ async function open(page){
     if(req.method()!=='GET')state.writes.push(path.split('/').at(-1));
     const send=json=>route.fulfill({json});
     if(path.endsWith('/operator-access'))return send({actorId:'writer',spaceId:'plant-a',upload:false,manage:false,graphWrite:true});
+    if(batch && path.endsWith('/assets'))return batch.denied?route.fulfill({status:403,json:{code:'FORBIDDEN'}}):send(batch.data);
+    if(batch && path.endsWith('/acquisition/catalog'))return send(batch.catalog);
+    if(batch && path.endsWith('/scenario-templates'))return send({spaceId:'plant-a',items:batch.items});
+    if(batch && path.endsWith('/assets/bindings')){
+      const {id,expectedRevision,businessPointId,...binding}=req.postDataJSON();
+      expect([id,expectedRevision,businessPointId]).toEqual(['P061','2','P061.outlet']);
+      const asset=batch.data.assets.find(a=>a.assetId===id);
+      asset.revision='3';
+      if(!batch.mismatch)asset.points[1].binding={...binding,bindingRevision:'1'};
+      return send({spaceId:'plant-a',id,revision:'3'});
+    }
+    if(batch && path.endsWith('/assets/groups')){
+      const {id,expectedRevision,members}=req.postDataJSON();
+      expect(expectedRevision).toBe('0');
+      batch.sent.push(id);
+      if(batch.fail===id)return route.fulfill({status:409,json:{code:'ASSET_REVISION_CONFLICT'}});
+      batch.data.groups.push({groupId:id,revision:'1',members,snapshots:[]});
+      if(batch.lost===id)return route.abort();
+      return send({spaceId:'plant-a',id,revision:'1'});
+    }
     if(path.endsWith('/catalog'))return send({items:catalog,nextAfter:null});
     const title='机组实时均温（固定样本）';
     if(path.endsWith('/graph-directory'))return send({items:[{graphId,title,revision,analysisState:'VALID'}],nextAfter:null});
     if(path.endsWith('/graphs/'+graphId))return send({graphId,revision,title,graphJson:JSON.stringify(graph),
+      ...(batch?{templateSource:{templateId:'temperature',templateRevision:'1'}}:{}),
       editorStateJson:'{}',analysis:analysis(graph)});
     if(path.endsWith('/point-rules/'+graphId))return send({graphId,controlRevision:'0',ownerEpoch:'0',
       actions:[],instance:'IDLE',published:null,run:null,reason:null});
@@ -209,4 +231,122 @@ test('窄屏可核对成员与表单，未设预期、缺少步骤和改样本�
   await button(dialog,'关闭').click();
   await expect(form).toContainText('尚未试算');
   expect(state.writes).toEqual(['point-trial']);
+});
+
+async function batchOpen(page) {
+  const batch={...pumps(),items:templates(),sent:[]};
+  const state=await open(page,batch);
+  await button(page,'批量应用').click();
+  const box=page.getByRole('dialog');
+  for(const name of ['G1','G2'])await box.getByLabel(name+' ·').check();
+  await expect(box.locator('.summary')).toContainText('98 台符合');
+  return {batch,state,box};
+}
+async function repairOutlet(box) {
+  await button(box,'快捷补绑').click();
+  await expect(box).toContainText('D061.outlet → P061.outlet');
+  await box.getByLabel(/确认此设备字段用于/).check();
+  await button(box,'确认绑定').click();
+}
+
+test('百泵补绑与扩围分开确认，按组失败后仅提交未确认组，回执丢失只查证',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  const {batch,state,box}=await batchOpen(page);
+  await expect(button(box,'核对 1 份方案')).toBeDisabled();
+  await button(box,'排除 P061').click();
+  await button(box,'排除 P062').click();
+  await button(box,'核对 1 份方案').click();
+  await expect(box).toContainText('生产 98 台 · 196 项绑定');
+  await button(box,'确认范围并写入草稿').click();
+  await button(page,'批量应用').click();
+  await repairOutlet(box);
+  await expect(box.locator('.summary')).toContainText('99 台符合');
+  await expect(button(box,'核对 1 份方案')).toBeDisabled();
+  await button(box,'排除 P062').click();
+  await box.getByLabel('G2 机组周期').selectOption('20');
+  await box.getByLabel('筛选泵').fill('P061');
+  const period=box.getByLabel('P061 周期');
+  await period.selectOption('30');
+  await expect(box).toContainText('30 秒 · 单泵覆盖');
+  await period.selectOption('');
+  await expect(box).toContainText('20 秒 · 机组继承');
+  await period.selectOption('default');
+  await expect(box).toContainText('15 秒 · 恢复默认');
+  await period.selectOption('30');
+  await box.getByLabel('筛选泵').fill('P06');
+  await box.getByLabel('按机组拆分').check();
+  await shot(box,'inheritance');
+  await button(box,'核对 2 份方案').click();
+  await expect(box).toContainText('新增 1 台');
+  await expect(box).toContainText('生产 99 台 · 198 项绑定');
+  await box.getByLabel('生产组 ID 前缀').fill('prod');
+  batch.fail='prod-G2';
+  await box.getByRole('checkbox').check();
+  await button(box,'创建 2 个生产组').click();
+  await expect(box).toContainText('已确认 1 / 2 组');
+  await shot(box,'partial');
+  batch.fail=null;
+  await box.getByLabel('prod-G2 更换组 ID').fill('recovered-G2');
+  batch.lost='recovered-G2';
+  await box.getByRole('checkbox').check();
+  await button(box,'创建 1 个生产组').click();
+  await button(box,'查证原机组').click();
+  await expect(box).toContainText('已确认 2 / 2 组');
+  await button(box,'确认范围并写入草稿').click();
+  await expect(page.getByText(/压差方案 · 99 台/)).toBeVisible();
+  expect(batch.sent).toEqual(['prod-G1','prod-G2','recovered-G2']);
+  expect(batch.data.groups.map(g=>g.members.length)).toEqual([60,40,60,39]);
+  expect(state.writes.filter(w=>w!=='plan-preview')).toEqual(['bindings','groups','groups','groups']);
+});
+
+test('手机预检回读不符不能扩围，失权清空目录',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const {batch,box}=await batchOpen(page);
+  await shot(page,'mobile');
+  expect(await box.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+  batch.mismatch=true;
+  await repairOutlet(box);
+  await expect(box.getByRole('alert')).toContainText('补绑未确认');
+  await expect(button(box,'核对 1 份方案')).toHaveCount(0);
+  batch.denied=true;
+  await button(box,'重新预检').click();
+  await expect(box.getByRole('alert')).toContainText('权限已失效');
+  await expect(box).not.toContainText('P061');
+});
+
+test('重新确认前成员已变，不写入旧范围',async({page})=>{
+  const {batch,box}=await batchOpen(page);
+  await button(box,'排除 P061').click();
+  await button(box,'排除 P062').click();
+  await button(box,'核对 1 份方案').click();
+  batch.data.groups[0].members.pop();
+  await button(box,'确认范围并写入草稿').click();
+  await expect(box.getByRole('alert')).toContainText('重新预检');
+  expect(batch.sent).toEqual([]);
+});
+
+test('三方冲突保留现场字段，应用新版更新同一表单并支持撤销，停用后拒绝套用',async({page})=>{
+  const batch={items:templates()};
+  const state=await open(page,batch);
+  const validity=page.getByRole('region',{name:'业务配置与试算'}).getByLabel('采样时效（秒）');
+  await validity.fill('20');
+  await validity.press('Tab');
+  await button(page,'模板升级').click();
+  const box=page.getByRole('dialog');
+  await expect(box).toContainText('参数冲突');
+  await expect.poll(()=>state.previews.at(-1)?.nodes.find(n=>n.nodeId==='associate').configJson).toContain('20000');
+  await expect(button(box,'应用到当前草稿')).toBeDisabled();
+  await box.getByLabel('采用新版默认').check();
+  await shot(box,'conflict');
+  await button(box,'应用到当前草稿').click();
+  await expect(validity).toHaveValue('30');
+  await expect.poll(()=>state.previews.at(-1)?.nodes.find(n=>n.nodeId==='associate').configJson).toContain('30000');
+  await button(page,'撤销').click();
+  await expect(validity).toHaveValue('20');
+  await button(page,'模板升级').click();
+  await box.getByLabel('保留当前值').check();
+  batch.items[0].state='DISABLED';
+  await button(box,'应用到当前草稿').click();
+  await expect(box.getByRole('alert')).toContainText('停用');
+  await expect(validity).toHaveValue('20');
 });
