@@ -1,0 +1,186 @@
+{
+  "round": "c1f7a2a6183b",
+  "plan": {
+    "sha256": "0f6d4fe8991de2d8752568a24a9d6ca78e09feea14fd08ef05761d3938cdb3ce",
+    "packages": {
+      "asset.input": "7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57",
+      "asset.associate": "b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198",
+      "field.arithmetic": "530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e",
+      "gewu.result.publish": "48c7c2b8003b5d5e830ffc03473f398c295476726eb8ec7729378e7e51f47d81"
+    }
+  },
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 44,
+        "tables": 73
+      },
+      "workbench": {
+        "migrations": 7,
+        "tables": 15
+      },
+      "asset": {
+        "migrations": 9,
+        "tables": 22
+      }
+    },
+    "denied1142": 24
+  },
+  "pressure-1": {
+    "slots": 1,
+    "healthy": 1,
+    "pid": 35136,
+    "sdk": "sha256:ff6f06ff219b68d47aa2607ac39cc4258d8eb68a8fd36ce37933467c44621cc7"
+  },
+  "pressure-2": {
+    "slots": 2,
+    "healthy": 2,
+    "pid": 30600,
+    "sdk": "sha256:ff6f06ff219b68d47aa2607ac39cc4258d8eb68a8fd36ce37933467c44621cc7"
+  },
+  "fault": {
+    "worker": "pressure-2",
+    "pid": 30600,
+    "exitCode": 1
+  },
+  "journal": {
+    "decisions": [
+      {
+        "worker": "pressure-1",
+        "capabilities": [
+          "BOUNDED_MAP_STATE_V1",
+          "KEYED_STATE_V1",
+          "PORT_DISCOVERY_V1",
+          "SAMPLING_GROUP_V1"
+        ],
+        "session": "session-1f056f793f5fa6295dfcef687e9bd529354056c2b399c0f070465be901f85bc7",
+        "event": "admission",
+        "slots": 1
+      },
+      {
+        "worker": "pressure-2",
+        "capabilities": [
+          "BOUNDED_MAP_STATE_V1",
+          "KEYED_STATE_V1",
+          "PORT_DISCOVERY_V1",
+          "SAMPLING_GROUP_V1"
+        ],
+        "session": "session-4b3dbd7b857f7b89b75a27f9d673e30d4fd78b3afed9a4d8c016f365f65d39f5",
+        "event": "admission",
+        "slots": 2
+      },
+      {
+        "input": "sha256:f80a3541f8668f417cbaaa8b66db776b43dffff57e9a821a927f2d79a888267b",
+        "restoredThrough": 0,
+        "worker": "pressure-2",
+        "event": "candidate",
+        "position": 0,
+        "delta": "sha256:dba15502058e18e0de87d916f333dd62d61c0d0168d53c17aa0ac673618eb7b3",
+        "epoch": 1
+      },
+      {
+        "input": "sha256:c7c9e099372db1f05251c2ea5b287a16061f96211df028209040b866f4ede17d",
+        "restoredThrough": 1,
+        "worker": "pressure-2",
+        "event": "candidate",
+        "position": 1,
+        "delta": "sha256:cb8088645661cc7c07d9477d47a6f5ae49fa085d6e48523b7bae54fef77c6928",
+        "epoch": 1
+      },
+      {
+        "to": "pressure-1",
+        "from": "pressure-2",
+        "pausedPolls": 5,
+        "event": "takeover",
+        "firstPausedPollToGrantMillis": 1160,
+        "graceMillis": 1000
+      },
+      {
+        "submit": "PARTITION_FENCED",
+        "before": "UNKNOWN",
+        "after": "NOT_COMMITTED",
+        "event": "oldAttempt"
+      },
+      {
+        "input": "sha256:c7c9e099372db1f05251c2ea5b287a16061f96211df028209040b866f4ede17d",
+        "restoredThrough": 1,
+        "worker": "pressure-1",
+        "event": "candidate",
+        "position": 1,
+        "delta": "sha256:cb8088645661cc7c07d9477d47a6f5ae49fa085d6e48523b7bae54fef77c6928",
+        "epoch": 2
+      },
+      {
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "event": "replay",
+        "epoch": 2
+      }
+    ],
+    "committed": [
+      {
+        "eventTime": {
+          "epochSeconds": 1798070400,
+          "nanoAdjustment": 0
+        },
+        "fieldTimes": {
+          "value": {
+            "epochSeconds": 1798070400,
+            "nanoAdjustment": 0
+          }
+        },
+        "fields": {
+          "value": 0.7
+        },
+        "objectId": "P101",
+        "outputId": "output-eb3581812ed1208952226f5d7d4fa45f8a5165e2c20a3ecf68bafd76dd4715b8",
+        "resultTime": {
+          "epochSeconds": 1798070400,
+          "nanoAdjustment": 0
+        },
+        "units": {
+          "value": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "point",
+        "updateId": "sha256:20f5e4d5692816029b33acb2967a141cb30fb1825544eb24e2ab3f21bda39671"
+      },
+      {
+        "eventTime": {
+          "epochSeconds": 1798070401,
+          "nanoAdjustment": 0
+        },
+        "fieldTimes": {
+          "value": {
+            "epochSeconds": 1798070401,
+            "nanoAdjustment": 0
+          }
+        },
+        "fields": {
+          "value": 0.65
+        },
+        "objectId": "P101",
+        "outputId": "output-626cb3d9bac2a5ed39a5d5d37baf0b41e4e71c5504731f7e770c5c6e5a93e8e4",
+        "resultTime": {
+          "epochSeconds": 1798070401,
+          "nanoAdjustment": 0
+        },
+        "units": {
+          "value": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "point",
+        "updateId": "sha256:589c471e79ec9da47d2606a7db3ccf561a01b711f7197c0a11cbf26b4bb53bf1"
+      }
+    ]
+  },
+  "projection": {
+    "late": "STALE_POINT_WINDOW",
+    "pendingDecision": "UNKNOWN"
+  }
+}

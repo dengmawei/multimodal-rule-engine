@@ -1,0 +1,51 @@
+mvn -o -B -ntp -fae verify
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/23]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/23]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/23]
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/23]
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/23]
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/23]
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/23]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/23]
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT               [9/23]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building member-aggregation-operators 0.1.0-SNAPSHOT             [10/23]
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building result-output-operator 0.1.0-SNAPSHOT                   [11/23]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT              [12/23]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [13/23]
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [14/23]
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [15/23]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in io.gewu.platform.control.application.PartitionPlacementTest
+[INFO] Tests run: 170, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [16/23]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [17/23]
+[INFO] Tests run: 88, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT        [18/23]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building grid-alignment-operators 0.1.0-SNAPSHOT                 [19/23]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [20/23]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building mode-duration-operators 0.1.0-SNAPSHOT                  [21/23]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building device-area-lookup-operator 0.1.0-SNAPSHOT              [22/23]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building build-verification 0.1.0-SNAPSHOT                       [23/23]
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  09:04 min
+[INFO] Finished at: 2026-12-24T13:33:49+08:00
+Tests: 933  Failures: 0  Errors: 0  Skipped: 0
