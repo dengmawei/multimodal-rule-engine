@@ -42,7 +42,8 @@ def prepare_group(api, token, snapshot, profile):
 
 def verify(env, output):
     services = {}
-    _, data = setup(env, scenario=services, prepare_scenario=prepare_group)
+    _, data = setup(env, scenario=services, prepare_scenario=prepare_group,
+                    planning_budget_millis=env.tools.planning_budget_millis)
     graph = browser(data, output, "create")["graph"]
     result = browser(data, output, "scenario-create", graph=graph,
                      **{role: services[role] for role in ("reader", "editor", "other")})
@@ -58,6 +59,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mysql", "kafka", "nacos", "nginx", "minio", "output"):
         parser.add_argument("--" + key, type=lambda p: Path(p).resolve(), required=True)
+    parser.add_argument("--planning-budget-millis", type=int,
+                        help="独占 Nacos 的整图规划预算，500～75000 ms，省略时沿用服务默认 30000 ms")
     args = parser.parse_args()
     args.graph_minio = args.minio
     args.case = "trial"

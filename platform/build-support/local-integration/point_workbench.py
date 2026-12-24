@@ -104,7 +104,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
 
 
 def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None, scenario=None,
-          prepare_scenario=None):
+          prepare_scenario=None, planning_budget_millis=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -116,6 +116,11 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
     identity, tokens = identities(env, acquisition=True, admission=True)
     preview = (port(), port()) if register else None
     pkg, settings, files = start_package(env, registry, db, space, identity, preview)
+    # 只在本轮独占 Nacos 中指定整图的累计等待预算。未指定时使用服务默认值。
+    if planning_budget_millis is not None:
+        check(type(planning_budget_millis) is int and 500 <= planning_budget_millis <= 75000, "planning budget")
+        settings += f"gewu.graph-workbench.planning-budget-millis={planning_budget_millis}\n"
+        env.record("planning", budgetMillis=planning_budget_millis)
     install(env, pkg, tokens["editor"], space)
     worker = Worker(env, registry, tokens)
     sdk = worker.original["identity"]["sdkDigest"]
