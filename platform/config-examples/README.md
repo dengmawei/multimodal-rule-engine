@@ -1,5 +1,11 @@
 # 服务配置与工程约定
 
+## 采样图隔离试算
+
+工作台和 Worker 的 Nacos 开关 `gewu.sampling-trial.enabled` 默认关闭。工作台需要图保存、规划、图工作台及 `gewu.graph-workbench.asset-service-id=control-service`。通过 `gewu.sampling-trial.worker-service-id` 发现隔离 Worker，默认值为 `worker-service`。混合部署时配置独立服务名，避免调度到未启用实例。内部调用沿用工作台图保存的请求超时，默认 5000 毫秒。授权取样另需控制服务启用接入预览。
+
+两端由环境注入同一个独立的 `SAMPLING_TRIAL_SERVICE_TOKEN`，允许 32 到 256 位字母、数字、下划线及短横线。Worker 通过 `WORKER_SAMPLING_TRIAL_PACKAGES` 指定本机受控只读绝对目录，文件名为去掉 `sha256:` 的小写摘要加 `.zip`。仅预置通过当前 SDK 验证和信任审核的原包。试算进程不配置正式数据写权和外发凭据。更换包时先核实计划、准入及完整摘要。缺少原包直接拒绝，不回退其他版本。接口、样本和联验边界见[采样试算记录](../docs/sampling/trial/README.md)。
+
 ## 算子版本审核及计划用途
 
 升级包服务前，先确认 V015、V016 已完成，再显式应用 [V021](../package-service/src/main/resources/db/migration/V021__operator_version_decisions.sql)。升级脚本新增版本决定表，将既有图引用保留为 GRAPH。停旧实例再切换，避免旧版绕过审核或按 GRAPH 释放 PLAN。回退前先用新版结算 PLAN 引用并停止受管类型的新建操作。旧版无法执行新的限制策略。

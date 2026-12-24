@@ -1,0 +1,174 @@
+{
+  "after": {
+    "partition": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "runScope": {
+        "value": "live"
+      },
+      "version": {
+        "value": "v1"
+      },
+      "stageId": {
+        "value": "publish"
+      },
+      "partitionId": {
+        "value": "p0"
+      }
+    },
+    "commitSeq": 1,
+    "nextPosition": 1,
+    "frameDigest": {
+      "value": "sha256:1a53adc968d6c10338ba0809495f4c87b462c40fd28edb8c254240fe1d84d2c1"
+    }
+  },
+  "archives": {
+    "asset.associate": {
+      "value": "sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198"
+    },
+    "asset.input": {
+      "value": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57"
+    },
+    "collection.statistics": {
+      "value": "sha256:2ad6a16954d77e1fd264ea1cd642dbe596714830c29d1752caf54374be04e91b"
+    },
+    "field.arithmetic": {
+      "value": "sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e"
+    },
+    "gewu.result.publish": {
+      "value": "sha256:48c7c2b8003b5d5e830ffc03473f398c295476726eb8ec7729378e7e51f47d81"
+    },
+    "relation.group": {
+      "value": "sha256:c624956941ff33e3e75ccea1af0ab8a925acad10da9f75c094c967c232811764"
+    }
+  },
+  "batch": {
+    "writer": {
+      "partition": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "runScope": {
+          "value": "live"
+        },
+        "version": {
+          "value": "v1"
+        },
+        "stageId": {
+          "value": "publish"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "ownerEpoch": 1,
+      "permitId": {
+        "value": "writer"
+      }
+    },
+    "predecessor": {
+      "partition": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "runScope": {
+          "value": "live"
+        },
+        "version": {
+          "value": "v1"
+        },
+        "stageId": {
+          "value": "publish"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 0,
+      "nextPosition": 0,
+      "frameDigest": {
+        "value": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "attemptId": {
+      "value": "first"
+    },
+    "stateVersion": {
+      "value": "pressure"
+    },
+    "steps": [
+      {
+        "position": 0,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "source"
+          },
+          "sourcePartition": 0,
+          "offset": 100,
+          "itemId": {
+            "value": "reading"
+          },
+          "groupId": {
+            "value": "P101"
+          }
+        },
+        "source": "MC43MA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "calc"
+            },
+            "key": {
+              "value": "P101"
+            },
+            "slot": {
+              "value": "dp"
+            },
+            "replacement": "MC43MA=="
+          }
+        ],
+        "points": [
+          {
+            "point": {
+              "value": "point"
+            },
+            "binding": {
+              "value": "7"
+            },
+            "payload": "MC43MA=="
+          }
+        ],
+        "downstream": [],
+        "deliveries": []
+      }
+    ]
+  },
+  "before": {
+    "partition": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "runScope": {
+        "value": "live"
+      },
+      "version": {
+        "value": "v1"
+      },
+      "stageId": {
+        "value": "publish"
+      },
+      "partitionId": {
+        "value": "p0"
+      }
+    },
+    "commitSeq": 1,
+    "nextPosition": 1,
+    "frameDigest": {
+      "value": "sha256:1a53adc968d6c10338ba0809495f4c87b462c40fd28edb8c254240fe1d84d2c1"
+    }
+  },
+  "otherLoopbackCalls": 0
+}

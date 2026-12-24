@@ -2,6 +2,9 @@ server:
   port: ${WORKER_SERVICE_PORT:18085}
 
 gewu:
+  sampling-trial:
+    # 默认关闭。启用需主机提供 SAMPLING_TRIAL_SERVICE_TOKEN 和 WORKER_SAMPLING_TRIAL_PACKAGES。
+    enabled: false
   raw-backup:
     # Nacos 备份总开关，默认关闭。启用需授权 ClickHouse 根地址、库及至少一个启用来源。
     enabled: false
