@@ -1,0 +1,33 @@
+{
+  "graphId": "pressure",
+  "graphRevision": "7",
+  "directoryRevision": "12",
+  "writes": [
+    {
+      "point": {"assetId": "P001", "businessPointId": "spare"},
+      "pointCode": "spare",
+      "type": "INT32",
+      "unit": "个",
+      "create": false,
+      "nodeId": "counter",
+      "field": "count",
+      "bindingRevision": "1",
+      "inputs": [
+        {"point": {"assetId": "P001", "businessPointId": "P001.inlet"}, "kind": "VALUE", "role": "inlet"}
+      ]
+    },
+    {
+      "point": {"assetId": "P002", "businessPointId": "P002.dp"},
+      "pointCode": "dp",
+      "type": "FLOAT64",
+      "unit": "MPa",
+      "create": true,
+      "nodeId": "publish",
+      "field": "delta",
+      "bindingRevision": "1",
+      "inputs": [
+        {"point": {"assetId": "P001", "businessPointId": "P001.inlet"}, "kind": "VALUE", "role": "inlet"}
+      ]
+    }
+  ]
+}
