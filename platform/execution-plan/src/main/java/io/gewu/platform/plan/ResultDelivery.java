@@ -3,7 +3,7 @@ package io.gewu.platform.plan;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
-import io.gewu.platform.json.PlanningFingerprint;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** 一条已冻结的外部交付责任。目标绑定和发送字节随计算帧固定，重查和重试不重新路由。 */
@@ -53,7 +53,19 @@ public record ResultDelivery(Result result, Target target, PackageDigest payload
   }
 
   private static Identity id(String prefix, String domain, Object... fields) {
-    var digest = PlanningFingerprint.of(domain, List.of(fields));
+    // 与 PlanningFingerprint v1 同字节。域为本类常量，令牌和版本仅含无需转义的 ASCII。
+    // 长整型位置与尝试号是十进制字符串，分区和输出序号仍为 JSON 数值。
+    var wire = new StringBuilder(256).append("[\"").append(domain).append("\",[");
+    for (int i = 0; i < fields.length; i++) {
+      if (i > 0) wire.append(',');
+      var field = fields[i];
+      if (field instanceof Integer number) wire.append(number.intValue());
+      else if (field instanceof Long number) wire.append('"').append(number.longValue()).append('"');
+      else if (field instanceof Identity identity) wire.append('"').append(identity.value()).append('"');
+      else if (field instanceof Revision revision) wire.append('"').append(revision.value()).append('"');
+      else throw new IllegalArgumentException("DELIVERY_ID_FIELD_INVALID");
+    }
+    var digest = PackageDigest.ofBytes(wire.append("]]").toString().getBytes(StandardCharsets.UTF_8));
     return new Identity(prefix + "-" + digest.value().substring("sha256:".length()));
   }
 

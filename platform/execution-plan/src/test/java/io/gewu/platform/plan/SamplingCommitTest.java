@@ -9,6 +9,7 @@ import io.gewu.platform.contracts.DataStreamContract.*;
 import io.gewu.platform.contracts.SamplingEvent.*;
 import io.gewu.platform.contracts.SourceCatalog.*;
 import io.gewu.platform.json.SamplingEventJsonCodec;
+import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.json.SourceCatalogJsonCodec;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.ResultDelivery.*;
@@ -57,6 +58,29 @@ class SamplingCommitTest {
 
   private static PackageDigest digest(String text) {
     return PackageDigest.ofBytes(text.getBytes(UTF_8));
+  }
+
+  private static Identity reference(String prefix, String domain, Object... fields) {
+    return new Identity(prefix + "-" + PlanningFingerprint.of(domain, List.of(fields)).value().substring(7));
+  }
+
+  @Test void deliveryIdsStillMatchTheCanonicalWireAtNumericBoundaries() {
+    var key = new Identity("A._:-" + "9".repeat(123));
+    var target = new Target(key, new Revision("9".repeat(128)));
+    for (long offset : List.of(0L, 9_007_199_254_740_993L, Long.MAX_VALUE)) {
+      var trigger = new Trigger(SOURCE, Integer.MAX_VALUE, offset, IN, key);
+      var result = new Result(SPACE, PUMP, NODE, trigger, OUT, Integer.MAX_VALUE);
+      var delivery = new ResultDelivery(result, target, digest("body"));
+      var attempt = new Attempt(target, delivery.effectId(), delivery.payloadDigest(), Long.MAX_VALUE);
+      assertEquals(reference("trigger", "sampling-trigger-v1", SOURCE, Integer.MAX_VALUE, offset, IN, key),
+          trigger.triggerId());
+      assertEquals(reference("output", "business-output-v1", SPACE, PUMP, NODE, trigger.triggerId(), OUT,
+          Integer.MAX_VALUE), result.outputId());
+      assertEquals(reference("effect", "delivery-effect-v1", result.outputId(), key, target.bindingVersion()),
+          delivery.effectId());
+      assertEquals(reference("attempt", "delivery-attempt-v1", delivery.effectId(), Long.MAX_VALUE),
+          attempt.attemptId());
+    }
   }
 
   private static Permit owner(Partition partition, long epoch) {

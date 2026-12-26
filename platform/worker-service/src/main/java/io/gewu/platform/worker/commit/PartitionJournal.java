@@ -28,6 +28,10 @@ public final class PartitionJournal implements AutoCloseable {
   interface Log extends AutoCloseable {
     void fenceAndReplay(Consumer<Entry> reader);
     void append(Entry entry, Runnable recheck);
+    /** 仅准备不可变材料，不得访问生产者、分区状态或写入日志。 */
+    default Consumer<Runnable> prepare(Entry entry) {
+      return recheck -> append(entry, recheck);
+    }
     default void appendAll(List<Entry> entries, Runnable recheck) {
       if (entries.size() != 1) throw new UnsupportedOperationException("JOURNAL_BATCH_UNSUPPORTED");
       append(entries.get(0), recheck);
@@ -229,7 +233,7 @@ public final class PartitionJournal implements AutoCloseable {
     ledger.register(entry.batch());
   }
 
-  public synchronized Decision submit(PartitionBatch batch) {
+  public Decision submit(PartitionBatch batch) {
     return submit(batch, null);
   }
 
@@ -239,16 +243,24 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   /** 订阅槽只允许由点流接管入口写入。提交前再核验读权，不在两个分区锁间交叉等待。 */
-  synchronized Decision submit(PartitionBatch batch, Runnable checkRead) {
+  Decision submit(PartitionBatch batch, Runnable checkRead) {
+    // 仅使用调用方已持有的不可变原批做摘要和编解码，可与上一轮的交付事务并行。
+    // 准备不产生事务；许可、前驱、读权和容量仍在分区锁内按实时状态逐项核验。
+    var ref = batch.reference();
+    var entry = new Entry(Entry.FORMAT, batch.writer(), ref.result(), batch);
+    var prepared = log.prepare(entry);
+    return commit(entry, ref, checkRead, prepared);
+  }
+
+  private synchronized Decision commit(Entry entry, Attempt ref, Runnable checkRead, Consumer<Runnable> prepared) {
+    var batch = entry.batch();
     writable();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
     access.requireWriter(current);
 
-    var ref = batch.reference();
     if (batch.equals(batches.get(ref.result().commitSeq()))) return new Decision(ref, Outcome.COMMITTED);
     if (checkRead != null) checkRead.run();
     else PointSubscription.rejectReserved(batch);
-    var entry = new Entry(Entry.FORMAT, current, ref.result(), batch);
     validate(entry);
     if (points != null) {
       points.prepare(batch, true);
@@ -260,7 +272,7 @@ public final class PartitionJournal implements AutoCloseable {
     // 同分区只有一个事务在途。失联后封存整个会话，禁止用本地旧头推断未提交。
     stopped = true;
     try {
-      log.append(entry, () -> {
+      prepared.accept(() -> {
         access.requireWriter(current);
         access.requireAccepted(batch);
         if (checkRead != null) checkRead.run();

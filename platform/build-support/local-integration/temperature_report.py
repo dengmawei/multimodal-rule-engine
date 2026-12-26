@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 import math
+from collections import deque
 from pathlib import Path
 import shutil
 from statistics import mean
@@ -128,8 +129,40 @@ def batch_reconcile(details, start, end, total):
                                gap=total - n) and 0 <= committed - n <= 2000, "逐目标差额不符")
         compute, deliver, elapsed = map(p99, latency[k])
         results[k] = dict(end[k], deadlineAck=on_time[k], sendToCommitP99Us=compute,
-                          commitToAckP99Us=deliver, sendToAckP99Us=elapsed)
+                          commitToAckP99Us=deliver, sendToAckP99Us=elapsed,
+                          lastAckUs=last[k][2] if n else None)
     return results
+
+
+def batch_progress(targets, start, end, total):
+    """截止按两端共同的连续前缀计数。末读仍有差额时无法推断排空耗时。"""
+    prefix = min(t["deadlineAck"] for t in targets.values())
+    final = min(t["confirmed"] for t in targets.values())
+    drain = None
+    if final == total:
+        drain = max(t["lastAckUs"] for t in targets.values()) - end["lastSendUs"]
+        require(drain >= 0, "排空时间倒退")
+    result = dict(deadlineBoth=prefix, deadlinePerSecond=round(prefix / start["seconds"], 2),
+                  deadlineGap=total - prefix, finalGap=total - final, drainAfterLastSendUs=drain)
+    if "costs" in end:
+        costs = end["costs"]
+        joined = 0
+        for k in "AB":
+            count = costs.get("joined" + k, 0)
+            require(0 <= count <= (0 if start["scenario"] == "hot" else
+                                   targets[k]["confirmed"] // BATCH * 7 // 8), "连续轮数越界")
+            joined += count
+        require(0 <= end["deadlineReceived"] <= total and
+                max(t["deadlineAck"] for t in targets.values()) <= end["deadlineCommitted"] <= end["committed"]
+                and end["deadlineCommitted"] % BATCH == 0, "截止计数不符")
+        require(all(v >= 0 for v in costs.values()) and
+                costs["computeRecords"] == costs["computeTransactions"] == end["committed"] // BATCH
+                and costs["deliveryRecords"] == 2 * sum(t["confirmed"] for t in targets.values())
+                and (costs["deliveryTransactions"] + joined) * (1 if start["scenario"] == "hot" else BATCH)
+                == costs["deliveryRecords"], "计量期事务与交付记录不符")
+        result.update(deadlineReceived=end["deadlineReceived"], deadlineCommitted=end["deadlineCommitted"],
+                      costs=costs)
+    return result
 
 
 def check_curve(curve, start, end, total):
@@ -209,6 +242,13 @@ def report(folder):
     curve = check_curve(list(rows(folder, "curve")), start, end, total)
     targets = (batch_reconcile if batch else reconcile)(rows(folder, "receipts"), start, end, total)
     timing = timings(list(rows(folder, "batches")), start, end)
+    if "-Dload.recover=true" in env["flags"]:
+        recovery = document(folder, "recovery")
+        require(batch and total <= 100000 and all(t["confirmed"] == total for t in targets.values())
+                and recovery["ownerEpoch"] == 2 and recovery["verifiedPerTarget"] == total + 100
+                and recovery["nextPosition"] == total + WARM and recovery["batches"] == (total + WARM) // BATCH
+                and min(recovery["openUs"], recovery["proofCheckUs"]) > 0, "单段恢复不符")
+        timing["recovery"] = recovery
     host = list(rows(folder, "host"))
     require(len(host) >= 2 and int(host[-1]["unixMs"]) - int(host[0]["unixMs"]) >= start["seconds"] * 1000,
             "主机采样不足")
@@ -224,22 +264,45 @@ def report(folder):
                 peakProbeMiB=max(int(r["probeRssMiB"]) for r in host),
                 peakBrokerMiB=max(int(r["brokerRssMiB"]) for r in host),
                 overlapSamples=overlap, hourEligible=bool(eligible), capacityPassed=passed,
-                **curve, **timing)
+                **curve, **timing, **(batch_progress(targets, start, end, total) if batch else {}))
 
 
-def archive(folder, dest):
+def archive(folder, dest, sample=False):
     result = report(folder)
     dest.mkdir(parents=True, exist_ok=False)
     for name in ["start.json", "end.json", "environment.json", "host.csv", "broker.csv", "curve.csv", "batches.csv"]:
-        shutil.copyfile(folder / name, dest / name)
+        if sample and name == "batches.csv" and (folder / name).stat().st_size > 1024**2:
+            with (folder / name).open("rb") as source, gzip.GzipFile(
+                    dest / "batches.csv.gz", "wb", mtime=0) as target:
+                shutil.copyfileobj(source, target)
+            require(timings(list(rows(dest, "batches")), document(dest, "start"), document(dest, "end"))
+                    ["stages"] == result["stages"], "每批耗时归档回读不符")
+        else:
+            shutil.copyfile(folder / name, dest / name)
     if (folder / "segments.csv").is_file():
         shutil.copyfile(folder / "segments.csv", dest / "segments.csv")
+    if "recovery" in result:
+        shutil.copyfile(folder / "recovery.json", dest / "recovery.json")
     if (folder / "broker.json").is_file():
         shutil.copyfile(folder / "broker.json", dest / "broker.json")
-    with (folder / "receipts.csv").open("rb") as source, gzip.GzipFile(
-            dest / "receipts.csv.gz", "wb", mtime=0) as target:
-        shutil.copyfileobj(source, target)
-    require(report(dest) == result, "压缩归档回读不符")
+    raw = folder / "receipts.csv"
+    if sample:
+        # 大轮只归档首尾样本和原文件指纹。上面的 report 已逐笔复算，样本本身不可作为全量复核输入。
+        digest = hashlib.sha256()
+        tail = deque(maxlen=200)
+        with raw.open("rb") as source, (dest / "sample.csv").open("xb") as target:
+            for i, row in enumerate(source):
+                digest.update(row)
+                if i <= 200:
+                    target.write(row)
+                else:
+                    tail.append(row)
+            target.writelines(tail)
+        result.update(receiptsBytes=raw.stat().st_size, receiptsSha256=digest.hexdigest())
+    else:
+        with raw.open("rb") as source, gzip.GzipFile(dest / "receipts.csv.gz", "wb", mtime=0) as target:
+            shutil.copyfileobj(source, target)
+        require(report(dest) == result, "压缩归档回读不符")
     (dest / "summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
     return result
 
@@ -247,7 +310,10 @@ def archive(folder, dest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--archive", type=Path)
+    outputs = parser.add_mutually_exclusive_group()
+    outputs.add_argument("--archive", type=Path)
+    outputs.add_argument("--sample-archive", type=Path, help="全量核验后仅保留收据首尾样本和 SHA-256")
     args = parser.parse_args()
-    summary = archive(args.folder, args.archive) if args.archive else report(args.folder)
+    dest = args.archive or args.sample_archive
+    summary = archive(args.folder, dest, bool(args.sample_archive)) if dest else report(args.folder)
     print(json.dumps(summary, indent=2))

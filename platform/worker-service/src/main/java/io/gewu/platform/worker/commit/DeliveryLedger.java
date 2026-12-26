@@ -177,6 +177,28 @@ final class DeliveryLedger {
     return selected;
   }
 
+  /** 只在本轮覆盖全部键且每个队首都已取得正向证明时，预览结算后的下一轮。
+   * 不改变队列；确认和下一次预留按此顺序在同一事务生效。新键或缺项退回常规轮转。 */
+  List<Item> followers(Identity target, List<Event> proofs) {
+    var queue = queues.get(target);
+    if (proofs.size() != queue.keys.size()) return List.of();
+    var selected = new ArrayList<Item>(proofs.size());
+    int remaining = 512 * 1024;
+    var keys = queue.keys.values().iterator();
+    for (var proof : proofs) {
+      var items = keys.next().iterator();
+      var head = items.next();
+      if (proof.action() != Action.APPLIED || !head.effect.equals(proof.attempt().effectId())
+          || !items.hasNext()) return List.of();
+      var next = items.next();
+      if (next.hold != null || next.progress.state() != State.PENDING || next.bytes > remaining)
+        return List.of();
+      remaining -= next.bytes;
+      selected.add(next);
+    }
+    return selected;
+  }
+
   void apply(Event event) {
     var attempt = event.attempt();
     var binding = event.binding();

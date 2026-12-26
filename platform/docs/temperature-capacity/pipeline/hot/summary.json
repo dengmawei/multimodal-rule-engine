@@ -1,0 +1,105 @@
+{
+  "scenario": "hot",
+  "seconds": 45,
+  "planned": 225000,
+  "received": 225000,
+  "sentBytes": 17077500,
+  "lastSendUs": 44991390,
+  "brokerP99FloorMs": 8,
+  "committed": 7800,
+  "uncommitted": 217200,
+  "targets": {
+    "A": {
+      "confirmed": 5878,
+      "gap": 219122,
+      "unknown": 0,
+      "effects": 5878,
+      "held": 0,
+      "pending": 1922,
+      "deadlineAck": 4581,
+      "sendToCommitP99Us": 38831018,
+      "commitToAckP99Us": 22893307,
+      "sendToAckP99Us": 53402776,
+      "lastAckUs": 55001278
+    },
+    "B": {
+      "confirmed": 5877,
+      "gap": 219123,
+      "unknown": 0,
+      "effects": 5877,
+      "held": 0,
+      "pending": 1923,
+      "deadlineAck": 4580,
+      "sendToCommitP99Us": 38831018,
+      "commitToAckP99Us": 22895079,
+      "sendToAckP99Us": 53407644,
+      "lastAckUs": 55002918
+    }
+  },
+  "cpuMeanPct": 28.3,
+  "peakProbeMiB": 339,
+  "peakBrokerMiB": 463,
+  "overlapSamples": 0,
+  "hourEligible": false,
+  "capacityPassed": false,
+  "peakBrokerMinusCommit": 218500,
+  "deadline": {
+    "timeUs": "45000546",
+    "phase": "deadline",
+    "issued": "225000",
+    "broker": "225000",
+    "committed": "6500",
+    "A": "4581",
+    "B": "4580",
+    "heapBytes": "126949704"
+  },
+  "maxHeapBytes": 141986080,
+  "batches": 78,
+  "stages": {
+    "computeUs": {
+      "sum": 545690,
+      "p99": 19408
+    },
+    "commitUs": {
+      "sum": 1568958,
+      "p99": 39308
+    },
+    "extraUs": {
+      "sum": 0,
+      "p99": 0
+    },
+    "deliveryUs": {
+      "sum": 0,
+      "p99": 0
+    }
+  },
+  "limitingStage": null,
+  "deadlineBoth": 4580,
+  "deadlinePerSecond": 101.78,
+  "deadlineGap": 220420,
+  "finalGap": 219123,
+  "drainAfterLastSendUs": null,
+  "deadlineReceived": 225000,
+  "deadlineCommitted": 6500,
+  "costs": {
+    "backpressureNs": 54109183913,
+    "computeBytes": 13142610,
+    "computeCodecNs": 818925207,
+    "computeKafkaNs": 249195005,
+    "computeRecheckNs": 9225895,
+    "computeRecords": 78,
+    "computeTransactions": 78,
+    "deliveryBytes": 28398282,
+    "deliveryCodecNs": 3912204818,
+    "deliveryKafkaNs": 48476682539,
+    "deliveryRecheckNs": 167734366,
+    "deliveryRecords": 23510,
+    "deliveryTransactions": 23510,
+    "joinedA": 0,
+    "joinedB": 0,
+    "pollANs": 54268631276,
+    "pollBNs": 54279440895
+  },
+  "receiptsBytes": 1466006,
+  "receiptsSha256": "c2bea2f24395fb242f715d24875288b290e54de0359bade37ce3597144bce12b"
+}

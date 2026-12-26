@@ -1,0 +1,31 @@
+{
+  "commit": "21f8c24767307456a72648dfcb47358a319160de",
+  "classes": {
+    "contracts": "1dedfc80d40e4136a2e977b6039224e00d417f2b2765d7e8c5b6e1cb7368731f",
+    "contract-json": "98331f230730ff454982afd6dcbce8b88137393870e018ba08f004dc1620cba7",
+    "execution-plan": "25b4ffb46bd2fd8acbff7be4f6b56020039adaec383c4ec7954ed2043976fdba",
+    "worker-service": "c3086e777fe699ca6c6327185740b4542017540b16389b3240838ca32f10857e"
+  },
+  "inputs": {
+    "TemperatureLoad.java": "063847de7c76099c18aa1131d6e2a3179917556028210538eb99c53a3f4af76a",
+    "TemperatureCapacity.java": "747bca38c66f6efa059cc3c34416d84e0665f0fb1f72215847fafecf84fd8930",
+    "temperature_capacity.py": "6c282be446898ae867bcc4bff3845ca9edb31e7e9f661ccf8d36c7728f63b547",
+    "snapshot-1.json": "a6f2b1e6d28859e06f66f6de0812142ba6918ce366de80503aa61ade1cfae241"
+  },
+  "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+  "logical": 16,
+  "physical": 8,
+  "ram": 16500822016,
+  "system": "Windows-10-10.0.26300-SP0",
+  "flags": [
+    "-Xmx2048m",
+    "-XX:ActiveProcessorCount=4",
+    "-Dfile.encoding=UTF-8",
+    "-Dload.batch=true",
+    "-Dload.rate=5000",
+    "-Dload.recover=true"
+  ],
+  "excludedWorkspace": "m2-c57",
+  "smoke": false,
+  "java": "openjdk version \"17.0.19\" 2026-04-21"
+}

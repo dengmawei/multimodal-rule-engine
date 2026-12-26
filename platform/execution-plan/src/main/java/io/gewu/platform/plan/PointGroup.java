@@ -139,11 +139,20 @@ public final class PointGroup {
   }
 
   private static double average(List<BusinessReading> members) {
-    var sum = BigDecimal.ZERO;
+    // int 范围内的整数读数可精确合计到 long（成员数也受 int 限制）。
+    // 任一小数或超范围读数仍走原十进制规则，除法精度和缺员语义不变。
+    long integral = 0;
+    BigDecimal sum = null;
     for (var member : members) {
-      var value = (PublicValue.Float64Value) member.reading().value();
-      sum = sum.add(BigDecimal.valueOf(value.value()));
+      double value = ((PublicValue.Float64Value) member.reading().value()).value();
+      if (sum == null && value == (int) value) {
+        integral += (int) value;
+      } else {
+        if (sum == null) sum = BigDecimal.valueOf(integral);
+        sum = sum.add(BigDecimal.valueOf(value));
+      }
     }
+    if (sum == null) sum = BigDecimal.valueOf(integral);
     return sum.divide(BigDecimal.valueOf(members.size()), MathContext.DECIMAL128).doubleValue();
   }
 }

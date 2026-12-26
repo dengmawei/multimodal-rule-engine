@@ -55,13 +55,17 @@ class HttpDeliveryIT {
     assertEquals(new Backlog(0, 0, 0, 0, writes, expected.size()), totals);
   }
 
-  @Test void committedBatchReservationSurvivesOwnerChangeWithoutSecondPost() throws Exception {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(KafkaBatchLog.DeliveryEncoding.class)
+  void committedBatchReservationSurvivesOwnerChangeWithoutSecondPost(KafkaBatchLog.DeliveryEncoding encoding)
+      throws Exception {
     try (var kafka = new SchedulerKafka(); var peer = new ReceiptPeer("A")) {
       kafka.start();
       var log = kafka.newLog();
       var routes = List.of(new Route(peer.batchClient(), 3, 1024));
       List<Result> initial;
-      try (var journal = kafka.open(log, START, VERSION, permit(1));
+      try (var journal = KafkaBatchLog.open(kafka.settings(), log, START, VERSION, permit(1),
+               new JournalSamples.Access(), encoding);
            var delivery = new HttpDelivery(journal, permit(1), (p, t) -> {}, routes)) {
         journal.submit(batch(1, START, "mixed", HttpDeliveryTest.step(20, "G1"),
             HttpDeliveryTest.step(21, "G2"), HttpDeliveryTest.step(22, "G3")));
@@ -77,6 +81,32 @@ class HttpDeliveryIT {
         assertEquals(initial.get(0).attempt(), poll(delivery, A, GET, State.ACKNOWLEDGED).attempt());
         assertEquals(new Backlog(0, 0, 0, 0, 3, 3), delivery.backlog(A));
         assertEquals(1, peer.posts.get());
+      }
+    }
+  }
+
+  @Test void combinedSettlementAndReservationReplayInOrder() throws Exception {
+    try (var kafka = new SchedulerKafka(); var peer = new ReceiptPeer("A")) {
+      kafka.start();
+      var log = kafka.newLog();
+      var routes = List.of(new Route(peer.batchClient(), 4, 1024));
+      List<Round> rounds;
+      try (var journal = KafkaBatchLog.open(kafka.settings(), log, START, VERSION, permit(1),
+               new JournalSamples.Access(), KafkaBatchLog.DeliveryEncoding.BLOCK);
+           var delivery = new HttpDelivery(journal, permit(1), (p, t) -> {}, routes)) {
+        journal.submit(batch(1, START, "chain", HttpDeliveryTest.step(20, "G1"),
+            HttpDeliveryTest.step(21, "G2"), HttpDeliveryTest.step(22, "G1"), HttpDeliveryTest.step(23, "G2")));
+        rounds = delivery.pollRounds(A, 2, 2).toCompletableFuture().get(15, SECONDS);
+        assertEquals(2, rounds.size());
+      }
+
+      try (var journal = kafka.open(log, START, VERSION, permit(2));
+           var delivery = new HttpDelivery(journal, permit(2), (p, t) -> {}, routes)) {
+        assertEquals(new Backlog(0, 0, 0, 0, 4, 4), delivery.backlog(A));
+        for (var round : rounds) for (var result : round.results())
+          assertEquals(result.status(), delivery.status(result.attempt().effectId()));
+        assertEquals(IDLE, delivery.poll(A).toCompletableFuture().get(15, SECONDS).operation());
+        assertEquals(2, peer.posts.get());
       }
     }
   }

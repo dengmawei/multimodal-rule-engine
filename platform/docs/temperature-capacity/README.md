@@ -1,6 +1,6 @@
 # 万台实时均温单规则容量
 
-**当前基准见[双目标批量交付复测](batch/README.md)。** 以下保留优化前逐笔交付的历史结果。
+**[双目标批量交付基准](batch/README.md) · [流水处理与连续交付复测](pipeline/README.md)**。以下保留逐笔交付的历史结果。
 
 [#121](https://github.com/dengmawei/multimodal-rule-engine/issues/121) · 2026-12-26 北京时间 · [受测提交 9e51c92](https://github.com/dengmawei/multimodal-rule-engine/commit/9e51c92cf80d06c269538966a111775622dc701b) · [环境、计量口径和复跑](protocol.md)
 
