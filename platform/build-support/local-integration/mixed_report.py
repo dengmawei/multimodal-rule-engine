@@ -100,6 +100,10 @@ def report(folder):
         raw = read(folder, "archive")
         require(0 < end["raw"] <= raw["rows"] <= total and 0 <= raw["unconfirmed"] == raw["rows"] - end["raw"] <= 64,
                 "archive mismatch")
+        if (folder / "backup-status.json").exists():
+            status = read(folder, "backup-status")
+            require(status["state"] == "ENABLED" and status["query"]["sourceInstanceId"] == start["source"]
+                    and 0 < status["committedAt"] <= status["observedAt"], "backup observation")
     else:
         require(end["raw"] == 0, "unexpected backup")
 
@@ -113,11 +117,13 @@ def report(folder):
     require(len(curve) == seconds + start["cooldown"] + 1, "curve incomplete")
     peak = {name: 0 for name in "AB"}
     previous = {}
+    max_lag = 0
     for sec, r in enumerate(curve):
         current = {key: int(value) for key, value in r.items() if key != "phase"}
         require(all(value >= previous.get(key, 0) for key, value in current.items()), "curve regression")
         require(current["timeUs"] >= sec * 1000000 and r["phase"] == phase(start, current["timeUs"]), "phase")
         require(current["committed"] <= current["accepted"] <= current["issued"] <= total, "source curve")
+        max_lag = max(max_lag, min(total, current["timeUs"] // 200) - current["issued"])
         for name in "AB":
             require(current["confirmed" + name] <= current["effects" + name] <= current["committed"], "target curve")
             peak[name] = max(peak[name], current["committed"] - current["confirmed" + name])
@@ -126,7 +132,7 @@ def report(folder):
     require(host, "no host samples")
     overlap = sum(int(r["otherRuns"]) > 0 for r in host)
     result = dict(profile=profile, seconds=seconds, total=total, uncomputed=total-end["committed"],
-                  end=end, peakOutstanding=peak, otherRunSamples=overlap, stages=targets,
+                  end=end, peakOutstanding=peak, otherRunSamples=overlap, stages=targets, maxSampleLagRows=max_lag,
                   minAvailableMiB=min(int(r["availableMiB"]) for r in host),
                   cpuP99=p99([float(r["cpuPct"]) for r in host]))
     if profile == "MIXED":

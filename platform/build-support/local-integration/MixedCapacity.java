@@ -430,13 +430,11 @@ final class MixedCapacity {
       source = KafkaPointReader.sourceIdentity(admin, topic.topic());
       var origin = new SourceCatalog.Source(SPACE, source);
       String group = enabled(Profile.BACKUP) ? KafkaRawBackup.groupId(origin) : null;
-      Thread backup = null;
-      if (group != null) {
-        backup = new Thread(new KafkaRawBackup(origin, topic.topic(), kafka.settings(),
-            URI.create("http://127.0.0.1:" + System.getenv("MIXED_PORT")), System.getenv("MIXED_DATABASE"),
-            System.getenv("RAW_TEST_USER"), System.getenv("RAW_TEST_PASSWORD")), "raw-archive");
-        backup.start();
-      }
+      var archive = group == null ? null : new KafkaRawBackup(origin, topic.topic(), kafka.settings(),
+          URI.create("http://127.0.0.1:" + System.getenv("MIXED_PORT")), System.getenv("MIXED_DATABASE"),
+          System.getenv("RAW_TEST_USER"), System.getenv("RAW_TEST_PASSWORD"));
+      Thread backup = archive == null ? null : new Thread(archive, "raw-archive");
+      if (backup != null) backup.start();
 
       start = System.nanoTime() + SECONDS.toNanos(1);
       deadline = start + SECONDS.toNanos(seconds);
@@ -456,6 +454,13 @@ final class MixedCapacity {
         assertEquals(count, accepted.get());
         assertEquals(count, reader.endOffsets(List.of(topic)).get(topic).longValue());
         assertEquals(committed, primary.head().nextPosition());
+        if (archive != null) {
+          // 诊断时间只说明本会话最近一次提交。组位置与实际原文仍分别从 Kafka 和 ClickHouse 核实。
+          var observation = archive.observe(new BackupObservation.Query("isolated", SPACE.value(), source.value()));
+          json("backup-status", observation);
+          assertEquals(BackupObservation.State.ENABLED, observation.state());
+          assertNotNull(observation.committedAt());
+        }
       } finally {
         sender.interrupt();
         observer.interrupt();
