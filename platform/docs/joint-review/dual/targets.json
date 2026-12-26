@@ -1,0 +1,102 @@
+[
+  {
+    "id": "point",
+    "spaceId": "plant",
+    "objectId": "G1",
+    "bindingRevision": "1",
+    "memberIds": [
+      "P101",
+      "P102"
+    ],
+    "kind": "POINT",
+    "fields": {
+      "value": {
+        "type": "FLOAT64",
+        "unit": "MPa"
+      }
+    },
+    "pointScope": {
+      "pointCode": "dp",
+      "members": [
+        {
+          "assetId": "P101",
+          "businessPointId": "P101.dp",
+          "inputs": [
+            {
+              "role": "inlet",
+              "kind": "TRIGGER",
+              "point": {
+                "assetId": "P101",
+                "businessPointId": "P101.inlet"
+              }
+            },
+            {
+              "role": "outlet",
+              "kind": "VALUE",
+              "point": {
+                "assetId": "P101",
+                "businessPointId": "P101.outlet"
+              }
+            }
+          ]
+        },
+        {
+          "assetId": "P102",
+          "businessPointId": "P102.dp",
+          "inputs": [
+            {
+              "role": "inlet",
+              "kind": "TRIGGER",
+              "point": {
+                "assetId": "P102",
+                "businessPointId": "P102.inlet"
+              }
+            },
+            {
+              "role": "outlet",
+              "kind": "VALUE",
+              "point": {
+                "assetId": "P102",
+                "businessPointId": "P102.outlet"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "archive",
+    "spaceId": "plant",
+    "objectId": "G1",
+    "bindingRevision": "1",
+    "memberIds": [
+      "P101",
+      "P102"
+    ],
+    "kind": "HTTP",
+    "fields": {
+      "value": {
+        "type": "FLOAT64",
+        "unit": "MPa"
+      }
+    }
+  },
+  {
+    "id": "notify",
+    "spaceId": "plant",
+    "objectId": "G1",
+    "bindingRevision": "1",
+    "memberIds": [
+      "P101",
+      "P102"
+    ],
+    "kind": "HTTP",
+    "fields": {
+      "value": {
+        "type": "FLOAT64",
+        "unit": "MPa"
+      }
+    }
+  }
+]

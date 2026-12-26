@@ -14,6 +14,10 @@ export const platform=fileURLToPath(new URL('../../../../',import.meta.url));
 export async function specialties(root) {
   execFileSync(process.env.PYTHON ?? 'python',
     ['-B','-X','utf8',join(platform,'docs/sampling/transfer/check.py'),join(root,'dual')],{stdio:'inherit'});
+  // 物理来源与字段路径不同。草稿还原的业务范围、逐点绑定、分组和分母须完全相同。
+  for (const name of ['scope','groups']) {
+    assert.deepEqual(await read(join(root,'local/batch'),name),await read(join(root,'hybrid/batch'),name));
+  }
   const inputs={};
   for(const name of ['build-support/local-integration/pump-samples/v1/pumps.csv',
     'build-verification/src/test/resources/group-temperature/v1/readings.jsonl',
@@ -99,7 +103,13 @@ export async function loadMode(root,mode,base,deployments) {
   assert.equal(r.powerSample.mean,70);
   assert.equal(r.producers.length,99);
   assert.deepEqual([14999,15000,16000].map(ms=>r['GB20-'+ms].valid),[40,39,40]);
+  assert.equal(r['GA20-12000'].point.fields.mean,.8);
+  assert.equal(r['GB20-14999'].point.fields.mean,.7975);
+  assert.deepEqual(r['GB20-15000'].expired,['P061']);
+  assert.equal(r['GB20-15000'].point.kind,'INVALIDATED');
+  assert.equal(r['P061-16000'].fields.dp,.4);
   assert.equal(r['GB20-16000'].point.fields.mean,.79);
+  assert.deepEqual(r.deliveries.map(d=>[d.targetId,d.state]),[['A','ACKNOWLEDGED'],['B','UNKNOWN']]);
   assert.equal(answers[0].attemptId,answers[1].attemptId);
   assert.deepEqual(answers.map(x=>x.state),['UNKNOWN','ACKNOWLEDGED']);
   assert.deepEqual(answers[0],r.deliveries[1]);

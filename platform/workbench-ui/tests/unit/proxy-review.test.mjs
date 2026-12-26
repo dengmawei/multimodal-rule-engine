@@ -90,10 +90,13 @@ test('篡改文件、控制结果偏差和不同输入均不能沿用两模式�
     row.files[key].sha256 = hash('different');
     await save();
   }
+  records[4].row.files.repair={file:'repair.webm',sha256:hash('original')};
+  await writeFile(join(records[4].dir,'repair.webm'),'changed');
+  await records[4].save();
   records[3].row.deployment='hybrid';
   await records[3].save();
   assert.deepEqual(await review(root,candidate,hash(manifest)),[
     'local/F1 video 摘要不符 video.txt','local/F2 预期、浏览器、控制结果不一致',
-    'F3 两模式不一致 input','F4 缺独立部署证据'
+    'local/F5 repair 摘要不符 repair.webm','F3 两模式不一致 input','F4 缺独立部署证据'
   ]);
 });

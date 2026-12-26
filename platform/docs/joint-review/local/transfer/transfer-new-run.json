@@ -1,0 +1,88 @@
+{
+  "stage": "transfer-new-run",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "e2c9a7e4-4b68-44ea-9980-71185672f872",
+        "action": "START",
+        "controlRevision": "14",
+        "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+        "graphRevision": "4",
+        "planFingerprint": "sha256:15b950bae6f80a9382352b6d1bf28df81bd1a32275a102a726414ea649a5d96b",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "15",
+        "effectiveOperation": "run-4dcd8895-fea3-42e7-93b3-dcdf9e254b11"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+    "controlRevision": "15",
+    "published": {
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "4",
+      "snapshotRevision": "2",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "release-ba25fffb-744e-454c-88ca-0eeb28d2f92c",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V5",
+      "planFingerprint": "sha256:15b950bae6f80a9382352b6d1bf28df81bd1a32275a102a726414ea649a5d96b"
+    },
+    "run": {
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "4",
+      "snapshotRevision": "2",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "run-4dcd8895-fea3-42e7-93b3-dcdf9e254b11",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V5",
+      "planFingerprint": "sha256:15b950bae6f80a9382352b6d1bf28df81bd1a32275a102a726414ea649a5d96b"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-4dcd8895-fea3-42e7-93b3-dcdf9e254b11",
+    "transfer": {
+      "deliveries": [],
+      "commitSeq": "1",
+      "segments": [],
+      "frameDigest": "sha256:ecd27d3e8ec1e9c015b7c7ee9e0d33b8e8d35febc6358bd44c50a1c52851e951",
+      "partitions": [
+        {
+          "stageId": "14760c41-d7fe-444b-88d8-1df7c7db2302",
+          "partitionId": "G1",
+          "startPosition": "0",
+          "nextPosition": "1",
+          "commitSeq": "1",
+          "frameDigest": "sha256:ecd27d3e8ec1e9c015b7c7ee9e0d33b8e8d35febc6358bd44c50a1c52851e951",
+          "lastPosition": "0",
+          "stateOnly": true
+        }
+      ],
+      "nextPosition": "1"
+    }
+  }
+}

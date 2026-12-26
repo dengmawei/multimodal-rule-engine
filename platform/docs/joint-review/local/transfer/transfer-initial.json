@@ -1,0 +1,102 @@
+{
+  "stage": "transfer-initial",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "a130d641-17f4-4ec9-a9d8-682158c71aa4",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "IDLE",
+        "revision": "1",
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    },
+    {
+      "receipt": {
+        "requestId": "c4a43da0-1516-431b-95c7-fc43d8553559",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "2",
+        "effectiveOperation": "run-7d74ccdb-443f-4cf2-b0c6-819a93ac80b6"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+    "controlRevision": "2",
+    "published": {
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "release-74712c95-b60f-4bcb-8ca2-065745c541c9",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139"
+    },
+    "run": {
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "run-7d74ccdb-443f-4cf2-b0c6-819a93ac80b6",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-7d74ccdb-443f-4cf2-b0c6-819a93ac80b6",
+    "transfer": {
+      "deliveries": [],
+      "commitSeq": "0",
+      "segments": [],
+      "frameDigest": "sha256:033d5a040ab419d3e31dc63420280be8a44b1193e250cbbe2482cc5289f216d8",
+      "partitions": [
+        {
+          "stageId": "14760c41-d7fe-444b-88d8-1df7c7db2302",
+          "partitionId": "G1",
+          "startPosition": "0",
+          "nextPosition": "0",
+          "commitSeq": "0",
+          "frameDigest": "sha256:033d5a040ab419d3e31dc63420280be8a44b1193e250cbbe2482cc5289f216d8"
+        }
+      ],
+      "nextPosition": "0"
+    }
+  }
+}
