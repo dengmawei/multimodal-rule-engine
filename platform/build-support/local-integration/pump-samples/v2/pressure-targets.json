@@ -1,0 +1,22 @@
+{
+  "version": "v2",
+  "case": "pressure-targets",
+  "kind": "targets",
+  "start": "10:00:00",
+  "params": {
+    "ttl": 15,
+    "warmupThrough": 0,
+    "period": 5
+  },
+  "actions": [
+    {"order":1,"sample":0,"at":0,"id":"s0","local":["D1",0],"external":["iot-801",800],"fields":{"inlet":"0.50","outlet":"1.20"}},
+    {"order":2,"sample":1,"at":1,"id":"s2","local":["D1",2],"external":["iot-801",802],"fields":{"inlet":"0.55"}},
+    {"order":3,"sample":3,"at":3,"id":"s4","local":["D1",4],"external":["iot-801",804],"fields":{"outlet":"1.35"}},
+    {"order":4,"sample":4,"at":4,"id":"s5","local":["D1",5],"external":["iot-801",805],"fields":{"inlet":"0.60"}},
+    {"order":5,"sample":4,"at":4,"id":"s5","local":["D1",5],"external":["iot-801",805],"fields":{"inlet":"0.60"}},
+    {"order":6,"at":5,"action":"period"},
+    {"order":7,"sample":6,"at":6,"id":"s6","local":["D1",6],"external":["iot-801",806],"fields":{"inlet":"0.60"}},
+    {"order":8,"sample":8,"at":8,"id":"s7","local":["D1",7],"external":["iot-801",807],"fields":{"inlet":"0.65","outlet":"1.50"}},
+    {"order":9,"at":10,"action":"period"}
+  ]
+}

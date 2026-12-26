@@ -1,0 +1,9 @@
+version,case,at,object,metric,result,revision,start,end,target,value,unit,status,reason
+v2,alarm-interruption,0,U01,candidate,trigger-0,1,,,business,90.00,℃,START,trigger
+v2,alarm-interruption,40,U01,candidate,trigger-0,1,0,40,business,,℃,CANCEL,missing
+v2,alarm-interruption,50,U01,candidate,trigger-50,1,,,business,89.00,℃,START,trigger
+v2,alarm-interruption,110,U01,alarm,E1,1,50,110,business,trigger,event,FINAL,A1
+v2,alarm-interruption,130,U01,candidate,recover-130,1,,,business,79.00,℃,START,recover
+v2,alarm-interruption,150,U01,candidate,recover-130,1,130,150,business,,℃,CANCEL,missing
+v2,alarm-interruption,170,U01,candidate,recover-170,1,,,business,79.00,℃,START,recover
+v2,alarm-interruption,200,U01,alarm,E2,1,170,200,business,recover,event,FINAL,A1

@@ -1,0 +1,41 @@
+{
+  "version": "v2",
+  "timezone": "Asia/Shanghai",
+  "date": "2026-12-27",
+  "rounding": "ROUND_HALF_UP",
+  "scale": 2,
+  "unit": "U01",
+  "members": [
+    "P101",
+    "P102"
+  ],
+  "units": {
+    "inlet": "MPa",
+    "outlet": "MPa",
+    "temperature": "℃",
+    "power": "kW",
+    "reading": "kWh"
+  },
+  "sources": {
+    "local": {
+      "origin": "registry/pump-lab",
+      "partition": 0,
+      "bindings": {
+        "D1": "P101",
+        "D2": "P102",
+        "U01": "U01",
+        "M01": "M01"
+      }
+    },
+    "external": {
+      "origin": "readonly/factory-a",
+      "partition": 2,
+      "bindings": {
+        "iot-801": "P101",
+        "iot-802": "P102",
+        "line-8": "U01",
+        "meter-01": "M01"
+      }
+    }
+  }
+}

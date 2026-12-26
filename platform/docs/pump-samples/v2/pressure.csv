@@ -1,0 +1,8 @@
+version,case,at,object,metric,result,revision,start,end,target,value,unit,status,reason
+v2,pressure,0,P101,pressure,s1,1,,,business,,MPa,WAIT,need-pair
+v2,pressure,0,P102,pressure,s2,1,,,business,,MPa,WAIT,need-pair
+v2,pressure,1,P101,pressure,s3,1,,,business,0.70,MPa,FINAL,s3-s1
+v2,pressure,1,P102,pressure,s4,1,,,business,0.88,MPa,FINAL,s2-s4
+v2,pressure,2,P101,pressure,s5,1,,,business,0.70,MPa,FINAL,s5-s5
+v2,pressure,3,P101,input,s5,1,,,business,,MPa,REPLAY,same-position
+v2,pressure,4,P101,pressure,s6,1,,,business,0.70,MPa,FINAL,s6-s6

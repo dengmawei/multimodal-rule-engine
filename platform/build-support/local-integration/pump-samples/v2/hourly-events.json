@@ -1,0 +1,26 @@
+{
+  "version": "v2",
+  "case": "hourly-events",
+  "kind": "events",
+  "start": "10:00:00",
+  "params": {
+    "initial": {
+      "A0": "P101"
+    },
+    "width": 3600
+  },
+  "actions": [
+    {"order":1,"sample":120,"at":120,"id":"s1","local":["D1",1],"external":["iot-801",801],"fields":{"alarm":"A0","event":"E0R","change":"recover"}},
+    {"order":2,"sample":300,"at":300,"id":"s2","local":["D1",2],"external":["iot-801",802],"fields":{"alarm":"A1","event":"E1","change":"trigger"}},
+    {"order":3,"sample":300,"at":302,"id":"s3","local":["D1",3],"external":["iot-801",803],"fields":{"alarm":"A1","event":"E1","change":"trigger"}},
+    {"order":4,"sample":720,"at":720,"id":"s4","local":["D1",4],"external":["iot-801",804],"fields":{"alarm":"A1","event":"E2","change":"recover"}},
+    {"order":5,"sample":2700,"at":2700,"id":"s5","local":["D1",5],"external":["iot-801",805],"fields":{"alarm":"A2","event":"E3","change":"trigger"}},
+    {"order":6,"sample":3598,"at":3598,"id":"s6","local":["D2",6],"external":["iot-802",806],"fields":{"alarm":"A3","event":"E4","change":"trigger"}},
+    {"order":7,"at":3600,"action":"deadline","end":3600},
+    {"order":8,"sample":3600,"at":3600,"id":"s7","local":["D1",7],"external":["iot-801",807],"fields":{"alarm":"A2","event":"E5","change":"recover"}},
+    {"order":9,"sample":4080,"at":4080,"id":"s8","local":["D1",8],"external":["iot-801",808],"fields":{"alarm":"A4","event":"E6","change":"trigger"}},
+    {"order":10,"sample":4500,"at":4500,"id":"s9","local":["D2",9],"external":["iot-802",809],"fields":{"alarm":"A3","event":"E7","change":"recover"}},
+    {"order":11,"sample":6000,"at":6000,"id":"s10","local":["D1",10],"external":["iot-801",810],"fields":{"alarm":"A4","event":"E8","change":"recover"}},
+    {"order":12,"at":7200,"action":"deadline","end":7200}
+  ]
+}

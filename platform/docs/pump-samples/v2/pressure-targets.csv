@@ -1,0 +1,13 @@
+version,case,at,object,metric,result,revision,start,end,target,value,unit,status,reason
+v2,pressure-targets,1,P101,pressure,s2,1,,,each,0.65,MPa,FINAL,s0-s2
+v2,pressure-targets,1,P101,pressure,s2,1,,,change,0.65,MPa,FINAL,s0-s2
+v2,pressure-targets,3,P101,pressure,s4,1,,,each,0.80,MPa,FINAL,s4-s2
+v2,pressure-targets,3,P101,pressure,s4,1,,,change,0.80,MPa,FINAL,s4-s2
+v2,pressure-targets,4,P101,pressure,s5,1,,,each,0.75,MPa,FINAL,s4-s5
+v2,pressure-targets,4,P101,pressure,s5,1,,,change,0.75,MPa,FINAL,s4-s5
+v2,pressure-targets,4,P101,input,s5,1,,,business,,MPa,REPLAY,same-position
+v2,pressure-targets,5,P101,pressure,s5,1,,,period,0.75,MPa,FINAL,s4-s5
+v2,pressure-targets,6,P101,pressure,s6,1,,,each,0.75,MPa,FINAL,s4-s6
+v2,pressure-targets,8,P101,pressure,s7,1,,,each,0.85,MPa,FINAL,s7-s7
+v2,pressure-targets,8,P101,pressure,s7,1,,,change,0.85,MPa,FINAL,s7-s7
+v2,pressure-targets,10,P101,pressure,s7,1,,,period,0.85,MPa,FINAL,s7-s7
