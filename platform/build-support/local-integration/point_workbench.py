@@ -28,7 +28,7 @@ def worker_host(number, token, command=None):
 
 class Worker:
     """只操作本轮私有工作目录及 Nacos 分组。固定地址重启后重新读取宿主证据。"""
-    def __init__(self, env, registry, tokens, backup_settings="", backup_files=None):
+    def __init__(self, env, registry, tokens, backup_settings=""):
         self.env, self.registry = env, registry
         folder = env.root / "host"
         folder.mkdir()
@@ -41,7 +41,7 @@ class Worker:
         self.proc, self.number = registry.service("worker", """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
 gewu.worker-preparation.point-capabilities=KEYED_STATE_V1
-""" + backup_settings, {"gewu.worker-preparation.runtime-file": self.file.as_posix()} | (backup_files or {}))
+""" + backup_settings, {"gewu.worker-preparation.runtime-file": self.file.as_posix()})
         self.original = worker_host(self.number, self.token)
         check(self.original["availableSlots"] == 1 and self.original["capabilities"] == ["KEYED_STATE_V1"],
               "expected a dedicated Worker")
@@ -122,8 +122,8 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
         settings += f"gewu.graph-workbench.planning-budget-millis={planning_budget_millis}\n"
         env.record("planning", budgetMillis=planning_budget_millis)
     install(env, pkg, tokens["editor"], space)
-    worker_settings, source_settings, private = backup(env, endpoint, cluster, topic, space) if backup else ("", "", {})
-    worker = Worker(env, registry, tokens, worker_settings, private)
+    worker_settings, source_settings = backup(env, endpoint, cluster, topic, space) if backup else ("", "")
+    worker = Worker(env, registry, tokens, worker_settings)
     sdk = worker.original["identity"]["sdkDigest"]
     bridge = secret()
     options = ""

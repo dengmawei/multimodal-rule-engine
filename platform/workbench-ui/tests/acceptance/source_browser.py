@@ -37,6 +37,8 @@ def verify(env):
         source = f"kafka.{cluster}.{topic_instance(environment, topic)}"
         file = properties(env.root / "archive.properties", {"clickhouse.user": auth["X-ClickHouse-User"],
                                                             "clickhouse.password": auth["X-ClickHouse-Key"]})
+        # Spring 按来源整体绑定列表，凭据文件占位符必须与其余登记字段位于同一配置源。
+        environment.env["WORKER_RAW_CREDENTIALS_FILE"] = file.as_posix()
         return f"""gewu.raw-backup.enabled=true
 gewu.raw-backup.origin=http://{HOST}:{env.tools.clickhouse_port}
 gewu.raw-backup.database={database}
@@ -45,9 +47,10 @@ gewu.raw-backup.sources[0].space-id={space}
 gewu.raw-backup.sources[0].source-instance-id={source}
 gewu.raw-backup.sources[0].bootstrap-servers={endpoint}
 gewu.raw-backup.sources[0].topic={topic}
+gewu.raw-backup.sources[0].credentials-file=${{WORKER_RAW_CREDENTIALS_FILE}}
 """, f"""gewu.acquisition.backup-worker-id=pump-host
 gewu.acquisition.additional-topics={inactive}
-""", {"gewu.raw-backup.sources[0].credentials-file": file.as_posix()}
+"""
 
     resources = {}
     worker, data = setup(env, lifecycle=resources, backup=backup, planning_budget_millis=60000)
@@ -150,8 +153,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.graph_minio = args.minio
     args.output.mkdir()
-    with tempfile.TemporaryDirectory(dir=args.output.parent) as root:
-        environment = LocalEnvironment(Path(root), args)
+    parent = str(args.output.parent)
+    extended = "\\\\?\\"
+    if os.name == "nt" and not parent.startswith("\\\\"):
+        parent = extended + parent
+    with tempfile.TemporaryDirectory(dir=parent) as root:
+        environment = LocalEnvironment(Path(root.removeprefix(extended)), args)
         environment.java.extend(["-XX:TieredStopAtLevel=1", "-XX:ActiveProcessorCount=3"])
         try:
             verify(environment)
