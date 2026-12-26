@@ -129,7 +129,15 @@ export function diagnosis({browser:b,journal:j,directory}) {
     assert.equal(target.event,row.eventId);
     assert.equal(target.scope,row.runScope);
     assert.equal(target.version,row.version);
+    // 同一运行的缺员与回执可能只有数秒之差，返回定位必须使用各自事件的观测时刻。
+    assert.ok(target.observedAt && target.node);
+    assert.equal(target.observedAt,row.observedAt);
+    assert.equal(target.node,row.nodeId);
+    assert.equal(target.group,row.groupId);
   }
+  assert.equal(b.homeReturn.query,b.MISSING.nodeId);
+  assert.equal(b.homeReturn.filter,'MISSING');
+  assert.equal(b.receiptReturn.range,'receipt');
   const delivery=b.UNKNOWN.deliveries[0], actual=j.progress.delivery;
   assert.equal(j.eventId,b.receiptReturn.link.event);
   assert.equal(j.failure.eventId,b.FAILED.eventId);
