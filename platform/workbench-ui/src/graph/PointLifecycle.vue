@@ -150,7 +150,7 @@ defineExpose({async open(){
         </div>
       </div>
       <p v-if="data.published&&(dirty||draft.revision!==data.published.graphRevision)">草稿已变化，启动仍使用已发布修订。</p>
-      <TransferReport :row="data"/>
+      <TransferReport :row="data" :pending="pending" :live="active" :refreshing="loading" @refresh="refresh"/>
       <p v-if="checking" role="status">正在核对计划、绑定与执行权限…</p>
       <div v-else-if="decision" :class="decision.passed?'admitted':'not-ready'" role="status">
         <strong>{{decision.action==='PUBLISH'?'发布':'启动'}}检查 · R{{decision.revision}} · {{decision.passed?'通过':'未就绪'}}</strong>

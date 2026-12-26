@@ -177,6 +177,12 @@ def verify_transfer(env, output):
     check(active["ownerEpoch"] == "2" and active["operationId"] == run, "wrong owner")
     check(active["transfer"]["segments"][0]["deliveries"] == before["deliveries"], "lost obligation")
     perform("previous", monitor=True)
+    # 绕开界面直接提交同修订回退，验证锁内也会拦截原目标的未知回执。
+    rollback = dict(action="ROLLBACK", requestId=str(uuid.uuid4()), operationId=run, runScope=run,
+                    ownerEpoch=active["ownerEpoch"], controlRevision=active["controlRevision"], version="V4")
+    refusal = api("/runs/" + run + "/commands", rollback)
+    check(refusal["reason"] == "PREVIOUS_TARGET_UNSETTLED", "rollback bypassed unresolved receipt")
+    evidence["blockedRollback"] = refusal
     send(3, 3)
     wait("both", 4, "V4", lambda row: any(d["state"] == "ACKNOWLEDGED" and d["targetId"] == "B"
                                         for d in row["deliveries"]))
@@ -198,6 +204,9 @@ def verify_transfer(env, output):
     perform("again", "ACTIVATE")
     send(6, 4)
     silent = wait("silent", 5, "V4")
+    progress, = silent["transfer"]["partitions"]
+    check(progress["stateOnly"] and progress["lastPosition"] == "4" and progress["nextPosition"] == "5",
+          "state-only head not projected")
     check(silent["transfer"]["commitSeq"] == "1" and not silent["deliveries"], "state-only frame missing")
     back = perform("reverse", "ROLLBACK")
     check(back["transfer"]["nextPosition"] == "5", "rollback rewound state")
