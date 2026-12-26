@@ -51,6 +51,7 @@ public final class PreparedSamplingRun implements AutoCloseable {
     var spec = plan.nodes().stream().filter(n -> n.resolved().nodeId().equals(id)).findFirst().orElseThrow();
     var event = input.event();
     var subject = event.rule().subjectId();
+    if (!grant.routes(permit, subject)) throw new IllegalArgumentException("SAMPLING_PARTITION_MISMATCH");
     var report = event.reports().get(0);
     var offset = report.position();
     var trigger = new Trigger(offset.stream().sourceInstanceId(), offset.partition(), offset.position(),
@@ -104,7 +105,7 @@ public final class PreparedSamplingRun implements AutoCloseable {
         throw new IllegalArgumentException("SAMPLING_ENTITY_MISMATCH");
       for (var route : plan.exchanges()) {
         if (!route.edge().from().equals(port)) continue;
-        var destination = grant.permits().stream().map(Permit::partition)
+        var destination = grant.permits().stream().filter(p -> grant.routes(p, subject)).map(Permit::partition)
             .filter(p -> p.stageId().equals(route.toStage())).findFirst().orElseThrow();
         downstream.add(new StageInput(destination.stageId(), destination.partitionId(), message, encode(records.encode(row))));
       }
@@ -127,7 +128,9 @@ public final class PreparedSamplingRun implements AutoCloseable {
     var upstream = new InputContracts.Binding(edge.edgeId(), edge.from().nodeId(), edge.from().portId().value(),
         edge.contract());
     var branch = new OutputBranches.Branch(node, binding, (ReceiptOutput) nodes.get(id));
-    var output = new OutputBranches(part, upstream, List.of(branch), subject);
+    var origin = grant.origins() == null ? null : grant.origins().stream()
+        .filter(o -> o.node().equals(id)).findFirst().orElseThrow();
+    var output = new OutputBranches(part, upstream, List.of(branch), subject, origin);
     var policy = output.policy(id);
     var previous = input.previous() == null ? policy.initial() : policy.restore(input.previous());
     var decision = output.accept(Map.of(id, previous), result(part, trigger, edge.from()), row, input.clockMillis());

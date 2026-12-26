@@ -3,6 +3,7 @@ package io.gewu.platform.worker.commit;
 import static io.gewu.platform.worker.commit.HttpDelivery.*;
 
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.plan.SamplingTransfer.Responsibility;
 import io.gewu.platform.plan.PartitionUpdate.Output;
 import io.gewu.platform.plan.ResultDelivery.*;
 import io.gewu.platform.worker.delivery.HttpTarget.Binding;
@@ -65,7 +66,20 @@ final class DeliveryLedger {
 
   private final Map<Identity, Queue> queues = new HashMap<>();
   private final Map<Identity, Item> effects = new HashMap<>();
+  // 交接索引只保留未结项与各代次每个目标最近一次确认，避免每次观测扫描整个计算历史。
+  private record Source(long epoch, Identity target) {}
+  private final Map<Identity, Source> outstanding = new LinkedHashMap<>();
+  private final Map<Source, Progress> confirmed = new LinkedHashMap<>();
   private Map<Identity, Route> routes;
+
+  List<Responsibility> responsibilities() {
+    var items = new ArrayList<Responsibility>();
+    confirmed.forEach((key, progress) ->
+        items.add(new Responsibility(key.epoch(), progress)));
+    outstanding.forEach((id, key) ->
+        items.add(new Responsibility(key.epoch(), effects.get(id).progress)));
+    return items;
+  }
 
   /** Output 构造时已校验规范 Base64。直接计量原文字节，避免每轮准入都解码大正文。 */
   private static int payloadBytes(Output output) {
@@ -73,6 +87,9 @@ final class DeliveryLedger {
     int padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
     return encoded.length() / 4 * 3 - padding;
   }
+
+  // 原队列、绑定和尝试保留。新代次连接时仍逐项核实原目标。
+  void disconnect() { routes = null; }
 
   void connect(Map<Identity, Route> routes) {
     if (this.routes != null) throw new IllegalStateException("DELIVERY_ALREADY_CONNECTED");
@@ -127,7 +144,9 @@ final class DeliveryLedger {
         if (effects.putIfAbsent(output.delivery().effectId(), item) != null) {
           throw new IllegalStateException("DELIVERY_DUPLICATE_EFFECT");
         }
-        queues.computeIfAbsent(output.delivery().target().targetId(), ignored -> new Queue()).add(item);
+        var target = output.delivery().target().targetId();
+        outstanding.put(output.delivery().effectId(), new Source(batch.writer().ownerEpoch(), target));
+        queues.computeIfAbsent(target, ignored -> new Queue()).add(item);
       }
     }
   }
@@ -187,6 +206,7 @@ final class DeliveryLedger {
             attempt.payloadDigest(), event.receiptId()));
         queue.unknown--;
         queue.acknowledge(item);
+        confirmed.put(outstanding.remove(attempt.effectId()), item.progress);
       }
       case NOT_APPLIED -> {
         if (binding.capability() != Capability.FENCED_LOOKUP) {

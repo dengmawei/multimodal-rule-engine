@@ -26,7 +26,8 @@ public class SamplingLifecycleConfiguration {
         () -> env.getProperty("gewu.run-start.point-worker-grant", ""));
     return new SamplingLifecycle(sql.getMapper(SamplingRuleMapper.class),
         new TransactionTemplate(new DataSourceTransactionManager(source)), protection,
-        coordinator.requireWorker(), env.getRequiredProperty("gewu.assets.space-id"));
+        coordinator.requireWorker(), env.getRequiredProperty("gewu.assets.space-id"),
+        env.getProperty("gewu.run-start.sampling-partitions", Integer.class, 1));
   }
 
   @Bean(destroyMethod="shutdownNow")

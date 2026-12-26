@@ -51,7 +51,10 @@ public final class PointStream {
   private static final Identity SLOT = new Identity("point-latest-v1");
   private static final Identity CLOCK = new Identity("point-expiry-v1");
   private final PartitionJournal journal;
-  private final Permit owner;
+  private volatile Permit owner;
+
+  // 只由已核对同一写点及绑定的原分区日志在换权时调用。
+  void handover(Permit next) { owner = next; }
   private final Access access;
   private final int retainedEvents;
   private final Map<Route, Binding> routes = new LinkedHashMap<>();
@@ -251,8 +254,7 @@ public final class PointStream {
     var binding = bindings.get(key);
     if (binding == null) throw new IllegalArgumentException("POINT_BINDING_MISMATCH");
     access.requireRead(owner, binding, Objects.requireNonNull(subscriber));
-    if (at.commitSeq() > head.commitSeq() || !at.equals(at.commitSeq() == 0 ? journal.start()
-        : journal.committed(at.commitSeq()).reference().result()))
+    if (at.commitSeq() > head.commitSeq() || !journal.contains(at))
       throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
 
     var items = history.get(key);
@@ -281,9 +283,12 @@ public final class PointStream {
   /** 同一分区内核实原切点再取新头。即使最新位置相同，也不能切到另一份来源历史。 */
   Boundary cut(PointSubscription.Route route, Identity reader, PointSubscription.Progress prior) {
     synchronized (journal) {
+      if (prior == null && !owner.partition().equals(route.producer()))
+        throw new IllegalArgumentException("POINT_BINDING_MISMATCH");
       requireRead(route, reader);
       var head = journal.recoveryHead(owner);
-      if (prior != null && through(route.point(), reader, prior.at()) != prior.head())
+      if (prior != null && (!journal.contains(prior.initial().at())
+          || through(route.point(), reader, prior.at()) != prior.head()))
         throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
       return head;
     }
@@ -292,10 +297,15 @@ public final class PointStream {
   // 绑定在构造后不可变。消费者事务复核读权时不能反向获取生产者日志锁。
   void requireRead(PointSubscription.Route route, Identity reader) {
     var binding = bindings.get(route.point());
-    if (!owner.partition().equals(route.producer()) || binding == null
+    var current = owner;
+    var key = current.partition();
+    var original = route.producer();
+    if (!key.spaceId().equals(original.spaceId()) || !key.runScope().equals(original.runScope())
+        || !key.stageId().equals(original.stageId()) || !key.partitionId().equals(original.partitionId())
+        || binding == null
         || !binding.revision().equals(route.binding()))
       throw new IllegalArgumentException("POINT_BINDING_MISMATCH");
-    access.requireRead(owner, binding, reader);
+    access.requireRead(current, binding, reader);
   }
 
   /** 左开右闭。调用方在消费成功后自行保存确认，不因读取、恢复或初始化推进。 */

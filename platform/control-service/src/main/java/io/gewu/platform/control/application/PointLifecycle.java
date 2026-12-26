@@ -20,7 +20,13 @@ public final class PointLifecycle {
   record Cleanup(Scope scope, Material material) {}
   record Request(Scope scope, Intent intent) {}
   public record Receipt(Intent intent, String phase, String reason, String instance, String revision,
-                        String effectiveOperation, String effectiveVersion, String nextPosition) {
+                        String effectiveOperation, String effectiveVersion, String nextPosition,
+                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                        List<Map<String,String>> partitions) {
+    public Receipt(Intent intent, String phase, String reason, String instance, String revision,
+                   String effectiveOperation, String effectiveVersion, String nextPosition) {
+      this(intent, phase, reason, instance, revision, effectiveOperation, effectiveVersion, nextPosition, null);
+    }
     public Receipt(Intent intent, String phase, String reason, String instance, String revision,
                    String effectiveOperation) {
       this(intent, phase, reason, instance, revision, effectiveOperation, null, null);
