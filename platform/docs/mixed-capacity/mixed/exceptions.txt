@@ -1,0 +1,8 @@
+22:33:20.613 [main] INFO org.apache.kafka.clients.FetchSessionHandler -- [Consumer clientId=consumer-null-4, groupId=null] Error sending fetch request (sessionId=45889974, epoch=5) to node 1:
+org.apache.kafka.common.errors.DisconnectException
+23:12:27.998 [main] INFO org.apache.kafka.clients.FetchSessionHandler -- [Consumer clientId=consumer-null-4, groupId=null] Error sending fetch request (sessionId=571419180, epoch=1) to node 1:
+org.apache.kafka.common.errors.DisconnectException
+23:21:30.099 [raw-archive] ERROR org.apache.kafka.clients.consumer.internals.ClassicKafkaConsumer -- [Consumer clientId=consumer-gewu-raw-7-plant-a-kafka.5wvPQE00RauR9p-Z43b34Q.CILJGbqlQxe7QiKmB9-5KQ-5, groupId=gewu-raw-7-plant-a-kafka.5wvPQE00RauR9p-Z43b34Q.CILJGbqlQxe7QiKmB9-5KQ] Failed to close coordinator with a timeout(ms)=30000
+org.apache.kafka.common.errors.InterruptException: java.lang.InterruptedException
+23:21:30.101 [raw-archive] ERROR org.apache.kafka.clients.consumer.internals.ClassicKafkaConsumer -- [Consumer clientId=consumer-gewu-raw-7-plant-a-kafka.5wvPQE00RauR9p-Z43b34Q.CILJGbqlQxe7QiKmB9-5KQ-5, groupId=gewu-raw-7-plant-a-kafka.5wvPQE00RauR9p-Z43b34Q.CILJGbqlQxe7QiKmB9-5KQ] Failed to close fetcher with a timeout(ms)=30000
+org.apache.kafka.common.errors.InterruptException: java.lang.InterruptedException

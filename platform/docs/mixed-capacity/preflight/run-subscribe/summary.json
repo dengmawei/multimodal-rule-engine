@@ -1,0 +1,80 @@
+{
+  "profile": "SUBSCRIBE",
+  "seconds": 30,
+  "total": 150000,
+  "uncomputed": 149420,
+  "end": {
+    "accepted": 150000,
+    "raw": 0,
+    "subscribed": 580,
+    "lastSendUs": 29990792,
+    "committed": 580,
+    "A": {
+      "effects": 580,
+      "unknown": 0,
+      "gap": 149420,
+      "queries": 0,
+      "confirmed": 580,
+      "pending": 0
+    },
+    "B": {
+      "effects": 580,
+      "unknown": 0,
+      "gap": 149420,
+      "queries": 0,
+      "confirmed": 580,
+      "pending": 0
+    },
+    "secondary": 580
+  },
+  "peakOutstanding": {
+    "A": 99,
+    "B": 99
+  },
+  "otherRunSamples": 0,
+  "stages": {
+    "A": {
+      "normal": {
+        "puts": 484,
+        "confirmed": 484,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 159599,
+        "inputP99Us": 29608455,
+        "confirmedPerSecond": 16.133
+      },
+      "cooldown": {
+        "puts": 96,
+        "confirmed": 96,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 73637,
+        "inputP99Us": 35712392
+      }
+    },
+    "B": {
+      "normal": {
+        "puts": 484,
+        "confirmed": 484,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 159443,
+        "inputP99Us": 29623030,
+        "confirmedPerSecond": 16.133
+      },
+      "cooldown": {
+        "puts": 96,
+        "confirmed": 96,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 73749,
+        "inputP99Us": 35740052
+      }
+    }
+  },
+  "maxSampleLagRows": 63,
+  "minAvailableMiB": 7032,
+  "cpuP99": 54.5,
+  "hourInput": false,
+  "sustainedDelivery": false
+}

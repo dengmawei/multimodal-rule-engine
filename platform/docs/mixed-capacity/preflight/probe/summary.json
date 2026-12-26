@@ -1,0 +1,117 @@
+{
+  "profile": "MIXED",
+  "seconds": 18,
+  "total": 90000,
+  "uncomputed": 89720,
+  "end": {
+    "committed": 280,
+    "lastSendUs": 17995451,
+    "subscribed": 280,
+    "raw": 1600,
+    "accepted": 90000,
+    "secondary": 280,
+    "B": {
+      "queries": 1,
+      "gap": 89720,
+      "unknown": 0,
+      "effects": 280,
+      "pending": 0,
+      "confirmed": 280
+    },
+    "A": {
+      "queries": 0,
+      "gap": 89720,
+      "unknown": 0,
+      "effects": 280,
+      "pending": 0,
+      "confirmed": 280
+    }
+  },
+  "peakOutstanding": {
+    "A": 100,
+    "B": 100
+  },
+  "otherRunSamples": 24,
+  "stages": {
+    "A": {
+      "normal": {
+        "puts": 72,
+        "confirmed": 72,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 353766,
+        "inputP99Us": 5875962,
+        "confirmedPerSecond": 12.0
+      },
+      "slow": {
+        "puts": 108,
+        "confirmed": 108,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 68154,
+        "inputP99Us": 10851580,
+        "confirmedPerSecond": 18.0
+      },
+      "recovery": {
+        "puts": 83,
+        "confirmed": 83,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 186975,
+        "inputP99Us": 17832205,
+        "confirmedPerSecond": 13.833
+      },
+      "cooldown": {
+        "puts": 17,
+        "confirmed": 17,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 71105,
+        "inputP99Us": 18880508
+      }
+    },
+    "B": {
+      "normal": {
+        "puts": 72,
+        "confirmed": 72,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 365125,
+        "inputP99Us": 5888507,
+        "confirmedPerSecond": 12.0
+      },
+      "slow": {
+        "puts": 22,
+        "confirmed": 22,
+        "unknown": 1,
+        "queries": 1,
+        "serviceP99Us": 275742,
+        "inputP99Us": 11700619,
+        "confirmedPerSecond": 3.667
+      },
+      "recovery": {
+        "puts": 90,
+        "confirmed": 90,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 262811,
+        "inputP99Us": 17852652,
+        "confirmedPerSecond": 15.0
+      },
+      "cooldown": {
+        "puts": 96,
+        "confirmed": 96,
+        "unknown": 0,
+        "queries": 0,
+        "serviceP99Us": 77762,
+        "inputP99Us": 22573466
+      }
+    }
+  },
+  "maxSampleLagRows": 62,
+  "minAvailableMiB": 6431,
+  "cpuP99": 79.7,
+  "slowImpactPct": 50.0,
+  "hourInput": false,
+  "sustainedDelivery": false
+}

@@ -1,0 +1,26 @@
+{
+  "commit": "0f5a09be9ebba87475ba19dbb2b6bdfa75af2d7b",
+  "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+  "logical": 16,
+  "physical": 8,
+  "ram": 16500822016,
+  "system": "Windows-10-10.0.26300-SP0",
+  "flags": [
+    "-Xmx2048m",
+    "-XX:ActiveProcessorCount=4",
+    "-Dfile.encoding=UTF-8",
+    "-ea"
+  ],
+  "exclude": [
+    "m2-c56",
+    "m2-c55"
+  ],
+  "java": "openjdk version \"17.0.19\" 2026-04-21",
+  "inputs": {
+    "mixed_capacity.py": "0aced495f93f0709dcfe399b1472392e06217fcf5ddc38bb79209914c4a44e46",
+    "MixedCapacity.java": "11ee1b0ce1e042e3f893132d919c6b882d9eb5afe24bda1a4036eddfd0cafc7e",
+    "raw_kafka_message.sql": "9242efb7a7afedf2685c524f7db295e820931196aacd800e4d272eca085fd886",
+    "kafka_2.13-4.1.2.jar": "965af2d9c19be0c169110eb18468a0bee24e24d14071a57c7f8a57bc4d3f990e",
+    "worker-service-0.1.0-SNAPSHOT.jar": "987cf95335998816b5783e18e42ac2ad244bb66285e72ad03e813051473f4f02"
+  }
+}
