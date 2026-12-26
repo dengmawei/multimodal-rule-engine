@@ -9,13 +9,19 @@ export const entries = [
   {id:'graph', title:'规则编排', icon:'graph', layout:'editor'},
   {id:'run', title:'运行监控', icon:'run', layout:'resources'},
 ];
-export const primary = view => entries.find(item => item.id === (['debug','scenarios'].includes(view) ? 'graph' : view));
+// 两个只读子页沿用图定位字段。没有会话内的原事件时不能把链接解释为可写草稿。
+export const evidenceView = view => view==='window'||view==='diagnostic';
+export function primary(view){
+  const entry=view==='diagnostic'?'run':['debug','scenarios','window'].includes(view)?'graph':view;
+  return entries.find(item=>item.id===entry);
+}
 
 const acquisition = ['source','stream','streamRevision','parserRevision','point'];
 const fields = {
   home:[], ingress:acquisition, assets:['asset','member','group','template','category',...acquisition],
   scenarios:['scenario','templateRevision','copyFrom','copyRevision'],
   catalog:['installation'], graph:['graph','revision','node'], debug:['graph','revision','node'],
+  window:['graph','revision','node'], diagnostic:['graph','revision','node'],
   run:['operation','runRequest','group','node','graph','version','scope','observedAt','event']
 };
 
@@ -34,6 +40,7 @@ export function readRoute(search) {
     route[key] = value;
   }
   if ((route.revision || route.node) && !(route.graph || route.operation)) throw new Error('INVALID_TARGET');
+  if (evidenceView(view)&&(!route.graph||!route.revision||!route.node)) throw new Error('INVALID_TARGET');
   if (view==='scenarios' && (Boolean(route.scenario)!==Boolean(route.templateRevision) ||
       Boolean(route.copyFrom)!==Boolean(route.copyRevision) || (route.copyFrom&&!route.scenario)))
     throw new Error('INVALID_TARGET');
@@ -54,7 +61,7 @@ export function routeSearch(space, view, target = {}) {
   // 先检查身份再投影字段，防止丢弃版本信息后把运行链接降级成可编辑的草稿。
   if (!primary(view) || (target.space!=null && target.space!==space) ||
       (view==='run' && target.revision!=null) ||
-      (['graph','debug'].includes(view) && (target.version!=null || target.scope!=null)))
+      ((evidenceView(view)||['graph','debug'].includes(view)) && (target.version!=null || target.scope!=null)))
     throw new Error('INVALID_TARGET');
   const params = new URLSearchParams({space,view});
   for (const key of fields[view]) {

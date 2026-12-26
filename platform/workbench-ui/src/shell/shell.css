@@ -1,3 +1,7 @@
+.window-impact{padding:var(--gap);margin-bottom:var(--gap);background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:7px}
+.window-impact p{color:var(--amber);font-weight:700;margin:12px 0 0}
+.business-nodes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px var(--gap)}
+.business-nodes button{overflow-wrap:anywhere}
 /* 顶栏保留用户、空间和退出动作。导航在窄屏让出画布，手机底栏单独占位。 */
 .topbar{height:var(--bar);padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);gap:16px}
 .brand{white-space:nowrap}

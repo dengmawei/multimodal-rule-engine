@@ -40,6 +40,12 @@ test('历史修订生成独立图，另存只带已保存的来源，编辑不�
   await expect(page.getByRole('heading',{name:'循环水一号泵组均温'})).toBeVisible();
   await expect(page.getByTestId('graph-edge')).toHaveCount(2);
   await expect(page.locator('.graph-origin')).toContainText('pump.temperature.mean · 修订 1');
+  await expect(button(page,'业务配置视图')).toHaveAttribute('aria-pressed','true');
+  for(const name of ['编排画布','隔离试算','结果输出','发布与启动','业务配置']){
+    await button(page,name+'视图').click();
+    await expect(button(page,name+'视图')).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByTestId('graph-revision')).toHaveText('修订 0');
+  }
   expect(state.posts).toEqual([{templateId,templateRevision:'1',title:'循环水一号泵组均温',requestId:expect.any(String)}]);
   await capture(page,'draft');
   await page.getByLabel('规则名称',{exact:true}).fill('一号泵组调整版');

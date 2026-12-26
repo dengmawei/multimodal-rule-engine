@@ -149,6 +149,7 @@ for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1038,617],[390,8
     await page.getByLabel('查找规则').fill('温度');
     await page.locator('.rule-row').click();
     await button(page,'一分钟均值').click();
+    await expect(button(page,'编排画布视图')).toHaveAttribute('aria-pressed','true');
     await expect(page).toHaveURL(origin+direct);
     await button(page,'运行监控').click();
     await expect(page.getByLabel('运行操作 ID')).toBeVisible();
