@@ -55,6 +55,32 @@ class HttpDeliveryIT {
     assertEquals(new Backlog(0, 0, 0, 0, writes, expected.size()), totals);
   }
 
+  @Test void committedBatchReservationSurvivesOwnerChangeWithoutSecondPost() throws Exception {
+    try (var kafka = new SchedulerKafka(); var peer = new ReceiptPeer("A")) {
+      kafka.start();
+      var log = kafka.newLog();
+      var routes = List.of(new Route(peer.batchClient(), 3, 1024));
+      List<Result> initial;
+      try (var journal = kafka.open(log, START, VERSION, permit(1));
+           var delivery = new HttpDelivery(journal, permit(1), (p, t) -> {}, routes)) {
+        journal.submit(batch(1, START, "mixed", HttpDeliveryTest.step(20, "G1"),
+            HttpDeliveryTest.step(21, "G2"), HttpDeliveryTest.step(22, "G3")));
+        peer.fault = ABSENT;
+        initial = delivery.pollBatch(A, 3).toCompletableFuture().get(15, SECONDS);
+        assertEquals(new Backlog(1, 2, 1, 0, 3, 2), delivery.backlog(A));
+      }
+
+      peer.fault = NONE;
+      try (var journal = kafka.open(log, START, VERSION, permit(2));
+           var delivery = new HttpDelivery(journal, permit(2), (p, t) -> {}, routes)) {
+        for (var result : initial) assertEquals(result.status(), delivery.status(result.attempt().effectId()));
+        assertEquals(initial.get(0).attempt(), poll(delivery, A, GET, State.ACKNOWLEDGED).attempt());
+        assertEquals(new Backlog(0, 0, 0, 0, 3, 3), delivery.backlog(A));
+        assertEquals(1, peer.posts.get());
+      }
+    }
+  }
+
   @Test void timeoutIsolationReplayAndProvenRetry() throws Exception {
     try (var kafka = new SchedulerKafka(); var a = new ReceiptPeer("A"); var b = new ReceiptPeer("B")) {
       kafka.start();

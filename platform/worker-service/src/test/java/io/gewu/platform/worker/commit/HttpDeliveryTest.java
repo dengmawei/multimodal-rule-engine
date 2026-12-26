@@ -28,7 +28,7 @@ class HttpDeliveryTest {
   private static final Identity A = id("A");
   private final InMemoryJournal log = new InMemoryJournal();
 
-  private Step step(long position, String group) {
+  static Step step(long position, String group) {
     var sample = input(position, "10", Long.toString(position));
     var output = sample.deliveries().get(0);
     var source = output.delivery().result();
