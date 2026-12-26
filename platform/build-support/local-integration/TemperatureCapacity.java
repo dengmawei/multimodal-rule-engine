@@ -249,7 +249,8 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private void process(List<String> messages, boolean warm) throws Exception {
     if (PIPELINE && !warm) {
       if (committed - base == SEGMENT) rotate();
-      while (committed - Math.min(ackA, ackB) >= WINDOW && System.nanoTime() < cutoff) {
+      // 同键逐笔确认时可能只腾出一个位置，下一计算批必须等到两端都能完整容纳它。
+      while (committed - Math.min(ackA, ackB) > WINDOW - messages.size() && System.nanoTime() < cutoff) {
         check();
         Thread.sleep(1);
       }
