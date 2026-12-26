@@ -38,6 +38,11 @@ final class JournalBroker implements AutoCloseable {
   }
 
   void start() throws Exception {
+    start(null);
+  }
+
+  /** 仅容量演练显式给出事务状态段大小。普通 IT 沿用 Kafka 自身默认配置。 */
+  void start(Integer transactionSegmentBytes) throws Exception {
     Files.writeString(root.resolve("broker.properties"), """
         process.roles=broker,controller
         node.id=1
@@ -56,6 +61,10 @@ final class JournalBroker implements AutoCloseable {
         auto.create.topics.enable=false
         delete.topic.enable=false
         """.formatted(port, controller));
+    if (transactionSegmentBytes != null) {
+      Files.writeString(root.resolve("broker.properties"),
+          "transaction.state.log.segment.bytes=" + transactionSegmentBytes + "\n", StandardOpenOption.APPEND);
+    }
     var format = run("format", "-Xmx192m", "-cp", classpath, "kafka.tools.StorageTool", "format",
         "--standalone", "-t", clusterId, "-c", "broker.properties");
     assertEquals(0, waitFor(format));

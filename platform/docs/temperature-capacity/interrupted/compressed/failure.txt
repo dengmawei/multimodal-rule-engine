@@ -1,0 +1,11 @@
+17:30:22.750 [kafka-producer-network-thread | producer-1] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-1] Got error produce response with correlation id 165073 on topic-partition gewu-scheduler-e05e5db4-e0fc-4bca-a273-1c6fbe0fcb24-0, retrying (2147483646 attempts left). Error: KAFKA_STORAGE_ERROR
+17:30:22.753 [kafka-producer-network-thread | producer-1] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-1] Received invalid metadata error in produce request on partition gewu-scheduler-e05e5db4-e0fc-4bca-a273-1c6fbe0fcb24-0 due to org.apache.kafka.common.errors.KafkaStorageException: Disk error when trying to access log file on the disk. Going to request metadata update now
+Exception in thread "main" java.util.concurrent.TimeoutException
+	at java.base/java.util.concurrent.CompletableFuture.timedGet(CompletableFuture.java:1960)
+	at java.base/java.util.concurrent.CompletableFuture.get(CompletableFuture.java:2095)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.verify(TemperatureCapacity.java:153)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.process(TemperatureCapacity.java:216)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.consume(TemperatureCapacity.java:246)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.run(TemperatureCapacity.java:288)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.execute(TemperatureCapacity.java:347)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.main(TemperatureCapacity.java:356)

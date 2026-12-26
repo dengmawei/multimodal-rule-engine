@@ -1,0 +1,75 @@
+"""对账口径反例，全部是离线样本。"""
+import unittest
+from copy import deepcopy
+
+from temperature_report import check_curve, expected, p99, reconcile, timings
+
+
+class TemperatureReportTest(unittest.TestCase):
+    def setUp(self):
+        self.start = dict(run="run-833de0ad-c9d2-4c34-9fd3-7180248f3026", scenario="steady",
+                          seconds=1, cooldown=1)
+        self.end = {"committed": 100}
+        self.rows = []
+        for target, suffix in zip("AB", [
+                "172ae6cdd13619532acf6371665feff2c57eac95a8bad3890f9feed75c0037c9",
+                "203ac60ebb8bd80f5afb4ce144019a5ad5b472bfc53af7d851ca19f51e16253b"]):
+            self.end[target] = dict(effects=1, confirmed=1, pending=99, gap=4999, held=0, unknown=0)
+            self.rows.append(dict(target=target, effect="effect-" + suffix, receipt=f"saved-{target}-101",
+                                  index=0, group="G0", mean=36.67, sendUs=10, commitUs=20,
+                                  ackUs=30 if target == "A" else 1100000))
+        self.curve = [dict(timeUs=at, phase=phase, issued=sent, broker=sent, committed=done, A=a, B=b, heapBytes=1)
+                      for at, phase, sent, done, a, b in [
+                          (0, "load", 0, 0, 0, 0), (1000000, "deadline", 5000, 100, 1, 0),
+                          (2000000, "cooldown", 5000, 100, 1, 1), (2000010, "final", 5000, 100, 1, 1)]]
+
+    def test_ack_after_deadline_does_not_count_in_window(self):
+        result = reconcile(self.rows, self.start, self.end, 5000)
+        self.assertEqual(1, result["A"]["deadlineAck"])
+        self.assertEqual(0, result["B"]["deadlineAck"])
+        self.assertEqual(1099990, result["B"]["sendToAckP99Us"])
+        self.assertEqual(4900, check_curve(self.curve, self.start, self.end, 5000)["peakBrokerMinusCommit"])
+
+    def test_duplicate_and_missing_receipts(self):
+        for bad in [self.rows[:1], self.rows * 2]:
+            with self.assertRaises(ValueError):
+                reconcile(bad, self.start, self.end, 5000)
+
+    def test_wrong_group_mean_attempt_or_effect(self):
+        for k, v in dict(group="G1", mean=36.68, receipt="saved-B-102", effect=self.rows[0]["effect"],
+                         index=1, ackUs=9).items():
+            rows = deepcopy(self.rows)
+            rows[1][k] = v
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                reconcile(rows, self.start, self.end, 5000)
+
+    def test_unknown_or_mismatched_totals(self):
+        for k in ["pending", "held", "effects", "gap", "unknown", "confirmed"]:
+            end = deepcopy(self.end)
+            end["B"][k] += 1
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                reconcile(self.rows, self.start, end, 5000)
+
+    def test_curve_holes_and_regression(self):
+        for bad in (self.curve[1:], self.curve[:-1], self.curve[:2] + [dict(self.curve[2], A=0)] + self.curve[-1:]):
+            with self.assertRaises(ValueError):
+                check_curve(bad, self.start, self.end, 5000)
+
+    def test_warmup_and_extra_cost(self):
+        batches = [dict(phase="warm" if i < 100 else "measure", rows=100, nextPosition=(i + 1) * 100,
+                        computeUs=100 if i < 100 else 1, commitUs=2, extraUs=0, deliveryUs=3,
+                        pending=0 if i < 100 else 99) for i in range(101)]
+        self.assertEqual("deliveryUs", timings(batches, self.start, self.end)["limitingStage"])
+        with self.assertRaises(ValueError):
+            timings(batches, dict(self.start, scenario="trial"), self.end)
+
+    def test_hot_group_keeps_updating_members(self):
+        hot = list(expected("run", True, 101))
+        self.assertEqual({"G0"}, {r[0] for r in hot})
+        self.assertNotEqual(hot[0][1], hot[-1][1])
+        self.assertEqual(99, p99(range(1, 101)))
+        self.assertIsNone(p99([]))
+
+
+if __name__ == "__main__":
+    unittest.main()

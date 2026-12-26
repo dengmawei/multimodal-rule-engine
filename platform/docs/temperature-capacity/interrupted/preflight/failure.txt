@@ -1,0 +1,10 @@
+15:46:31.495 [main] INFO org.apache.kafka.common.utils.AppInfoParser -- App info kafka.producer for producer-worker-journal-VIw6zEfuQJWs7uwKdoI8Og-0 unregistered
+Exception in thread "main" java.lang.IllegalArgumentException: DELIVERY_BATCH_TOO_LARGE
+	at io.gewu.platform.worker.commit.DeliveryLedger.checkCapacity(DeliveryLedger.java:114)
+	at io.gewu.platform.worker.commit.PartitionJournal.submit(PartitionJournal.java:183)
+	at io.gewu.platform.worker.commit.PartitionJournal.submit(PartitionJournal.java:158)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.process(TemperatureCapacity.java:197)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.consume(TemperatureCapacity.java:246)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.run(TemperatureCapacity.java:285)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.execute(TemperatureCapacity.java:342)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.main(TemperatureCapacity.java:351)
