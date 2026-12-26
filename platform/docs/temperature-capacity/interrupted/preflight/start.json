@@ -1,0 +1,1 @@
+{"scenario":"diagnosis","loadStart":"2026-12-26T07:46:31.395339400Z","run":"run-b18021d0-0273-479d-aa2c-4c8478a5cb09","warmStart":"2026-12-26T07:46:20.236556300Z","plan":"sha256:4dd0378e982e3bc5fa65c79ef04adec40362f68405d32402f6cb3aa4efd6c0b7","rate":5000,"seconds":3,"cooldown":2,"source":"gewu-scheduler-c7e69630-c2e6-4edb-82f1-5e477e5c993e"}

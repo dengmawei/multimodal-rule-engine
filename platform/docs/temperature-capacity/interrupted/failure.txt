@@ -1,0 +1,13 @@
+16:49:26.809 [kafka-producer-network-thread | producer-worker-journal-8znVh0LHStOjqQXUxhbDug-0] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-worker-journal-8znVh0LHStOjqQXUxhbDug-0, transactionalId=worker-journal-8znVh0LHStOjqQXUxhbDug-0] Got error produce response with correlation id 368642 on topic-partition gewu-scheduler-7e2377e0-18ae-450d-9538-3288b2e27fc2-0, retrying (2147483646 attempts left). Error: KAFKA_STORAGE_ERROR
+16:49:26.809 [kafka-producer-network-thread | producer-1] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-1] Got error produce response with correlation id 165488 on topic-partition gewu-scheduler-8a79afad-9f89-44de-b2fb-dbcaadfffa50-0, retrying (2147483646 attempts left). Error: KAFKA_STORAGE_ERROR
+16:49:26.817 [kafka-producer-network-thread | producer-1] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-1] Received invalid metadata error in produce request on partition gewu-scheduler-8a79afad-9f89-44de-b2fb-dbcaadfffa50-0 due to org.apache.kafka.common.errors.KafkaStorageException: Disk error when trying to access log file on the disk. Going to request metadata update now
+16:49:26.817 [kafka-producer-network-thread | producer-worker-journal-8znVh0LHStOjqQXUxhbDug-0] WARN org.apache.kafka.clients.producer.internals.Sender -- [Producer clientId=producer-worker-journal-8znVh0LHStOjqQXUxhbDug-0, transactionalId=worker-journal-8znVh0LHStOjqQXUxhbDug-0] Received invalid metadata error in produce request on partition gewu-scheduler-7e2377e0-18ae-450d-9538-3288b2e27fc2-0 due to org.apache.kafka.common.errors.KafkaStorageException: Disk error when trying to access log file on the disk. Going to request metadata update now
+Exception in thread "main" java.util.concurrent.TimeoutException
+	at java.base/java.util.concurrent.CompletableFuture.timedGet(CompletableFuture.java:1960)
+	at java.base/java.util.concurrent.CompletableFuture.get(CompletableFuture.java:2095)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.verify(TemperatureCapacity.java:153)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.process(TemperatureCapacity.java:216)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.consume(TemperatureCapacity.java:246)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.run(TemperatureCapacity.java:285)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.execute(TemperatureCapacity.java:344)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.main(TemperatureCapacity.java:353)

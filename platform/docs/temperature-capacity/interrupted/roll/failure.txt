@@ -1,0 +1,101 @@
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.LocalLog lambda$roll$17
+信息: [LocalLog partition=__transaction_state-1, dir=<volume>\__transaction_state-1] Rolled new log segment at offset 5509 in 5 ms.
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.ProducerStateManager takeSnapshot
+信息: [ProducerStateManager partition=__transaction_state-1] Wrote producer snapshot at offset 5509 with 0 producer ids in 3 ms.
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner doClean
+信息: Cleaner 0: Beginning cleaning of log __transaction_state-1
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner doClean
+信息: Cleaner 0: Building offset map for __transaction_state-1...
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner buildOffsetMap
+信息: Cleaner 0: Building offset map for log __transaction_state-1 for 1 segments in offset range [0, 5509).
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner buildOffsetMap
+信息: Cleaner 0: Offset map for log __transaction_state-1 complete.
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner doClean
+信息: Cleaner 0: Cleaning log __transaction_state-1 (cleaning prior to Sat Dec 26 17:34:55 CST 2026, discarding tombstones prior to upper bound deletion horizon Thu Jan 01 08:00:00 CST 1970)...
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner cleanSegments
+信息: Cleaner 0: Cleaning LogSegment(baseOffset=0, size=1048503, lastModifiedTime=1798277695077, largestRecordTimestamp=1798277695077) in log __transaction_state-1 into 0 with an upper bound deletion horizon 0 computed from the segment last modified time of 1798277695077,retaining deletes.
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner cleanSegments
+信息: Cleaner 0: Swapping in cleaned segment LogSegment(baseOffset=0, size=151, lastModifiedTime=1798277695077, largestRecordTimestamp=1798277695077) for segment(s) [LogSegment(baseOffset=0, size=1048503, lastModifiedTime=1798277695077, largestRecordTimestamp=1798277695077)] in log Log(dir=<volume>\__transaction_state-1, topicId=fgQEiYddSmKLJRsBEfYDjA, topic=__transaction_state, partition=1, highWatermark=5553, lastStableOffset=5553, logStartOffset=0, logEndOffset=5553)
+12月 26, 2026 5:34:55 下午 org.apache.kafka.common.utils.Utils atomicMoveWithFallback
+警告: Failed atomic move of <volume>\__transaction_state-1\00000000000000000000.timeindex.cleaned to <volume>\__transaction_state-1\00000000000000000000.timeindex.swap retrying with a non-atomic move
+java.nio.file.FileSystemException: <volume>\__transaction_state-1\00000000000000000000.timeindex.cleaned -> <volume>\__transaction_state-1\00000000000000000000.timeindex.swap: 另一个程序正在使用此文件，进程无法访问。
+	at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:92)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103)
+	at java.base/sun.nio.fs.WindowsFileCopy.move(WindowsFileCopy.java:317)
+	at java.base/sun.nio.fs.WindowsFileSystemProvider.move(WindowsFileSystemProvider.java:293)
+	at java.base/java.nio.file.Files.move(Files.java:1432)
+	at org.apache.kafka.common.utils.Utils.atomicMoveWithFallback(Utils.java:947)
+	at org.apache.kafka.storage.internals.log.AbstractIndex.renameTo(AbstractIndex.java:236)
+	at org.apache.kafka.storage.internals.log.LazyIndex$IndexValue.renameTo(LazyIndex.java:123)
+	at org.apache.kafka.storage.internals.log.LazyIndex.renameTo(LazyIndex.java:202)
+	at org.apache.kafka.storage.internals.log.LogSegment.changeFileSuffixes(LogSegment.java:665)
+	at org.apache.kafka.storage.internals.log.LocalLog.replaceSegments(LocalLog.java:1023)
+	at org.apache.kafka.storage.internals.log.UnifiedLog.replaceSegments(UnifiedLog.java:2371)
+	at org.apache.kafka.storage.internals.log.Cleaner.cleanSegments(Cleaner.java:277)
+	at org.apache.kafka.storage.internals.log.Cleaner.doClean(Cleaner.java:180)
+	at org.apache.kafka.storage.internals.log.Cleaner.clean(Cleaner.java:127)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.cleanLog(LogCleaner.java:597)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.cleanFilthiestLog(LogCleaner.java:566)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.tryCleanFilthiestLog(LogCleaner.java:545)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.doWork(LogCleaner.java:514)
+	at org.apache.kafka.server.util.ShutdownableThread.run(ShutdownableThread.java:136)
+
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.LogDirFailureChannel maybeAddOfflineLogDir
+严重: Failed to clean up log for __transaction_state-1 in dir <volume> due to IOException
+java.nio.file.FileSystemException: <volume>\__transaction_state-1\00000000000000000000.timeindex.cleaned -> <volume>\__transaction_state-1\00000000000000000000.timeindex.swap: 另一个程序正在使用此文件，进程无法访问。
+	at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:92)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103)
+	at java.base/sun.nio.fs.WindowsFileCopy.move(WindowsFileCopy.java:403)
+	at java.base/sun.nio.fs.WindowsFileSystemProvider.move(WindowsFileSystemProvider.java:293)
+	at java.base/java.nio.file.Files.move(Files.java:1432)
+	at org.apache.kafka.common.utils.Utils.atomicMoveWithFallback(Utils.java:951)
+	at org.apache.kafka.storage.internals.log.AbstractIndex.renameTo(AbstractIndex.java:236)
+	at org.apache.kafka.storage.internals.log.LazyIndex$IndexValue.renameTo(LazyIndex.java:123)
+	at org.apache.kafka.storage.internals.log.LazyIndex.renameTo(LazyIndex.java:202)
+	at org.apache.kafka.storage.internals.log.LogSegment.changeFileSuffixes(LogSegment.java:665)
+	at org.apache.kafka.storage.internals.log.LocalLog.replaceSegments(LocalLog.java:1023)
+	at org.apache.kafka.storage.internals.log.UnifiedLog.replaceSegments(UnifiedLog.java:2371)
+	at org.apache.kafka.storage.internals.log.Cleaner.cleanSegments(Cleaner.java:277)
+	at org.apache.kafka.storage.internals.log.Cleaner.doClean(Cleaner.java:180)
+	at org.apache.kafka.storage.internals.log.Cleaner.clean(Cleaner.java:127)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.cleanLog(LogCleaner.java:597)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.cleanFilthiestLog(LogCleaner.java:566)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.tryCleanFilthiestLog(LogCleaner.java:545)
+	at org.apache.kafka.storage.internals.log.LogCleaner$CleanerThread.doWork(LogCleaner.java:514)
+	at org.apache.kafka.server.util.ShutdownableThread.run(ShutdownableThread.java:136)
+	Suppressed: java.nio.file.FileSystemException: <volume>\__transaction_state-1\00000000000000000000.timeindex.cleaned -> <volume>\__transaction_state-1\00000000000000000000.timeindex.swap: 另一个程序正在使用此文件，进程无法访问。
+		at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:92)
+		at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103)
+		at java.base/sun.nio.fs.WindowsFileCopy.move(WindowsFileCopy.java:317)
+		at java.base/sun.nio.fs.WindowsFileSystemProvider.move(WindowsFileSystemProvider.java:293)
+		at java.base/java.nio.file.Files.move(Files.java:1432)
+		at org.apache.kafka.common.utils.Utils.atomicMoveWithFallback(Utils.java:947)
+		... 14 more
+
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging warn
+警告: [ReplicaManager broker=1] Stopping serving replicas in dir <volume> with uuid Some(xT9wY-ZeTpuX0w-Fgawu7g) because the log directory has failed.
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging info
+信息: [ReplicaFetcherManager on broker 1] Removed fetcher for partitions Set(gewu-scheduler-499262cd-a857-4854-846d-7b0d4a30dfa1-0, __transaction_state-0, __transaction_state-1, gewu-scheduler-85db05e5-8aa0-4205-ada9-9dffb314911a-0)
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging info
+信息: [ReplicaAlterLogDirsManager on broker 1] Removed fetcher for partitions Set(gewu-scheduler-499262cd-a857-4854-846d-7b0d4a30dfa1-0, __transaction_state-0, __transaction_state-1, gewu-scheduler-85db05e5-8aa0-4205-ada9-9dffb314911a-0)
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner doClean
+信息: Cleaner 0: Beginning cleaning of log __transaction_state-1
+12月 26, 2026 5:34:55 下午 org.apache.kafka.storage.internals.log.Cleaner doClean
+信息: Cleaner 0: Building offset map for __transaction_state-1...
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging warn
+警告: [ReplicaManager broker=1] Broker 1 stopped fetcher for partitions gewu-scheduler-499262cd-a857-4854-846d-7b0d4a30dfa1-0,__transaction_state-0,__transaction_state-1,gewu-scheduler-85db05e5-8aa0-4205-ada9-9dffb314911a-0 and stopped moving logs for partitions  because they are in the failed log directory <volume>.
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging warn
+警告: Stopping serving logs in dir <volume>
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging info
+信息: [Transaction State Manager 1]: TransactionalId worker-journal-kubE60dZSx6gY65XmemNfw-0 append transaction log for TxnTransitMetadata[producerId=0, prevProducerId=0, nextProducerId=-1, producerEpoch=1851, lastProducerEpoch=1850, txnTimeoutMs=60000, txnState=ONGOING, topicPartitions=[gewu-scheduler-499262cd-a857-4854-846d-7b0d4a30dfa1-0], txnStartTimestamp=1798277695339, txnLastUpdateTimestamp=1798277695339, clientTransactionVersion=TV_2] transition failed due to NOT_COORDINATOR, resetting pending state from Some(ONGOING), aborting state transition and returning NOT_COORDINATOR in the callback
+12月 26, 2026 5:34:55 下午 kafka.utils.Logging fatal
+严重: Shutdown broker because all log dirs in <volume> have failed
+Exception in thread "main" java.util.concurrent.TimeoutException
+	at java.base/java.util.concurrent.CompletableFuture.timedGet(CompletableFuture.java:1960)
+	at java.base/java.util.concurrent.CompletableFuture.get(CompletableFuture.java:2095)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.verify(TemperatureCapacity.java:153)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.process(TemperatureCapacity.java:216)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.consume(TemperatureCapacity.java:246)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.run(TemperatureCapacity.java:288)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.execute(TemperatureCapacity.java:350)
+	at io.gewu.platform.worker.commit.TemperatureCapacity.main(TemperatureCapacity.java:359)
