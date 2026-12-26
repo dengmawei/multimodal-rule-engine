@@ -1,0 +1,27 @@
+{
+  "version": "v2",
+  "case": "shifts-normal",
+  "kind": "shifts",
+  "start": "00:00:00",
+  "params": {
+    "calendar": "three-shift-v1",
+    "bounds": [
+      0,
+      28800,
+      57600,
+      86400
+    ],
+    "delay": 300
+  },
+  "actions": [
+    {"order":1,"sample":0,"at":0,"id":"s1","local":["M01",1],"external":["meter-01",801],"fields":{"reading":920,"meter":"old"}},
+    {"order":2,"sample":28200,"at":28200,"id":"s2","local":["M01",2],"external":["meter-01",802],"fields":{"reading":1000,"meter":"old"}},
+    {"order":3,"sample":28800,"at":28800,"id":"s3","local":["M01",3],"external":["meter-01",803],"fields":{"reading":1006,"meter":"old"}},
+    {"order":4,"at":29100,"action":"deadline","end":28800},
+    {"order":5,"sample":29400,"at":29400,"id":"s4","local":["M01",4],"external":["meter-01",804],"fields":{"reading":1020,"meter":"old"}},
+    {"order":6,"sample":57600,"at":57600,"id":"s5","local":["M01",5],"external":["meter-01",805],"fields":{"reading":1120,"meter":"old"}},
+    {"order":7,"at":57900,"action":"deadline","end":57600},
+    {"order":8,"sample":86400,"at":86400,"id":"s6","local":["M01",6],"external":["meter-01",806],"fields":{"reading":1180,"meter":"old"}},
+    {"order":9,"at":86700,"action":"deadline","end":86400}
+  ]
+}

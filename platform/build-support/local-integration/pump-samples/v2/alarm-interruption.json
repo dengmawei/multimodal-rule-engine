@@ -1,0 +1,24 @@
+{
+  "version": "v2",
+  "case": "alarm-interruption",
+  "kind": "alarm",
+  "start": "10:00:00",
+  "params": {
+    "highExclusive": 85,
+    "triggerAfter": 60,
+    "lowInclusive": 80,
+    "recoverAfter": 30
+  },
+  "actions": [
+    {"order":1,"sample":0,"at":0,"id":"s1","local":["U01",1],"external":["line-8",801],"fields":{"temperature":90}},
+    {"order":2,"sample":40,"at":40,"id":"s2","local":["U01",2],"external":["line-8",802],"fields":{"temperature":null}},
+    {"order":3,"sample":50,"at":50,"id":"s3","local":["U01",3],"external":["line-8",803],"fields":{"temperature":89}},
+    {"order":4,"sample":100,"at":100,"id":"s4","local":["U01",4],"external":["line-8",804],"fields":{"temperature":92}},
+    {"order":5,"at":110,"action":"timer"},
+    {"order":6,"sample":120,"at":120,"id":"s5","local":["U01",5],"external":["line-8",805],"fields":{"temperature":83}},
+    {"order":7,"sample":130,"at":130,"id":"s6","local":["U01",6],"external":["line-8",806],"fields":{"temperature":79}},
+    {"order":8,"sample":150,"at":150,"id":"s7","local":["U01",7],"external":["line-8",807],"fields":{"temperature":null}},
+    {"order":9,"sample":170,"at":170,"id":"s8","local":["U01",8],"external":["line-8",808],"fields":{"temperature":79}},
+    {"order":10,"at":200,"action":"timer"}
+  ]
+}

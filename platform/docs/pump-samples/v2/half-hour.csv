@@ -1,0 +1,10 @@
+version,case,at,object,metric,result,revision,start,end,target,value,unit,status,reason
+v2,half-hour,300,P101,delta,0-300,1,0,300,business,5.00,kWh,FINAL,meter
+v2,half-hour,900,P101,delta,300-900,1,300,900,business,15.00,kWh,FINAL,meter
+v2,half-hour,1800,P101,delta,900-1800,1,900,1800,business,7.50,kWh,FINAL,meter
+v2,half-hour,1800,P101,meter,half,1,0,1800,business,27.50,kWh,FINAL,continuous
+v2,half-hour,1800,P101,power-confirmed,half,1,0,1800,business,27.50,kWh,FINAL,covered-1800
+v2,half-hour,1800,P101,power-full,half,1,0,1800,business,27.50,kWh,FINAL,covered-1800
+v2,half-hour,1800,P101,short-confirmed,half,1,0,1800,business,25.00,kWh,FINAL,covered-1500
+v2,half-hour,1800,P101,short-full,half,1,0,1800,business,,kWh,UNKNOWN,covered-1500
+v2,half-hour,1800,P101,ledger,half,1,0,1800,business,27.50,kWh,FINAL,meter

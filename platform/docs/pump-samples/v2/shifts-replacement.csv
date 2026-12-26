@@ -1,0 +1,14 @@
+version,case,at,object,metric,result,revision,start,end,target,value,unit,status,reason
+v2,shifts-replacement,28200,M01,delta,0-28200,1,0,28200,business,80.00,kWh,FINAL,meter
+v2,shifts-replacement,29400,M01,delta,28200-29400,1,28200,29400,business,,kWh,UNKNOWN,missing-terminal
+v2,shifts-replacement,57600,M01,delta,29400-57600,1,29400,57600,business,100.00,kWh,FINAL,meter
+v2,shifts-replacement,86400,M01,delta,57600-86400,1,57600,86400,business,60.00,kWh,FINAL,meter
+v2,shifts-replacement,29100,M01,shift-confirmed,shift-1,1,0,28800,business,80.00,kWh,FINAL,allocated
+v2,shifts-replacement,29100,M01,shift-full,shift-1,1,0,28800,business,,kWh,UNKNOWN,gap
+v2,shifts-replacement,57900,M01,shift-confirmed,shift-2,1,28800,57600,business,100.00,kWh,FINAL,allocated
+v2,shifts-replacement,57900,M01,shift-full,shift-2,1,28800,57600,business,,kWh,UNKNOWN,gap
+v2,shifts-replacement,86700,M01,shift-confirmed,shift-3,1,57600,86400,business,60.00,kWh,FINAL,allocated
+v2,shifts-replacement,86700,M01,shift-full,shift-3,1,57600,86400,business,60.00,kWh,FINAL,covered
+v2,shifts-replacement,86700,M01,assigned,day,1,0,86400,business,240.00,kWh,FINAL,shifts
+v2,shifts-replacement,86700,M01,day-confirmed,day,1,0,86400,business,240.00,kWh,FINAL,direct
+v2,shifts-replacement,86700,M01,day-full,day,1,0,86400,business,,kWh,UNKNOWN,gap
