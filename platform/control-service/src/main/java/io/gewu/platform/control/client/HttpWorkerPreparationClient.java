@@ -1,5 +1,6 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
@@ -37,6 +38,11 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
     this.token = token;
     this.timeout = timeout;
     client = new FeignJsonTransport(timeout);
+  }
+
+  public BackupObservation backup(BackupObservation.Query query) {
+    return exchange("POST", "/internal/worker/backup-observation",
+        WorkerPreparationCodec.write(query), BackupObservation.class);
   }
 
   @Override public PointAdmission.Host pointHost() {

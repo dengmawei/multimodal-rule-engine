@@ -28,7 +28,7 @@ def worker_host(number, token, command=None):
 
 class Worker:
     """只操作本轮私有工作目录及 Nacos 分组。固定地址重启后重新读取宿主证据。"""
-    def __init__(self, env, registry, tokens):
+    def __init__(self, env, registry, tokens, backup_settings=""):
         self.env, self.registry = env, registry
         folder = env.root / "host"
         folder.mkdir()
@@ -41,7 +41,7 @@ class Worker:
         self.proc, self.number = registry.service("worker", """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
 gewu.worker-preparation.point-capabilities=KEYED_STATE_V1
-""", {"gewu.worker-preparation.runtime-file": self.file.as_posix()})
+""" + backup_settings, {"gewu.worker-preparation.runtime-file": self.file.as_posix()})
         self.original = worker_host(self.number, self.token)
         check(self.original["availableSlots"] == 1 and self.original["capabilities"] == ["KEYED_STATE_V1"],
               "expected a dedicated Worker")
@@ -104,7 +104,7 @@ def prepare_assets(env, api, space, tokens, topic, asset):
 
 
 def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=None, load=None, scenario=None,
-          prepare_scenario=None, planning_budget_millis=None):
+          prepare_scenario=None, planning_budget_millis=None, backup=None):
     db, asset = mysql(env, acquisition=True)
     endpoint, cluster = start_broker(env)
     topic = "temperature-" + env.id
@@ -122,7 +122,8 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
         settings += f"gewu.graph-workbench.planning-budget-millis={planning_budget_millis}\n"
         env.record("planning", budgetMillis=planning_budget_millis)
     install(env, pkg, tokens["editor"], space)
-    worker = Worker(env, registry, tokens)
+    worker_settings, source_settings = backup(env, endpoint, cluster, topic, space) if backup else ("", "")
+    worker = Worker(env, registry, tokens, worker_settings)
     sdk = worker.original["identity"]["sdkDigest"]
     bridge = secret()
     options = ""
@@ -140,7 +141,7 @@ def setup(env, observation=None, *, diagnosis=None, lifecycle=None, register=Non
         extra, targets = receivers(env) if transfer else receivers(env, [("A", "7", load["lost"] if load else 0)])
         options += extra
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
-                        options + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
+                        options + source_settings + f"gewu.run-start.worker-enabled=true\ngewu.run-start.point-worker-grant={space}/pump-host/{sdk}\n",
                         {"workbench.token": bridge, "worker.token": worker.token,
                          "worker.origin": f"http://{HOST}:{worker.number}", "request.timeout-millis": 60000} | targets)
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})

@@ -22,6 +22,7 @@ const time = new Intl.DateTimeFormat('zh-CN', {
       <dd>{{ statusOf(observed?.[key], now, observed?.unavailable) }}</dd>
       <small v-if="observed?.[key]">最后观测 {{ time.format(observed[key].at) }} 北京时间</small>
       <small v-else>尚无观测</small>
+      <small v-if="observed?.[key]?.committed">最近确认提交 {{ time.format(observed[key].committed) }} 北京时间</small>
     </div>
   </dl>
   <p v-if="observed?.unavailable" class="muted">上次来源 {{ observed.sourceInstanceId }}，请刷新来源重新核对。</p>
@@ -29,6 +30,7 @@ const time = new Intl.DateTimeFormat('zh-CN', {
 
 <style scoped>
 dl{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;margin:12px 0;gap:12px;background:var(--raised);padding:12px}
+small{display:block}
 dt,small{color:var(--muted);font-size:13px}
 dd{margin:2px 0;font-weight:600}
 @media(max-width:700px){

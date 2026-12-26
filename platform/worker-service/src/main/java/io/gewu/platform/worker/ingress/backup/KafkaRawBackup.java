@@ -3,6 +3,8 @@ package io.gewu.platform.worker.ingress.backup;
 import io.gewu.platform.contracts.SourceCatalog.Offset;
 import io.gewu.platform.contracts.SourceCatalog.Source;
 import io.gewu.platform.worker.ingress.KafkaPointReader;
+import io.gewu.platform.plan.BackupObservation;
+import io.gewu.platform.plan.BackupObservation.State;
 import java.net.URI;
 import java.time.Duration;
 import java.util.*;
@@ -21,6 +23,17 @@ public final class KafkaRawBackup implements Runnable {
   private final String topic;
   private final Map<String, Object> broker;
   private final RawArchive archive;
+
+  // 只有消费线程写入。查询取同一份不可变快照，重试和冲突不能覆盖已确认的提交时间。
+  private record Progress(State state, Long committedAt) {}
+  private volatile Progress progress = new Progress(State.ENABLED, null);
+
+  public BackupObservation observe(BackupObservation.Query query) {
+    if (!source.spaceId().value().equals(query.spaceId())
+        || !source.sourceInstanceId().value().equals(query.sourceInstanceId())) throw new SecurityException();
+    var current = progress;
+    return new BackupObservation(query, current.state(), System.currentTimeMillis(), current.committedAt());
+  }
 
   public KafkaRawBackup(Source source, String topic, Map<String, Object> broker,
       URI origin, String database, String user, String password) {
@@ -72,14 +85,17 @@ public final class KafkaRawBackup implements Runnable {
 
           var confirmed = confirmedOffsets(records);
           consumer.commitSync(confirmed, TIMEOUT);
+          progress = new Progress(State.ENABLED, System.currentTimeMillis());
           LOG.debug("RAW_BACKUP_COMMITTED group={} next={}", groupId(source), confirmed);
         }
       } catch (RawArchive.Conflict conflict) {
+        progress = new Progress(State.CONFLICT, progress.committedAt());
         LOG.error("RAW_BACKUP_STOPPED group={} {}", groupId(source), conflict.getMessage());
         return;
       } catch (RuntimeException failure) {
         // poll 已移动本地游标。写入或提交结果未知时销毁会话，由组位点和持久化原文共同决定重读。
         if (Thread.currentThread().isInterrupted()) return;
+        progress = new Progress(State.RETRYING, progress.committedAt());
         var code = failure.getMessage();
         LOG.warn("RAW_BACKUP_RETRY group={} cause={}", groupId(source),
             code != null && code.matches("(RAW|SOURCE)_[A-Z_]+") ? code : failure.getClass().getSimpleName());

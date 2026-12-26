@@ -1,5 +1,7 @@
 # F1 来源与压力试解析
 
+2026-12-26 更新见[正式接收与原始备份联合验收](observations/README.md)。下方“待联调”描述的是首次交付时的接口。
+
 后续复测见[四种压力报文与来源观测](layouts/README.md)，含 v2 单点、多点和原有 v1 两种来源的代理结果。下文保留首次交付记录。
 
 [工作项 #44](https://github.com/dengmawei/multimodal-rule-engine/issues/44) · [来源契约 v1](../../source-catalog/README.md) · [操作入口](../../../workbench-ui/README.md)
