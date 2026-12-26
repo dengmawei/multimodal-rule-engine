@@ -120,7 +120,9 @@ def run(args):
     env["GEWU_JOURNAL_KAFKA_LIBS"] = str(args.kafka)
     database = "gewu_mixed_test_" + uuid.uuid4().hex
     backup = args.profile in ("backup", "hot", "mixed")
-    flags = ["-Xmx2048m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8", "-ea"]
+    # 小时轮同时保留原事件、三个运行的提交前缀和两端效果。禁止清空历史换取表面吞吐。
+    heap = 4096 if args.seconds == 3600 else 2048
+    flags = [f"-Xmx{heap}m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8", "-ea"]
     meta = dict(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 cpu=platform.processor(), logical=psutil.cpu_count(), physical=psutil.cpu_count(False),
                 ram=psutil.virtual_memory().total, system=platform.platform(), flags=flags, exclude=args.exclude,
