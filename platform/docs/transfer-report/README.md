@@ -55,3 +55,8 @@ Pop-Location
 - [构建摘要](checks.txt)记录串行 Maven verify 23 个模块、945 项通过。首次并行构建在打包结束前检查服务 JAR 失败，独立导出受测提交后串行复跑通过。工作台构建通过，主入口压缩前约 509 kB，保留 Vite 的分块警告。初版 206 项单测、7 项交接专项浏览器用例通过。
 - 12 月 25 日的代理联调中断。26 日第一次复跑时，直接回退请求超过测试客户端 15 秒等候，未取得决定。调整为只查原请求。第二次复跑发布 V4 得到 `START_UPSTREAM_RESULT_UNKNOWN`，没有执行切换。这些轮次不计通过。[脚本修订 95012c4](https://github.com/dengmawei/multimodal-rule-engine/commit/95012c4bdeab10c2367a689ffe362ae4d1eb93fc)允许在独占 Nacos 指定整图规划预算。本轮采用 55 秒，交接超时仍为 30 秒，保留兼容性、权限及回执检查。
 - 前置 [#74](https://github.com/dengmawei/multimodal-rule-engine/issues/74)、[#75](https://github.com/dengmawei/multimodal-rule-engine/issues/75)、[#45](https://github.com/dengmawei/multimodal-rule-engine/issues/45) 均已关闭。C54 仍需在正式 Worker 上联验多分区统一决定、逆向转换、旧写隔离和下游订阅接续。交给 [#46](https://github.com/dengmawei/multimodal-rule-engine/issues/46) 和 C56 的材料仅覆盖 F3、F4、F5 专项，不计入双模式整格验收或容量结论。
+
+## 合并前复核
+
+- `3eba61d` 已同步 #116。串行 Maven verify 共 23 个模块、951 项测试通过，Chrome 执行 `node node_modules/@playwright/test/cli.js test --workers=1`，178 项通过。浏览器套件包含固定响应和归档回放，真实代理联调单列在上方。
+- `9f3a587` 再同步 #117。工作台类型检查和生产构建通过，210 项单测、7 项交接专项浏览器测试及控制端 `PointRuleTest`、`TransferProjectionTest` 共 12 项测试通过。此轮未重复完整代理故障注入。实机记录取自 `95012c4`，后续本分支仅补测试、证据及同步主线。

@@ -119,3 +119,88 @@ node --test --test-concurrency=2 tests/unit/*.test.mjs
 ℹ skipped 0
 ℹ todo 0
 ℹ duration_ms 8175.2037
+
+2026-12-26 Windows · 3eba61d · 合入 ef63abc 后导出 platform
+mvn.cmd -o -B -ntp -f platform/pom.xml verify
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 176, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 98, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.584 s]
+[INFO] contracts .......................................... SUCCESS [ 12.936 s]
+[INFO] operator-sdk ....................................... SUCCESS [  7.225 s]
+[INFO] contract-json ...................................... SUCCESS [  9.429 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 57.828 s]
+[INFO] execution-plan ..................................... SUCCESS [ 10.858 s]
+[INFO] service-http ....................................... SUCCESS [  9.652 s]
+[INFO] package-service .................................... SUCCESS [02:14 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  5.533 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  5.888 s]
+[INFO] result-output-operator ............................. SUCCESS [  4.410 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  4.731 s]
+[INFO] workbench-service .................................. SUCCESS [ 58.316 s]
+[INFO] asset-service ...................................... SUCCESS [  7.446 s]
+[INFO] control-service .................................... SUCCESS [ 52.905 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.725 s]
+[INFO] worker-service ..................................... SUCCESS [ 31.904 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  4.122 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  4.896 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  4.488 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  3.329 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  3.184 s]
+[INFO] build-verification ................................. SUCCESS [01:23 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  08:43 min
+[INFO] Finished at: 2026-12-26T15:20:19+08:00
+node node_modules/@playwright/test/cli.js test --workers=1
+Running 178 tests using 1 worker
+  178 passed (7.3m)
+
+2026-12-26 Windows · 9f3a587 · 合入 4c6f2b0 后复核
+npm.cmd run build
+> vue-tsc --noEmit
+dist/assets/index-BRQd9dr5.css                      65.77 kB │ gzip:  13.70 kB
+dist/assets/index-BnD_TU8J.js                      509.10 kB │ gzip: 169.68 kB
+✓ built in 1.63s
+(!) Some chunks are larger than 500 kB after minification. Consider:
+node --test --test-concurrency=2 tests/unit/*.test.mjs
+ℹ tests 210
+ℹ suites 0
+ℹ pass 210
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7707.3742
+node node_modules/@playwright/test/cli.js test --workers=1 run-monitor.spec.mjs transfer-archive.spec.mjs graph-temperature.spec.mjs --grep '交接|归档|激活权限'
+  ok 1 tests\browser\graph-temperature.spec.mjs:387:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (5.7s)
+  ok 2 tests\browser\run-monitor.spec.mjs:464:1 › 双分区交接保留旧责任，查证后按独立进度评估且不触发写入 (4.3s)
+  ok 3 tests\browser\run-monitor.spec.mjs:505:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (1.6s)
+  ok 4 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (3.4s)
+  ok 5 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (1.5s)
+  ok 6 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (1.5s)
+  ok 7 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (1.6s)
+  7 passed (25.0s)
+mvn.cmd -o -B -ntp -f platform/pom.xml -pl control-service -am test -Dtest=PointRuleTest,TransferProjectionTest -Dsurefire.failIfNoSpecifiedTests=false
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.626 s -- in io.gewu.platform.control.application.PointRuleTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in io.gewu.platform.control.application.TransferProjectionTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
