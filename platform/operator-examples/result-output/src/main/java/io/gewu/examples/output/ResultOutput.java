@@ -83,17 +83,18 @@ public final class ResultOutput implements OperatorPlanner, PortDescriber, Opera
         && node.fixedDependencies().equals(Map.of(mapping.target(), resource.contentDigest())),
         "OUTPUT_BINDING_MISMATCH");
 
-    return new Sink(mapping, new TextValue(text(resource.description(), "objectId")));
+    return new Sink(mapping, OutputObjects.allowed(resource));
   }
 
-  private record Sink(OutputMapping mapping, TextValue objectId) implements ReceiptOutput {
+  private record Sink(OutputMapping mapping, Set<Identity> objects) implements ReceiptOutput {
     public void open() {}
     public void close() {}
 
     public void onResult(InputEvent input, Consumer<Intent> intents) {
       var event = input.event();
       require(input.inputPortId().equals("result") && event.recordKind().equals(mapping.structure().name())
-          && event.entityKey().equals(objectId) && event.change() instanceof RecordChange.Append
+          && event.entityKey() instanceof TextValue key && objects.contains(new Identity(key.value()))
+          && event.change() instanceof RecordChange.Append
           && QUALITY.containsAll(event.quality().flags()), "OUTPUT_INPUT_MISMATCH");
 
       var projected = new TreeMap<String, PublicValue>();
@@ -104,7 +105,7 @@ public final class ResultOutput implements OperatorPlanner, PortDescriber, Opera
       }
 
       // 显式 null 随意图交由宿主撤销本分支的有效性，不能继续周期转发旧值。
-      var value = new OutputRecord(event.recordKind(), objectId, event.eventTime(),
+      var value = new OutputRecord(event.recordKind(), event.entityKey(), event.eventTime(),
           new ObjectValue(projected), event.quality(), event.change());
       intents.accept(new Intent(mapping.version(), mapping.target(), mapping.revision(),
           new EventRecord(event.eventId(), value, event.trace())));

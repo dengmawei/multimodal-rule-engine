@@ -37,10 +37,14 @@ public final class OutputBranches {
   private final Map<Identity, Bound> branches = new TreeMap<>(Comparator.comparing(Identity::value));
 
   public OutputBranches(Partition partition, InputContracts.Binding source, List<Branch> outputs) {
+    this(partition, source, outputs, null);
+  }
+
+  public OutputBranches(Partition partition, InputContracts.Binding source, List<Branch> outputs, Identity subject) {
     var targets = new HashSet<Identity>();
     if (outputs.isEmpty()) throw new IllegalArgumentException("OUTPUT_BRANCH_REQUIRED");
     for (var output : outputs) {
-      var plan = new PublicationPlan(partition, output.node(), source, output.binding());
+      var plan = new PublicationPlan(partition, output.node(), source, output.binding(), subject);
       var bound = new Bound(Objects.requireNonNull(output.sink()), new PublicationPolicy(plan));
       if (!targets.add(output.binding().resourceId()) || branches.put(output.node().nodeId(), bound) != null)
         throw new IllegalArgumentException("OUTPUT_DUPLICATE_BRANCH");

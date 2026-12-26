@@ -32,13 +32,19 @@ public final class PublicationPlan {
 
   public PublicationPlan(Partition partition, ResolvedNode resolved, InputContracts.Binding source,
       ResourceSnapshot binding) {
+    this(partition, resolved, source, binding, null);
+  }
+
+  public PublicationPlan(Partition partition, ResolvedNode resolved, InputContracts.Binding source,
+      ResourceSnapshot binding, Identity subject) {
     this.partition = partition;
     this.node = resolved.nodeId();
     this.source = source;
     var config = resolved.canonicalConfig().value();
     var resource = binding.description();
     this.target = new Target(new Identity(text(config, "target")), new Revision(text(config, "bindingRevision")));
-    this.object = new Identity(text(resource, "objectId"));
+    this.object = subject == null ? new Identity(text(resource, "objectId")) : subject;
+    require(OutputObjects.allowed(binding).contains(object), "OUTPUT_OBJECT_DENIED");
     this.point = text(config, "kind").equals("POINT");
     this.mode = Mode.valueOf(text(config, "publish"));
 

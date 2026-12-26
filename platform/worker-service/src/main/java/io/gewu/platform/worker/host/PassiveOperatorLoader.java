@@ -209,7 +209,7 @@ public final class PassiveOperatorLoader {
         }
       }
       if (opened.size() != plan.nodes().size()) throw new IOException("SAMPLING_NODE_MISSING");
-      return new PreparedSampling(Map.copyOf(opened), resources);
+      return new PreparedSamplingRun(plan, Map.copyOf(opened), resources);
     } catch (Exception | LinkageError | AssertionError error) {
       try { resources.close(); }
       catch (Exception release) {
@@ -219,10 +219,6 @@ public final class PassiveOperatorLoader {
       if (error instanceof Exception expected) throw expected;
       throw new IOException("WORKER_PLUGIN_PREPARATION_FAILED", error);
     }
-  }
-
-  private record PreparedSampling(Map<Identity, Object> nodes, OwnedPreparation resources) implements AutoCloseable {
-    public void close() throws Exception { resources.close(); }
   }
 
   private static void connect(Map<Identity, Map<String, EventContract>> inputs, ExecutionPlan.EdgeSpec edge) {

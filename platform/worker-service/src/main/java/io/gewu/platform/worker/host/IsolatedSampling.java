@@ -28,7 +28,7 @@ final class IsolatedSampling {
   private final Map<Identity, List<EdgeSpec>> incoming = new HashMap<>();
   private final Map<Identity, SamplingGroupRunner> runners = new HashMap<>();
   private final Map<Key, SamplingGroupRunner.Snapshot> states = new HashMap<>();
-  private final Map<Identity, Sink> sinks = new LinkedHashMap<>();
+  private final Map<Key, Sink> sinks = new LinkedHashMap<>();
   private final List<Observation> observations = new ArrayList<>();
   private int total;
   private int bytes;
@@ -60,7 +60,11 @@ final class IsolatedSampling {
       operator.open();
       var edges = incoming.getOrDefault(id, List.of());
       if (spec.role() == Role.SINK) {
-        sinks.put(id, new Sink(spec, edges.get(0), (ReceiptOutput) operator));
+        var target = spec.resourceSnapshots().values().iterator().next();
+        for (var subject : OutputObjects.allowed(target)) {
+          require(sinks.size() < 4096, "TRIAL_EXECUTION_LIMIT");
+          sinks.put(new Key(id, subject), new Sink(spec, edges.get(0), (ReceiptOutput) operator, subject));
+        }
       } else {
         var contracts = new HashMap<String, EventContract>();
         for (var edge : edges) {
@@ -92,7 +96,8 @@ final class IsolatedSampling {
         } else if (spec.role() == Role.SINK) {
           if (row.atMillis() <= fixture.startMillis()) continue;
           for (var item : outputs.getOrDefault(edges.get(0).from(), List.of())) {
-            sinks.get(node).accept(item, position, row.atMillis());
+            var sink = sinks.get(new Key(node, item.sampling().rule().subjectId()));
+            if (sink != null) sink.accept(item, position, row.atMillis());
           }
         } else {
           evaluate(spec, edges, outputs, position, row.atMillis());
@@ -193,17 +198,17 @@ final class IsolatedSampling {
     long next = Long.MAX_VALUE;
     PublicationPolicy.State state;
 
-    Sink(NodeSpec spec, EdgeSpec edge, ReceiptOutput operator) {
+    Sink(NodeSpec spec, EdgeSpec edge, ReceiptOutput operator, Identity subject) {
       var node = spec.resolved();
       id = node.nodeId();
       var config = node.canonicalConfig().value();
       var resource = spec.resourceSnapshots().values().iterator().next();
-      object = text(resource.description(), "objectId");
+      object = subject.value();
       var partition = new PartitionCommit.Partition(space, run, new Identity(text(config, "ruleVersion")),
           id, new Identity("isolated"));
       var source = new InputContracts.Binding(edge.edgeId(), edge.from().nodeId(), edge.from().portId().value(),
           edge.contract());
-      branch = new OutputBranches(partition, source, List.of(new OutputBranches.Branch(node, resource, operator)));
+      branch = new OutputBranches(partition, source, List.of(new OutputBranches.Branch(node, resource, operator)), subject);
       state = branch.policy(id).initial();
       period = "PERIODIC".equals(text(config, "publish"))
           ? ((DecimalValue) config.values().get("periodMillis")).value().longValueExact() : 0;

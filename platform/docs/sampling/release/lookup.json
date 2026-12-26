@@ -1,0 +1,26 @@
+[
+  {
+    "method": "PUT",
+    "effectId": "effect-3061af717b1def5e637fd8032a1b093dbe31c7e502f3b9020f01b4820c8c1a36",
+    "attemptId": "attempt-2055d61ec5bcd78852666ca2d6048a01a8192c4a21d77ccd5553b38cef27e738",
+    "payloadDigest": "sha256:f291573ed5f563950c275150ea82248bd793157ca35cfa24ffb2daf0d0ebea87",
+    "payload": "{\"eventTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"fieldTimes\":{\"value\":{\"epochSeconds\":1,\"nanoAdjustment\":0}},\"fields\":{\"value\":0.75},\"objectId\":\"P101\",\"outputId\":\"output-6b6430379354f73fda7f4a7f2ac373b77ca829c2dad0014c200957ecdab27b41\",\"units\":{\"value\":\"MPa\"}}",
+    "fault": "LOST"
+  },
+  {
+    "method": "PUT",
+    "effectId": "effect-83b91184378e7de4fdd03f3fac9d7eb65557f0dcc7b256650897ee86418c0702",
+    "attemptId": "attempt-ef2292e7346e2724e0fa22e62d1cc9aa2068c8f55f00455bf0636e92621643aa",
+    "payloadDigest": "sha256:ab96ca5a1e7b4ded22a834c58382d94e657503356df61bffd311b61bc3a05bc2",
+    "payload": "{\"eventTime\":{\"epochSeconds\":1,\"nanoAdjustment\":0},\"fieldTimes\":{\"value\":{\"epochSeconds\":1,\"nanoAdjustment\":0}},\"fields\":{\"value\":3.0},\"objectId\":\"P102\",\"outputId\":\"output-c9374f37c2f90600c83071e69b9c5441662929213ac2c15738ba11835304f1cf\",\"units\":{\"value\":\"MPa\"}}",
+    "fault": "NONE"
+  },
+  {
+    "method": "GET",
+    "effectId": "effect-3061af717b1def5e637fd8032a1b093dbe31c7e502f3b9020f01b4820c8c1a36",
+    "attemptId": "attempt-2055d61ec5bcd78852666ca2d6048a01a8192c4a21d77ccd5553b38cef27e738",
+    "payloadDigest": "sha256:f291573ed5f563950c275150ea82248bd793157ca35cfa24ffb2daf0d0ebea87",
+    "payload": "",
+    "fault": "NONE"
+  }
+]
