@@ -2,7 +2,7 @@
 import unittest
 from copy import deepcopy
 
-from temperature_report import check_curve, expected, p99, reconcile, timings
+from temperature_report import batch_reconcile, check_curve, expected, p99, reconcile, timings
 
 
 class TemperatureReportTest(unittest.TestCase):
@@ -29,6 +29,22 @@ class TemperatureReportTest(unittest.TestCase):
         self.assertEqual(0, result["B"]["deadlineAck"])
         self.assertEqual(1099990, result["B"]["sendToAckP99Us"])
         self.assertEqual(4900, check_curve(self.curve, self.start, self.end, 5000)["peakBrokerMinusCommit"])
+
+    def test_parallel_receipt_numbers_may_swap_but_cannot_repeat(self):
+        data = deepcopy(self.rows)
+        end = deepcopy(self.end)
+        for row in data:
+            row["receipt"] = f"saved-{row['target']}-102"
+            end[row["target"]].update(effects=2, confirmed=2, pending=98, gap=4998)
+        from temperature_report import identity
+        group, mean, output = list(expected(self.start["run"], False, 2))[1]
+        for row in self.rows:
+            data.append(dict(row, index=1, mean=mean, group=group,
+                             effect=identity("effect", "delivery-effect-v1", output, row["target"], "1")))
+        self.assertEqual(2, batch_reconcile(data, self.start, end, 5000)["A"]["deadlineAck"])
+        for field, value in [("receipt", "saved-B-102"), ("effect", "invalid"), ("commitUs", 21)]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                batch_reconcile([*data[:-1], dict(data[-1], **{field: value})], self.start, end, 5000)
 
     def test_duplicate_and_missing_receipts(self):
         for bad in [self.rows[:1], self.rows * 2]:
