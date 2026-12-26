@@ -1,0 +1,158 @@
+[
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P101"
+      },
+      "businessPointId": {
+        "value": "P101.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 1,
+    "eventId": {
+      "value": "sha256:31d9673789263f33ad03220752d62fe6c7e73ec3c1984e750e759366c8ddcb53"
+    },
+    "sampleTime": "1970-01-01T00:00:01Z",
+    "effectiveAt": "1970-01-01T00:00:01Z",
+    "expiresAt": "1970-01-01T00:00:16Z",
+    "value": "0.75",
+    "invalidReason": null,
+    "cause": null
+  },
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P101"
+      },
+      "businessPointId": {
+        "value": "P101.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 2,
+    "eventId": {
+      "value": "sha256:154768bdce551273493a0991a6059b731a6c1f81e52dd8d68ee1eedd9ca4a2af"
+    },
+    "sampleTime": "1970-01-01T00:00:02Z",
+    "effectiveAt": "1970-01-01T00:00:02Z",
+    "expiresAt": "1970-01-01T00:00:17Z",
+    "value": "0.75",
+    "invalidReason": null,
+    "cause": null
+  },
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P101"
+      },
+      "businessPointId": {
+        "value": "P101.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 3,
+    "eventId": {
+      "value": "sha256:bde5aa8ef3a255ffdeebcf9b57d241c39512b4ad72901f965707b06bbe3f15ad"
+    },
+    "sampleTime": "1970-01-01T00:00:03Z",
+    "effectiveAt": "1970-01-01T00:00:03Z",
+    "expiresAt": "1970-01-01T00:00:18Z",
+    "value": "1.0",
+    "invalidReason": null,
+    "cause": null
+  },
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P102"
+      },
+      "businessPointId": {
+        "value": "P102.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 1,
+    "eventId": {
+      "value": "sha256:6b501ef5d708ac46eec78612864ab72e4944e8830a3759d090476feccfe42e2e"
+    },
+    "sampleTime": "1970-01-01T00:00:01Z",
+    "effectiveAt": "1970-01-01T00:00:01Z",
+    "expiresAt": "1970-01-01T00:00:16Z",
+    "value": "3.0",
+    "invalidReason": null,
+    "cause": null
+  },
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P102"
+      },
+      "businessPointId": {
+        "value": "P102.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 2,
+    "eventId": {
+      "value": "sha256:392c01930e6c7591d8f800f1c20a43006de172c8968a22a03ad0c70bde3a2ba1"
+    },
+    "sampleTime": "1970-01-01T00:00:02Z",
+    "effectiveAt": "1970-01-01T00:00:02Z",
+    "expiresAt": "1970-01-01T00:00:17Z",
+    "value": "4.0",
+    "invalidReason": null,
+    "cause": null
+  },
+  {
+    "point": {
+      "spaceId": {
+        "value": "plant"
+      },
+      "assetId": {
+        "value": "P102"
+      },
+      "businessPointId": {
+        "value": "P102.dp"
+      }
+    },
+    "binding": {
+      "value": "1"
+    },
+    "position": 3,
+    "eventId": {
+      "value": "sha256:ef821142951cc30603df6df75f2af3337b9e25e541ce79a357d16b03633cc443"
+    },
+    "sampleTime": "1970-01-01T00:00:03Z",
+    "effectiveAt": "1970-01-01T00:00:03Z",
+    "expiresAt": "1970-01-01T00:00:18Z",
+    "value": "4.0",
+    "invalidReason": null,
+    "cause": null
+  }
+]
