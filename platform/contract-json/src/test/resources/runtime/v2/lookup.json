@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "requested": {
+    "partition": {
+      "spaceId": "plant-a",
+      "runScope": "replay",
+      "version": "v1",
+      "stageId": "temperature",
+      "partitionId": "p0"
+    },
+    "ownerEpoch": "8",
+    "commitSeq": "42",
+    "frameDigest": "sha256:4f7cfe56b851ae4fe91ec665a64cd3e21aa6932f6dd8489a85c5d37874805b21"
+  },
+  "outcome": "UNKNOWN"
+}

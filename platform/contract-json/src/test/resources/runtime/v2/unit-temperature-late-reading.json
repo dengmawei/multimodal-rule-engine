@@ -1,0 +1,200 @@
+{
+  "caseId": "unit-temperature-late-reading",
+  "caseVersion": "v2",
+  "subjectId": "U01",
+  "unit": "℃",
+  "samples": [
+    {
+      "id": "s1",
+      "object": "P101",
+      "external": [
+        "iot-801",
+        801
+      ],
+      "raw": "{\"deviceId\":\"D1\",\"properties\":{\"temperature\":10},\"timestamp\":0}",
+      "reading": {
+        "formatVersion": 2,
+        "branchId": "complete",
+        "report": {
+          "position": {
+            "stream": {
+              "spaceId": "plant-a",
+              "sourceInstanceId": "pumps-1",
+              "streamId": "temperature",
+              "streamRevision": "1",
+              "parserRevision": "2"
+            },
+            "partition": 0,
+            "position": "1"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "0",
+          "points": [
+            "temperature"
+          ],
+          "payloadDigest": "sha256:611c57e6b99d911b1cf76a45167a5ff62f6be20d82bdf97c0a242e71758fa768"
+        },
+        "timeSource": "SAMPLE",
+        "firstReceivedAtMillis": "0",
+        "takenAtMillis": "0",
+        "takeoverSeq": "1",
+        "sourceOrder": "0",
+        "subItem": 0,
+        "validForMillis": "15000"
+      }
+    },
+    {
+      "id": "s2",
+      "object": "P102",
+      "external": [
+        "iot-802",
+        802
+      ],
+      "raw": "{\"deviceId\":\"D2\",\"properties\":{\"temperature\":40},\"timestamp\":0}",
+      "reading": {
+        "formatVersion": 2,
+        "branchId": "complete",
+        "report": {
+          "position": {
+            "stream": {
+              "spaceId": "plant-a",
+              "sourceInstanceId": "pumps-1",
+              "streamId": "temperature",
+              "streamRevision": "1",
+              "parserRevision": "2"
+            },
+            "partition": 0,
+            "position": "2"
+          },
+          "deviceId": "D2",
+          "timestampMillis": "0",
+          "points": [
+            "temperature"
+          ],
+          "payloadDigest": "sha256:e82388bcc2c586912261638860c0c4156805d4b2bf5a3a26434fddd33cfbf2c5"
+        },
+        "timeSource": "SAMPLE",
+        "firstReceivedAtMillis": "0",
+        "takenAtMillis": "0",
+        "takeoverSeq": "2",
+        "sourceOrder": "0",
+        "subItem": 0,
+        "validForMillis": "15000"
+      }
+    },
+    {
+      "id": "t9",
+      "object": "P101",
+      "external": [
+        "iot-801",
+        803
+      ],
+      "raw": "{\"deviceId\":\"D1\",\"properties\":{\"temperature\":30},\"timestamp\":9000}",
+      "reading": {
+        "formatVersion": 2,
+        "branchId": "complete",
+        "report": {
+          "position": {
+            "stream": {
+              "spaceId": "plant-a",
+              "sourceInstanceId": "pumps-1",
+              "streamId": "temperature",
+              "streamRevision": "1",
+              "parserRevision": "2"
+            },
+            "partition": 0,
+            "position": "3"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "9000",
+          "points": [
+            "temperature"
+          ],
+          "payloadDigest": "sha256:1f8a60b8acce6005dea79156c941c0c13898e513f347b9d8548a7cfb21985baa"
+        },
+        "timeSource": "SAMPLE",
+        "firstReceivedAtMillis": "9000",
+        "takenAtMillis": "9000",
+        "takeoverSeq": "3",
+        "sourceOrder": "0",
+        "subItem": 0,
+        "validForMillis": "15000"
+      }
+    },
+    {
+      "id": "t5",
+      "object": "P101",
+      "external": [
+        "iot-801",
+        804
+      ],
+      "raw": "{\"deviceId\":\"D1\",\"properties\":{\"temperature\":20},\"timestamp\":5000}",
+      "reading": {
+        "formatVersion": 2,
+        "branchId": "complete",
+        "report": {
+          "position": {
+            "stream": {
+              "spaceId": "plant-a",
+              "sourceInstanceId": "pumps-1",
+              "streamId": "temperature",
+              "streamRevision": "1",
+              "parserRevision": "2"
+            },
+            "partition": 0,
+            "position": "4"
+          },
+          "deviceId": "D1",
+          "timestampMillis": "5000",
+          "points": [
+            "temperature"
+          ],
+          "payloadDigest": "sha256:82a4738d30ea1c2e0ab44f4aec7849a6334ad8f1d912429bd43639691a25cf3b"
+        },
+        "timeSource": "SAMPLE",
+        "firstReceivedAtMillis": "12000",
+        "takenAtMillis": "12000",
+        "takeoverSeq": "5",
+        "sourceOrder": "0",
+        "subItem": 0,
+        "validForMillis": "15000"
+      }
+    }
+  ],
+  "timely": {
+    "formatVersion": 2,
+    "branchId": "timely",
+    "startMillis": "0",
+    "endMillis": "10000",
+    "policy": "TIMELY",
+    "progressSource": "NONE",
+    "marker": {
+      "takeoverSeq": "4",
+      "recordedAtMillis": "10000",
+      "cutoffMillis": "10000"
+    },
+    "finalizedAtMillis": "10000"
+  },
+  "waiting": {
+    "formatVersion": 2,
+    "branchId": "complete",
+    "startMillis": "0",
+    "endMillis": "10000",
+    "policy": "STRICT",
+    "progressSource": "VERIFIED_MARKER"
+  },
+  "complete": {
+    "formatVersion": 2,
+    "branchId": "complete",
+    "startMillis": "0",
+    "endMillis": "10000",
+    "policy": "STRICT",
+    "progressSource": "VERIFIED_MARKER",
+    "marker": {
+      "takeoverSeq": "6",
+      "recordedAtMillis": "13000",
+      "progressMillis": "10000"
+    },
+    "finalizedAtMillis": "13000"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "confirmedA": {
+    "formatVersion": 2,
+    "committed": {
+      "partition": {
+        "spaceId": "plant-a",
+        "runScope": "replay",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0"
+      },
+      "ownerEpoch": "8",
+      "commitSeq": "42",
+      "frameDigest": "sha256:4f7cfe56b851ae4fe91ec665a64cd3e21aa6932f6dd8489a85c5d37874805b21"
+    },
+    "outputId": "output-afb5b15f1d4f5494c067e01543dd6fc1eeb6d68575d358ca36598a843a13d3c7",
+    "target": {
+      "targetId": "A",
+      "bindingVersion": "7",
+      "payloadRef": "payload-28",
+      "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+    },
+    "effectId": "effect-f0da6f43483d1223bf81715c9a779608cb6a2d1f6e4ebbb3d70d0d75784bf73b",
+    "attemptNo": "1",
+    "attemptId": "attempt-bfa472fc97d0ccacdc76d84560e832f101c2bc5550915eb5487e9232b146e2bb",
+    "confirmation": {
+      "receiptId": "receipt-A",
+      "confirmedAtMillis": "13000"
+    }
+  },
+  "unknownB": {
+    "formatVersion": 2,
+    "committed": {
+      "partition": {
+        "spaceId": "plant-a",
+        "runScope": "replay",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0"
+      },
+      "ownerEpoch": "8",
+      "commitSeq": "42",
+      "frameDigest": "sha256:4f7cfe56b851ae4fe91ec665a64cd3e21aa6932f6dd8489a85c5d37874805b21"
+    },
+    "outputId": "output-afb5b15f1d4f5494c067e01543dd6fc1eeb6d68575d358ca36598a843a13d3c7",
+    "target": {
+      "targetId": "B",
+      "bindingVersion": "3",
+      "payloadRef": "payload-28",
+      "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+    },
+    "effectId": "effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79",
+    "attemptNo": "1",
+    "attemptId": "attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78"
+  },
+  "queriedB": {
+    "formatVersion": 2,
+    "committed": {
+      "partition": {
+        "spaceId": "plant-a",
+        "runScope": "replay",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0"
+      },
+      "ownerEpoch": "8",
+      "commitSeq": "42",
+      "frameDigest": "sha256:4f7cfe56b851ae4fe91ec665a64cd3e21aa6932f6dd8489a85c5d37874805b21"
+    },
+    "outputId": "output-afb5b15f1d4f5494c067e01543dd6fc1eeb6d68575d358ca36598a843a13d3c7",
+    "target": {
+      "targetId": "B",
+      "bindingVersion": "3",
+      "payloadRef": "payload-28",
+      "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+    },
+    "effectId": "effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79",
+    "attemptNo": "1",
+    "attemptId": "attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78",
+    "confirmation": {
+      "receiptId": "receipt-B",
+      "confirmedAtMillis": "14000"
+    }
+  }
+}

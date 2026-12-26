@@ -1,0 +1,8 @@
+{
+  "sampleId": "s2",
+  "lastValidMillis": "14999",
+  "expiresAtMillis": "15000",
+  "clockMillis": "20000",
+  "eventProgressMillis": "10000",
+  "currentGeneration": "2"
+}

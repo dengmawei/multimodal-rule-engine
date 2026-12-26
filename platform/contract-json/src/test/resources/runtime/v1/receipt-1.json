@@ -1,0 +1,14 @@
+{
+  "commitSeq": "1",
+  "formatVersion": 1,
+  "frameDigest": "sha256:fc051ac8be9bd8a4f4beaf2d1f23aa36ec4e567e66ab3081f9fbcd861b38a2b4",
+  "nextPosition": "21",
+  "outputIds": [],
+  "ownerEpoch": "7",
+  "partitionId": "p0",
+  "runScope": "joined",
+  "sampleGroupId": "group-c14e3ecc72efb8c8e60cbc91c6b090de9cdccb7f5b034389f4f604960e21fa4f",
+  "spaceId": "plant-a",
+  "stageId": "pressure",
+  "version": "v1"
+}
