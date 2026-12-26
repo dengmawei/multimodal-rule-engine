@@ -69,7 +69,7 @@ def receiver_proof(root, output, evidence):
 
 def verify_transfer(env, output):
     resources = {}
-    _, data = setup(env, lifecycle=resources)
+    _, data = setup(env, lifecycle=resources, planning_budget_millis=env.tools.planning_budget_millis)
     graph = browser(data, output, "create")["graph"]
     space = data["snapshot"]["ref"]["spaceId"]
     base = "/api/control/spaces/" + space
