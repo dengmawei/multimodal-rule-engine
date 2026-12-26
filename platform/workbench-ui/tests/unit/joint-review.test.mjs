@@ -2,10 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {batch,transfer,subscriptions,diagnosis,confirm} from '../acceptance/proxy-review/compare.mjs';
+import {trace} from '../acceptance/proxy-review/proxy-paths.mjs';
 
 // 历史材料只用于校验核对逻辑，不能写入本轮代理索引。
 const read=name=>JSON.parse(readFileSync(new URL('../../../docs/'+name+'.json',import.meta.url)));
 const verify=rows=>Object.entries(rows).forEach(([path,pair])=>confirm(path,pair));
+
+test('代理拒绝和恢复不能借用其他运行、空间或仅网关成功的记录',()=>{
+  const row={id:'local/F5',objects:{run:'original'},versions:{}};
+  const lines=[200,404,400,403,200].map(status=>
+    '1 GET /api/control/spaces/a/runs/original/deliveries '+status+' '+status);
+  const check=log=>trace(row,'a',log);
+  assert.deepEqual(check(lines),[1,2,3,4,5]);
+  for(const wrong of ['other','original/extra']) {
+    assert.throws(()=>check(lines.with(3,lines[3].replace('original',wrong))),/F5/);
+  }
+  assert.throws(()=>check(lines.with(3,lines[3].replace('/a/','/b/'))),/F5/);
+  assert.throws(()=>check(lines.with(4,lines[4].replace('200 200','200 502'))),/F5/);
+  assert.throws(()=>check(lines.toReversed()),/F5/);
+});
+
+test('激活响应丢失后查原请求，不能取代为另一条命令的查询',()=>{
+  const row={id:'hybrid/F3',objects:{run:'r',command:'activate'},versions:{}};
+  const base='/api/control/spaces/a/runs/r/commands';
+  const lines=['denied','activate','activate'].map(cmd=>'1 GET '+base+'/'+cmd+' 200 200');
+  lines.push('2 POST '+base+' 200 200');
+  const check=log=>trace(row,'a',log,{deniedCommand:'denied'});
+  assert.deepEqual(check(lines),[1,2,3,4]);
+  assert.throws(()=>check(lines.with(1,lines[1].replace('activate','other'))),/F3/);
+});
 
 test('补绑逐点核对，不能仅凭两边都是 198 项放行',()=>{
   const keys=['scope','groups','draft','batch'];
@@ -52,6 +77,8 @@ test('诊断查证和首页返回必须共享事件、帧及原尝试',()=>{
   const check=()=>verify(diagnosis({browser,journal,directory}));
   check();
   for(const [object,key] of [[browser.receiptReturn.link,'event'],[browser.homeReturn.target,'scope'],
+    [browser.receiptReturn.link,'node'],[browser.homeReturn,'query'],[browser.receiptReturn,'range'],
+    [browser.homeReturn.target,'observedAt'],[browser.receiptReturn.link,'observedAt'],
     [journal,'attemptId'],[journal.head.frameDigest,'value'],[journal.progress.receiptId,'value']]){
     const saved=object[key];
     object[key]='other';

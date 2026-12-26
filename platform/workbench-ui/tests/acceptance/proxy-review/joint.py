@@ -99,7 +99,10 @@ def pressure(env, gateway, space, writer, reader, rows):
 
 
 def manifest():
-    files = [ui / "dist/index.html", *sorted((ui / "dist/assets").glob("*"))]
+    # public 下的绑定模板随工作台一同发布，根目录静态文件也需要纳入制品核对。
+    files = sorted(f for f in (ui / "dist").rglob("*") if f.is_file())
+    check(ui / "dist/index.html" in files and ui / "dist/business-bindings.xlsx" in files,
+          "missing UI entry or binding template")
     for name in ("control-service", "worker-service", "package-service", "workbench-service"):
         files.append(PLATFORM / name / "target" / f"{name}-0.1.0-SNAPSHOT.jar")
     check(any(f.suffix == ".js" for f in files), "missing UI")
