@@ -77,6 +77,74 @@ class PointRunObservationsTest {
 
   private Map<String, Object> read() { return service.read("viewer", space.value()).items().get(0); }
 
+  @Test void samplesKeepEventBoundariesAndDoNotFollowPollingOrAnOldOwner() {
+    try (var registration = service.track(run, control, () -> running, List.of())) {
+      var owner = control.owner();
+      commit("P102", 0, false);
+      commit("P101", 14999, true);
+      registration.sample(owner, control.head());
+      commit("P101", 15000, false);
+      registration.sample(owner, control.head());
+      commit("P102", 16000, true);
+      registration.sample(owner, control.head());
+      registration.sample(owner, control.head());
+      var samples = (List<?>) read().get("history");
+      assertEquals(3, samples.size());
+      for (int i = 0; i < samples.size(); i++) {
+        var point = (Map<?, ?>) samples.get(i);
+        assertEquals(List.of(14999L, 15000L, 16000L).get(i), point.get("elapsedMillis"));
+        var second = (Member) ((List<?>) point.get("members")).get(1);
+        assertEquals(List.of("VALID", "EXPIRED", "RECOVERED").get(i), second.state());
+        assertFalse(point.containsKey("history"));
+      }
+      assertEquals(samples, read().get("history"));
+      control.assign(1, control.head(), worker);
+      assertEquals(List.of(), read().get("history"));
+      assertThrows(IllegalStateException.class, () -> registration.sample(owner, control.head()));
+    }
+  }
+
+  @Test void hostEvidenceIsBoundToTheHeadAndFrameLookupCannotChangeTheJournal() {
+    try (var registration = service.track(run, control, () -> running, List.of())) {
+      var owner = control.owner();
+      commit("P102", 0, false);
+      var first = control.head();
+      commit("P101", 1, true);
+      var head = control.head();
+      registration.queues(owner, head, List.of(new StageQueue("mean", 1, 1, 42)));
+      assertEquals("BACKPRESSURE", read().get("cause"));
+      assertThrows(IllegalArgumentException.class, () -> new StageQueue("mean", 2, 1, 0));
+      registration.recovery(owner, head, first,
+          new PartitionHistory.Pause(head.partition(), 2, 2, "PARTITION_REPLAY_GAP"));
+      assertEquals("GAP", read().get("cause"));
+      assertEquals("PAUSED", read().get("instance"));
+      registration.recovery(owner, head, head, null);
+      registration.queues(owner, head, List.of());
+      registration.unconfirmed(owner, control.committed(2).frame());
+      var row = read();
+      assertEquals("UNCONFIRMED", row.get("commit"));
+      var query = new HashMap<String, String>();
+      for (String field : List.of("operationId", "version", "runScope", "groupId", "ownerEpoch")) {
+        query.put(field, row.get(field).toString());
+      }
+      var frame = (Map<?, ?>) ((List<?>)row.get("frames")).get(0);
+      frame.forEach((k,v) -> { if (!k.equals("state")) query.put(k.toString(), v.toString()); });
+      query.put("spaceId", space.value());
+      var inspect = (java.util.function.Supplier<String>) () ->
+          service.inspectFrame("viewer", space.value(), run.operation(), query).get("state");
+      assertEquals("COMMITTED", inspect.get());
+      assertEquals(head, control.head());
+      assertThrows(RunStartException.class, () -> service.inspectFrame("other", space.value(), run.operation(), query));
+      query.put("nextPosition", "999");
+      assertThrows(RunStartException.class, inspect::get);
+      query.put("nextPosition", Long.toString(head.nextPosition()));
+      control.assign(1, head, worker);
+      assertThrows(RunStartException.class, inspect::get);
+      assertEquals("COMMITTED", read().get("commit"));
+      assertEquals(List.of(), read().get("recovery"));
+    }
+  }
+
   @Test void frozenPlanSuppliesActualNodesAndTargetBinding() throws Exception {
     var bytes = Files.readAllBytes(Path.of("../docs/point-admission/frozen.json"));
     var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(bytes), new String(bytes, UTF_8));

@@ -23,6 +23,16 @@ async function fixture(req,res,next) {
   if (!pathname.startsWith('/api/')) return next();
   if (req.headers.authorization!=='Bearer '+'M'.repeat(40)) return send({code:'UNAUTHENTICATED'},401);
   if (pathname.endsWith('/operator-access')) return send({spaceId:'plant',actorId:'observer',graphWrite:false,upload:false,manage:false});
+  if (pathname==='/api/workbench/spaces/plant/graphs/pressure/sampling-trial' && state.capture) {
+    let body='';
+    for await (const chunk of req) body+=chunk;
+    const input=state.trial=JSON.parse(body);
+    const {base,rows,startMillis,endMillis,captureLimit,selectedNodeId}=input;
+    return send({graphId:'pressure',preview:null,simulatedPoints:[],fixture:{rows,startMillis,endMillis,captureLimit},
+      candidate:null,comparison:null,base:{version:base,complete:false,assertions:[],coverage:[],status:'NOT_EVALUATED',
+        evidence:{runScope:'isolated-scope',planFingerprint:base.planFingerprint,fixtureDigest:'sha256:'+'b'.repeat(64),
+          selectedNodeId,nodes:['input','mean'],observations:[],truncated:false,total:0,processed:rows.length}}});
+  }
   const base='/api/control/spaces/plant/runs';
   if (!pathname.startsWith(base)) return send({code:'NOT_FOUND'},404);
   const s=state;
@@ -30,6 +40,7 @@ async function fixture(req,res,next) {
     let json='';
     for await (const chunk of req) json+=chunk;
     const intent=JSON.parse(json);
+    if (pathname.endsWith('/captures') && s.capture) return send(s.capture(intent));
     s.posts.push(intent);
     if (s.revoked) return send({code:'FORBIDDEN'},403);
     if (s.conflict) return send({code:'CONTROL_REVISION_CONFLICT'},409);
@@ -744,5 +755,51 @@ test('运行收藏锁定节点与事件，失联不得通过历史恢复实时�
   await button(page,'刷新观测').click();
   await expect(rows(page)).toHaveCount(4);
   await expect(page.locator('.run-visits')).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+test('capture 服务限时取样按原节点停止，撤权清除，冻结不发运行命令',async({page})=>{
+  state.project=data=>{
+    const row=data.items[0]=pressureRun();
+    Object.assign(row,{graphRevision:'3',planFingerprint:'sha256:'+'1'.repeat(64)});
+    row.nodes.find(n=>n.nodeId==='mean').captureAvailable=true;
+  };
+  const calls=[];
+  let revoked=false;
+  state.capture=({target,windowId,stop})=>{
+    calls.push({target,windowId,stop});
+    return {windowId:'window-1',reason:stop?'STOPPED':revoked?'REVOKED':'ACTIVE',
+      sample:stop||revoked?null:{position:String(calls.length),
+        row:{sourceNodeId:'input',assetId:'P061',atMillis:16000,values:{inlet:0.5,outlet:0.9}}}};
+  };
+  await login(page);
+  await rows(page).filter({hasText:'GB20'}).click();
+  await page.locator('.graph-node[data-node-id="mean"] button').click();
+  const proof=page.getByRole('region',{name:'节点证据'});
+  await button(page,'限时取样').click();
+  await expect(proof).toContainText('取样中 · 1 条');
+  expect(calls[0].target).toMatchObject({operationId:'pressure-run',eventId:'pressure-20',groupId:'GB20',nodeId:'mean'});
+  await button(page,'停止取样').click();
+  await expect(button(page,'转隔离试算')).toBeVisible();
+  await expect.poll(()=>calls.at(-1).stop).toBe(true);
+  await capture(page,'capture-stop');
+  await button(page,'转隔离试算').click();
+  await expect(proof).toContainText('隔离运行 isolated-scope');
+  expect(state.trial).toMatchObject({base:{graphRevision:'3'},selectedNodeId:'mean',candidate:null,
+    startMillis:15999,endMillis:16000,rows:[{assetId:'P061',values:{inlet:0.5,outlet:0.9}}]});
+  expect(state.trial).not.toHaveProperty('operationId');
+  await capture(page,'capture-trial');
+  await button(page,'限时取样').click();
+  await expect(proof).toContainText('取样中 · 1 条');
+  revoked=true;
+  await expect(proof).toContainText('取样权限已撤销，样本已清除 · 0 条');
+  await expect(button(page,'转隔离试算')).toHaveCount(0);
+  await capture(page,'capture-revoked');
+  revoked=false;
+  await button(page,'限时取样').click();
+  await expect(proof).toContainText('取样中 · 1 条');
+  await button(page,'暂停观察').click();
+  await expect.poll(()=>calls.at(-1).stop).toBe(true);
+  await expect(button(page,'限时取样')).toBeDisabled();
   expect(state.posts).toEqual([]);
 });

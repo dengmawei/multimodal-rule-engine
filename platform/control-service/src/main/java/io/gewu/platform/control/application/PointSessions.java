@@ -218,6 +218,20 @@ public final class PointSessions implements AutoCloseable {
     return local(state).transferReport();
   }
 
+  /** 只查原操作对应的运行和冻结绑定。网络读取后再次核对控制修订，禁止查新目标替代旧责任。 */
+  Map<String,String> inspect(PointRunObservations.Scope location, String operation, Map<String,String> query) {
+    if (!space.equals(location.space())) return null;
+    var body = db.byOperation(space, operation);
+    if (body == null) return null;
+
+    var scope = new Scope(location.tenant(), location.org(), space, location.service());
+    var state = PointLifecycle.decode(body, scope);
+    if (!operation.equals(state.operation())) throw PointRunObservations.missing();
+    var result = PointRunObservations.lookup(local(state).view, sinks, query);
+    if (!body.equals(db.byOperation(space, operation))) throw PointRunObservations.missing();
+    return result;
+  }
+
   // 逆向差异只比较实际运行与上一次封存版本，不能用最新发布替代回退目标。
   PointCompatibility comparison(State state, Action action) {
     var destination = state.destination(action);
@@ -504,6 +518,12 @@ public final class PointSessions implements AutoCloseable {
             var grant = control.owner();
             control.submit(grant.worker(), update.prepare(grant.permit(), head));
             group = copy;
+            // 已提交的计算不受诊断失败影响。丢弃本次历史点，实时读取仍从日志核对。
+            try {
+              view.sample(grant, control.head());
+            } catch (RuntimeException unavailable) {
+              org.slf4j.LoggerFactory.getLogger(PointSessions.class).warn("POINT_HISTORY_UNAVAILABLE");
+            }
           }
           positions.put(partition, offset + 1);
         }

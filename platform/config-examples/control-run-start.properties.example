@@ -13,6 +13,8 @@ sample.profile-file=/controlled/control-sample-admission.json
 # 敏感样本读取的字段白名单，默认留空。显式允许 payload.字段、trace.字段及所需元数据；
 # 账户必须另具 READ,SAMPLE_RESULT_READ，例如只允许 payload.temperature,payload.count。
 # 班次视图可额外授权 payload.outsideReportMillis。结果为报告范围外时长合计，单位毫秒。
+# 运行节点限时取样还需在 Nacos 开启 diagnostic-capture-enabled，并授权 entityKey、eventTime 和全部输入角色。
+# 例如进出口压差仅允许 entityKey,eventTime,payload.inlet,payload.outlet。任一角色未授权时整条拒绝。
 sample.result-fields=
 # 捕获写入的效果上限由 Spring 配置 gewu.run-start.sample-capture-max-effects 控制，默认 8192。
 # CONTROL_SAMPLE_CAPTURE_MAX_EFFECTS 是服务环境变量，无需写入本普通 Properties 文件。

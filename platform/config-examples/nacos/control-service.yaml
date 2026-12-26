@@ -100,6 +100,8 @@ gewu:
     # 默认平台捕获。外部目标需固定连接器、幂等和查证能力及仓库外凭据，时间链路使用 V023。
     delivery-enabled: false
     audit-projection-enabled: false
+    # 限时取样默认关闭。仅在采样运行门、用户观测和样本读取授权、输入字段白名单齐备时启用。
+    diagnostic-capture-enabled: false
     sample-attempt-telemetry-enabled: false
     # 启用尝试遥测时，每次派发间隔 1000 毫秒。队列满时丢弃遥测标记。
     sample-attempt-queue-capacity: ${CONTROL_SAMPLE_ATTEMPT_QUEUE_CAPACITY:128}

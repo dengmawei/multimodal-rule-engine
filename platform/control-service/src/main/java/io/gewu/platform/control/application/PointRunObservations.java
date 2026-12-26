@@ -9,6 +9,9 @@ import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.SampleObservation.Viewer;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.plan.PartitionCommit;
+import io.gewu.platform.plan.PartitionHistory;
+import io.gewu.platform.control.application.PartitionCoordinator.Grant;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.ResultDelivery.Target;
@@ -75,6 +78,7 @@ public final class PointRunObservations {
 
   private final PointSessions sessions;
   private final SamplingLifecycle sampling;
+  private final DiagnosticCapture captures;
 
   public PointRunObservations(BiFunction<String, String, Viewer> authorize) {
     this(authorize, null);
@@ -86,6 +90,12 @@ public final class PointRunObservations {
 
   public PointRunObservations(BiFunction<String, String, Viewer> authorize,
                               PointSessions sessions, SamplingLifecycle sampling) {
+    this(authorize, sessions, sampling, null);
+  }
+
+  public PointRunObservations(BiFunction<String, String, Viewer> authorize, PointSessions sessions,
+                              SamplingLifecycle sampling, DiagnosticCapture captures) {
+    this.captures = captures;
     this.sampling = sampling;
     this.sessions = sessions;
     this.authorize = authorize;
@@ -97,6 +107,16 @@ public final class PointRunObservations {
     var registration = new Registration(key, run, control, latest, sinks);
     if (runs.putIfAbsent(key, registration) != null) throw new IllegalStateException("POINT_RUN_ALREADY_TRACKED");
     return registration;
+  }
+
+  /** 宿主实测的有界阶段队列。等待时长是入队后的单调时钟差，和采样有效期独立。 */
+  public record StageQueue(String stageId, int depth, int capacity, long waitMillis) {
+    public StageQueue {
+      new Identity(stageId);
+      if (depth < 0 || depth > capacity || capacity < 1 || waitMillis < 0) {
+        throw new IllegalArgumentException("INVALID_STAGE_QUEUE");
+      }
+    }
   }
 
   public final class Registration implements AutoCloseable {
@@ -116,6 +136,27 @@ public final class PointRunObservations {
 
     public void failed(Identity worker, Permit permit, Boundary before, Input input, Failure reason) {
       view.failed(worker, permit, before, input, reason);
+    }
+
+    // 只有持有登记的宿主能提供观测。浏览器读取不会采样、暂停或确认提交。
+    public void sample(Grant owner, Boundary head) {
+      requireCurrent();
+      view.sample(owner, head);
+    }
+
+    public void queues(Grant owner, Boundary head, List<StageQueue> queues) {
+      requireCurrent();
+      view.queues(owner, head, queues);
+    }
+
+    public void recovery(Grant owner, Boundary head, Boundary checkpoint, PartitionHistory.Pause gap) {
+      requireCurrent();
+      view.recovery(owner, head, checkpoint, gap);
+    }
+
+    public void unconfirmed(Grant owner, PartitionCommit original) {
+      requireCurrent();
+      view.unconfirmed(owner, original);
     }
 
     /** 不关闭协调器。分区日志及目标由运行宿主管理，迟到释放不得移除后继。 */
@@ -149,7 +190,8 @@ public final class PointRunObservations {
       registration.requireCurrent();
     }
     if (sessions != null) rows.addAll(sessions.observations(bearer, scope));
-    if (sampling != null) rows.addAll(sampling.observations(bearer, scope));
+    if (sampling != null) rows.addAll(sampling.observations(bearer, scope,
+        captures != null && captures.allowed(bearer, viewer)));
     if (rows.size() > 128) throw new RunStartException("OBSERVATION_LIMIT", 503);
     rows.sort(Comparator.comparing((Map<String, Object> item) -> item.get("operationId").toString())
         .thenComparing(item -> item.get("groupId").toString()));
@@ -169,17 +211,27 @@ public final class PointRunObservations {
     var viewer = authorize.apply(bearer, space);
     var key = new Key(scope(viewer, space), operation, query.get("groupId"));
     var registration = runs.get(key);
-    if (registration == null) throw missing();
+    Map<String,String> result;
+    if (registration != null) {
+      result = lookup(registration.view, registration.sinks, query);
+      registration.requireCurrent();
+    } else {
+      result = sessions == null ? null : sessions.inspect(key.scope(), operation, query);
+      if (result == null && sampling != null) result = sampling.inspect(key.scope(), operation, query);
+      if (result == null) throw missing();
+    }
+    scope(viewer, space);
+    return result;
+  }
 
-    var status = registration.view.unconfirmed(query);
+  static Map<String,String> lookup(PointRunView view, Map<Target,Sink> sinks, Map<String,String> query) {
+    var status = view.unconfirmed(query);
     var attempt = status.progress().attempt();
-    var sink = registration.sinks.get(attempt.target());
+    var sink = sinks.get(attempt.target());
     if (sink == null || !status.endpoint().equals(sink.endpoint())) throw missing();
 
     var reply = sink.query(attempt);
-    registration.requireCurrent();
-    if (!status.equals(registration.view.unconfirmed(query))) throw missing();
-    scope(viewer, space);
+    if (!status.equals(view.unconfirmed(query))) throw missing();
 
     var result = new HashMap<>(query);
     if (reply.finding() == Finding.APPLIED) {
@@ -188,6 +240,32 @@ public final class PointRunObservations {
       result.put("receiptId", proof.receiptId().value());
     } else result.put("state", reply.finding().name());
     return result;
+  }
+
+  public Map<String, String> inspectFrame(String bearer, String space, String operation, Map<String, String> query) {
+    var viewer = authorize.apply(bearer, space);
+    var key = new Key(scope(viewer, space), operation, query.get("groupId"));
+    var registration = runs.get(key);
+    if (registration == null) throw missing();
+
+    var result = registration.view.inspectFrame(query);
+    registration.requireCurrent();
+    scope(viewer, space);
+    return result;
+  }
+
+  public DiagnosticCapture.Reply capture(String bearer, String space, DiagnosticCapture.Request request) {
+    var viewer = authorize.apply(bearer, space);
+    var scope = scope(viewer, space);
+    if (sampling == null || captures == null) throw missing();
+    return captures.poll(bearer, viewer, scope, request, () -> {
+      var sample = sampling.capture(scope, request.target());
+      // 固定会话读取可能跨越撤权。返回前同时复核观测身份和样本字段权限。
+      var current = authorize.apply(bearer, space);
+      if (!scope.equals(scope(current, space)) || !viewer.actorId().equals(current.actorId()))
+        throw new RunStartException("SCOPE_DENIED", 403);
+      return sample;
+    });
   }
 
   static RunStartException missing() { return new RunStartException("POINT_OBSERVATION_NOT_FOUND", 404); }

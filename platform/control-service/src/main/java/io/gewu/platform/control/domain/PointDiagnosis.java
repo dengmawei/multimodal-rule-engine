@@ -72,7 +72,7 @@ public final class PointDiagnosis {
   }
 
   public record Member(String assetId, String state, String lastValidAt) {
-    public boolean missing() { return !"VALID".equals(state); }
+    public boolean missing() { return !"VALID".equals(state) && !"RECOVERED".equals(state); }
   }
 
   /** 与 Worker 的有效期边界一致，采用已提交采样时间。浏览器刷新时间不能让成员过期。 */

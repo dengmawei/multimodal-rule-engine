@@ -1,0 +1,169 @@
+{
+  "last": {
+    "windowId": "8ea873ab-a082-4178-9856-3f52c57e8e77",
+    "reason": "REVOKED",
+    "sample": null
+  },
+  "first": {
+    "windowId": "8ea873ab-a082-4178-9856-3f52c57e8e77",
+    "reason": "ACTIVE",
+    "sample": {
+      "position": "1",
+      "row": {
+        "sourceNodeId": "source",
+        "assetId": "P101",
+        "atMillis": 1000,
+        "values": {
+          "inlet": 0.5,
+          "outlet": 1.2
+        }
+      }
+    }
+  },
+  "overview": {
+    "spaceId": "plant",
+    "observedAt": "2026-12-26T07:09:09.286961300Z",
+    "sequence": "1798268949286",
+    "fresh": true,
+    "items": [
+      {
+        "operationId": "run-41dface8-db8d-4b5e-bcb0-2a15a3ffef83",
+        "runScope": "run-41dface8-db8d-4b5e-bcb0-2a15a3ffef83",
+        "graphId": "pressure",
+        "title": "pressure",
+        "groupId": "G1",
+        "version": "V7",
+        "latestVersion": "V7",
+        "ownerEpoch": "1",
+        "controlRevision": "2",
+        "instance": "RUNNING",
+        "observedAt": "2026-12-26T07:09:09.279107800Z",
+        "actions": [
+          "PAUSE",
+          "STOP"
+        ],
+        "calculation": "NORMAL",
+        "cause": "NONE",
+        "commit": "COMMITTED",
+        "delivery": "NONE",
+        "changes": [],
+        "history": [],
+        "nodes": [
+          {
+            "nodeId": "source",
+            "operatorType": "asset.input",
+            "state": "NORMAL",
+            "captureAvailable": true
+          },
+          {
+            "nodeId": "join",
+            "operatorType": "asset.associate",
+            "state": "UNOBSERVED"
+          },
+          {
+            "nodeId": "calc",
+            "operatorType": "field.arithmetic",
+            "state": "UNOBSERVED"
+          },
+          {
+            "nodeId": "http",
+            "operatorType": "gewu.result.publish",
+            "state": "UNOBSERVED"
+          },
+          {
+            "nodeId": "point",
+            "operatorType": "gewu.result.publish",
+            "state": "UNOBSERVED"
+          }
+        ],
+        "edges": [
+          {
+            "edgeId": "calc.input",
+            "from": {
+              "nodeId": "join",
+              "portId": "row"
+            },
+            "to": {
+              "nodeId": "calc",
+              "portId": "input"
+            }
+          },
+          {
+            "edgeId": "http.result",
+            "from": {
+              "nodeId": "calc",
+              "portId": "row"
+            },
+            "to": {
+              "nodeId": "http",
+              "portId": "result"
+            }
+          },
+          {
+            "edgeId": "join.inlet",
+            "from": {
+              "nodeId": "source",
+              "portId": "inlet"
+            },
+            "to": {
+              "nodeId": "join",
+              "portId": "inlet"
+            }
+          },
+          {
+            "edgeId": "join.outlet",
+            "from": {
+              "nodeId": "source",
+              "portId": "outlet"
+            },
+            "to": {
+              "nodeId": "join",
+              "portId": "outlet"
+            }
+          },
+          {
+            "edgeId": "point.result",
+            "from": {
+              "nodeId": "calc",
+              "portId": "row"
+            },
+            "to": {
+              "nodeId": "point",
+              "portId": "result"
+            }
+          }
+        ],
+        "members": [
+          {
+            "assetId": "P101",
+            "state": "VALID",
+            "lastValidAt": null,
+            "invalidReason": null
+          }
+        ],
+        "queues": [],
+        "sources": [],
+        "deliveries": [],
+        "frames": [
+          {
+            "frameDigest": "sha256:4bb24efc9641afc5ded1ca77eabb6e2fcf062d2112ccd61bd8bd6acd89180bae",
+            "state": "COMMITTED",
+            "partitionId": "unit-1ee2ba82ff21d6e43b3c634eb11d891e413bec7912fd8865bec51b841ff0dd1e",
+            "commitSeq": "1",
+            "stageId": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6",
+            "nextPosition": "1"
+          }
+        ],
+        "recovery": [],
+        "graphRevision": "7",
+        "planFingerprint": "sha256:2a53ade6af7047edd547e93083c6adf3a43b5f1e96ebd3069d036cbfdd894d37",
+        "eventId": "event",
+        "nodeId": "source",
+        "eventExpired": false,
+        "frameObservedAt": "2026-12-26T07:09:09.179Z",
+        "expectedMembers": 1,
+        "reason": ""
+      }
+    ]
+  }
+}

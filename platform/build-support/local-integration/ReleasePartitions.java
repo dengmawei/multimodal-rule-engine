@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.gewu.examples.fields.DataInput;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.DataStreamJsonCodec;
+import io.gewu.platform.json.SamplingEventJsonCodec;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.workbench.graph.application.ReleaseTrial;
@@ -156,6 +157,32 @@ public final class ReleasePartitions {
     Files.writeString(folder.resolve(peer.target.targetId().value() + ".json"), JSON.writeValueAsString(effects));
   }
 
+  /** 从正式已提交事件核对回环来源原文。概况不暴露原值，按原事件取样不得推进分区。 */
+  private SamplingTrial.Row capture(PreparationLedger ledger, SamplingActivation grant, String group,
+                                    String raw, List<RunDiagnostics.Member> members) {
+    var head = journal.head();
+    var trigger = journal.committed(head.commitSeq()).steps().get(0).trigger();
+    var now = System.currentTimeMillis();
+    var frame = new RunDiagnostics.Frame(owner, head, group, trigger.itemId().value(), "source",
+        now, now + 15000, members, null, List.of(), true);
+    ledger.observe(grant.ready().commandId(), frame, journal, batch -> {
+      var step = batch.steps().get(0);
+      var event = new SamplingEventJsonCodec().readEvent(new String(PartitionUpdate.decode(step.source()), UTF_8));
+      var report = event.reports().get(0);
+      assertEquals(trigger.itemId(), SamplingEventJsonCodec.sampleGroupId(event));
+      assertEquals(report.payloadDigest(), PackageDigest.ofBytes(raw.getBytes(UTF_8)));
+      var values = JSON.readTree(raw).get("properties");
+      return new SamplingTrial.Row("source", event.rule().subjectId().value(), report.timestampMillis(),
+          Map.of("inlet", values.get("inlet").asDouble(), "outlet", values.get("outlet").asDouble()));
+    });
+    var overview = ledger.diagnostics(new RunDiagnostics.Query(grant.ack(), null, null, null));
+    assertEquals(List.of(frame), overview.frames());
+    assertNull(overview.sample());
+    var selected = ledger.diagnostics(new RunDiagnostics.Query(grant.ack(), group, "source", frame.eventId()));
+    assertEquals(head, journal.head());
+    return selected.sample();
+  }
+
   public static void verify(PreparationLedger ledger, SamplingActivation grant, ExecutionPlan plan,
       DataStreamContract stream, MultiRoleSnapshot snapshot, Path folder, Consumer<Permit> check, ReleaseTrial trial)
       throws Exception {
@@ -181,6 +208,8 @@ public final class ReleasePartitions {
         changed.deliver(notify, check);
         var resolver = snapshot.resolver();
         var heads = new ArrayList<Object>();
+        var latest = new LinkedHashMap<String, RunDiagnostics.Member>();
+        var samples = new ArrayList<SamplingTrial.Row>();
         for (int n = 0; n < ROWS.size(); n++) {
           var row = ROWS.get(n);
           var device = new Identity("D" + row.assetId().substring(1));
@@ -215,6 +244,13 @@ public final class ReleasePartitions {
               inbox.computeIfAbsent(message.stage(), ignored -> new ArrayList<>()).add(message);
           }
 
+          latest.put(row.assetId(), new RunDiagnostics.Member(row.assetId(), RunDiagnostics.State.VALID,
+              Instant.ofEpochMilli(row.atMillis()).toString(), null));
+          var sample = byNode.get("source").capture(ledger, grant, snapshot.ref().groupId().value(),
+              raw, List.copyOf(latest.values()));
+          assertEquals(row, sample);
+          samples.add(sample);
+
           if (n == 1) {
             var before = point.read(grant, 1);
             var cut = byStage.values().stream().map(c -> c.journal.head()).toList();
@@ -225,6 +261,7 @@ public final class ReleasePartitions {
             heads.add(Map.of("before", cut, "after", byStage.values().stream().map(c -> c.journal.head()).toList()));
           }
         }
+        Files.writeString(folder.resolve("confirmed-samples.json"), JSON.writeValueAsString(samples));
         var events = point.read(grant, 3);
         Files.writeString(folder.resolve("points.json"), JSON.writeValueAsString(events));
         Files.writeString(folder.resolve("isolation.json"), JSON.writeValueAsString(heads));

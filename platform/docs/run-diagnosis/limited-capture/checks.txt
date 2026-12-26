@@ -1,0 +1,68 @@
+2026-12-26  Asia/Shanghai
+Java 17  /  Maven 3.9.10  /  Node 24.14.1
+48be346  合并订阅变更后定向回归
+PointStreamTest  5 passed
+PointSubscriptionIT  1 passed
+PointSubscriptionTest  5 passed
+SamplingCompilationTest  10 passed
+SamplingTrialJointIT  3 passed
+SamplingTrialsTest  3 passed
+PointActivityTest  4 passed
+DiagnosticCaptureTest  4 passed
+PartitionCoordinatorTest  18 passed
+PointRunObservationsTest  7 passed
+SamplingGateTest  1 passed
+SamplingObservationTest  2 passed
+EngineeringGuardsTest  8 passed
+SamplingAdmissionIT  1 passed
+
+MySQL 8.0.46
+PASS sampling admission
+
+Chrome, Kafka 4.1.2, HTTP A/B
+ok 1 tests\browser\pump-journey.spec.mjs:100:40 › local 百泵补绑、三条运行与原回执查证 (1.3m)
+ok 2 tests\browser\pump-journey.spec.mjs:100:40 › hybrid 百泵补绑、三条运行与原回执查证 (1.2m)
+ok 3 tests\browser\pump-journey.spec.mjs:267:1 › 压差独立时序，读取 Kafka 接管后逐点核对的资产观测 (2.6s)
+ok 4 tests\browser\pump-journey.spec.mjs:280:1 › 压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读 (2.6s)
+4 passed (2.7m)
+
+运行页面与工作台
+run-monitor.spec.mjs  23 passed
+capture 追加转试算校验  1 passed
+unit  203 passed
+vue-tsc + vite build  passed
+
+48be346  Maven verify (serial)  BUILD SUCCESS  23 modules
+020a640  合并双泵正式运行后定向回归  72 passed
+PointStreamTest  5 passed
+PointSubscriptionIT  1 passed
+PointSubscriptionTest  5 passed
+SamplingCompilationTest  11 passed
+SamplingTrialJointIT  3 passed
+SamplingTrialsTest  3 passed
+PointActivityTest  4 passed
+DiagnosticCaptureTest  4 passed
+PartitionCoordinatorTest  18 passed
+PointRunObservationsTest  7 passed
+SamplingGateTest  1 passed
+SamplingObservationTest  2 passed
+EngineeringGuardsTest  8 passed
+
+8e8afc9  独立临时库、双泵、回环 Kafka、双接收端
+PASS pressure release
+6 confirmed samples, 6 partition boundaries unchanged during isolated trial
+archive 6, notify 4, backlog 0 on both
+
+ea14aa8  合并版本交接后回归
+vue-tsc + vite build  passed
+unit  210 passed
+run-monitor.spec.mjs  24 passed
+control-service  48 passed
+PointActivityTest  4 passed
+DiagnosticCaptureTest  4 passed
+PartitionCoordinatorTest  18 passed
+PointRuleTest  11 passed
+PointRunObservationsTest  7 passed
+SamplingGateTest  1 passed
+SamplingObservationTest  2 passed
+TransferProjectionTest  1 passed
