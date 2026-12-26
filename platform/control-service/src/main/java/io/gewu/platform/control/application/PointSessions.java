@@ -6,6 +6,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.domain.PointCompatibility;
 import io.gewu.platform.control.ingress.KafkaAcquisitionSource;
 import io.gewu.platform.control.persistence.*;
 import io.gewu.platform.json.DataStreamJsonCodec;
@@ -96,12 +97,16 @@ public final class PointSessions implements AutoCloseable {
   }
 
   /** 调用者已锁定规则。直接重读事务日志，避免依赖尚未安装到内存的最后一帧。 */
-  Segment seal(State state, Material candidate) {
+  Segment seal(State state, Material candidate, Action action) {
     var current = new PartitionRun(state, false);
     var targets = describe(state, candidate).running().targets();
     for (var partition : current.partitions) {
       for (var status : partition.observe().deliveries()) {
         var progress = status.progress();
+        // 核对页打开后仍可能丢失回执。逆向交接必须等原尝试查清，正向保留目标时仍可移交旧责任。
+        if (action == Action.ROLLBACK && progress.state() == ResultDelivery.State.UNKNOWN) {
+          throw new RunStartException("PREVIOUS_TARGET_UNSETTLED", 409);
+        }
         if (progress.state() != ResultDelivery.State.ACKNOWLEDGED && !targets.contains(progress.delivery().target())) {
           throw new RunStartException("PREVIOUS_TARGET_UNSETTLED", 409);
         }
@@ -227,6 +232,15 @@ public final class PointSessions implements AutoCloseable {
     return result;
   }
 
+  // 逆向差异只比较实际运行与上一次封存版本，不能用最新发布替代回退目标。
+  PointCompatibility comparison(State state, Action action) {
+    var destination = state.destination(action);
+    var report = PointCompatibility.compare(state.run(), destination, space);
+    if (!report.compatible()) return report;
+    var changes = local(state).run.running().changes(describe(state, destination).running());
+    return new PointCompatibility(report.from(), report.to(), report.affected(), changes);
+  }
+
   public List<Map<String,Object>> observations(String bearer, PointRunObservations.Scope location) {
     if (!space.equals(location.space())) return List.of();
     var scope = new Scope(location.tenant(), location.org(), space, location.service());
@@ -244,8 +258,7 @@ public final class PointSessions implements AutoCloseable {
       row.put("transfer", partition.transferReport());
       for (var action : state.actions()) {
         if (action.transfer()) {
-          row.put(action.name(), io.gewu.platform.control.domain.PointCompatibility.compare(
-              state.run(), state.destination(action), space));
+          row.put(action.name(), comparison(state, action));
         }
       }
       row.put("instance", state.status().name());
@@ -255,6 +268,24 @@ public final class PointSessions implements AutoCloseable {
       rows.add(row);
     }
     return rows;
+  }
+
+  /** 只读分区证据，按观测时的精确帧号读取，不使用另一次读取的最新头。 */
+  static Map<String, Object> partitionProgress(PartitionCoordinator control, PartitionCoordinator.Observation observed) {
+    var head = observed.head();
+    var progress = new LinkedHashMap<String, Object>();
+    progress.put("stageId", head.partition().stageId().value());
+    progress.put("partitionId", head.partition().partitionId().value());
+    progress.put("startPosition", Long.toString(observed.start().nextPosition()));
+    progress.put("nextPosition", Long.toString(head.nextPosition()));
+    progress.put("commitSeq", Long.toString(head.commitSeq()));
+    progress.put("frameDigest", head.frameDigest().value());
+    if (head.commitSeq() > 0) {
+      var last = control.committed(head.commitSeq()).frame();
+      progress.put("lastPosition", Long.toString(last.input().position()));
+      progress.put("stateOnly", last.outbox().isEmpty());
+    }
+    return progress;
   }
 
   private final class PartitionRun implements PartitionCoordinator.Access {
@@ -365,8 +396,12 @@ public final class PointSessions implements AutoCloseable {
             "commitSeq", Long.toString(end.commitSeq()), "nextPosition", Long.toString(end.nextPosition()),
             "frameDigest", end.frameDigest().value(), "deliveries", deliveries));
       }
-      var head = control.head();
+      // 同一观测内取提交头和队首责任。仅状态帧由原帧证明，不能根据待交付列表为空推断。
+      var observed = control.observe();
+      var head = observed.head();
       return Map.of("segments", rows, "commitSeq", Long.toString(head.commitSeq()),
+          "partitions", List.of(partitionProgress(control, observed)),
+          "deliveries", observed.deliveries().stream().map(PointRunView::deliveryIdentity).toList(),
           "nextPosition", Long.toString(head.nextPosition()), "frameDigest", head.frameDigest().value());
     }
 

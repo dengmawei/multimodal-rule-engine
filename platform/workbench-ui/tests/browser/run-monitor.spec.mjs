@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {projection} from '../run-fixture.mjs';
+import {handover} from '../transfer-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
@@ -470,6 +471,47 @@ test('commands 确认后单写，按原请求查证，授权变化和竞争拒�
   await button(page,'结束核对').click();
   await expect(page.locator('.obs-commands')).toContainText('当前仅可观察');
   expect(state.posts.map(p=>p.action)).toEqual(['PAUSE','RESUME','STOP','PAUSE']);
+});
+test('双分区交接保留旧责任，查证后按独立进度评估且不触发写入',async({page})=>{
+  const options={};
+  state.project=({items})=>{
+    const row=handover(options);
+    Object.assign(items[0],row,{frames:row.transfer.partitions.filter(p=>p.lastPosition)});
+  };
+  await login(page,'run&operation=op-1&group=G1');
+  const report=page.getByRole('region',{name:'版本交接'});
+  const shot=async name=>{
+    if(evidence)await report.screenshot({path:evidence+'/'+name+'.png'});
+  };
+  await expect(report).toContainText('回退受限');
+  await expect(report).not.toContainText('预计回退接续位置');
+  await report.locator('summary').first().click();
+  await expect(report).toContainText('原尝试 original-52');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  await shot('unsettled');
+  options.confirmed=true;
+  await button(page,'重查交接记录').click();
+  await expect(report).toContainText('回执 receipt-52');
+  await expect(report).not.toContainText('回退受限');
+  await expect(report).toContainText('p0 从 54 开始');
+  await expect(report).toContainText('p1 从 38 开始');
+  const p0=report.locator('.line').filter({hasText:'pressure / p0'});
+  await expect(p0).toContainText('53 · 仅更新状态');
+  await expect(p0.locator('.next')).toHaveText('54');
+  await expect(p0.getByText('55',{exact:true})).toBeVisible();
+  await expect(report.locator('.line').filter({hasText:'pressure / p1'}).locator('.next')).toHaveText('38');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  await shot('positions');
+  options.incompatible=true;
+  await button(page,'刷新观测').click();
+  await expect(report.getByRole('alert')).toContainText('逆向不兼容');
+  await expect(report).not.toContainText('预计回退接续位置');
+  await expect(report).toContainText('P061 来源绑定已变更');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await shot('blocked');
+  expect(state.posts).toEqual([]);
 });
 test('版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认',async({page})=>{
   let actions=[],to='V4';

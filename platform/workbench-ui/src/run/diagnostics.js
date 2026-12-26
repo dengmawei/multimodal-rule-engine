@@ -8,15 +8,58 @@ export const causes = {
 export const transfers = {ACTIVATE:'切换版本',ROLLBACK:'回退版本'};
 export const actions = {PAUSE:'暂停规则', RESUME:'恢复规则', STOP:'停止规则',...transfers};
 
+// 两个入口共用回退限制。查证提示不改变责任，只有后续权威观测可解除限制。
+export function rollbackLimit(row){
+  const transfer=row.transfer;
+  if(!row.ROLLBACK||!transfer)return '';
+  if(row.ROLLBACK.affected.length)return '逆向不兼容，禁止在线回退。';
+  if(row.commit==='UNCONFIRMED'||row.frames?.some(f=>f.state==='UNCONFIRMED'))
+    return '提交待核实，请查证原帧后重新评估。';
+  const blocked=['UNKNOWN','CONFLICT','REJECTED'];
+  const unresolved=item=>blocked.includes(item.state);
+  if(blocked.includes(row.delivery)||row.deliveries?.some(unresolved)||transfer.deliveries?.some(unresolved)||
+    transfer.segments.some(s=>s.deliveries.some(unresolved)))
+    return '回退受限。请先查证原尝试，等待控制端确认回执。';
+  if(!row.deliveries&&!transfer.deliveries)return '缺少当前交付记录，请重查版本。';
+  if(transfer.segments.at(-1)?.version!==row.ROLLBACK.to)return '缺少上一次交接依据，禁止在线回退。';
+  return '';
+}
+
 // 运行身份不随版本改变，目标由服务器按原控制修订选择。缺少差异报告时禁止确认。
 export function transferable(row,action){
   const report=row?.[action];
   return row?.instance==='RUNNING'&&Array.isArray(row.actions)&&row.actions.includes(action)
     &&report?.from===(row.version??row.run?.version)&&!!report?.to&&report.from!==report.to
     &&(action!=='ACTIVATE'||report.to===(row.latestVersion??row.published?.version))
-    &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer;
+    &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer
+    &&(action!=='ROLLBACK'||!rollbackLimit(row))
+    // 现有命令回执只有一个切点，不能用它确认多分区决定。
+    &&(!row.transfer.partitions||row.transfer.partitions.length===1);
 }
-export function checkTransfer(row){
+const partitionKey=p=>JSON.stringify([identity(p.stageId),identity(p.partitionId)]);
+function checkProgress(parts,previous){
+  unique(parts,partitionKey);
+  requireValid(parts.length>0);
+  const prior=new Map(previous?.map(p=>[partitionKey(p),p]));
+  if(previous)requireValid(parts.length===prior.size);
+  for(const p of parts){
+    checkFrame(p);
+    const start=revision(p.startPosition),next=revision(p.nextPosition);
+    if(p.commitSeq==='0')requireValid(start===next&&p.lastPosition==null&&p.stateOnly==null);
+    else requireValid(start<=revision(p.lastPosition)&&revision(p.lastPosition)<next&&typeof p.stateOnly==='boolean');
+    if(p.acceptedNextPosition!=null)requireValid(revision(p.acceptedNextPosition)>=next);
+    const old=prior.get(partitionKey(p));
+    if(previous)requireValid(old&&next>=revision(old.nextPosition));
+  }
+}
+function checkResponsibilities(items){
+  unique(items,d=>identity(d.effectId));
+  for(const item of items){
+    checkDelivery(item);
+    requireValid(['PENDING','UNKNOWN','ACKNOWLEDGED','CONFLICT','REJECTED'].includes(item.state));
+  }
+}
+export function checkTransfer(row,previous){
   for(const action of Object.keys(transfers)){
     const report=row[action];
     if(!report)continue;
@@ -27,17 +70,45 @@ export function checkTransfer(row){
     report.affected.forEach(identity);
   }
   if(!row.transfer)return;
-  revision(row.transfer.commitSeq);
-  revision(row.transfer.nextPosition);
-  for(const segment of row.transfer.segments){
+  const {partitions,segments,deliveries,commitSeq,nextPosition}=row.transfer;
+  if(deliveries!=null)checkResponsibilities(deliveries);
+  if(partitions!=null)checkProgress(partitions,previous?.transfer?.partitions);
+  else requireValid(!previous?.transfer?.partitions);
+  if(!partitions||partitions.length===1){
+    revision(commitSeq);
+    revision(nextPosition);
+    if(partitions)requireValid(partitions[0].nextPosition===nextPosition&&partitions[0].commitSeq===commitSeq);
+    if(previous?.transfer?.nextPosition!=null)requireValid(revision(nextPosition)>=revision(previous.transfer.nextPosition));
+  }
+  requireValid(Array.isArray(segments));
+  // 每个阶段的逻辑分区独立核对，不能把另一分区的较大位点当成本分区的进度。
+  const heads=new Map(partitions?.map(p=>[partitionKey(p),p]));
+  const sealed=new Map();
+  for(const segment of segments){
     identity(segment.version);
-    revision(segment.epoch);
-    revision(segment.nextPosition);
-    for(const item of segment.deliveries){
-      identity(item.effectId);
-      identity(item.targetId);
-      if(item.attemptId)identity(item.attemptId);
+    const key=partsKey(segment);
+    const old=sealed.get(key);
+    requireValid(revision(segment.epoch)>(old?.epoch??0n)&&revision(segment.epoch)<revision(row.ownerEpoch));
+    revision(segment.commitSeq);
+    const cut=revision(segment.nextPosition);
+    const head=heads.get(key);
+    requireValid(cut>=(old?.cut??0n)&&cut<=revision(head?head.startPosition:nextPosition));
+    sealed.set(key,{epoch:revision(segment.epoch),cut,version:segment.version});
+    checkResponsibilities(segment.deliveries);
+  }
+  // 已交接的每个分区都要有同一来源版本的封存记录，缺失时不能展示可接续结论。
+  if(segments.length){
+    for(const [key,head] of heads){
+      const predecessor=sealed.get(key);
+      requireValid(predecessor?.cut===revision(head.startPosition)&&predecessor.version===segments.at(-1).version);
     }
+  }
+  function partsKey(segment){
+    if(!partitions)return '';
+    if(partitions.length===1&&!segment.stageId&&!segment.partitionId)return partitionKey(partitions[0]);
+    const key=partitionKey(segment);
+    requireValid(heads.has(key));
+    return key;
   }
 }
 const labels = {
@@ -143,7 +214,8 @@ export function checkProjection(space,data,previous) {
     revision(row.ownerEpoch);
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
-    checkTransfer(row);
+    const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
+    checkTransfer(row,old?.runScope===row.runScope?old:null);
     checkSample(row);
     requireValid(Date.parse(row.observedAt)<=Date.parse(data.observedAt));
     unique(row.history,s=>s.observedAt);
@@ -155,7 +227,6 @@ export function checkProjection(space,data,previous) {
         if (Object.hasOwn(sample,field)) requireValid(sample[field]===row[field]);
       }
     }
-    const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
     if (old?.runScope===row.runScope) {
       requireValid(Date.parse(row.observedAt)>=Date.parse(old.observedAt) &&
         revision(row.ownerEpoch)>=revision(old.ownerEpoch) &&

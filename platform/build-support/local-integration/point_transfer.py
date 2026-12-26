@@ -12,7 +12,7 @@ import uuid
 from confluent_kafka import Producer
 import pymysql
 
-from fixture import HOST, PLATFORM, check, port, properties, request, secret, stop, write
+from fixture import HOST, PLATFORM, UnexpectedStatus, check, port, properties, request, secret, stop, write
 from point_workbench import browser, setup
 
 
@@ -69,7 +69,7 @@ def receiver_proof(root, output, evidence):
 
 def verify_transfer(env, output):
     resources = {}
-    _, data = setup(env, lifecycle=resources)
+    _, data = setup(env, lifecycle=resources, planning_budget_millis=env.tools.planning_budget_millis)
     graph = browser(data, output, "create")["graph"]
     space = data["snapshot"]["ref"]["spaceId"]
     base = "/api/control/spaces/" + space
@@ -177,6 +177,29 @@ def verify_transfer(env, output):
     check(active["ownerEpoch"] == "2" and active["operationId"] == run, "wrong owner")
     check(active["transfer"]["segments"][0]["deliveries"] == before["deliveries"], "lost obligation")
     perform("previous", monitor=True)
+    # 绕开界面直接提交同修订回退，验证锁内也会拦截原目标的未知回执。
+    rollback = dict(action="ROLLBACK", requestId=str(uuid.uuid4()), operationId=run, runScope=run,
+                    ownerEpoch=active["ownerEpoch"], controlRevision=active["controlRevision"], version="V4")
+    # 正式准备可能长于测试客户端的 15 秒等待。只发一次，超时后只能按原身份读取终局决定。
+    commands_path = "/runs/" + run + "/commands"
+    try:
+        refusal = api(commands_path, rollback)
+    except TimeoutError:
+        print("rollback awaiting original request", flush=True)
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                refusal = api(commands_path + "/" + rollback["requestId"])
+                break
+            except UnexpectedStatus as pending:
+                if pending.actual != 202 or time.monotonic() >= deadline:
+                    raise
+                check(json.loads(pending.data)["requestId"] == rollback["requestId"], "wrong pending request")
+                time.sleep(.5)
+    check(all(refusal.get(k) == v for k, v in rollback.items()) and refusal["phase"] == "REJECTED",
+          "wrong rollback receipt")
+    check(refusal["reason"] == "PREVIOUS_TARGET_UNSETTLED", "rollback bypassed unresolved receipt")
+    evidence["blockedRollback"] = refusal
     send(3, 3)
     wait("both", 4, "V4", lambda row: any(d["state"] == "ACKNOWLEDGED" and d["targetId"] == "B"
                                         for d in row["deliveries"]))
@@ -198,6 +221,9 @@ def verify_transfer(env, output):
     perform("again", "ACTIVATE")
     send(6, 4)
     silent = wait("silent", 5, "V4")
+    progress, = silent["transfer"]["partitions"]
+    check(progress["stateOnly"] and progress["lastPosition"] == "4" and progress["nextPosition"] == "5",
+          "state-only head not projected")
     check(silent["transfer"]["commitSeq"] == "1" and not silent["deliveries"], "state-only frame missing")
     back = perform("reverse", "ROLLBACK")
     check(back["transfer"]["nextPosition"] == "5", "rollback rewound state")
