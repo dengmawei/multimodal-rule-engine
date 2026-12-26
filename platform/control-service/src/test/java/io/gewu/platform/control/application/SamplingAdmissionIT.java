@@ -10,6 +10,10 @@ import io.gewu.platform.asset.AssetDirectory.*;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.AssetBindingSnapshot.ReadScope;
 import io.gewu.platform.control.api.SamplingLifecycleController;
+import io.gewu.platform.control.api.PointRunObservationController;
+import io.gewu.platform.control.domain.SampleObservation;
+import io.gewu.platform.control.domain.SampleResultPolicy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -222,6 +226,7 @@ class SamplingAdmissionIT {
       var response = mvc.perform(get("/api/control/spaces/plant/point-rules/pressure/commands/start")
           .header("Authorization", TOKEN)).andExpect(status().isOk()).andReturn().getResponse();
       assertTrue(response.getContentAsString().contains(started.effectiveOperation()));
+      when(worker.diagnostics(any())).thenReturn(new RunDiagnostics.Report(installed.get().ack(), List.of(), null));
       var view = service.observations(TOKEN, new PointRunObservations.Scope("tenant", "org", SPACE, "service"));
       assertEquals("WAITING", view.get(0).get("calculation"));
       assertEquals(started.effectiveOperation(), view.get(0).get("operationId"));
@@ -229,6 +234,64 @@ class SamplingAdmissionIT {
       var gate = head().gate();
       assertTrue(gate.permits().size() > 1);
       var first = gate.permits().get(0);
+      var source = SamplingPlan.compile(ExecutionPlanCodec.read(head().state().run().frozen())).nodes().stream()
+          .filter(n -> n.nodeId().equals("source")).findFirst().orElseThrow();
+      var observerPermit = gate.permits().stream().filter(p -> p.partition().stageId().value().equals(source.stageId()))
+          .findFirst().orElseThrow();
+      var now = System.currentTimeMillis();
+      var boundary = new PartitionCommit.Boundary(observerPermit.partition(), 1, 1, PackageDigest.ofBytes("batch".getBytes(UTF_8)));
+      var observed = new RunDiagnostics.Frame(observerPermit, boundary, "G1", "event", "source", now, now + 30000,
+          List.of(new RunDiagnostics.Member("P101", RunDiagnostics.State.VALID, null, null)), null, List.of(), true);
+      var input = new SamplingTrial.Row("source", "P101", 1000, Map.of("inlet", 0.5, "outlet", 1.2));
+      when(worker.diagnostics(any())).thenAnswer(call -> {
+        var query = call.getArgument(0, RunDiagnostics.Query.class);
+        assertEquals(installed.get().ack(), query.activation());
+        return new RunDiagnostics.Report(query.activation(), List.of(observed), query.nodeId() == null ? null : input);
+      });
+      var viewer = new PointRunObservations.Scope("tenant", "org", SPACE, "service");
+      var actual = service.observations(TOKEN, viewer, true).get(0);
+      assertEquals("COMMITTED", actual.get("commit"), actual::toString);
+      var overview = WorkerPreparationCodec.write(actual);
+      // outlet 也是连线的端口名。概况保留端口，不允许附带角色值或原始试算输入。
+      assertFalse(overview.contains("\"outlet\":"));
+      assertFalse(overview.contains("\"values\":"));
+      assertFalse(overview.contains("\"sample\":"));
+      assertTrue(overview.contains("\"captureAvailable\":true"));
+      var target = new DiagnosticCapture.Target(started.effectiveOperation(), "pressure", started.effectiveOperation(),
+          head().state().run().version(), "1", "G1", "source", "event");
+      assertEquals(input, service.capture(viewer, target).row());
+      var canSample = new AtomicBoolean(true);
+      var windows = new DiagnosticCapture((token, id) -> new SampleResultPolicy.Reader(
+          "tenant", "org", id, "operator", "service", canSample.get() ? Long.MAX_VALUE : 1),
+          SampleResultPolicy.parse("entityKey,eventTime,payload.inlet,payload.outlet"), System::nanoTime);
+      var monitor = new PointRunObservations((token, id) ->
+          new SampleObservation.Viewer("tenant", "org", id, "operator", "service", Long.MAX_VALUE),
+          null, service, windows);
+      var http = MockMvcBuilders.standaloneSetup(new PointRunObservationController(monitor)).build();
+      var path = "/api/control/spaces/plant/runs";
+      var snapshot = http.perform(get(path).header("Authorization", TOKEN)).andExpect(status().isOk())
+          .andReturn().getResponse().getContentAsString(UTF_8);
+      assertTrue(snapshot.contains("\"captureAvailable\":true"), snapshot);
+      var capturePath = path + "/" + started.effectiveOperation() + "/captures";
+      var request = new DiagnosticCapture.Request(target, null, false);
+      http.perform(post(capturePath).contentType("application/json").content(WorkerPreparationCodec.write(request)))
+          .andExpect(status().isUnauthorized());
+      var firstRead = http.perform(post(capturePath).header("Authorization", TOKEN).contentType("application/json")
+          .content(WorkerPreparationCodec.write(request))).andExpect(status().isOk()).andReturn().getResponse();
+      assertEquals("no-store", firstRead.getHeader("Cache-Control"));
+      var active = WorkerPreparationCodec.read(firstRead.getContentAsByteArray(), DiagnosticCapture.Reply.class);
+      assertEquals(input, active.sample().row());
+
+      canSample.set(false);
+      var revokedRead = http.perform(post(capturePath).header("Authorization", TOKEN).contentType("application/json")
+          .content(WorkerPreparationCodec.write(new DiagnosticCapture.Request(target, active.windowId(), false))))
+          .andExpect(status().isOk()).andReturn().getResponse();
+      var stopped = WorkerPreparationCodec.read(revokedRead.getContentAsByteArray(), DiagnosticCapture.Reply.class);
+      assertEquals("REVOKED", stopped.reason());
+      assertNull(stopped.sample());
+      assertFalse(WorkerPreparationCodec.write(monitor.read(TOKEN, SPACE)).contains("captureAvailable"));
+      Files.writeString(Path.of("target/observation-http.json"), WorkerPreparationCodec.write(Map.of(
+          "overview", ControlJson.read(snapshot.getBytes(UTF_8), Map.class), "first", active, "last", stopped)));
       var commits = new AtomicInteger();
       service.withPermit(TOKEN, host, first, commits::incrementAndGet);
       revoked.set(true);
@@ -239,6 +302,7 @@ class SamplingAdmissionIT {
       assertNull(head().gate());
       assertEquals("RUNNING", service.submit(TOKEN, SPACE, operation("resume", Action.RESUME), 0).instance());
       assertEquals(2, head().gate().permits().get(0).ownerEpoch());
+      assertThrows(RunStartException.class, () -> service.capture(viewer, target));
       assertThrows(RunStartException.class, () -> service.withPermit(TOKEN, host, first, commits::incrementAndGet));
       assertEquals(1, commits.get());
       assertEquals("STOPPED", service.submit(TOKEN, SPACE, operation("stop", Action.STOP), 0).instance());

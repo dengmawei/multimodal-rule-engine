@@ -45,6 +45,11 @@ public final class SampleResultPolicy {
     return new SampleResultPolicy(parsed);
   }
 
+  /** 转试算需要资产、原时间及角色值。各角色仍须逐一通过载荷白名单。 */
+  public boolean trialInputAllowed() {
+    return fields.containsAll(Set.of("entityKey", "eventTime")) && fields.stream().anyMatch(f -> f.startsWith("payload."));
+  }
+
   public boolean enabled() { return !fields.isEmpty(); }
 
   public void requireField(String field) {

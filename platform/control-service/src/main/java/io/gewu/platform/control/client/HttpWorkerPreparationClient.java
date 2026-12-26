@@ -1,5 +1,6 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.application.WorkerPreparationAuthority;
@@ -48,6 +49,11 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
   @Override public io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
     return exchange("POST", "/internal/worker/sampling-activations", WorkerPreparationCodec.write(request),
         io.gewu.platform.plan.SamplingActivation.Ack.class);
+  }
+
+  @Override public RunDiagnostics.Report diagnostics(RunDiagnostics.Query query) {
+    return exchange("POST", "/internal/worker/run-diagnostics", WorkerPreparationCodec.write(query),
+        RunDiagnostics.Report.class);
   }
 
   public Receipt query(Command command) {

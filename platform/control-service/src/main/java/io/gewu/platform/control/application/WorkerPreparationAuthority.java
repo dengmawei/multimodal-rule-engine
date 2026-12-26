@@ -1,5 +1,6 @@
 package io.gewu.platform.control.application;
 
+import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.InitialUnitPreparation;
@@ -15,6 +16,9 @@ public interface WorkerPreparationAuthority {
   }
   default io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
     throw new io.gewu.platform.control.domain.RunStartException("ACTIVATION_UNAVAILABLE", 503);
+  }
+  default RunDiagnostics.Report diagnostics(RunDiagnostics.Query query) {
+    throw new io.gewu.platform.control.domain.RunStartException("WORKER_EVIDENCE_UNAVAILABLE", 503);
   }
   Receipt query(Command command);
   Receipt prepare(Command command);

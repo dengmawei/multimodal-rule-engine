@@ -53,6 +53,8 @@ gewu.stage-placement.enabled=false
 gewu.run-start.point-worker-grant=
 # Nacos 规则生命周期，默认关闭。启用需运行控制、资产库和固定 Worker 授权，旧均温另需同空间 Kafka 来源。
 gewu.run-start.point-lifecycle-enabled=false
+# 运行节点限时取样默认关闭。另需采样运行门、用户授权和输入角色白名单。
+gewu.run-start.diagnostic-capture-enabled=false
 # Nacos 执行归属默认 worker，开启生命周期后使用采样分区准入。仅旧均温环境显式设 control。
 gewu.run-start.point-execution-owner=worker
 # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。

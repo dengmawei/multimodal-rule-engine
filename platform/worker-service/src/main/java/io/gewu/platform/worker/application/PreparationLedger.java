@@ -8,8 +8,13 @@ import io.gewu.platform.plan.WorkerPreparation.Command;
 import io.gewu.platform.plan.InitialUnitPreparation;
 import io.gewu.platform.plan.SamplingActivation;
 import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.RunDiagnostics.*;
+import io.gewu.platform.plan.SamplingTrial;
 import io.gewu.platform.plan.PartitionCommit.Permit;
 import io.gewu.platform.worker.commit.PointStream;
+import io.gewu.platform.worker.commit.PartitionBatch;
+import io.gewu.platform.worker.commit.PartitionJournal;
+import java.util.function.Function;
 import io.gewu.platform.plan.SampleRound;
 import io.gewu.platform.plan.ExecutionFrame;
 import io.gewu.platform.plan.TimeExecutionWork;
@@ -61,6 +66,8 @@ public final class PreparationLedger implements AutoCloseable {
   private final int capacity;
   private final Map<String,Command> sampling = new HashMap<>();
   private final Map<String,SamplingActivation> active = new HashMap<>();
+  private final Map<String, Map<String,String>> stages = new HashMap<>();
+  private final Map<String, Map<String, Observation>> observations = new HashMap<>();
   private final Map<String,Slot> slots = new LinkedHashMap<>();
 
   public PreparationLedger(IdentityProof identity, int capacity) {
@@ -114,6 +121,11 @@ public final class PreparationLedger implements AutoCloseable {
     var command = sampling.get(key);
     if (command == null || !identity.equals(request.host())) throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
     request.verify(command, slots.get(key).units(), System.currentTimeMillis());
+    stages.computeIfAbsent(key, ignored -> {
+      var mapping = new HashMap<String,String>();
+      SamplingPlan.compile(command.plan()).nodes().forEach(n -> mapping.put(n.nodeId(), n.stageId()));
+      return Map.copyOf(mapping);
+    });
     var prior = active.putIfAbsent(key, request);
     if (prior != null && !prior.equals(request)) throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
     return request.ack();
@@ -133,6 +145,80 @@ public final class PreparationLedger implements AutoCloseable {
     return current.outputs().stream().filter(out -> out.stage().equals(owner.partition().stageId()))
         .map(out -> new PointStream.Binding(out.target(), out.point(), out.binding(), out.node(),
             out.field(), validMillis, Set.copyOf(out.upstream()))).toList();
+  }
+
+  /** 只引用宿主的原批读取器，不预取输入值。覆盖、关闭时释放引用。 */
+  private record Observation(Frame frame, PartitionJournal journal, Function<PartitionBatch,SamplingTrial.Row> input) {
+    PartitionBatch committed() {
+      var batch = journal.committed(frame.head().commitSeq());
+      if (!batch.writer().equals(frame.owner()) || !batch.reference().result().equals(frame.head()))
+        throw new IllegalStateException("OBSERVATION_CHANGED");
+      return batch;
+    }
+  }
+
+  /** 宿主在提交确认后登记。日志归运行宿主，读取失败不关闭日志、改变提交或触发重发。 */
+  public void observe(String commandId, Frame frame, PartitionJournal journal,
+                      Function<PartitionBatch,SamplingTrial.Row> input) {
+    var observation = new Observation(frame, journal, input);
+    observation.committed();
+    register(commandId, observation);
+  }
+
+  private synchronized void register(String commandId, Observation observation) {
+    var frame = observation.frame();
+    var grant = activation(commandId);
+    if (!grant.permits().contains(frame.owner()) || frame.sampleAvailable() != (observation.input() != null)
+        || frame.observedAt() > System.currentTimeMillis()
+        || !frame.owner().partition().stageId().value().equals(stages.get(commandId).get(frame.nodeId())))
+      throw new SecurityException("OBSERVATION_DENIED");
+
+    var groups = observations.computeIfAbsent(commandId, ignored -> new LinkedHashMap<>());
+    var prior = groups.get(frame.groupId());
+    if (prior == null && groups.size() >= 128) throw new IllegalStateException("OBSERVATION_LIMIT");
+    if (prior != null && (!prior.frame.owner().equals(frame.owner())
+        || prior.frame.head().commitSeq() > frame.head().commitSeq()
+        || prior.frame.observedAt() > frame.observedAt()
+        || prior.frame.head().commitSeq() == frame.head().commitSeq() && !prior.frame.head().equals(frame.head())))
+      throw new IllegalStateException("OBSERVATION_REGRESSION");
+    groups.put(frame.groupId(), observation);
+  }
+
+  /** 业务值只在明确请求时读取。慢读取不持有装配锁，返回前复核许可和原帧。 */
+  public Report diagnostics(Query query) {
+    var id = query.activation().commandId();
+    List<Observation> selected;
+    synchronized (this) {
+      if (!activation(id).ack().equals(query.activation())) throw new SecurityException("OBSERVATION_DENIED");
+      var groups = observations.getOrDefault(id, Map.of());
+      if (query.nodeId() == null) {
+        selected = List.copyOf(groups.values());
+      } else {
+        var item = groups.get(query.groupId());
+        if (item == null || item.input == null || !query.nodeId().equals(item.frame.nodeId())
+            || !query.eventId().equals(item.frame.eventId()) || item.frame.validUntil() <= System.currentTimeMillis())
+          throw new IllegalStateException("OBSERVATION_CHANGED");
+        selected = List.of(item);
+      }
+    }
+
+    // 读取概况也要确认分区未关闭。概况不解析原始输入，取样只解析所选批次。
+    SamplingTrial.Row row = null;
+    if (query.nodeId() == null) {
+      for (var item : selected) item.journal.head();
+    } else {
+      var item = selected.get(0);
+      row = Objects.requireNonNull(item.input.apply(item.committed()));
+    }
+
+    synchronized (this) {
+      var groups = observations.getOrDefault(id, Map.of());
+      if (!activation(id).ack().equals(query.activation())
+          || selected.stream().anyMatch(item -> groups.get(item.frame.groupId()) != item)
+          || row != null && selected.get(0).frame.validUntil() <= System.currentTimeMillis())
+        throw new IllegalStateException("OBSERVATION_CHANGED");
+      return new Report(query.activation(), selected.stream().map(Observation::frame).toList(), row);
+    }
   }
 
   public SampleRound.Result execute(SampleRound.Work work) {
@@ -175,6 +261,8 @@ public final class PreparationLedger implements AutoCloseable {
   public synchronized Receipt close(String key, String session, String run, String digest) throws Exception {
     var prior = slot(key,session,run,digest);
     if (prior==null) requireSpace();
+    stages.remove(key);
+    observations.remove(key);
     active.remove(key);
     sampling.remove(key);
     if (prior!=null && prior.resource()!=null) {

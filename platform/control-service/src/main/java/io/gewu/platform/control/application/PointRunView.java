@@ -222,7 +222,7 @@ final class PointRunView {
     uncertain = original;
   }
 
-  private static Map<String, String> frame(Boundary head) {
+  static Map<String, String> frame(Boundary head) {
     return Map.of("stageId", head.partition().stageId().value(), "partitionId", head.partition().partitionId().value(),
         "commitSeq", Long.toString(head.commitSeq()), "nextPosition", Long.toString(head.nextPosition()),
         "frameDigest", head.frameDigest().value());
@@ -315,6 +315,7 @@ final class PointRunView {
     row.put("nodeId", node);
     row.put("nodes", nodes.states(calculation, state, failedNode));
     row.put("edges", nodes.edges());
+    row.put("expectedMembers", members.size());
     row.put("members", recovered == null ? members : members.stream().map(m ->
         m.assetId().equals(recovered.value()) ? new Member(m.assetId(), "RECOVERED", m.lastValidAt()) : m).toList());
     row.put("deliveries", deliveries);

@@ -91,6 +91,10 @@ public final class SamplingLifecycle {
 
   /** 运行监控仅展示已确认的控制事实。尚无分区帧时不能推断读数、交付成功或来源进度。 */
   List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer) {
+    return observations(bearer, viewer, false);
+  }
+
+  List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer, boolean allowed) {
     if (!space.equals(viewer.space())) return List.of();
     var scope = new Scope(viewer.tenant(), viewer.org(), space, viewer.service());
     boolean writable;
@@ -101,7 +105,9 @@ public final class SamplingLifecycle {
     }
 
     var rows = new ArrayList<Map<String, Object>>();
-    for (var body : db.runs(space)) {
+    var bodies = db.runs(space);
+    var observed = new HashSet<String>();
+    for (var body : bodies) {
       var head = read(body.getBytes(UTF_8), Head.class);
       var state = head.state;
       if (!scope.equals(state.scope())) continue;
@@ -126,9 +132,103 @@ public final class SamplingLifecycle {
       row.put("delivery", "NONE");
       for (var field : List.of("changes", "history", "nodes", "edges", "members", "queues", "sources",
           "deliveries", "frames", "recovery")) row.put(field, List.of());
-      rows.add(row);
+      if (head.gate == null || expired) {
+        if (expired) row.put("eventExpired", true);
+        rows.add(row);
+        continue;
+      }
+
+      try {
+        var report = report(head, null);
+        observed.add(body);
+        row.put("graphRevision", run.revision());
+        row.put("planFingerprint", run.fingerprint());
+        if (report.frames().isEmpty()) rows.add(row);
+        for (var frame : report.frames())
+          rows.add(SamplingObservation.project(row, run, frame, System.currentTimeMillis(), allowed));
+      } catch (RuntimeException unavailable) {
+        // 缺少当前会话的对端证明时不沿用上次正常值。控制面仍可显示本次生命周期。
+        rows.removeIf(item -> state.operation().equals(item.get("operationId")));
+        row.put("eventExpired", true);
+        row.put("cause", "WORKER_EVIDENCE_UNAVAILABLE");
+        row.put("calculation", "STALE");
+        rows.add(row);
+      }
     }
+    // 所有远端读取完成后批量复核，避免在每一条运行记录上单独回查控制库。
+    if (!observed.isEmpty() && !new HashSet<>(db.runs(space)).containsAll(observed)) throw conflict();
     return rows;
+  }
+
+  /** 请求绑定原激活摘要，读取后复核控制库决定，拒绝换主、撤销或旧会话的迟到回包。 */
+  private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target) {
+    var gate = current.gate;
+    if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+    var ack = new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
+        outputs(current.state.run())).ack();
+    var query = target == null ? new RunDiagnostics.Query(ack, null, null, null)
+        : new RunDiagnostics.Query(ack, target.groupId(), target.nodeId(), target.eventId());
+    var report = worker.diagnostics(query);
+    if (!ack.equals(report.activation()) || (target == null) != (report.sample() == null)
+        || target != null && !current.equals(head(current.state.scope(), null, current.state.operation()))) throw conflict();
+    if (gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+    for (var frame : report.frames()) gate.require(gate.host(), frame.owner(), System.currentTimeMillis());
+    return report;
+  }
+
+  /** 查回原尝试在 Worker 已确认的进度，不触发交付驱动或发送新请求。 */
+  Map<String,String> inspect(PointRunObservations.Scope scope, String operation, Map<String,String> query) {
+    if (!space.equals(scope.space())) throw denied();
+    var actor = new Scope(scope.tenant(), scope.org(), space, scope.service());
+    var current = head(actor, null, operation);
+    var state = current.state;
+    var report = report(current, null);
+    if (!current.equals(head(actor, null, operation))) throw conflict();
+
+    for (var frame : report.frames()) {
+      if (!frame.groupId().equals(query.get("groupId"))) continue;
+      var row = SamplingObservation.project(Map.of(), state.run(), frame, System.currentTimeMillis(), false);
+      if (Boolean.TRUE.equals(row.get("eventExpired"))) throw conflict();
+      for (var progress : frame.deliveries()) {
+        if (progress.state() == ResultDelivery.State.PENDING) continue;
+        var item = PointRunView.deliveryIdentity(new PartitionDelivery.Status(progress, null, PartitionDelivery.Hold.NONE));
+        var expected = new HashMap<>(item);
+        expected.remove("state");
+        expected.remove("receiptId");
+        expected.putAll(Map.of("spaceId", space, "operationId", state.operation(), "runScope", state.operation(),
+            "version", state.run().version(), "ownerEpoch", Long.toString(state.epoch()), "groupId", frame.groupId()));
+        if (!expected.equals(query)) continue;
+        expected.putAll(item);
+        return expected;
+      }
+    }
+    throw PointRunObservations.missing();
+  }
+
+  DiagnosticCapture.Sample capture(PointRunObservations.Scope scope, DiagnosticCapture.Target target) {
+    if (!space.equals(scope.space())) throw denied();
+    var current = head(new Scope(scope.tenant(), scope.org(), space, scope.service()), null, target.operationId());
+    var state = current.state;
+    if (!state.graph().equals(target.graphId()) || !state.operation().equals(target.runScope())
+        || !state.run().version().equals(target.version()) || !Long.toString(state.epoch()).equals(target.ownerEpoch()))
+      throw conflict();
+
+    var report = report(current, target);
+    if (report.frames().size() != 1) throw conflict();
+    var frame = report.frames().get(0);
+    var row = report.sample();
+    long now = System.currentTimeMillis();
+    if (!frame.sampleAvailable() || !frame.nodeId().equals(target.nodeId()) || !frame.groupId().equals(target.groupId())
+        || !frame.eventId().equals(target.eventId()) || frame.observedAt() > now || frame.validUntil() <= now
+        || frame.nextDueAt() != null && frame.nextDueAt() <= now) throw conflict();
+
+    var plan = ExecutionPlanCodec.read(state.run().frozen());
+    var source = plan.nodes().stream().filter(n -> n.role() == ExecutionPlan.Role.SOURCE
+        && n.resolved().nodeId().value().equals(row.sourceNodeId())).findFirst().orElseThrow(SamplingLifecycle::denied);
+    if (source.resourceSnapshots().values().stream().noneMatch(r -> r.description().values().containsKey(row.assetId())
+        && evidence(state.run()).snapshots().stream().anyMatch(ref -> ref.groupId().value().equals(frame.groupId())
+            && ref.contentDigest().equals(r.contentDigest())))) throw denied();
+    return new DiagnosticCapture.Sample(Long.toString(frame.head().commitSeq()), row);
   }
 
   /** 预览不登记命令或保留槽位。启动只核实原发布的引用，不让草稿替换它。 */

@@ -41,7 +41,7 @@ export function checkTransfer(row){
   }
 }
 const labels = {
-  RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
+  STALE:'观测过期', UNOBSERVED:'未观测', BLOCKED:'已阻断', RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
   INVALIDATED:'明确失效', WAITING_PERIOD:'等待周期',
   GAP:'材料不足', COMMITTED:'已提交', NOT_COMMITTED:'未提交', UNCONFIRMED:'待核实', PENDING:'等待发布',

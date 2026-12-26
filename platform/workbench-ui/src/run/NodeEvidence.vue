@@ -1,5 +1,6 @@
 <script setup>
 import {computed,onBeforeUnmount,ref,watch} from 'vue';
+import DiagnosticCapture from './DiagnosticCapture.vue';
 import {verdictLabel} from '../graph/trial-report.js';
 import {deliveryLabel} from './diagnostics.js';
 import {captureKey,comparePairs,readPair} from './node-samples.js';
@@ -77,7 +78,9 @@ onBeforeUnmount(clear);
       <button class="text-button" @click="emit('locate',edge.to.nodeId)">{{edge.to.nodeId}} / {{edge.to.portId}}</button>
     </div>
     <p v-if="!edges.length" class="muted">未提供端口连线</p>
-    <div class="obs-line sampling">
+    <DiagnosticCapture v-if="node.captureAvailable===true" :key="captureKey(monitor.api.space,row,node)"
+      :monitor="monitor" :row="row" :node="node"/>
+    <div v-else class="obs-line sampling">
       <button v-if="!active" :disabled="!authorized" @click="start">限时取样</button>
       <button v-else @click="stop('已提前停止。')">停止取样</button>
       <button v-if="finished" class="text-button" @click="clear">清除样本</button>

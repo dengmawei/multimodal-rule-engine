@@ -1,6 +1,8 @@
 package io.gewu.platform.control.api;
 
 import io.gewu.platform.control.application.PointRunObservations;
+import io.gewu.platform.control.application.DiagnosticCapture;
+import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.control.domain.RunStartException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -42,6 +44,23 @@ public final class PointRunObservationController {
     return reply(200, kind.equals("frames")
         ? service.inspectFrame(bearer, space, operation, query)
         : service.inspect(bearer, space, operation, query));
+  }
+
+  @PostMapping(path = "/{operationId}/captures", consumes = "application/json")
+  public ResponseEntity<?> capture(@PathVariable String space, @PathVariable String operationId,
+                                    HttpServletRequest request) throws IOException {
+    var bearer = RunStartController.caller(space, request);
+    var bytes = request.getInputStream().readNBytes(4097);
+    if (bytes.length > 4096) throw new RunStartException("CAPTURE_REQUEST_LIMIT", 413);
+    DiagnosticCapture.Request body;
+    try {
+      body = WorkerPreparationCodec.read(bytes, DiagnosticCapture.Request.class);
+      if (body == null || body.target() == null || !operationId.equals(body.target().operationId()))
+        throw new IllegalArgumentException();
+    } catch (RuntimeException invalid) {
+      throw new RunStartException("INVALID_CAPTURE", 400);
+    }
+    return reply(200, service.capture(bearer, space, body));
   }
 
   @ExceptionHandler(Exception.class)

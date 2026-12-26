@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.api;
 
 import org.springframework.core.env.Environment;
+import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
@@ -90,6 +91,11 @@ public final class PreparationController {
   public ResponseEntity<io.gewu.platform.plan.SamplingActivation.Ack> activate(HttpServletRequest request) throws IOException {
     var activation = readAsync(request, io.gewu.platform.plan.SamplingActivation.class);
     return reply(200, ledger.activate(activation));
+  }
+
+  @PostMapping(path="/run-diagnostics", consumes="application/json")
+  public ResponseEntity<RunDiagnostics.Report> diagnostics(HttpServletRequest request) throws IOException {
+    return reply(200, ledger.diagnostics(readAsync(request, RunDiagnostics.Query.class)));
   }
 
   @PostMapping(path="/sample-round",consumes="application/json")

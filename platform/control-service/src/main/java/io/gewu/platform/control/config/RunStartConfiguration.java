@@ -12,6 +12,7 @@ import io.gewu.platform.control.domain.RunStartStore;
 import io.gewu.platform.control.domain.InputProgress;
 import io.gewu.platform.control.domain.SampleExecution;
 import io.gewu.platform.control.domain.SampleResultPolicy;
+import io.gewu.platform.control.application.DiagnosticCapture;
 import io.gewu.platform.control.domain.StageExchange;
 import io.gewu.platform.control.persistence.MyBatisRunStartStore;
 import io.gewu.platform.control.persistence.MyBatisRunAuditProjection;
@@ -213,8 +214,12 @@ public class RunStartConfiguration {
 
   @Bean
   PointRunObservations pointRunObservations(RunPreparationAuthority authority, ObjectProvider<PointSessions> sessions,
-      ObjectProvider<SamplingLifecycle> sampling) {
-    return new PointRunObservations(authority::authorizeObservation, sessions.getIfAvailable(), sampling.getIfAvailable());
+      ObjectProvider<SamplingLifecycle> sampling, Environment environment) {
+    var enabled = environment.getProperty("gewu.run-start.diagnostic-capture-enabled", Boolean.class, false);
+    var captures = enabled ? new DiagnosticCapture(authority::authorizeSampleResults,
+        SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")), System::nanoTime) : null;
+    return new PointRunObservations(authority::authorizeObservation, sessions.getIfAvailable(),
+        sampling.getIfAvailable(), captures);
   }
 
   @Bean

@@ -178,7 +178,57 @@ class SamplingTrialJointIT {
           assertEquals(2, bindingsForStage.get(0).upstream().size());
         } else assertTrue(bindingsForStage.isEmpty());
       }
+      var owner = permits.stream().filter(p -> p.partition().stageId().value().equals(stage)).findFirst().orElseThrow();
+      var start = new Boundary(owner.partition(), 0, 0, PackageDigest.ofBytes(new byte[0]));
+      var input = new SamplingTrial.Row("source", "P101", 1000, Map.of("inlet", 0.5, "outlet", 1.2));
+      var data = PartitionUpdate.encode(WorkerPreparationCodec.write(input).getBytes(UTF_8));
+      var trigger = new ResultDelivery.Trigger(new Identity("source"), 0, 1, new Identity("inlet"), asset);
+      var step = new Step(0, Kind.INPUT, trigger, data, List.of(), List.of(), List.of(), List.of());
+      var codec = new Identity("pressure");
+      var batch = new PartitionBatch(owner, start, new Identity("seed"), codec, List.of(step));
+      var query = new RunDiagnostics.Query(full.ack(), "G1", "point", "event");
+      try (var broker = new SchedulerKafka()) {
+        broker.start();
+        try (var journal = broker.open(broker.newLog(), start, codec, owner)) {
+          journal.submit(batch);
+          var head = journal.recoveryHead(owner);
+          var frame = new RunDiagnostics.Frame(owner, head, "G1", "event", "point", System.currentTimeMillis(), until,
+              List.of(new RunDiagnostics.Member("P101", RunDiagnostics.State.VALID, null, null)), null, List.of(), true);
+          var count = new AtomicInteger();
+          ledger.observe("prepare", frame, journal, confirmed -> {
+            count.incrementAndGet();
+            return WorkerPreparationCodec.read(PartitionUpdate.decode(confirmed.steps().get(0).source()), SamplingTrial.Row.class);
+          });
+          var overview = ledger.diagnostics(new RunDiagnostics.Query(full.ack(), null, null, null));
+          assertNull(overview.sample());
+          assertEquals(List.of(frame), overview.frames());
+          assertEquals(0, count.get());
+          var local = new io.gewu.platform.worker.config.PreparationConfiguration.Local(packages, sdk, token);
+          var controller = new io.gewu.platform.worker.api.PreparationController(ledger, loader, local, new MockEnvironment());
+          var read = new MockHttpServletRequest();
+          read.addHeader("X-Gewu-Worker-Control-Authorization", "Bearer " + token);
+          read.setContent(WorkerPreparationCodec.write(query).getBytes(UTF_8));
+          var report = controller.diagnostics(read).getBody();
+          assertNotNull(report);
+          assertEquals(input, report.sample());
+          assertEquals(report, WorkerPreparationCodec.read(WorkerPreparationCodec.write(report).getBytes(UTF_8),
+              RunDiagnostics.Report.class));
+          assertThrows(IllegalStateException.class, () ->
+              ledger.diagnostics(new RunDiagnostics.Query(full.ack(), "G1", "point", "other")));
+          assertEquals(1, count.get());
+          var fixture = new SamplingTrial.Fixture(0, 1000, List.of(report.sample()), 64);
+          var result = new SamplingTrialHost(packages).run(new SamplingTrial.Command("plant", "isolated",
+              frozen, "calc", fixture));
+          assertEquals(1, result.processed());
+          assertTrue(result.observations().stream().anyMatch(o -> o.nodeId().equals("calc") && o.fields().contains("0.7")));
+          assertEquals(head, journal.recoveryHead(owner));
+          assertEquals(0, external.get());
+        }
+      }
+      assertThrows(IllegalStateException.class, () ->
+          ledger.diagnostics(new RunDiagnostics.Query(full.ack(), null, null, null)));
       ledger.close("prepare", "session", "run", command.digest());
+      assertThrows(IllegalStateException.class, () -> ledger.diagnostics(query));
       assertThrows(IllegalStateException.class, () -> ledger.activate(full));
       assertThrows(IllegalStateException.class, () -> ledger.activation("prepare"));
     }
