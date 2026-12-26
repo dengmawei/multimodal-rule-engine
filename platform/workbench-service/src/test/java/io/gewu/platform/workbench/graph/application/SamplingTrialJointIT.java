@@ -227,7 +227,33 @@ class SamplingTrialJointIT {
       }
       assertThrows(IllegalStateException.class, () ->
           ledger.diagnostics(new RunDiagnostics.Query(full.ack(), null, null, null)));
-      ledger.close("prepare", "session", "run", command.digest());
+
+      // 使用实际激活的输出阶段和资产修订初始化独立消费者。撤销原会话后不能再从该点领取。
+      var source = owner;
+      var consumer = new Permit(new Partition(spaceId, new Identity("downstream"), new Identity("V1"),
+          new Identity("subscribe"), new Identity("p0")), 1, new Identity("read"));
+      var version = new Identity("point-state");
+      try (var u = new InMemoryJournal().open(new Boundary(source.partition(), 0, 0, frozen.digest()), version, source);
+           var d = new InMemoryJournal().open(new Boundary(consumer.partition(), 0, 0, frozen.digest()), version, consumer)) {
+        var scope = ledger.pointBindings("prepare", source, 15000);
+        var stream = u.trackPoints(source, scope, new PointStream.Access() {
+          @Override public void requireWrite(Permit owner, PointStream.Binding binding) {
+            fail("订阅初始化不得写点");
+          }
+          @Override public void requireRead(Permit owner, PointStream.Binding binding, Identity reader) {
+            assertEquals(consumer.partition().runScope(), reader);
+            assertTrue(ledger.pointBindings("prepare", owner, 15000).contains(binding));
+          }
+        });
+        var route = new PointSubscription.Route(source.partition(), writes.get(0).point(), writes.get(0).binding(),
+            new Identity("group"), new Identity("p0"));
+        var reader = new PointSubscription(d, consumer, route, new ArrayList<PartitionBatch>()::add);
+        assertEquals(PointStream.State.MISSING, reader.start(stream, java.time.Instant.EPOCH).initial().state());
+        var head = d.head();
+        ledger.close("prepare", "session", "run", command.digest());
+        assertThrows(IllegalStateException.class, () -> reader.poll(stream, 1));
+        assertEquals(head, d.head());
+      }
       assertThrows(IllegalStateException.class, () -> ledger.diagnostics(query));
       assertThrows(IllegalStateException.class, () -> ledger.activate(full));
       assertThrows(IllegalStateException.class, () -> ledger.activation("prepare"));

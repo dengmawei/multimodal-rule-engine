@@ -246,7 +246,7 @@ for (const mode of ['local','hybrid']) test(mode+' 百泵补绑、三条运行�
   },null,2)+'\n');
 });
 
-test('压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读',async({page})=>{
+async function openPressurePoint(page,activity) {
   await page.setViewportSize({width:1440,height:1000});
   const state=await serve(page,'local');
   const spec={pointCode:'dp',templatePointId:'pump.dp',type:'FLOAT64',unit:'MPa',name:'压差'};
@@ -254,14 +254,32 @@ test('压差独立时序，缺口与超保留仅影响跨越缺失位置的订�
   state.data.groups=[];
   state.data.assets=[{assetId:'P101',name:'循环泵 P101',templateId:'pump',revision:'1',
     points:[{...spec,businessPointId:'P101.dp',binding:null}]}];
-  let index=0;
   await page.route('**/instances/P101/points/P101.dp/dependencies',route=>{
     expect(route.request().method()).toBe('GET');
-    return route.fulfill({json:pointObservation(index)});
+    return route.fulfill({json:activity()});
   });
   await connect(page,'assets&asset=P101');
   await button(page,'影响与订阅').click();
   const panel=page.getByRole('region',{name:'测点影响与订阅'});
+  return {state,panel};
+}
+
+test('压差独立时序，读取 Kafka 接管后逐点核对的资产观测',async({page})=>{
+  const file=new URL('../../../docs/point-subscriptions/subscription-view.json',import.meta.url);
+  const activity=JSON.parse(await readFile(file,'utf8'));
+  const {state,panel}=await openPressurePoint(page,()=>({...pointObservation(2),activity}));
+  await expect(panel).toContainText('0.85 MPa');
+  await expect(panel.locator('.reader')).toHaveText([
+    /常驻.*有效 5 次/,/首次.*起点 4.*有效 1 次/,/恢复.*有效 5 次.*已追平.*补读 3 次/
+  ]);
+  await capture(page,'subscription-replay');
+  expect(state.writes).toEqual([]);
+  expect(state.errors).toEqual([]);
+});
+
+test('压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读',async({page})=>{
+  let index=0;
+  const {state,panel}=await openPressurePoint(page,()=>pointObservation(index));
   const readers=panel.locator('.reader');
   await expect(readers).toHaveText([/常驻.*缺口暂停.*仅核对至 1/,/首次.*有效 1 次.*已追平/,/恢复.*缺口暂停.*仅核对至 1/]);
   await capture(page,'gap');

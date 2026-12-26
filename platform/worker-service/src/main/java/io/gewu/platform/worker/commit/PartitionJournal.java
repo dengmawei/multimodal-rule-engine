@@ -70,6 +70,7 @@ public final class PartitionJournal implements AutoCloseable {
   private final Set<Identity> attempts = new HashSet<>();
   private final Set<Trigger> triggers = new HashSet<>();
   private final DeliveryLedger ledger = new DeliveryLedger();
+  private final PointSubscription.Index subscriptions = new PointSubscription.Index();
   private volatile PointStream points;
   private Boundary head;
   private Permit current;
@@ -147,18 +148,31 @@ public final class PartitionJournal implements AutoCloseable {
 
     head = entry.head();
     batches.put(head.commitSeq(), entry.batch());
+    subscriptions.install(entry.batch());
     attempts.add(entry.batch().attemptId());
     entry.batch().steps().forEach(step -> triggers.add(step.trigger()));
     ledger.register(entry.batch());
   }
 
   public synchronized Decision submit(PartitionBatch batch) {
+    return submit(batch, null);
+  }
+
+  synchronized PointSubscription.Progress subscription(Permit owner, PointSubscription.Route route) {
+    recoveryHead(owner);
+    return subscriptions.find(route);
+  }
+
+  /** 订阅槽只允许由点流接管入口写入。提交前再核验读权，不在两个分区锁间交叉等待。 */
+  synchronized Decision submit(PartitionBatch batch, Runnable checkRead) {
     requireLive();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
     access.requireWriter(current);
 
     var ref = batch.reference();
     if (batch.equals(batches.get(ref.result().commitSeq()))) return new Decision(ref, Outcome.COMMITTED);
+    if (checkRead != null) checkRead.run();
+    else PointSubscription.rejectReserved(batch);
     var entry = new Entry(Entry.FORMAT, current, ref.result(), batch);
     validate(entry);
     if (points != null) {
@@ -174,6 +188,7 @@ public final class PartitionJournal implements AutoCloseable {
       log.append(entry, () -> {
         access.requireWriter(current);
         access.requireAccepted(batch);
+        if (checkRead != null) checkRead.run();
         if (points != null) points.authorize(batch);
       });
       install(entry);
@@ -188,9 +203,15 @@ public final class PartitionJournal implements AutoCloseable {
   /** 受信宿主在注册调度前一次性装配。接管须用原冻结绑定逐批核对，缺帧或异文不能开放读取。 */
   public synchronized PointStream trackPoints(Permit owner, List<PointStream.Binding> bindings,
                                               PointStream.Access authorization) {
+    return trackPoints(owner, bindings, authorization, Integer.MAX_VALUE);
+  }
+
+  /** 每点允许补读的最近事件数。原分区日志仍完整保留供事务查证与重建。 */
+  public synchronized PointStream trackPoints(Permit owner, List<PointStream.Binding> bindings,
+                                              PointStream.Access authorization, int retainedEvents) {
     var target = recoveryHead(owner);
     if (points != null) throw new IllegalStateException("POINT_STREAM_ALREADY_OPEN");
-    var stream = new PointStream(this, owner, bindings, authorization);
+    var stream = new PointStream(this, owner, bindings, authorization, retainedEvents);
     var cursor = start;
     while (cursor.commitSeq() < target.commitSeq()) {
       var batch = PartitionSnapshot.next(this, cursor);
