@@ -53,12 +53,16 @@ public final class PointStream {
   private final PartitionJournal journal;
   private final Permit owner;
   private final Access access;
+  private final int retainedEvents;
   private final Map<Route, Binding> routes = new LinkedHashMap<>();
   private final Map<BusinessPointKey, Binding> bindings = new HashMap<>();
   private final Map<BusinessPointKey, List<Item>> history = new HashMap<>();
   private final Map<Identity, PointUpdate> accepted = new HashMap<>();
 
-  PointStream(PartitionJournal journal, Permit owner, List<Binding> definitions, Access access) {
+  PointStream(PartitionJournal journal, Permit owner, List<Binding> definitions, Access access,
+              int retainedEvents) {
+    if (retainedEvents < 1) throw new IllegalArgumentException("POINT_RETENTION_INVALID");
+    this.retainedEvents = retainedEvents;
     this.journal = journal;
     this.owner = owner;
     this.access = Objects.requireNonNull(access);
@@ -274,11 +278,35 @@ public final class PointStream {
     }
   }
 
+  /** 同一分区内核实原切点再取新头。即使最新位置相同，也不能切到另一份来源历史。 */
+  Boundary cut(PointSubscription.Route route, Identity reader, PointSubscription.Progress prior) {
+    synchronized (journal) {
+      requireRead(route, reader);
+      var head = journal.recoveryHead(owner);
+      if (prior != null && through(route.point(), reader, prior.at()) != prior.head())
+        throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
+      return head;
+    }
+  }
+
+  // 绑定在构造后不可变。消费者事务复核读权时不能反向获取生产者日志锁。
+  void requireRead(PointSubscription.Route route, Identity reader) {
+    var binding = bindings.get(route.point());
+    if (!owner.partition().equals(route.producer()) || binding == null
+        || !binding.revision().equals(route.binding()))
+      throw new IllegalArgumentException("POINT_BINDING_MISMATCH");
+    access.requireRead(owner, binding, reader);
+  }
+
   /** 左开右闭。调用方在消费成功后自行保存确认，不因读取、恢复或初始化推进。 */
   public Page read(BusinessPointKey key, Identity subscriber, Boundary at, long after, int limit) {
     synchronized (journal) {
       int n = through(key, subscriber, at);
       if (after < 0 || after > n || limit < 1 || limit > 1000) throw new IllegalArgumentException("POINT_CURSOR_INVALID");
+      // 保留线取当前已提交头。旧分页切点不能延长保留期，也不能越过缺口。
+      long removed = (long) history.get(key).size() - retainedEvents;
+      if (after < n && after < removed)
+        throw new PointSubscription.Gap(key, after + 1, Math.min(n, removed));
       var page = history.get(key).subList((int) after, (int) Math.min(n, after + limit));
       return new Page(at, n, page.stream().map(Item::event).toList());
     }
