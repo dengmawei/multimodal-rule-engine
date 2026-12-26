@@ -38,6 +38,11 @@ class SamplingTrialsTest {
   }
 
   static SamplingTrials service(Gateway gateway, MultiRoleSnapshot snapshot, ExecutionPlan... plans) {
+    return serviceForGraph(gateway, snapshot, "pressure", plans);
+  }
+
+  static SamplingTrials serviceForGraph(Gateway gateway, MultiRoleSnapshot snapshot,
+                                         String graph, ExecutionPlan... plans) {
     var actor = new GraphActor("tenant", "org", "plant", "user", "service", Long.MAX_VALUE, false);
     var permissions = mock(HttpPackageGraphClient.class);
     when(permissions.authorizeDebug(BEARER, "plant", true)).thenReturn(actor);
@@ -46,9 +51,9 @@ class SamplingTrialsTest {
     for (int i = 0; i < plans.length; i++) {
       var revision = new Revision(Integer.toString(i + 1));
       var plan = plans[i];
-      when(preparation.forDebug(actor, "pressure", revision, plan.planFingerprint())).thenReturn(
-          new GraphRunPreparation.Prepared("tenant", "org", "plant", "pressure", revision, plan, List.of()));
-      when(workbench.recheckResources(BEARER, actor, "pressure", revision, plan)).thenReturn(
+      when(preparation.forDebug(actor, graph, revision, plan.planFingerprint())).thenReturn(
+          new GraphRunPreparation.Prepared("tenant", "org", "plant", graph, revision, plan, List.of()));
+      when(workbench.recheckResources(BEARER, actor, graph, revision, plan)).thenReturn(
           new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of(snapshot.ref().contentDigest(), snapshot)));
     }
     return new SamplingTrials(permissions, preparation, workbench, gateway, Clock.systemUTC());

@@ -503,6 +503,8 @@ gewu:
 ```
 
 - `spaceId` 对应工作空间，`objectId` 须匹配上游业务对象键，`id` 在空间内唯一。目标、对象、字段或权限变化时更新 `bindingRevision`，不要复用旧修订。删除授权后重新预览。这里不配置地址、令牌和连接凭据。
+- 多泵共用一个目标时，可选填 `"memberIds":["P101","P102"]`。此时 `objectId` 用于在表单中选组，仅清单内的资产可逐项输出，组本身不额外获权。缺省保持原单对象语义。清单必须包含 1 至 1000 个不同的资产 ID。POINT 清单须与 `pointScope.members` 的资产一致，实际写权仍取决于发布决定。变更成员需升绑定修订并重新编译。见[两泵样本](../docs/sampling/release/targets.json)。
+- 使用清单前先升级工作台、Worker 和结果算子包，按新摘要重新校验和授权。保留原版包供旧运行使用。采样运行的 `ruleVersion` 须与分区版本一致，例如保存修订 1 使用 `V1`。未升级的单对象算子无法处理组成员。
 - `fields` 是目标必填字段。按上游实际类型填写，例如浮点数用 `FLOAT64`，定点数用 `DECIMAL:8:2`。虚拟点只允许一个标量。HTTP 集合目标需要 `MEMBERS` 类型和按列名升序的 `columns`（每列包含 `name` 与 `type`），并设置 `acceptsMembers: true`、`maxMembers`、`maxBytes` 和 `minIntervalMillis`。
 - 在规则编排中将上游输出接到 `result`，点击结果节点的“配置”，选择对象、填写规则版本、选择授权目标，核对字段和策略，点击“应用到草稿”后保存。每个目标使用一个节点。同一结果流可按上游连接上限分发。规则版本由业务指定，与编辑器草稿修订、目标绑定修订分别维护。
 - 工作台通过 `GET /api/workbench/spaces/{space}/output-targets` 返回当前空间可见的目标声明。规划时由服务端重新查验目标和修订，实际包校验类型及单位。旧均温包 `gewu.result.output` 继续读取 `result-target-grants`。新目录只供编辑及规划，不代替执行计划准入、建点、HTTP 发送或回执确认。

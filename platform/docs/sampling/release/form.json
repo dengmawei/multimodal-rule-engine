@@ -1,0 +1,77 @@
+{
+  "outputs": [
+    {
+      "bindingRevision": "1",
+      "fields": [
+        {
+          "name": "value",
+          "source": "dp",
+          "spec": {
+            "type": "FLOAT64",
+            "unit": "MPa"
+          }
+        }
+      ],
+      "kind": "POINT",
+      "publish": "EVERY_RESULT",
+      "ruleVersion": "V1",
+      "sourceNode": "calc",
+      "sourcePort": "row",
+      "structure": "ROW",
+      "target": "point"
+    },
+    {
+      "bindingRevision": "1",
+      "fields": [
+        {
+          "name": "value",
+          "source": "dp",
+          "spec": {
+            "type": "FLOAT64",
+            "unit": "MPa"
+          }
+        }
+      ],
+      "kind": "HTTP",
+      "publish": "EVERY_RESULT",
+      "ruleVersion": "V1",
+      "sourceNode": "calc",
+      "sourcePort": "row",
+      "structure": "ROW",
+      "target": "archive"
+    },
+    {
+      "bindingRevision": "1",
+      "compare": [
+        "value"
+      ],
+      "fields": [
+        {
+          "name": "value",
+          "source": "dp",
+          "spec": {
+            "type": "FLOAT64",
+            "unit": "MPa"
+          }
+        }
+      ],
+      "kind": "HTTP",
+      "publish": "ON_CHANGE",
+      "ruleVersion": "V1",
+      "sourceNode": "calc",
+      "sourcePort": "row",
+      "structure": "ROW",
+      "target": "notify"
+    }
+  ],
+  "intent": {
+    "target": "point",
+    "bindingRevision": "1",
+    "scopeRevision": "8",
+    "create": [
+      "P101",
+      "P102"
+    ],
+    "excluded": []
+  }
+}

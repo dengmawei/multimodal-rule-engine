@@ -218,6 +218,52 @@ class SamplingCompilationTest {
     return compiled.plan();
   }
 
+  /** 压差模板联验复用真实画布编译。来源取资产库快照，结果节点取表单原文。 */
+  static SamplingResources releasePlan(MultiRoleSnapshot frozen, Map<String, PackageDigest> archives,
+      String directory, JsonNode form, Path evidence, GraphDraftStore store, GraphActor actor,
+      String graph, String expected) throws Exception {
+    var fixture = new SamplingCompilationTest();
+    fixture.snapshot = frozen;
+    fixture.pressure();
+    fixture.nodes.removeIf(n -> n.packageBinding().operatorType().equals(OutputTargets.OPERATOR));
+    fixture.edges.removeIf(edge -> edge.to().portId().equals("result"));
+    fixture.targets.clear();
+    GraphDocuments.read(directory).forEach(row -> fixture.targets.add(row.toString()));
+    form.get("outputs").forEach(config -> {
+      var name = config.path("target").asString();
+      fixture.node(name, OutputTargets.OPERATOR, config.toString());
+      fixture.edge("calc", "row", name, "result");
+    });
+    fixture.nodes.replaceAll(node -> {
+      var type = node.packageBinding().operatorType();
+      return new Node(node.nodeId(), new GraphPackageBinding(archives.get(type).value(), type, 1), node.configJson());
+    });
+    var result = fixture.compile();
+    assertEquals(List.of(), result.issues());
+    var plan = result.plan();
+    var view = GraphWorkbenchService.project(plan);
+    var stored = GraphPlanStorage.store(new GraphWorkbenchService.Analysis("VALID", List.of(), List.of(), view), plan);
+    var editor = GraphDocuments.write(Map.of("pointIntents", Map.of("point", form.get("intent"))));
+    var input = GraphDocuments.input("save-" + expected, expected, "两泵压差", fixture.trialGraph(), editor);
+    var receipt = store.save(actor, graph, input.saveId(), input.expected(), input.withAnalysis("VALID", stored));
+    assertEquals("SAVED", receipt.outcome());
+    assertEquals(receipt, store.query(actor, "SAVE", input.saveId()));
+    var revision = new Revision(receipt.resultRevision());
+    var saved = store.snapshot(actor, graph, revision);
+    assertEquals(plan, GraphPlanStorage.plan(saved.analysisJson()));
+
+    var client = mock(HttpPackagePlanningClient.class);
+    when(client.bind(eq("actor"), eq(SPACE), anyMap(), any(Duration.class)))
+        .thenAnswer(i -> fixture.local(i.getArgument(2)));
+    var bindings = new GraphPointBindings((bearer, ref, remaining) -> frozen, () -> "", () -> directory);
+    var service = new GraphWorkbenchService(store, null, null, client, new GraphSemanticAnalyzer(),
+        new StagePlanner(), fixture.profile(), Duration.ofSeconds(10), bindings, null);
+    var resources = service.samplingResources("actor", actor, graph, revision, plan, false);
+    Files.writeString(evidence, GraphDocuments.write(Map.of(
+        "graphJson", saved.graphJson(), "plan", view, "receipt", receipt)));
+    return resources;
+  }
+
   MultiRoleSnapshot trialSnapshot() { return snapshot; }
   String trialGraph() { return draftJson; }
 
@@ -244,6 +290,27 @@ class SamplingCompilationTest {
     }
     var resolved = new GraphSemanticAnalyzer().analyze(graph, local(contexts), prepared.failures());
     return new StagePlanner().plan(resolved, profile.approved(space, resolved), List.of(), profile.capabilities(), Map.of(), contexts);
+  }
+
+  @Test void outputMembersAreExplicitAndBoundToTheFrozenDirectory() {
+    var target = """
+        {"spaceId":"plant","objectId":"G1","id":"remote","bindingRevision":"1","kind":"HTTP",
+         "memberIds":["P101","P102"],"fields":{"value":{"type":"FLOAT64","unit":"MPa"}}}
+        """;
+    var config = GraphDocuments.read("""
+        {"target":"remote","kind":"HTTP","bindingRevision":"1"}
+        """);
+    var binding = OutputTargets.resolve(OutputTargets.read("[" + target + "]", SPACE), config);
+    assertEquals(Set.of(id("P101"), id("P102")), OutputObjects.allowed(binding));
+    var moved = OutputTargets.resolve(OutputTargets.read("[" + target.replace("P102", "P103") + "]", SPACE), config);
+    assertNotEquals(binding.contentDigest(), moved.contentDigest());
+    for (var invalid : List.of(target.replace("P102", "P101"), target.replace("HTTP", "POINT"),
+        target.replace("[\"P101\",\"P102\"]", "[]"))) {
+      assertThrows(GraphException.class, () -> OutputTargets.read("[" + invalid + "]", SPACE));
+    }
+    var legacy = target.replace("\"memberIds\":[\"P101\",\"P102\"],", "");
+    var single = OutputTargets.resolve(OutputTargets.read("[" + legacy + "]", SPACE), config);
+    assertEquals(Set.of(id("G1")), OutputObjects.allowed(single));
   }
 
   @Test void compilesMemberRoutingAndIndependentSinks() throws Exception {

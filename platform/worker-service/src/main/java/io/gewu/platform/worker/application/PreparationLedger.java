@@ -20,6 +20,7 @@ import io.gewu.platform.plan.ExecutionFrame;
 import io.gewu.platform.plan.TimeExecutionWork;
 import io.gewu.platform.plan.TimeUnitPreparation;
 import io.gewu.platform.plan.StrictAsyncWork.*;
+import io.gewu.platform.worker.host.PreparedSamplingRun;
 import java.util.*;
 
 /** 管理本进程实有的被动实例。控制面的持久记录独立保留重试所需命令。 */
@@ -219,6 +220,20 @@ public final class PreparationLedger implements AutoCloseable {
         throw new IllegalStateException("OBSERVATION_CHANGED");
       return new Report(query.activation(), selected.stream().map(Observation::frame).toList(), row);
     }
+  }
+
+  /** 从当前会话取冻结算子。提交前仍需按原许可复核控制决定，候选不能直接外发。 */
+  public PartitionBatch.Step sample(String commandId, Permit permit, PreparedSamplingRun.Input input) {
+    PreparedSamplingRun run;
+    SamplingActivation grant;
+    synchronized (this) {
+      grant = activation(commandId);
+      if (!grant.permits().contains(permit)) throw new SecurityException("EXECUTION_PERMIT_REVOKED");
+      if (!(slots.get(commandId).resource() instanceof PreparedSamplingRun prepared))
+        throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
+      run = prepared;
+    }
+    return run.evaluate(grant, permit, input);
   }
 
   public SampleRound.Result execute(SampleRound.Work work) {

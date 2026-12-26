@@ -1,0 +1,144 @@
+{
+  "base": {
+    "graphRevision": "1",
+    "planFingerprint": "sha256:bda0f97a4c561812ec4e8dfc3dc0863523558ca1f93533bc7e9ae61c451c6da8"
+  },
+  "candidate": {
+    "graphRevision": "2",
+    "planFingerprint": "sha256:f7d2830b6a2a29acb16d05968ab67f318df4bd5a44c0827a1290879ffca276c6"
+  },
+  "selectedNodeId": null,
+  "startMillis": 0,
+  "endMillis": 4000,
+  "captureLimit": 512,
+  "rows": [
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 1000,
+      "values": {
+        "inlet": 0.5,
+        "outlet": 1.25
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P102",
+      "atMillis": 1000,
+      "values": {
+        "inlet": 2.0,
+        "outlet": 5.0
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 2000,
+      "values": {
+        "inlet": 0.75,
+        "outlet": 1.5
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P102",
+      "atMillis": 2000,
+      "values": {
+        "inlet": 2.0,
+        "outlet": 6.0
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P101",
+      "atMillis": 3000,
+      "values": {
+        "inlet": 0.5,
+        "outlet": 1.5
+      }
+    },
+    {
+      "sourceNodeId": "source",
+      "assetId": "P102",
+      "atMillis": 3000,
+      "values": {
+        "inlet": 3.0,
+        "outlet": 7.0
+      }
+    }
+  ],
+  "simulatedPoints": [],
+  "preview": null,
+  "expectations": [
+    {
+      "nodeId": "point",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 3,
+      "expectedValues": [
+        0.75,
+        0.75,
+        1.0
+      ]
+    },
+    {
+      "nodeId": "point",
+      "objectId": "P102",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 3,
+      "expectedValues": [
+        3.0,
+        4.0,
+        4.0
+      ]
+    },
+    {
+      "nodeId": "archive",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 3,
+      "expectedValues": [
+        0.75,
+        0.75,
+        1.0
+      ]
+    },
+    {
+      "nodeId": "archive",
+      "objectId": "P102",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 3,
+      "expectedValues": [
+        3.0,
+        4.0,
+        4.0
+      ]
+    },
+    {
+      "nodeId": "notify",
+      "objectId": "P101",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 2,
+      "expectedValues": [
+        0.75,
+        1.0
+      ]
+    },
+    {
+      "nodeId": "notify",
+      "objectId": "P102",
+      "port": "result",
+      "field": "value",
+      "expectedOccurrences": 2,
+      "expectedValues": [
+        3.0,
+        4.0
+      ]
+    }
+  ]
+}
