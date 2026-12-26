@@ -1,0 +1,102 @@
+verify
+Tests run: 950, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 40.26 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] gewu-platform ...................................... SUCCESS [  2.758 s]
+[INFO] contracts .......................................... SUCCESS [  5.117 s]
+[INFO] operator-sdk ....................................... SUCCESS [  2.042 s]
+[INFO] contract-json ...................................... SUCCESS [  4.053 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 42.626 s]
+[INFO] execution-plan ..................................... SUCCESS [  3.943 s]
+[INFO] service-http ....................................... SUCCESS [  5.750 s]
+[INFO] package-service .................................... SUCCESS [02:59 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  7.045 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  4.021 s]
+[INFO] result-output-operator ............................. SUCCESS [  3.488 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  3.429 s]
+[INFO] workbench-service .................................. SUCCESS [ 58.639 s]
+[INFO] asset-service ...................................... SUCCESS [  4.157 s]
+[INFO] control-service .................................... SUCCESS [ 34.648 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.117 s]
+[INFO] worker-service ..................................... SUCCESS [ 55.206 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  2.343 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  3.326 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  2.476 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  2.042 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.721 s]
+[INFO] build-verification ................................. SUCCESS [02:21 min]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T15:01:01+08:00
+
+activation
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.286 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialJointIT
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T14:53:57+08:00
+
+admission
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.47 s -- in io.gewu.platform.control.application.SamplingAdmissionIT
+activate REJECTED ACTIVATION_NOT_GRANTED None None
+expired REJECTED SCOPE_DENIED None None
+finish CONFIRMED None STOPPED 7
+late REJECTED CONTROL_REVISION_CONFLICT None None
+left REJECTED CONTROL_REVISION_CONFLICT None None
+manual REJECTED WAITING_CAPACITY None None
+partial REJECTED PARTITIONS_INCOMPLETE None None
+pause CONFIRMED None PAUSED 3
+publish CONFIRMED None IDLE 1
+resume CONFIRMED None RUNNING 4
+revoked REJECTED RUN_PACKAGE_REFERENCE_INACTIVE None None
+right CONFIRMED None RUNNING 6
+stale REJECTED STALE_DIRECTORY None None
+start CONFIRMED None RUNNING 2
+stop CONFIRMED None STOPPED 5
+timeout REJECTED RETRY_EXPIRED None None
+PASS sampling admission
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T14:55:06+08:00
+
+pipe
+Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.668 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 30.26 s -- in io.gewu.platform.worker.commit.PointSubscriptionIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.806 s -- in io.gewu.platform.worker.commit.PointSubscriptionTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 68.49 s -- in io.gewu.platform.worker.host.FieldPipelineIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 100.2 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.851 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.552 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.636 s -- in io.gewu.platform.asset.PointActivityTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.690 s -- in io.gewu.platform.control.application.PartitionCoordinatorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.906 s -- in io.gewu.platform.control.config.PointExecutionOwnerTest
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T15:05:20+08:00
+
+ℹ tests 203
+ℹ suites 0
+ℹ pass 203
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13079.9794
+
+browser
+ok  1 tests\browser\assets.spec.mjs:110:32 › 实际点失效、订阅恢复与观测撤回 1440 (3.9s)
+ok  2 tests\browser\assets.spec.mjs:110:32 › 实际点失效、订阅恢复与观测撤回 390 (1.7s)
+ok  3 tests\browser\assets.spec.mjs:153:1 › Worker 已提交点序列经资产观测展示到期、同值恢复和实际失效来源 (889ms)
+ok  4 tests\browser\pump-journey.spec.mjs:100:40 › local 百泵补绑、三条运行与原回执查证 (12.1s)
+ok  5 tests\browser\pump-journey.spec.mjs:100:40 › hybrid 百泵补绑、三条运行与原回执查证 (10.5s)
+ok  6 tests\browser\pump-journey.spec.mjs:267:1 › 压差独立时序，读取 Kafka 接管后逐点核对的资产观测 (1.6s)
+ok  7 tests\browser\pump-journey.spec.mjs:280:1 › 压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读 (19.3s)
+ok  8 tests\browser\run-monitor.spec.mjs:137:1 › pressure 读图核对缺员、恢复、等待周期和原请求，冻结不借实时交付 (6.0s)
+ok  9 tests\browser\run-monitor.spec.mjs:253:1 › 首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件 (2.1s)
+ok 10 tests\browser\run-monitor.spec.mjs:386:1 › causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应 (2.7s)
+ok 11 tests\browser\run-monitor.spec.mjs:594:1 › 摘要直达保留机组与回执范围，组合筛选按历史项恢复，失联不再确认状态 (4.7s)
+11 passed (1.2m)
+
+linked
+ok 1 tests\browser\pump-journey.spec.mjs:100:40 › local 百泵补绑、三条运行与原回执查证 (1.3m)
+ok 2 tests\browser\pump-journey.spec.mjs:100:40 › hybrid 百泵补绑、三条运行与原回执查证 (1.0m)
+ok 3 tests\browser\pump-journey.spec.mjs:267:1 › 压差独立时序，读取 Kafka 接管后逐点核对的资产观测 (2.2s)
+ok 4 tests\browser\pump-journey.spec.mjs:280:1 › 压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读 (3.9s)
+4 passed (2.5m)

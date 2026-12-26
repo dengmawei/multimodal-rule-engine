@@ -1,0 +1,841 @@
+{
+  "cursors" : [ {
+    "resumeThrough" : 0,
+    "resumeAfter" : 0,
+    "mode" : "RESIDENT",
+    "id" : "resident",
+    "startAfter" : 0,
+    "confirmed" : 5
+  }, {
+    "resumeThrough" : 0,
+    "resumeAfter" : 0,
+    "mode" : "FIRST",
+    "id" : "first",
+    "startAfter" : 4,
+    "confirmed" : 5
+  }, {
+    "resumeThrough" : 4,
+    "resumeAfter" : 1,
+    "mode" : "RESTORED",
+    "id" : "restored",
+    "startAfter" : 0,
+    "confirmed" : 5
+  } ],
+  "events" : [ {
+    "point" : {
+      "spaceId" : {
+        "value" : "plant-a"
+      },
+      "assetId" : {
+        "value" : "P101"
+      },
+      "businessPointId" : {
+        "value" : "P101.dp"
+      }
+    },
+    "binding" : {
+      "value" : "3"
+    },
+    "position" : 1,
+    "eventId" : {
+      "value" : "sha256:a204def5dda78d4e0e9081d4bac8011751a5829e17df8d883669edae2def2e31"
+    },
+    "sampleTime" : "2026-12-22T02:00:01Z",
+    "effectiveAt" : "2026-12-22T02:00:01Z",
+    "expiresAt" : "2026-12-22T02:00:16Z",
+    "value" : "0.65",
+    "invalidReason" : null,
+    "cause" : null
+  }, {
+    "point" : {
+      "spaceId" : {
+        "value" : "plant-a"
+      },
+      "assetId" : {
+        "value" : "P101"
+      },
+      "businessPointId" : {
+        "value" : "P101.dp"
+      }
+    },
+    "binding" : {
+      "value" : "3"
+    },
+    "position" : 2,
+    "eventId" : {
+      "value" : "sha256:0ddb6fc49b0b96feeda152b350efce684338e47b629828f232535648d7ddc20b"
+    },
+    "sampleTime" : "2026-12-22T02:00:03Z",
+    "effectiveAt" : "2026-12-22T02:00:03Z",
+    "expiresAt" : "2026-12-22T02:00:18Z",
+    "value" : "0.8",
+    "invalidReason" : null,
+    "cause" : null
+  }, {
+    "point" : {
+      "spaceId" : {
+        "value" : "plant-a"
+      },
+      "assetId" : {
+        "value" : "P101"
+      },
+      "businessPointId" : {
+        "value" : "P101.dp"
+      }
+    },
+    "binding" : {
+      "value" : "3"
+    },
+    "position" : 3,
+    "eventId" : {
+      "value" : "sha256:20f19d3ac7021815d938a91e4bf2c7dfd955f44907bf068d91dd2743ffaf11ff"
+    },
+    "sampleTime" : "2026-12-22T02:00:04Z",
+    "effectiveAt" : "2026-12-22T02:00:04Z",
+    "expiresAt" : "2026-12-22T02:00:19Z",
+    "value" : "0.75",
+    "invalidReason" : null,
+    "cause" : null
+  }, {
+    "point" : {
+      "spaceId" : {
+        "value" : "plant-a"
+      },
+      "assetId" : {
+        "value" : "P101"
+      },
+      "businessPointId" : {
+        "value" : "P101.dp"
+      }
+    },
+    "binding" : {
+      "value" : "3"
+    },
+    "position" : 4,
+    "eventId" : {
+      "value" : "sha256:df90a1dece4e85287a32e5a051936e72e130eebdcdae7733f716b239b7aba91f"
+    },
+    "sampleTime" : "2026-12-22T02:00:06Z",
+    "effectiveAt" : "2026-12-22T02:00:06Z",
+    "expiresAt" : "2026-12-22T02:00:21Z",
+    "value" : "0.75",
+    "invalidReason" : null,
+    "cause" : null
+  }, {
+    "point" : {
+      "spaceId" : {
+        "value" : "plant-a"
+      },
+      "assetId" : {
+        "value" : "P101"
+      },
+      "businessPointId" : {
+        "value" : "P101.dp"
+      }
+    },
+    "binding" : {
+      "value" : "3"
+    },
+    "position" : 5,
+    "eventId" : {
+      "value" : "sha256:0d953626e708444edcee4af65456cc8db7bfa880d6f2fbc573f4ca3081265377"
+    },
+    "sampleTime" : "2026-12-22T02:00:08Z",
+    "effectiveAt" : "2026-12-22T02:00:08Z",
+    "expiresAt" : "2026-12-22T02:00:23Z",
+    "value" : "0.85",
+    "invalidReason" : null,
+    "cause" : null
+  } ],
+  "trace" : [ {
+    "action" : "pause",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "permitId" : {
+        "value" : "D2-1"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 1,
+      "frameDigest" : {
+        "value" : "sha256:bafe4b73e38376bd44775123ca05e76ab482960a24c6ef3d8f1ccd16528b61d8"
+      }
+    },
+    "confirmed" : 1,
+    "outputPositions" : [ 1 ]
+  }, {
+    "action" : "D2 offline",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "U"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "publish"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "permitId" : {
+        "value" : "U-1"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "U"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "publish"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 4,
+      "frameDigest" : {
+        "value" : "sha256:37f7a892a9b14d3aa2fc328576eae345052620d3fc11d59519d50a5a11eba0dd"
+      }
+    }
+  }, {
+    "action" : "D2 offline",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "permitId" : {
+        "value" : "D1-1"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 3,
+      "nextPosition" : 4,
+      "frameDigest" : {
+        "value" : "sha256:4bfa2cccfcbd79af31cf423d75cfb4499d6a3b3e1e33907ea144b8080113f241"
+      }
+    },
+    "confirmed" : 4,
+    "outputPositions" : [ 1, 2, 3, 4 ]
+  }, {
+    "action" : "initialize",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "first"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "permitId" : {
+        "value" : "first-1"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "first"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 1,
+      "nextPosition" : 0,
+      "frameDigest" : {
+        "value" : "sha256:4689f435297fdc1c09aeea6965486df449be625777c2983cf289c497befa5d31"
+      }
+    },
+    "confirmed" : 4,
+    "outputPositions" : [ ]
+  }, {
+    "action" : "catch up",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 2,
+      "permitId" : {
+        "value" : "D2-2"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 5,
+      "nextPosition" : 4,
+      "frameDigest" : {
+        "value" : "sha256:4f42f68353e0b5823ae42a6a1b7c6c2f8d12d9375c001b28b4c13efed1439afd"
+      }
+    },
+    "confirmed" : 4,
+    "outputPositions" : [ 1, 2, 3, 4 ]
+  }, {
+    "action" : "reopen",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "U"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "publish"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 2,
+      "permitId" : {
+        "value" : "U-2"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "U"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "publish"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 3,
+      "nextPosition" : 5,
+      "frameDigest" : {
+        "value" : "sha256:819d8b83915bb90faef2b653a98c3509c00dea2a58e5271b5efb6bfac0468314"
+      }
+    }
+  }, {
+    "action" : "replay",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 2,
+      "permitId" : {
+        "value" : "D1-2"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 4,
+      "nextPosition" : 5,
+      "frameDigest" : {
+        "value" : "sha256:eddf7ebb5d64f80627bb882580eecac8f1778a62d4ee57fb7d3a1cf68a4e3108"
+      }
+    },
+    "confirmed" : 5,
+    "outputPositions" : [ 1, 2, 3, 4, 5 ]
+  }, {
+    "action" : "replay",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "first"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 2,
+      "permitId" : {
+        "value" : "first-2"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "first"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 1,
+      "frameDigest" : {
+        "value" : "sha256:fec1a24f34705b25ff8f8188143dab1e442e4d69cddfebc25c1383e28407033a"
+      }
+    },
+    "confirmed" : 5,
+    "outputPositions" : [ 5 ]
+  }, {
+    "action" : "replay",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 3,
+      "permitId" : {
+        "value" : "D2-3"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 6,
+      "nextPosition" : 5,
+      "frameDigest" : {
+        "value" : "sha256:42a317048d9aea08b2f571a69aa80bead4d0560b8c711d1e07882ff4caa260a6"
+      }
+    },
+    "confirmed" : 5,
+    "outputPositions" : [ 1, 2, 3, 4, 5 ]
+  }, {
+    "action" : "POINT_RETENTION_GAP BusinessPointKey[spaceId=Identity[value=plant-a], assetId=Identity[value=P101], businessPointId=Identity[value=P101.dp]] [2,2]",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 2,
+      "permitId" : {
+        "value" : "D2-2"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D2"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 2,
+      "nextPosition" : 1,
+      "frameDigest" : {
+        "value" : "sha256:4b17b74b99ba9d55e460827da36c8041a9735822c437935fa3dddb31aff42d6c"
+      }
+    },
+    "confirmed" : 1,
+    "outputPositions" : [ 1 ]
+  }, {
+    "meanOrWait" : "0.7975",
+    "at" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 199,
+      "nextPosition" : 100,
+      "frameDigest" : {
+        "value" : "sha256:e703b2dc9a114fa5cf0d3c7249f413ff1889c8ca89911a32f1d02bd352253b09"
+      }
+    },
+    "GB20" : 40
+  }, {
+    "meanOrWait" : "WAIT",
+    "at" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 200,
+      "nextPosition" : 101,
+      "frameDigest" : {
+        "value" : "sha256:dc2e4d743c36ec4c6590090f50bdbd4f66c75d01191131a12bef08a1749813e6"
+      }
+    },
+    "GB20" : 39
+  }, {
+    "meanOrWait" : "0.79",
+    "at" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 201,
+      "nextPosition" : 102,
+      "frameDigest" : {
+        "value" : "sha256:d9223447fa39ec1ebc8aebc70491caca7ba3a0d53f74ecf0cbe4c21ba3fd2aa6"
+      }
+    },
+    "GB20" : 40
+  }, {
+    "meanOrWait" : "0.79",
+    "at" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 202,
+      "nextPosition" : 103,
+      "frameDigest" : {
+        "value" : "sha256:38c325d5821451cc110203a2bd9e382f4bb25cd51ab3486e343768eb17fa1c27"
+      }
+    },
+    "GB20" : 40
+  }, {
+    "action" : "U stopped, direct still active",
+    "owner" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "permitId" : {
+        "value" : "D1-1"
+      }
+    },
+    "boundary" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 202,
+      "nextPosition" : 103,
+      "frameDigest" : {
+        "value" : "sha256:38c325d5821451cc110203a2bd9e382f4bb25cd51ab3486e343768eb17fa1c27"
+      }
+    }
+  }, {
+    "meanOrWait" : "0.79",
+    "at" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant-a"
+        },
+        "runScope" : {
+          "value" : "D1"
+        },
+        "version" : {
+          "value" : "V7"
+        },
+        "stageId" : {
+          "value" : "subscribe"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "commitSeq" : 202,
+      "nextPosition" : 103,
+      "frameDigest" : {
+        "value" : "sha256:38c325d5821451cc110203a2bd9e382f4bb25cd51ab3486e343768eb17fa1c27"
+      }
+    },
+    "GB20" : 40
+  } ]
+}
