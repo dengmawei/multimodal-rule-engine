@@ -1,0 +1,39 @@
+{
+  "formatVersion": 2,
+  "kind": "observation",
+  "data": {
+    "context": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "expired",
+        "graphRevision": "8"
+      },
+      "runId": "run-expired",
+      "objectId": "example",
+      "sourceId": "source-1",
+      "nodeId": "window",
+      "eventId": "deadline",
+      "startMillis": 0,
+      "endMillis": 10000,
+      "observedAtMillis": 10000
+    },
+    "branch": "TIMELY",
+    "cutoffMillis": 10000,
+    "trustedThroughMillis": null,
+    "finalizedAtMillis": null,
+    "result": {
+      "state": "EXPIRED",
+      "completeness": "UNAVAILABLE",
+      "value": null,
+      "unit": "℃",
+      "reason": "前值已过有效期。",
+      "resultKey": null,
+      "resultRevision": null
+    },
+    "members": [],
+    "expectedMembers": 1,
+    "samples": [],
+    "computation": "NOT_OBSERVED",
+    "targets": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "operationId": "legacy-op",
+  "saveId": "legacy-1",
+  "graphId": "temperature",
+  "expectedRevision": "7",
+  "phase": "COMMITTED",
+  "reason": null,
+  "waitingCode": null,
+  "resultRevision": "8",
+  "analysisState": "PARTIAL"
+}

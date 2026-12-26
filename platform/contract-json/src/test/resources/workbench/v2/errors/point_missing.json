@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "POINT_MISSING",
+    "message": "D1 轴温测点缺失，请重新选择。",
+    "location": {
+      "port": {
+        "nodeId": "window",
+        "portId": "D1"
+      },
+      "fieldPath": "/inputs/0/businessPointId"
+    },
+    "action": "SELECT_POINT",
+    "lookupRef": "assets-3"
+  }
+}

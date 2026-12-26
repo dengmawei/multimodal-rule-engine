@@ -1,0 +1,18 @@
+{
+  "formatVersion": 2,
+  "kind": "attemptReceipt",
+  "data": {
+    "original": {
+      "spaceId": "demo",
+      "runId": "run-1",
+      "targetId": "B",
+      "bindingRevision": "2",
+      "effectId": "effect-B",
+      "attemptId": "B-1"
+    },
+    "receipt": "CONFIRMED",
+    "confirmedAtMillis": 14000,
+    "sendCount": 1,
+    "allowedAction": "NONE"
+  }
+}

@@ -1,0 +1,182 @@
+[
+  {
+    "base": "errors/request_conflict",
+    "pointer": "/data/action",
+    "value": "RETRY"
+  },
+  {
+    "base": "errors/graph_revision_conflict",
+    "pointer": "/data/action",
+    "value": "OVERWRITE"
+  },
+  {
+    "base": "publish",
+    "pointer": "/data/request/action",
+    "value": 2
+  },
+  {
+    "base": "complete-13",
+    "pointer": "/data/trustedThroughMillis",
+    "value": null
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/targets/0/confirmedAtMillis",
+    "value": null
+  },
+  {
+    "base": "missing",
+    "pointer": "/data/result/reason",
+    "value": ""
+  },
+  {
+    "base": "complete-12",
+    "pointer": "/data/result/value",
+    "value": 0
+  },
+  {
+    "base": "complete-12",
+    "pointer": "/data/computation",
+    "value": "COMMITTED"
+  },
+  {
+    "base": "complete-13",
+    "pointer": "/data/trustedThroughMillis",
+    "value": 9999
+  },
+  {
+    "base": "complete-13",
+    "pointer": "/data/branch",
+    "value": "TIMELY"
+  },
+  {
+    "base": "timely-12",
+    "pointer": "/data/samples/3/included",
+    "value": true
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/targets/1/confirmedAtMillis",
+    "value": 13999
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/targets/1/allowedAction",
+    "value": "RESEND"
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/targets/1/original/spaceId",
+    "value": "foreign"
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/computation",
+    "value": "NOT_OBSERVED"
+  },
+  {
+    "base": "missing",
+    "pointer": "/data/result/value",
+    "value": 0
+  },
+  {
+    "base": "calendar",
+    "pointer": "/data/calendar/spaceId",
+    "value": "foreign"
+  },
+  {
+    "base": "calendar",
+    "pointer": "/data/calendar/publishedVersion",
+    "value": null
+  },
+  {
+    "base": "window",
+    "pointer": "/data/inputs/0/businessPointId",
+    "value": ""
+  },
+  {
+    "base": "errors/access_denied",
+    "pointer": "/data/lookupRef",
+    "value": "private"
+  },
+  {
+    "base": "errors/access_denied",
+    "pointer": "/data/message",
+    "value": "私有运行"
+  },
+  {
+    "base": "publish-ok",
+    "pointer": "/data/runId",
+    "value": "run-1"
+  },
+  {
+    "base": "start-unknown",
+    "pointer": "/data/next",
+    "value": "NONE"
+  },
+  {
+    "base": "trial",
+    "pointer": "/data/outputMode",
+    "value": "LIVE"
+  },
+  {
+    "base": "start",
+    "pointer": "/data/controlRevision",
+    "value": 3
+  },
+  {
+    "base": "save",
+    "pointer": "/data/draft/editSequence",
+    "value": "19"
+  },
+  {
+    "base": "save",
+    "pointer": "/data/draft/windowMillis",
+    "value": 10000.5
+  },
+  {
+    "base": "save",
+    "pointer": "/formatVersion",
+    "value": 3
+  },
+  {
+    "base": "complete-13",
+    "pointer": "/data/result/value",
+    "value": "28"
+  },
+  {
+    "base": "complete-10",
+    "pointer": "/data/result/value",
+    "value": "<remove>"
+  },
+  {
+    "base": "start",
+    "pointer": "/data/request/requestId",
+    "value": "<remove>"
+  },
+  {
+    "base": "publish",
+    "pointer": "/data/request/base/graphRevision",
+    "value": "<remove>"
+  },
+  {
+    "base": "attempt-lookup",
+    "pointer": "/data/attemptId",
+    "value": "<remove>"
+  },
+  {
+    "base": "trial",
+    "pointer": "/data/plan/packageDigest",
+    "value": "<remove>"
+  },
+  {
+    "base": "plan",
+    "pointer": "/data/editSequence",
+    "value": "<remove>"
+  },
+  {
+    "base": "diagnostic",
+    "pointer": "/data/targets/1/sendCount",
+    "value": null
+  }
+]

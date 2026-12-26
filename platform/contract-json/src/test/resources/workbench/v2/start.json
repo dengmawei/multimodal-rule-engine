@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "start",
+  "data": {
+    "request": {
+      "action": "START",
+      "base": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "requestId": "start-1"
+    },
+    "publishedId": "publication-1",
+    "controlRevision": "3"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "TARGET_UNKNOWN",
+    "message": "目标 B 已发送，回执未知。请查原尝试。",
+    "location": {
+      "port": {
+        "nodeId": "window",
+        "portId": "mean"
+      },
+      "fieldPath": "/targets/1"
+    },
+    "action": "LOOKUP_ATTEMPT",
+    "lookupRef": "B-1"
+  }
+}

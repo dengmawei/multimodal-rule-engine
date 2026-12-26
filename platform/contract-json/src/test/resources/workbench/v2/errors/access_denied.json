@@ -1,0 +1,11 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "ACCESS_DENIED",
+    "message": "无权访问，请重新申请权限。",
+    "location": null,
+    "action": "REQUEST_ACCESS",
+    "lookupRef": null
+  }
+}

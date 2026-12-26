@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "kind": "receipt",
+  "data": {
+    "request": {
+      "action": "PUBLISH",
+      "base": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "requestId": "publish-1"
+    },
+    "phase": "UNKNOWN",
+    "resultRevision": null,
+    "publishedId": null,
+    "runId": null,
+    "next": "LOOKUP"
+  }
+}

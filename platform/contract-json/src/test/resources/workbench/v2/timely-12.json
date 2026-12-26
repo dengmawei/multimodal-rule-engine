@@ -1,0 +1,118 @@
+{
+  "formatVersion": 2,
+  "kind": "observation",
+  "data": {
+    "context": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "runId": "run-1",
+      "objectId": "U01",
+      "sourceId": "source-1",
+      "nodeId": "window",
+      "eventId": "t5",
+      "startMillis": 0,
+      "endMillis": 10000,
+      "observedAtMillis": 12000
+    },
+    "branch": "TIMELY",
+    "cutoffMillis": 10000,
+    "trustedThroughMillis": null,
+    "finalizedAtMillis": 10000,
+    "result": {
+      "state": "FINAL",
+      "completeness": "AS_RECEIVED",
+      "value": 26,
+      "unit": "℃",
+      "reason": "第 10 秒按截止已收定稿，之后迟到不改写。",
+      "resultKey": "timely-10",
+      "resultRevision": "1"
+    },
+    "members": [
+      {
+        "deviceId": "D1",
+        "objectId": "P101",
+        "currentEventId": "t9",
+        "coveredMillis": 10000,
+        "mean": 12,
+        "segments": [
+          {
+            "eventId": "s1",
+            "startMillis": 0,
+            "endMillis": 9000
+          },
+          {
+            "eventId": "t9",
+            "startMillis": 9000,
+            "endMillis": 10000
+          }
+        ]
+      },
+      {
+        "deviceId": "D2",
+        "objectId": "P102",
+        "currentEventId": "s2",
+        "coveredMillis": 10000,
+        "mean": 40,
+        "segments": [
+          {
+            "eventId": "s2",
+            "startMillis": 0,
+            "endMillis": 10000
+          }
+        ]
+      }
+    ],
+    "expectedMembers": 2,
+    "samples": [
+      {
+        "eventId": "s1",
+        "deviceId": "D1",
+        "sampledAtMillis": 0,
+        "receivedAtMillis": 0,
+        "takenOverAtMillis": 0,
+        "validUntilMillis": 15000,
+        "value": 10,
+        "included": true,
+        "reason": "前值保持至接替或窗尾。"
+      },
+      {
+        "eventId": "s2",
+        "deviceId": "D2",
+        "sampledAtMillis": 0,
+        "receivedAtMillis": 0,
+        "takenOverAtMillis": 0,
+        "validUntilMillis": 15000,
+        "value": 40,
+        "included": true,
+        "reason": "前值保持至接替或窗尾。"
+      },
+      {
+        "eventId": "t9",
+        "deviceId": "D1",
+        "sampledAtMillis": 9000,
+        "receivedAtMillis": 9000,
+        "takenOverAtMillis": 9000,
+        "validUntilMillis": 24000,
+        "value": 30,
+        "included": true,
+        "reason": "前值保持至接替或窗尾。"
+      },
+      {
+        "eventId": "t5",
+        "deviceId": "D1",
+        "sampledAtMillis": 5000,
+        "receivedAtMillis": 12000,
+        "takenOverAtMillis": 12000,
+        "validUntilMillis": 20000,
+        "value": 20,
+        "included": false,
+        "reason": "已越过及时截止，原结果保持不变。"
+      }
+    ],
+    "computation": "COMMITTED",
+    "targets": []
+  }
+}

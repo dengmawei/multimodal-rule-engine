@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "REQUEST_CONFLICT",
+    "message": "原请求已绑定不同内容，请查证原请求。",
+    "location": {
+      "port": {
+        "nodeId": "window",
+        "portId": "mean"
+      },
+      "fieldPath": "/request/requestId"
+    },
+    "action": "LOOKUP",
+    "lookupRef": "save-1"
+  }
+}

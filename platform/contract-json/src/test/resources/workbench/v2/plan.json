@@ -1,0 +1,25 @@
+{
+  "formatVersion": 2,
+  "kind": "plan",
+  "data": {
+    "previewId": "preview-1",
+    "editSequence": 19,
+    "plan": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "planFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "resourceSnapshotId": "assets-3"
+    },
+    "scope": "U01",
+    "requiredCapabilities": [
+      "TRUSTED_PROGRESS",
+      "EVENT_TIME",
+      "PREVIOUS_VALUE"
+    ],
+    "explanation": "每泵按有效时长加权，再将两泵等权平均。及时分支按截止已收，完整分支等可信进度。"
+  }
+}

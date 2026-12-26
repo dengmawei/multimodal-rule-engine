@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "TRUSTED_PROGRESS_REQUIRED",
+    "message": "来源不能证明窗尾进度，禁止采用严格完整策略。",
+    "location": {
+      "port": {
+        "nodeId": "window",
+        "portId": "D1"
+      },
+      "fieldPath": "/source/progress"
+    },
+    "action": "REVIEW_SOURCE",
+    "lookupRef": "source-1"
+  }
+}

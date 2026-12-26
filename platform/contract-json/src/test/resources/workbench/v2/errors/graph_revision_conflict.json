@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "error",
+  "data": {
+    "code": "GRAPH_REVISION_CONFLICT",
+    "message": "基准修订已过期，请对比后重新编辑。",
+    "location": {
+      "port": {
+        "nodeId": "window",
+        "portId": "mean"
+      },
+      "fieldPath": "/graph/graphRevision"
+    },
+    "action": "COMPARE_REVISION",
+    "lookupRef": "temperature"
+  }
+}
