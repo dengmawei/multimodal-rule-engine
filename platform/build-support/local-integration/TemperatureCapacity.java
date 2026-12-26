@@ -254,6 +254,8 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     var config = new HashMap<>(broker.settings());
     config.put("acks", "all");
     config.put("enable.idempotence", true);
+    // 万台一小时的未压缩输入超过 1 GiB。仅压缩独占来源的传输批，日志、回执和原文核对照常执行。
+    config.put("compression.type", "lz4");
     var read = new HashMap<>(broker.settings());
     read.put("enable.auto.commit", false);
     read.put("isolation.level", "read_committed");
@@ -276,7 +278,8 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       Files.writeString(folder.resolve("start.json"), WorkerPreparationCodec.write(Map.of(
           "warmStart", warmStart.toString(), "loadStart", Instant.now().plusSeconds(1).toString(),
           "run", run.value(), "source", source.topic(), "plan", load.digest().value(),
-          "rate", RATE, "seconds", seconds, "cooldown", cooldown, "scenario", scenario)));
+          "rate", RATE, "seconds", seconds, "cooldown", cooldown, "scenario", scenario,
+          "inputCompression", "lz4")));
       var observer = new Thread(this::monitor, "load-curve");
       var sender = new Thread(() -> produce(producer, source), "load-input");
       observer.start();

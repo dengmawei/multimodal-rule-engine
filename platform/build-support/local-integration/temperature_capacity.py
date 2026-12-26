@@ -106,6 +106,9 @@ def run(args):
             with subprocess.Popen(cmd, cwd=tmp, env=env, stdout=log, stderr=subprocess.STDOUT) as process:
                 record(process, args.output, args.exclude)
                 if process.wait():
+                    # 独占卷退出即回收，保留 broker 端失败日志，不能只看到客户端超时。
+                    for log_file in (tmp / "target").glob("journal-*/*.log"):
+                        shutil.copyfile(log_file, args.output / log_file.name)
                     raise RuntimeError("执行失败，请检查 " + str(args.output / "probe.log"))
         # 驱动完成和容量达标分开表达。原始曲线在失败时也留在本轮独占目录。
         print((args.output / "end.json").read_text(encoding="utf8"), flush=True)
