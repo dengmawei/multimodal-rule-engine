@@ -95,6 +95,10 @@ for (const frame of index.timeline) {
 | C75 资产与日历 | asset 和 calendar 的 spaceId、resourceId、publishedVersion、origin | 已发布版本，显式指定或继承。缺版不能回退最新。时间窗口可无日历，calendar 样本另示引用 |
 | 工作台 | graphRevision、editSequence、sampleVersion、planFingerprint、reportId、publishedId、runId | 各自独立，不能以本地序号代替修订。上述映射只表达业务语义，不声明上游具体线格式已联验 |
 
+**日历版本和来源**。v2 草稿以及保存、预览内的同一草稿，均以 `calendar.publishedVersion` 对应资产侧 `AssetResourceRef.version`。有日历时必须使用 Revision 的规范十进制字符串，允许 `"0"` 或 1 至 128 位无前导零的正整数字符串。拒绝 `"v5"`、`"05"`、JSON 数字等输入，不转换或回退。通过格式检查仍需核验精确版本及权限。该约束不扩展至 `asset.publishedVersion`。无日历引用时保留显式 null。
+
+`calendar.origin` 仅映射来源类型。资产侧按本次授权与原草稿修订保留或重新解析 `AssetResourceRef.Binding.sourceId`。继承时指实际提供默认值的资产，指定时指显式选版的规则。不得从当前对象、图或诊断的 `context.sourceId` 推断，不信任客户端提交的来源身份。缺少原修订绑定、授权或可核实的来源依据时必须阻止保存。工作台消息不携带日历 sourceId，来源查证必须由后续服务执行。
+
 旧错误仅返回 code。v2 使用 `data.code/message/location/action/lookupRef`。location 含节点端口及相关业务表单字段路径，lookupRef 只在原空间和授权范围解析。无权限必须清除受限状态，不能查受限引用。
 
 | code | 业务含义 | 下一动作及查证 |

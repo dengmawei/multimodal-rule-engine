@@ -90,6 +90,21 @@
     "value": null
   },
   {
+    "base": "calendar",
+    "pointer": "/data/calendar/publishedVersion",
+    "value": "v5"
+  },
+  {
+    "base": "calendar",
+    "pointer": "/data/calendar/publishedVersion",
+    "value": "05"
+  },
+  {
+    "base": "calendar",
+    "pointer": "/data/calendar/publishedVersion",
+    "value": 5
+  },
+  {
     "base": "window",
     "pointer": "/data/inputs/0/businessPointId",
     "value": ""

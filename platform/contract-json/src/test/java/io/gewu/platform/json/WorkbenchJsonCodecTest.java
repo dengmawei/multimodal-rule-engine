@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -82,6 +83,52 @@ class WorkbenchJsonCodecTest {
     assertEquals(List.of("D1.temperature", "D2.temperature"),
         draft.inputs().stream().map(Input::businessPointId).toList());
     assertTrue(draft.inputs().stream().allMatch(i -> i.unit().equals("℃") && i.type().equals("FLOAT64")));
+  }
+
+  private ObjectNode calendarMessage(String name, String version, Origin origin) {
+    var message = (ObjectNode) raw(name);
+    var draft = (ObjectNode) message.at(name.equals("calendar") ? "/data" : "/data/draft");
+    var calendar = (ObjectNode) raw("calendar").at("/data/calendar");
+    calendar.put("publishedVersion", version);
+    calendar.put("origin", origin.name());
+    draft.set("calendar", calendar);
+    return message;
+  }
+
+  @Test void rejectsNonCanonicalCalendarVersionsInEveryDraftEnvelope() {
+    var checks = new ArrayList<Executable>();
+    for (var name : List.of("calendar", "save", "preview")) {
+      for (var origin : Origin.values()) {
+        for (var invalid : List.of("v5", "05", "00", "5.0", "5e0", "-5", "+5", " 5", "9".repeat(129))) {
+          var message = calendarMessage(name, invalid, origin);
+          checks.add(() -> assertThrows(WireException.class, () -> codec.read(message.toString()),
+              name + " " + origin + " " + invalid));
+        }
+      }
+    }
+    assertAll(checks);
+  }
+
+  @Test void calendarVersionsRoundTripWithoutRestrictingOtherAssetIdentifiers() {
+    for (var name : List.of("calendar", "save", "preview")) {
+      String path = name.equals("calendar") ? "/data" : "/data/draft";
+      var injected = calendarMessage(name, "3", Origin.ASSET_INHERITED);
+      ((ObjectNode) injected.at(path + "/calendar")).put("sourceId", "U01");
+      assertThrows(WireException.class, () -> codec.read(injected.toString()));
+
+      for (var origin : Origin.values()) {
+        for (var version : List.of("0", "3", "4", "5", "9".repeat(128))) {
+          var message = calendarMessage(name, version, origin);
+          var asset = (ObjectNode) message.at(path + "/asset");
+          asset.put("publishedVersion", origin == Origin.ASSET_INHERITED ? "v5" : "05");
+          var roundTrip = JsonSupport.parse(codec.write(codec.read(message.toString())));
+          assertEquals(message, roundTrip);
+        }
+      }
+      var withoutCalendar = raw(name.equals("calendar") ? "window" : name);
+      assertTrue(withoutCalendar.at(path + "/calendar").isNull());
+      assertEquals(withoutCalendar, JsonSupport.parse(codec.write(codec.read(withoutCalendar.toString()))));
+    }
   }
 
   @Test void keepsOriginalFieldsOnRenameAndBlocksLossySaves() {

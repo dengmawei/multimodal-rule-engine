@@ -59,8 +59,13 @@ public final class WorkbenchMessages {
     public Draft {
       text(title);
       ids(objectId, method);
-      require(editSequence >= 0 && asset.spaceId().equals(graph.spaceId())
-          && (calendar == null || calendar.spaceId().equals(graph.spaceId())));
+      require(editSequence >= 0 && asset.spaceId().equals(graph.spaceId()));
+      if (calendar != null) {
+        require(calendar.spaceId().equals(graph.spaceId()));
+        // 日历引用精确匹配资产侧发布修订。其他资产的版本标识仍按原协议读取。
+        new Revision(calendar.publishedVersion());
+      }
+
       inputs = List.copyOf(inputs);
       downstream = List.copyOf(downstream);
       require(!inputs.isEmpty() && !downstream.isEmpty() && output != null
