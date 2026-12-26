@@ -200,12 +200,17 @@ public final class TemperatureWorker implements AutoCloseable {
   }
 
   public CompletionStage<HttpDelivery.Result> deliver() {
-    return delivery.poll(grant.binding().target().targetId()).thenApply(result -> {
+    return deliverBatch(1).thenApply(results -> results.get(0));
+  }
+
+  public CompletionStage<List<HttpDelivery.Result>> deliverBatch(int limit) {
+    return delivery.pollBatch(grant.binding().target().targetId(), limit).thenApply(results -> {
       // 额度可能在计算线程登记 THROTTLED 之前已释放。下一轮空闲扫描也要复查，避免丢失唤醒。
-      if ((result.status() != null && result.status().progress().state() == ResultDelivery.State.ACKNOWLEDGED)
-          || (result.operation() == HttpDelivery.Operation.IDLE && backlog().outstanding() == 0))
+      if (results.stream().anyMatch(result -> result.status() != null
+          && result.status().progress().state() == ResultDelivery.State.ACKNOWLEDGED)
+          || (results.get(0).operation() == HttpDelivery.Operation.IDLE && backlog().outstanding() == 0))
         scheduler.resumeDelivery(grant.compute());
-      return result;
+      return results;
     });
   }
 

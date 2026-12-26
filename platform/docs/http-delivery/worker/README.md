@@ -2,6 +2,17 @@
 
 [任务 #69](https://github.com/dengmawei/multimodal-rule-engine/issues/69) · [交付身份](../../result-delivery.md) · [分区日志](../../partition-journal/worker/README.md) · [F5 联验入口](../../../workbench-ui/tests/acceptance/proxy-review/README.md)
 
+## 可选的批量交付
+
+已核验批量写入、原单笔写入和按原尝试查证能力的目标，可在宿主装配 `HttpTarget` 时将最后一个参数 `batched` 设为 true。旧构造器仍使用单笔协议。批量端点的身份摘要包含 `sample-http-batch-v1`，不能在已经固定了旧绑定的同一日志内直接切换。新建或迁移运行前须先清偿原端点的责任，再为新会话冻结目标。只写端点不支持批量模式。
+
+宿主按目标分别驱动 `HttpDelivery.pollBatch(target, limit)`，每端一轮在途，limit 为 1 至 100。计算提交后即可调度下一批。每轮每个组只取队首，预留用一个 Kafka 事务提交，回执用另一个事务逐项结算，日志仍是逐条 v1 记录。空闲或已有任务时返回单元素 IDLE 或 BUSY。旧端点每轮最多一笔。单目标均温宿主也可调用 `TemperatureWorker.deliverBatch(limit)`。调用方保持各端轮询独立，遇到未知按原策略退避查证，停机先停止领取再等待在途任务。各端分别计量未结笔数和字节，任何必需端额度不足会对新计算批施加背压。
+
+- 新写入按每个请求最多 50 笔、每轮最多两个请求并行发送。同轮原文字节合计至多 512 KiB，超过该值的单笔走原 PUT。预留提交后才发请求，HTTP 等待期间释放分区锁。
+- `POST /effect-batches` 使用原 Bearer 和 `X-Gewu-Target-Id` 请求头。JSON 数组每项含 `effectId`、`attemptId`、`payloadDigest`、`payload` 四个字符串，payload 是原始字节的标准 Base64。目标按效果身份去重，验证原文摘要，保留尝试身份，并与单笔接口共享账本。
+- HTTP 200 或 201 的 JSON 对象按 effectId 索引。每个值是原四字段证明，包含 targetId、effectId、payloadDigest 和 receiptId。每个响应的体积上限为请求笔数乘 8192 字节。回包顺序不影响核对。缺项或无法解析时保留未知，身份不符的项暂停，已证实的项可以单独结算。批量写入在 Worker 的操作记录中仍用 PUT 表示写入。
+- 超时或换权后，未知项逐笔调用原 `GET /effects/{effectId}`，不再发布原正文。只有 FENCED_LOOKUP 提供与原尝试完全匹配且能拒绝迟到写入的否定证明，才按预算允许下一次尝试。
+
 ## F5 后端实测
 
 2026-12-23，北京时间。基线 `d2c4ade`，受测代码和夹具 [73cb311](https://github.com/dengmawei/multimodal-rule-engine/commit/73cb3110f8137c1c59cae98faa089804cbcc7dae)。Windows 11 x64、Temurin 17.0.19、Maven 3.9.10，独占回环 Kafka 4.1.2 单节点。两个 [HTTP 对端](../../../worker-service/src/test/java/io/gewu/platform/worker/commit/ReceiptPeer.java) 在测试 JVM 内使用不同端口、凭据、线程池、请求日志和效果表。真实请求经过回环 TCP。Kafka 事务、换代和回放实际执行。控制许可、计算结果和错误时机由夹具提供，目标账本只在本轮内存中保留。

@@ -27,5 +27,10 @@ public final class InMemoryJournal implements PartitionJournal.Log {
     if (entry.batch() != null) after.accept(entry.batch());
   }
 
+  @Override public void appendAll(List<Entry> group, Runnable check) {
+    check.run();
+    entries.addAll(group);
+  }
+
   @Override public void close() {}
 }

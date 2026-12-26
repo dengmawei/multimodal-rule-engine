@@ -1,0 +1,1 @@
+{"seconds":90,"rate":5000,"run":"run-d98e5447-6cba-45fe-84e6-3635c0290f10","source":"gewu-scheduler-d281ad45-bd3b-426a-adb7-4deed0e76a20","warmStart":"2026-12-26T12:46:47.186424300Z","cooldown":10,"inputCompression":"lz4","plan":"sha256:4dd0378e982e3bc5fa65c79ef04adec40362f68405d32402f6cb3aa4efd6c0b7","loadStart":"2026-12-26T12:46:55.734012700Z","scenario":"hot"}
