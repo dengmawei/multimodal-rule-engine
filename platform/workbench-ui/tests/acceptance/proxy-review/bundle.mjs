@@ -52,7 +52,7 @@ for(const mode of ['local','hybrid']) {
       '补齐到期成员，模拟接收后断连，按原尝试查证，再核对时间回退未推进。'],
     F6:[d,'diagnosis.webm','MISSING.png','home-return.png',
       [diag.operationId,d.browser.homeReturn.target.event,'bp101de',diag.graphId,d.browser.homeReturn.filter],
-      [diag.version,diag.latestVersion,diag.observedAt],
+      [d.browser.MISSING.version,d.browser.MISSING.latestVersion,d.browser.MISSING.observedAt],
       '首页从缺员和待查回执分别进入原事件，返回核对筛选、目标及焦点。']
   };
   for(const cell of cases.filter(c=>c.mode===mode)) {

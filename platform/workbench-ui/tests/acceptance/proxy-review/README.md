@@ -1,5 +1,7 @@
 # 双模式代理回归与证据索引
 
+**第九批前端复核通过 12/12。** [逐格结果与限制](../../../../docs/joint-review/frontend.md)及[原件和失败复测索引](../../../../docs/joint-review/frontend.json)对应产品候选 `af0e2e9`。在 workbench-ui 运行 `node tests/acceptance/proxy-review/handoff.mjs` 可复算仓库记录。附加受控归档目录可核对原件及本地前端构建。容量和生产准入另行签署。
+
 [议题 #46](https://github.com/dengmawei/multimodal-rule-engine/issues/46) · 第 1 批建例 → 第 7 批引用 FE15 → 第 8 批引用 FE14 → 第 9 批 C56 联验 → 第 10 批 C58 同候选复核。
 
 [第九批双模式实机记录](../../../../docs/joint-review/README.md)提供两种部署的逐项对账、录像索引、失败复测和交接限制。[复跑步骤](joint.md)列出真实服务与受控专项的边界。以下保留建例时的缺口，后续复核按候选及运行身份查新索引。

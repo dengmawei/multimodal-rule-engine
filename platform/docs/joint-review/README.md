@@ -1,5 +1,7 @@
 # 双模式业务实机联验
 
+后续[前端复核与交接](frontend.md)已核对独立和混合各六条路径。[补充索引](frontend.json)固定原件摘要与代理行号，分列首页两次返回的事件和观测时刻，并补核静态绑定模板。以下保留首轮记录。
+
 [任务 #123](https://github.com/dengmawei/multimodal-rule-engine/issues/123) · [复跑命令](../../workbench-ui/tests/acceptance/proxy-review/joint.md) · [12 条路径索引](index.json) · [浏览器播放记录](playback.json) · [制品清单](manifest.json)
 
 独立与混合各 6 条实机路径的归一化结果均与预期一致。8 个部署共 1914 条代理请求，按部署去重。两轮版本交接各有 22 条命令决定。70 段不同的 WebM 已由 Chrome 解码并在 25% 和 80% 位置抽查可定位性。受控专项和未覆盖项另列。

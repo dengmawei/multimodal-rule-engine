@@ -1,0 +1,175 @@
+{
+  "candidate": "af0e2e9ca185725f8d5ba2c193539caea2b74172",
+  "manifest": "b4907ad72b323338413542868edc4f25b0a4e50753e2ab71a4b9c4407838cd1c",
+  "indexSha256": "a50a875fff4aa3db99d913f3ad942f12dc09bac144eb3476d4041c7750bccece",
+  "playbackSha256": "05998f826c73e2cf8b4849e5508852d9d501057bf6e14db4ad53b53b538bed2f",
+  "bindingTemplateSha256": "2a27064b40e3844c0489cda18dfda883b43801410d48ae70f01b99624ee3e14c",
+  "cells": {
+    "local/F1": {
+      "round": "30dd63b487d4",
+      "lines": [
+        7,
+        16,
+        340,
+        349,
+        359
+      ],
+      "failure": "local-interrupted.png",
+      "retest": "local-writer.png",
+      "recordSha256": "6fa7c3195617a0f5f367839bdcdfb56a8870c159f0ce3be660505c96d622657d"
+    },
+    "local/F2": {
+      "round": "30dd63b487d4",
+      "lines": [
+        366,
+        369,
+        372,
+        374,
+        376
+      ],
+      "failure": "rejections.json",
+      "retest": "temperature.json",
+      "recordSha256": "af23cb154da740354ce9d2e5ac04b83d7896367e6cab263ba5723dc1ef546f21"
+    },
+    "local/F3": {
+      "round": "e75ea83ef1f4",
+      "lines": [
+        129,
+        179,
+        181,
+        182
+      ],
+      "failure": "transfer-denied.json",
+      "retest": "transfer-reverse.json",
+      "recordSha256": "6a0a456c7dc39eadd047fa42e40d03f33ce2f72b33d610bcc016f7dd3788477d"
+    },
+    "local/F4": {
+      "round": "bb2e5a0bcc4f",
+      "lines": [
+        20,
+        31,
+        32
+      ],
+      "failure": "viewer.png",
+      "retest": "assets.png",
+      "recordSha256": "9486f17de209f0aee56d74c787fbc10c3a9811119c1f158dac630d50e0273704"
+    },
+    "local/F5": {
+      "round": "27ac9ae5dad7",
+      "lines": [
+        117,
+        118,
+        119,
+        120,
+        122
+      ],
+      "failure": "UNKNOWN.png",
+      "retest": "receipt-return.png",
+      "recordSha256": "7e18e4036546d02126180cbc087d55a2600acfcf0f868b18562de30a98773576"
+    },
+    "local/F6": {
+      "round": "27ac9ae5dad7",
+      "lines": [
+        108,
+        109,
+        112
+      ],
+      "failure": "MISSING.png",
+      "retest": "home-return.png",
+      "recordSha256": "c7a5716642faa6cb927c51d4d8903d9d7f5d81d98ac3bb37502df72e54e61fa8",
+      "returns": [
+        {
+          "event": "trigger-a68545dbb2598f3dcaa46f5d3c3b9d2a2d2c82adbbb7d1500575ff2b97c0bc98",
+          "observedAt": "2026-12-26T10:50:57.714621200Z"
+        },
+        {
+          "event": "trigger-0f58249a22785f8274f1604cd2331a33301f97010bdca4d89c06d28e07eb2cdd",
+          "observedAt": "2026-12-26T10:51:11.019860200Z"
+        }
+      ]
+    },
+    "hybrid/F1": {
+      "round": "0b2b096a40df",
+      "lines": [
+        13,
+        24,
+        350,
+        359,
+        369
+      ],
+      "failure": "hybrid-interrupted.png",
+      "retest": "hybrid-writer.png",
+      "recordSha256": "bdfd18bd8ba3a1aea3a26be05bf56f4ca288be50d9607dea56406c1b8a890a4f"
+    },
+    "hybrid/F2": {
+      "round": "0b2b096a40df",
+      "lines": [
+        376,
+        379,
+        382,
+        384,
+        386
+      ],
+      "failure": "rejections.json",
+      "retest": "temperature.json",
+      "recordSha256": "96b329e2bbad71a7712b4668f15a14e2b40f393671828cdee99f3ec98d98714e"
+    },
+    "hybrid/F3": {
+      "round": "73ef17f54f6f",
+      "lines": [
+        142,
+        191,
+        193,
+        194
+      ],
+      "failure": "transfer-denied.json",
+      "retest": "transfer-reverse.json",
+      "recordSha256": "e85154e542af8a944770885f54767314b8e15dc531f37ed61e98a152aa8598d1"
+    },
+    "hybrid/F4": {
+      "round": "26bd463d6ecb",
+      "lines": [
+        32,
+        43,
+        44
+      ],
+      "failure": "viewer.png",
+      "retest": "assets.png",
+      "recordSha256": "f4756d0286444a0495d8c6cbe73aa3220c7e3de025e54e9fa3fb819a637790ea"
+    },
+    "hybrid/F5": {
+      "round": "c4087195b538",
+      "lines": [
+        126,
+        127,
+        128,
+        129,
+        130
+      ],
+      "failure": "UNKNOWN.png",
+      "retest": "receipt-return.png",
+      "recordSha256": "a070857658c877966ecace1fe8de38a1ad960dc02ee6c4f3c5b88238dc7a3c32"
+    },
+    "hybrid/F6": {
+      "round": "c4087195b538",
+      "lines": [
+        118,
+        119,
+        122
+      ],
+      "failure": "MISSING.png",
+      "retest": "home-return.png",
+      "recordSha256": "72e31c6fdd00ec14ed9396bc249b562d53170a798ac3947b7b6f2f76cf27748f",
+      "returns": [
+        {
+          "event": "trigger-4541ac760a2e60a7cc870f5a48e5721c956e3b97eefe7e9c7a2e6027d78719d1",
+          "observedAt": "2026-12-26T11:17:27.378605Z"
+        },
+        {
+          "event": "trigger-d39df9052f55f888b8a5577f1189347cb6d4a7e317c2fd838792a8b35a7abef4",
+          "observedAt": "2026-12-26T11:17:36.524640800Z"
+        }
+      ]
+    }
+  }
+}

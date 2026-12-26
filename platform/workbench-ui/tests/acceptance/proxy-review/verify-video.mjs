@@ -7,6 +7,8 @@ import {cases,review} from './matrix.mjs';
 
 // 只播放本轮索引中已经验过摘要的本地 WebM。按摘要合并跨页连续录像，保留引用路径。
 const folder=resolve(process.argv[2]);
+const checkOnly=process.argv[3]==='--check';
+assert.ok(process.argv.length===(checkOnly?4:3),'参数为归档路径及可选的 --check');
 const read=async path=>JSON.parse(await readFile(path,'utf8'));
 const index=await read(join(folder,'index.json'));
 assert.deepEqual(await review(folder,index.candidate,index.manifest),[]);
@@ -45,7 +47,10 @@ try {
       checked[sha256].paths.push(id+'/'+file);
     }
   }
-  await writeFile(join(folder,'playback.json'),JSON.stringify({chrome:browser.version(),checked},null,2)+'\n');
+  const report=join(folder,'playback.json');
+  // 复核只读取首轮播放清单，禁止用复测覆盖取证时的浏览器版本和定位结果。
+  if(checkOnly) assert.deepEqual(checked,(await read(report)).checked);
+  else await writeFile(report,JSON.stringify({chrome:browser.version(),checked},null,2)+'\n');
   console.log('Chrome decoded',Object.keys(checked).length,'videos');
 } finally {
   await browser.close();
