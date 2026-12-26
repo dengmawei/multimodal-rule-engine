@@ -85,7 +85,7 @@ public final class PointLifecycle {
       result.put("transfer", sessions.progress(state));
       for (var action : state.actions()) {
         if (action.transfer()) {
-          result.put(action.name(), PointCompatibility.compare(state.run(), state.destination(action), space));
+          result.put(action.name(), sessions.comparison(state, action));
         }
       }
     }
@@ -234,7 +234,7 @@ public final class PointLifecycle {
       if (actor.validUntilMillis() <= System.currentTimeMillis()) throw new RunStartException("SCOPE_DENIED", 403);
       // 所有远程准备都在锁外。停止先提交则修订不再匹配，等待超时不会强切。
       boolean transfer = intent.action().transfer();
-      var next = transfer ? before.transfer(intent, acquired, host, sessions.seal(before, acquired))
+      var next = transfer ? before.transfer(intent, acquired, host, sessions.seal(before, acquired, intent.action()))
           : before.transition(intent, acquired, host);
       if (transfer || intent.action() == Action.START || intent.action() == Action.RESUME) sessions.grant(next);
 

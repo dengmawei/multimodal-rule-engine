@@ -123,7 +123,13 @@ async function view(){
   await click('返回运行总览');
   await page.getByLabel('查询正式运行').fill(graph);
   await page.locator('button.obs-row').filter({hasText:run}).click();
-  await expect(button(page,'回退版本')).toBeVisible();
+  await expect(region).toContainText('回退受限');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  const refresh=page.waitForResponse(r=>r.url()===base+'/runs'&&r.request().method()==='GET');
+  await button(page,'重查交接记录').click();
+  assert.equal((await refresh).status(),200);
+  await expect(region).toContainText('回执待确认');
+  await expect(button(page,'回退版本')).toHaveCount(0);
 }
 try{
   await page.goto(origin+'/?space='+space+(monitor?'&view=run&operation='+run+'&group=G1':'&view=graph&graph='+graph));
@@ -138,7 +144,15 @@ try{
     await command('PUBLISH');
     await command('START');
   }else if(name==='previous')await view();
-  else await command(operation);
+  else {
+    if(name==='reverse'){
+      const region=panel.getByRole('region',{name:'版本交接'});
+      await expect(region).toContainText('4 · 仅更新状态');
+      await expect(region).toContainText('移除目标 B');
+      await shot('state-only',region);
+    }
+    await command(operation);
+  }
   report.after=await read(versions);
   if(changed){
     await expect(panel).toContainText('无法继承状态');
