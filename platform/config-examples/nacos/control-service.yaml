@@ -31,6 +31,8 @@ gewu:
     database-file: ${CONTROL_ACQUISITION_DATABASE_FILE:}
     # 同空间额外授权主题，逗号分隔，默认仅允许 kafka-source.topic。
     additional-topics: ""
+    # Nacos 指定空间唯一备份 Worker ID。默认空，不推断开关；非空需启用固定 Worker 并配置 worker.origin 和 worker.token。
+    backup-worker-id: ""
     # Nacos 来源登记 JSON 字符串，默认空数组。启用同步需资产库 V005，每项含 topic、stream、origin、scheduled。
     catalog-sources: '[]'
     # 仅外部 scheduled=true 时定时预览，Nacos 间隔 30～86400 秒，默认 300。

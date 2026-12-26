@@ -33,6 +33,15 @@ public final class PointSessions implements AutoCloseable {
   private final KafkaAcquisitionSource source;
   private KafkaAcquisitionSource.Reader reader;
   private String readerOrigin;
+  private record Receipt(String sourceId, long at) {}
+  private volatile Receipt latest;
+
+  /** 单空间单主题的最后一批非空 Kafka 取数。只表示收到原文，解析和计算有独立回执。 */
+  public Long lastReceived(String requestedSpace, String sourceId) {
+    var receipt = latest;
+    return space.equals(requestedSpace) && receipt != null && receipt.sourceId().equals(sourceId)
+        ? receipt.at() : null;
+  }
   private final String topic;
   private final int batchSize;
   private final int backlogLimit;
@@ -502,7 +511,10 @@ public final class PointSessions implements AutoCloseable {
           if (db.lock(space, state.graph()) != state.revision()) throw conflict();
           return reader.sample(topic, sourceId, partition, positions.getOrDefault(partition, 0L));
         });
-        received |= !batch.isEmpty();
+        if (!batch.isEmpty()) {
+          latest = new Receipt(sourceId, System.currentTimeMillis());
+          received = true;
+        }
         for (var sample : batch) {
           long offset = Long.parseLong(sample.position());
           var readings = codec.parse(snapshot.stream(), partition, offset, sample.rawJson());
