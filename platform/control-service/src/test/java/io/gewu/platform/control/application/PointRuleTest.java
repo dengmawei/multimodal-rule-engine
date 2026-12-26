@@ -234,6 +234,13 @@ class PointRuleTest {
       sessions.dispatch();
       try {
         assertTrue(entered.await(10, TimeUnit.SECONDS));
+        // 同一目标的原尝试尚未返回。正向可保留旧责任，逆向必须等回执查清。
+        var cut = sessions.seal(f.state, f.state.published(), Action.ACTIVATE);
+        assertEquals(16, cut.end().nextPosition());
+        assertEquals("PREVIOUS_TARGET_UNSETTLED", assertThrows(RunStartException.class,
+            () -> sessions.seal(f.state, f.state.published(), Action.ROLLBACK)).code());
+        assertEquals(18, f.entries.size());
+
         sessions.advance();
         sessions.dispatch();
         sessions.advance();
