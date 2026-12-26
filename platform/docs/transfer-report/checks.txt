@@ -1,0 +1,121 @@
+2026-12-26 Windows · a76606b · Windows PowerShell
+mvn.cmd -o -B -ntp -f platform/pom.xml verify
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 176, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 93, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  1.697 s]
+[INFO] contracts .......................................... SUCCESS [  6.243 s]
+[INFO] operator-sdk ....................................... SUCCESS [  3.328 s]
+[INFO] contract-json ...................................... SUCCESS [  5.108 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 31.331 s]
+[INFO] execution-plan ..................................... SUCCESS [  5.573 s]
+[INFO] service-http ....................................... SUCCESS [  4.119 s]
+[INFO] package-service .................................... SUCCESS [01:26 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  3.712 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  5.025 s]
+[INFO] result-output-operator ............................. SUCCESS [  3.894 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  3.473 s]
+[INFO] workbench-service .................................. SUCCESS [ 34.658 s]
+[INFO] asset-service ...................................... SUCCESS [  5.718 s]
+[INFO] control-service .................................... SUCCESS [ 49.682 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.494 s]
+[INFO] worker-service ..................................... SUCCESS [ 30.722 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  4.097 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  5.835 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  4.513 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  3.474 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  2.693 s]
+[INFO] build-verification ................................. SUCCESS [01:00 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  06:03 min
+[INFO] Finished at: 2026-12-26T14:38:56+08:00
+
+npm.cmd run build
+> npm run typecheck && vite build
+> @gewu/workbench-ui@0.1.0 typecheck
+> vue-tsc --noEmit
+dist/assets/index-BRQd9dr5.css                      65.77 kB │ gzip:  13.70 kB
+dist/assets/index-DmhDFuOw.js                      508.95 kB │ gzip: 169.63 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 1.18s
+node --test --test-concurrency=2 tests/unit/*.test.mjs
+ℹ tests 206
+ℹ suites 0
+ℹ pass 206
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5489.2507
+node node_modules/@playwright/test/cli.js test --workers=1 run-monitor.spec.mjs transfer-archive.spec.mjs graph-temperature.spec.mjs --grep '交接|归档|激活权限'
+  ok 1 tests\browser\graph-temperature.spec.mjs:387:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (5.3s)
+  ok 2 tests\browser\run-monitor.spec.mjs:464:1 › 双分区交接保留旧责任，查证后按独立进度评估且不触发写入 (3.9s)
+  ok 3 tests\browser\run-monitor.spec.mjs:505:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (1.4s)
+  ok 4 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (2.4s)
+  ok 5 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (1.2s)
+  ok 6 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (1.4s)
+  ok 7 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (1.6s)
+  7 passed (21.4s)
+
+2026-12-26 Windows · 95012c4 · 本机独占环境
+point_workbench.py --case transfer --planning-budget-millis 55000
+Nacos loopback 4
+planning {"budgetMillis": 55000}
+initial PUBLISH 200 CONFIRMED undefined
+initial START 200 CONFIRMED undefined
+denied-release PUBLISH 200 CONFIRMED undefined
+denied ACTIVATE 200 REJECTED RUN_PACKAGE_REFERENCE_INACTIVE
+candidate PUBLISH 200 CONFIRMED undefined
+timeout ACTIVATE 200 REJECTED POINT_TRANSFER_TIMEOUT
+switch ACTIVATE 200 CONFIRMED V4
+rollback awaiting original request
+pause PAUSE 200 CONFIRMED undefined
+resume RESUME 200 CONFIRMED undefined
+back ROLLBACK 200 CONFIRMED V3
+again ACTIVATE 200 CONFIRMED V4
+reverse ROLLBACK 200 CONFIRMED V3
+paused-binding PAUSE 200 CONFIRMED undefined
+resume-binding RESUME 200 CONFIRMED undefined
+incompatible PUBLISH 200 CONFIRMED undefined
+finish-old STOP 200 CONFIRMED undefined
+new-run START 200 CONFIRMED undefined
+concurrent-release PUBLISH 200 CONFIRMED undefined
+stop STOP 200 CONFIRMED undefined
+race ACTIVATE 200 REJECTED CONTROL_REVISION_CONFLICT
+PASS transfer
+
+69e41c2 · 控制端补充断言
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.581 s -- in io.gewu.platform.control.application.PointRuleTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in io.gewu.platform.control.application.TransferProjectionTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+3eba61d + transfer-joint.test.mjs · 工作台单测
+node --test --test-concurrency=2 tests/unit/*.test.mjs
+ℹ tests 210
+ℹ suites 0
+ℹ pass 210
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8175.2037
