@@ -48,6 +48,104 @@ class HttpDeliveryTest {
     return delivery.poll(A).toCompletableFuture().get(10, SECONDS);
   }
 
+  @Test void batchReservesOneHeadPerKeyAndRecoversLostResponseByOriginalAttempt() throws Exception {
+    try (var peer = new ReceiptPeer("A")) {
+      var route = new Route(peer.batchClient(), 3, 1024);
+      try (var journal = log.open(START, VERSION, permit(1)); var driver = driver(journal, 1, route)) {
+        journal.submit(batch(1, START, "keys", step(20, "G1"), step(21, "G1"), step(22, "G2")));
+        peer.fault = LOST;
+        var results = driver.pollBatch(A, 100).toCompletableFuture().get(10, SECONDS);
+        assertEquals(2, results.size());
+        assertEquals(1, peer.posts.get());
+        assertEquals(List.of("20", "22"), peer.effects.values().stream().map(ReceiptPeer.Effect::payload).toList());
+        assertEquals(2, driver.backlog(A).unknown());
+      }
+
+      peer.fault = NONE;
+      try (var recovered = log.open(START, VERSION, permit(2))) {
+        assertThrows(IllegalStateException.class, () -> driver(recovered, 2, peer.route(3)));
+        try (var driver = driver(recovered, 2, route)) {
+          for (int i = 0; i < 2; i++) {
+            var queries = driver.pollBatch(A, 100).toCompletableFuture().get(10, SECONDS);
+            assertEquals(List.of(GET), queries.stream().map(Result::operation).toList());
+            assertEquals(peer.effects.get(queries.get(0).attempt().effectId().value()).attemptId(),
+                queries.get(0).attempt().attemptId().value());
+          }
+          assertEquals(2, driver.backlog(A).confirmed());
+          assertEquals(1, peer.posts.get());
+          assertEquals(1, driver.pollBatch(A, 100).toCompletableFuture().get().size());
+          assertEquals(3, driver.backlog(A).confirmed());
+          assertEquals(2, peer.posts.get());
+        }
+      }
+    }
+  }
+
+  @Test void separateKeyRangesAreInFlightTogetherAndConflictsAreLocal() throws Exception {
+    try (var peer = new ReceiptPeer("A"); var journal = log.open(START, VERSION, permit(1));
+         var driver = driver(journal, 1, new Route(peer.batchClient(), 100, 1024))) {
+      var steps = java.util.stream.IntStream.range(0, 100)
+          .mapToObj(i -> step(20 + i, "G" + i)).toArray(Step[]::new);
+      journal.submit(batch(1, START, "wide", steps));
+      peer.fault = SLOW;
+      var pending = driver.pollBatch(A, 100).toCompletableFuture();
+      try {
+        await().atMost(3, SECONDS).until(() -> peer.effects.size() == 100);
+        assertEquals(2, peer.posts.get());
+        assertEquals(100, driver.backlog(A).unknown());
+      } finally {
+        peer.release.countDown();
+      }
+      assertEquals(100, pending.get(5, SECONDS).size());
+      assertEquals(100, driver.backlog(A).confirmed());
+
+      peer.fault = WRONG_TARGET;
+      journal.submit(batch(1, journal.head(), "mismatch", step(120, "G1"), step(121, "G2")));
+      var results = driver.pollBatch(A, 100).toCompletableFuture().get(5, SECONDS);
+      assertEquals(Hold.CONFLICT, results.get(0).status().hold());
+      assertEquals(State.ACKNOWLEDGED, results.get(1).status().progress().state());
+    }
+  }
+
+  @Test void partialProofCannotAcknowledgeMissingItemOrReleaseItsFollower() throws Exception {
+    try (var peer = new ReceiptPeer("A"); var journal = log.open(START, VERSION, permit(1));
+         var driver = driver(journal, 1, new Route(peer.batchClient(), 3, 1024))) {
+      journal.submit(batch(1, START, "partial", step(20, "G1"), step(21, "G1"), step(22, "G2")));
+      peer.fault = ABSENT;
+      var results = driver.pollBatch(A, 100).toCompletableFuture().get(10, SECONDS);
+      assertEquals(State.UNKNOWN, results.get(0).status().progress().state());
+      assertEquals(State.ACKNOWLEDGED, results.get(1).status().progress().state());
+      peer.fault = NONE;
+      assertEquals(GET, poll(driver).operation());
+      assertEquals(2, peer.storedCount.get());
+      assertEquals(PUT, poll(driver).operation());
+      assertEquals(3, peer.storedCount.get());
+    }
+  }
+
+  @Test void blockedBatchLeavesOtherTargetAndComputeFreeUntilCapacityIsReached() throws Exception {
+    try (var a = new ReceiptPeer("A"); var b = new ReceiptPeer("B");
+         var journal = log.open(START, VERSION, permit(1));
+         var driver = new HttpDelivery(journal, permit(1), (p, t) -> {},
+             List.of(new Route(a.batchClient(), 2, 1024), new Route(b.batchClient(), 2, 1024)))) {
+      journal.submit(batch(1, START, "first", input(20, "1", "1")));
+      b.fault = SLOW;
+      var slow = driver.pollBatch(id("B"), 2).toCompletableFuture();
+      try {
+        assertTrue(b.stored.await(3, SECONDS));
+        assertEquals(BUSY, driver.poll(id("B")).toCompletableFuture().get().operation());
+        journal.submit(batch(1, journal.head(), "second", input(21, "2", "2")));
+        for (int i = 0; i < 2; i++) driver.pollBatch(A, 2).toCompletableFuture().get(2, SECONDS);
+        assertEquals(2, driver.backlog(A).confirmed());
+        assertEquals(0, driver.backlog(id("B")).confirmed());
+        assertThrows(Full.class, () -> journal.submit(batch(1, journal.head(), "third", input(22, "3", "3"))));
+      } finally {
+        b.release.countDown();
+      }
+      assertEquals(State.ACKNOWLEDGED, slow.get(3, SECONDS).get(0).status().progress().state());
+    }
+  }
+
   @Test void isolatedKeysPauseOnlyTheConflictingHeadAndReplayCannotChangeBinding() throws Exception {
     try (var peer = new ReceiptPeer("A"); var other = new ReceiptPeer("A")) {
       var route = peer.route(3);

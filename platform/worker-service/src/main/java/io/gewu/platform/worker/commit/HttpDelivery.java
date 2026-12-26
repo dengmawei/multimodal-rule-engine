@@ -75,62 +75,77 @@ public final class HttpDelivery implements AutoCloseable {
         });
   }
 
-  public synchronized CompletionStage<Result> poll(Identity target) {
+  public CompletionStage<Result> poll(Identity target) {
+    return pollBatch(target, 1).thenApply(results -> results.get(0));
+  }
+
+  /** 宿主可分别驱动各目标。每个目标只允许一轮在途，同一业务键只放行一个效果。 */
+  public synchronized CompletionStage<List<Result>> pollBatch(Identity target, int limit) {
+    if (limit < 1 || limit > HttpTarget.MAX_BATCH) throw new IllegalArgumentException("DELIVERY_LIMIT_INVALID");
     var route = routes.get(target);
     if (route == null) throw new IllegalArgumentException("DELIVERY_BINDING_MISSING");
     if (io.isShutdown()) throw new IllegalStateException("DELIVERY_CLOSED");
-    if (!busy.add(target)) return CompletableFuture.completedStage(new Result(Operation.BUSY, null, null));
+    if (!busy.add(target)) return CompletableFuture.completedStage(List.of(new Result(Operation.BUSY, null, null)));
 
     return CompletableFuture.supplyAsync(() -> {
       try {
-        return advance(target, route.target());
+        return advance(target, route.target(), limit);
       } finally {
         synchronized (this) { busy.remove(target); }
       }
     }, io).minimalCompletionStage();
   }
 
-  private Result advance(Identity target, HttpTarget client) {
+  private List<Result> advance(Identity target, HttpTarget client, int limit) {
     var binding = client.binding();
     Runnable authorize = () -> access.requireDelivery(writer, binding);
-    Attempt attempt;
-    byte[] payload = null;
+    var writes = new LinkedHashMap<Attempt, byte[]>();
+    var reservations = new ArrayList<Event>();
+    Attempt query = null;
     synchronized (journal) {
       var ledger = journal.deliveries(writer);
       authorize.run();
-      var item = ledger.next(target);
-      if (item == null) return new Result(Operation.IDLE, null, null);
+      var selected = ledger.next(target, client.batched() ? limit : 1);
+      if (selected.isEmpty()) return List.of(new Result(Operation.IDLE, null, null));
 
-      if (item.progress.state() == State.PENDING) {
+      for (var item : selected) {
+        if (item.progress.state() != State.PENDING) {
+          query = item.progress.attempt();
+          break;
+        }
         var delivery = item.output.delivery();
-        payload = PartitionUpdate.decode(item.output.payload());
-        attempt = new Attempt(delivery.target(), delivery.effectId(), delivery.payloadDigest(),
+        var attempt = new Attempt(delivery.target(), item.effect, delivery.payloadDigest(),
             item.progress.attemptNo() + 1);
-        journal.record(writer, new Event(binding, attempt, Action.RESERVE, null), authorize);
+        writes.put(attempt, PartitionUpdate.decode(item.output.payload()));
+        reservations.add(new Event(binding, attempt, Action.RESERVE, null));
+      }
+      if (!reservations.isEmpty()) {
+        journal.record(writer, reservations, authorize);
         journal.deliveries(writer);
         authorize.run();
-      } else {
-        attempt = item.progress.attempt();
       }
     }
 
-    // 预留已提交才允许一次 PUT。超时、取消或进程退出后只可查原尝试。
-    var reply = client.exchange(attempt, payload);
-
+    // 预留全部提交后才允许发布。任一响应丢失都保留原尝试，查证时绝不附带正文。
+    var replies = query == null ? client.publish(writes) : Map.of(query, client.exchange(query, null));
     synchronized (journal) {
       var ledger = journal.deliveries(writer);
       authorize.run();
-      var action = switch (reply.finding()) {
-        case APPLIED -> Action.APPLIED;
-        case NOT_APPLIED -> Action.NOT_APPLIED;
-        case CONFLICT -> Action.CONFLICT;
-        case REJECTED -> Action.REJECTED;
-        case UNKNOWN -> null;
-      };
-      if (action != null) {
-        journal.record(writer, new Event(binding, attempt, action, reply.receiptId()), authorize);
-      }
-      return new Result(payload == null ? Operation.GET : Operation.PUT, attempt, ledger.status(attempt.effectId()));
+      var events = new ArrayList<Event>();
+      replies.forEach((attempt, reply) -> {
+        var action = switch (reply.finding()) {
+          case APPLIED -> Action.APPLIED;
+          case NOT_APPLIED -> Action.NOT_APPLIED;
+          case CONFLICT -> Action.CONFLICT;
+          case REJECTED -> Action.REJECTED;
+          case UNKNOWN -> null;
+        };
+        if (action != null) events.add(new Event(binding, attempt, action, reply.receiptId()));
+      });
+      journal.record(writer, events, authorize);
+      var operation = query == null ? Operation.PUT : Operation.GET;
+      return replies.keySet().stream()
+          .map(attempt -> new Result(operation, attempt, ledger.status(attempt.effectId()))).toList();
     }
   }
 

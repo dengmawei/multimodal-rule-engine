@@ -28,6 +28,10 @@ public final class PartitionJournal implements AutoCloseable {
   interface Log extends AutoCloseable {
     void fenceAndReplay(Consumer<Entry> reader);
     void append(Entry entry, Runnable recheck);
+    default void appendAll(List<Entry> entries, Runnable recheck) {
+      if (entries.size() != 1) throw new UnsupportedOperationException("JOURNAL_BATCH_UNSUPPORTED");
+      append(entries.get(0), recheck);
+    }
     @Override void close();
   }
 
@@ -334,18 +338,19 @@ public final class PartitionJournal implements AutoCloseable {
     return ledger;
   }
 
-  void record(Permit writer, DeliveryLedger.Event event, Runnable authorize) {
+  void record(Permit writer, List<DeliveryLedger.Event> events, Runnable authorize) {
+    if (events.isEmpty()) return;
     writable();
     deliveries(writer);
     authorize.run();
-    var entry = new Entry(Entry.FORMAT, current, head, null, event);
+    var entries = events.stream().map(event -> new Entry(Entry.FORMAT, current, head, null, event)).toList();
     stopped = true;
     try {
-      log.append(entry, () -> {
+      log.appendAll(entries, () -> {
         access.requireWriter(current);
         authorize.run();
       });
-      install(entry);
+      entries.forEach(this::install);
       stopped = false;
     } catch (RuntimeException failure) {
       // 预留或回执的提交结果未知。旧会话不得派发，换权后以已提交前缀为准。

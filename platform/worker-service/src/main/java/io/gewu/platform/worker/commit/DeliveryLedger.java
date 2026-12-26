@@ -24,12 +24,14 @@ final class DeliveryLedger {
   static final class Item {
     final Output output;
     final Identity key;
+    final Identity effect;
     final int bytes;
     Progress progress;
     Hold hold;
 
     Item(Output output) {
       this.output = output;
+      effect = output.delivery().effectId();
       key = output.delivery().result().trigger().groupId();
       bytes = payloadBytes(output);
       progress = output.delivery().pending();
@@ -141,30 +143,38 @@ final class DeliveryLedger {
     for (var step : batch.steps()) {
       for (var output : step.deliveries()) {
         var item = new Item(output);
-        if (effects.putIfAbsent(output.delivery().effectId(), item) != null) {
+        if (effects.putIfAbsent(item.effect, item) != null) {
           throw new IllegalStateException("DELIVERY_DUPLICATE_EFFECT");
         }
         var target = output.delivery().target().targetId();
-        outstanding.put(output.delivery().effectId(), new Source(batch.writer().ownerEpoch(), target));
+        outstanding.put(item.effect, new Source(batch.writer().ownerEpoch(), target));
         queues.computeIfAbsent(target, ignored -> new Queue()).add(item);
       }
     }
   }
 
-  /** 每次轮询至多领取一个键头。未知或暂停的键不能阻止其他业务键获得机会。 */
-  Item next(Identity target) {
+  /** 同轮只领取不同键的队首。查证独占一轮，轮转后排在其余键之后，不能用新正文覆盖未知尝试。 */
+  List<Item> next(Identity target, int limit) {
     var queue = queues.get(target);
-    if (queue == null) return null;
-    var iterator = queue.keys.entrySet().iterator();
-    while (iterator.hasNext()) {
-      var items = iterator.next().getValue();
+    if (queue == null) return List.of();
+
+    var selected = new ArrayList<Item>();
+    int bytes = 0;
+    for (var items : queue.keys.values()) {
       var item = items.getFirst();
       if (item.hold != null) continue;
-      iterator.remove();
-      queue.keys.put(item.key, items);
-      return item;
+      if (item.progress.state() != State.PENDING) {
+        if (selected.isEmpty()) selected.add(item);
+        break;
+      }
+      // 大正文仍走单笔 PUT。限制同轮解码量及后续 Base64 信封大小。
+      if (!selected.isEmpty() && item.bytes > 512 * 1024 - bytes) break;
+      selected.add(item);
+      bytes += item.bytes;
+      if (selected.size() == limit) break;
     }
-    return null;
+    for (var item : selected) queue.keys.put(item.key, queue.keys.remove(item.key));
+    return selected;
   }
 
   void apply(Event event) {
