@@ -40,13 +40,15 @@ def concurrent(exclude):
     if not exclude:
         return 0
     count = 0
+    own = {os.getpid(), os.getppid()}
     for proc in psutil.process_iter(["name", "cmdline", "cwd"]):
-        if proc.pid not in {os.getpid(), os.getppid()} and (proc.info["name"] or "").lower() in {
+        if proc.pid not in own and (proc.info["name"] or "").lower() in {
                 "java", "java.exe", "python", "python.exe", "node", "node.exe"}:
-            args = " ".join(proc.info["cmdline"] or []).lower().replace("\\", "/")
+            args = (s.lower().replace("\\", "/") for s in proc.info["cmdline"] or [])
             cwd = Path(proc.info["cwd"] or ".")
             # Windows venv 启动器会复制 --exclude 参数本身。只按路径段识别另一工作区。
-            if exclude.lower() in {p.lower() for p in cwd.parts} or "/" + exclude.lower() + "/" in args:
+            if exclude.lower() in {p.lower() for p in cwd.parts} or any(
+                    "/" + exclude.lower() + "/" in arg + "/" for arg in args):
                 count += 1
     return count
 
@@ -55,7 +57,7 @@ def record(process, output, exclude):
     probe = psutil.Process(process.pid)
     psutil.cpu_percent()
     with (output / "host.csv").open("x", encoding="utf8", newline="") as handle:
-        writer = csv.writer(handle)
+        writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["unixMs", "cpuPct", "availableMiB", "probeRssMiB", "brokerRssMiB", "otherRuns"])
         while process.poll() is None:
             try:
