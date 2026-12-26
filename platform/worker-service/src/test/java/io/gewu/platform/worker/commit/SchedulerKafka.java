@@ -24,6 +24,8 @@ public final class SchedulerKafka implements AutoCloseable {
 
   public void start() throws Exception { broker.start(); }
 
+  void start(int transactionSegmentBytes) throws Exception { broker.start(transactionSegmentBytes); }
+
   Map<String, Object> settings() { return settings; }
 
   public Binding newLog() throws Exception {

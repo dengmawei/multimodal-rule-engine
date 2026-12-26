@@ -53,20 +53,28 @@ def concurrent(exclude):
     return count
 
 
-def record(process, output, exclude):
+def record(process, output, exclude, tmp):
     probe = psutil.Process(process.pid)
     psutil.cpu_percent()
     with (output / "host.csv").open("x", encoding="utf8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(["unixMs", "cpuPct", "availableMiB", "probeRssMiB", "brokerRssMiB", "otherRuns"])
+        writer.writerow(["unixMs", "cpuPct", "availableMiB", "probeRssMiB", "brokerRssMiB", "otherRuns",
+                         "transactionBytes"])
         while process.poll() is None:
             try:
                 rss = probe.memory_info().rss
                 broker = sum(child.memory_info().rss for child in probe.children())
             except psutil.NoSuchProcess:
                 continue
+            try:
+                transaction_bytes = sum(file.stat().st_size for file in (tmp / "target").glob(
+                    "journal-*/data/__transaction_state-*/*.log"))
+            except OSError:
+                # 清理线程可能在枚举和读取之间替换日志段。缺测不记为零或中断正式消费。
+                transaction_bytes = ""
             writer.writerow([time.time_ns() // 1000000, psutil.cpu_percent(),
-                             psutil.virtual_memory().available >> 20, rss >> 20, broker >> 20, concurrent(exclude)])
+                             psutil.virtual_memory().available >> 20, rss >> 20, broker >> 20, concurrent(exclude),
+                             transaction_bytes])
             handle.flush()
             time.sleep(1)
 
@@ -83,6 +91,8 @@ def run(args):
         (tmp / "target").mkdir()
         cp = compile_probe(tmp)
         flags = ["-Xmx2048m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8"]
+        if args.small_segment:
+            flags.append("-Dload.transactionSegmentBytes=1048576")
         cmd = ["java", *flags, "-ea", "-Dload.snapshot=" + str(SNAPSHOT), cp,
                "io.gewu.platform.worker.commit.TemperatureCapacity", args.output, args.scenario,
                str(args.seconds), str(args.cooldown)]
@@ -104,7 +114,7 @@ def run(args):
                 time.sleep(15)
         with (args.output / "probe.log").open("xb") as log:
             with subprocess.Popen(cmd, cwd=tmp, env=env, stdout=log, stderr=subprocess.STDOUT) as process:
-                record(process, args.output, args.exclude)
+                record(process, args.output, args.exclude, tmp)
                 if process.wait():
                     # 独占卷退出即回收，保留 broker 端失败日志，不能只看到客户端超时。
                     for log_file in (tmp / "target").glob("journal-*/*.log"):
@@ -122,8 +132,11 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=3600)
     parser.add_argument("--cooldown", type=int, default=30)
     parser.add_argument("--smoke", action="store_true", help="仅用于不计入正式结果的短测")
+    parser.add_argument("--small-segment", action="store_true", help="仅短测复现事务状态段滚动")
     parser.add_argument("--exclude", help="同机错峰的另一个工作区目录名")
     options = parser.parse_args()
     if options.smoke and options.seconds > 10:
         parser.error("短测最多 10 秒")
+    if options.small_segment and not options.smoke:
+        parser.error("小段故障复现仅限短测")
     run(options)

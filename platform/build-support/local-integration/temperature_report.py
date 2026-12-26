@@ -169,6 +169,8 @@ def archive(folder, dest):
     dest.mkdir(parents=True, exist_ok=False)
     for name in ["start.json", "end.json", "environment.json", "host.csv", "broker.csv", "curve.csv", "batches.csv"]:
         shutil.copyfile(folder / name, dest / name)
+    if (folder / "broker.json").is_file():
+        shutil.copyfile(folder / "broker.json", dest / "broker.json")
     with (folder / "receipts.csv").open("rb") as source, gzip.GzipFile(
             dest / "receipts.csv.gz", "wb", mtime=0) as target:
         shutil.copyfileobj(source, target)

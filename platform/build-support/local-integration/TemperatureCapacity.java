@@ -327,7 +327,10 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
          var timing = csv(folder, "batches.csv", "phase,nextPosition,rows,computeUs,commitUs,extraUs,deliveryUs,pending");
          var detail = csv(folder, "receipts.csv", "target,index,group,mean,sendUs,commitUs,ackUs,receipt,effect");
          var samples = csv(folder, "curve.csv", "timeUs,phase,issued,broker,committed,A,B,heapBytes")) {
-      broker.start();
+      int transactionSegmentBytes = Integer.getInteger("load.transactionSegmentBytes", 512 * 1024 * 1024);
+      broker.start(transactionSegmentBytes);
+      Files.writeString(folder.resolve("broker.json"), WorkerPreparationCodec.write(
+          Map.of("transactionSegmentBytes", transactionSegmentBytes)));
       batches = timing;
       curve = samples;
       receipts = detail;
