@@ -34,6 +34,25 @@ class PointActivityTest {
 
   private Event sample(int pos) { return new Event(pos, "event" + pos, TIME, "0.75", null, null); }
 
+  @Test void confirmedSubscriptionsFromIndependentJournals() throws Exception {
+    var json = JsonMapper.builder().build();
+    var dir = Path.of("../docs/point-subscriptions");
+    var evidence = json.readTree(Files.readAllBytes(dir.resolve("point-subscriptions.json")));
+    var events = List.of(json.treeToValue(evidence.get("events"), PointEvent[].class));
+    var cursors = List.of(json.treeToValue(evidence.get("cursors"), Cursor[].class));
+    var point = events.get(0).point();
+    var window = PointActivity.committed(point, 2, 3, Instant.parse("2026-12-22T02:00:11Z"),
+        5, events, cursors);
+    var view = window.view();
+    assertEquals("P101.dp", point.businessPointId().value());
+    assertEquals(List.of(5, 1, 5), view.subscriptions().stream().map(Subscription::count).toList());
+    assertEquals(3, view.subscriptions().get(2).recovered());
+    assertEquals("0.85", view.value());
+    var bytes = json.writerWithDefaultPrettyPrinter().writeValueAsString(view) + "\n";
+    Files.writeString(Path.of("target/subscription-view.json"), bytes);
+    assertEquals(json.readTree(Files.readAllBytes(dir.resolve("subscription-view.json"))), json.readTree(bytes));
+  }
+
   @Test void committedWorkerSequenceFeedsSubscriptionAndDiagnosticViews() throws Exception {
     var json = JsonMapper.builder().build();
     var bytes = Files.readAllBytes(Path.of("../docs/point-stream/point-sequence.json"));

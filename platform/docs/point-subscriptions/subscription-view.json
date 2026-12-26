@@ -1,0 +1,43 @@
+{
+  "bindingRevision" : "3",
+  "epoch" : "2",
+  "sequence" : "3",
+  "observedAt" : "2026-12-22T02:00:11Z",
+  "position" : "5",
+  "eventId" : "sha256:0d953626e708444edcee4af65456cc8db7bfa880d6f2fbc573f4ca3081265377",
+  "sampleTime" : "2026-12-22T02:00:08Z",
+  "value" : "0.85",
+  "invalidReason" : null,
+  "cause" : null,
+  "subscriptions" : [ {
+    "id" : "resident",
+    "mode" : "RESIDENT",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 5,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "first",
+    "mode" : "FIRST",
+    "startAfter" : "4",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 1,
+    "recovered" : 0,
+    "invalidations" : 0
+  }, {
+    "id" : "restored",
+    "mode" : "RESTORED",
+    "startAfter" : "0",
+    "confirmed" : "5",
+    "verifiedThrough" : "5",
+    "state" : "CURRENT",
+    "count" : 5,
+    "recovered" : 3,
+    "invalidations" : 0
+  } ]
+}
