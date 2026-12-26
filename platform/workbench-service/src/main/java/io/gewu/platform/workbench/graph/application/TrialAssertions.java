@@ -3,7 +3,9 @@ package io.gewu.platform.workbench.graph.application;
 import static io.gewu.platform.plan.SamplingTrial.*;
 import static io.gewu.platform.workbench.graph.application.SamplingTrials.*;
 
+import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PublicValue.*;
+import io.gewu.platform.sdk.OutputObjects;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.util.*;
@@ -46,8 +48,10 @@ final class TrialAssertions {
         }
       }
       if (node.role() == Role.SINK) {
-        var target = node.resourceSnapshots().values().iterator().next().description();
-        if (!"result".equals(row.port()) || !new TextValue(row.objectId()).equals(target.values().get("objectId"))
+        var target = node.resourceSnapshots().values().iterator().next();
+        if (!"result".equals(row.port()) || !OutputObjects.allowed(target).contains(new Identity(row.objectId()))
+            || row.position() >= 0 && target.description().values().containsKey("memberIds")
+                && !fixture.rows().get(row.position()).assetId().equals(row.objectId())
             || !Set.of("PUBLISHED", "BUFFERED", "UNCHANGED", "NO_VALUE", "NO_NEW_RESULT", "INVALIDATED",
                 "MEMBER_LIMIT", "BYTE_LIMIT", "RATE_LIMIT", "DUPLICATE").contains(row.status())) throw mismatch();
       } else if (!"NO_OUTPUT".equals(row.status()) && (!"EMITTED".equals(row.status())

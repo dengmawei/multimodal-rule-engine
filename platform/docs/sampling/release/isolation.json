@@ -1,0 +1,296 @@
+[
+  {
+    "after": [
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6"
+          },
+          "partitionId": {
+            "value": "unit-09fbb0ba193e7824a1db995ed6eca68c6c02dc7b037a1e21f7357e607ef49a74"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:35a0067b1d34b6c6bf59e59e72b2e3ce132dfd2dfe593decb58136a47b1155c3"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4"
+          },
+          "partitionId": {
+            "value": "unit-19441d6c98ee5f2898d318d090eb3e33ff2d75beedab8f81219babd640c5a341"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:76a2265f3ead63d1d9f118c3afe706e6460085c9a08656fba43adb919a5d8d2a"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1"
+          },
+          "partitionId": {
+            "value": "unit-58a9e9945f1b16537f69ea598a2345879b008e8ed6b64fdce82a6e56b47f8136"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:97e58cbfb37c4dd8d672c51bdfc7d112d90896c5b662a590c9b4d70f649d947a"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-2a4df84bd84e65e5da07145c095eda6e98c1ac46d55c62801a20ca3b65da70de"
+          },
+          "partitionId": {
+            "value": "unit-9f1f6e27fcdb59435a550ea2d3793cf97a9094d192abd43e13b9cd9f60eba4b3"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:f5000893e21ebbbeadda4c7b88a635af7a29ac53f4956241a8b6ae09c6ef32c7"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-4742c989a2f9473023699ded82497e9ebca7c66882ffbec34105ac11c594d293"
+          },
+          "partitionId": {
+            "value": "unit-c21988c0ac58aa8f2e3204e2236b3de506f986b8a9b760f701b2d9793e7742aa"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:309706f7816d43fe4207ffc9e09a70c3309670951e9750138e7da908fab99ab1"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+          },
+          "partitionId": {
+            "value": "unit-cd5c54aa10c5b645223b43a91a0c78b99bf96384cc34c0e2ea61d545c41d9abe"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:9041f4324a06177e0f682ad51852423ae81cdb35a41c3ef789bf660f6e8ad83d"
+        }
+      }
+    ],
+    "before": [
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6"
+          },
+          "partitionId": {
+            "value": "unit-09fbb0ba193e7824a1db995ed6eca68c6c02dc7b037a1e21f7357e607ef49a74"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:35a0067b1d34b6c6bf59e59e72b2e3ce132dfd2dfe593decb58136a47b1155c3"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4"
+          },
+          "partitionId": {
+            "value": "unit-19441d6c98ee5f2898d318d090eb3e33ff2d75beedab8f81219babd640c5a341"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:76a2265f3ead63d1d9f118c3afe706e6460085c9a08656fba43adb919a5d8d2a"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1"
+          },
+          "partitionId": {
+            "value": "unit-58a9e9945f1b16537f69ea598a2345879b008e8ed6b64fdce82a6e56b47f8136"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:97e58cbfb37c4dd8d672c51bdfc7d112d90896c5b662a590c9b4d70f649d947a"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-2a4df84bd84e65e5da07145c095eda6e98c1ac46d55c62801a20ca3b65da70de"
+          },
+          "partitionId": {
+            "value": "unit-9f1f6e27fcdb59435a550ea2d3793cf97a9094d192abd43e13b9cd9f60eba4b3"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:f5000893e21ebbbeadda4c7b88a635af7a29ac53f4956241a8b6ae09c6ef32c7"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-4742c989a2f9473023699ded82497e9ebca7c66882ffbec34105ac11c594d293"
+          },
+          "partitionId": {
+            "value": "unit-c21988c0ac58aa8f2e3204e2236b3de506f986b8a9b760f701b2d9793e7742aa"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:309706f7816d43fe4207ffc9e09a70c3309670951e9750138e7da908fab99ab1"
+        }
+      },
+      {
+        "partition": {
+          "spaceId": {
+            "value": "plant"
+          },
+          "runScope": {
+            "value": "run-4672c775-0150-4e75-b5fd-72c407dd8808"
+          },
+          "version": {
+            "value": "V1"
+          },
+          "stageId": {
+            "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+          },
+          "partitionId": {
+            "value": "unit-cd5c54aa10c5b645223b43a91a0c78b99bf96384cc34c0e2ea61d545c41d9abe"
+          }
+        },
+        "commitSeq": 2,
+        "nextPosition": 2,
+        "frameDigest": {
+          "value": "sha256:9041f4324a06177e0f682ad51852423ae81cdb35a41c3ef789bf660f6e8ad83d"
+        }
+      }
+    ]
+  }
+]

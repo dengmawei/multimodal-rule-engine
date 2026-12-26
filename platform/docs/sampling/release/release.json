@@ -1,0 +1,205 @@
+{
+  "archives": {
+    "asset.associate": {
+      "value": "sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198"
+    },
+    "asset.input": {
+      "value": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57"
+    },
+    "field.arithmetic": {
+      "value": "sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e"
+    },
+    "gewu.result.publish": {
+      "value": "sha256:ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5"
+    }
+  },
+  "outputs": [
+    {
+      "stage": {
+        "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+      },
+      "node": {
+        "value": "point"
+      },
+      "target": {
+        "value": "point"
+      },
+      "binding": {
+        "value": "1"
+      },
+      "point": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "assetId": {
+          "value": "P101"
+        },
+        "businessPointId": {
+          "value": "P101.dp"
+        }
+      },
+      "field": "value",
+      "upstream": [
+        {
+          "spaceId": {
+            "value": "plant"
+          },
+          "assetId": {
+            "value": "P101"
+          },
+          "businessPointId": {
+            "value": "P101.inlet"
+          }
+        },
+        {
+          "spaceId": {
+            "value": "plant"
+          },
+          "assetId": {
+            "value": "P101"
+          },
+          "businessPointId": {
+            "value": "P101.outlet"
+          }
+        }
+      ]
+    },
+    {
+      "stage": {
+        "value": "stage-772a6ae13fed60153cb74150ed2e1d6986072124f2bd4164dc577fce8df1e7f1"
+      },
+      "node": {
+        "value": "point"
+      },
+      "target": {
+        "value": "point"
+      },
+      "binding": {
+        "value": "1"
+      },
+      "point": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "assetId": {
+          "value": "P102"
+        },
+        "businessPointId": {
+          "value": "P102.dp"
+        }
+      },
+      "field": "value",
+      "upstream": [
+        {
+          "spaceId": {
+            "value": "plant"
+          },
+          "assetId": {
+            "value": "P102"
+          },
+          "businessPointId": {
+            "value": "P102.inlet"
+          }
+        },
+        {
+          "spaceId": {
+            "value": "plant"
+          },
+          "assetId": {
+            "value": "P102"
+          },
+          "businessPointId": {
+            "value": "P102.outlet"
+          }
+        }
+      ]
+    }
+  ],
+  "original": {
+    "value": "sha256:bda0f97a4c561812ec4e8dfc3dc0863523558ca1f93533bc7e9ae61c451c6da8"
+  },
+  "snapshot": {
+    "spaceId": {
+      "value": "plant"
+    },
+    "groupId": {
+      "value": "G1"
+    },
+    "revision": {
+      "value": "1"
+    },
+    "contentDigest": {
+      "value": "sha256:bc3c13671e36e476fd791ecb8f289fa0d45635d61b331b4bf1cee7ba202b64a9"
+    }
+  },
+  "draft": {
+    "value": "sha256:f7d2830b6a2a29acb16d05968ab67f318df4bd5a44c0827a1290879ffca276c6"
+  },
+  "commands": [
+    {
+      "intent": {
+        "requestId": "publish",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "473ae331-d48f-4317-b9b4-6101b3621874",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:bda0f97a4c561812ec4e8dfc3dc0863523558ca1f93533bc7e9ae61c451c6da8",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "IDLE",
+      "revision": "1",
+      "effectiveOperation": null,
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "start",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "473ae331-d48f-4317-b9b4-6101b3621874",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:bda0f97a4c561812ec4e8dfc3dc0863523558ca1f93533bc7e9ae61c451c6da8",
+        "operationId": null,
+        "runScope": null,
+        "version": null,
+        "ownerEpoch": null
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "RUNNING",
+      "revision": "2",
+      "effectiveOperation": "run-4672c775-0150-4e75-b5fd-72c407dd8808",
+      "effectiveVersion": null,
+      "nextPosition": null
+    },
+    {
+      "intent": {
+        "requestId": "stop",
+        "action": "STOP",
+        "controlRevision": "2",
+        "graphId": null,
+        "graphRevision": null,
+        "planFingerprint": null,
+        "operationId": "run-4672c775-0150-4e75-b5fd-72c407dd8808",
+        "runScope": "run-4672c775-0150-4e75-b5fd-72c407dd8808",
+        "version": "V1",
+        "ownerEpoch": "1"
+      },
+      "phase": "CONFIRMED",
+      "reason": null,
+      "instance": "STOPPED",
+      "revision": "3",
+      "effectiveOperation": "run-4672c775-0150-4e75-b5fd-72c407dd8808",
+      "effectiveVersion": null,
+      "nextPosition": null
+    }
+  ],
+  "bindingAfterStop": "BOUND",
+  "after": "sha256:bda0f97a4c561812ec4e8dfc3dc0863523558ca1f93533bc7e9ae61c451c6da8"
+}
