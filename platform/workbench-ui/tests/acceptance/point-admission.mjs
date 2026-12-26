@@ -1,3 +1,4 @@
+import {reviewPage, finishReview} from './proxy-review/record.mjs';
 import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -8,7 +9,7 @@ import {button,confirmBinding} from './asset-flow.mjs';
 const {number,snapshot,token,output,stage,graph,samples,record,target}=JSON.parse(readFileSync(0,'utf8'));
 const browser=await chromium.launch({channel:'chrome',headless:true,slowMo:record?220:0});
 const viewport={width:1440,height:960};
-const page=await browser.newPage({viewport,recordVideo:record?{dir:output,size:viewport}:undefined});
+const page=await reviewPage(browser,stage,{viewport,recordVideo:record?{dir:output,size:viewport}:undefined});
 page.setDefaultTimeout(15000);
 const space=snapshot.ref.spaceId;
 const origin='http://127.0.0.1:'+number;
@@ -389,5 +390,5 @@ try{
     await video.saveAs(join(output,'commission.webm'));
     await video.delete();
   }
-  await browser.close();
+  await finishReview(browser);
 }

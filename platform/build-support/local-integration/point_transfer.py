@@ -92,6 +92,27 @@ def verify_transfer(env, output):
         return json.loads(request(data["number"], base + path, "POST" if body else "GET",
                                   json.dumps(body).encode() if body else None, auth))
 
+    def refused_command(intent):
+        # 准备过程可能超过客户端的 15 秒等待。只提交一次，超时后按原运行和请求身份查证。
+        path = "/runs/" + intent["operationId"] + "/commands"
+        try:
+            receipt = api(path, intent)
+        except TimeoutError:
+            print(intent["action"], "awaiting original request", flush=True)
+            deadline = time.monotonic() + 60
+            while True:
+                try:
+                    receipt = api(path + "/" + intent["requestId"])
+                    break
+                except UnexpectedStatus as pending:
+                    if pending.actual != 202 or time.monotonic() >= deadline:
+                        raise
+                    check(json.loads(pending.data)["requestId"] == intent["requestId"], "wrong pending request")
+                    time.sleep(.5)
+        check(all(receipt.get(k) == v for k, v in intent.items()) and receipt["phase"] == "REJECTED",
+              "wrong command receipt")
+        return receipt
+
     def perform(name, operation=None, **params):
         print("stage", name, flush=True)
         return browser(data, output, "transfer-" + name, graph=graph, run=run, operation=operation, **params)["after"]
@@ -180,24 +201,7 @@ def verify_transfer(env, output):
     # 绕开界面直接提交同修订回退，验证锁内也会拦截原目标的未知回执。
     rollback = dict(action="ROLLBACK", requestId=str(uuid.uuid4()), operationId=run, runScope=run,
                     ownerEpoch=active["ownerEpoch"], controlRevision=active["controlRevision"], version="V4")
-    # 正式准备可能长于测试客户端的 15 秒等待。只发一次，超时后只能按原身份读取终局决定。
-    commands_path = "/runs/" + run + "/commands"
-    try:
-        refusal = api(commands_path, rollback)
-    except TimeoutError:
-        print("rollback awaiting original request", flush=True)
-        deadline = time.monotonic() + 60
-        while True:
-            try:
-                refusal = api(commands_path + "/" + rollback["requestId"])
-                break
-            except UnexpectedStatus as pending:
-                if pending.actual != 202 or time.monotonic() >= deadline:
-                    raise
-                check(json.loads(pending.data)["requestId"] == rollback["requestId"], "wrong pending request")
-                time.sleep(.5)
-    check(all(refusal.get(k) == v for k, v in rollback.items()) and refusal["phase"] == "REJECTED",
-          "wrong rollback receipt")
+    refusal = refused_command(rollback)
     check(refusal["reason"] == "PREVIOUS_TARGET_UNSETTLED", "rollback bypassed unresolved receipt")
     evidence["blockedRollback"] = refusal
     send(3, 3)
@@ -259,7 +263,7 @@ def verify_transfer(env, output):
     check(len(changed["ACTIVATE"]["affected"]) >= 2, "missing dependency report")
     intent = dict(action="ACTIVATE", requestId=str(uuid.uuid4()), operationId=run, runScope=run,
                   ownerEpoch=changed["ownerEpoch"], controlRevision=changed["controlRevision"], version="V3")
-    refused = api("/runs/" + run + "/commands", intent)
+    refused = refused_command(intent)
     check(refused["reason"] == "POINT_STATE_INCOMPATIBLE", "unsafe inheritance")
     evidence["incompatible"] = dict(report=changed["ACTIVATE"], refusal=refused)
     wait("unchanged", 5, "V3")

@@ -27,16 +27,25 @@ def verify(env, output, explain=False):
 
     with (lab / "pump-samples/v1/pumps.csv").open() as source:
         rows = list(csv.DictReader(source))
-    stream = json.loads((ui.parent / "contract-json/src/test/resources/source-catalog/v1/local/stream.json").read_bytes())
-    stream["ref"].update(spaceId=space, sourceInstanceId=data["snapshot"]["stream"]["ref"]["sourceInstanceId"])
+    import_pressure = getattr(env.tools, "import_pressure", None)
+    if import_pressure:
+        stream = import_pressure(env, number, space, data["token"], actors["reader"], rows)
+    else:
+        sample = ui.parent / "contract-json/src/test/resources/source-catalog/v1/local/stream.json"
+        stream = json.loads(sample.read_bytes())
+        stream["ref"].update(spaceId=space, sourceInstanceId=data["snapshot"]["stream"]["ref"]["sourceInstanceId"])
+
+    paths = {field["pointCode"]: field["fieldPath"] for field in stream["fields"]}
+    paths["delta"] = "properties.delta"
     direct = dict(stream, ref=dict(stream["ref"], streamId="pump-direct"),
                   fields=[dict(stream["fields"][0], pointCode="delta", fieldPath="properties.delta")])
     for model, name, codes, labels in ((stream, "pair", ["inlet", "outlet"], ["入口压力", "出口压力"]),
                                        (direct, "direct", ["delta"], ["直报压差"])):
         devices = ["D"+row["pump"][1:] for row in rows if bool(row["direct"]) == (name == "direct")]
-        call("/acquisition/registrations", {"topic": "temperature-"+env.id, "stream": model,
-             "devices": [{"deviceId": d, "points": [{"acquisitionPointId": d+"."+c, "fieldPath": "properties."+c}
-                                                       for c in codes]} for d in devices]})
+        if not import_pressure or name == "direct":
+            call("/acquisition/registrations", {"topic": "temperature-"+env.id, "stream": model,
+                 "devices": [{"deviceId": d, "points": [{"acquisitionPointId": d+"."+c, "fieldPath": paths[c]}
+                                                           for c in codes]} for d in devices]})
         call("/assets/templates", {"id": name, "expectedRevision": "0", "name": name, "points": [
             {"name": label, "templatePointId": "pump."+c, "pointCode": c, "type": "FLOAT64", "unit": "MPa"}
             for c, label in zip(codes, labels)]})
@@ -51,7 +60,7 @@ def verify(env, output, explain=False):
             if point:
                 call("/assets/bindings", dict(id=pump, expectedRevision=str(i+1), businessPointId=pump+"."+c,
                      stream=(direct if c == "delta" else stream)["ref"], acquisitionPointId=point,
-                     deviceId=point.split(".")[0], fieldPath="properties."+c))
+                     deviceId=point.split(".")[0], fieldPath=paths[c]))
     original = {"pressure-"+g: [r["pump"] for r in rows if r["group"] == g] for g in ("G1", "G2")}
     for group, members in original.items():
         call("/assets/groups", dict(id=group, expectedRevision="0", members=members))

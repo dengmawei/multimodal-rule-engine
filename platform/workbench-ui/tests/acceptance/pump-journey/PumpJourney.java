@@ -35,8 +35,8 @@ public final class PumpJourney {
   }
 
   record Run(SchedulerKafka kafka, KafkaBatchLog.Binding log, Partition part) {
-    Run(SchedulerKafka kafka, String mode, String graph, String version) throws Exception {
-      this(kafka, kafka.newLog(), new Partition(id("plant-a"), id(mode + "-run-" + graph),
+    Run(SchedulerKafka kafka, Identity space, String mode, String graph, String version) throws Exception {
+      this(kafka, kafka.newLog(), new Partition(space, id(mode + "-run-" + graph),
           id(version), id(graph), id("p0")));
     }
 
@@ -236,9 +236,10 @@ public final class PumpJourney {
     String mode = args[0];
     try (var operators = new PumpOperators(mode, request()); var kafka = new SchedulerKafka()) {
       kafka.start();
-      var u = new Run(kafka, mode, "U", "V2");
-      var v = new Run(kafka, mode, "V", "V3");
-      var h = new Run(kafka, mode, "H", "V5");
+      var u = new Run(kafka, operators.spaceId(), mode, "U", "V2");
+      var v = new Run(kafka, operators.spaceId(), mode, "V", "V3");
+      var h = new Run(kafka, operators.spaceId(), mode, "H", "V5");
+      operators.checkPower(u.part);
       var pressure = u.transfer(v, operators.produce(u.part), "dp", operators.evidence).received();
       var transfer = v.transfer(h, operators.aggregate(v.part, pressure), "mean", operators.evidence);
       var means = transfer.committed();

@@ -70,7 +70,7 @@ async function checkCell(root, cell, candidate, manifest) {
   }
   const required = Object.keys(plan.files);
   const {files} = row;
-  for (const kind of required) {
+  for (const kind of new Set([...required,...Object.keys(files??{})])) {
     try { await artifact(dir,files?.[kind]); }
     catch (error) { throw new Error(kind+' '+error.message); }
   }
