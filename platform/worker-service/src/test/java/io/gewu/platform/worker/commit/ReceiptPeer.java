@@ -35,6 +35,8 @@ final class ReceiptPeer implements AutoCloseable {
   final CountDownLatch stored = new CountDownLatch(1);
   final CountDownLatch release = new CountDownLatch(1);
   volatile Fault fault = Fault.NONE;
+  // 仅回环压测端使用。效果已落账，延迟回执不能持有账本锁或阻塞其他目标。
+  volatile int responseDelayMillis;
 
   ReceiptPeer(String name) throws IOException {
     this(new Target(id(name), new Revision("1")));
@@ -156,6 +158,15 @@ final class ReceiptPeer implements AutoCloseable {
         }
       }
 
+      int delay = responseDelayMillis;
+      if (delay > 0) {
+        try {
+          Thread.sleep(delay);
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
       if (request.fault() == Fault.SLOW) {
         stored.countDown();
         try {
