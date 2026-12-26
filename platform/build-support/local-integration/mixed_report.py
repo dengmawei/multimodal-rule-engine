@@ -1,29 +1,17 @@
 """从逐笔回执、提交批和主机曲线复算组合负载。核账平衡不等于吞吐达标。"""
 import argparse
-import csv
-import gzip
 import json
-import math
 from pathlib import Path
 
-
-def require(condition, reason):
-    if not condition:
-        raise ValueError(reason)
+from temperature_report import document as read, identity, p99, require, rows
 
 
-def read(folder, name):
-    return json.loads((folder / (name + ".json")).read_text(encoding="utf8"))
-
-
-def rows(folder, name):
-    path = folder / (name + ".csv")
-    with (path.open(encoding="utf8") if path.exists() else gzip.open(str(path) + ".gz", "rt", encoding="utf8")) as f:
-        yield from csv.DictReader(f)
-
-
-def p99(values):
-    return sorted(values)[math.ceil(len(values) * .99) - 1] if values else None
+def proof_ids(source, offset, pump, name):
+    # 独立重算保留的业务身份。来源位置和尝试序号是 int64，规范编码为字符串。
+    trigger = identity("trigger", "sampling-trigger-v1", source, 0, str(offset), f"reading-{offset}", f"P{pump:03}")
+    output = identity("output", "business-output-v1", "plant-a", "U", "dp", trigger, "out", 0)
+    effect = identity("effect", "delivery-effect-v1", output, name, "1")
+    return effect, identity("attempt", "delivery-attempt-v1", effect, "1")
 
 
 def windows(start):
@@ -58,6 +46,7 @@ def target(start, end, name, ledger, batches):
         require(int(r["delayMs"]) == (200 if slow else 0) and (not slow or done - begin >= 200000), "wrong fault")
         proof = (r["effect"], r["attempt"], r["receipt"])
         effect, attempt, receipt = proof
+        require((effect, attempt) == proof_ids(start["source"], i, int(r["pump"]), name), "identity mismatch")
         bucket = stats[phase(start, done)]
         if r["method"] == "PUT":
             require(i not in offsets and effect not in effects and attempt not in attempts and receipt not in receipts,

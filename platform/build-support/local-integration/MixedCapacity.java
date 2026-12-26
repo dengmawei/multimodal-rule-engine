@@ -141,7 +141,18 @@ final class MixedCapacity {
   }
 
   void attach() throws Exception {
-    stream = primary.trackPoints(U, List.of(points), new Gate());
+    // 固定读方和两项点绑定。换代后授权必须校验新许可，不能继续接受旧写者。
+    stream = primary.trackPoints(U, List.of(points), new PointStream.Access() {
+      @Override public void requireWrite(Permit owner, PointStream.Binding binding) {
+        assertEquals(writer, owner);
+        assertTrue(List.of(points).contains(binding));
+      }
+
+      @Override public void requireRead(Permit owner, PointStream.Binding binding, Identity subscriber) {
+        requireWrite(owner, binding);
+        assertEquals(D1.partition().runScope(), subscriber);
+      }
+    });
     if (!enabled(Profile.SUBSCRIBE)) return;
     readers = new PointSubscription[2];
     for (int n = 0; n < readers.length; n++) {

@@ -3,19 +3,21 @@ import unittest
 from unittest.mock import patch
 
 import mixed_capacity
-from mixed_report import phase, target, windows
+from mixed_report import phase, proof_ids, target, windows
 
 
 class MixedReportTest(unittest.TestCase):
     def setUp(self):
-        self.start = dict(seconds=6, rate=5000, profile="MIXED", cooldown=3)
+        self.start = dict(seconds=6, rate=5000, profile="MIXED", cooldown=3, source="fixture")
         b = dict(effects=3, confirmed=3, unknown=0, queries=1, pending=17, gap=29997)
         self.end = dict(accepted=30000, committed=20, B=b)
         self.rows = [dict(offset=i, pump=2 if not i else 1, dp=50+i, sendUs=0, commitUs=100,
                           beginUs=200+i*2000000, endUs=300+i*2000000+200000*(i == 1),
                           method="PUT", state="UNKNOWN" if i == 1 else "ACKNOWLEDGED",
-                          effect=f"e{i}", attempt=f"a{i}", receipt=f"saved-B-{i+1}", delayMs=200*(i == 1))
+                          receipt=f"saved-B-{i+1}", delayMs=200*(i == 1))
                      for i in range(3)]
+        for row in self.rows:
+            row["effect"], row["attempt"] = proof_ids("fixture", row["offset"], row["pump"], "B")
         self.rows.insert(2, self.rows[1] | dict(method="GET", state="ACKNOWLEDGED", beginUs=2300000, endUs=2500000))
 
     def account(self):
