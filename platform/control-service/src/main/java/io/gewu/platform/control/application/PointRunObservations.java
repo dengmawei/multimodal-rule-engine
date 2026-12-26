@@ -9,6 +9,9 @@ import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.SampleObservation.Viewer;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlanCodec;
+import io.gewu.platform.plan.PartitionCommit;
+import io.gewu.platform.plan.PartitionHistory;
+import io.gewu.platform.control.application.PartitionCoordinator.Grant;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.ResultDelivery.Target;
@@ -99,6 +102,16 @@ public final class PointRunObservations {
     return registration;
   }
 
+  /** 宿主实测的有界阶段队列。等待时长是入队后的单调时钟差，和采样有效期独立。 */
+  public record StageQueue(String stageId, int depth, int capacity, long waitMillis) {
+    public StageQueue {
+      new Identity(stageId);
+      if (depth < 0 || depth > capacity || capacity < 1 || waitMillis < 0) {
+        throw new IllegalArgumentException("INVALID_STAGE_QUEUE");
+      }
+    }
+  }
+
   public final class Registration implements AutoCloseable {
     private final Key key;
     private final PointRunView view;
@@ -116,6 +129,27 @@ public final class PointRunObservations {
 
     public void failed(Identity worker, Permit permit, Boundary before, Input input, Failure reason) {
       view.failed(worker, permit, before, input, reason);
+    }
+
+    // 只有持有登记的宿主能提供观测。浏览器读取不会采样、暂停或确认提交。
+    public void sample(Grant owner, Boundary head) {
+      requireCurrent();
+      view.sample(owner, head);
+    }
+
+    public void queues(Grant owner, Boundary head, List<StageQueue> queues) {
+      requireCurrent();
+      view.queues(owner, head, queues);
+    }
+
+    public void recovery(Grant owner, Boundary head, Boundary checkpoint, PartitionHistory.Pause gap) {
+      requireCurrent();
+      view.recovery(owner, head, checkpoint, gap);
+    }
+
+    public void unconfirmed(Grant owner, PartitionCommit original) {
+      requireCurrent();
+      view.unconfirmed(owner, original);
     }
 
     /** 不关闭协调器。分区日志及目标由运行宿主管理，迟到释放不得移除后继。 */
@@ -187,6 +221,18 @@ public final class PointRunObservations {
       result.put("state", proof.state().name());
       result.put("receiptId", proof.receiptId().value());
     } else result.put("state", reply.finding().name());
+    return result;
+  }
+
+  public Map<String, String> inspectFrame(String bearer, String space, String operation, Map<String, String> query) {
+    var viewer = authorize.apply(bearer, space);
+    var key = new Key(scope(viewer, space), operation, query.get("groupId"));
+    var registration = runs.get(key);
+    if (registration == null) throw missing();
+
+    var result = registration.view.inspectFrame(query);
+    registration.requireCurrent();
+    scope(viewer, space);
     return result;
   }
 

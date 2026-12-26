@@ -27,8 +27,8 @@ public final class PointRunObservationController {
     return reply(200, service.read(bearer, space));
   }
 
-  @GetMapping("/{operationId}/deliveries")
-  public ResponseEntity<?> inspect(@PathVariable String space, @PathVariable String operationId,
+  @GetMapping("/{operationId}/{kind:deliveries|frames}")
+  public ResponseEntity<?> inspect(@PathVariable String space, @PathVariable String operationId, @PathVariable String kind,
       HttpServletRequest request) throws IOException {
     var bearer = RunStartController.bearer(space, request);
     RunStartController.empty(request);
@@ -38,7 +38,10 @@ public final class PointRunObservationController {
       if (values.length != 1) throw new RunStartException("INVALID_OBSERVATION_QUERY", 400);
       query.put(key, values[0]);
     });
-    return reply(200, service.inspect(bearer, space, RunStartController.identity(operationId), query));
+    var operation = RunStartController.identity(operationId);
+    return reply(200, kind.equals("frames")
+        ? service.inspectFrame(bearer, space, operation, query)
+        : service.inspect(bearer, space, operation, query));
   }
 
   @ExceptionHandler(Exception.class)
