@@ -2,7 +2,7 @@
 import unittest
 from copy import deepcopy
 
-from temperature_report import batch_reconcile, check_curve, expected, p99, reconcile, timings
+from temperature_report import batch_progress, batch_reconcile, check_curve, expected, p99, reconcile, timings
 
 
 class TemperatureReportTest(unittest.TestCase):
@@ -45,6 +45,35 @@ class TemperatureReportTest(unittest.TestCase):
         for field, value in [("receipt", "saved-B-102"), ("effect", "invalid"), ("commitUs", 21)]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 batch_reconcile([*data[:-1], dict(data[-1], **{field: value})], self.start, end, 5000)
+
+    def test_drain_requires_both_complete_prefixes(self):
+        targets = batch_reconcile(self.rows, self.start, self.end, 5000)
+        progress = batch_progress(targets, self.start, self.end, 5000)
+        self.assertEqual((0, 4999, None), (progress["deadlineBoth"], progress["finalGap"],
+                                        progress["drainAfterLastSendUs"]))
+        complete = batch_progress(targets, self.start, dict(lastSendUs=10), 1)
+        self.assertEqual(1099990, complete["drainAfterLastSendUs"])
+        self.assertEqual(0, complete["deadlinePerSecond"])
+
+    def test_measured_transactions_exclude_warmup_and_grants(self):
+        targets = batch_reconcile(self.rows, self.start, self.end, 5000)
+        end = dict(self.end, deadlineReceived=5000, deadlineCommitted=100,
+                   costs=dict(computeRecords=1, computeTransactions=1, deliveryRecords=4, deliveryTransactions=4))
+        hot = dict(self.start, scenario="hot")
+        batch_progress(targets, hot, end, 5000)
+        for field in end["costs"]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                batch_progress(targets, hot, dict(end, costs=dict(end["costs"], **{field: 2})), 5000)
+
+    def test_one_combined_transaction_must_match_each_join(self):
+        targets = {k: dict(confirmed=200, deadlineAck=100) for k in "AB"}
+        costs = dict(computeRecords=2, computeTransactions=2, deliveryRecords=800,
+                     deliveryTransactions=6, joinedA=1, joinedB=1)
+        end = dict(committed=200, deadlineReceived=5000, deadlineCommitted=100, costs=costs)
+        self.assertEqual(100, batch_progress(targets, self.start, end, 5000)["deadlineBoth"])
+        for a, b in [(2, 0), (1, 0), (0, 0)]:
+            with self.subTest(a=a, b=b), self.assertRaises(ValueError):
+                batch_progress(targets, self.start, dict(end, costs=dict(costs, joinedA=a, joinedB=b)), 5000)
 
     def test_duplicate_and_missing_receipts(self):
         for bad in [self.rows[:1], self.rows * 2]:

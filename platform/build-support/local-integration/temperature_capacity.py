@@ -20,6 +20,19 @@ SOURCES = [SUPPORT / name for name in ("TemperatureLoad.java", "TemperatureCapac
 SNAPSHOT = ROOT / "build-verification/src/test/resources/point-contracts/v1/snapshot-1.json"
 
 
+def class_digest(module):
+    """本地未提交的实现也要能区分，按相对路径和实际构建字节记录指纹。"""
+    root = ROOT / module / "target/classes"
+    digest = hashlib.sha256()
+    classes = sorted(root.rglob("*.class"))
+    if not classes:
+        raise RuntimeError("缺少已构建模块 " + module)
+    for path in classes:
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def compile_probe(tmp):
     worker = ROOT / "worker-service/target"
     report, = (worker / "surefire-reports").glob("TEST-*.HttpDeliveryTest.xml")
@@ -59,7 +72,7 @@ def record(process, output, exclude, tmp):
     with (output / "host.csv").open("x", encoding="utf8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["unixMs", "cpuPct", "availableMiB", "probeRssMiB", "brokerRssMiB", "otherRuns",
-                         "transactionBytes"])
+                         "transactionBytes", "freeBytes"])
         while process.poll() is None:
             try:
                 rss = probe.memory_info().rss
@@ -74,7 +87,7 @@ def record(process, output, exclude, tmp):
                 transaction_bytes = ""
             writer.writerow([time.time_ns() // 1000000, psutil.cpu_percent(),
                              psutil.virtual_memory().available >> 20, rss >> 20, broker >> 20, concurrent(exclude),
-                             transaction_bytes])
+                             transaction_bytes, shutil.disk_usage(ROOT).free])
             handle.flush()
             time.sleep(1)
 
@@ -95,6 +108,8 @@ def run(args):
         flags = ["-Xmx2048m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8"]
         if args.batch:
             flags.extend(["-Dload.batch=true", "-Dload.rate=" + str(args.rate)])
+        if args.recover:
+            flags.append("-Dload.recover=true")
         if args.small_segment:
             flags.append("-Dload.transactionSegmentBytes=1048576")
         cmd = ["java", *flags, "-ea", "-Dload.snapshot=" + str(SNAPSHOT), cp,
@@ -104,6 +119,8 @@ def run(args):
                if k.upper() not in {"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}}
         env["GEWU_JOURNAL_KAFKA_LIBS"] = str(args.kafka)
         metadata = dict(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                        classes={name: class_digest(name) for name in
+                                 ("contracts", "contract-json", "execution-plan", "worker-service")},
                         inputs={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                                 for p in [*SOURCES, Path(__file__), SNAPSHOT]},
                         cpu=platform.processor(), logical=psutil.cpu_count(), physical=psutil.cpu_count(False),
@@ -136,6 +153,7 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=3600)
     parser.add_argument("--cooldown", type=int, default=30)
     parser.add_argument("--batch", action="store_true", help="双目标独立批量交付")
+    parser.add_argument("--recover", action="store_true", help="单段排空后换权重放并逐项核对已确认责任")
     parser.add_argument("--rate", type=int, default=5000, help="批量模式每秒输入，须为 100 的倍数")
     parser.add_argument("--smoke", action="store_true", help="仅用于不计入正式结果的短测")
     parser.add_argument("--small-segment", action="store_true", help="仅短测复现事务状态段滚动")
@@ -145,6 +163,8 @@ if __name__ == "__main__":
         parser.error("仅批量模式可改速率，须为 100 至 5000 的整百数")
     if options.batch and options.scenario not in {"steady", "hot"}:
         parser.error("批量模式仅支持均匀和同键")
+    if options.recover and (not options.batch or options.scenario != "steady" or options.rate * options.seconds > 100000):
+        parser.error("重放仅用于单段均匀批量对照，计量输入最多十万条")
     if options.smoke and options.seconds > 10:
         parser.error("短测最多 10 秒")
     if options.small_segment and not options.smoke:

@@ -41,6 +41,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private final Permit owner = new Permit(partition, 1, new Identity("isolated"));
   private final AtomicReference<Throwable> failure = new AtomicReference<>();
   private final AtomicInteger received = new AtomicInteger();
+  private int deadlineReceived, deadlineCommitted;
   private final long[] sends;
   private volatile int issued, committed, ackA, ackB;
   private volatile long start, finish, cutoff;
@@ -48,6 +49,10 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private int consumed;
   private long bytes;
   private PartitionJournal journal;
+  private Boundary predecessor;
+  private KafkaBatchLog log;
+  private KafkaBatchLog.Binding binding;
+  private final Map<String, Long> costs = new TreeMap<>();
   private HttpDelivery http;
   private List<ReceiptPeer> peers;
   private BufferedWriter batches, receipts, curve;
@@ -107,7 +112,9 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
           else if (metadata.offset() != DEVICES + index || received.get() != index)
             failure.compareAndSet(null, new IllegalStateException("offset gap " + index));
           else {
-            long elapsed = us(System.nanoTime() - sends[index]);
+            long now = System.nanoTime();
+            long elapsed = us(now - sends[index]);
+            if (now <= finish) deadlineReceived = index + 1;
             brokerUs[(int) Math.min(elapsed / 1000, brokerUs.length - 1)]++;
             received.incrementAndGet();
           }
@@ -197,6 +204,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   /** 两个目标分别领取已提交的计算批。只等本端回执，额度满时由提交线程背压。 */
   private final class Pump extends Thread {
     private final ReceiptPeer peer;
+    private long waitNanos, joined;
     private final BlockingQueue<Submitted> ready = new ArrayBlockingQueue<>(WINDOW / BATCH + 1);
 
     Pump(ReceiptPeer peer) {
@@ -210,10 +218,16 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
           var part = ready.poll(20, MILLISECONDS);
           if (part == null) continue;
           while (!part.expected().isEmpty() && System.nanoTime() < cutoff) {
-            var results = http.pollBatch(peer.target.targetId(), BATCH).toCompletableFuture().get(30, SECONDS);
-            long now = System.nanoTime();
-            for (var result : results) {
-              verify(peer, new Ack(result, now), part.expected(), part.saved(), false);
+            long before = System.nanoTime();
+            var rounds = http.pollRounds(peer.target.targetId(), BATCH, 8).toCompletableFuture().get(60, SECONDS);
+            waitNanos += System.nanoTime() - before;
+            joined += rounds.size() - 1;
+            for (var round : rounds) {
+              // 下一批日志提交后才可被连续领取，核账材料可能仍在提交线程的入队途中。
+              if (part.expected().isEmpty()) part = Objects.requireNonNull(ready.poll(30, SECONDS));
+              for (var result : round.results()) {
+                verify(peer, new Ack(result, round.completedNanos()), part.expected(), part.saved(), false);
+              }
             }
           }
         }
@@ -223,8 +237,24 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     }
   }
 
+  /** 开段后扣除授权及预热，清零或两端线程退出后再取差值，避免采到半笔事务。 */
+  private void collect(int sign) {
+    collect("compute", log.computation, sign);
+    collect("delivery", log.delivery, sign);
+  }
+
+  private void collect(String name, KafkaBatchLog.Timing timing, int sign) {
+    costs.merge(name + "Transactions", timing.transactions * sign, Long::sum);
+    costs.merge(name + "Records", timing.records * sign, Long::sum);
+    costs.merge(name + "Bytes", timing.bytes * sign, Long::sum);
+    costs.merge(name + "CodecNs", timing.codecNanos * sign, Long::sum);
+    costs.merge(name + "KafkaNs", timing.kafkaNanos * sign, Long::sum);
+    costs.merge(name + "RecheckNs", timing.recheckNanos * sign, Long::sum);
+  }
+
   /** 仅容量夹具切段。旧日志留在同一 broker，待两端逐笔核账清零才换卷，源偏移、前驱摘要和均温状态连续。 */
   private void rotate() throws Exception {
+    long before = System.nanoTime();
     while (ackA != committed || ackB != committed) {
       check();
       if (System.nanoTime() >= cutoff) return;
@@ -239,46 +269,57 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     }
     var head = journal.head();
     assertEquals(consumed, head.nextPosition());
+    collect(1);
     http.close();
     assertTrue(http.awaitTermination(Duration.ofSeconds(60)));
     journal.close();
     base = committed;
     open(new Boundary(partition, 0, consumed, head.frameDigest()));
+    collect(-1);
+    costs.merge("rotateNs", System.nanoTime() - before, Long::sum);
   }
 
-  private void process(List<String> messages, boolean warm) throws Exception {
-    if (PIPELINE && !warm) {
-      if (committed - base == SEGMENT) rotate();
-      // 同键逐笔确认时可能只腾出一个位置，下一计算批必须等到两端都能完整容纳它。
-      while (committed - Math.min(ackA, ackB) > WINDOW - messages.size() && System.nanoTime() < cutoff) {
-        check();
-        Thread.sleep(1);
-      }
-      if (System.nanoTime() >= cutoff) return;
-    }
+  private record Candidate(List<TemperatureLoad.Computed> rows, long elapsed) {}
+
+  private Candidate compute(List<String> messages, int startOffset) {
     long begin = System.nanoTime();
     var targets = peers.stream().map(peer -> peer.target).toList();
     var computed = new ArrayList<TemperatureLoad.Computed>();
-    var first = new HashMap<Integer, TemperatureLoad.Computed>();
     for (var body : messages) {
-      int offset = consumed + computed.size();
+      int offset = startOffset + computed.size();
       var row = load.compute(offset, body, run, targets);
       computed.add(row);
-      if (!row.step().deliveries().isEmpty()) first.put(offset, row);
     }
+    return new Candidate(computed, System.nanoTime() - begin);
+  }
+
+  private void process(Candidate candidate, boolean warm) throws Exception {
+    if (PIPELINE && !warm) {
+      if (committed - base == SEGMENT) rotate();
+      if (System.nanoTime() >= cutoff) return;
+    }
+    long begin = System.nanoTime();
+    var computed = candidate.rows();
+    var first = new HashMap<Integer, TemperatureLoad.Computed>();
+    for (var row : computed)
+      if (!row.step().deliveries().isEmpty()) first.put(Math.toIntExact(row.step().position()), row);
     var second = new HashMap<>(first);
-    var batch = new PartitionBatch(owner, journal.head(), new Identity("batch-" + consumed), VERSION,
+    var batch = new PartitionBatch(owner, predecessor, new Identity("batch-" + consumed), VERSION,
         computed.stream().map(TemperatureLoad.Computed::step).toList());
     long prepared = System.nanoTime();
-    assertEquals(Outcome.COMMITTED, journal.submit(batch).outcome());
+    long computeUs = us(candidate.elapsed() + prepared - begin);
+    var decision = journal.submit(batch);
+    assertEquals(Outcome.COMMITTED, decision.outcome());
+    predecessor = decision.attempt().result();
     long saved = System.nanoTime();
-    consumed += messages.size();
+    consumed += computed.size();
     if (!warm) committed = consumed - DEVICES;
+    if (!warm && saved <= finish) deadlineCommitted = committed;
 
     if (PIPELINE && !warm) {
       pumps.get(0).ready.add(new Submitted(first, saved));
       pumps.get(1).ready.add(new Submitted(second, saved));
-      batches.write("measure," + consumed + "," + messages.size() + "," + us(prepared - begin)
+      batches.write("measure," + consumed + "," + computed.size() + "," + computeUs
           + "," + us(saved - prepared) + ",0,0," + (committed - Math.min(ackA, ackB)) + "\n");
       return;
     }
@@ -309,14 +350,18 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       assertEquals(backlog.confirmed(), backlog.attempts());
       peer.requests.clear();
     }
-    batches.write((warm ? "warm" : "measure") + "," + consumed + "," + messages.size() + ","
-        + us(prepared - begin) + "," + us(saved - prepared) + "," + extra + ","
+    batches.write((warm ? "warm" : "measure") + "," + consumed + "," + computed.size() + ","
+        + computeUs + "," + us(saved - prepared) + "," + extra + ","
         + us(System.nanoTime() - drain) + "," + first.size() + "\n");
     batches.flush();
     receipts.flush();
   }
 
   private void consume(KafkaConsumer<byte[], byte[]> reader, boolean warm) throws Exception {
+    if (PIPELINE && !warm) {
+      pipeline(reader);
+      return;
+    }
     int end = warm ? DEVICES : total + DEVICES;
     var rows = new ArrayList<String>();
     long timeout = warm ? System.nanoTime() + SECONDS.toNanos(240) : cutoff;
@@ -327,11 +372,54 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
         rows.add(new String(record.value(), UTF_8));
         if (rows.size() == BATCH) {
           if (System.nanoTime() >= timeout) return;
-          process(rows, warm);
+          process(compute(rows, consumed), warm);
           if (System.nanoTime() >= timeout) return;
           rows.clear();
         }
       }
+    }
+  }
+
+  /** 消费线程独占均温工作副本，最多提前计算一批。提交线程独占前驱和日志切换。
+   * 上一批决定不明即放弃工作副本，未提交候选不能登记责任或发 HTTP。 */
+  private void pipeline(KafkaConsumer<byte[], byte[]> reader) throws Exception {
+    var writer = Executors.newSingleThreadExecutor();
+    Future<?> pending = CompletableFuture.completedFuture(null);
+    var rows = new ArrayList<String>(BATCH);
+    int next = DEVICES;
+    long blocked = 0;
+    try {
+      while (next < DEVICES + total && System.nanoTime() < cutoff) {
+        check();
+        for (var record : reader.poll(Duration.ofMillis(200))) {
+          assertEquals(next + rows.size(), record.offset());
+          rows.add(new String(record.value(), UTF_8));
+          if (rows.size() < BATCH) continue;
+
+          // 在途提交也占用额度，同键热点须等两个目标都腾出完整一批。
+          long before = System.nanoTime();
+          while (next - DEVICES - Math.min(ackA, ackB) > WINDOW - BATCH && System.nanoTime() < cutoff) {
+            check();
+            if (pending.isDone()) pending.get();
+            Thread.sleep(1);
+          }
+          blocked += System.nanoTime() - before;
+          if (System.nanoTime() >= cutoff) return;
+          var candidate = compute(rows, next);
+          pending.get();
+          check();
+          pending = writer.submit(() -> {
+            process(candidate, false);
+            return null;
+          });
+          next += BATCH;
+          rows.clear();
+        }
+      }
+    } finally {
+      writer.shutdown();
+      pending.get();
+      costs.put("backpressureNs", blocked);
     }
   }
 
@@ -368,6 +456,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       var observer = new Thread(this::monitor, "load-curve");
       var sender = new Thread(() -> produce(producer, source), "load-input");
       if (PIPELINE) {
+        collect(-1);
         for (var peer : peers) pumps.add(new Pump(peer));
         pumps.forEach(Thread::start);
       }
@@ -397,6 +486,16 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
           if (brokerUs[i] > 0) histogram.write(i + "," + brokerUs[i] + "\n");
       }
       var results = new TreeMap<String, Object>();
+      if (PIPELINE) {
+        collect(1);
+        results.put("deadlineReceived", deadlineReceived);
+        results.put("deadlineCommitted", deadlineCommitted);
+        for (var pump : pumps) {
+          costs.put("poll" + pump.peer.target.targetId().value() + "Ns", pump.waitNanos);
+          costs.put("joined" + pump.peer.target.targetId().value(), pump.joined);
+        }
+        results.put("costs", costs);
+      }
       results.put("brokerEnd", end);
       results.put("bytes", bytes);
       results.put("lastSendUs", us(sends[total - 1] - start));
@@ -420,13 +519,17 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   }
 
   private void open(Boundary origin) throws Exception {
-    var binding = broker.newLog();
+    predecessor = origin;
+    binding = broker.newLog();
     var settings = new HashMap<>(broker.settings());
     if (PIPELINE) {
       settings.put("compression.type", "lz4");
       settings.put("batch.size", 131072);
+      settings.put("linger.ms", 0);
     }
-    journal = KafkaBatchLog.open(settings, binding, origin, VERSION, owner, this);
+    log = new KafkaBatchLog(settings, binding, PIPELINE ? KafkaBatchLog.DeliveryEncoding.BLOCK
+        : KafkaBatchLog.DeliveryEncoding.INDIVIDUAL);
+    journal = new PartitionJournal(origin, VERSION, owner, this, log);
     http = new HttpDelivery(journal, owner, (permit, target) -> {
       requireWriter(permit);
       assertTrue(routes.stream().anyMatch(r -> r.target().binding().equals(target)));
@@ -434,6 +537,47 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     if (PIPELINE) Files.writeString(folder.resolve("segments.csv"), origin.nextPosition() + ","
         + origin.frameDigest().value() + "," + binding.log().topic() + "\n",
         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+  }
+
+  /** 仅独立对照轮重开第一段。旧会话已关闭，第二代从同一物理前缀重建责任，禁止重发正文。 */
+  private void recover(Boundary origin) throws Exception {
+    assertEquals(0, base);
+    assertEquals(total, ackA);
+    assertEquals(total, ackB);
+    var next = new Permit(partition, 2, new Identity("successor"));
+    var access = new PartitionJournal.Access() {
+      @Override public void requireWriter(Permit permit) { assertEquals(next, permit); }
+      @Override public void requireAccepted(PartitionBatch batch) { fail("恢复轮不能提交新输入"); }
+    };
+    var head = predecessor;
+    journal = null;
+    http = null;
+    long before = System.nanoTime();
+    try (var reopened = KafkaBatchLog.open(broker.settings(), binding, origin, VERSION, next, access);
+         var delivery = new HttpDelivery(reopened, next, (permit, target) -> {
+           access.requireWriter(permit);
+           assertTrue(routes.stream().anyMatch(r -> r.target().binding().equals(target)));
+         }, routes)) {
+      long restored = System.nanoTime();
+      assertEquals(head, reopened.recoveryHead(next));
+      for (var peer : peers) {
+        long count = total + DEVICES / MEMBERS;
+        assertEquals(new HttpDelivery.Backlog(0, 0, 0, 0, count, count), delivery.backlog(peer.target.targetId()));
+        assertEquals(count, peer.effects.size());
+        for (var effect : peer.effects.values()) {
+          var proof = effect.proof();
+          var progress = delivery.status(new Identity(proof.effectId())).progress();
+          assertEquals(ResultDelivery.State.ACKNOWLEDGED, progress.state());
+          assertEquals(peer.target, progress.delivery().target());
+          assertEquals(proof.payloadDigest(), progress.delivery().payloadDigest().value());
+          assertEquals(proof.receiptId(), progress.receiptId().value());
+        }
+      }
+      Files.writeString(folder.resolve("recovery.json"), WorkerPreparationCodec.write(Map.of(
+          "nextPosition", head.nextPosition(), "batches", head.commitSeq(), "ownerEpoch", next.ownerEpoch(),
+          "openUs", us(restored - before), "proofCheckUs", us(System.nanoTime() - restored),
+          "verifiedPerTarget", total + DEVICES / MEMBERS)));
+    }
   }
 
   private void execute() throws Exception {
@@ -465,6 +609,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
         }
         if (journal != null) journal.close();
       }
+      if (Boolean.getBoolean("load.recover")) recover(origin);
     }
   }
 

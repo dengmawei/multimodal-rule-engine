@@ -13,6 +13,14 @@
 - HTTP 200 或 201 的 JSON 对象按 effectId 索引。每个值是原四字段证明，包含 targetId、effectId、payloadDigest 和 receiptId。每个响应的体积上限为请求笔数乘 8192 字节。回包顺序不影响核对。缺项或无法解析时保留未知，身份不符的项暂停，已证实的项可以单独结算。批量写入在 Worker 的操作记录中仍用 PUT 表示写入。
 - 超时或换权后，未知项逐笔调用原 `GET /effects/{effectId}`，不再发布原正文。只有 FENCED_LOOKUP 提供与原尝试完全匹配且能拒绝迟到写入的否定证明，才按预算允许下一次尝试。
 
+## 可选的连续轮与日志块
+
+原 `pollBatch` 每次一轮。宿主可调用 `pollRounds(target, limit, rounds)`，上限为 8 轮，返回各轮逐笔状态和本机单调时钟结算时刻。同一目标在整次调用中只占一个槽位。只有完整一轮覆盖全部键、每笔证明有效、每键都有可预留的下一笔且未超正文限额时，才把前轮结算与后轮预留按序写入同一事务。分区锁内复核权限，提交成功才允许锁外发送下一轮。缺项、超时、新键加入或查证都会结束连续推进。宿主应为整次调用预留等待时间，不能因调用超时重新投递。
+
+组合事务决定不明时停用会话，后继按实际提交前缀恢复。若事务已经提交，前轮已确认，下一轮仍为 UNKNOWN，即使尚未来得及发送，也只允许查证原尝试。单键、未知项与绑定能力仍按原规则处理。各目标独立推进。
+
+默认 `KafkaBatchLog.open` 仍逐事件写 v1。全部接管方升级后，宿主可在新增重载末尾显式传入 `DeliveryEncoding.BLOCK`。同轮多事件共享许可、计算头和绑定，物理记录为 `worker-delivery-block-v1` 数组，单事件与计算记录保持原编码。读路径支持混合前缀，逐块核对规范字节，再按序恢复逐笔事件。启用后可切回逐事件写入，含块的历史仍须使用新版读取，禁止直接回退旧二进制、清空日志或修改已冻结的 HTTP 绑定。[容量与恢复复测](../../temperature-capacity/pipeline/README.md)
+
 ## F5 后端实测
 
 2026-12-23，北京时间。基线 `d2c4ade`，受测代码和夹具 [73cb311](https://github.com/dengmawei/multimodal-rule-engine/commit/73cb3110f8137c1c59cae98faa089804cbcc7dae)。Windows 11 x64、Temurin 17.0.19、Maven 3.9.10，独占回环 Kafka 4.1.2 单节点。两个 [HTTP 对端](../../../worker-service/src/test/java/io/gewu/platform/worker/commit/ReceiptPeer.java) 在测试 JVM 内使用不同端口、凭据、线程池、请求日志和效果表。真实请求经过回环 TCP。Kafka 事务、换代和回放实际执行。控制许可、计算结果和错误时机由夹具提供，目标账本只在本轮内存中保留。

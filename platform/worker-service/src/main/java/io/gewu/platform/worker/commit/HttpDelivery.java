@@ -80,23 +80,43 @@ public final class HttpDelivery implements AutoCloseable {
   }
 
   /** 宿主可分别驱动各目标。每个目标只允许一轮在途，同一业务键只放行一个效果。 */
-  public synchronized CompletionStage<List<Result>> pollBatch(Identity target, int limit) {
+  public CompletionStage<List<Result>> pollBatch(Identity target, int limit) {
+    return pollRounds(target, limit, 1).thenApply(rounds -> rounds.get(0).results());
+  }
+
+  public record Round(List<Result> results, long completedNanos) {}
+
+  /** 允许批量端点连续推进至多八轮。每轮保留本机单调时钟结算时刻，慢端只占用本端槽位。 */
+  public synchronized CompletionStage<List<Round>> pollRounds(Identity target, int limit, int rounds) {
+    if (rounds < 1 || rounds > 8) throw new IllegalArgumentException("DELIVERY_LIMIT_INVALID");
     if (limit < 1 || limit > HttpTarget.MAX_BATCH) throw new IllegalArgumentException("DELIVERY_LIMIT_INVALID");
     var route = routes.get(target);
     if (route == null) throw new IllegalArgumentException("DELIVERY_BINDING_MISSING");
     if (io.isShutdown()) throw new IllegalStateException("DELIVERY_CLOSED");
-    if (!busy.add(target)) return CompletableFuture.completedStage(List.of(new Result(Operation.BUSY, null, null)));
+    if (!busy.add(target)) return CompletableFuture.completedStage(signal(Operation.BUSY));
 
     return CompletableFuture.supplyAsync(() -> {
       try {
-        return advance(target, route.target(), limit);
+        return advance(target, route.target(), limit, rounds);
       } finally {
         synchronized (this) { busy.remove(target); }
       }
     }, io).minimalCompletionStage();
   }
 
-  private List<Result> advance(Identity target, HttpTarget client, int limit) {
+  private static List<Round> signal(Operation operation) {
+    return List.of(new Round(List.of(new Result(operation, null, null)), System.nanoTime()));
+  }
+
+  private static void reserve(Item item, Binding binding, Map<Attempt, byte[]> writes, List<Event> events) {
+    var delivery = item.output.delivery();
+    var attempt = new Attempt(delivery.target(), item.effect, delivery.payloadDigest(),
+        item.progress.attemptNo() + 1);
+    writes.put(attempt, PartitionUpdate.decode(item.output.payload()));
+    events.add(new Event(binding, attempt, Action.RESERVE, null));
+  }
+
+  private List<Round> advance(Identity target, HttpTarget client, int limit, int rounds) {
     var binding = client.binding();
     Runnable authorize = () -> access.requireDelivery(writer, binding);
     var writes = new LinkedHashMap<Attempt, byte[]>();
@@ -106,18 +126,14 @@ public final class HttpDelivery implements AutoCloseable {
       var ledger = journal.deliveries(writer);
       authorize.run();
       var selected = ledger.next(target, client.batched() ? limit : 1);
-      if (selected.isEmpty()) return List.of(new Result(Operation.IDLE, null, null));
+      if (selected.isEmpty()) return signal(Operation.IDLE);
 
       for (var item : selected) {
         if (item.progress.state() != State.PENDING) {
           query = item.progress.attempt();
           break;
         }
-        var delivery = item.output.delivery();
-        var attempt = new Attempt(delivery.target(), item.effect, delivery.payloadDigest(),
-            item.progress.attemptNo() + 1);
-        writes.put(attempt, PartitionUpdate.decode(item.output.payload()));
-        reservations.add(new Event(binding, attempt, Action.RESERVE, null));
+        reserve(item, binding, writes, reservations);
       }
       if (!reservations.isEmpty()) {
         journal.record(writer, reservations, authorize);
@@ -127,10 +143,11 @@ public final class HttpDelivery implements AutoCloseable {
     }
 
     // 预留全部提交后才允许发布。任一响应丢失都保留原尝试，查证时绝不附带正文。
-    var replies = query == null ? client.publish(writes) : Map.of(query, client.exchange(query, null));
-    synchronized (journal) {
-      var ledger = journal.deliveries(writer);
-      authorize.run();
+    var completed = new ArrayList<Round>();
+    var operation = query == null ? Operation.PUT : Operation.GET;
+    do {
+      var replies = query == null ? client.publish(writes) : Map.of(query, client.exchange(query, null));
+      writes.clear();
       var events = new ArrayList<Event>();
       replies.forEach((attempt, reply) -> {
         var action = switch (reply.finding()) {
@@ -142,11 +159,25 @@ public final class HttpDelivery implements AutoCloseable {
         };
         if (action != null) events.add(new Event(binding, attempt, action, reply.receiptId()));
       });
-      journal.record(writer, events, authorize);
-      var operation = query == null ? Operation.PUT : Operation.GET;
-      return replies.keySet().stream()
-          .map(attempt -> new Result(operation, attempt, ledger.status(attempt.effectId()))).toList();
-    }
+
+      synchronized (journal) {
+        var ledger = journal.deliveries(writer);
+        authorize.run();
+        if (query == null && client.batched() && completed.size() + 1 < rounds && !io.isShutdown()
+            && events.size() == replies.size() && replies.size() == limit) {
+          for (var item : ledger.followers(target, events)) reserve(item, binding, writes, events);
+        }
+        journal.record(writer, events, authorize);
+        var results = replies.keySet().stream()
+            .map(attempt -> new Result(operation, attempt, ledger.status(attempt.effectId()))).toList();
+        completed.add(new Round(results, System.nanoTime()));
+        if (!writes.isEmpty()) {
+          journal.deliveries(writer);
+          authorize.run();
+        }
+      }
+    } while (!writes.isEmpty());
+    return List.copyOf(completed);
   }
 
   public Status status(Identity effect) {

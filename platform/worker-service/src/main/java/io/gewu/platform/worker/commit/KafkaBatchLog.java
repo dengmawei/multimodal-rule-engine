@@ -36,12 +36,25 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
 
   private final Map<String, Object> settings;
   private final Binding binding;
+  public enum DeliveryEncoding { INDIVIDUAL, BLOCK }
+  private final DeliveryEncoding encoding;
   private final TopicPartition log;
   private KafkaProducer<byte[], byte[]> producer;
+  // 每个物理日志由分区锁串行追加。只累计成功事务，宿主在停止写入后采集，避免逐笔输出日志。
+  static final class Timing {
+    long transactions, records, bytes, codecNanos, kafkaNanos, recheckNanos;
+  }
+  final Timing computation = new Timing();
+  final Timing delivery = new Timing();
 
   KafkaBatchLog(Map<String, Object> settings, Binding binding) {
+    this(settings, binding, DeliveryEncoding.INDIVIDUAL);
+  }
+
+  KafkaBatchLog(Map<String, Object> settings, Binding binding, DeliveryEncoding encoding) {
     this.settings = Map.copyOf(settings);
     this.binding = binding;
+    this.encoding = Objects.requireNonNull(encoding);
     this.log = binding.log();
   }
 
@@ -49,7 +62,14 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
   public static PartitionJournal open(
       Map<String, Object> settings, Binding binding, Boundary start, Identity stateVersion,
       Permit next, PartitionJournal.Access access) {
-    return new PartitionJournal(start, stateVersion, next, access, new KafkaBatchLog(settings, binding));
+    return open(settings, binding, start, stateVersion, next, access, DeliveryEncoding.INDIVIDUAL);
+  }
+
+  /** 所有接管方升级后才可显式启用块写入。读路径始终能接管混合前缀。 */
+  public static PartitionJournal open(
+      Map<String, Object> settings, Binding binding, Boundary start, Identity stateVersion,
+      Permit next, PartitionJournal.Access access, DeliveryEncoding encoding) {
+    return new PartitionJournal(start, stateVersion, next, access, new KafkaBatchLog(settings, binding, encoding));
   }
 
   @Override public void fenceAndReplay(Consumer<Entry> reader) {
@@ -110,9 +130,12 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
         if (System.nanoTime() >= deadline) throw new IllegalStateException("JOURNAL_PREFIX_UNSTABLE");
         for (var record : consumer.poll(Duration.ofMillis(200))) {
           if (record.offset() >= end) throw new IllegalStateException("JOURNAL_LOG_CHANGED");
-          var entry = WorkerPreparationCodec.read(record.value(), Entry.class);
-          if (!Arrays.equals(record.value(), encode(entry))) throw new IllegalStateException("JOURNAL_NON_CANONICAL");
-          reader.accept(entry);
+          var bytes = record.value();
+          if (bytes.length > 0 && bytes[0] == '[') {
+            canonical(bytes, DeliveryBlock.class).expand().forEach(reader);
+          } else {
+            reader.accept(canonical(bytes, Entry.class));
+          }
         }
       }
       if (consumer.position(log) != end || consumer.beginningOffsets(logs).get(log) != 0) {
@@ -121,7 +144,13 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
     }
   }
 
-  private static byte[] encode(Entry entry) {
+  static <T> T canonical(byte[] bytes, Class<T> type) {
+    var value = WorkerPreparationCodec.read(bytes, type);
+    if (!Arrays.equals(bytes, encode(value))) throw new IllegalStateException("JOURNAL_NON_CANONICAL");
+    return value;
+  }
+
+  private static byte[] encode(Object entry) {
     return WorkerPreparationCodec.write(entry).getBytes(UTF_8);
   }
 
@@ -129,23 +158,56 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
     appendAll(List.of(entry), recheck);
   }
 
-  /** 同轮预留或结算共用一次事务，保留每条 v1 日志的编码、顺序与换权重放语义。 */
+  @Override public Consumer<Runnable> prepare(Entry entry) {
+    long started = System.nanoTime();
+    var bytes = checkedBytes(entry);
+    var records = List.of(new ProducerRecord<byte[], byte[]>(log.topic(), log.partition(), null, bytes));
+    long elapsed = System.nanoTime() - started;
+    return recheck -> transact(records, computation, 1, bytes.length, elapsed, recheck);
+  }
+
+  private static byte[] checkedBytes(Entry entry) {
+    var bytes = encode(entry);
+    if (!entry.equals(WorkerPreparationCodec.read(bytes, Entry.class)))
+      throw new IllegalArgumentException("JOURNAL_ENCODING_MISMATCH");
+    return bytes;
+  }
+
+  /** 同轮预留或结算共用一次事务，写入前核对可还原出相同的有序逐笔事件。 */
   @Override public void appendAll(List<Entry> entries, Runnable recheck) {
+    long started = System.nanoTime();
+    long size = 0;
     var records = new ArrayList<ProducerRecord<byte[], byte[]>>();
-    for (var entry : entries) {
-      var bytes = encode(entry);
-      if (!entry.equals(WorkerPreparationCodec.read(bytes, Entry.class))) {
-        throw new IllegalArgumentException("JOURNAL_ENCODING_MISMATCH");
-      }
+    if (encoding == DeliveryEncoding.BLOCK && entries.size() > 1) {
+      var bytes = encode(DeliveryBlock.pack(entries));
+      if (bytes[0] != '[' || !entries.equals(WorkerPreparationCodec.read(bytes, DeliveryBlock.class).expand()))
+        throw new IllegalArgumentException("JOURNAL_BLOCK_ENCODING_MISMATCH");
+      size = bytes.length;
       records.add(new ProducerRecord<>(log.topic(), log.partition(), null, bytes));
+    } else {
+      for (var entry : entries) {
+        var bytes = checkedBytes(entry);
+        size += bytes.length;
+        records.add(new ProducerRecord<>(log.topic(), log.partition(), null, bytes));
+      }
     }
 
+    var timing = entries.get(0).delivery() == null ? computation : delivery;
+    transact(records, timing, entries.size(), size, System.nanoTime() - started, recheck);
+  }
+
+  private void transact(List<ProducerRecord<byte[], byte[]>> records, Timing timing, int count,
+                        long size, long codecNanos, Runnable recheck) {
+    long encoded = System.nanoTime();
+    long checking, checked;
     producer.beginTransaction();
     try {
       var sends = records.stream().map(producer::send).toList();
       producer.flush();
       for (var send : sends) send.get(30, SECONDS);
+      checking = System.nanoTime();
       recheck.run();
+      checked = System.nanoTime();
     } catch (InterruptedException failure) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("JOURNAL_WRITE_INTERRUPTED", failure);
@@ -162,6 +224,12 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
 
     // 决定后丢响应不能再调用 abort。调用方废弃会话并持原引用查证。
     producer.commitTransaction();
+    timing.transactions++;
+    timing.records += count;
+    timing.bytes += size;
+    timing.codecNanos += codecNanos;
+    timing.recheckNanos += checked - checking;
+    timing.kafkaNanos += checking - encoded + (System.nanoTime() - checked);
   }
 
   @Override public void close() {

@@ -48,6 +48,34 @@ class HttpDeliveryTest {
     return delivery.poll(A).toCompletableFuture().get(10, SECONDS);
   }
 
+  @Test void completeProofsAllowFollowersButLostReplyStopsTheChain() throws Exception {
+    try (var peer = new ReceiptPeer("A")) {
+      var route = new Route(peer.batchClient(), 6, 1024);
+      try (var journal = log.open(START, VERSION, permit(1)); var driver = driver(journal, 1, route)) {
+        journal.submit(batch(1, START, "chain", step(20, "G1"), step(21, "G2"), step(22, "G1"),
+            step(23, "G2"), step(24, "G1"), step(25, "G2")));
+        assertThrows(IllegalArgumentException.class, () -> driver.pollRounds(A, 2, 9));
+        peer.fault = LOST;
+        var lost = driver.pollRounds(A, 2, 3).toCompletableFuture().get(10, SECONDS);
+        assertEquals(1, lost.size());
+        assertEquals(2, driver.backlog(A).unknown());
+        assertEquals(1, peer.posts.get());
+      }
+
+      peer.fault = NONE;
+      try (var journal = log.open(START, VERSION, permit(2)); var driver = driver(journal, 2, route)) {
+        for (int i = 0; i < 2; i++) assertEquals(GET, poll(driver).operation());
+        var rounds = driver.pollRounds(A, 2, 3).toCompletableFuture().get(10, SECONDS);
+        assertEquals(2, rounds.size());
+        assertTrue(rounds.get(0).completedNanos() <= rounds.get(1).completedNanos());
+        assertEquals(List.of("20", "21", "22", "23", "24", "25"),
+            peer.effects.values().stream().map(ReceiptPeer.Effect::payload).toList());
+        assertEquals(new Backlog(0, 0, 0, 0, 6, 6), driver.backlog(A));
+        assertEquals(3, peer.posts.get());
+      }
+    }
+  }
+
   @Test void batchReservesOneHeadPerKeyAndRecoversLostResponseByOriginalAttempt() throws Exception {
     try (var peer = new ReceiptPeer("A")) {
       var route = new Route(peer.batchClient(), 3, 1024);
@@ -246,6 +274,50 @@ class HttpDeliveryTest {
         assertEquals(GET, poll(driver).operation());
         assertEquals(1, driver.backlog(A).confirmed());
         assertEquals(2, peer.requests.size());
+      }
+    }
+  }
+
+  @Test void lostCombinedCommitLeavesOnlyFollowersUnknownAndNeverPublishesThem() throws Exception {
+    var entries = new ArrayList<PartitionJournal.Entry>();
+    var storage = new PartitionJournal.Log() {
+      @Override public void fenceAndReplay(Consumer<PartitionJournal.Entry> reader) { entries.forEach(reader); }
+      @Override public void append(PartitionJournal.Entry entry, Runnable check) {
+        check.run();
+        entries.add(entry);
+      }
+      @Override public void appendAll(List<PartitionJournal.Entry> events, Runnable check) {
+        check.run();
+        entries.addAll(events);
+        if (events.size() == 4) throw new IllegalStateException("COMMIT_REPLY_LOST");
+      }
+      @Override public void close() {}
+    };
+    try (var peer = new ReceiptPeer("A")) {
+      var route = new Route(peer.batchClient(), 4, 1024);
+      try (var journal = new PartitionJournal(START, VERSION, permit(1), new JournalSamples.Access(), storage);
+           var driver = driver(journal, 1, route)) {
+        journal.submit(batch(1, START, "combined", step(20, "G1"), step(21, "G2"),
+            step(22, "G1"), step(23, "G2")));
+        var failure = assertThrows(ExecutionException.class,
+            () -> driver.pollRounds(A, 2, 2).toCompletableFuture().get(10, SECONDS));
+        assertEquals("JOURNAL_DELIVERY_QUERY_REQUIRED", failure.getCause().getMessage());
+        assertThrows(IllegalStateException.class, journal::head);
+      }
+
+      var reservations = entries.subList(entries.size() - 2, entries.size()).stream()
+          .map(entry -> entry.delivery().attempt()).toList();
+      try (var journal = new PartitionJournal(START, VERSION, permit(2), new JournalSamples.Access(), storage);
+           var driver = driver(journal, 2, route)) {
+        assertEquals(new Backlog(2, 4, 2, 0, 4, 2), driver.backlog(A));
+        for (int i = 0; i < 2; i++) {
+          var result = poll(driver);
+          assertEquals(GET, result.operation());
+          assertEquals(State.UNKNOWN, result.status().progress().state());
+          assertEquals(reservations.get(i), result.attempt());
+        }
+        assertEquals(1, peer.posts.get());
+        assertEquals(2, peer.effects.size());
       }
     }
   }

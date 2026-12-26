@@ -28,6 +28,18 @@ class PointGroupTest {
     return session.accept(scope, 1, 200L + row, messages.get(row)).groups().get(0);
   }
 
+  @Test void integerPrefixAndDecimalFallbackPreserveTheWholeGroup() {
+    long offset = 0;
+    for (var pair : List.of(List.of("2147483647", "2147483647"), List.of("-2147483648", "-2147483648"),
+        List.of("10", "0.1"), List.of("0.1", "0.2"), List.of("2147483648", "-2147483647"))) {
+      session.accept(scope, 1, offset++, messages.get(0).replace("\"de\":10", "\"de\":" + pair.get(0)));
+      var result = session.accept(scope, 1, offset++, messages.get(1).replace("\"de\":40", "\"de\":" + pair.get(1)));
+      var expected = new java.math.BigDecimal(pair.get(0)).add(new java.math.BigDecimal(pair.get(1)))
+          .divide(java.math.BigDecimal.valueOf(2), java.math.MathContext.DECIMAL128);
+      assertEquals(expected.doubleValue(), result.groups().get(0).mean().orElseThrow());
+    }
+  }
+
   @Test void deviceIdentityAndSampleIdentityAreIndependentOfTemperature() {
     var first = send(0);
     assertEquals(List.of(new Identity("P102")), first.missing());

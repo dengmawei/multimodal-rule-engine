@@ -5,8 +5,13 @@ import java.util.HexFormat;
 
 public record PackageDigest(String value) {
   public PackageDigest {
-    if (value == null || !value.matches("sha256:[0-9a-f]{64}"))
+    if (value == null || value.length() != 71 || !value.startsWith("sha256:"))
       throw new IllegalArgumentException("invalid packageDigest");
+    for (int i = 7; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f'))
+        throw new IllegalArgumentException("invalid packageDigest");
+    }
   }
 
   /**
