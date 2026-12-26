@@ -1,0 +1,97 @@
+[
+  {
+    "selected": [
+      "M11",
+      "M11"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "DUPLICATE_METER",
+    "pointer": "/selected/1"
+  },
+  {
+    "selected": [
+      "M01",
+      "M11",
+      "M12"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "INCLUDED_METER",
+    "pointer": "/selected/0"
+  },
+  {
+    "selected": [
+      "M12",
+      "M14"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "UNPROVEN_ADDITIVITY",
+    "pointer": "/selected/1"
+  },
+  {
+    "selected": [
+      "M11",
+      "M12",
+      "M13"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "UNPROVEN_ADDITIVITY",
+    "pointer": "/selected/2"
+  },
+  {
+    "selected": [
+      "M11",
+      "M12",
+      "M15"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "DIRECTION_MISMATCH",
+    "pointer": "/selected/2"
+  },
+  {
+    "selected": [
+      "M11",
+      "M12",
+      "M16"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "UNIT_MISMATCH",
+    "pointer": "/selected/2"
+  },
+  {
+    "selected": [
+      "M11",
+      "M12"
+    ],
+    "target": [
+      "A",
+      "B",
+      "C"
+    ],
+    "code": "COVERAGE_MISMATCH",
+    "pointer": "/target"
+  }
+]

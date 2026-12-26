@@ -1,0 +1,50 @@
+[
+  {
+    "path": "/days/1/shifts/1/startMillis",
+    "value": "1768744800000",
+    "code": "CALENDAR_GAP",
+    "pointer": "/days/1/shifts/1/startMillis"
+  },
+  {
+    "path": "/days/1/shifts/1/startMillis",
+    "value": "1768737600000",
+    "code": "CALENDAR_OVERLAP",
+    "pointer": "/days/1/shifts/1/startMillis"
+  },
+  {
+    "path": "/days/1/shifts/1/endMillis",
+    "value": "1768777200000",
+    "code": "INCOMPLETE_REPLACEMENT",
+    "pointer": "/days/1/shifts/1/endMillis"
+  },
+  {
+    "path": "/days/1/shifts/1/code",
+    "value": "day",
+    "code": "DUPLICATE_SHIFT",
+    "pointer": "/days/1/shifts/1/code"
+  },
+  {
+    "path": "/days/2/date",
+    "value": "2026-01-20",
+    "code": "PRODUCTION_DATE_DISCONTINUITY",
+    "pointer": "/days/2/date"
+  },
+  {
+    "path": "/maintenance/0/startMillis",
+    "value": "1768604400000",
+    "code": "MAINTENANCE_OUT_OF_RANGE",
+    "pointer": "/maintenance/0/startMillis"
+  },
+  {
+    "path": "/ref/spaceId",
+    "value": "other",
+    "code": "SPACE_MISMATCH",
+    "pointer": "/ref/spaceId"
+  },
+  {
+    "path": "/ref/version",
+    "value": "5",
+    "code": "RESOURCE_VERSION_MISMATCH",
+    "pointer": "/ref"
+  }
+]

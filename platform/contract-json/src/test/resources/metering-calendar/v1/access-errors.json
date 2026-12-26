@@ -1,0 +1,30 @@
+[
+  {
+    "spaceId": "plant",
+    "readable": true,
+    "body": null,
+    "code": "CALENDAR_VERSION_MISSING",
+    "pointer": "/ref/version"
+  },
+  {
+    "spaceId": "plant",
+    "readable": false,
+    "body": "calendar-v3",
+    "code": "SCOPE_DENIED",
+    "pointer": "/ref"
+  },
+  {
+    "spaceId": "other",
+    "readable": true,
+    "body": "calendar-v3",
+    "code": "SPACE_MISMATCH",
+    "pointer": "/ref/spaceId"
+  },
+  {
+    "spaceId": "plant",
+    "readable": true,
+    "body": "calendar-v4",
+    "code": "RESOURCE_VERSION_MISMATCH",
+    "pointer": "/ref"
+  }
+]
