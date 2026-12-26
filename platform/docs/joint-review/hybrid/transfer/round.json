@@ -1,0 +1,39 @@
+{
+  "mode": "hybrid",
+  "chain": "transfer",
+  "started": "2026-12-26T11:17:58.526867+00:00",
+  "finished": "2026-12-26T11:35:06.676942+00:00",
+  "facts": {
+    "round": "73ef17f54f6f",
+    "mysql": {
+      "version": "8.0.46",
+      "schemas": {
+        "package": {
+          "migrations": 20,
+          "tables": 25
+        },
+        "control": {
+          "migrations": 45,
+          "tables": 75
+        },
+        "workbench": {
+          "migrations": 7,
+          "tables": 15
+        },
+        "asset": {
+          "migrations": 9,
+          "tables": 22
+        }
+      },
+      "denied1142": 24
+    },
+    "minio": {
+      "prefix": "packages-73ef17f54f6f/",
+      "readback": true,
+      "accessDenied": 2
+    },
+    "planning": {
+      "budgetMillis": 60000
+    }
+  }
+}

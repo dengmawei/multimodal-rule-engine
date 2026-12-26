@@ -54,6 +54,12 @@
           <version>${project.version}</version>
           <scope>test</scope>
         </dependency>
+        <!-- Worker 的测试 JAR 不传递其 test 依赖，调度夹具需等待真实 Kafka 分区就绪。 -->
+        <dependency>
+          <groupId>org.awaitility</groupId>
+          <artifactId>awaitility</artifactId>
+          <scope>test</scope>
+        </dependency>
         <!-- 仅专项联跑复用 Worker 的独占 Kafka 测试环境。 -->
         <dependency>
           <groupId>io.gewu.platform</groupId>

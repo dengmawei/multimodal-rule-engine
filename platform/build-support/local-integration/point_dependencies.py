@@ -171,7 +171,9 @@ def verify(env):
     db, _ = mysql(env, acquisition=True)
     database = properties(env.root / "projection.properties", db["asset"])
     control = env.java + [probe, "DependencyProbe", database, PLATFORM, SPACE, env.root]
-    subprocess.run(control, check=True)
+    import_catalog = getattr(env.tools, "import_catalog", None)
+    if not import_catalog:
+        subprocess.run(control, check=True)
     broker, cluster = start_broker(env)
     topic = "pressure-" + env.id
     admin = AdminClient({"bootstrap.servers": broker})
@@ -187,9 +189,14 @@ def verify(env):
         launcher = [probe, "integration.PressureDispatch", env.root, SPACE, broker, cluster, topic]
         api = start_control(env, registry, db, SPACE, broker, topic, tokens, options, launcher=launcher)
         fail_owner(env, children, env.children[-1])
-    outcome = subprocess.check_output(control + ["project"], text=True).strip()
-    check(outcome.endswith("STALE_POINT_WINDOW"), "late projection")
-    env.record("projection", late="STALE_POINT_WINDOW", pendingDecision="UNKNOWN")
+
+    def project():
+        outcome = subprocess.check_output(control + ["project"], text=True).strip()
+        check(outcome.endswith("STALE_POINT_WINDOW"), "late projection")
+        env.record("projection", late="STALE_POINT_WINDOW", pendingDecision="UNKNOWN")
+
+    if not import_catalog:
+        project()
     if not env.tools.automatic:
         api = start_control(env, registry, db, SPACE, broker, topic, tokens, options)
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
@@ -200,6 +207,13 @@ gewu.t05.package-service-id=package-service
 """, {"gewu.t02.proxy-file": proxy.as_posix()})
     data = dict(number=gateway(env, api, wb), output=str(env.tools.output), space=SPACE,
                 tokens={role: tokens[role] for role in ("assets", "viewer", "denied")})
+    if import_catalog:
+        # 先经浏览器注册物理目录，再将受控计划与本轮来源的真实资产绑定核对。
+        stream = import_catalog(env, data["number"], SPACE, tokens, topic)
+        write(env.root / "registered.json", json.dumps(stream))
+        subprocess.run(control + ["registered"], check=True)
+        project()
+        data["subscriptions"] = True
     subprocess.run(["node", "tests/acceptance/point-dependencies.mjs"], cwd=PLATFORM / "workbench-ui",
                    text=True, input=json.dumps(data), check=True, timeout=145)
     check(all(child.poll() is None for child in children), "worker exited during browser verification")

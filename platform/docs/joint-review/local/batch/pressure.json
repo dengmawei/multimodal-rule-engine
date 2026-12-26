@@ -1,0 +1,849 @@
+{
+  "preview": {
+    "graphId": "5cb948d6-abc1-4e75-b5d4-e8003a148e8e",
+    "saveId": "b98cd53f-ddb2-46ae-9e7b-a006b5ab965f",
+    "revision": "2",
+    "inputFingerprint": "sha256:700cc0780899db672a1c1a97cec67fb69e5016bac32d62b75d6291eab61fefac",
+    "analysis": {
+      "status": "PARTIAL",
+      "diagnostics": [
+        {
+          "code": "GRAPH_EMPTY",
+          "severity": "ERROR",
+          "nodeId": null,
+          "edgeId": null,
+          "portId": null,
+          "fieldPath": null
+        }
+      ],
+      "nodes": [],
+      "plan": null
+    }
+  },
+  "baselinePlanFingerprint": null,
+  "firstBlocker": {
+    "code": "GRAPH_EMPTY",
+    "severity": "ERROR",
+    "nodeId": null,
+    "edgeId": null,
+    "portId": null,
+    "fieldPath": null
+  },
+  "links": [],
+  "impacts": [],
+  "inputs": [],
+  "pressureScope": {
+    "bindingCount": 198,
+    "groups": [
+      {
+        "groupId": "pressure-G1",
+        "revision": "1",
+        "denominator": 60,
+        "producerCount": 60
+      },
+      {
+        "groupId": "pressure-G2",
+        "revision": "2",
+        "denominator": 40,
+        "producerCount": 39
+      }
+    ],
+    "producers": [
+      {
+        "assetId": "P001",
+        "groupId": "pressure-G1",
+        "inlet": "P001.inlet",
+        "outlet": "P001.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P002",
+        "groupId": "pressure-G1",
+        "inlet": "P002.inlet",
+        "outlet": "P002.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P003",
+        "groupId": "pressure-G1",
+        "inlet": "P003.inlet",
+        "outlet": "P003.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P004",
+        "groupId": "pressure-G1",
+        "inlet": "P004.inlet",
+        "outlet": "P004.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P005",
+        "groupId": "pressure-G1",
+        "inlet": "P005.inlet",
+        "outlet": "P005.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P006",
+        "groupId": "pressure-G1",
+        "inlet": "P006.inlet",
+        "outlet": "P006.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P007",
+        "groupId": "pressure-G1",
+        "inlet": "P007.inlet",
+        "outlet": "P007.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P008",
+        "groupId": "pressure-G1",
+        "inlet": "P008.inlet",
+        "outlet": "P008.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P009",
+        "groupId": "pressure-G1",
+        "inlet": "P009.inlet",
+        "outlet": "P009.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P010",
+        "groupId": "pressure-G1",
+        "inlet": "P010.inlet",
+        "outlet": "P010.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P011",
+        "groupId": "pressure-G1",
+        "inlet": "P011.inlet",
+        "outlet": "P011.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P012",
+        "groupId": "pressure-G1",
+        "inlet": "P012.inlet",
+        "outlet": "P012.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P013",
+        "groupId": "pressure-G1",
+        "inlet": "P013.inlet",
+        "outlet": "P013.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P014",
+        "groupId": "pressure-G1",
+        "inlet": "P014.inlet",
+        "outlet": "P014.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P015",
+        "groupId": "pressure-G1",
+        "inlet": "P015.inlet",
+        "outlet": "P015.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P016",
+        "groupId": "pressure-G1",
+        "inlet": "P016.inlet",
+        "outlet": "P016.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P017",
+        "groupId": "pressure-G1",
+        "inlet": "P017.inlet",
+        "outlet": "P017.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P018",
+        "groupId": "pressure-G1",
+        "inlet": "P018.inlet",
+        "outlet": "P018.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P019",
+        "groupId": "pressure-G1",
+        "inlet": "P019.inlet",
+        "outlet": "P019.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P020",
+        "groupId": "pressure-G1",
+        "inlet": "P020.inlet",
+        "outlet": "P020.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P021",
+        "groupId": "pressure-G1",
+        "inlet": "P021.inlet",
+        "outlet": "P021.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P022",
+        "groupId": "pressure-G1",
+        "inlet": "P022.inlet",
+        "outlet": "P022.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P023",
+        "groupId": "pressure-G1",
+        "inlet": "P023.inlet",
+        "outlet": "P023.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P024",
+        "groupId": "pressure-G1",
+        "inlet": "P024.inlet",
+        "outlet": "P024.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P025",
+        "groupId": "pressure-G1",
+        "inlet": "P025.inlet",
+        "outlet": "P025.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P026",
+        "groupId": "pressure-G1",
+        "inlet": "P026.inlet",
+        "outlet": "P026.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P027",
+        "groupId": "pressure-G1",
+        "inlet": "P027.inlet",
+        "outlet": "P027.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P028",
+        "groupId": "pressure-G1",
+        "inlet": "P028.inlet",
+        "outlet": "P028.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P029",
+        "groupId": "pressure-G1",
+        "inlet": "P029.inlet",
+        "outlet": "P029.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P030",
+        "groupId": "pressure-G1",
+        "inlet": "P030.inlet",
+        "outlet": "P030.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P031",
+        "groupId": "pressure-G1",
+        "inlet": "P031.inlet",
+        "outlet": "P031.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P032",
+        "groupId": "pressure-G1",
+        "inlet": "P032.inlet",
+        "outlet": "P032.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P033",
+        "groupId": "pressure-G1",
+        "inlet": "P033.inlet",
+        "outlet": "P033.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P034",
+        "groupId": "pressure-G1",
+        "inlet": "P034.inlet",
+        "outlet": "P034.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P035",
+        "groupId": "pressure-G1",
+        "inlet": "P035.inlet",
+        "outlet": "P035.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P036",
+        "groupId": "pressure-G1",
+        "inlet": "P036.inlet",
+        "outlet": "P036.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P037",
+        "groupId": "pressure-G1",
+        "inlet": "P037.inlet",
+        "outlet": "P037.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P038",
+        "groupId": "pressure-G1",
+        "inlet": "P038.inlet",
+        "outlet": "P038.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P039",
+        "groupId": "pressure-G1",
+        "inlet": "P039.inlet",
+        "outlet": "P039.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P040",
+        "groupId": "pressure-G1",
+        "inlet": "P040.inlet",
+        "outlet": "P040.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P041",
+        "groupId": "pressure-G1",
+        "inlet": "P041.inlet",
+        "outlet": "P041.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P042",
+        "groupId": "pressure-G1",
+        "inlet": "P042.inlet",
+        "outlet": "P042.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P043",
+        "groupId": "pressure-G1",
+        "inlet": "P043.inlet",
+        "outlet": "P043.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P044",
+        "groupId": "pressure-G1",
+        "inlet": "P044.inlet",
+        "outlet": "P044.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P045",
+        "groupId": "pressure-G1",
+        "inlet": "P045.inlet",
+        "outlet": "P045.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P046",
+        "groupId": "pressure-G1",
+        "inlet": "P046.inlet",
+        "outlet": "P046.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P047",
+        "groupId": "pressure-G1",
+        "inlet": "P047.inlet",
+        "outlet": "P047.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P048",
+        "groupId": "pressure-G1",
+        "inlet": "P048.inlet",
+        "outlet": "P048.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P049",
+        "groupId": "pressure-G1",
+        "inlet": "P049.inlet",
+        "outlet": "P049.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P050",
+        "groupId": "pressure-G1",
+        "inlet": "P050.inlet",
+        "outlet": "P050.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P051",
+        "groupId": "pressure-G1",
+        "inlet": "P051.inlet",
+        "outlet": "P051.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P052",
+        "groupId": "pressure-G1",
+        "inlet": "P052.inlet",
+        "outlet": "P052.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P053",
+        "groupId": "pressure-G1",
+        "inlet": "P053.inlet",
+        "outlet": "P053.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P054",
+        "groupId": "pressure-G1",
+        "inlet": "P054.inlet",
+        "outlet": "P054.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P055",
+        "groupId": "pressure-G1",
+        "inlet": "P055.inlet",
+        "outlet": "P055.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P056",
+        "groupId": "pressure-G1",
+        "inlet": "P056.inlet",
+        "outlet": "P056.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P057",
+        "groupId": "pressure-G1",
+        "inlet": "P057.inlet",
+        "outlet": "P057.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P058",
+        "groupId": "pressure-G1",
+        "inlet": "P058.inlet",
+        "outlet": "P058.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P059",
+        "groupId": "pressure-G1",
+        "inlet": "P059.inlet",
+        "outlet": "P059.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P060",
+        "groupId": "pressure-G1",
+        "inlet": "P060.inlet",
+        "outlet": "P060.outlet",
+        "seconds": 15,
+        "source": "方案默认"
+      },
+      {
+        "assetId": "P061",
+        "groupId": "pressure-G2",
+        "inlet": "P061.inlet",
+        "outlet": "P061.outlet",
+        "seconds": 30,
+        "source": "单泵覆盖"
+      },
+      {
+        "assetId": "P063",
+        "groupId": "pressure-G2",
+        "inlet": "P063.inlet",
+        "outlet": "P063.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P064",
+        "groupId": "pressure-G2",
+        "inlet": "P064.inlet",
+        "outlet": "P064.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P065",
+        "groupId": "pressure-G2",
+        "inlet": "P065.inlet",
+        "outlet": "P065.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P066",
+        "groupId": "pressure-G2",
+        "inlet": "P066.inlet",
+        "outlet": "P066.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P067",
+        "groupId": "pressure-G2",
+        "inlet": "P067.inlet",
+        "outlet": "P067.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P068",
+        "groupId": "pressure-G2",
+        "inlet": "P068.inlet",
+        "outlet": "P068.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P069",
+        "groupId": "pressure-G2",
+        "inlet": "P069.inlet",
+        "outlet": "P069.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P070",
+        "groupId": "pressure-G2",
+        "inlet": "P070.inlet",
+        "outlet": "P070.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P071",
+        "groupId": "pressure-G2",
+        "inlet": "P071.inlet",
+        "outlet": "P071.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P072",
+        "groupId": "pressure-G2",
+        "inlet": "P072.inlet",
+        "outlet": "P072.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P073",
+        "groupId": "pressure-G2",
+        "inlet": "P073.inlet",
+        "outlet": "P073.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P074",
+        "groupId": "pressure-G2",
+        "inlet": "P074.inlet",
+        "outlet": "P074.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P075",
+        "groupId": "pressure-G2",
+        "inlet": "P075.inlet",
+        "outlet": "P075.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P076",
+        "groupId": "pressure-G2",
+        "inlet": "P076.inlet",
+        "outlet": "P076.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P077",
+        "groupId": "pressure-G2",
+        "inlet": "P077.inlet",
+        "outlet": "P077.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P078",
+        "groupId": "pressure-G2",
+        "inlet": "P078.inlet",
+        "outlet": "P078.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P079",
+        "groupId": "pressure-G2",
+        "inlet": "P079.inlet",
+        "outlet": "P079.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P080",
+        "groupId": "pressure-G2",
+        "inlet": "P080.inlet",
+        "outlet": "P080.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P081",
+        "groupId": "pressure-G2",
+        "inlet": "P081.inlet",
+        "outlet": "P081.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P082",
+        "groupId": "pressure-G2",
+        "inlet": "P082.inlet",
+        "outlet": "P082.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P083",
+        "groupId": "pressure-G2",
+        "inlet": "P083.inlet",
+        "outlet": "P083.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P084",
+        "groupId": "pressure-G2",
+        "inlet": "P084.inlet",
+        "outlet": "P084.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P085",
+        "groupId": "pressure-G2",
+        "inlet": "P085.inlet",
+        "outlet": "P085.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P086",
+        "groupId": "pressure-G2",
+        "inlet": "P086.inlet",
+        "outlet": "P086.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P087",
+        "groupId": "pressure-G2",
+        "inlet": "P087.inlet",
+        "outlet": "P087.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P088",
+        "groupId": "pressure-G2",
+        "inlet": "P088.inlet",
+        "outlet": "P088.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P089",
+        "groupId": "pressure-G2",
+        "inlet": "P089.inlet",
+        "outlet": "P089.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P090",
+        "groupId": "pressure-G2",
+        "inlet": "P090.inlet",
+        "outlet": "P090.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P091",
+        "groupId": "pressure-G2",
+        "inlet": "P091.inlet",
+        "outlet": "P091.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P092",
+        "groupId": "pressure-G2",
+        "inlet": "P092.inlet",
+        "outlet": "P092.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P093",
+        "groupId": "pressure-G2",
+        "inlet": "P093.inlet",
+        "outlet": "P093.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P094",
+        "groupId": "pressure-G2",
+        "inlet": "P094.inlet",
+        "outlet": "P094.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P095",
+        "groupId": "pressure-G2",
+        "inlet": "P095.inlet",
+        "outlet": "P095.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P096",
+        "groupId": "pressure-G2",
+        "inlet": "P096.inlet",
+        "outlet": "P096.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P097",
+        "groupId": "pressure-G2",
+        "inlet": "P097.inlet",
+        "outlet": "P097.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P098",
+        "groupId": "pressure-G2",
+        "inlet": "P098.inlet",
+        "outlet": "P098.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P099",
+        "groupId": "pressure-G2",
+        "inlet": "P099.inlet",
+        "outlet": "P099.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      },
+      {
+        "assetId": "P100",
+        "groupId": "pressure-G2",
+        "inlet": "P100.inlet",
+        "outlet": "P100.outlet",
+        "seconds": 20,
+        "source": "机组继承"
+      }
+    ],
+    "excluded": [
+      "P062"
+    ]
+  }
+}

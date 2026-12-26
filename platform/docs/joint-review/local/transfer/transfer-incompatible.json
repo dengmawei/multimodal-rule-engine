@@ -1,0 +1,182 @@
+{
+  "stage": "transfer-incompatible",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "bda9cce6-b258-4e95-a853-1968755ff66f",
+        "action": "PUBLISH",
+        "controlRevision": "12",
+        "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+        "graphRevision": "4",
+        "planFingerprint": "sha256:15b950bae6f80a9382352b6d1bf28df81bd1a32275a102a726414ea649a5d96b",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "13",
+        "effectiveOperation": "run-7d74ccdb-443f-4cf2-b0c6-819a93ac80b6"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+    "controlRevision": "13",
+    "published": {
+      "changes": [],
+      "groupId": "G1",
+      "graphRevision": "4",
+      "snapshotRevision": "2",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "release-ba25fffb-744e-454c-88ca-0eeb28d2f92c",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "version": "V5",
+      "planFingerprint": "sha256:15b950bae6f80a9382352b6d1bf28df81bd1a32275a102a726414ea649a5d96b"
+    },
+    "run": {
+      "changes": [
+        {
+          "code": "SNAPSHOT_MISMATCH",
+          "nodeIds": [
+            "64b613fb-64a5-44ef-952f-9cbd439ded28",
+            "14760c41-d7fe-444b-88d8-1df7c7db2302",
+            "9892fb74-3911-40e9-856a-bf7939d2601d",
+            "4bef55cd-2931-489b-a324-f606fe0b1a9a"
+          ],
+          "added": [],
+          "removed": [],
+          "missing": [],
+          "bindingChanges": [
+            "P101"
+          ],
+          "trafficWarning": false
+        }
+      ],
+      "groupId": "G1",
+      "graphRevision": "1",
+      "snapshotRevision": "1",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "id": "run-f764fb63-6ccb-4e23-8ab3-56b47eece0ee",
+      "targets": [
+        "A R7"
+      ],
+      "version": "V3",
+      "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "7",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-7d74ccdb-443f-4cf2-b0c6-819a93ac80b6",
+    "transfer": {
+      "deliveries": [],
+      "commitSeq": "0",
+      "segments": [
+        {
+          "version": "V3",
+          "deliveries": [
+            {
+              "outputId": "output-36df2e3fa26604a8e7aeded16c1a1e4cb37c5145a240b6d81cef3471ec89702a",
+              "effectId": "effect-05f0d0ec2453cce350e93e1fe05f043942d90b963a15a9d8cf0a3c9a1063f9f4",
+              "targetId": "A",
+              "payloadDigest": "sha256:f14e400541002a40841f7d2bffb7fefa0804d7c77dc51ede14083778f79bad11",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-4f89c9e9e8280d253bd0545f494a12223d076f3bb9edc57e32a6131dd340f007",
+              "bindingVersion": "7",
+              "attemptId": "attempt-bc49f4e3334b25c3b56692c1ef3cb93f25f0f1fc0d09734cfd828323c6ad11e6"
+            }
+          ],
+          "epoch": "1",
+          "commitSeq": "3",
+          "frameDigest": "sha256:31e5aaf58e3e08d302c603b0ace4b7010921839697aa2069a7b276eab4e893b6",
+          "nextPosition": "3"
+        },
+        {
+          "version": "V4",
+          "deliveries": [
+            {
+              "outputId": "output-d9478d744df1c735f06273bd8dedbd307710fe3aa364767433a68c26de9ef33d",
+              "effectId": "effect-787f2680e0b1c7d28179d20ec779a0faf5128bba7b420b586ace5bf419d02771",
+              "targetId": "A",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-8a43427e47168dfaedfe5bcb2a12a1b341782c38592ab237dcd5a784143826ce",
+              "bindingVersion": "7",
+              "attemptId": "attempt-6e2fb07a447e1ca599364919196e2bef3c98d4f969581fe7ab74ced6d71f9a82"
+            },
+            {
+              "outputId": "output-d9478d744df1c735f06273bd8dedbd307710fe3aa364767433a68c26de9ef33d",
+              "effectId": "effect-a24a7b65ceeb3c1498ba64892c7612d76bfa6323e6f31966a2f1e32207bdae50",
+              "targetId": "B",
+              "payloadDigest": "sha256:cc263f1b4aa7eeed4b356adb541b8cda84dd2d0bf4133673780fbf233ae3a1a1",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-56d8256b480fd9b789607137c84b4929351c6fcd20957c81f398938e1b48245d",
+              "bindingVersion": "1",
+              "attemptId": "attempt-7b50b4d2618b090ebfa5b4c62132d006f4d2f925c378e1fad912312878c40b1d"
+            }
+          ],
+          "epoch": "3",
+          "commitSeq": "1",
+          "frameDigest": "sha256:cfdee632db11baf07f3fc922f0977b8c2e7127a0fd2d03afdff5a427afb61ff8",
+          "nextPosition": "4"
+        },
+        {
+          "version": "V3",
+          "deliveries": [],
+          "epoch": "4",
+          "commitSeq": "0",
+          "frameDigest": "sha256:bff021bbdabe9f0056b970253fe2004ba156c8f52ceab9c6ba0f2a1744b78694",
+          "nextPosition": "4"
+        },
+        {
+          "version": "V4",
+          "deliveries": [],
+          "epoch": "5",
+          "commitSeq": "1",
+          "frameDigest": "sha256:453aa15fda048f3de5f0eddf8e0386c96b27ecd12a7140a7aa200fc9a4f842c9",
+          "nextPosition": "5"
+        }
+      ],
+      "frameDigest": "sha256:d28463f157a6b5370020d875d025f106828d23a346fb7d76df0c31328d7b4347",
+      "partitions": [
+        {
+          "stageId": "14760c41-d7fe-444b-88d8-1df7c7db2302",
+          "partitionId": "G1",
+          "startPosition": "5",
+          "nextPosition": "5",
+          "commitSeq": "0",
+          "frameDigest": "sha256:d28463f157a6b5370020d875d025f106828d23a346fb7d76df0c31328d7b4347"
+        }
+      ],
+      "nextPosition": "5"
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V5",
+      "affected": [
+        "64b613fb-64a5-44ef-952f-9cbd439ded28",
+        "14760c41-d7fe-444b-88d8-1df7c7db2302"
+      ],
+      "differences": [
+        "输入快照 R1 → R2",
+        "P101 的测点绑定已变化",
+        "64b613fb-64a5-44ef-952f-9cbd439ded28 上游依赖或配置变化",
+        "14760c41-d7fe-444b-88d8-1df7c7db2302 上游依赖或配置变化"
+      ]
+    }
+  }
+}

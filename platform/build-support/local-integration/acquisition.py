@@ -47,13 +47,18 @@ def gateway(env, control, workbench, observation=None, preview=None):
     if observation:
         space, upstream = observation
         observe = f"location /api/control/spaces/{space}/runs {{ proxy_pass http://{HOST}:{int(upstream)}; }}"
+    audit = "access_log off;"
+    if getattr(env.tools, "audit_proxy", False):
+        # 仅记路径和上下游状态，排除查询串、凭据和正文。
+        audit = """log_format review '$msec $request_method $uri $status $upstream_status';
+    access_log logs/routes.log review;"""
     config = write(folder / "nginx.conf", f"""
 daemon off;
 master_process off;
 events {{ worker_connections 128; }}
 http {{
     types {{ text/html html; text/css css; application/javascript js; }}
-    access_log off;
+    {audit}
     {resources}
     server {{
         listen {HOST}:{number};

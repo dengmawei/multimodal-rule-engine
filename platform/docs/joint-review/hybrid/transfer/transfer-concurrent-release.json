@@ -1,0 +1,97 @@
+{
+  "stage": "transfer-concurrent-release",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "c13c63ea-4915-458b-97ba-e70e19d9306d",
+        "action": "PUBLISH",
+        "controlRevision": "15",
+        "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+        "graphRevision": "5",
+        "planFingerprint": "sha256:fd5cb0a3a7675fbe3ec8605a0c2ac5b576cf6f8f255ba8ada9d4ca7ed4940309",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "16",
+        "effectiveOperation": "run-97a04189-1674-4b9e-8c8c-e2765b326de2"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+    "controlRevision": "16",
+    "published": {
+      "version": "V4",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-f9a42504-7945-4d15-83ea-4bfeb381eb98",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "2",
+      "graphRevision": "5",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:fd5cb0a3a7675fbe3ec8605a0c2ac5b576cf6f8f255ba8ada9d4ca7ed4940309"
+    },
+    "run": {
+      "version": "V5",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "run-97a04189-1674-4b9e-8c8c-e2765b326de2",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "2",
+      "graphRevision": "4",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:3b2bfc62415007db75c2d8f62d31c89f2f8b6b58fed1416f23992e3742b54489"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-97a04189-1674-4b9e-8c8c-e2765b326de2",
+    "transfer": {
+      "nextPosition": "1",
+      "partitions": [
+        {
+          "stageId": "8733c52b-8e77-4b32-bba2-eb63a8bbe3f7",
+          "partitionId": "G1",
+          "startPosition": "0",
+          "nextPosition": "1",
+          "commitSeq": "1",
+          "frameDigest": "sha256:c24f99d03e873c14b8fce22619f16d610fa40d0de3560fab267b953cb25890b7",
+          "lastPosition": "0",
+          "stateOnly": true
+        }
+      ],
+      "frameDigest": "sha256:c24f99d03e873c14b8fce22619f16d610fa40d0de3560fab267b953cb25890b7",
+      "segments": [],
+      "commitSeq": "1",
+      "deliveries": []
+    },
+    "ACTIVATE": {
+      "from": "V5",
+      "to": "V4",
+      "affected": [],
+      "differences": [
+        "成员、绑定、目标与有效期未变"
+      ]
+    }
+  }
+}

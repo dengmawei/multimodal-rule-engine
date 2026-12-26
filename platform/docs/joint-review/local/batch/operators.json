@@ -1,0 +1,669 @@
+{
+  "source": "controlled-clock+kafka+http",
+  "round": "30dd63b487d4",
+  "query": {
+    "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+    "bindingVersion": "1",
+    "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+    "outputId": "output-01a466795100357d5d3a00115a19505cc41b1d7c91bd2ba90c67ab92aaa25c8c",
+    "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+    "targetId": "B",
+    "operationId": "local-H",
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "runScope": "local-run-H",
+    "version": "V5",
+    "ownerEpoch": "7",
+    "groupId": "GB20"
+  },
+  "result": {
+    "GA20-12000": {
+      "expected": 60,
+      "point": {
+        "eventTime": {
+          "epochSeconds": 12,
+          "nanoAdjustment": 0
+        },
+        "fields": {
+          "mean": 0.8
+        },
+        "objectId": "GA20",
+        "outputId": "output-2b450d36fbb9238d531a831f928da36c38c853d7547768349402c4d8af3a4c2b",
+        "units": {
+          "mean": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "out-GA20.mean",
+        "updateId": "sha256:2d24446136c8e31452bfdc83899467ab7c8f5bbacb3f5fed401478fad19e0c82"
+      },
+      "valid": 60,
+      "expired": []
+    },
+    "GB20-12000": {
+      "expected": 40,
+      "point": {
+        "eventTime": {
+          "epochSeconds": 12,
+          "nanoAdjustment": 0
+        },
+        "fields": {
+          "mean": 0.7975
+        },
+        "objectId": "GB20",
+        "outputId": "output-5136ee1f9ab273025b4600c06f0dc6953aee2f041e785f2a4f24bb2cc5d68902",
+        "units": {
+          "mean": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "out-GB20.mean",
+        "updateId": "sha256:1dc29f4dcd840ea72fd9f05f925c37a32c1637fdc66a6e16b99bce674dc3ef14"
+      },
+      "valid": 40,
+      "expired": []
+    },
+    "GB20-14999": {
+      "expected": 40,
+      "point": {
+        "eventTime": {
+          "epochSeconds": 14,
+          "nanoAdjustment": 999000000
+        },
+        "fields": {
+          "mean": 0.7975
+        },
+        "objectId": "GB20",
+        "outputId": "output-d51b2c2e58fefa46a51918dddd574490a4baf8957c3ed9d45f765ec22f614c74",
+        "units": {
+          "mean": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "out-GB20.mean",
+        "updateId": "sha256:7c73103739c9c9dec4b03e4ada3540fbbfca85b3a1ede001da88248eb9a7aa59"
+      },
+      "valid": 40,
+      "expired": []
+    },
+    "GB20-15000": {
+      "expected": 40,
+      "point": {
+        "eventTime": {
+          "epochSeconds": 15,
+          "nanoAdjustment": 0
+        },
+        "objectId": "GB20",
+        "outputId": "output-5d3ead3f60db86caab35f403fbfa2fb0759f2fecfacc08bdf8e08a4bbe9b58f5",
+        "units": {
+          "mean": "MPa"
+        },
+        "kind": "INVALIDATED",
+        "nodeId": "out-GB20.mean",
+        "updateId": "sha256:9c04491e1b38a094a221a1d332fcfd1f4242fda8e558702cb67fb8ec3e5a9162"
+      },
+      "valid": 39,
+      "expired": [
+        "P061"
+      ]
+    },
+    "GB20-16000": {
+      "expected": 40,
+      "point": {
+        "eventTime": {
+          "epochSeconds": 16,
+          "nanoAdjustment": 0
+        },
+        "fields": {
+          "mean": 0.79
+        },
+        "objectId": "GB20",
+        "outputId": "output-3d32f69abb830eaaa38d163ffee08a9670973d79f30d647dd6c354d95ba623f1",
+        "units": {
+          "mean": "MPa"
+        },
+        "kind": "VALUE",
+        "nodeId": "out-GB20.mean",
+        "updateId": "sha256:0dd7bc097d7473f9c2fd8a367f02ba6d4d9a4c25b04944ab186cabbba7899b92"
+      },
+      "valid": 40,
+      "expired": []
+    },
+    "H": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "local-run-H"
+        },
+        "version": {
+          "value": "V5"
+        },
+        "stageId": {
+          "value": "H"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 6,
+      "nextPosition": 4,
+      "frameDigest": {
+        "value": "sha256:e5b65ba3ea6948cffbc2ea0859bc1e3500742361e7bc4a7d0fcc6b03c364092e"
+      }
+    },
+    "H-subscription": {
+      "bindingRevision": "1",
+      "epoch": "7",
+      "sequence": "1",
+      "observedAt": "2026-12-22T02:00:20Z",
+      "position": "4",
+      "eventId": "0dd7bc097d7473f9c2fd8a367f02ba6d4d9a4c25b04944ab186cabbba7899b92",
+      "sampleTime": "2026-12-22T02:00:16Z",
+      "value": "0.79",
+      "invalidReason": null,
+      "cause": null,
+      "subscriptions": [
+        {
+          "id": "H",
+          "mode": "RESIDENT",
+          "startAfter": "0",
+          "confirmed": "4",
+          "verifiedThrough": "4",
+          "state": "CURRENT",
+          "count": 3,
+          "recovered": 0,
+          "invalidations": 1
+        }
+      ]
+    },
+    "P061-0": {
+      "eventTime": {
+        "epochSeconds": 0,
+        "nanoAdjustment": 0
+      },
+      "fieldTimes": {
+        "dp": {
+          "epochSeconds": 0,
+          "nanoAdjustment": 0
+        }
+      },
+      "fields": {
+        "dp": 0.7
+      },
+      "objectId": "P061",
+      "outputId": "output-61fd918533891914e806ff61316ab3a8acd7b87124948afecde3536887a47dc5",
+      "resultTime": {
+        "epochSeconds": 0,
+        "nanoAdjustment": 0
+      },
+      "units": {
+        "dp": "MPa"
+      },
+      "kind": "VALUE",
+      "nodeId": "out-P061.dp",
+      "updateId": "sha256:407824851d05b7c9c103f93e6ca38aa44734acb4346ae326b6eda5d161d9cf5b"
+    },
+    "P061-16000": {
+      "eventTime": {
+        "epochSeconds": 16,
+        "nanoAdjustment": 0
+      },
+      "fieldTimes": {
+        "dp": {
+          "epochSeconds": 16,
+          "nanoAdjustment": 0
+        }
+      },
+      "fields": {
+        "dp": 0.4
+      },
+      "objectId": "P061",
+      "outputId": "output-053f9da94a6724fcd7ffc3f6c647ca165cd2f54ad2643b4de4606642a963f99a",
+      "resultTime": {
+        "epochSeconds": 16,
+        "nanoAdjustment": 0
+      },
+      "units": {
+        "dp": "MPa"
+      },
+      "kind": "VALUE",
+      "nodeId": "out-P061.dp",
+      "updateId": "sha256:b9f41260c689495774e60033fa0edf22c71e900e91914f5b4b2f522c3abb164e"
+    },
+    "U": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "local-run-U"
+        },
+        "version": {
+          "value": "V2"
+        },
+        "stageId": {
+          "value": "U"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 100,
+      "frameDigest": {
+        "value": "sha256:4d2ffd59387a8fd7ece65fb10ffecd87c4f997713be359288494c4cf7efef047"
+      }
+    },
+    "V": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "local-run-V"
+        },
+        "version": {
+          "value": "V3"
+        },
+        "stageId": {
+          "value": "V"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 103,
+      "frameDigest": {
+        "value": "sha256:343fb836cbeca39ae8271bc6eb75df3804e68a06a4f7292d322e2fbbe07fc6a0"
+      }
+    },
+    "V-subscription": {
+      "bindingRevision": "1",
+      "epoch": "7",
+      "sequence": "1",
+      "observedAt": "2026-12-22T02:00:20Z",
+      "position": "2",
+      "eventId": "b9f41260c689495774e60033fa0edf22c71e900e91914f5b4b2f522c3abb164e",
+      "sampleTime": "2026-12-22T02:00:16Z",
+      "value": "0.4",
+      "invalidReason": null,
+      "cause": null,
+      "subscriptions": [
+        {
+          "id": "V",
+          "mode": "RESIDENT",
+          "startAfter": "0",
+          "confirmed": "2",
+          "verifiedThrough": "2",
+          "state": "CURRENT",
+          "count": 2,
+          "recovered": 0,
+          "invalidations": 0
+        }
+      ]
+    },
+    "asset-input": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57",
+    "comparison": {
+      "pairs": [
+        {
+          "position": "99",
+          "value": 0.7975,
+          "inputDigest": "sha256:ab51c87bb9565d58db09ccd9daea9a2c1536eb97997addac98994308f3aed2fe",
+          "candidate": 0.7975,
+          "ms": 12000
+        },
+        {
+          "position": "100",
+          "value": 0.7975,
+          "inputDigest": "sha256:416540b2e8ab892b54a1eb77ba2489b5170bb48c9101c1a3f59521b98603d012",
+          "candidate": 0.7975,
+          "ms": 14999
+        }
+      ],
+      "operationId": "trial-3a1b33a3-092b-42fe-aba7-6ff3ca36fe59",
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "trial-3a1b33a3-092b-42fe-aba7-6ff3ca36fe59-run"
+        },
+        "version": {
+          "value": "V4"
+        },
+        "stageId": {
+          "value": "V"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "releaseState": "RELEASED"
+    },
+    "deliveries": [
+      {
+        "attemptId": "attempt-e1f8063626b4ea26361ce46193f245b72451f5d3b59676524bf2fa3066e01cc4",
+        "bindingVersion": "1",
+        "effectId": "effect-1e4d3cd31169e3b83a6f6b3b535d2911f33de5c21e8031ea089efbefe2f7ef0a",
+        "outputId": "output-f5c33c8607db91f49a04d42bc10229f66819ad7ce344827c8b5fd849a3795428",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "receiptId": "saved-A-1",
+        "state": "ACKNOWLEDGED",
+        "targetId": "A"
+      },
+      {
+        "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+        "bindingVersion": "1",
+        "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+        "outputId": "output-01a466795100357d5d3a00115a19505cc41b1d7c91bd2ba90c67ab92aaa25c8c",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "state": "UNKNOWN",
+        "targetId": "B"
+      }
+    ],
+    "direct": {
+      "deviceId": "D062",
+      "timestamp": 12000,
+      "properties": {
+        "delta": 0.8
+      }
+    },
+    "field-arithmetic": "sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e",
+    "gewu-result-output": "sha256:ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5",
+    "local-run-H-input": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "local-run-H"
+        },
+        "version": {
+          "value": "V5"
+        },
+        "stageId": {
+          "value": "point-input"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 6,
+      "nextPosition": 4,
+      "frameDigest": {
+        "value": "sha256:adfe37160e7f366a06a779117b94efd21f527d9237549c298195173b2d40357d"
+      }
+    },
+    "local-run-V-input": {
+      "partition": {
+        "spaceId": {
+          "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "runScope": {
+          "value": "local-run-V"
+        },
+        "version": {
+          "value": "V3"
+        },
+        "stageId": {
+          "value": "point-input"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 298,
+      "nextPosition": 100,
+      "frameDigest": {
+        "value": "sha256:978c15b2c6d12d5efa55da2ecf21cebfbb4805848a32b4f46b3998c9af9a7905"
+      }
+    },
+    "members-100": "sha256:416540b2e8ab892b54a1eb77ba2489b5170bb48c9101c1a3f59521b98603d012",
+    "members-99": "sha256:ab51c87bb9565d58db09ccd9daea9a2c1536eb97997addac98994308f3aed2fe",
+    "out-A-15000": "NO_VALUE",
+    "out-A-20000": "PUBLISHED",
+    "out-B-15000": "NO_VALUE",
+    "out-B-20000": "PUBLISHED",
+    "powerSample": {
+      "percent": [
+        80,
+        50,
+        80
+      ],
+      "mean": 70,
+      "snapshot": {
+        "spaceId": {
+          "value": "field-test"
+        },
+        "groupId": {
+          "value": "G1"
+        },
+        "revision": {
+          "value": "1"
+        },
+        "contentDigest": {
+          "value": "sha256:9d65f30ec4582e0e842003dd36f25aec05179d914ac8f2ff21cd52e0be515411"
+        }
+      },
+      "kW": [
+        60,
+        50,
+        24
+      ]
+    },
+    "producers": [
+      "P001",
+      "P002",
+      "P003",
+      "P004",
+      "P005",
+      "P006",
+      "P007",
+      "P008",
+      "P009",
+      "P010",
+      "P011",
+      "P012",
+      "P013",
+      "P014",
+      "P015",
+      "P016",
+      "P017",
+      "P018",
+      "P019",
+      "P020",
+      "P021",
+      "P022",
+      "P023",
+      "P024",
+      "P025",
+      "P026",
+      "P027",
+      "P028",
+      "P029",
+      "P030",
+      "P031",
+      "P032",
+      "P033",
+      "P034",
+      "P035",
+      "P036",
+      "P037",
+      "P038",
+      "P039",
+      "P040",
+      "P041",
+      "P042",
+      "P043",
+      "P044",
+      "P045",
+      "P046",
+      "P047",
+      "P048",
+      "P049",
+      "P050",
+      "P051",
+      "P052",
+      "P053",
+      "P054",
+      "P055",
+      "P056",
+      "P057",
+      "P058",
+      "P059",
+      "P060",
+      "P061",
+      "P063",
+      "P064",
+      "P065",
+      "P066",
+      "P067",
+      "P068",
+      "P069",
+      "P070",
+      "P071",
+      "P072",
+      "P073",
+      "P074",
+      "P075",
+      "P076",
+      "P077",
+      "P078",
+      "P079",
+      "P080",
+      "P081",
+      "P082",
+      "P083",
+      "P084",
+      "P085",
+      "P086",
+      "P087",
+      "P088",
+      "P089",
+      "P090",
+      "P091",
+      "P092",
+      "P093",
+      "P094",
+      "P095",
+      "P096",
+      "P097",
+      "P098",
+      "P099",
+      "P100"
+    ],
+    "relation-group": "sha256:c624956941ff33e3e75ccea1af0ab8a925acad10da9f75c094c967c232811764",
+    "same-asset": "sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198",
+    "set-statistics": "sha256:2ad6a16954d77e1fd264ea1cd642dbe596714830c29d1752caf54374be04e91b",
+    "stream": {
+      "spaceId": {
+        "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "sourceInstanceId": {
+        "value": "kafka.t-j8gd4IQwqc9Dj3KjbmTw.CDdprapmQXeijiswyO5fuQ"
+      },
+      "streamId": {
+        "value": "pump-pressure"
+      },
+      "streamRevision": {
+        "value": "1"
+      },
+      "parserRevision": {
+        "value": "1"
+      }
+    },
+    "waiting-18000": {
+      "outputId": {
+        "value": "output-ba5d07917518edbc958eda1589dd4675d1c5cc44d4b81e90ea94cc6c6b6a4f82"
+      },
+      "eventTime": {
+        "epochSeconds": 16,
+        "nanoAdjustment": 0
+      },
+      "fields": "{\"mean\":0.79}",
+      "fieldTimes": {}
+    }
+  },
+  "answers": [
+    {
+      "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+      "bindingVersion": "1",
+      "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+      "outputId": "output-01a466795100357d5d3a00115a19505cc41b1d7c91bd2ba90c67ab92aaa25c8c",
+      "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+      "state": "UNKNOWN",
+      "targetId": "B"
+    },
+    {
+      "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+      "bindingVersion": "1",
+      "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+      "outputId": "output-01a466795100357d5d3a00115a19505cc41b1d7c91bd2ba90c67ab92aaa25c8c",
+      "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+      "receiptId": "saved-B-1",
+      "state": "ACKNOWLEDGED",
+      "targetId": "B"
+    }
+  ],
+  "receipts": {
+    "requestsB": [
+      {
+        "method": "PUT",
+        "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+        "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "payload": "{\"eventTime\":{\"epochSeconds\":16,\"nanoAdjustment\":0},\"fields\":{\"mean\":0.79},\"objectId\":\"GB20\",\"outputId\":\"output-ba5d07917518edbc958eda1589dd4675d1c5cc44d4b81e90ea94cc6c6b6a4f82\",\"plannedAt\":20000,\"units\":{\"mean\":\"MPa\"}}",
+        "fault": "LOST"
+      },
+      {
+        "method": "GET",
+        "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+        "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "payload": "",
+        "fault": "UNAVAILABLE"
+      },
+      {
+        "method": "GET",
+        "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+        "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "payload": "",
+        "fault": "NONE"
+      }
+    ],
+    "effectsA": {
+      "effect-1e4d3cd31169e3b83a6f6b3b535d2911f33de5c21e8031ea089efbefe2f7ef0a": {
+        "proof": {
+          "targetId": "A",
+          "effectId": "effect-1e4d3cd31169e3b83a6f6b3b535d2911f33de5c21e8031ea089efbefe2f7ef0a",
+          "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+          "receiptId": "saved-A-1"
+        },
+        "payload": "{\"eventTime\":{\"epochSeconds\":16,\"nanoAdjustment\":0},\"fields\":{\"mean\":0.79},\"objectId\":\"GB20\",\"outputId\":\"output-ba5d07917518edbc958eda1589dd4675d1c5cc44d4b81e90ea94cc6c6b6a4f82\",\"plannedAt\":20000,\"units\":{\"mean\":\"MPa\"}}",
+        "attemptId": "attempt-e1f8063626b4ea26361ce46193f245b72451f5d3b59676524bf2fa3066e01cc4"
+      }
+    },
+    "effectsB": {
+      "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6": {
+        "proof": {
+          "targetId": "B",
+          "effectId": "effect-39fad211dcc47b5cd1ae55d59e72ccd4833ec14ea9a9d2c04a470e67da1fd9d6",
+          "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+          "receiptId": "saved-B-1"
+        },
+        "payload": "{\"eventTime\":{\"epochSeconds\":16,\"nanoAdjustment\":0},\"fields\":{\"mean\":0.79},\"objectId\":\"GB20\",\"outputId\":\"output-ba5d07917518edbc958eda1589dd4675d1c5cc44d4b81e90ea94cc6c6b6a4f82\",\"plannedAt\":20000,\"units\":{\"mean\":\"MPa\"}}",
+        "attemptId": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71"
+      }
+    },
+    "requestsA": [
+      {
+        "method": "PUT",
+        "effectId": "effect-1e4d3cd31169e3b83a6f6b3b535d2911f33de5c21e8031ea089efbefe2f7ef0a",
+        "attemptId": "attempt-e1f8063626b4ea26361ce46193f245b72451f5d3b59676524bf2fa3066e01cc4",
+        "payloadDigest": "sha256:74871862148d0259630ae34d3322bea8c92f9927f9683240524e2fe9b4df1d35",
+        "payload": "{\"eventTime\":{\"epochSeconds\":16,\"nanoAdjustment\":0},\"fields\":{\"mean\":0.79},\"objectId\":\"GB20\",\"outputId\":\"output-ba5d07917518edbc958eda1589dd4675d1c5cc44d4b81e90ea94cc6c6b6a4f82\",\"plannedAt\":20000,\"units\":{\"mean\":\"MPa\"}}",
+        "fault": "NONE"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "mode": "local",
+  "chain": "diagnosis",
+  "started": "2026-12-26T10:42:57.811472+00:00",
+  "finished": "2026-12-26T10:51:22.605751+00:00",
+  "facts": {
+    "round": "27ac9ae5dad7",
+    "mysql": {
+      "version": "8.0.46",
+      "schemas": {
+        "package": {
+          "migrations": 20,
+          "tables": 25
+        },
+        "control": {
+          "migrations": 45,
+          "tables": 75
+        },
+        "workbench": {
+          "migrations": 7,
+          "tables": 15
+        },
+        "asset": {
+          "migrations": 9,
+          "tables": 22
+        }
+      },
+      "denied1142": 24
+    },
+    "minio": {
+      "prefix": "packages-27ac9ae5dad7/",
+      "readback": true,
+      "accessDenied": 2
+    }
+  }
+}
