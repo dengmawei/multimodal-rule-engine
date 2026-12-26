@@ -1,0 +1,83 @@
+0a11b6d  Windows, 2026-12-26 Asia/Shanghai
+mvn.cmd -o -B -ntp verify
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 177, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 180, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 99, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  2.033 s]
+[INFO] contracts .......................................... SUCCESS [  3.641 s]
+[INFO] operator-sdk ....................................... SUCCESS [  1.460 s]
+[INFO] contract-json ...................................... SUCCESS [  2.455 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 33.309 s]
+[INFO] execution-plan ..................................... SUCCESS [  3.902 s]
+[INFO] service-http ....................................... SUCCESS [  4.304 s]
+[INFO] package-service .................................... SUCCESS [01:07 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  1.716 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  1.863 s]
+[INFO] result-output-operator ............................. SUCCESS [  1.285 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  1.539 s]
+[INFO] workbench-service .................................. SUCCESS [ 23.780 s]
+[INFO] asset-service ...................................... SUCCESS [  1.719 s]
+[INFO] control-service .................................... SUCCESS [ 24.192 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.052 s]
+[INFO] worker-service ..................................... SUCCESS [ 17.622 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  1.320 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  1.776 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  1.776 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  1.478 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.540 s]
+[INFO] build-verification ................................. SUCCESS [ 58.592 s]
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T16:02:04+08:00
+
+npm.cmd run build
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 1.76s
+
+node --test --test-concurrency=2 tests/unit/*.test.mjs
+ℹ tests 212
+ℹ suites 0
+ℹ pass 212
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7440.4129
+
+Chrome Playwright
+  ok 1 tests\browser\graph-temperature.spec.mjs:387:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (4.5s)
+  ok 2 tests\browser\run-monitor.spec.mjs:475:1 › 双分区交接保留旧责任，查证后按独立进度评估且不触发写入 (3.0s)
+  ok 3 tests\browser\run-monitor.spec.mjs:516:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (1.2s)
+  ok 4 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (2.5s)
+  ok 5 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (1.1s)
+  ok 6 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (1.2s)
+  ok 7 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (1.1s)
+  7 passed (19.1s)
+
+pressure_release.py --transfer
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 45, "tables": 75}, "workbench": {"migrations": 7, "tables": 15}, "asset": {"migrations": 9, "tables": 22}}, "denied1142": 24}
+PASS sampling transfer
+
+control-service/src/test/scenarios/sampling-admission/verify.py --mysql <mysqld>
+PASS sampling admission
+
+python -B -X utf8 docs/sampling/transfer/check.py
+PASS — 12 partitions, 2 decisions, 9 effects, 1 lookup, subscription 1/2/3
