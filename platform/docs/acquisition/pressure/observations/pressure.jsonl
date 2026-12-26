@@ -1,0 +1,8 @@
+{"mode":"local","instance":"kafka.b7QS7o5IRt6Ty7kD-MeZng.0hTmgaY9S6W47NiB0qBLBg","partition":0,"position":"0","readings":2,"values":["0.4","1.1"],"observation":"absent","status":200,"pointer":null,"chrome":"159.0.8154.113"}
+{"mode":"local","instance":"kafka.b7QS7o5IRt6Ty7kD-MeZng.0hTmgaY9S6W47NiB0qBLBg","partition":0,"position":"1","readings":0,"values":[],"observation":"absent","status":200,"pointer":"/","chrome":"159.0.8154.113"}
+{"mode":"single","instance":"kafka.b7QS7o5IRt6Ty7kD-MeZng.0hTmgaY9S6W47NiB0qBLBg","partition":1,"position":"0","readings":1,"values":["0.4"],"observation":"absent","status":200,"pointer":null,"chrome":"159.0.8154.113"}
+{"mode":"single","instance":"kafka.b7QS7o5IRt6Ty7kD-MeZng.0hTmgaY9S6W47NiB0qBLBg","partition":1,"position":"1","readings":0,"values":[],"observation":"absent","status":200,"pointer":"/value","chrome":"159.0.8154.113"}
+{"mode":"hybrid","instance":"kafka.GIhf1CZSQ1Gs3MU0-WQQzg.yHgyZoSqSkazzC0ZyX1kTQ","partition":0,"position":"0","readings":2,"values":["0.5","1.38"],"observation":"absent","status":200,"pointer":null,"chrome":"159.0.8154.113"}
+{"mode":"hybrid","instance":"kafka.GIhf1CZSQ1Gs3MU0-WQQzg.yHgyZoSqSkazzC0ZyX1kTQ","partition":0,"position":"1","readings":0,"values":[],"observation":"absent","status":200,"pointer":"/","chrome":"159.0.8154.113"}
+{"mode":"multi","instance":"kafka.GIhf1CZSQ1Gs3MU0-WQQzg.yHgyZoSqSkazzC0ZyX1kTQ","partition":1,"position":"0","readings":2,"values":["0.5","1.38"],"observation":"absent","status":200,"pointer":null,"chrome":"159.0.8154.113"}
+{"mode":"multi","instance":"kafka.GIhf1CZSQ1Gs3MU0-WQQzg.yHgyZoSqSkazzC0ZyX1kTQ","partition":1,"position":"1","readings":0,"values":[],"observation":"absent","status":200,"pointer":"/data/p_out","chrome":"159.0.8154.113"}

@@ -110,3 +110,14 @@ test('接收与备份各自过期，迟到、缺报、跨空间及实例重建�
     assert.equal(next.backup,null);
   }
 });
+
+test('备份提交独立于重试与冲突，关闭或未来提交不得冒充已确认', () => {
+  const source = {spaceId:'plant-a',sourceInstanceId:examples.local.instance};
+  const read = (state, committedAtMillis) => observation({...source,observation:{formatVersion:1, source,
+    backup:{state,observedAtMillis:'110',validUntilMillis:'180',committedAtMillis}}},null,115).backup;
+  assert.equal(statusOf(read('RETRYING','100'),115),'备份重试中');
+  assert.equal(statusOf(read('CONFLICT','100'),115),'原文冲突 · 已停止');
+  assert.equal(read('ENABLED','100').committed,100);
+  assert.equal(read('DISABLED','100'),null);
+  assert.equal(read('ENABLED','111'),null);
+});

@@ -1,0 +1,112 @@
+{
+  "clickhouse": "25.3.6.56",
+  "verified": [
+    {
+      "archiveRows": 2,
+      "backupNext": 2,
+      "runCommit": 2
+    },
+    {
+      "archiveRows": 3,
+      "backupNext": 3,
+      "runCommit": 2
+    },
+    {
+      "archiveRows": 3,
+      "backupNext": 3,
+      "runCommit": 3
+    }
+  ],
+  "records": {
+    "initial": {
+      "source": {
+        "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.CPth_4vASzK6IvVYlSnqSw",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "formatVersion": 1,
+      "backup": {
+        "state": "ENABLED",
+        "observedAtMillis": "1798288822906",
+        "validUntilMillis": "1798288942906"
+      },
+      "inactive": {
+        "source": {
+          "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.jbr2HenIS_-GYKq97eEUpg",
+          "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+        },
+        "formatVersion": 1,
+        "backup": {
+          "state": "DISABLED",
+          "observedAtMillis": "1798288823059",
+          "validUntilMillis": "1798288943059"
+        }
+      }
+    },
+    "receiving": {
+      "reception": {
+        "state": "RECEIVING",
+        "observedAtMillis": "1798289084251",
+        "validUntilMillis": "1798289144251"
+      },
+      "source": {
+        "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.CPth_4vASzK6IvVYlSnqSw",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "backup": {
+        "state": "ENABLED",
+        "observedAtMillis": "1798289090916",
+        "validUntilMillis": "1798289210916",
+        "committedAtMillis": "1798289086088"
+      },
+      "formatVersion": 1
+    },
+    "stale": {
+      "reception": {
+        "state": "RECEIVING",
+        "observedAtMillis": "1798289084251",
+        "validUntilMillis": "1798289144251"
+      },
+      "source": {
+        "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.CPth_4vASzK6IvVYlSnqSw",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "backup": {
+        "state": "ENABLED",
+        "observedAtMillis": "1798289148328",
+        "validUntilMillis": "1798289268328",
+        "committedAtMillis": "1798289099204"
+      },
+      "formatVersion": 1
+    },
+    "resumed": {
+      "reception": {
+        "state": "RECEIVING",
+        "observedAtMillis": "1798289169187",
+        "validUntilMillis": "1798289229187"
+      },
+      "source": {
+        "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.CPth_4vASzK6IvVYlSnqSw",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "backup": {
+        "state": "ENABLED",
+        "observedAtMillis": "1798289173170",
+        "validUntilMillis": "1798289293170",
+        "committedAtMillis": "1798289099204"
+      },
+      "formatVersion": 1
+    },
+    "unavailable": {
+      "source": {
+        "sourceInstanceId": "kafka.igLf0AqDRICEhbmp2BSheQ.CPth_4vASzK6IvVYlSnqSw",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      },
+      "formatVersion": 1,
+      "reception": {
+        "state": "RECEIVING",
+        "observedAtMillis": "1798289169187",
+        "validUntilMillis": "1798289229187"
+      }
+    }
+  }
+}

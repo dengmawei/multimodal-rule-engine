@@ -4,6 +4,7 @@ import static io.gewu.platform.control.client.ControlJson.*;
 import io.gewu.platform.asset.AssetCatalog.Grant;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.control.application.AcquisitionService;
+import io.gewu.platform.control.application.SourceObservation;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.json.DataStreamJsonCodec;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,7 +24,10 @@ public final class AcquisitionController extends CatalogController {
   private final AcquisitionService service;
   private final DataStreamJsonCodec codec = new DataStreamJsonCodec();
 
-  public AcquisitionController(AcquisitionService service) {
+  private final SourceObservation observations;
+
+  public AcquisitionController(AcquisitionService service, SourceObservation observations) {
+    this.observations = observations;
     this.service = service;
   }
 
@@ -37,8 +41,18 @@ public final class AcquisitionController extends CatalogController {
   public ResponseEntity<?> source(@PathVariable String space, @RequestParam String topic, HttpServletRequest request) {
     var grant = access(request, space, false);
     var origin = service.inspect(grant, topic);
-    return reply(200, Map.of("topic", topic, "clusterId", origin.clusterId(), "topicId", origin.topicId(),
-        "sourceInstanceId", origin.sourceInstanceId(), "partitions", origin.partitions()));
+
+    var observation = observations.read(space, origin.sourceInstanceId());
+    grant.requireAccess(new Identity(space), false);
+
+    var result = new LinkedHashMap<String, Object>();
+    result.put("topic", topic);
+    result.put("clusterId", origin.clusterId());
+    result.put("topicId", origin.topicId());
+    result.put("sourceInstanceId", origin.sourceInstanceId());
+    result.put("partitions", origin.partitions());
+    if (!observation.isEmpty()) result.put("observation", observation);
+    return reply(200, result);
   }
 
   @PostMapping(value = "/preview", consumes = "application/json")
