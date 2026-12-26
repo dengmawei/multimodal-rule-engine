@@ -40,11 +40,13 @@ def concurrent(exclude):
     if not exclude:
         return 0
     count = 0
-    for proc in psutil.process_iter(["name", "cmdline"]):
-        if proc.pid != os.getpid() and (proc.info["name"] or "").lower() in {
+    for proc in psutil.process_iter(["name", "cmdline", "cwd"]):
+        if proc.pid not in {os.getpid(), os.getppid()} and (proc.info["name"] or "").lower() in {
                 "java", "java.exe", "python", "python.exe", "node", "node.exe"}:
             args = " ".join(proc.info["cmdline"] or []).lower().replace("\\", "/")
-            if exclude.lower() in args:
+            cwd = Path(proc.info["cwd"] or ".")
+            # Windows venv 启动器会复制 --exclude 参数本身。只按路径段识别另一工作区。
+            if exclude.lower() in {p.lower() for p in cwd.parts} or "/" + exclude.lower() + "/" in args:
                 count += 1
     return count
 
