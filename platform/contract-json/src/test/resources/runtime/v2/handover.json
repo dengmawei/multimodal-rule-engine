@@ -1,0 +1,11 @@
+{
+  "previousEpoch": "7",
+  "previousPermit": "lease-7",
+  "currentEpoch": "8",
+  "currentPermit": "lease-8",
+  "nextPositions": {
+    "progress": "17"
+  },
+  "stateBytes": "{\"lastD1\":30,\"lastD2\":40}",
+  "payload": "{\"meanC\":28}"
+}

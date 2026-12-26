@@ -1,0 +1,17 @@
+{
+  "commitSeq": "2",
+  "formatVersion": 1,
+  "frameDigest": "sha256:2eb4e5ec20bbc66a5c33af205b20755de8c2fbd2d3ce7ec819e6513262a099b9",
+  "nextPosition": "22",
+  "outputIds": [
+    "output-47efde7353cdcc11dfdea1f719fbf162e5c2671cc5e17fc25f3bcf96d1fef4d1"
+  ],
+  "ownerEpoch": "8",
+  "partitionId": "p0",
+  "runScope": "joined",
+  "sampleGroupId": "group-b09e58211ace1dc9d53fd1f8182e150fda3cab58bf0cf5d71c6b0595d92b2e08",
+  "spaceId": "plant-a",
+  "stageId": "pressure",
+  "triggerId": "trigger-234545a2bb6e1ef7e813fa256d7128a3d227eb1baf078c746b757aec43352af6",
+  "version": "v1"
+}

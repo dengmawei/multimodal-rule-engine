@@ -1,0 +1,50 @@
+{
+  "formatVersion": 2,
+  "predecessor": {
+    "partition": {
+      "spaceId": "plant-a",
+      "runScope": "replay",
+      "version": "v1",
+      "stageId": "pressure",
+      "partitionId": "p0"
+    },
+    "ownerEpoch": "0",
+    "commitSeq": "0",
+    "frameDigest": "sha256:ac1b5c0961a7269b6a053ee64276ed0e20a7f48aefb9f67519539d23aaf10149"
+  },
+  "ownerEpoch": "7",
+  "permitId": "lease-7",
+  "commitSeq": "1",
+  "inputs": [
+    {
+      "channelId": "pressure",
+      "position": "20",
+      "nextPosition": "21",
+      "inputDigest": "sha256:b8a5eabed878baad1721dc4909977cdcc209a867c18e7b4afeb30b5c5899f496"
+    }
+  ],
+  "stateFormat": {
+    "packageDigest": "sha256:a8db796cd28c7f1366515107a32045d8a574df980112f6a89b9f080298b82763",
+    "declaration": {
+      "id": "pressure",
+      "interfaceProfile": "PUBLIC_VALUE_CODEC_V1",
+      "implementationClass": "example.PressureCodec",
+      "formatVersion": "1",
+      "valueSchema": "schemas/pressure.json"
+    },
+    "valueSchemaDigest": "sha256:72376c88ee1cf45a31c5aa1b6c37bbce291c237b7656fddd5b0bf005555f6b8d"
+  },
+  "stateDigest": "sha256:80cfa3e7f28dde4df64436b652230aff28d7779116d1369c21ef2bbf37261d71",
+  "pendingActions": [],
+  "calculations": [
+    {
+      "key": {
+        "domain": "pump",
+        "value": "P001"
+      },
+      "sampleGroupId": "group-c14e3ecc72efb8c8e60cbc91c6b090de9cdccb7f5b034389f4f604960e21fa4f",
+      "results": []
+    }
+  ],
+  "handoffs": []
+}

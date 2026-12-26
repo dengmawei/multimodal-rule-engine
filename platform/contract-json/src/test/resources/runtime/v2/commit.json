@@ -1,0 +1,107 @@
+{
+  "formatVersion": 2,
+  "predecessor": {
+    "partition": {
+      "spaceId": "plant-a",
+      "runScope": "replay",
+      "version": "v1",
+      "stageId": "temperature",
+      "partitionId": "p0"
+    },
+    "ownerEpoch": "7",
+    "commitSeq": "41",
+    "frameDigest": "sha256:d8ad118b32fe6727234c61a6195ba60e5fd69a8cb415a95a7d5dd6b58b4bf266"
+  },
+  "ownerEpoch": "8",
+  "permitId": "lease-8",
+  "commitSeq": "42",
+  "inputs": [
+    {
+      "channelId": "progress",
+      "position": "17",
+      "nextPosition": "18",
+      "inputDigest": "sha256:933fb14456b68163df3432770b608d9b44be2e29c4191c558ffe8bfa592385f9"
+    }
+  ],
+  "stateFormat": {
+    "packageDigest": "sha256:a8db796cd28c7f1366515107a32045d8a574df980112f6a89b9f080298b82763",
+    "declaration": {
+      "id": "window",
+      "interfaceProfile": "PUBLIC_VALUE_CODEC_V1",
+      "implementationClass": "example.WindowCodec",
+      "formatVersion": "1",
+      "valueSchema": "schemas/window.json"
+    },
+    "valueSchemaDigest": "sha256:e509d36fe7da161f34c05195a9a713beb1f6d0094cf2ab5c50dfde9bb3bcfefd"
+  },
+  "stateDigest": "sha256:edf0b63f49f4c68d45d6f968532f57f69e1a5be2093b72ea6457be35e1691749",
+  "pendingActions": [
+    {
+      "nodeId": "mean",
+      "key": {
+        "domain": "unit",
+        "value": "U01"
+      },
+      "slot": "close-20000",
+      "domain": "EVENT_TIME",
+      "dueMillis": "20000",
+      "generation": "1"
+    },
+    {
+      "nodeId": "mean",
+      "key": {
+        "domain": "unit",
+        "value": "U01"
+      },
+      "slot": "publish",
+      "domain": "RUNTIME_CLOCK",
+      "dueMillis": "15000",
+      "generation": "1"
+    }
+  ],
+  "calculations": [
+    {
+      "key": {
+        "domain": "unit",
+        "value": "U01"
+      },
+      "triggerId": "action-5bbb429c7878bb37fa0250505b0980367df4b4d894e1fb6f2a9a41d270e5195c",
+      "results": [
+        {
+          "nodeId": "mean",
+          "portId": "out",
+          "resultKey": "complete-10",
+          "revision": "1",
+          "effectiveAtMillis": "10000",
+          "finalizedAtMillis": "13000",
+          "targets": [
+            {
+              "targetId": "A",
+              "bindingVersion": "7",
+              "payloadRef": "payload-28",
+              "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+            },
+            {
+              "targetId": "B",
+              "bindingVersion": "3",
+              "payloadRef": "payload-28",
+              "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "handoffs": [
+    {
+      "calculationIndex": 0,
+      "destinationStage": "aggregate",
+      "destinationPartition": "p4",
+      "destinationKey": {
+        "domain": "site",
+        "value": "site-a"
+      },
+      "payloadDigest": "sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5"
+    }
+  ]
+}
