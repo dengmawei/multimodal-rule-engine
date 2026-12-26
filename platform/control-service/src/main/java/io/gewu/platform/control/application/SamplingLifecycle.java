@@ -24,13 +24,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** 控制库独占命令决定。远程准备只能产生被动候选，规则行锁内一次放行全部分区。 */
 public final class SamplingLifecycle {
   record Request(Scope scope, Intent intent, long retryUntilMillis) {}
-  record Head(State state, SamplingGate gate) {
+  record Head(State state, SamplingGate gate, Integer partitions, List<SamplingActivation.Origin> origins) {
+    Head(State state, SamplingGate gate) { this(state, gate, 1, null); }
+    SamplingActivation grant() {
+      return new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
+          outputs(state.run()), gate.transferDigest(), origins);
+    }
     Head {
+      if (partitions == null) partitions = 1;
       if ((state.status() == Status.RUNNING) != (gate != null)) throw conflict();
     }
   }
-  record Preparation(Material run, IdentityProof host, String id) {
-    WorkerPreparation.Command command(Scope scope) { return SamplingGate.command(scope, run, host, id); }
+  record Preparation(Material run, IdentityProof host, String id, String operation) {
+    WorkerPreparation.Command command(Scope scope) {
+      return run.row(scope, operation == null ? run.owner() : operation)
+          .workerCommand(id, host.workerId(), host.sessionId(), run.references());
+    }
   }
   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
   record Settlement(Publication publication, Material release, Preparation close, String activate) {
@@ -43,9 +52,17 @@ public final class SamplingLifecycle {
   private final SamplingProtection protection;
   private final WorkerPreparationAuthority worker;
   private final String space;
+  private final int partitions;
 
   public SamplingLifecycle(SamplingRuleMapper db, TransactionTemplate tx, SamplingProtection protection,
                            WorkerPreparationAuthority worker, String space) {
+    this(db, tx, protection, worker, space, 1);
+  }
+
+  public SamplingLifecycle(SamplingRuleMapper db, TransactionTemplate tx, SamplingProtection protection,
+                           WorkerPreparationAuthority worker, String space, int partitions) {
+    if (partitions < 1 || partitions > 128) throw new IllegalArgumentException("INVALID_PARTITION_COUNT");
+    this.partitions = partitions;
     this.db = db;
     this.tx = tx;
     this.protection = protection;
@@ -74,7 +91,8 @@ public final class SamplingLifecycle {
   public Map<String, Object> versions(String bearer, String requested, String graph) {
     var actor = authorize(bearer, requested);
     var access = protection.access(bearer, space);
-    var state = head(Scope.of(actor), graph, null).state;
+    var current = head(Scope.of(actor), graph, null);
+    var state = current.state;
     var result = new LinkedHashMap<String, Object>();
     result.put("graphId", graph);
     result.put("controlRevision", Long.toString(state.revision()));
@@ -85,8 +103,39 @@ public final class SamplingLifecycle {
     result.put("ownerEpoch", Long.toString(state.epoch()));
     result.put("actions", state.actions().stream().filter(action -> !action.transfer()).toList());
     result.put("reason", state.reason());
+    if (describe(current, result, actor.actorId()) && !current.equals(head(Scope.of(actor), graph, null)))
+      throw conflict();
     validate(actor, access, 0);
     return result;
+  }
+
+  private SamplingTransfer.Report boundaries(Head current, InitialUnitPreparation.Ready candidate) {
+    var gate = current.gate;
+    if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+    var ack = current.grant().ack();
+    var query = new SamplingTransfer.Query(ack, candidate);
+    var report = worker.boundaries(query);
+    report.require(query, gate.permits());
+    if (gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+    return report;
+  }
+
+  private boolean describe(Head head, Map<String,Object> row, String operator) {
+    var state = head.state;
+    if (state.actions().stream().noneMatch(Action::transfer) && state.history().isEmpty()) return false;
+    if (head.gate == null) return false;
+    for (var action : state.actions()) if (action.transfer())
+      row.put(action.name(), SamplingHandover.compare(state.run(), state.destination(action)));
+    try {
+      var report = boundaries(head, null);
+      row.put("transfer", SamplingHandover.project(state, report));
+      if (state.run().actor().equals(operator)) row.put("actions", state.actions());
+      return true;
+    } catch (RuntimeException unavailable) {
+      // 不完整或过期的观测不能用于展示接续位置。保留原有停止入口。
+      row.put("transferUnavailable", true);
+      return false;
+    }
   }
 
   /** 运行监控仅展示已确认的控制事实。尚无分区帧时不能推断读数、交付成功或来源进度。 */
@@ -98,8 +147,11 @@ public final class SamplingLifecycle {
     if (!space.equals(viewer.space())) return List.of();
     var scope = new Scope(viewer.tenant(), viewer.org(), space, viewer.service());
     boolean writable;
+    String operator = null;
     try {
-      writable = scope.equals(Scope.of(authorize(bearer, space)));
+      var actor = authorize(bearer, space);
+      writable = scope.equals(Scope.of(actor));
+      if (writable) operator = actor.actorId();
     } catch (RunStartException denied) {
       writable = false;
     }
@@ -141,6 +193,7 @@ public final class SamplingLifecycle {
       try {
         var report = report(head, null);
         observed.add(body);
+        describe(head, row, operator);
         row.put("graphRevision", run.revision());
         row.put("planFingerprint", run.fingerprint());
         if (report.frames().isEmpty()) rows.add(row);
@@ -164,8 +217,7 @@ public final class SamplingLifecycle {
   private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target) {
     var gate = current.gate;
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
-    var ack = new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
-        outputs(current.state.run())).ack();
+    var ack = current.grant().ack();
     var query = target == null ? new RunDiagnostics.Query(ack, null, null, null)
         : new RunDiagnostics.Query(ack, target.groupId(), target.nodeId(), target.eventId());
     var report = worker.diagnostics(query);
@@ -311,8 +363,7 @@ public final class SamplingLifecycle {
     var refreshed = refresh(bearer, actor);
     validate(refreshed, access, 0);
     gate.require(host.identity(), gate.permits().get(0), System.currentTimeMillis());
-    var grant = new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
-        outputs(current.state.run()));
+    var grant = current.grant();
     if (!grant.ack().equals(worker.activate(grant))) throw new RunStartException("ACTIVATION_UNKNOWN", 503);
   }
 
@@ -368,14 +419,18 @@ public final class SamplingLifecycle {
     var intent = request.intent;
     var action = intent.action();
     var state = before.state;
-    if (action.transfer()) throw new RunStartException("ACTIVATION_NOT_GRANTED", 403);
+    long started = System.nanoTime();
+    if (action.transfer() && !state.actions().contains(action))
+      throw new RunStartException("ACTIVATION_NOT_GRANTED", 403);
     state.require(intent);
-    if (action == Action.RESUME && !actor.actorId().equals(state.run().actor())) throw denied();
+    boolean transfer = action.transfer();
+    if ((transfer || action == Action.RESUME) && !actor.actorId().equals(state.run().actor())) throw denied();
     boolean publish = action == Action.PUBLISH;
     boolean start = action == Action.START;
-    boolean activate = start || action == Action.RESUME;
+    boolean activate = start || action == Action.RESUME || transfer;
+    boolean reserve = false;
     long deadline = request.retryUntilMillis;
-    if (deadline != 0 && (!activate || deadline > actor.validUntilMillis()
+    if (deadline != 0 && (!activate || transfer || deadline > actor.validUntilMillis()
         || deadline > System.currentTimeMillis() + 30000)) throw new RunStartException("RETRY_NOT_AUTHORIZED", 403);
     validate(actor, null, deadline);
 
@@ -388,18 +443,28 @@ public final class SamplingLifecycle {
         var command = new Command(intent.requestId(), state.graph(), state.graph(),
             intent.graphRevision(), intent.planFingerprint());
         acquired = protection.candidate(bearer, actor, command, state, access);
+        var publication = evidence(acquired).publication();
+        reserve = publication != null && intent.requestId().equals(publication.requestId());
+      } else if (transfer) {
+        var destination = state.destination(action);
+        if (!SamplingHandover.compare(state.run(), destination).compatible())
+          throw new RunStartException("POINT_STATE_INCOMPATIBLE", 409);
+        protection.check(bearer, actor, access, state.run(), false);
+        acquired = destination.forRun(actor.actorId());
       } else {
         if (start) protection.check(bearer, actor, access, state.published(), false);
         acquired = start ? state.published().forRun(actor.actorId()) : state.run();
       }
       var host = awaitHost(bearer, actor, acquired, activate, deadline);
-      if (activate) preparation = new Preparation(acquired, host, "prepare-" + UUID.randomUUID());
+      if (transfer && !before.gate.host().equals(host)) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+      if (activate) preparation = new Preparation(acquired, host, "prepare-" + UUID.randomUUID(),
+          start ? acquired.owner() : state.operation());
 
       // 跨库调用前记下失败时要中止的原预留、独立引用和被动会话。恢复失败仍由暂停实例持有引用。
-      var abort = new Settlement(publish ? evidence(acquired).publication() : null,
-          publish || start ? acquired : null, preparation);
+      var abort = new Settlement(reserve ? evidence(acquired).publication() : null,
+          publish || start || transfer ? acquired : null, preparation);
       if (db.stage(space, intent.requestId(), write(abort)) != 1) throw conflict();
-      if (publish || start) protection.acquire(bearer, request.scope, access, acquired, publish);
+      if (publish || start || transfer) protection.acquire(bearer, request.scope, access, acquired, reserve);
     }
 
     InitialUnitPreparation.Ready ready = null;
@@ -411,7 +476,7 @@ public final class SamplingLifecycle {
       } catch (RunStartException failure) {
         if (!"WORKER_COMMAND_CAPACITY".equals(failure.code())) throw failure;
         // 容量检查后可能被抢占。Worker 明确未接单时无需写关闭墓碑，释放本次新申请的引用。
-        var cleanup = new Settlement(null, start ? acquired : null, null);
+        var cleanup = new Settlement(null, start || transfer ? acquired : null, null);
         if (db.stage(space, intent.requestId(), write(cleanup)) != 1) throw conflict();
         throw new RunStartException("WAITING_CAPACITY", 409);
       }
@@ -427,7 +492,7 @@ public final class SamplingLifecycle {
 
     if (acquired != null) {
       access = protection.access(bearer, space);
-      protection.check(bearer, actor, access, acquired, publish);
+      protection.check(bearer, actor, access, acquired, publish, reserve);
       var host = worker.pointHost();
       protection.host(space, acquired, host, false);
       if (activate) {
@@ -438,9 +503,13 @@ public final class SamplingLifecycle {
         live.require(command);
       }
     }
-    var current = refresh(bearer, actor);
     if (state.revision() == 0) db.ensure(space, state.graph(), write(before));
-    commit(before, request, acquired, preparation, ready, current, access);
+
+    // 先冻结整个会话。若停止或另一条命令已决定，清理候选会释放本轮屏障。
+    if (transfer && !before.equals(head(request.scope, state.graph(), null))) throw conflict();
+    var frozen = transfer ? boundaries(before, ready) : null;
+    var current = refresh(bearer, actor);
+    commit(before, request, acquired, preparation, ready, current, access, frozen, started);
   }
 
   private IdentityProof awaitHost(String bearer, Actor actor, Material candidate, boolean capacity, long deadline) {
@@ -481,22 +550,33 @@ public final class SamplingLifecycle {
   }
 
   private void commit(Head before, Request request, Material acquired, Preparation preparation,
-                      InitialUnitPreparation.Ready ready, Actor actor, Access access) {
+                      InitialUnitPreparation.Ready ready, Actor actor, Access access,
+                      SamplingTransfer.Report frozen, long started) {
     var intent = request.intent;
     var previous = before.state;
-    var next = previous.transition(intent, acquired, preparation == null ? null : preparation.host);
+    var next = frozen == null ? previous.transition(intent, acquired, preparation == null ? null : preparation.host)
+        : previous.transfer(intent, acquired, preparation.host, SamplingHandover.seal(previous, frozen, intent.action()));
+    int count = intent.action() == Action.START ? partitions : before.partitions;
     var gate = before.gate;
     if (preparation != null) {
       gate = SamplingGate.issue(next, preparation.command(request.scope), preparation.host, ready,
-          Math.min(actor.validUntilMillis(), access.validUntilMillis()));
+          Math.min(actor.validUntilMillis(), access.validUntilMillis()), count, frozen == null ? null : frozen.digest());
     } else if (next.status() != Status.RUNNING) gate = null;
-    var result = new Head(next, gate);
+    var origins = frozen == null ? before.origins
+        : before.grant().stateOrigins(ExecutionPlanCodec.read(previous.run().frozen()));
+    var result = new Head(next, gate, count, intent.action() == Action.START ? null : origins);
     var receipt = new Receipt(intent, "CONFIRMED", null, next.status().name(),
-        Long.toString(next.revision()), next.operation());
-    var close = before.gate != null && gate == null
-        ? new Preparation(previous.run(), before.gate.host(), before.gate.commandId()) : null;
+        Long.toString(next.revision()), next.operation(), frozen == null ? null : next.run().version(), null,
+        frozen == null ? null : frozen.cuts().stream().map(c -> SamplingHandover.position(c.head())).toList());
+    var close = before.gate != null && (gate == null || frozen != null)
+        ? new Preparation(previous.run(), before.gate.host(), before.gate.commandId(), previous.operation()) : null;
     var work = switch (intent.action()) {
-      case PUBLISH -> new Settlement(evidence(acquired).publication(), previous.published(), null);
+      case PUBLISH -> {
+        var publication = evidence(acquired).publication();
+        yield new Settlement(publication != null && intent.requestId().equals(publication.requestId())
+            ? publication : null, previous.published(), null);
+      }
+      case ACTIVATE, ROLLBACK -> new Settlement(null, previous.run(), close, preparation.id);
       case STOP -> new Settlement(null, previous.run(), close);
       case PAUSE -> new Settlement(null, null, close);
       case START, RESUME -> new Settlement(null, null, null, preparation.id);
@@ -506,6 +586,8 @@ public final class SamplingLifecycle {
     tx.executeWithoutResult(status -> {
       if (db.lock(space, previous.graph()) != previous.revision()) throw conflict();
       validate(actor, access, request.retryUntilMillis);
+      if (frozen != null && (before.gate.validUntilMillis() <= System.currentTimeMillis()
+          || System.nanoTime() - started >= 30_000_000_000L)) throw new RunStartException("POINT_TRANSFER_TIMEOUT", 409);
       if (db.update(space, next.graph(), next.operation(), next.revision(), write(result)) != 1
           || db.finish(space, intent.requestId(), write(receipt), ready == null ? null : write(result.gate),
               work == null ? null : write(work)) != 1) throw conflict();
@@ -525,7 +607,8 @@ public final class SamplingLifecycle {
     protection.check(bearer, actor, access, head.state.run(), false);
     var current = worker.pointHost();
     protection.host(space, head.state.run(), current, false);
-    var command = SamplingGate.command(head.state.scope(), head.state.run(), host, head.gate.commandId());
+    var command = new Preparation(head.state.run(), host, head.gate.commandId(), head.state.operation())
+        .command(head.state.scope());
     var live = worker.query(command);
     if (live == null || !WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(live.state())) throw denied();
     live.require(command);

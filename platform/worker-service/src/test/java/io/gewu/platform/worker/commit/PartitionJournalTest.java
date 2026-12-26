@@ -124,6 +124,44 @@ class PartitionJournalTest {
     }
   }
 
+  @Test void transferBarrierCoversStateOnlyCommitAndReplayedHistory() {
+    var v4 = new Partition(G1.spaceId(), G1.runScope(), id("v4"), G1.stageId(), G1.partitionId());
+    var next = new Permit(v4, 2, id("second"));
+    var start = new Boundary(G1, 0, 52, START.frameDigest());
+    var first = batch(1, start, "first", input(52, "10", "30"));
+    try (var journal = new PartitionJournal(start, VERSION, permit(1), new Access(), log)) {
+      journal.submit(first);
+      var barrier = new java.util.concurrent.atomic.AtomicBoolean(true);
+      var cut = journal.cut(permit(1), barrier);
+      assertEquals(2, cut.deliveries().size());
+      assertThrows(IllegalStateException.class, () -> journal.submit(first));
+      var other = new Partition(G1.spaceId(), G1.runScope(), id("v4"), G1.stageId(), id("p1"));
+      assertThrows(IllegalArgumentException.class, () -> journal.transfer(barrier, cut, new Permit(other, 2, id("wrong"))));
+      journal.transfer(barrier, cut, next);
+      var silent = new PartitionBatch(next, journal.head(), id("silent"), VERSION, List.of(input(53, "11", null)));
+      assertThrows(IllegalStateException.class, () -> journal.submit(silent));
+      barrier.set(false);
+      assertThrows(IllegalStateException.class, () -> journal.submit(first));
+      journal.submit(silent);
+
+      var reverse = new java.util.concurrent.atomic.AtomicBoolean(true);
+      var second = journal.cut(next, reverse);
+      assertTrue(second.stateOnly());
+      assertEquals(53, second.lastPosition());
+      assertEquals(2, second.deliveries().size());
+      journal.transfer(reverse, second, permit(3));
+      reverse.set(false);
+      assertEquals(54, journal.head().nextPosition());
+    }
+    try (var journal = new PartitionJournal(start, VERSION, permit(4), new Access(), log)) {
+      var snapshot = PartitionSnapshot.initial(journal).advance(journal, journal.head());
+      assertEquals(bytes("11"), snapshot.cells().get(0).replacement());
+      assertEquals(Outcome.COMMITTED, journal.lookup(first.reference()).outcome());
+      journal.submit(batch(4, journal.head(), "resumed", input(54, "12", null)));
+      assertEquals(55, journal.head().nextPosition());
+    }
+  }
+
   @Test void refusesGrantBeforeFencingWhenControlDeniesAccess() {
     var denied = new Access() {
       @Override public void requireWriter(Permit permit) { throw new SecurityException(); }

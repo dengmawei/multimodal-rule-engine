@@ -79,6 +79,8 @@ gewu:
     point-lifecycle-enabled: false
     # Nacos 执行归属默认 worker，开启生命周期后使用采样分区准入。仅旧均温环境显式设 control。
     point-execution-owner: worker
+    # 正式采样每阶段逻辑分区数。Nacos 可选，默认 1，范围 1～128，仅新启动时固定，须配齐每一分区日志。
+    sampling-partitions: 1
     # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
     point-batch-size: 16
     # Nacos 可选，启用均温生命周期时全空间并发交付键上限（含在途请求），1～32，默认 4。

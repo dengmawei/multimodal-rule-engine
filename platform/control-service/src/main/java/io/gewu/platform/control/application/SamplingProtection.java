@@ -53,6 +53,12 @@ public final class SamplingProtection {
     return read(material.snapshotBody().getBytes(UTF_8), Evidence.class);
   }
 
+  /** 首次建点后新表单可省去建点意图。除此之外，不允许改写原生产依赖。 */
+  private static Write existing(Write w) {
+    return new Write(w.point(), w.pointCode(), w.type(), w.unit(), false, w.nodeId(), w.field(),
+        w.bindingRevision(), w.inputs());
+  }
+
   Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
@@ -76,7 +82,8 @@ public final class SamplingProtection {
       throw new RunStartException("POINT_SCOPE_MISMATCH", 409);
 
     var prior = before.published() == null ? null : evidence(before.published()).publication();
-    if (prior != null && (points.isEmpty() || before.status() == Status.RUNNING || before.status() == Status.PAUSED))
+    boolean live = before.status() == Status.RUNNING || before.status() == Status.PAUSED;
+    if (prior != null && points.isEmpty())
       throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
 
     Publication owner = null;
@@ -92,8 +99,17 @@ public final class SamplingProtection {
       var proposal = new PointDependencyGuard.Proposal(command.graphId(), command.graphRevision(),
           revisions.iterator().next(), export.frozen(), selections, prior == null ? null : prior.requestId());
       owner = guard.prepare(access, command.requestId(), proposal);
-      var issues = production.previewChange(access, owner.change()).issues();
-      if (!issues.isEmpty()) throw new RunStartException(issues.get(0), 409);
+      if (live && prior != null) {
+        // 运行中发布不能替换生产者。只有同一图、原点位、输入依赖和绑定完全相同时才沿用原责任。
+        if (!prior.plan().graphId().equals(owner.plan().graphId())
+            || !owner.plan().writes().stream().map(SamplingProtection::existing).toList()
+                .equals(production.boundWrites(access, prior).stream().map(SamplingProtection::existing).toList()))
+          throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
+        owner = prior;
+      } else {
+        var issues = production.previewChange(access, owner.change()).issues();
+        if (!issues.isEmpty()) throw new RunStartException(issues.get(0), 409);
+      }
     }
 
     return new Material("release-" + UUID.randomUUID(), actor.actorId(), command.graphId(),
@@ -128,6 +144,10 @@ public final class SamplingProtection {
   }
 
   void check(String bearer, Actor actor, Access access, Material material, boolean publish) {
+    check(bearer, actor, access, material, publish, publish);
+  }
+
+  void check(String bearer, Actor actor, Access access, Material material, boolean publish, boolean reserve) {
     var export = authority.sampling(bearer, actor, material.command(), !publish);
     var evidence = evidence(material);
     if (!material.frozen().equals(export.frozen()) || !evidence.snapshots().equals(export.resources().snapshots()))
@@ -140,7 +160,7 @@ public final class SamplingProtection {
     }
     var owner = evidence.publication();
     if (owner != null) {
-      if (publish) {
+      if (reserve) {
         if (!"RESERVED".equals(production.query(access, owner)))
           throw new RunStartException("POINT_PRODUCER_CONFLICT", 409);
       } else if (!owner.plan().writes().equals(production.boundWrites(access, owner))) {

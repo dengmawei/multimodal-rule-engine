@@ -7,6 +7,8 @@ import io.gewu.platform.plan.WorkerPreparation.Receipt;
 import io.gewu.platform.plan.WorkerPreparation.Command;
 import io.gewu.platform.plan.InitialUnitPreparation;
 import io.gewu.platform.plan.SamplingActivation;
+import io.gewu.platform.plan.SamplingTransfer;
+import java.util.concurrent.atomic.AtomicBoolean;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.RunDiagnostics.*;
 import io.gewu.platform.plan.SamplingTrial;
@@ -66,6 +68,9 @@ public final class PreparationLedger implements AutoCloseable {
   private final IdentityProof identity;
   private final int capacity;
   private final Map<String,Command> sampling = new HashMap<>();
+  private final Map<String,Map<Permit,PartitionJournal>> journals = new HashMap<>();
+  private final Map<String,Frozen> transfers = new HashMap<>();
+  private record Frozen(SamplingTransfer.Report report, AtomicBoolean barrier, List<PartitionJournal> logs) {}
   private final Map<String,SamplingActivation> active = new HashMap<>();
   private final Map<String, Map<String,String>> stages = new HashMap<>();
   private final Map<String, Map<String, Observation>> observations = new HashMap<>();
@@ -116,12 +121,115 @@ public final class PreparationLedger implements AutoCloseable {
     return new InitialUnitPreparation.Ready(command.commandId(),command.sessionId(),command.digest(),layout.digest());
   }
 
+  /** 数据通道持有日志。只接收本次已激活的真实许可，禁止覆盖和跨命令借用。 */
+  public void attach(String commandId, Permit owner, PartitionJournal journal) {
+    journal.recoveryHead(owner);
+    synchronized (this) {
+      if (!activation(commandId).permits().contains(owner)
+          || journals.computeIfAbsent(commandId, ignored -> new HashMap<>()).putIfAbsent(owner, journal) != null)
+        throw new IllegalStateException("PARTITION_NOT_OWNED");
+    }
+  }
+
+  private void verify(SamplingTransfer.Query query) {
+    if (!activation(query.active().commandId()).ack().equals(query.active()))
+      throw new IllegalStateException("ACTIVATION_CHANGED");
+    var ready = query.candidate();
+    if (ready == null) return;
+    var candidate = sampling.get(ready.commandId());
+    if (candidate == null || active.containsKey(ready.commandId())
+        || !candidate.runScope().equals(sampling.get(query.active().commandId()).runScope()))
+      throw new IllegalStateException("TRANSFER_CANDIDATE_CHANGED");
+    ready.require(candidate, slots.get(ready.commandId()).units());
+  }
+
+  /** 禁止持宿主锁等待日志。逐个封住原写入，最后再校验会话及候选，任何缺口均释放本轮屏障。 */
+  public SamplingTransfer.Report boundaries(SamplingTransfer.Query query) {
+    List<Permit> permits;
+    List<PartitionJournal> logs;
+    synchronized (this) {
+      verify(query);
+      var id = query.active().commandId();
+      permits = activation(id).permits();
+      var attached = journals.getOrDefault(id, Map.of());
+      if (attached.size() != permits.size()) throw new IllegalStateException("PARTITIONS_INCOMPLETE");
+      logs = permits.stream().map(attached::get).toList();
+    }
+
+    var freeze = query.candidate() == null ? null : new AtomicBoolean(true);
+    try {
+      var cuts = new ArrayList<SamplingTransfer.Cut>();
+      for (int i = 0; i < logs.size(); i++) cuts.add(logs.get(i).cut(permits.get(i), freeze));
+      var report = new SamplingTransfer.Report(query, cuts);
+      synchronized (this) {
+        verify(query);
+        if (freeze != null && transfers.putIfAbsent(query.candidate().commandId(),
+            new Frozen(report, freeze, logs)) != null) throw new IllegalStateException("TRANSFER_PENDING");
+        return report;
+      }
+    } catch (RuntimeException failure) {
+      if (freeze != null) freeze.set(false);
+      throw failure;
+    }
+  }
+
   /** 被动装配不允许领数。相同会话的同一命令只能安装一套完整许可，关闭后迟到的请求不可复活。 */
-  public synchronized SamplingActivation.Ack activate(SamplingActivation request) {
+  public SamplingActivation.Ack activate(SamplingActivation request) {
+    var key = request.ready().commandId();
+    Frozen frozen;
+    synchronized (this) {
+      if (request.equals(active.get(key))) return activation(key).ack();
+      validateActivation(request);
+      frozen = transfers.get(key);
+      if (frozen == null && request.transferDigest() != null) throw new IllegalStateException("TRANSFER_NOT_FOUND");
+      if (frozen == null) return install(request);
+      var report = frozen.report();
+      verify(report.query());
+      var original = activation(report.query().active().commandId());
+      if (!original.stateOrigins(sampling.get(original.ready().commandId()).plan()).equals(request.origins())
+          || !report.digest().equals(request.transferDigest()) || !request.ready().equals(report.query().candidate())
+          || report.cuts().size() != request.permits().size()
+          || !activation(report.query().active().commandId()).outputs().equals(request.outputs()))
+        throw new IllegalStateException("TRANSFER_MISMATCH");
+      for (int i = 0; i < report.cuts().size(); i++) {
+        var next = request.permits().get(i);
+        var cut = report.cuts().get(i);
+        if (next.ownerEpoch() != cut.owner().ownerEpoch() + 1) throw new IllegalStateException("TRANSFER_MISMATCH");
+        SamplingTransfer.resume(cut.head(), next.partition());
+      }
+    }
+
+    var attached = new HashMap<Permit,PartitionJournal>();
+    for (int i = 0; i < frozen.logs.size(); i++) {
+      var permit = request.permits().get(i);
+      var log = frozen.logs.get(i);
+      log.transfer(frozen.barrier, frozen.report.cuts().get(i), permit);
+      attached.put(permit, log);
+    }
+
+    synchronized (this) {
+      if (request.equals(active.get(key))) return activation(key).ack();
+      validateActivation(request);
+      if (frozen != transfers.get(key)) throw new IllegalStateException("TRANSFER_NOT_FOUND");
+      var ack = install(request);
+      journals.put(key, attached);
+      active.remove(frozen.report.query().active().commandId());
+      transfers.remove(key);
+      frozen.barrier.set(false);
+      return ack;
+    }
+  }
+
+  private void validateActivation(SamplingActivation request) {
     var key = request.ready().commandId();
     var command = sampling.get(key);
     if (command == null || !identity.equals(request.host())) throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
     request.verify(command, slots.get(key).units(), System.currentTimeMillis());
+  }
+
+  private SamplingActivation.Ack install(SamplingActivation request) {
+    var key = request.ready().commandId();
+    var command = sampling.get(key);
     stages.computeIfAbsent(key, ignored -> {
       var mapping = new HashMap<String,String>();
       SamplingPlan.compile(command.plan()).nodes().forEach(n -> mapping.put(n.nodeId(), n.stageId()));
@@ -143,7 +251,8 @@ public final class PreparationLedger implements AutoCloseable {
   public synchronized List<PointStream.Binding> pointBindings(String commandId, Permit owner, long validMillis) {
     var current = activation(commandId);
     if (!current.permits().contains(owner)) throw new SecurityException("EXECUTION_PERMIT_REVOKED");
-    return current.outputs().stream().filter(out -> out.stage().equals(owner.partition().stageId()))
+    return current.outputs().stream().filter(out -> out.stage().equals(owner.partition().stageId())
+        && current.routes(owner, out.point().assetId()))
         .map(out -> new PointStream.Binding(out.target(), out.point(), out.binding(), out.node(),
             out.field(), validMillis, Set.copyOf(out.upstream()))).toList();
   }
@@ -276,6 +385,9 @@ public final class PreparationLedger implements AutoCloseable {
   public synchronized Receipt close(String key, String session, String run, String digest) throws Exception {
     var prior = slot(key,session,run,digest);
     if (prior==null) requireSpace();
+    var frozen = transfers.remove(key);
+    if (frozen != null) frozen.barrier.set(false);
+    journals.remove(key);
     stages.remove(key);
     observations.remove(key);
     active.remove(key);

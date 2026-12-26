@@ -10,6 +10,8 @@ import io.gewu.platform.plan.PartitionHistory.Paused;
 import io.gewu.platform.plan.ResultDelivery.Trigger;
 import io.gewu.platform.worker.commit.PartitionBatch.Attempt;
 import java.util.*;
+import io.gewu.platform.plan.SamplingTransfer;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -75,9 +77,68 @@ public final class PartitionJournal implements AutoCloseable {
   private Boundary head;
   private Permit current;
   private boolean stopped;
+  private AtomicBoolean barrier;
+  private Boundary segmentStart;
+  private final Set<Boundary> cuts = new HashSet<>();
+
+  /** 只采信本日志的有序前缀。同序不同版本必须是已登记的交接头。 */
+  synchronized boolean contains(Boundary at) {
+    return cuts.contains(at) || at.equals(start) || at.commitSeq() > 0 && at.commitSeq() <= head.commitSeq()
+        && committed(at.commitSeq()).reference().result().equals(at);
+  }
+
+  synchronized boolean consecutive(Boundary left, Boundary right) {
+    return left.equals(right) || contains(left) && contains(right)
+        && SamplingTransfer.resume(left, right.partition()).equals(right);
+  }
+
+  private void writable() {
+    requireLive();
+    if (barrier != null && barrier.get()) throw new IllegalStateException("PARTITION_TRANSFER_PENDING");
+  }
+
+  /** 与追加和回执预留互斥。冻结后直到整组安装完成或准备取消才可追加。 */
+  public synchronized SamplingTransfer.Cut cut(Permit owner, AtomicBoolean freeze) {
+    requireLive();
+    if (!owner.equals(current)) throw new IllegalStateException("JOURNAL_FENCED");
+    if (freeze != null) {
+      writable();
+      barrier = freeze;
+    }
+    Long position = null;
+    boolean stateOnly = false;
+    if (head.commitSeq() > segmentStart.commitSeq()) {
+      var steps = committed(head.commitSeq()).steps();
+      var last = steps.get(steps.size() - 1);
+      position = last.position();
+      stateOnly = last.points().isEmpty() && last.downstream().isEmpty() && last.deliveries().isEmpty();
+    }
+
+    return new SamplingTransfer.Cut(current, segmentStart, head, position, stateOnly, ledger.responsibilities());
+  }
+
+  /** 控制决定已持久化后逐日志登记。即使中途失败，整组屏障也不能提前打开。 */
+  public synchronized void transfer(AtomicBoolean freeze, SamplingTransfer.Cut cut, Permit next) {
+    requireLive();
+    if (freeze != barrier || !freeze.get()) throw new IllegalStateException("PARTITION_NOT_FROZEN");
+    if (current.equals(next)) return;
+    if (!current.equals(cut.owner()) || !head.equals(cut.head()))
+      throw new IllegalStateException("PARTITION_HEAD_MISMATCH");
+    var grant = new Entry(Entry.FORMAT, next, SamplingTransfer.resume(head, next.partition()), null);
+    validate(grant);
+    stopped = true;
+    log.append(grant, () -> {
+      access.requireWriter(next);
+      if (!freeze.get()) throw new IllegalStateException("PARTITION_NOT_FROZEN");
+    });
+    install(grant);
+    stopped = false;
+  }
 
   PartitionJournal(Boundary start, Identity stateVersion, Permit next, Access access, Log log) {
-    if (start.commitSeq() != 0 || !start.partition().equals(next.partition())) {
+    // 重开必须从原始版本的首个切点回放，当前版本在完整前缀中核实。
+    SamplingTransfer.resume(start, next.partition());
+    if (start.commitSeq() != 0) {
       throw new IllegalArgumentException("JOURNAL_START_INVALID");
     }
     this.start = start;
@@ -99,6 +160,7 @@ public final class PartitionJournal implements AutoCloseable {
         install(entry);
       });
 
+      if (!head.partition().equals(next.partition())) throw new IllegalStateException("JOURNAL_VERSION_MISMATCH");
       var grant = new Entry(Entry.FORMAT, next, head, null);
       validate(grant);
       log.append(grant, () -> access.requireWriter(next));
@@ -122,7 +184,9 @@ public final class PartitionJournal implements AutoCloseable {
     }
     var batch = entry.batch();
     if (batch == null) {
-      if (!head.equals(entry.head()) || (current != null && entry.writer().ownerEpoch() <= current.ownerEpoch())) {
+      if (current == null && !head.equals(entry.head())
+          || !SamplingTransfer.resume(head, entry.writer().partition()).equals(entry.head())
+          || current != null && entry.writer().ownerEpoch() <= current.ownerEpoch()) {
         throw new IllegalStateException("JOURNAL_GRANT_CONFLICT");
       }
       return;
@@ -141,7 +205,14 @@ public final class PartitionJournal implements AutoCloseable {
       return;
     }
     if (entry.batch() == null) {
+      if (current == null || !head.partition().equals(entry.head().partition())) {
+        segmentStart = entry.head();
+        cuts.add(segmentStart);
+      }
+      head = entry.head();
       current = entry.writer();
+      ledger.disconnect();
+      if (points != null) points.handover(current);
       grants.put(current.ownerEpoch(), current);
       return;
     }
@@ -165,7 +236,7 @@ public final class PartitionJournal implements AutoCloseable {
 
   /** 订阅槽只允许由点流接管入口写入。提交前再核验读权，不在两个分区锁间交叉等待。 */
   synchronized Decision submit(PartitionBatch batch, Runnable checkRead) {
-    requireLive();
+    writable();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
     access.requireWriter(current);
 
@@ -219,7 +290,7 @@ public final class PartitionJournal implements AutoCloseable {
       stream.install(batch);
       cursor = batch.reference().result();
     }
-    if (!cursor.equals(recoveryHead(owner))) throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
+    if (!consecutive(cursor, recoveryHead(owner))) throw new IllegalStateException("POINT_BOUNDARY_MISMATCH");
     points = stream;
     return stream;
   }
@@ -250,7 +321,7 @@ public final class PartitionJournal implements AutoCloseable {
 
   /** 调度池在保留原尝试前检查，提交时再校验。额度不足不会产生未决事务。 */
   public synchronized void checkCapacity(PartitionBatch batch) {
-    requireLive();
+    writable();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
     ledger.checkCapacity(batch);
   }
@@ -264,6 +335,7 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   void record(Permit writer, DeliveryLedger.Event event, Runnable authorize) {
+    writable();
     deliveries(writer);
     authorize.run();
     var entry = new Entry(Entry.FORMAT, current, head, null, event);

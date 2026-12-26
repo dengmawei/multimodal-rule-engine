@@ -2,7 +2,7 @@
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {useWorkspace} from '../shell/workspace.js';
 import TransferReport from '../run/TransferReport.vue';
-import {RunApi,label,transfers,transferable,intentFor} from '../run/diagnostics.js';
+import {RunApi,label,transfers,transferable,transferPrior,intentFor} from '../run/diagnostics.js';
 import RuleCommand from '../run/RuleCommand.vue';
 import {useRuleCommands} from '../run/rule-commands.js';
 import {admissionMessage,checkTargets} from './admission.js';
@@ -72,7 +72,7 @@ async function prepare(action){
   const publish=action==='PUBLISH';
   if(Object.hasOwn(transfers,action)){
     const intent=intentFor({...row,runScope:row.operationId,version:row.run.version},action,crypto.randomUUID());
-    stage({intent,destination:row[action].to},()=>canSubmit.value);
+    stage({intent,destination:row[action].to,prior:transferPrior(row)},()=>canSubmit.value);
     return;
   }
   const version=publish?null:row.published;

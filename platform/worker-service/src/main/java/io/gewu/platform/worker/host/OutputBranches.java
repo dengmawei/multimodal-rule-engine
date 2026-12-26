@@ -41,10 +41,15 @@ public final class OutputBranches {
   }
 
   public OutputBranches(Partition partition, InputContracts.Binding source, List<Branch> outputs, Identity subject) {
+    this(partition, source, outputs, subject, null);
+  }
+
+  public OutputBranches(Partition partition, InputContracts.Binding source, List<Branch> outputs, Identity subject,
+                        io.gewu.platform.plan.SamplingActivation.Origin origin) {
     var targets = new HashSet<Identity>();
     if (outputs.isEmpty()) throw new IllegalArgumentException("OUTPUT_BRANCH_REQUIRED");
     for (var output : outputs) {
-      var plan = new PublicationPlan(partition, output.node(), source, output.binding(), subject);
+      var plan = new PublicationPlan(partition, output.node(), source, output.binding(), subject, origin);
       var bound = new Bound(Objects.requireNonNull(output.sink()), new PublicationPolicy(plan));
       if (!targets.add(output.binding().resourceId()) || branches.put(output.node().nodeId(), bound) != null)
         throw new IllegalArgumentException("OUTPUT_DUPLICATE_BRANCH");

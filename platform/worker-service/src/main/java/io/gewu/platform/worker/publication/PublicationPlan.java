@@ -37,6 +37,11 @@ public final class PublicationPlan {
 
   public PublicationPlan(Partition partition, ResolvedNode resolved, InputContracts.Binding source,
       ResourceSnapshot binding, Identity subject) {
+    this(partition, resolved, source, binding, subject, null);
+  }
+
+  public PublicationPlan(Partition partition, ResolvedNode resolved, InputContracts.Binding source,
+      ResourceSnapshot binding, Identity subject, io.gewu.platform.plan.SamplingActivation.Origin origin) {
     this.partition = partition;
     this.node = resolved.nodeId();
     this.source = source;
@@ -110,8 +115,10 @@ public final class PublicationPlan {
     this.minInterval = collection ? positive(resource, "minIntervalMillis") : 0;
     require(period == 0 || period >= minInterval, "OUTPUT_RATE_LIMIT");
     this.scope = PlanningFingerprint.of("publication-state-v1", List.of(partition.spaceId(), partition.runScope(),
-        partition.version(), partition.stageId(), partition.partitionId(), node, object, target.targetId(),
-        target.bindingVersion(), resolved.packageDigest(), resolved.configFingerprint(), binding.contentDigest()));
+        origin == null ? partition.version() : origin.version(), partition.stageId(), partition.partitionId(),
+        node, object, target.targetId(), target.bindingVersion(), resolved.packageDigest(),
+        origin == null ? resolved.configFingerprint() : origin.config(), binding.contentDigest()));
+    if (origin != null) require(origin.node().equals(node), "OUTPUT_STATE_MISMATCH");
   }
 
   private static long positive(ObjectValue value, String key) {

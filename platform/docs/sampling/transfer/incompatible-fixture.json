@@ -1,0 +1,1 @@
+{"from":"V4","to":"V3","affected":["source"],"differences":["输入快照或测点绑定变化","source 的算子、状态格式、配置或资源绑定变化"]}

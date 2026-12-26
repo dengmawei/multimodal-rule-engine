@@ -62,7 +62,7 @@ public record PartitionSnapshot(String format, Identity stateVersion, Boundary a
       base = WorkerPreparationCodec.read(bytes, PartitionSnapshot.class);
       if (seq > head.commitSeq() || !journal.stateVersion().equals(base.stateVersion())
           || !Arrays.equals(bytes, base.bytes()) || !proof.equals(base.checkpoint())
-          || !base.at().equals(seq == 0 ? journal.start() : journal.committed(seq).reference().result())) {
+          || !journal.contains(base.at())) {
         throw new IllegalArgumentException("STATE_BASE_INVALID");
       }
     } catch (RuntimeException invalid) {
@@ -93,15 +93,15 @@ public record PartitionSnapshot(String format, Identity stateVersion, Boundary a
       }
       cursor = batch.reference().result();
     }
-    if (!cursor.equals(head)) throw paused(head, head.commitSeq(), "PARTITION_HEAD_MISMATCH");
+    if (!journal.consecutive(cursor, head)) throw paused(head, head.commitSeq(), "PARTITION_HEAD_MISMATCH");
 
-    return new PartitionSnapshot(FORMAT, stateVersion, cursor, List.copyOf(values.values()));
+    return new PartitionSnapshot(FORMAT, stateVersion, head, List.copyOf(values.values()));
   }
 
   static PartitionBatch next(PartitionJournal journal, Boundary cursor) {
     long seq = Math.incrementExact(cursor.commitSeq());
     var batch = journal.committed(seq);
-    if (!cursor.equals(batch.predecessor()) || !journal.stateVersion().equals(batch.stateVersion())) {
+    if (!journal.consecutive(cursor, batch.predecessor()) || !journal.stateVersion().equals(batch.stateVersion())) {
       throw paused(cursor, seq, "PARTITION_REPLAY_GAP");
     }
     return batch;

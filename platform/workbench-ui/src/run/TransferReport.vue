@@ -24,7 +24,7 @@ const outstanding=segment=>segment.deliveries.filter(d=>d.state!=='ACKNOWLEDGED'
     <p v-if="pendingDecision" class="wait" role="status">交接决定待核实。请查看请求并查证原请求，再核对生效版本和各分区提交头。</p>
     <p v-else-if="!live" class="wait">非实时观测，仅供核对。</p>
     <p v-if="parts.length<2">本版已提交 {{row.transfer.commitSeq}} 帧 · 下一位置 {{row.transfer.nextPosition}}</p>
-    <p v-else class="muted">多分区交接记录只读。各分区优先续算已接管的输入。</p>
+    <p v-else class="muted"><template v-if="!row.transfer.partitionReceipt">多分区交接记录只读。</template>各分区优先续算已接管的输入。</p>
 
     <div v-if="parts.length" class="progress">
       <div class="line columns" aria-hidden="true">
@@ -33,7 +33,7 @@ const outstanding=segment=>segment.deliveries.filter(d=>d.state!=='ACKNOWLEDGED'
       <div class="line" v-for="part in parts" :key="JSON.stringify([part.stageId,part.partitionId])">
         <strong>{{part.stageId}} / {{part.partitionId}}</strong>
         <span data-label="本版起点">{{part.startPosition}}</span>
-        <span data-label="最近提交">{{part.lastPosition??'尚无提交'}}<b v-if="part.stateOnly"> · 仅更新状态</b></span>
+        <span data-label="最近提交">{{part.timer?'定时提交':part.lastPosition??'尚无提交'}}<b v-if="part.stateOnly"> · 仅更新状态</b></span>
         <strong data-label="下一计算" class="next">{{part.nextPosition}}</strong>
         <span data-label="新接管起点">{{part.acceptedNextPosition??'未提供'}}</span>
       </div>

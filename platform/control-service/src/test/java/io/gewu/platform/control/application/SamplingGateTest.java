@@ -55,6 +55,19 @@ class SamplingGateTest {
     mixed.set(1, new PartitionCommit.Permit(first.partition(), 2, first.permitId()));
     assertThrows(IllegalArgumentException.class,
         () -> new SamplingActivation(host, ready, mixed, 100, writes).verify(command, layout, 99));
+    var split = SamplingGate.issue(state, command, host, ready, 100, 2, null);
+    var grant = new SamplingActivation(host, ready, split.permits(), 100, writes);
+    grant.verify(command, layout, 99);
+    assertEquals(10, split.permits().size());
+    for (var unit : layout.units()) {
+      var pair = split.permits().stream().filter(p -> p.partition().stageId().value().equals(unit.stageId())).toList();
+      assertEquals(2, pair.size());
+      assertTrue(grant.routes(pair.get(0), new Identity("P101")));
+      assertFalse(grant.routes(pair.get(1), new Identity("P101")));
+      assertTrue(grant.routes(pair.get(1), new Identity("P102")));
+    }
+    var missing = new SamplingActivation(host, ready, split.permits().subList(1, 10), 100, writes);
+    assertThrows(IllegalArgumentException.class, () -> missing.verify(command, layout, 99));
     var foreign = new InitialUnitPreparation.Ready("prepare", "other", command.digest(), layout.digest());
     assertThrows(IllegalArgumentException.class, () -> SamplingGate.issue(state, command, host, foreign, 100));
   }
