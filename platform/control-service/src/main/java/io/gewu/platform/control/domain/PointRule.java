@@ -59,9 +59,13 @@ public final class PointRule {
     }
 
     public Row row(Scope scope) {
+      return row(scope, owner);
+    }
+
+    public Row row(Scope scope, String operation) {
       var spec = Spec.from(command(), frozen());
       return new Row(owner, scope.tenant(), scope.org(), scope.space(), actor, scope.service(),
-          owner, graph, graph, revision, fingerprint, owner, owner, Phase.PREPARING, spec.fingerprint(),
+          owner, graph, graph, revision, fingerprint, owner, operation, Phase.PREPARING, spec.fingerprint(),
           digest, payload, null);
     }
 
@@ -107,9 +111,14 @@ public final class PointRule {
     public Material destination(Action action) { return action == Action.ROLLBACK ? rollback : published; }
 
     public State transfer(Intent intent, Material acquired, WorkerPreparation.IdentityProof host, Segment sealed) {
+      return transfer(intent, acquired, host, List.of(sealed));
+    }
+
+    public State transfer(Intent intent, Material acquired, WorkerPreparation.IdentityProof host, List<Segment> cuts) {
       require(intent);
+      if (!intent.action().transfer() || cuts.isEmpty()) throw conflict();
       var segments = new ArrayList<>(history);
-      segments.add(sealed);
+      segments.addAll(cuts);
       return new State(scope, graph, revision + 1, published, acquired, Status.RUNNING, null,
           Math.incrementExact(epoch), host.workerId(), host.sessionId(), segments,
           intent.action() == Action.ROLLBACK ? null : run);

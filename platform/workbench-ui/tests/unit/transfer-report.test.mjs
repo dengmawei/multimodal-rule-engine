@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkTransfer,rollbackLimit,transferable,permits,intentFor} from '../../src/run/diagnostics.js';
+import {RunApi,transferPrior,checkTransfer,rollbackLimit,transferable,permits,intentFor} from '../../src/run/diagnostics.js';
 import {handover} from '../transfer-fixture.mjs';
 
 test('双分区独立接续，旧代次相同，兼容评估也不能使用单切点命令',()=>{
@@ -58,4 +58,30 @@ test('已暂存的回退遇到新未决回执、原帧未确认、目标变化�
     assert.ok(rollbackLimit(stale));
     assert.equal(permits(stale,intent),false);
   }
+});
+
+test('整组回执逐分区确认，拒绝缺头、重复、倒拨以及单切点降级',async()=>{
+  const row={...handover({confirmed:true}),operationId:'run',runScope:'run'};
+  row.transfer.partitionReceipt=true;
+  assert.ok(transferable(row,'ROLLBACK'));
+  const intent=intentFor(row,'ROLLBACK','back');
+  const prior=transferPrior(row);
+  const parts=row.transfer.partitions;
+  let cuts=parts;
+  const api=new RunApi({call:async()=>({...intent,phase:'CONFIRMED',instance:'RUNNING',
+    revision:'5',effectiveOperation:'run',effectiveVersion:'V3',nextPosition:'54',partitions:cuts})},'plant');
+  assert.equal((await api.command(intent,true,'V3',prior)).phase,'CONFIRMED');
+  for(const bad of [null,[],[parts[0]],[parts[1],parts[1]],[parts[0],{...parts[1],nextPosition:'37'}]]){
+    cuts=bad;
+    assert.equal(await api.command(intent,true,'V3',prior),null);
+  }
+});
+
+test('定时提交只增加帧序号，不能把尚未处理的下一输入列为已计算',()=>{
+  const row=handover({confirmed:true});
+  const p=row.transfer.partitions[1];
+  Object.assign(p,{timer:true,commitSeq:'1',stateOnly:true});
+  checkTransfer(row);
+  p.lastPosition='38';
+  assert.throws(()=>checkTransfer(row));
 });

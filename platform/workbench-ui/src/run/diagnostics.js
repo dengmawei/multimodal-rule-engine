@@ -26,6 +26,11 @@ export function rollbackLimit(row){
 }
 
 // 运行身份不随版本改变，目标由服务器按原控制修订选择。缺少差异报告时禁止确认。
+export function transferPrior(row){
+  if(!row?.transfer?.partitionReceipt)return;
+  return {partitions:row.transfer.partitions.map(({stageId,partitionId,nextPosition})=>({stageId,partitionId,nextPosition}))};
+}
+
 export function transferable(row,action){
   const report=row?.[action];
   return row?.instance==='RUNNING'&&Array.isArray(row.actions)&&row.actions.includes(action)
@@ -33,8 +38,8 @@ export function transferable(row,action){
     &&(action!=='ACTIVATE'||report.to===(row.latestVersion??row.published?.version))
     &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer
     &&(action!=='ROLLBACK'||!rollbackLimit(row))
-    // 现有命令回执只有一个切点，不能用它确认多分区决定。
-    &&(!row.transfer.partitions||row.transfer.partitions.length===1);
+    // 旧观测只支持单切点，必须由服务明确声明整组回执才开放多分区命令。
+    &&(!row.transfer.partitions||row.transfer.partitions.length===1||row.transfer.partitionReceipt===true);
 }
 const partitionKey=p=>JSON.stringify([identity(p.stageId),identity(p.partitionId)]);
 function checkProgress(parts,previous){
@@ -46,6 +51,7 @@ function checkProgress(parts,previous){
     checkFrame(p);
     const start=revision(p.startPosition),next=revision(p.nextPosition);
     if(p.commitSeq==='0')requireValid(start===next&&p.lastPosition==null&&p.stateOnly==null);
+    else if(p.timer===true)requireValid(start<=next&&p.lastPosition==null&&typeof p.stateOnly==='boolean');
     else requireValid(start<=revision(p.lastPosition)&&revision(p.lastPosition)<next&&typeof p.stateOnly==='boolean');
     if(p.acceptedNextPosition!=null)requireValid(revision(p.acceptedNextPosition)>=next);
     const old=prior.get(partitionKey(p));
@@ -303,6 +309,19 @@ export class RunApi {
       if (Object.hasOwn(transfers,intent.action) && receipt.phase==='CONFIRMED') {
         if(identity(receipt.effectiveVersion)===intent.version||
           (destination&&receipt.effectiveVersion!==destination))return null;
+        if(prior?.partitions || receipt.partitions){
+          const cuts=receipt.partitions;
+          requireValid(Array.isArray(cuts)&&cuts.length>0&&cuts.length===prior?.partitions?.length);
+          unique(cuts,partitionKey);
+          const expected=new Map(prior.partitions.map(p=>[partitionKey(p),p]));
+          for(const cut of cuts){
+            const old=expected.get(partitionKey(cut));
+            requireValid(old&&revision(cut.nextPosition)>=revision(old.nextPosition)
+              &&/^sha256:[0-9a-f]{64}$/.test(cut.frameDigest));
+          }
+          return {requestId:intent.requestId,phase:receipt.phase,
+            message:'已确认交接到 '+receipt.effectiveVersion+'，共 '+cuts.length+' 个分区。请核对最新提交头。'};
+        }
         revision(receipt.nextPosition);
         return {requestId:intent.requestId,phase:receipt.phase,
           message:'已确认交接到 '+receipt.effectiveVersion+'，接续位置 '+receipt.nextPosition+'。当前状态请看最新观测。'};

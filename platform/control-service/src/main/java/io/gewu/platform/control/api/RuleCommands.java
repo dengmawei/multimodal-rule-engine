@@ -84,6 +84,7 @@ abstract class RuleCommands {
     if (intent.action().transfer()) {
       row.put("effectiveVersion", result.effectiveVersion());
       row.put("nextPosition", result.nextPosition());
+      if (result.partitions() != null) row.put("partitions", result.partitions());
     }
     row.put("phase", result.phase());
     row.put("reason", result.reason());

@@ -35,7 +35,9 @@ public final class PointSubscription {
   public record Progress(Route route, long epoch, PointStream.Initial initial, Boundary at, long head,
                          long confirmed, long resumeAfter, long resumeThrough) {
     public Progress {
-      if (!route.producer().equals(at.partition()) || !route.producer().equals(initial.at().partition())
+      // 首次绑定保持不变。接续只能来自同一生产日志已确认的新版边界。
+      io.gewu.platform.plan.SamplingTransfer.resume(at, route.producer());
+      if (!route.producer().equals(initial.at().partition())
           || epoch < 1 || initial.startAfter() < 0 || initial.startAfter() > confirmed || confirmed > head
           || resumeAfter < 0 || resumeAfter > confirmed || resumeThrough < resumeAfter || resumeThrough > head)
         throw new IllegalArgumentException("POINT_CURSOR_INVALID");

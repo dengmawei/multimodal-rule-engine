@@ -11,7 +11,7 @@ from storage import mysql
 
 
 def compile_probe(root):
-    paths = [str(root)]
+    paths = [str(root), str(PLATFORM / "execution-plan/target/classes")]
     for module, case in [('worker', 'HttpDeliveryTest'), ('control', 'SamplingGateTest'),
                          ('workbench', 'SamplingCompilationTest')]:
         target = PLATFORM / (module + '-service') / 'target'
@@ -26,7 +26,7 @@ def compile_probe(root):
     args = root / 'classpath.args'
     args.write_text(f'-cp "{cp}"\n', encoding='utf-8')
     sources = [Path(__file__).with_name(name + '.java') for name in
-               ('PressureRelease', 'ReleasePartitions', 'ReleaseTrial')]
+               ('PressureRelease', 'ReleasePartitions', 'ReleaseTrial', 'TransferChannels')]
     subprocess.run(['javac', '--release', '17', '-encoding', 'UTF-8', '@' + str(args), '-d', root,
                     *sources], cwd=PLATFORM, check=True)
     return '@' + str(args)
@@ -43,7 +43,7 @@ def run(args):
             for role in ('control', 'asset', 'workbench'):
                 properties(root / (role + '.properties'), settings[role])
             subprocess.run(['java', '-ea', cp, 'io.gewu.platform.control.application.PressureRelease',
-                            root, args.output], cwd=PLATFORM, check=True,
+                            root, args.output, *(["transfer"] if args.transfer else [])], cwd=PLATFORM, check=True,
                            env=dict(os.environ, GEWU_JOURNAL_KAFKA_LIBS=str(args.kafka)))
         finally:
             env.close()
@@ -51,6 +51,7 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--transfer', action='store_true')
     for option in ('mysql', 'kafka', 'output'):
         parser.add_argument('--' + option, type=lambda value: Path(value).resolve(), required=True)
     run(parser.parse_args())

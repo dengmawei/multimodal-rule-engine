@@ -3,7 +3,7 @@ import {computed,watch} from 'vue';
 import RuleCommand from './RuleCommand.vue';
 import {useRuleCommands} from './rule-commands.js';
 import TransferReport from './TransferReport.vue';
-import {actions,intentFor,permits,transfers,transferable} from './diagnostics.js';
+import {actions,intentFor,permits,transfers,transferable,transferPrior} from './diagnostics.js';
 
 const props=defineProps({row:Object,monitor:{type:Object,required:true}});
 const {current,terminal,prepare:stage,clear,storageWarning}=useRuleCommands(
@@ -17,7 +17,7 @@ const canSubmit=computed(()=>live.value && current.value?.intent.operationId &&
 function prepare(action) {
   if (!allowed.value.includes(action) || current.value) return;
   const intent=intentFor(props.row,action,crypto.randomUUID());
-  stage({intent,destination:props.row[action]?.to},()=>canSubmit.value);
+  stage({intent,destination:props.row[action]?.to,prior:transfers[action]?transferPrior(props.row):undefined},()=>canSubmit.value);
 }
 watch(terminal,done=>{
   if (done && props.monitor.phase==='LIVE') props.monitor.resume();
