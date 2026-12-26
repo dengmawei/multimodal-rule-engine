@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode;
 final class OutputTargets {
   static final String OPERATOR = "gewu.result.publish";
   private static final Set<String> KEYS = Set.of("id", "spaceId", "objectId", "bindingRevision",
-      "kind", "fields", "acceptsMembers", "maxMembers", "maxBytes", "minIntervalMillis", "pointScope");
+      "kind", "fields", "acceptsMembers", "maxMembers", "maxBytes", "minIntervalMillis", "pointScope", "memberIds");
 
   private OutputTargets() {}
 
@@ -53,6 +53,19 @@ final class OutputTargets {
                 throw new IllegalArgumentException();
               validateScalar(required(column, "type"));
             }
+          }
+        }
+        if (row.has("memberIds")) {
+          var ids = row.path("memberIds");
+          if (!ids.isArray() || ids.isEmpty() || ids.size() > 1000) throw new IllegalArgumentException();
+          var members = new HashSet<Identity>();
+          for (var member : ids)
+            if (!member.isString() || !members.add(new Identity(member.asString()))) throw new IllegalArgumentException();
+          if ("POINT".equals(kind)) {
+            var assets = new HashSet<Identity>();
+            for (var member : row.path("pointScope").path("members"))
+              assets.add(new Identity(required(member, "assetId")));
+            if (!assets.equals(members)) throw new IllegalArgumentException();
           }
         }
         if (row.has("pointScope")) {

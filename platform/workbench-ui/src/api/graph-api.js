@@ -81,7 +81,11 @@ export class GraphApi {
     const targets=await this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
       array(rows,256).map(target=>{
         exactFields(target,['id','spaceId','objectId','bindingRevision','kind','fields'],
-          ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis','pointScope']);
+          ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis','pointScope','memberIds']);
+        if(Object.hasOwn(target,'memberIds')){
+          const ids=array(target.memberIds,1000).map(id=>identity(id));
+          if(!ids.length||new Set(ids).size!==ids.length)throw new Error('RESPONSE_INVALID');
+        }
         identity(target.id);identity(target.objectId);revision(target.bindingRevision);
         if(target.spaceId!==this.space||!['POINT','HTTP'].includes(target.kind))throw new Error('RESPONSE_INVALID');
         return {...target,authorized:true,label:target.kind==='POINT'?'虚拟测点':'HTTP'};
