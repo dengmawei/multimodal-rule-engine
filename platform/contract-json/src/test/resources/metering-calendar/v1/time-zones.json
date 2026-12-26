@@ -1,0 +1,35 @@
+[
+  {
+    "zoneId": "America/New_York",
+    "wall": "2026-03-08T02:30",
+    "offset": "-05:00",
+    "code": "NONEXISTENT_LOCAL_TIME",
+    "pointer": "/wall"
+  },
+  {
+    "zoneId": "America/New_York",
+    "wall": "2026-11-01T01:30",
+    "offset": null,
+    "code": "AMBIGUOUS_LOCAL_TIME",
+    "pointer": "/offset"
+  },
+  {
+    "zoneId": "America/New_York",
+    "wall": "2026-11-01T01:30",
+    "offset": "-06:00",
+    "code": "INVALID_ZONE_OFFSET",
+    "pointer": "/offset"
+  },
+  {
+    "zoneId": "America/New_York",
+    "wall": "2026-11-01T01:30",
+    "offset": "-04:00",
+    "instant": "2026-11-01T05:30:00Z"
+  },
+  {
+    "zoneId": "America/New_York",
+    "wall": "2026-11-01T01:30",
+    "offset": "-05:00",
+    "instant": "2026-11-01T06:30:00Z"
+  }
+]

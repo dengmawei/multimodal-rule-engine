@@ -1,0 +1,40 @@
+[
+  {
+    "segments": [
+      "part0",
+      "part2"
+    ],
+    "code": "CALENDAR_GAP",
+    "pointer": "/segments/1/startMillis"
+  },
+  {
+    "segments": [
+      "part0",
+      "part1"
+    ],
+    "code": "SEGMENT_MISSING",
+    "pointer": "/segments/2/startMillis"
+  },
+  {
+    "segments": [
+      "part0",
+      "part1"
+    ],
+    "replaceLast": {
+      "version": "4"
+    },
+    "code": "SEGMENT_VERSION_MISMATCH",
+    "pointer": "/segments/1/ref"
+  },
+  {
+    "segments": [
+      "part0",
+      "part1"
+    ],
+    "replaceLast": {
+      "segmentId": "part0"
+    },
+    "code": "SEGMENT_CONFLICT",
+    "pointer": "/segments/1/contentDigest"
+  }
+]

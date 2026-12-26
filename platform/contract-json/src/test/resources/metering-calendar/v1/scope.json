@@ -1,0 +1,103 @@
+{
+  "formatVersion": 1,
+  "ref": {
+    "spaceId": "plant",
+    "kind": "METERING_SCOPE",
+    "resourceId": "workshop",
+    "version": "1"
+  },
+  "startMillis": "1768608000000",
+  "endMillis": "1768867200000",
+  "points": [
+    {
+      "pointId": "M01",
+      "direction": "IMPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "A",
+        "B",
+        "C"
+      ],
+      "exhaustive": true,
+      "includes": [
+        "M11",
+        "M12"
+      ]
+    },
+    {
+      "pointId": "M11",
+      "direction": "IMPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "A"
+      ],
+      "exhaustive": true,
+      "includes": []
+    },
+    {
+      "pointId": "M12",
+      "direction": "IMPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "B"
+      ],
+      "exhaustive": true,
+      "includes": []
+    },
+    {
+      "pointId": "M13",
+      "direction": "IMPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "C"
+      ],
+      "exhaustive": false,
+      "includes": []
+    },
+    {
+      "pointId": "M14",
+      "direction": "IMPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "B",
+        "C"
+      ],
+      "exhaustive": true,
+      "includes": []
+    },
+    {
+      "pointId": "M15",
+      "direction": "EXPORT",
+      "unit": "kWh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "C"
+      ],
+      "exhaustive": true,
+      "includes": []
+    },
+    {
+      "pointId": "M16",
+      "direction": "IMPORT",
+      "unit": "Wh",
+      "multiplierOwner": "SOURCE",
+      "multiplier": "10",
+      "objects": [
+        "C"
+      ],
+      "exhaustive": true,
+      "includes": []
+    }
+  ]
+}

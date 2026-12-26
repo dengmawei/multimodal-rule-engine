@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "ref": {
+    "spaceId": "plant",
+    "kind": "PRODUCTION_CALENDAR",
+    "resourceId": "line",
+    "version": "3"
+  },
+  "segmentId": "part1",
+  "startMillis": "1768694400000",
+  "endMillis": "1768780800000",
+  "contentDigest": "sha256:17823322149c5716b89314fd0462c0cc44e93c9662d0d3a4580d1b0a06a2f679",
+  "calendar": {
+    "zoneId": "Asia/Shanghai",
+    "periods": [
+      {
+        "periodId": "2026-01-18.0",
+        "startMillis": "1768694400000",
+        "endMillis": "1768737600000"
+      },
+      {
+        "periodId": "2026-01-18.1",
+        "startMillis": "1768737600000",
+        "endMillis": "1768780800000"
+      }
+    ]
+  }
+}
