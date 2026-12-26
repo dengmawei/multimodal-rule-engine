@@ -12,7 +12,7 @@ import uuid
 from confluent_kafka import Producer
 import pymysql
 
-from fixture import HOST, PLATFORM, check, port, properties, request, secret, stop, write
+from fixture import HOST, PLATFORM, UnexpectedStatus, check, port, properties, request, secret, stop, write
 from point_workbench import browser, setup
 
 
@@ -180,7 +180,24 @@ def verify_transfer(env, output):
     # 绕开界面直接提交同修订回退，验证锁内也会拦截原目标的未知回执。
     rollback = dict(action="ROLLBACK", requestId=str(uuid.uuid4()), operationId=run, runScope=run,
                     ownerEpoch=active["ownerEpoch"], controlRevision=active["controlRevision"], version="V4")
-    refusal = api("/runs/" + run + "/commands", rollback)
+    # 正式准备可能长于测试客户端的 15 秒等待。只发一次，超时后只能按原身份读取终局决定。
+    commands_path = "/runs/" + run + "/commands"
+    try:
+        refusal = api(commands_path, rollback)
+    except TimeoutError:
+        print("rollback awaiting original request", flush=True)
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                refusal = api(commands_path + "/" + rollback["requestId"])
+                break
+            except UnexpectedStatus as pending:
+                if pending.actual != 202 or time.monotonic() >= deadline:
+                    raise
+                check(json.loads(pending.data)["requestId"] == rollback["requestId"], "wrong pending request")
+                time.sleep(.5)
+    check(all(refusal.get(k) == v for k, v in rollback.items()) and refusal["phase"] == "REJECTED",
+          "wrong rollback receipt")
     check(refusal["reason"] == "PREVIOUS_TARGET_UNSETTLED", "rollback bypassed unresolved receipt")
     evidence["blockedRollback"] = refusal
     send(3, 3)
