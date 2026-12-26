@@ -1,0 +1,13 @@
+{
+  "mysql": "8.0.46",
+  "consumers": [
+    60,
+    40
+  ],
+  "producers": [
+    60,
+    39
+  ],
+  "bindings": 198,
+  "direct": "D062.delta"
+}

@@ -3,11 +3,14 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 // 凭据仅通过标准输入传给本轮浏览器。实际提交和读回均走管理源，不拦截请求。
-const {port, mode, role, token, stream, output, pages} = JSON.parse(readFileSync(0, 'utf8'));
+const {port, mode, role, token, stream, output, pages, mappings, record} = JSON.parse(readFileSync(0, 'utf8'));
 const {spaceId, sourceInstanceId, parserRevision} = stream.ref;
+const targets = mappings ?? ['D001','D002','D003'].flatMap(id =>
+  ['inlet','outlet'].map(code => [id,code,id+'-'+code]));
 const browser = await chromium.launch({channel:'chrome'});
+const viewport = {width:1366,height:768};
+const page = await browser.newPage({viewport,recordVideo:record?{dir:output,size:viewport}:undefined});
 try {
-  const page = await browser.newPage({viewport:{width:1366,height:768}});
   const button = name => page.getByRole('button',{name,exact:true});
   const panel = page.getByRole('region',{name:'目录同步与一级映射'});
   const capture = step => page.screenshot({path:join(output, mode+'-'+step+'.png'),fullPage:true});
@@ -22,9 +25,11 @@ try {
   await page.locator('#credential').fill(token);
   await button('连接工作台').click();
   await expect(page.getByText(sourceInstanceId,{exact:true})).toBeVisible({timeout:30000});
-  await button('JSON 试解析').click();
-  await button(mode==='local'?'独立来源':'混合来源').click();
-  await button('将字段和修订套用到当前 Kafka 来源').click();
+  if (stream.ref.streamId==='pump-pressure') {
+    await button('JSON 试解析').click();
+    await button(mode==='local'?'独立来源':'混合来源').click();
+    await button('将字段和修订套用到当前 Kafka 来源').click();
+  }
   await button('目录同步').click();
   await expect(button('导入文件')).toBeEnabled();
   await expect(panel).toContainText('流修订 1 解析修订 '+parserRevision);
@@ -41,10 +46,10 @@ try {
   }
 
   await load();
-  await expect(panel).toContainText('待映射 6 点');
+  await expect(panel).toContainText('待映射 '+targets.length+' 点');
   await expect(panel).toContainText('最近完整版本 7');
-  for (const id of ['D001','D002','D003']) for (const code of ['inlet','outlet']) {
-    await page.getByLabel(id+' '+code+' 采集点 ID',{exact:true}).fill(id+'-'+code);
+  for (const [id,code,point] of targets) {
+    await page.getByLabel(id+' '+code+' 采集点 ID',{exact:true}).fill(point);
   }
   await button('核对一级映射').click();
   await button('确认登记').click();
@@ -55,7 +60,7 @@ try {
     await expect(page.getByRole('status')).toContainText('一级映射已确认');
     await load();
     await expect(panel).toContainText('同版重读');
-    await expect(panel).toContainText('本地已确认 6 点');
+    await expect(panel).toContainText('本地已确认 '+targets.length+' 点');
     await expect(panel).toContainText('待映射 0 点');
     await expect(button('核对一级映射')).toHaveCount(0);
   }
@@ -68,5 +73,10 @@ try {
   expect(errors).toEqual([]);
   console.log(JSON.stringify({chrome:browser.version(),role,external,writes}));
 } finally {
+  if (record) {
+    await page.context().close();
+    await page.video().saveAs(join(output,role+'.webm'));
+    await page.video().delete();
+  }
   await browser.close();
 }

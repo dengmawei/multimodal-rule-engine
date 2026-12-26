@@ -1,0 +1,569 @@
+{
+  "chrome": "159.0.8154.113",
+  "checked": {
+    "657c5cd77b2afc29122141f5b94a1f4f002dffdd5ce3ef2a95803eeb481cf8eb": {
+      "duration": 16.32,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F1/writer.webm"
+      ]
+    },
+    "d3f9386fdbf0f9d4a5c6450adff0adf97f755e84d003a49b3b05c0248abc9ae8": {
+      "duration": 15.64,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F1/reader.webm"
+      ]
+    },
+    "989306d9140adb110cac6a6ecf0f6e34f8169427294d7989dac7c1c7bc49e52a": {
+      "duration": 137.36,
+      "width": 1440,
+      "height": 1040,
+      "paths": [
+        "local/F1/batch.webm",
+        "local/F2/batch.webm"
+      ]
+    },
+    "fd1dfe0e69c10a866ddabd9c1d618b7811ab2719c932b08faa815d8393317bfd": {
+      "duration": 17.6,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-switch.webm"
+      ]
+    },
+    "f8f8bd7f612ab25332f21d2e576075cfe25e054314976217b271f6bdff40bcdc": {
+      "duration": 129.24,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "local/F3/create.webm"
+      ]
+    },
+    "b4be142a4ccec51c7e37ffc5d4d9b9994bc7aa96bae61614844d0f13a0b1ad20": {
+      "duration": 2.28,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F3/reader.webm"
+      ]
+    },
+    "9fa90df83024f759c3f2e3f5ca98759cdd521b8ba771da9d3ddf64f41d351386": {
+      "duration": 16.6,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-again.webm"
+      ]
+    },
+    "2883ee4ccbd8ba058b3b69271803db9bf86042191211206ec77091c0ac1787b8": {
+      "duration": 16.48,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-back.webm"
+      ]
+    },
+    "d28eb8dcf7192bac84895ac11ab49a9195022193d234ab9a973e074be5196a14": {
+      "duration": 73.36,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-candidate.webm"
+      ]
+    },
+    "29b80601141595c838bf293e702b1ba54da833907f1cc1a0c7d2074f010e9c4e": {
+      "duration": 72.2,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-concurrent-release.webm"
+      ]
+    },
+    "cca88389cab578623498cff1f116f84ac6566d55b2ab2a8774c0755f743c5b37": {
+      "duration": 70.28,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-denied-release.webm"
+      ]
+    },
+    "8a960e7413261c773da60c4a10db5d3a8d8e76d645278a7ef5e886f9356a7215": {
+      "duration": 2,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-denied.webm"
+      ]
+    },
+    "3ca3a8be8addde5feac9eb5635a76ef3fe6757db34e36c45b1149e2b47aad9b4": {
+      "duration": 2.44,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-finish-old.webm"
+      ]
+    },
+    "23ecd3a22e26d9cd4a78f85c30aa8ee8104c6fd19f1f6bb1d332c5f3730d6888": {
+      "duration": 109.92,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-incompatible.webm"
+      ]
+    },
+    "20c4710d159150e6fd8ba2f936883c516ba5bd68be182cd1527542b965e26743": {
+      "duration": 76.4,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-initial.webm"
+      ]
+    },
+    "42fa622251111a15f13c3ef257edb40d66365ac806a55265e5f8e064607f163a": {
+      "duration": 32.68,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-new-run.webm"
+      ]
+    },
+    "08fa6f50de989c0b26855a66889a3ce3c8442f0a0ed3138731f8afd1d86f1b6d": {
+      "duration": 2.2,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-pause.webm"
+      ]
+    },
+    "37b0430a960bee153002d10a8e842b860b727802b3e499dbd6fe586650c338cc": {
+      "duration": 1.8,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-paused-binding.webm"
+      ]
+    },
+    "9beb2cb66bb6a09d9fbd8e9b24d6e0d1c02030004c2d593c41537a810f12c5c7": {
+      "duration": 3.08,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-previous.webm"
+      ]
+    },
+    "02da62ab5d216211d45766723d3070219a07c4f611e73b23c0685255cde3a7e8": {
+      "duration": 7.4,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-race.webm"
+      ]
+    },
+    "41ca8b37665e656f86f8b6e37d72c5b83d68838ab50d6df52f37260f9d83a0ce": {
+      "duration": 18.96,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-resume-binding.webm"
+      ]
+    },
+    "8004d73cd38c0bed7e99720596c11cdcbf0e3a08968bbc9d61be7b1162038131": {
+      "duration": 15.48,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-resume.webm"
+      ]
+    },
+    "80ba477405211f74643d2aae27f861130adad5cad3e8a5c09f2137d3a378dd46": {
+      "duration": 17.32,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-reverse.webm"
+      ]
+    },
+    "e9174f7f71e524940e903e5fc9d7afb15551f7aa0299396897957cff8535ecfb": {
+      "duration": 2,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-stop.webm"
+      ]
+    },
+    "54bb15adf14f7adb7769522cab76df165e5f8ee477f42bdbedaabba74af8ba57": {
+      "duration": 46.96,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "local/F3/transfer-timeout.webm"
+      ]
+    },
+    "175010146625cb7b2f7aeb8eb3d53f9c83824a8198b7886e069607c9efc1303d": {
+      "duration": 1.96,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F3/writer.webm"
+      ]
+    },
+    "af520d28f40d88b52c992aabe89124b827ff659e18e2ef7eaa264de00056a8d4": {
+      "duration": 1.72,
+      "width": 1440,
+      "height": 1000,
+      "paths": [
+        "local/F4/assets.webm"
+      ]
+    },
+    "e37139b3a27ccf018b4d52ca88067fa8a085c4fa2a24d9eb3e257bd23a51a017": {
+      "duration": 1.56,
+      "width": 390,
+      "height": 1000,
+      "paths": [
+        "local/F4/viewer.webm"
+      ]
+    },
+    "2b33f61ae919720d0143c1a013c99d9a93f4b0e781c5d6ac3ca5e264d9aee0c4": {
+      "duration": 3.4,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F4/reader.webm"
+      ]
+    },
+    "bfed7a19758f4dec5b4705c470185a2a9447de97f10f7746d296bcf62c1daed9": {
+      "duration": 2.08,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F4/writer.webm"
+      ]
+    },
+    "79a0aa6b73661a601b9ec084eb971636257e64e3b169322dbc3ed24b53dc02d0": {
+      "duration": 21.32,
+      "width": 1440,
+      "height": 1080,
+      "paths": [
+        "local/F5/diagnosis.webm",
+        "local/F6/diagnosis.webm"
+      ]
+    },
+    "75a1e6ff06174f5ebf3421a1f6d0e159d91510a3f842306eb0ee78fe889d98a0": {
+      "duration": 151.68,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "local/F5/create.webm"
+      ]
+    },
+    "f59422e9dd531632903ca4883647800a20dcb6dc8603d042c0687c1bd2efed8e": {
+      "duration": 54.88,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "local/F5/repair.webm"
+      ]
+    },
+    "905d7b9a87a5e1819888ad5c58b6174fd3f2e8cbd3eac4886fe1fb8cf9374536": {
+      "duration": 5.64,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F5/reader.webm"
+      ]
+    },
+    "9a44b912d3e49d4e8813aa8f2c06bb4e7e19773b505ea6f5ac2661e3b7be36d5": {
+      "duration": 2.44,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "local/F5/writer.webm"
+      ]
+    },
+    "9c7d8c3a7107561694121eec5dddf134c5665822fe05926d8eca395fac4f7b7e": {
+      "duration": 12.76,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F1/writer.webm"
+      ]
+    },
+    "ae818c26b234ddec4207da73f9d6e799c4ba3def377f10c1dda66cc04c48a020": {
+      "duration": 14.48,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F1/reader.webm"
+      ]
+    },
+    "e44ef8f9e9ac7606b55486ba3b135d356c8f2ef8de500da865144dc5e09fbb3a": {
+      "duration": 117.96,
+      "width": 1440,
+      "height": 1040,
+      "paths": [
+        "hybrid/F1/batch.webm",
+        "hybrid/F2/batch.webm"
+      ]
+    },
+    "0969996ea9420b36c3ebb1b03fb3474bc413ece2f097a8ccd4d8f59600e4a784": {
+      "duration": 14.36,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-switch.webm"
+      ]
+    },
+    "a7590395cfd23d15fc6c6ff5021fb5a67e9fbd939e64e13e16a614ce89dca800": {
+      "duration": 131.76,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "hybrid/F3/create.webm"
+      ]
+    },
+    "f4ea698b6cd472decfac63457706447934e885999d80f953178654cbaf81a6df": {
+      "duration": 4.28,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F3/reader.webm"
+      ]
+    },
+    "73eb88867cd8b4596c07e5a572e24db1740679fb5d043e03cbf6c276bee5f793": {
+      "duration": 13.48,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-again.webm"
+      ]
+    },
+    "59fb2e0ee14371f9123ef30071efa4aaa431902ed0c28a0bf6a6f4d951237a60": {
+      "duration": 16,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-back.webm"
+      ]
+    },
+    "910c7f11c53c27b7e806231902cff7fa92dfc4821e53d39bb98a12068c26fd0f": {
+      "duration": 79.24,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-candidate.webm"
+      ]
+    },
+    "953e45eca1e6b3bafdf5536672835d92d20eeebca12fed95a687eac8c14c6cca": {
+      "duration": 62.72,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-concurrent-release.webm"
+      ]
+    },
+    "49a68d92bc16047058517e63fc51a293b3db6ce2488830d7e4494b1317ae6242": {
+      "duration": 90.36,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-denied-release.webm"
+      ]
+    },
+    "fd8f32a3c9d893c5a5ffa5e452bd69d9ad517ba7d515c7ca4c9623f585087785": {
+      "duration": 2.48,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-denied.webm"
+      ]
+    },
+    "27d4d229e08da143dc0628320de67757587a05f581524c1727d69daea83aa101": {
+      "duration": 2,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-finish-old.webm"
+      ]
+    },
+    "680e350e82f897e4806e41174b6be5172027af6ffbef6ad910b6639ba5c33241": {
+      "duration": 81,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-incompatible.webm"
+      ]
+    },
+    "ed0dc381984aefa9a5913007842a36c968b5c78035d342dd39f0525653ab0b88": {
+      "duration": 79.88,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-initial.webm"
+      ]
+    },
+    "91d81f646d2eabd4036e9bb7f12bc41aede2bf70466c177432b9a519610e65d8": {
+      "duration": 31.28,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-new-run.webm"
+      ]
+    },
+    "540b428d2544fe2c8989050641bcbb20be087ced48d0b272fa62d385d3d896f7": {
+      "duration": 1.68,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-pause.webm"
+      ]
+    },
+    "3a1c819668f8c7414260fb9e63195f5b211d89c74ccdc74315db42d7e7006e2b": {
+      "duration": 2.04,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-paused-binding.webm"
+      ]
+    },
+    "33448693b98a00ecd7309211982d1334dfc3403464c76f267d2a4ad8ba5622a4": {
+      "duration": 2.36,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-previous.webm"
+      ]
+    },
+    "0b35c723180e8461075d61a34ae4c2115d23f687c6ffdc7034d48825fda4d618": {
+      "duration": 5.96,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-race.webm"
+      ]
+    },
+    "b5a1ba9d206ff482981cabd6e8c52eb7bae588660e36bbf79b53f2de4ef262a6": {
+      "duration": 13.4,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-resume-binding.webm"
+      ]
+    },
+    "405fcaae47e916eb88e3a18fab358f8f5b56035bcc976d6d42d6a55a607053c2": {
+      "duration": 12.08,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-resume.webm"
+      ]
+    },
+    "3df4537c88e5d000c6feed0d59ce3455b7903d6519a629e4c8ee72b7704d3304": {
+      "duration": 12.96,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-reverse.webm"
+      ]
+    },
+    "2ae717cca216a394232702829a82403729e5cedd928ddc6d7aaa2abd7c0b022e": {
+      "duration": 1.84,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-stop.webm"
+      ]
+    },
+    "aef7bee2b23b03fda45cb950ee334f5380affae1dbbe1daccb0f37da67f0cbc9": {
+      "duration": 46.08,
+      "width": 1440,
+      "height": 900,
+      "paths": [
+        "hybrid/F3/transfer-timeout.webm"
+      ]
+    },
+    "1dff37f2b152328f98893a72730926a84ceeecd550400e5ee1bb832c1f5464bc": {
+      "duration": 2.32,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F3/writer.webm"
+      ]
+    },
+    "02fbd3cd53c79b9a815d4b03183f46cc501ebe0baf34e776262669fa68916c80": {
+      "duration": 1.96,
+      "width": 1440,
+      "height": 1000,
+      "paths": [
+        "hybrid/F4/assets.webm"
+      ]
+    },
+    "5cb77c53526f6f81069684cf08e67428da25322dd7c0ec2bf803f37279a1ce88": {
+      "duration": 1.76,
+      "width": 390,
+      "height": 1000,
+      "paths": [
+        "hybrid/F4/viewer.webm"
+      ]
+    },
+    "9d7d88e7f922f9bb511d0027fe01f718a31f8dba8021144be0d203ec6afd8c31": {
+      "duration": 4.2,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F4/reader.webm"
+      ]
+    },
+    "0648d4f0f628cc79e681d2d92daa509108351aafdac52781500ed46505bf5441": {
+      "duration": 2.48,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F4/writer.webm"
+      ]
+    },
+    "4eee1274d62eea579721bc88a14c2c12ea0ce42aeacc0866b6316fc44fc5f62e": {
+      "duration": 17.28,
+      "width": 1440,
+      "height": 1080,
+      "paths": [
+        "hybrid/F5/diagnosis.webm",
+        "hybrid/F6/diagnosis.webm"
+      ]
+    },
+    "5e38260fc5e6e366ae4184942f554a81a18746b0c7e69700ecf7b3bcca7830dd": {
+      "duration": 123.52,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "hybrid/F5/create.webm"
+      ]
+    },
+    "5a91340e15a155da4cb32da761aa397b1df696dbfb3a0d01c8bbc8a78148c3cc": {
+      "duration": 46.76,
+      "width": 1440,
+      "height": 960,
+      "paths": [
+        "hybrid/F5/repair.webm"
+      ]
+    },
+    "a325e135df6be27746db43a24b205e93ac7e22a35b2a2f6558cf3f91646935e5": {
+      "duration": 4,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F5/reader.webm"
+      ]
+    },
+    "385236c9ea4d27a579845047f6dd24f44ab839c2e838b8a5818bb096f447f813": {
+      "duration": 2.32,
+      "width": 1366,
+      "height": 768,
+      "paths": [
+        "hybrid/F5/writer.webm"
+      ]
+    }
+  }
+}

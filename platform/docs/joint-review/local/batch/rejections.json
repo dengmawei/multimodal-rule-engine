@@ -1,0 +1,90 @@
+{
+  "stale": {
+    "code": "GRAPH_REVISION_CONFLICT"
+  },
+  "mismatch": {
+    "code": "PRESSURE_SCOPE_CHANGED"
+  },
+  "firstBlocker": {
+    "code": "EDGE_SOURCE_PORT_NOT_FOUND",
+    "severity": "ERROR",
+    "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+    "edgeId": "6b9a666e-1b8a-4a6f-94e7-26b5f8b57eff",
+    "portId": "missing",
+    "fieldPath": null
+  },
+  "impacts": [
+    {
+      "edge": {
+        "edgeId": "26d0f84d-0b79-4b4d-a9ac-a654057e98d8",
+        "from": {
+          "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+          "portId": "result"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "groupId",
+        "mean",
+        "memberCount"
+      ],
+      "affectedNodes": [
+        "f5b54b45-40d6-4361-b11a-3fcc43392edd"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "6b9a666e-1b8a-4a6f-94e7-26b5f8b57eff",
+        "from": {
+          "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+          "portId": "sample"
+        }
+      },
+      "reason": "EDGE_CHANGED",
+      "fields": [
+        "assetId",
+        "businessPointId",
+        "groupId",
+        "partition",
+        "position",
+        "subItem",
+        "temperature"
+      ],
+      "affectedNodes": [
+        "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+        "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+        "f5b54b45-40d6-4361-b11a-3fcc43392edd"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "7b5d4321-5344-4d9b-925b-cd4bb95a9987",
+        "from": {
+          "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+          "portId": "collection"
+        }
+      },
+      "reason": "UNRESOLVED",
+      "fields": [
+        "groupId",
+        "members"
+      ],
+      "affectedNodes": [
+        "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+        "f5b54b45-40d6-4361-b11a-3fcc43392edd"
+      ]
+    }
+  ]
+}

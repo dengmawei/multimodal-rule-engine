@@ -1,0 +1,644 @@
+{
+  "preview": {
+    "graphId": "78102b9d-448c-4085-9888-18df9d5ffaf9",
+    "saveId": "48cbfb19-51ed-44ce-9bab-43707f0094fe",
+    "revision": "1",
+    "inputFingerprint": "sha256:8c6e8018193505832a75fdea1982b47f3a304d9534704edb23bf6b9886ef52f3",
+    "analysis": {
+      "status": "VALID",
+      "diagnostics": [],
+      "nodes": [
+        {
+          "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+          "packageDigest": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+          "catalogGeneration": "2",
+          "validationAttempt": "3b23eb55-5a9c-4589-a21f-1879fb63688b",
+          "normalizedConfigJson": "{\"fieldPath\":\"properties.de\",\"parserRevision\":\"3\",\"snapshot\":{\"contentDigest\":\"sha256:ae43b77e08f95213d21d13720f586194020fd1d735fa29d8e19744ea4c85c558\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"sourceInstanceId\":\"kafka.t-j8gd4IQwqc9Dj3KjbmTw.CDdprapmQXeijiswyO5fuQ\",\"streamId\":\"pump-temperature\",\"streamRevision\":\"1\",\"templatePointId\":\"pump.driveTemperature\",\"timeField\":\"timestamp\",\"timeUnit\":\"ms\"}",
+          "ports": [
+            {
+              "portId": "reading",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "assetId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "businessPointId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "partition",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "position",
+                  "type": "INT64",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "subItem",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "temperature",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "reading"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "assetId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "businessPointId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "partition",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "position",
+                    "type": "INT64",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "subItem",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "temperature",
+                    "type": "FLOAT64",
+                    "unit": "℃",
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+                    "portId": "collection",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "members"
+                  },
+                  {
+                    "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+                    "portId": "sample",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+          "packageDigest": "sha256:9ea7c3b1e820dda97b239711452ebb9d73cc95793e51d6250758ffcda783e837",
+          "catalogGeneration": "2",
+          "validationAttempt": "49ac70a2-1449-4b48-bbe9-1639de1f2779",
+          "normalizedConfigJson": "{\"method\":\"ARITHMETIC_MEAN\",\"unit\":\"℃\",\"valueField\":\"temperature\",\"weight\":\"EQUAL_PER_ASSET\"}",
+          "ports": [
+            {
+              "portId": "average",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "mean",
+                  "type": "FLOAT64",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null
+                },
+                {
+                  "path": "memberCount",
+                  "type": "INT32",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "group-mean"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "mean",
+                    "type": "FLOAT64",
+                    "unit": "℃",
+                    "nullable": false
+                  },
+                  {
+                    "path": "memberCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+                    "portId": "sample",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "assetId"
+                  },
+                  {
+                    "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+                    "portId": "result",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  }
+                ]
+              }
+            },
+            {
+              "portId": "collection",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "complete-set"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "members",
+                    "type": "OBJECT[]",
+                    "unit": "℃",
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+          "packageDigest": "sha256:65a3171985e079c6db6837215850f3c66c79b0cb854582063dc6c61a5c7899db",
+          "catalogGeneration": "2",
+          "validationAttempt": "5bac9802-eec3-41a0-9db7-71ef7c6c3dc0",
+          "normalizedConfigJson": "{\"groupId\":\"G1\",\"memberKey\":\"assetId\",\"members\":[\"P101\",\"P102\"],\"missing\":\"WAIT_FOR_ALL\",\"selection\":\"LATEST_PER_MEMBER\",\"snapshot\":{\"contentDigest\":\"sha256:ae43b77e08f95213d21d13720f586194020fd1d735fa29d8e19744ea4c85c558\",\"groupId\":\"G1\",\"revision\":\"1\",\"spaceId\":\"space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2\"},\"trigger\":\"EACH_NEW_SAMPLE\",\"upperBound\":\"EXCLUSIVE\",\"validForMillis\":1.5E+4}",
+          "ports": [
+            {
+              "portId": "members",
+              "direction": "OUTPUT",
+              "fields": [
+                {
+                  "path": "groupId",
+                  "type": "STRING",
+                  "unit": null,
+                  "meaning": null,
+                  "kind": null
+                },
+                {
+                  "path": "members",
+                  "type": "ARRAY",
+                  "unit": "℃",
+                  "meaning": "驱动端温度",
+                  "kind": null,
+                  "outputSpec": {
+                    "type": "MEMBERS",
+                    "columns": [
+                      {
+                        "name": "assetId",
+                        "type": "STRING"
+                      },
+                      {
+                        "name": "businessPointId",
+                        "type": "STRING"
+                      },
+                      {
+                        "name": "partition",
+                        "type": "INT32"
+                      },
+                      {
+                        "name": "position",
+                        "type": "INT64"
+                      },
+                      {
+                        "name": "sampleTime",
+                        "type": "TIMESTAMP"
+                      },
+                      {
+                        "name": "subItem",
+                        "type": "STRING"
+                      },
+                      {
+                        "name": "temperature",
+                        "type": "FLOAT64"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "guidance": {
+                "kinds": [
+                  "complete-set"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "members",
+                    "type": "OBJECT[]",
+                    "unit": "℃",
+                    "nullable": false
+                  }
+                ],
+                "checks": [
+                  {
+                    "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+                    "portId": "collection",
+                    "code": "MATCH",
+                    "fieldPath": null
+                  },
+                  {
+                    "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+                    "portId": "result",
+                    "code": "EVENT_INCOMPATIBLE",
+                    "fieldPath": "mean"
+                  }
+                ]
+              }
+            },
+            {
+              "portId": "sample",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "reading"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "assetId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "businessPointId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "partition",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "position",
+                    "type": "INT64",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "subItem",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "temperature",
+                    "type": "FLOAT64",
+                    "unit": "℃",
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        },
+        {
+          "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+          "packageDigest": "sha256:18f6b5306d4ffd8c70c4a528d9af8e78b8d6423d646e927b771825da3087fe5d",
+          "catalogGeneration": "2",
+          "validationAttempt": "9d18eb11-f22a-475d-a449-7ed0ac62d72b",
+          "normalizedConfigJson": "{\"publish\":\"EVERY_RESULT\",\"ruleVersion\":\"V3\",\"targets\":[{\"bindingRevision\":\"7\",\"id\":\"A\"}]}",
+          "ports": [
+            {
+              "portId": "result",
+              "direction": "INPUT",
+              "guidance": {
+                "kinds": [
+                  "group-mean"
+                ],
+                "min": 1,
+                "max": 1,
+                "inheritedInputPort": null,
+                "requirements": [
+                  {
+                    "path": "groupId",
+                    "type": "STRING",
+                    "unit": null,
+                    "nullable": false
+                  },
+                  {
+                    "path": "mean",
+                    "type": "FLOAT64",
+                    "unit": "℃",
+                    "nullable": false
+                  },
+                  {
+                    "path": "memberCount",
+                    "type": "INT32",
+                    "unit": null,
+                    "nullable": false
+                  }
+                ],
+                "checks": []
+              }
+            }
+          ]
+        }
+      ],
+      "plan": {
+        "graphFingerprint": "sha256:0e501613d8fc84743abc5f30016307fa7dcc3bc50a0f03f30610f92cd69a47cf",
+        "planningInputFingerprint": "sha256:5bea6e4e106b4d578d5e9e769c97a32dc777e679553c8fa4fafbfc9ae35be43d",
+        "planFingerprint": "sha256:34e370d1ac627fec62e6c5cb97bec5a35ed8279631591a95b9160d1b3cc8894e",
+        "stages": [
+          {
+            "stageId": "stage-ca94519b819ae740eb5f35605c7e5b592ddb5e5e254a85b869953d3f9f38b0d4",
+            "nodeIds": [
+              "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e"
+            ],
+            "role": "SOURCE",
+            "internalEdges": [],
+            "keyDomain": "assets",
+            "keyFields": [
+              "entityKey"
+            ],
+            "timeProfile": "point-event-time-ms-v1",
+            "asyncMode": "NONE"
+          },
+          {
+            "stageId": "stage-063b8fa3350fee97a39b1244ff42e757be1decacc8dde0d8ea69784ab003890c",
+            "nodeIds": [
+              "cb7c3180-1d1b-4994-9390-7e9433a291e9"
+            ],
+            "role": "OPERATOR",
+            "internalEdges": [],
+            "keyDomain": "groups",
+            "keyFields": [
+              "groupId"
+            ],
+            "timeProfile": "point-event-time-ms-v1",
+            "asyncMode": "NONE"
+          },
+          {
+            "stageId": "stage-0bc0cf9c63ecdd9d2b0693698d90b9d3d43b0740c96a4bf0a8e6f8ad24cd53de",
+            "nodeIds": [
+              "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a"
+            ],
+            "role": "OPERATOR",
+            "internalEdges": [],
+            "keyDomain": "groups",
+            "keyFields": [
+              "groupId"
+            ],
+            "timeProfile": "point-event-time-ms-v1",
+            "asyncMode": "NONE"
+          },
+          {
+            "stageId": "stage-3d0573a3b95222372762bc09cccabe336950f6744ce3b4ab47160ab5541015b8",
+            "nodeIds": [
+              "f5b54b45-40d6-4361-b11a-3fcc43392edd"
+            ],
+            "role": "SINK",
+            "internalEdges": [],
+            "keyDomain": "groups",
+            "keyFields": [
+              "groupId"
+            ],
+            "timeProfile": "point-event-time-ms-v1",
+            "asyncMode": "NONE"
+          }
+        ],
+        "exchanges": [
+          {
+            "exchangeId": "exchange-c1d59ce43c9c44883825ba7357a642ec05809e2614401b0ff04b33f2cb2b0c20",
+            "edgeId": "26d0f84d-0b79-4b4d-a9ac-a654057e98d8",
+            "fromStage": "stage-0bc0cf9c63ecdd9d2b0693698d90b9d3d43b0740c96a4bf0a8e6f8ad24cd53de",
+            "toStage": "stage-3d0573a3b95222372762bc09cccabe336950f6744ce3b4ab47160ab5541015b8",
+            "mode": "FORWARD",
+            "orderingProfile": "ordered",
+            "fromPort": "average",
+            "toPort": "result",
+            "contractId": "group-mean-v1"
+          },
+          {
+            "exchangeId": "exchange-0abd76298934fbda338d1317eb42e1e2989d40c48aa0f52461eeef167f89aad5",
+            "edgeId": "6b9a666e-1b8a-4a6f-94e7-26b5f8b57eff",
+            "fromStage": "stage-ca94519b819ae740eb5f35605c7e5b592ddb5e5e254a85b869953d3f9f38b0d4",
+            "toStage": "stage-063b8fa3350fee97a39b1244ff42e757be1decacc8dde0d8ea69784ab003890c",
+            "mode": "KEY_BY",
+            "orderingProfile": "ordered",
+            "fromPort": "reading",
+            "toPort": "sample",
+            "contractId": "reading-v1"
+          },
+          {
+            "exchangeId": "exchange-f7e4f23b94352a3cae62c6d5fe33a042abc494aa07f5d52b7b5e73ec9ae8e0e0",
+            "edgeId": "7b5d4321-5344-4d9b-925b-cd4bb95a9987",
+            "fromStage": "stage-063b8fa3350fee97a39b1244ff42e757be1decacc8dde0d8ea69784ab003890c",
+            "toStage": "stage-0bc0cf9c63ecdd9d2b0693698d90b9d3d43b0740c96a4bf0a8e6f8ad24cd53de",
+            "mode": "FORWARD",
+            "orderingProfile": "ordered",
+            "fromPort": "members",
+            "toPort": "collection",
+            "contractId": "complete-set-v1"
+          }
+        ],
+        "terminals": []
+      }
+    }
+  },
+  "baselinePlanFingerprint": "sha256:34e370d1ac627fec62e6c5cb97bec5a35ed8279631591a95b9160d1b3cc8894e",
+  "firstBlocker": null,
+  "links": [
+    {
+      "edge": {
+        "edgeId": "26d0f84d-0b79-4b4d-a9ac-a654057e98d8",
+        "from": {
+          "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+          "portId": "average"
+        },
+        "to": {
+          "nodeId": "f5b54b45-40d6-4361-b11a-3fcc43392edd",
+          "portId": "result"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "group-mean-v1",
+      "targetRole": "group-mean-v1",
+      "requiredFields": [
+        "groupId",
+        "mean",
+        "memberCount"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "6b9a666e-1b8a-4a6f-94e7-26b5f8b57eff",
+        "from": {
+          "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+          "portId": "reading"
+        },
+        "to": {
+          "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+          "portId": "sample"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "reading-v1",
+      "targetRole": "reading-v1",
+      "requiredFields": [
+        "assetId",
+        "businessPointId",
+        "groupId",
+        "partition",
+        "position",
+        "subItem",
+        "temperature"
+      ]
+    },
+    {
+      "edge": {
+        "edgeId": "7b5d4321-5344-4d9b-925b-cd4bb95a9987",
+        "from": {
+          "nodeId": "cb7c3180-1d1b-4994-9390-7e9433a291e9",
+          "portId": "members"
+        },
+        "to": {
+          "nodeId": "97c9f44b-117e-4fc1-80c1-10bdfbc41c5a",
+          "portId": "collection"
+        }
+      },
+      "status": "CONNECTED",
+      "sourceRole": "complete-set-v1",
+      "targetRole": "complete-set-v1",
+      "requiredFields": [
+        "groupId",
+        "members"
+      ]
+    }
+  ],
+  "impacts": [],
+  "inputs": [
+    {
+      "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+      "groupId": "G1",
+      "denominator": 2,
+      "bindings": [
+        {
+          "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+          "portId": "reading",
+          "assetId": "P101",
+          "businessPointId": "bp101de"
+        },
+        {
+          "nodeId": "4bfee7d5-14b6-4ff6-b7c4-4e5c2f86567e",
+          "portId": "reading",
+          "assetId": "P102",
+          "businessPointId": "bp102de"
+        }
+      ]
+    }
+  ],
+  "pressureScope": null
+}

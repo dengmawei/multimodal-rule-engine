@@ -155,11 +155,17 @@ gewu.graph-workbench.result-target-grants={grants}
 gewu.run-preparation.enabled=true
 """, files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
 
-    if register:
+    import_catalog = getattr(env.tools, "import_catalog", None)
+    if register or import_catalog:
         # 先通过实际代理登记来源和资产。只有浏览器冻结了 R1，管理员才可批准这份快照。
         workbench, wb = start_workbench()
-        number = gateway(env, api, wb, preview=(*preview, pkg))
-        snapshot = register(number, space, tokens["reviewer"], cluster)
+        number = gateway(env, api, wb, preview=(*preview, pkg) if preview else None)
+        if register:
+            snapshot = register(number, space, tokens["reviewer"], cluster)
+        else:
+            # 联验从浏览器登记的目录开始。所有绑定和批准范围使用同一物理来源。
+            stream = import_catalog(env, number, space, tokens, topic)
+            snapshot = verify_assets(env, number, tokens, asset, stream, prepare_only=True)
         stop(workbench)
     else:
         snapshot = prepare_assets(env, api, space, tokens, topic, asset)
@@ -183,11 +189,13 @@ gewu.run-preparation.enabled=true
             config.update(ruleVersion=version, targets=config["targets"] + [dict(id="B", bindingRevision="1")])
             profile["bindings"].append(sink | dict(configJson=json.dumps(config)))
     write(Path(files["gewu.graph-workbench.profile-file"]), json.dumps(profile))
-    if register:
-        env.start("workbench-service", workbench.args, wb, cwd=env.root / "workbench-service")
+    if register or import_catalog:
+        # 后续改绑会再次重启工作台。交给调用方的必须是当前占有端口的进程。
+        workbench = env.start("workbench-service", workbench.args, wb, cwd=env.root / "workbench-service")
         registry.registered("workbench-service", wb)
-        return worker, dict(number=number, token=tokens["reviewer"], snapshot=snapshot)
-    workbench, wb = start_workbench()
+    else:
+        workbench, wb = start_workbench()
+
     if transfer:
         lifecycle.update(assets=tokens["assets"], workbench=workbench, wb=wb, registry=registry,
                          profile=Path(files["gewu.graph-workbench.profile-file"]))
@@ -198,7 +206,9 @@ gewu.run-preparation.enabled=true
     if scenario is not None:
         scenario.update(workbench=workbench, wb=wb, registry=registry, reader=tokens["reader"],
                         other=tokens["other"], editor=tokens["editor"])
-    number = gateway(env, api, wb, (space, observation["port"]) if observation else None)
+
+    if not (register or import_catalog):
+        number = gateway(env, api, wb, (space, observation["port"]) if observation else None)
     return worker, dict(number=number, token=tokens["reviewer"], snapshot=snapshot)
 
 

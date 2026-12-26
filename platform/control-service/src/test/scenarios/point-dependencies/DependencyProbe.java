@@ -33,26 +33,33 @@ class DependencyProbe {
     var root = Path.of(args[1]);
     var samples = args.length > 2 ? Path.of(args[3])
         : root.resolve("control-service/src/test/resources/point-dependencies");
-    if (args.length > 4) {
+    if (args.length > 4 && args[4].equals("project")) {
       project(assets.production(), access, samples);
       return;
     }
-    var stream = new DataStreamJsonCodec().readStream(Files.readString(root.resolve(
+    boolean registered = args.length > 4 && args[4].equals("registered");
+    var stream = new DataStreamJsonCodec().readStream(registered
+        ? Files.readString(samples.resolve("registered.json")) : Files.readString(root.resolve(
         "contract-json/src/test/resources/source-catalog/v1/local/stream.json"))
         .replace("plant-a", space.value()).replace("kafka.plantA.AAAAAAAAAAAAAAAAAAAAAQ", "sensors")
         .replace("pump-pressure", "pumps"));
     var grant = new AssetCatalog.Grant(new ReadScope(space, Set.of(new Identity("G1"))), true, true);
     var inlet = new Identity("raw.inlet");
     var outlet = new Identity("raw.outlet");
-    catalog.register(grant, stream, new Identity("device"), Map.of(
-        "properties.inlet", inlet, "properties.outlet", outlet));
+    if (!registered) {
+      catalog.register(grant, stream, new Identity("device"), Map.of(
+          "properties.inlet", inlet, "properties.outlet", outlet));
+    }
     assets.template(access, "pump", "0", "泵", List.of(new Spec("inlet", "入口", "inlet", "FLOAT64", "MPa"),
         new Spec("outlet", "出口", "outlet", "FLOAT64", "MPa")));
     assets.asset(access, "P101", "0", "泵", "pump", "1",
         List.of(new Inherited("inlet", "P101.inlet"), new Inherited("outlet", "P101.outlet")));
-    var origin = new Origin(space.value(), "pumps", "1", "1", "sensors");
-    assets.bind(access, "P101", "1", "P101.inlet", origin, inlet.value(), "device", "properties.inlet");
-    assets.bind(access, "P101", "2", "P101.outlet", origin, outlet.value(), "device", "properties.outlet");
+    var ref = stream.ref();
+    check(ref.spaceId().equals(space));
+    var origin = new Origin(space.value(), ref.streamId().value(), ref.streamRevision().value(),
+        ref.parserRevision().value(), ref.sourceInstanceId().value());
+    assets.bind(access, "P101", "1", "P101.inlet", origin, inlet.value(), "device", stream.fields().get(0).fieldPath());
+    assets.bind(access, "P101", "2", "P101.outlet", origin, outlet.value(), "device", stream.fields().get(1).fieldPath());
 
     var payload = Files.readAllBytes(samples.resolve("scoped-pressure.json"));
     var frozen = new ExecutionPlanCodec.Frozen(PackageDigest.ofBytes(payload),
@@ -104,7 +111,14 @@ class DependencyProbe {
       check(value.equals(epoch == 1 ? "0.70" : "0.65"));
       events.add(new PointActivity.Event(epoch, result.path("updateId").asString().substring(7),
           sample.toString(), value, null, null));
-      registry.observe(access, owner, key, new PointActivity.Window("7", epoch, epoch, now, events, List.of()));
+      // 联验单独注入游标边界。点值、原时间和事件 ID 必须取自已提交的两笔更新。
+      List<PointActivity.Cursor> cursors = List.of();
+      if (epoch == 2 && Files.isRegularFile(folder.resolve("registered.json"))) {
+        cursors = List.of(new PointActivity.Cursor("resident", PointActivity.Mode.RESIDENT, 0, 2, 0, 0),
+            new PointActivity.Cursor("first", PointActivity.Mode.FIRST, 1, 2, 0, 0),
+            new PointActivity.Cursor("restored", PointActivity.Mode.RESTORED, 0, 2, 1, 2));
+      }
+      registry.observe(access, owner, key, new PointActivity.Window("7", epoch, epoch, now, events, cursors));
     }
 
     try {

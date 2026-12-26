@@ -1,0 +1,102 @@
+{
+  "stage": "transfer-initial",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "4b1f26d8-104d-4651-b433-3d735c3453fe",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:bb964612f9c705381b7cd797b2f00f53430b08ce738a3d16723ce247ab2e8d04",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "IDLE",
+        "revision": "1",
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    },
+    {
+      "receipt": {
+        "requestId": "d3e0bc23-8374-4abb-b92a-ab9c7056ef7a",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:bb964612f9c705381b7cd797b2f00f53430b08ce738a3d16723ce247ab2e8d04",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "2",
+        "effectiveOperation": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba"
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+    "controlRevision": "2",
+    "published": {
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "release-d8083920-144e-474c-ba2f-9883b1801550",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:bb964612f9c705381b7cd797b2f00f53430b08ce738a3d16723ce247ab2e8d04"
+    },
+    "run": {
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:bb964612f9c705381b7cd797b2f00f53430b08ce738a3d16723ce247ab2e8d04"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP"
+    ],
+    "operationId": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+    "transfer": {
+      "nextPosition": "0",
+      "partitions": [
+        {
+          "stageId": "8733c52b-8e77-4b32-bba2-eb63a8bbe3f7",
+          "partitionId": "G1",
+          "startPosition": "0",
+          "nextPosition": "0",
+          "commitSeq": "0",
+          "frameDigest": "sha256:eedb561a57d4f97561fea8346d895c7e1b1dac954ce6721c08cc5b727a441933"
+        }
+      ],
+      "frameDigest": "sha256:eedb561a57d4f97561fea8346d895c7e1b1dac954ce6721c08cc5b727a441933",
+      "segments": [],
+      "commitSeq": "0",
+      "deliveries": []
+    }
+  }
+}
