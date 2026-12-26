@@ -56,16 +56,23 @@ public class RawBackupConfiguration {
     }
 
     if (tasks.isEmpty()) throw new IllegalArgumentException("ENABLED_RAW_SOURCE_REQUIRED");
-    return new BackupWorkers(tasks.values());
+    return new BackupWorkers(tasks);
   }
 
   // 避免备份线程池被 Spring 当成通用执行器。关闭时中断阻塞读取，由消费线程释放各自的客户端。
-  static final class BackupWorkers implements AutoCloseable {
+  public static final class BackupWorkers implements AutoCloseable {
+    private final Map<Source, KafkaRawBackup> tasks;
+
+    public Optional<KafkaRawBackup> find(Source source) {
+      return Optional.ofNullable(tasks.get(source));
+    }
+
     private final ExecutorService workers;
 
-    BackupWorkers(Collection<KafkaRawBackup> tasks) {
+    BackupWorkers(Map<Source, KafkaRawBackup> tasks) {
+      this.tasks = Map.copyOf(tasks);
       workers = Executors.newFixedThreadPool(tasks.size(), runnable -> new Thread(runnable, "raw-backup"));
-      tasks.forEach(workers::execute);
+      tasks.values().forEach(workers::execute);
     }
 
     @Override public void close() {

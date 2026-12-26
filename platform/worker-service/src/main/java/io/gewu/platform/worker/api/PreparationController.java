@@ -1,6 +1,10 @@
 package io.gewu.platform.worker.api;
 
 import org.springframework.core.env.Environment;
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.SourceCatalog.Source;
+import io.gewu.platform.plan.BackupObservation;
+import io.gewu.platform.worker.config.RawBackupConfiguration.BackupWorkers;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
@@ -35,9 +39,11 @@ public final class PreparationController {
   private final PassiveOperatorLoader loader;
   private final byte[] token;
   private final Environment environment;
+  private final Optional<BackupWorkers> backups;
 
   public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local,
-      Environment environment) {
+      Environment environment, Optional<BackupWorkers> backups) {
+    this.backups = backups;
     this.environment = environment;
     this.ledger=ledger;
     this.loader=loader;
@@ -54,6 +60,21 @@ public final class PreparationController {
     var enabled = capabilities.isBlank() ? Set.<String>of() : Set.of(capabilities.split(","));
     return reply(200, new PointAdmission.Host(
         ledger.identity(), enabled, ledger.availableSlots()));
+  }
+
+  /** 仅汇报本宿主实际装配的备份任务，不向控制面暴露 Kafka 或存储凭据。 */
+  @PostMapping(path="/backup-observation", consumes="application/json")
+  public ResponseEntity<BackupObservation> backup(HttpServletRequest request) throws IOException {
+    var query = readAsync(request, BackupObservation.Query.class);
+    if (!ledger.identity().workerId().equals(query.workerId()))
+      throw new ProtocolFailure("WORKER_TARGET_MISMATCH", 409);
+
+    var source = new Source(new Identity(query.spaceId()), new Identity(query.sourceInstanceId()));
+    var report = backups.flatMap(workers -> workers.find(source))
+        .map(task -> task.observe(query))
+        .orElseGet(() -> new BackupObservation(query, BackupObservation.State.DISABLED,
+            System.currentTimeMillis(), null));
+    return reply(200, report);
   }
 
   @GetMapping("/identity")

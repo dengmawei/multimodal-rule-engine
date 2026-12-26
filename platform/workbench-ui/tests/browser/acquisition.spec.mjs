@@ -162,6 +162,31 @@ for (const width of [1440,390]) {
   });
 }
 
+test('备份重试与原文冲突保留已确认时间，失联时不得继续报告已启用',async ({page}) => {
+  const state = await setup(page);
+  await page.setViewportSize({width:390,height:844});
+  const now = Date.parse('2026-12-22T02:03:04Z');
+  await page.clock.install({time:now});
+  const backup = {state:'RETRYING',observedAtMillis:String(now),validUntilMillis:String(now+120000),
+    committedAtMillis:String(now-30000)};
+  state.observation = {formatVersion:1,source:{spaceId:'plant-a',sourceInstanceId:'kafka.lab.tempA'},backup};
+  await login(page);
+  const channel = page.locator('dl div').filter({hasText:'原始备份'});
+  await expect(channel).toContainText('备份重试中');
+  await expect(channel).toContainText('10:02:34');
+  backup.state = 'CONFLICT';
+  await button(page,'刷新来源').click();
+  await expect(channel).toContainText('原文冲突 · 已停止');
+  await expect(channel).toContainText('10:02:34');
+  await capture(page,'conflict-390');
+  state.observation = undefined;
+  await button(page,'刷新来源').click();
+  await expect(page.getByLabel('来源观测')).toContainText('已核对实例');
+  await expect(channel).toContainText('观测中断 · 未知');
+  await expect(channel).toContainText('10:03:04');
+  await expect(channel).not.toContainText('已关闭');
+});
+
 test('授权列表移除原主题后，新来源连接失败不得显示原实例及观测',async ({page}) => {
   const state = await setup(page);
   const now = Date.now();

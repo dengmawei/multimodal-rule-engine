@@ -5,6 +5,11 @@ import io.gewu.platform.asset.AssetCatalog;
 import io.gewu.platform.asset.AssetManagement;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.AcquisitionService;
+import io.gewu.platform.control.application.PointSessions;
+import io.gewu.platform.control.application.SourceObservation;
+import io.gewu.platform.control.client.HttpWorkerPreparationClient;
+import org.springframework.beans.factory.ObjectProvider;
+import java.time.Duration;
 import io.gewu.platform.control.application.PointDependencyGuard;
 import io.gewu.platform.control.application.CatalogSynchronization;
 import io.gewu.platform.control.application.CatalogSynchronization.Route;
@@ -76,6 +81,23 @@ public class AcquisitionConfiguration {
         .map(Route::topic).collect(Collectors.toSet());
     return new AcquisitionService(space, authority::authorizeAcquisition,
         new KafkaAcquisitionSource(broker, topics), catalog, external);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "gewu.acquisition.enabled", havingValue = "true")
+  SourceObservation sourceObservation(Environment env, ObjectProvider<PointSessions> sessions) throws IOException {
+    var local = sessions.getIfAvailable();
+    var owner = env.getRequiredProperty("gewu.acquisition.backup-worker-id");
+    if (owner.isBlank()) return new SourceObservation(local == null ? (s, i) -> null : local::lastReceived, "", null);
+    if (!env.getRequiredProperty("gewu.run-start.worker-enabled", Boolean.class))
+      throw new IllegalArgumentException("BACKUP_WORKER_REQUIRED");
+
+    // 仅在部署方确认整个采集空间由该固定 Worker 独占备份时启用。短超时不影响运行命令的预算。
+    var settings = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
+    var client = new HttpWorkerPreparationClient(ControlPersistence.required(settings, "worker.origin"),
+        ControlPersistence.required(settings, "worker.token"), Duration.ofSeconds(2));
+    return new SourceObservation(local == null ? (s, i) -> null : local::lastReceived,
+        new Identity(owner).value(), client::backup);
   }
 
   record Sources(Map<String, Route> routes, String credentialsFile) {}
