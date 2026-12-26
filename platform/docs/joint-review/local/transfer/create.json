@@ -1,0 +1,101 @@
+{
+  "stage": "create",
+  "decisions": [
+    {
+      "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139",
+      "decision": {
+        "code": "PUBLISHABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "graphRevision": "1",
+      "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+      "phase": "PUBLISH"
+    },
+    {
+      "planFingerprint": "sha256:0f8f5dc3cf4e9fadd0aa8dd07384dc159deeb64fb05e375e9742edc58ab24139",
+      "decision": {
+        "code": "STARTABLE",
+        "nodeIds": [],
+        "added": [],
+        "removed": [],
+        "missing": [],
+        "bindingChanges": [],
+        "trafficWarning": true
+      },
+      "graphRevision": "1",
+      "graphId": "046073b0-fa41-4528-8575-78959f65f089",
+      "phase": "START"
+    }
+  ],
+  "previews": [
+    {
+      "status": "INVALID",
+      "codes": [
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "INPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "INPUT_CARDINALITY",
+        "OUTPUT_CARDINALITY",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "VALID",
+      "codes": []
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "VALIDITY_INVALID",
+        "BLOCKED_BY_UPSTREAM",
+        "BLOCKED_BY_UPSTREAM",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "INVALID",
+      "codes": [
+        "VALIDITY_SCOPE_DENIED",
+        "BLOCKED_BY_UPSTREAM",
+        "BLOCKED_BY_UPSTREAM",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING",
+        "PLAN_NODE_PROOF_MISSING"
+      ]
+    },
+    {
+      "status": "VALID",
+      "codes": []
+    }
+  ],
+  "graph": "046073b0-fa41-4528-8575-78959f65f089"
+}

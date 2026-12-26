@@ -1,3 +1,4 @@
+import {reviewPage, finishReview} from './proxy-review/record.mjs';
 import {chromium, expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
@@ -5,7 +6,7 @@ import {join} from 'node:path';
 import {checkReport,reasons} from '../../src/graph/outputs/point-dependencies.js';
 
 // 浏览器与 API 均只连接本轮回环代理。凭据从标准输入读取，不进 URL、截图和报告。
-const {number, space, tokens, output} = JSON.parse(readFileSync(0, 'utf8'));
+const {number, space, tokens, output, subscriptions} = JSON.parse(readFileSync(0, 'utf8'));
 const origin = 'http://127.0.0.1:' + number;
 const base = '/api/control/spaces/' + space + '/assets';
 const dependencies = base + '/instances/P101/points/P101.dp/dependencies';
@@ -28,7 +29,7 @@ async function request(page, role, path, plan, status) {
 }
 
 async function inspect(role, width) {
-  const page = await browser.newPage({viewport: {width, height: 1000}});
+  const page = await reviewPage(browser,role,{viewport: {width, height: 1000}});
   page.setDefaultTimeout(25000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -55,6 +56,14 @@ async function inspect(role, width) {
     await expect(panel.locator('.impact-path').last()).toContainText('P101.extra');
     await expect(panel.locator('.impact-path').last()).toContainText('已预留');
     assert.equal(detail.activity.position, '2');
+    if (subscriptions) {
+      const readers = detail.activity.subscriptions;
+      assert.deepEqual(readers.map(r => [r.mode,r.state,r.count,r.recovered]), [
+        ['RESIDENT','CURRENT',2,0], ['FIRST','CURRENT',1,0], ['RESTORED','CURRENT',2,1]
+      ]);
+      await expect(panel.locator('.reader')).toHaveCount(3);
+      await expect(panel).toContainText('已追平 · 补读 1 次');
+    }
     for (const role of ['inlet', 'outlet']) {
       const edges = detail.upstream.filter(e => e.from.businessPointId === 'P101.' + role && e.phase === 'BOUND');
       assert.deepEqual(edges.map(e => e.kind).sort(), ['REQUIRED', 'STATE', 'TRIGGER', 'VALIDITY', 'VALUE']);
@@ -123,5 +132,5 @@ try {
   assert.deepEqual(await request(writer, 'assets', dependencies, undefined, 200), report.assets.detail);
   writeFileSync(join(output, 'browser.json'), JSON.stringify(report, null, 2) + '\n');
 } finally {
-  await browser.close();
+  await finishReview(browser);
 }

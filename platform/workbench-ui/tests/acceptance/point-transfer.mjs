@@ -1,3 +1,4 @@
+import {reviewPage, finishReview} from './proxy-review/record.mjs';
 import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -6,7 +7,7 @@ import {button} from './asset-flow.mjs';
 
 const {number,snapshot,token,output,stage,graph,run,version,changed,expected,operation,monitor,lose}=JSON.parse(readFileSync(0,'utf8'));
 const browser=await chromium.launch({channel:'chrome',headless:true});
-const page=await browser.newPage({viewport:{width:1440,height:900}});
+const page=await reviewPage(browser,stage,{viewport:{width:1440,height:900}});
 page.setDefaultTimeout(85000);
 const space=snapshot.ref.spaceId;
 const origin='http://127.0.0.1:'+number;
@@ -165,4 +166,4 @@ try{
   console.log('failed',stage,await page.locator('[role=alert]').allTextContents());
   await shot('failure-'+stage);
   throw error;
-}finally{await browser.close();}
+}finally{await finishReview(browser);}

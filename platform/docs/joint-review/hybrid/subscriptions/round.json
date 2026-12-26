@@ -1,0 +1,192 @@
+{
+  "mode": "hybrid",
+  "chain": "subscriptions",
+  "started": "2026-12-26T11:03:55.024814+00:00",
+  "finished": "2026-12-26T11:07:54.608545+00:00",
+  "facts": {
+    "round": "26bd463d6ecb",
+    "plan": {
+      "sha256": "f2f62189ce7f55a32f4cd70de3ed77e56b80c657a95de75c13530c4afc3a9bbf",
+      "packages": {
+        "asset.input": "7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57",
+        "asset.associate": "b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198",
+        "field.arithmetic": "530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e",
+        "gewu.result.publish": "ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5"
+      }
+    },
+    "mysql": {
+      "version": "8.0.46",
+      "schemas": {
+        "package": {
+          "migrations": 20,
+          "tables": 25
+        },
+        "control": {
+          "migrations": 45,
+          "tables": 75
+        },
+        "workbench": {
+          "migrations": 7,
+          "tables": 15
+        },
+        "asset": {
+          "migrations": 9,
+          "tables": 22
+        }
+      },
+      "denied1142": 24
+    },
+    "pressure-1": {
+      "slots": 2,
+      "healthy": 1,
+      "pid": 36348,
+      "sdk": "sha256:c8264144e0d52072ca61879d9fa20f44bdf4fef10b5274bf82804d84b6fbfb47"
+    },
+    "pressure-2": {
+      "slots": 1,
+      "healthy": 2,
+      "pid": 32828,
+      "sdk": "sha256:c8264144e0d52072ca61879d9fa20f44bdf4fef10b5274bf82804d84b6fbfb47"
+    },
+    "fault": {
+      "worker": "pressure-1",
+      "pid": 36348,
+      "exitCode": 1
+    },
+    "journal": {
+      "decisions": [
+        {
+          "worker": "pressure-1",
+          "capabilities": [
+            "BOUNDED_MAP_STATE_V1",
+            "KEYED_STATE_V1",
+            "PORT_DISCOVERY_V1",
+            "SAMPLING_GROUP_V1"
+          ],
+          "session": "session-efa00e9f97867fa2e27fead6023946816c9fd07ac9a133c0c66b3e9f485fe886",
+          "event": "admission",
+          "slots": 2
+        },
+        {
+          "worker": "pressure-2",
+          "capabilities": [
+            "BOUNDED_MAP_STATE_V1",
+            "KEYED_STATE_V1",
+            "PORT_DISCOVERY_V1",
+            "SAMPLING_GROUP_V1"
+          ],
+          "session": "session-86a88c857536b223d346a3a1cf988e8e27b3bf0aa294eee95e7aba34d7537b95",
+          "event": "admission",
+          "slots": 1
+        },
+        {
+          "input": "sha256:f80a3541f8668f417cbaaa8b66db776b43dffff57e9a821a927f2d79a888267b",
+          "restoredThrough": 0,
+          "worker": "pressure-1",
+          "event": "candidate",
+          "position": 0,
+          "delta": "sha256:32d05ae79c788d7ff2797bd0a9a6b05a2dd2785c9a945bb39db9f12853398685",
+          "epoch": 1
+        },
+        {
+          "input": "sha256:c7c9e099372db1f05251c2ea5b287a16061f96211df028209040b866f4ede17d",
+          "restoredThrough": 1,
+          "worker": "pressure-1",
+          "event": "candidate",
+          "position": 1,
+          "delta": "sha256:2451d2594cbc9e5c7560fe912bec8cde8d7d9c17517fefa7312e89af04a1b3a3",
+          "epoch": 1
+        },
+        {
+          "firstPausedPollToGrantMillis": 1105,
+          "graceMillis": 1000,
+          "to": "pressure-2",
+          "from": "pressure-1",
+          "pausedPolls": 5,
+          "event": "takeover"
+        },
+        {
+          "submit": "PARTITION_FENCED",
+          "before": "UNKNOWN",
+          "after": "NOT_COMMITTED",
+          "event": "oldAttempt"
+        },
+        {
+          "input": "sha256:c7c9e099372db1f05251c2ea5b287a16061f96211df028209040b866f4ede17d",
+          "restoredThrough": 1,
+          "worker": "pressure-2",
+          "event": "candidate",
+          "position": 1,
+          "delta": "sha256:2451d2594cbc9e5c7560fe912bec8cde8d7d9c17517fefa7312e89af04a1b3a3",
+          "epoch": 2
+        },
+        {
+          "epoch": 2,
+          "commitSeq": 2,
+          "nextPosition": 2,
+          "event": "replay"
+        }
+      ],
+      "committed": [
+        {
+          "eventTime": {
+            "epochSeconds": 1798070400,
+            "nanoAdjustment": 0
+          },
+          "fieldTimes": {
+            "value": {
+              "epochSeconds": 1798070400,
+              "nanoAdjustment": 0
+            }
+          },
+          "fields": {
+            "value": 0.7
+          },
+          "objectId": "P101",
+          "outputId": "output-eb3581812ed1208952226f5d7d4fa45f8a5165e2c20a3ecf68bafd76dd4715b8",
+          "resultTime": {
+            "epochSeconds": 1798070400,
+            "nanoAdjustment": 0
+          },
+          "units": {
+            "value": "MPa"
+          },
+          "kind": "VALUE",
+          "nodeId": "point",
+          "updateId": "sha256:20f5e4d5692816029b33acb2967a141cb30fb1825544eb24e2ab3f21bda39671"
+        },
+        {
+          "eventTime": {
+            "epochSeconds": 1798070401,
+            "nanoAdjustment": 0
+          },
+          "fieldTimes": {
+            "value": {
+              "epochSeconds": 1798070401,
+              "nanoAdjustment": 0
+            }
+          },
+          "fields": {
+            "value": 0.65
+          },
+          "objectId": "P101",
+          "outputId": "output-626cb3d9bac2a5ed39a5d5d37baf0b41e4e71c5504731f7e770c5c6e5a93e8e4",
+          "resultTime": {
+            "epochSeconds": 1798070401,
+            "nanoAdjustment": 0
+          },
+          "units": {
+            "value": "MPa"
+          },
+          "kind": "VALUE",
+          "nodeId": "point",
+          "updateId": "sha256:589c471e79ec9da47d2606a7db3ccf561a01b711f7197c0a11cbf26b4bb53bf1"
+        }
+      ]
+    },
+    "projection": {
+      "late": "STALE_POINT_WINDOW",
+      "pendingDecision": "UNKNOWN"
+    }
+  }
+}

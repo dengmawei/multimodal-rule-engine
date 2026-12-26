@@ -1,3 +1,4 @@
+import {reviewPage, finishReview} from './proxy-review/record.mjs';
 import {chromium,expect} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -7,7 +8,7 @@ const {number,space,token,reader,editor,output,explain}=JSON.parse(readFileSync(
 const origin='http://127.0.0.1:'+number;
 const browser=await chromium.launch({channel:'chrome'});
 const viewport={width:1440,height:1040};
-const page=await browser.newPage({viewport,recordVideo:explain?{dir:output,size:viewport}:undefined});
+const page=await reviewPage(browser,'batch',{viewport,recordVideo:explain?{dir:output,size:viewport}:undefined});
 page.setDefaultTimeout(15000);
 const click=name=>page.getByRole('button',{name,exact:true}).click();
 const box=page.getByRole('dialog');
@@ -165,6 +166,6 @@ try {
   await shot('error');
   throw e;
 } finally {
-  await page.context().close();
-  await browser.close();
+  if (!process.env.PROXY_REVIEW_VIDEO) await page.context().close();
+  await finishReview(browser);
 }

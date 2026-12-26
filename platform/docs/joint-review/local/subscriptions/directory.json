@@ -1,0 +1,189 @@
+{
+  "mode": "local",
+  "origin": {
+    "clusterId": "lXNRLcH_RN-MP7wgFzWVMw",
+    "partitions": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "topic": "pressure-bb2e5a0bcc4f",
+    "sourceInstanceId": "kafka.lXNRLcH_RN-MP7wgFzWVMw.p4eeRP4KSpuI26U5Jifbsw",
+    "topicId": "p4eeRP4KSpuI26U5Jifbsw"
+  },
+  "sessions": [
+    {
+      "chrome": "159.0.8154.113",
+      "role": "reader",
+      "external": [],
+      "writes": [
+        [
+          "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+          403
+        ]
+      ]
+    },
+    {
+      "chrome": "159.0.8154.113",
+      "role": "writer",
+      "external": [],
+      "writes": [
+        [
+          "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+          200
+        ]
+      ]
+    }
+  ],
+  "stream": {
+    "formatVersion": 1,
+    "ref": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.lXNRLcH_RN-MP7wgFzWVMw.p4eeRP4KSpuI26U5Jifbsw",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "1"
+    },
+    "fields": [
+      {
+        "fieldPath": "properties.inlet",
+        "pointCode": "inlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      },
+      {
+        "fieldPath": "properties.outlet",
+        "pointCode": "outlet",
+        "type": {
+          "kind": "primitive",
+          "data": "FLOAT64"
+        },
+        "unit": "MPa"
+      }
+    ]
+  },
+  "points": [
+    [
+      "D102",
+      "inlet",
+      "D102.inlet"
+    ],
+    [
+      "D102",
+      "outlet",
+      "D102.outlet"
+    ],
+    [
+      "D103",
+      "inlet",
+      "D103.inlet"
+    ],
+    [
+      "D103",
+      "outlet",
+      "D103.outlet"
+    ],
+    [
+      "device",
+      "inlet",
+      "raw.inlet"
+    ],
+    [
+      "device",
+      "outlet",
+      "raw.outlet"
+    ]
+  ],
+  "proxy": 54023,
+  "gateway": 54008,
+  "audit": [
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/topics",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "404",
+      "404"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "404",
+      "404"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+      "403",
+      "403"
+    ],
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/topics",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "404",
+      "404"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "404",
+      "404"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "200",
+      "200"
+    ]
+  ]
+}

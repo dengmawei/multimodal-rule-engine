@@ -1,0 +1,110 @@
+{
+  "stage": "transfer-denied",
+  "commands": [
+    {
+      "receipt": {
+        "requestId": "06c6a5da-323b-49bd-b1a8-fd0debbf655c",
+        "action": "ACTIVATE",
+        "controlRevision": "3",
+        "operationId": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+        "runScope": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+        "version": "V3",
+        "ownerEpoch": "1",
+        "effectiveVersion": null,
+        "nextPosition": null,
+        "phase": "REJECTED",
+        "reason": "RUN_PACKAGE_REFERENCE_INACTIVE",
+        "instance": null,
+        "revision": null,
+        "effectiveOperation": null
+      },
+      "writes": 1,
+      "lose": false,
+      "replay": "identical"
+    }
+  ],
+  "after": {
+    "graphId": "81b2a573-42a1-43bf-8aed-8851641fa22e",
+    "controlRevision": "3",
+    "published": {
+      "version": "V4-denied",
+      "targets": [
+        "A R7",
+        "B R1"
+      ],
+      "id": "release-40d710bb-40cd-4b94-b6da-e929f58b375f",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "2",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:505d5ff14359aa3f30d8b48bfdb7f7dc2dbd897145884ac9b34eae26de8ac37b"
+    },
+    "run": {
+      "version": "V3",
+      "targets": [
+        "A R7"
+      ],
+      "id": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "snapshotRevision": "1",
+      "graphRevision": "1",
+      "groupId": "G1",
+      "changes": [],
+      "planFingerprint": "sha256:bb964612f9c705381b7cd797b2f00f53430b08ce738a3d16723ce247ab2e8d04"
+    },
+    "instance": "RUNNING",
+    "reason": null,
+    "ownerEpoch": "1",
+    "actions": [
+      "PAUSE",
+      "STOP",
+      "ACTIVATE"
+    ],
+    "operationId": "run-a3b255f7-d050-4aa5-9c49-e398d8e6faba",
+    "transfer": {
+      "nextPosition": "2",
+      "partitions": [
+        {
+          "stageId": "8733c52b-8e77-4b32-bba2-eb63a8bbe3f7",
+          "partitionId": "G1",
+          "startPosition": "0",
+          "nextPosition": "2",
+          "commitSeq": "2",
+          "frameDigest": "sha256:75a62c6514b331303a6a559eb604e7b79e0e42ec33fe73b7d884f7d44c298cef",
+          "lastPosition": "1",
+          "stateOnly": false
+        }
+      ],
+      "frameDigest": "sha256:75a62c6514b331303a6a559eb604e7b79e0e42ec33fe73b7d884f7d44c298cef",
+      "segments": [],
+      "commitSeq": "2",
+      "deliveries": [
+        {
+          "effectId": "effect-b1da83b85b0c97f23aad1245027f49efac2ea64ce99184748f87f2ceb27389be",
+          "outputId": "output-173f25e7d897b798a3321fce759eaa5ea0840dccfcc158ee9a4de88c388bf36d",
+          "targetId": "A",
+          "payloadDigest": "sha256:68f68ac1e565ac2b9474f9c9b1a5ea13c22d70d0e3fbccc00138d5c028a0eb35",
+          "state": "ACKNOWLEDGED",
+          "receiptId": "receipt-5d3a5ef1ab59796571e3e2b1edc120a52f23da88affa44542f6f2331a941483e",
+          "bindingVersion": "7",
+          "attemptId": "attempt-ddb50c60979deecb25cc7adc67fc00eadf9d8d6968d5a0500b666b754f208c86"
+        }
+      ]
+    },
+    "ACTIVATE": {
+      "from": "V3",
+      "to": "V4-denied",
+      "affected": [],
+      "differences": [
+        "新增目标 B 绑定 1"
+      ]
+    }
+  }
+}

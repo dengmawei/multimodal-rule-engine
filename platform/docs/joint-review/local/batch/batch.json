@@ -1,0 +1,109 @@
+{
+  "initial": {
+    "total": 100,
+    "ready": 98,
+    "issues": {
+      "P061": "OUTLET_MISSING",
+      "P062": "DIRECT_REPORT"
+    },
+    "scope": null
+  },
+  "changes": {
+    "added": [
+      "P061"
+    ],
+    "removed": [],
+    "changed": [
+      "P063",
+      "P064",
+      "P065",
+      "P066",
+      "P067",
+      "P068",
+      "P069",
+      "P070",
+      "P071",
+      "P072",
+      "P073",
+      "P074",
+      "P075",
+      "P076",
+      "P077",
+      "P078",
+      "P079",
+      "P080",
+      "P081",
+      "P082",
+      "P083",
+      "P084",
+      "P085",
+      "P086",
+      "P087",
+      "P088",
+      "P089",
+      "P090",
+      "P091",
+      "P092",
+      "P093",
+      "P094",
+      "P095",
+      "P096",
+      "P097",
+      "P098",
+      "P099",
+      "P100"
+    ]
+  },
+  "sources": [
+    {
+      "id": "pressure-G1",
+      "revision": "1",
+      "seconds": null
+    },
+    {
+      "id": "pressure-G2",
+      "revision": "2",
+      "seconds": 20
+    }
+  ],
+  "sourceRevision": "2",
+  "counts": [
+    60,
+    39
+  ],
+  "receipts": [
+    {
+      "graphId": "4ebdd890-52f5-47a2-b0a7-6e576917c441",
+      "index": 0,
+      "requestId": "sha256:cc0830a87445dc4250dc2ca3b9303ad4824c23abfee7a20f50c7fb5433ecad97",
+      "resultRevision": "0",
+      "sourceGraphId": "5cb948d6-abc1-4e75-b5d4-e8003a148e8e",
+      "sourceRevision": "2"
+    },
+    {
+      "graphId": "7b8ef4e2-321d-48a2-9a6e-8ab8c8db601f",
+      "index": 1,
+      "requestId": "sha256:4b0982e4485fd90779127ff72a0fe62b9a0615edec3c9c866604e74d71db00ad",
+      "resultRevision": "0",
+      "sourceGraphId": "5cb948d6-abc1-4e75-b5d4-e8003a148e8e",
+      "sourceRevision": "2"
+    }
+  ],
+  "secondWriteDenied": true,
+  "concurrentRetry": {
+    "graphId": "7b8ef4e2-321d-48a2-9a6e-8ab8c8db601f",
+    "index": 1,
+    "requestId": "sha256:4b0982e4485fd90779127ff72a0fe62b9a0615edec3c9c866604e74d71db00ad",
+    "resultRevision": "0",
+    "sourceGraphId": "5cb948d6-abc1-4e75-b5d4-e8003a148e8e",
+    "sourceRevision": "2"
+  },
+  "firstReplay": {
+    "graphId": "4ebdd890-52f5-47a2-b0a7-6e576917c441",
+    "index": 0,
+    "requestId": "sha256:cc0830a87445dc4250dc2ca3b9303ad4824c23abfee7a20f50c7fb5433ecad97",
+    "resultRevision": "0",
+    "sourceGraphId": "5cb948d6-abc1-4e75-b5d4-e8003a148e8e",
+    "sourceRevision": "2"
+  }
+}

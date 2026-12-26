@@ -1,0 +1,141 @@
+{
+  "verified": [
+    {
+      "source": 0,
+      "partition": 0,
+      "offset": 0,
+      "sha256": "256a1fb93f5d5b0d33682f3f987ba7b29a1172cee04d077713fd21ce8a7e59e9"
+    },
+    {
+      "source": 0,
+      "partition": 0,
+      "offset": 1,
+      "sha256": "256a1fb93f5d5b0d33682f3f987ba7b29a1172cee04d077713fd21ce8a7e59e9"
+    },
+    {
+      "source": 0,
+      "partition": 0,
+      "offset": 2,
+      "sha256": "eba118401a89af79e9dd6152ee2ddb9b002b6c926e70640989cdd697544411a6"
+    },
+    {
+      "source": 0,
+      "partition": 0,
+      "offset": 3,
+      "sha256": "e3cda13ca1e5762f7744bb762635ed79c99d3a6a66f222398a995f21c0cf2b30"
+    },
+    {
+      "source": 0,
+      "partition": 1,
+      "offset": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": 0,
+      "partition": 1,
+      "offset": 1,
+      "sha256": null
+    },
+    {
+      "source": 1,
+      "partition": 0,
+      "offset": 0,
+      "sha256": "ce13aa1ae14045383129a31e16207a626ce2ec4c6057a9b3394035fed031ad90"
+    },
+    {
+      "source": 1,
+      "partition": 0,
+      "offset": 1,
+      "sha256": "ce13aa1ae14045383129a31e16207a626ce2ec4c6057a9b3394035fed031ad90"
+    },
+    {
+      "source": 1,
+      "partition": 0,
+      "offset": 2,
+      "sha256": "6e97fcb4eec87a07df8f113a4911adb6ba6f510cc82f67f9eff955f12b873a03"
+    }
+  ],
+  "storage": {
+    "version": "25.3.6.56",
+    "database": "gewu_raw_test_a7860f5ed2ad",
+    "ddl": "9242efb7a7afedf2685c524f7db295e820931196aacd800e4d272eca085fd886",
+    "worker": "5ddb59389c5f0b90e6125afd8431987467eb462e21ecfa1c73f4a3053c86a2dd",
+    "ttlDays": 30
+  },
+  "registration": {
+    "instances": [
+      "kafka.01yhNjPOSxyR4oGapWJpLw.csCIpJOBTfSKa4YXlrfaYg",
+      "kafka.01yhNjPOSxyR4oGapWJpLw.ucZY1EWIS-KWZw-vxp-7Ng",
+      "kafka.01yhNjPOSxyR4oGapWJpLw.haDAysHGTf6M_lpOSmKRHA"
+    ],
+    "enabled": [
+      true,
+      true,
+      false
+    ]
+  },
+  "offline": {
+    "local": [
+      null,
+      null
+    ],
+    "hybrid": [
+      3,
+      null
+    ],
+    "formal": [
+      1,
+      null
+    ]
+  },
+  "recovered": {
+    "local": [
+      3,
+      null
+    ],
+    "positions": 6
+  },
+  "lostAck": {
+    "local": [
+      3,
+      null
+    ],
+    "positions": 7
+  },
+  "restart": {
+    "local": [
+      4,
+      2
+    ],
+    "hybrid": [
+      3,
+      null
+    ],
+    "disabled": [
+      null,
+      null
+    ],
+    "formal": [
+      1,
+      null
+    ],
+    "effectEnd": [
+      0,
+      0
+    ],
+    "inserted": 9,
+    "positions": 9
+  },
+  "conflict": {
+    "local": [
+      4,
+      2
+    ],
+    "hybrid": [
+      4,
+      null
+    ],
+    "stored": "original",
+    "refused": "different"
+  }
+}

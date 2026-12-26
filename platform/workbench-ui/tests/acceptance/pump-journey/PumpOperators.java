@@ -41,8 +41,13 @@ public final class PumpOperators implements AutoCloseable {
   public PumpOperators(String mode, JsonNode scope) throws Exception {
     assertTrue(Set.of("local", "hybrid").contains(mode));
     this.scope = scope;
-    stream = new DataStreamJsonCodec().readStream(Files.readString(Path.of(
+    // 代理联验沿用本轮控制服务回读的物理来源，固定响应回归仍使用原样本。
+    var contract = new DataStreamJsonCodec();
+    var sample = contract.readStream(Files.readString(Path.of(
         "contract-json/src/test/resources/source-catalog/v1", mode, "stream.json")));
+    stream = scope.has("registeredStream") ? contract.readStream(scope.get("registeredStream").toString()) : sample;
+    assertEquals(sample.fields(), stream.fields());
+    assertEquals(sample.ref().parserRevision(), stream.ref().parserRevision());
     evidence.put("stream", stream.ref());
     owner = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory("pump-operators-"));
   }
@@ -116,9 +121,9 @@ public final class PumpOperators implements AutoCloseable {
       String publish = point ? "\"EVERY_RESULT\"" : "\"PERIODIC\",\"periodMillis\":5000";
       for (String target : point ? new String[]{object + "." + field} : targets) {
         var resource = new ConfigurationJsonCodec().canonicalize("""
-            {"spaceId":"plant-a","objectId":"%s","bindingRevision":"1","kind":"%s",
+            {"spaceId":"%s","objectId":"%s","bindingRevision":"1","kind":"%s",
              "fields":{"%s":{"type":"FLOAT64","unit":"MPa"}}}
-            """.formatted(object, kind, field));
+            """.formatted(part.spaceId().value(), object, kind, field));
         var binding = new ResourceSnapshot(id(target), ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
             resource.fingerprint(), resource.value(), Set.of(point ? "point.write" : "result.publish"));
         var config = """
@@ -196,6 +201,30 @@ public final class PumpOperators implements AutoCloseable {
     assertFalse(members.containsKey(id("P062")));
     return new AssetBindingSnapshotJsonCodec().freezeRoles(stream.ref().spaceId(), GROUP, REV,
         new MultiRoleSnapshot.Content(Set.of(stream), templates, Map.of(), members, points));
+  }
+
+  public Identity spaceId() { return stream.ref().spaceId(); }
+
+  // 功率为独立的三泵受控输入。实际运行冻结属性算子，逐泵等权，不能按总功率相除。
+  public void checkPower(Partition part) throws Exception {
+    var frozen = snapshot(75);
+    var input = load(part, FIELD, "asset-input", "source", "power-input",
+        new InputContracts(Map.of()), resource(frozen));
+    var arithmetic = load(part, FIELD, "field-arithmetic", "load", "load",
+        edges(input.node(), Map.of("input", "power")), resource(frozen));
+    assertEquals(Map.of(GROUP, frozen.ref().contentDigest()), arithmetic.node().fixedDependencies());
+    var runner = arithmetic.runner();
+    var loads = new ArrayList<Double>();
+    var readings = List.of(60d, 50d, 24d);
+    for (int i = 0; i < readings.size(); i++) {
+      var group = sample(frozen, "P10" + (i+1), i, i * 1000L, Map.of("power", readings.get(i)));
+      var result = calculate(runner, group, input.source(group).get(0).event().value());
+      loads.add(((Float64Value) result.payload().field("load").value()).value());
+    }
+    assertEquals(List.of(80d, 50d, 80d), loads);
+    double mean = loads.stream().mapToDouble(Double::doubleValue).average().orElseThrow();
+    assertEquals(70d, mean);
+    evidence.put("powerSample", Map.of("snapshot", frozen.ref(), "kW", readings, "percent", loads, "mean", mean));
   }
 
   public List<Step> produce(Partition part) throws Exception {
