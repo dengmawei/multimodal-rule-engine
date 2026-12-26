@@ -239,6 +239,8 @@ Vue 中“规则编排”与“算子配置”共用管理入口。Nginx 保持�
 
 [均温运行诊断](../docs/run-diagnosis/README.md)复用 `gewu.run-start.enabled`、`READ,RUN_VIEW` 和同源控制服务代理。`GET /api/control/spaces/{space}/runs` 只读取当前控制实例已登记的分区，部署时须路由到实际持有者。未登记的分区不会自动发现。原回执查证使用宿主提供的冻结绑定，无需向浏览器配置目标地址或密钥。
 
+[运行节点限时取样](../docs/run-diagnosis/limited-capture/README.md)默认关闭。启用时在 Nacos 设置 `gewu.run-start.diagnostic-capture-enabled=true`，用户需有 READ、RUN_VIEW 和 SAMPLE_RESULT_READ。外置 `sample.result-fields` 必须包含 entityKey、eventTime 和所有输入角色。只允许已确认分区的授权样本进入本页，转隔离试算另验调试权限。
+
 查看样本结果须在同一组织空间授予 `READ,SAMPLE_RESULT_READ`，并在控制服务的仓库外运行配置中填写 `sample.result-fields`。留空关闭结果读取。字段以逗号分隔，支持具体的 `payload.<字段>`、`trace.<字段>` 以及 `entityKey`、`eventTime`、`quality`、`recordKind`、`change`。载荷只支持逐个投影标量字段，原始业务身份、追踪、事件时间及质量字段分别明确准入。字段策略在当前控制服务部署范围内生效，账户授权仍按精确组织空间校验。
 
 工业模板结果按 `recordKind` 展示。需要在已有白名单中保留 `recordKind,entityKey,eventTime,quality`，并按本环境允许查看的业务字段合并下面各项。缺少授权的字段在页面显示未知。
