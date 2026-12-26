@@ -1,0 +1,4 @@
+# 主机和运行参数按采集时字节计算摘要，跨平台检出保留原换行。
+host.csv -text whitespace=cr-at-eol
+run.json -text whitespace=cr-at-eol
+*.gz binary

@@ -1,0 +1,66 @@
+{
+  "history": {
+    "summarySha256": "99f318cbb29b9d0e9083f1cb9dc1ed77be75c73603a43b7b42b8e2c89c602b3f",
+    "curveSha256": "14a57857b6f8e0cece9ade7a7cc64127493b37ffebd43848d92b2db6447a1164",
+    "loadPoints": 3600,
+    "peak": {
+      "timeUs": 1593000231,
+      "source": 7964950,
+      "committed": 7908300,
+      "A": 7908200,
+      "B": 7908100,
+      "gap": 56850,
+      "beforeCommit": 56650,
+      "afterCommit": 200
+    },
+    "sampledDeadline": {
+      "timeUs": "3600000881",
+      "phase": "deadline",
+      "issued": "17999950",
+      "broker": "17999946",
+      "committed": "17993500",
+      "A": "17993500",
+      "B": "17993458",
+      "heapBytes": "953935152"
+    },
+    "exact": {
+      "planned": 18000000,
+      "source": 17999946,
+      "committed": 17993500,
+      "ack": {
+        "A": 17993500,
+        "B": 17993400
+      },
+      "both": 17993400,
+      "gap": 6600,
+      "beforeSource": 54,
+      "beforeCommit": 6446,
+      "afterCommit": 100,
+      "rate": 4998.17,
+      "passed": false
+    },
+    "final": {
+      "A": 18000000,
+      "B": 18000000
+    },
+    "finalGap": 0,
+    "drainAfterLastSendUs": 1224746,
+    "reportedBSendToAckP99Us": 10526406,
+    "receiptsBytes": 5059992357,
+    "receiptsSha256": "b31b7776fdc30f787b02be09dfe951fb5f4714193e1af3de58ec1c4f0d0a5494",
+    "originalMatched": false,
+    "individuallyRechecked": false
+  },
+  "budgets": {
+    "inputsPerHour": 18000000,
+    "temperature": 18000000,
+    "mixed": {
+      "pressure": 18000000,
+      "snapshot": 72000,
+      "energy": 600000
+    },
+    "mixedTotal": 18672000,
+    "minutePeak": 15100,
+    "legacyResponsibilities": 36000000
+  }
+}
