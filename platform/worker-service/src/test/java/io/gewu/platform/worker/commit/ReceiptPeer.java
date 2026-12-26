@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 各目标独占监听端口和账本。请求日志包括失败与重复，效果表只计首次生效。 */
 final class ReceiptPeer implements AutoCloseable {
@@ -27,6 +28,8 @@ final class ReceiptPeer implements AutoCloseable {
   private final String token = UUID.randomUUID().toString();
   private final Set<String> fenced = new HashSet<>();
   final Target target;
+  final AtomicInteger posts = new AtomicInteger();
+  final AtomicInteger storedCount = new AtomicInteger();
   final List<Request> requests = new CopyOnWriteArrayList<>();
   final Map<String, Effect> effects = Collections.synchronizedMap(new LinkedHashMap<>());
   final CountDownLatch stored = new CountDownLatch(1);
@@ -42,6 +45,7 @@ final class ReceiptPeer implements AutoCloseable {
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 8);
     server.setExecutor(pool);
     server.createContext("/effects/", this::handle);
+    server.createContext("/effect-batches", this::batch);
     server.start();
   }
 
@@ -52,6 +56,58 @@ final class ReceiptPeer implements AutoCloseable {
 
   HttpDelivery.Route route(int count) {
     return new HttpDelivery.Route(client(Capability.LOOKUP, 1, 3000), count, 1024);
+  }
+
+  HttpTarget batchClient() {
+    return new HttpTarget(target, "http://127.0.0.1:" + server.getAddress().getPort(), token,
+        Duration.ofSeconds(5), Capability.LOOKUP, 1, true);
+  }
+
+  private record Row(String effectId, String attemptId, String payloadDigest, String payload) {}
+
+  private void batch(HttpExchange exchange) throws IOException {
+    try (exchange) {
+      var headers = exchange.getRequestHeaders();
+      if (!"POST".equals(exchange.getRequestMethod()) || !("Bearer " + token).equals(headers.getFirst("Authorization"))
+          || !target.targetId().value().equals(headers.getFirst("X-Gewu-Target-Id"))) {
+        respond(exchange, 403, null);
+        return;
+      }
+      posts.incrementAndGet();
+      var rows = WorkerPreparationCodec.read(exchange.getRequestBody().readAllBytes(), Row[].class);
+      var reply = new LinkedHashMap<String, Proof>();
+      for (var row : rows) {
+        var bytes = Base64.getDecoder().decode(row.payload());
+        if (!PackageDigest.ofBytes(bytes).value().equals(row.payloadDigest())) {
+          respond(exchange, 409, null);
+          return;
+        }
+        var body = new String(bytes, UTF_8);
+        var effect = effects.computeIfAbsent(row.effectId(), key -> new Effect(
+            new Proof(target.targetId().value(), key, row.payloadDigest(),
+                "saved-" + target.targetId().value() + "-" + storedCount.incrementAndGet()), body, row.attemptId()));
+        if (!body.equals(effect.payload())) {
+          respond(exchange, 409, null);
+          return;
+        }
+        reply.put(row.effectId(), effect.proof());
+      }
+
+      if (fault == Fault.SLOW) {
+        stored.countDown();
+        try {
+          if (!release.await(20, TimeUnit.SECONDS)) return;
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+      if (fault == Fault.LOST) return;
+      if (fault == Fault.ABSENT) reply.remove(rows[0].effectId());
+      if (fault == Fault.WRONG_TARGET)
+        reply.put(rows[0].effectId(), new Proof("other", rows[0].effectId(), rows[0].payloadDigest(), "wrong"));
+      respond(exchange, 200, reply);
+    }
   }
 
   private void handle(HttpExchange exchange) throws IOException {

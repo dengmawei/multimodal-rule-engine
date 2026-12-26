@@ -1,0 +1,77 @@
+{
+  "scenario": "steady",
+  "seconds": 180,
+  "planned": 144000,
+  "received": 144000,
+  "sentBytes": 11216010,
+  "lastSendUs": 180003506,
+  "brokerP99FloorMs": 20,
+  "committed": 144000,
+  "uncommitted": 0,
+  "targets": {
+    "A": {
+      "gap": 0,
+      "unknown": 0,
+      "effects": 144000,
+      "held": 0,
+      "pending": 0,
+      "confirmed": 144000,
+      "deadlineAck": 143800,
+      "sendToCommitP99Us": 434993,
+      "commitToAckP99Us": 833192,
+      "sendToAckP99Us": 1153599
+    },
+    "B": {
+      "gap": 0,
+      "unknown": 0,
+      "effects": 144000,
+      "held": 0,
+      "pending": 0,
+      "confirmed": 144000,
+      "deadlineAck": 143800,
+      "sendToCommitP99Us": 434993,
+      "commitToAckP99Us": 853804,
+      "sendToAckP99Us": 1195526
+    }
+  },
+  "cpuMeanPct": 31.16,
+  "peakProbeMiB": 1045,
+  "peakBrokerMiB": 476,
+  "overlapSamples": 0,
+  "hourEligible": false,
+  "capacityPassed": false,
+  "peakBrokerMinusCommit": 400,
+  "deadline": {
+    "timeUs": "180003545",
+    "phase": "deadline",
+    "issued": "144000",
+    "broker": "143992",
+    "committed": "143900",
+    "A": "143811",
+    "B": "143800",
+    "heapBytes": "569433984"
+  },
+  "maxHeapBytes": 772752528,
+  "batches": 1440,
+  "stages": {
+    "computeUs": {
+      "sum": 19618040,
+      "p99": 66951
+    },
+    "commitUs": {
+      "sum": 35821604,
+      "p99": 66527
+    },
+    "extraUs": {
+      "sum": 0,
+      "p99": 0
+    },
+    "deliveryUs": {
+      "sum": 0,
+      "p99": 0
+    }
+  },
+  "limitingStage": null,
+  "receiptsBytes": 38111503,
+  "receiptsSha256": "09cff2bb9675c44f34ba6541f6910732d17cc307900328bd7d68563f4a891021"
+}

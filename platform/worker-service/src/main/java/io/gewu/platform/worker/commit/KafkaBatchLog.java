@@ -126,14 +126,25 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
   }
 
   @Override public void append(Entry entry, Runnable recheck) {
-    var bytes = encode(entry);
-    if (!entry.equals(WorkerPreparationCodec.read(bytes, Entry.class))) {
-      throw new IllegalArgumentException("JOURNAL_ENCODING_MISMATCH");
+    appendAll(List.of(entry), recheck);
+  }
+
+  /** 同轮预留或结算共用一次事务，保留每条 v1 日志的编码、顺序与换权重放语义。 */
+  @Override public void appendAll(List<Entry> entries, Runnable recheck) {
+    var records = new ArrayList<ProducerRecord<byte[], byte[]>>();
+    for (var entry : entries) {
+      var bytes = encode(entry);
+      if (!entry.equals(WorkerPreparationCodec.read(bytes, Entry.class))) {
+        throw new IllegalArgumentException("JOURNAL_ENCODING_MISMATCH");
+      }
+      records.add(new ProducerRecord<>(log.topic(), log.partition(), null, bytes));
     }
 
     producer.beginTransaction();
     try {
-      producer.send(new ProducerRecord<>(log.topic(), log.partition(), null, bytes)).get(30, SECONDS);
+      var sends = records.stream().map(producer::send).toList();
+      producer.flush();
+      for (var send : sends) send.get(30, SECONDS);
       recheck.run();
     } catch (InterruptedException failure) {
       Thread.currentThread().interrupt();

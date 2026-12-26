@@ -82,6 +82,8 @@ def record(process, output, exclude, tmp):
 def run(args):
     if not (args.kafka / "kafka_2.13-4.1.2.jar").is_file():
         raise ValueError("需要本地 Kafka 4.1.2 依赖目录")
+    if args.batch and args.seconds >= 1800 and shutil.disk_usage(ROOT).free < 24 * 1024**3:
+        raise RuntimeError("批量长测需预留至少 24 GiB 本机空间")
     if shutil.disk_usage(ROOT).free < 8 * 1024**3:
         raise RuntimeError("本机临时卷可用空间不足 8 GiB")
     args.output.mkdir(parents=True, exist_ok=False)
@@ -91,6 +93,8 @@ def run(args):
         (tmp / "target").mkdir()
         cp = compile_probe(tmp)
         flags = ["-Xmx2048m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8"]
+        if args.batch:
+            flags.extend(["-Dload.batch=true", "-Dload.rate=" + str(args.rate)])
         if args.small_segment:
             flags.append("-Dload.transactionSegmentBytes=1048576")
         cmd = ["java", *flags, "-ea", "-Dload.snapshot=" + str(SNAPSHOT), cp,
@@ -131,10 +135,16 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=["steady", "hot", "diagnosis", "trial"], default="steady")
     parser.add_argument("--seconds", type=int, default=3600)
     parser.add_argument("--cooldown", type=int, default=30)
+    parser.add_argument("--batch", action="store_true", help="双目标独立批量交付")
+    parser.add_argument("--rate", type=int, default=5000, help="批量模式每秒输入，须为 100 的倍数")
     parser.add_argument("--smoke", action="store_true", help="仅用于不计入正式结果的短测")
     parser.add_argument("--small-segment", action="store_true", help="仅短测复现事务状态段滚动")
     parser.add_argument("--exclude", help="同机错峰的另一个工作区目录名")
     options = parser.parse_args()
+    if options.rate not in range(100, 5001, 100) or (not options.batch and options.rate != 5000):
+        parser.error("仅批量模式可改速率，须为 100 至 5000 的整百数")
+    if options.batch and options.scenario not in {"steady", "hot"}:
+        parser.error("批量模式仅支持均匀和同键")
     if options.smoke and options.seconds > 10:
         parser.error("短测最多 10 秒")
     if options.small_segment and not options.smoke:
