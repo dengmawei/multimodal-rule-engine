@@ -1,0 +1,201 @@
+{
+  "rawSha256": "fc85eb13e404a899c83646899c969ea26daa0fd1bbb5a8b3124306f6d17e3512",
+  "hostSha256": "d0b02f454a07763259f6473eb589a8a431f0d6d3aeedf9405746a203637d1106",
+  "runSha256": "02029d5e601d8664dff87200743b77308b37839ea6671216b698a9e2bc610c62",
+  "columns": [
+    "second",
+    "dueNs",
+    "sendNs",
+    "sentNs",
+    "receiveNs",
+    "bookedNs",
+    "ackNs"
+  ],
+  "overlapSamples": 23,
+  "cpuMeanPct": 35.22,
+  "cpuPeakPct": 57.0,
+  "phases": {
+    "cold/input": {
+      "planned": 10000,
+      "dueNs": 10000,
+      "sendNs": 10000,
+      "sentNs": 10000,
+      "receiveNs": 10000,
+      "bookedNs": 10000,
+      "ackNs": 10000,
+      "finalAck": 10000,
+      "maxSendBlockNs": 669000,
+      "lastAckNs": -2007535600,
+      "sendP99LagNs": 2466500,
+      "roundTripP99Ns": 1673600,
+      "peakLagNs": 4396600,
+      "sentRate": 5000.0,
+      "plannedRate": 5000.0,
+      "unconfirmedAtCutoff": 0
+    },
+    "warm/input": {
+      "planned": 10000,
+      "dueNs": 10000,
+      "sendNs": 10000,
+      "sentNs": 10000,
+      "receiveNs": 10000,
+      "bookedNs": 10000,
+      "ackNs": 10000,
+      "finalAck": 10000,
+      "maxSendBlockNs": 459700,
+      "lastAckNs": -8466700,
+      "sendP99LagNs": 1992000,
+      "roundTripP99Ns": 1967900,
+      "peakLagNs": 4405000,
+      "sentRate": 5000.0,
+      "plannedRate": 5000.0,
+      "unconfirmedAtCutoff": 0
+    },
+    "measure/input": {
+      "planned": 50000,
+      "dueNs": 50000,
+      "sendNs": 50000,
+      "sentNs": 50000,
+      "receiveNs": 50000,
+      "bookedNs": 50000,
+      "ackNs": 50000,
+      "finalAck": 50000,
+      "maxSendBlockNs": 1285200,
+      "lastAckNs": 9991919200,
+      "sendP99LagNs": 1845000,
+      "roundTripP99Ns": 1722800,
+      "peakLagNs": 10216700,
+      "sentRate": 5000.0,
+      "plannedRate": 5000.0,
+      "unconfirmedAtCutoff": 0
+    }
+  },
+  "perSecond": [
+    [
+      -4,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      -3,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      -2,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      -1,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      0,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      1,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      2,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      3,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      4,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      5,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      6,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      7,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      8,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ],
+    [
+      9,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000
+    ]
+  ]
+}
