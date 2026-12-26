@@ -49,18 +49,100 @@ public final class PumpJourney {
 
     List<Step> append(PartitionJournal journal, List<Step> steps) {
       var batch = new PartitionBatch(permit(6), journal.head(), id("batch-" + journal.head().commitSeq()), VERSION, steps);
-      assertEquals(Outcome.COMMITTED, journal.submit(batch).outcome());
+      assertEquals(Outcome.COMMITTED, journal.submit(journal.preparePoints(batch)).outcome());
       return journal.committed(journal.head().commitSeq()).steps();
     }
 
-    List<Step> replay(List<Step> steps, Map<String, Object> evidence) {
-      try (var writer = open(6)) { append(writer, steps); }
-      try (var reader = open(7)) {
-        var committed = reader.committed(1).steps();
-        assertEquals(steps, committed);
-        evidence.put(part.stageId().value(), reader.head());
-        return committed;
+    /** 从冻结范围绑定点流。消费者入口单独持有游标，换代回读的交接消息决定下游可使用的原行。 */
+    record Transfer(List<Step> committed, List<Step> received) {}
+
+    Transfer transfer(Run target, List<Step> steps, String field, Map<String, Object> evidence) throws Exception {
+      var consumer = target.part;
+      var ingress = new Run(kafka, kafka.newLog(), new Partition(consumer.spaceId(), consumer.runScope(),
+          consumer.version(), id("point-input"), consumer.partitionId()));
+      var definitions = new LinkedHashMap<Identity, PointStream.Binding>();
+      for (var step : steps) {
+        for (var update : step.points()) {
+          var asset = step.trigger().groupId();
+          var key = new MultiRoleSnapshot.BusinessPointKey(part.spaceId(), asset, update.point());
+          definitions.putIfAbsent(asset, new PointStream.Binding(update.point(), key, new Revision("1"),
+              id("out-" + update.point().value()), field, 15000, Set.of()));
+        }
       }
+      var bindings = List.copyOf(definitions.values());
+      var access = new PointStream.Access() {
+        public void requireWrite(Permit owner, PointStream.Binding binding) {
+          assertEquals(part, owner.partition());
+          assertTrue(bindings.contains(binding));
+        }
+        public void requireRead(Permit owner, PointStream.Binding binding, Identity reader) {
+          requireWrite(owner, binding);
+          assertEquals(consumer.runScope(), reader);
+        }
+      };
+      var routes = new HashMap<Identity, PointSubscription.Route>();
+      var attempts = new ArrayList<PartitionBatch>();
+      try (var writer = open(6); var down = ingress.open(6)) {
+        var stream = writer.trackPoints(permit(6), bindings, access);
+        for (var binding : bindings) {
+          var asset = binding.point().assetId();
+          if (field.equals("mean") && !asset.equals(id("GB20"))) continue;
+          var route = new PointSubscription.Route(part, binding.point(), binding.revision(),
+              consumer.stageId(), consumer.partitionId());
+          routes.put(asset, route);
+          new PointSubscription(down, ingress.permit(6), route, attempts::add).start(stream, java.time.Instant.EPOCH);
+        }
+        append(writer, steps);
+      }
+      List<Step> committed;
+      try (var reader = open(7); var down = ingress.open(7)) {
+        var stream = reader.trackPoints(permit(7), bindings, access);
+        committed = reader.committed(1).steps();
+        assertEquals(steps.size(), committed.size());
+        var subscriptions = new HashMap<Identity, PointSubscription>();
+        for (var entry : routes.entrySet()) {
+          var sub = new PointSubscription(down, ingress.permit(7), entry.getValue(), attempts::add);
+          sub.resume(stream);
+          subscriptions.put(entry.getKey(), sub);
+        }
+        // 每次按输入表选择一个点，保留跨点顺序。缺失、去重或串点均不能靠原始表补齐。
+        for (int i = 0; i < steps.size(); i++) {
+          var step = committed.get(i);
+          assertEquals(steps.get(i).points(), step.points());
+          var sub = subscriptions.get(step.trigger().groupId());
+          if (sub != null && !step.points().isEmpty()) sub.poll(stream, 1);
+        }
+        evidence.put(part.stageId().value(), reader.head());
+      }
+      return new Transfer(committed, verified(ingress, committed, routes, evidence));
+    }
+
+    private List<Step> verified(Run ingress, List<Step> committed, Map<Identity, PointSubscription.Route> routes,
+                                Map<String, Object> evidence) {
+      var originals = new HashMap<String, Step>();
+      for (var step : committed) {
+        if (!routes.containsKey(step.trigger().groupId())) continue;
+        for (var update : step.points()) {
+          var body = JSON.readTree(PartitionUpdate.decode(update.payload()));
+          assertNull(originals.put(body.get("updateId").asString(), step));
+        }
+      }
+      var ordered = new ArrayList<Step>();
+      try (var reopened = ingress.open(8)) {
+        for (long seq = 1; seq <= reopened.head().commitSeq(); seq++) {
+          for (var step : reopened.committed(seq).steps()) {
+            for (var input : step.downstream()) {
+              var event = JSON.readValue(PartitionUpdate.decode(input.payload()), PointEvent.class);
+              assertEquals(routes.get(event.point().assetId()).point(), event.point());
+              ordered.add(Objects.requireNonNull(originals.remove(event.eventId().value())));
+            }
+          }
+        }
+        assertTrue(originals.isEmpty());
+        assertEquals(ordered.size(), reopened.head().nextPosition());
+        evidence.put(ingress.part.runScope().value() + "-input", reopened.head());
+      }
+      return List.copyOf(ordered);
     }
   }
 
@@ -157,8 +239,9 @@ public final class PumpJourney {
       var u = new Run(kafka, mode, "U", "V2");
       var v = new Run(kafka, mode, "V", "V3");
       var h = new Run(kafka, mode, "H", "V5");
-      var pressure = u.replay(operators.produce(u.part), operators.evidence);
-      var means = v.replay(operators.aggregate(v.part, pressure), operators.evidence);
+      var pressure = u.transfer(v, operators.produce(u.part), "dp", operators.evidence).received();
+      var transfer = v.transfer(h, operators.aggregate(v.part, pressure), "mean", operators.evidence);
+      var means = transfer.committed();
       operators.compare(mode, v.part, pressure, means);
       // 比对全部计算点的有序原文。直报和两次保留原时间的判定回调单独计数。
       var updates = pressure.stream().map(step -> new String(
@@ -170,7 +253,7 @@ public final class PumpJourney {
       operators.evidence.put("V-subscription",
           PressureSubscriptions.verify("V", produced(pressure, "P061.dp"), inputs));
       try (var writer = h.open(6)) {
-        operators.dashboard(h.part, means, steps -> h.append(writer, steps));
+        operators.dashboard(h.part, transfer.received(), steps -> h.append(writer, steps));
       }
       serve(mode, h, means, operators.evidence);
     }
