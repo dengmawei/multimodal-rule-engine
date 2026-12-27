@@ -37,6 +37,7 @@ const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatc
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
 const EnergyReview=defineAsyncComponent(()=>import('../graph/energy/EnergyReview.vue'));
+const EnergyNode=defineAsyncComponent(()=>import('../graph/energy/EnergyNode.vue'));
 const energyOpen=ref(false);
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
@@ -1076,7 +1077,10 @@ onBeforeUnmount(()=>editor.discardPreview());
             <template v-if="!view||view==='business'||view==='canvas'">
               <slot name="window" v-bind="panel"/>
               <slot name="alarm" v-bind="panel"/>
-              <slot name="energy" v-bind="panel"/>
+              <slot name="energy" v-bind="panel">
+                <EnergyNode v-if="active&&['METER','POWER'].includes(panel.scope?.selection.kind)"
+                  :panel="panel" :client="client"/>
+              </slot>
             </template>
             <slot v-if="view==='output'" name="outputs" v-bind="panel"/>
           </template>
