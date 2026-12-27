@@ -163,7 +163,9 @@ class StageObservationControllerTest {
         ctx.eventId(), 0, 10000, 14000);
     var resolved = new Window(later, Branch.COMPLETE, State.FINAL, null, 10000L, Commit.COMMITTED,
         List.of(original.targets().get(0), confirmed));
-    var compute = progress(resolved).compute();
+    // 新截面计算也已排空。仅确认 B 不会清空原有的 6446 条计算积压。
+    var compute = new Compute("demo", ctx.runId(), "v1", "temperature", "p0", "8", 42, null,
+        new Lag(0, 0L, null), 100L, 200L, 300L);
     host.record(new StageProgress(resolved, null, compute, null, null, List.of(), null));
     host.record(progress(Window.of(original)));
     assertEquals(confirmed, message(ATTEMPT, 200).data());
