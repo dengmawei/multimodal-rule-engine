@@ -111,18 +111,28 @@ public final class AlarmHandoffProbe {
     var consumer = counted.resolved();
     assertEquals(counter.material.digest(), consumer.packageDigest());
     assertEquals(COUNT_CAPS, consumer.requiredCapabilities());
-    AdmissionCheck.verifyChain(Samples.snapshot(), List.of(upstream, producer, mapper, consumer),
+    var plan = AdmissionCheck.verifyChain(PARTITION.spaceId(), Samples.snapshot(), List.of(upstream, producer, mapper, consumer),
         List.of(condition.example(), alarm.example(), bridge.example(), config));
     System.out.println("admission=OK named-condition -> sustained-alarm -> alarm-event-mapping -> event-count");
 
     List<Emission> events;
-    try (var first = condition.material.load(ROOT); var second = alarm.material.load(ROOT)) {
+    try (var first = condition.material.load(ROOT); var second = alarm.material.load(ROOT);
+         var actions = new CommittedRoute(plan, producer, mapper, ordered(mapper, "hourly"));
+         var mapped = new CommittedRoute(plan, mapper, consumer, ordered(consumer, "hourly"))) {
       var evaluator = condition.material.factory(first).create(upstream, null);
       evaluator.open();
       try {
         var factory = alarm.material.factory(second);
-        events = alarms(evaluator, factory, producer, judgments);
-        assertEquals(events, alarms(evaluator, factory, producer, judgments));
+        events = alarms(evaluator, factory, producer, judgments, null);
+        assertEquals(events, alarms(evaluator, factory, producer, judgments, null));
+        var actual = alarms(evaluator, factory, producer, judgments, actions);
+        verifyPair(actual);
+        var conversions = consume(bridge.material, mapper, producer, actions, mapped);
+        verifyMapping(actual, conversions, producer);
+        var finalRows = consume(counter.material, consumer, mapper, mapped, null);
+        assertEquals(1, finalRows.size());
+        verifyCount(consumer, finalRows.get(0).value(), 1);
+        System.out.println("ORIGINAL confirmed chain completed");
       } finally {
         evaluator.close();
       }
@@ -131,6 +141,11 @@ public final class AlarmHandoffProbe {
     assertEquals("HANDOFF_OWNER", assertThrows(IllegalArgumentException.class,
         () -> relay(events.get(0), mapper, id("wrong"))).getMessage());
     rejectInvalid(bridge.material, mapper, producer, events.get(0));
+    // 外部解码器即便自填完全正确的两个字段，宿主也须在调用映射包前拒绝。
+    var forged = assertThrows(IllegalArgumentException.class,
+        () -> deliver(bridge.material, mapper, producer, events, UnaryOperator.identity(), true));
+    assertEquals("MANAGED_UNTRUSTED_SOURCE", forged.getMessage());
+    System.out.println("external exact trace=" + forged.getMessage());
     for (int copies : List.of(1, 2)) {
       var sent = new ArrayList<Emission>();
       for (var event : events) sent.addAll(Collections.nCopies(copies, event));
@@ -152,7 +167,7 @@ public final class AlarmHandoffProbe {
   }
 
   private static List<Emission> alarms(Operator evaluator, OperatorFactory factory, ResolvedNode plan,
-                                       EventContract judgments) throws Exception {
+                                       EventContract judgments, CommittedRoute downstream) throws Exception {
     var route = ordered(plan, "temperature");
     var binding = new Binding(plan, factory, Map.of(), Map.of("in", judgments), frame -> {
       var row = decode(frame).get(0).event().value();
@@ -166,7 +181,8 @@ public final class AlarmHandoffProbe {
 
     var events = new ArrayList<Emission>();
     try (var source = new Source(route);
-         var host = new ManagedTimeHost(PARTITION, LIMITS, Samples.STRICT, List.of(binding), List.of(route))) {
+         var host = new ManagedTimeHost(downstream == null ? PARTITION : CommittedRoute.partition(plan),
+             LIMITS, Samples.STRICT, List.of(binding), List.of(route))) {
       var state = host.empty();
       for (var sample : JSON.readTree(Samples.SOURCE.toFile()).get("actions")) {
         long at = sample.get("at").asLong() * 1000;
@@ -174,20 +190,65 @@ public final class AlarmHandoffProbe {
           var temp = sample.get("fields").get("temperature");
           var input = source.sample(A, at, sample.get("sample").asLong() * 1000, temp.isNull() ? -999 : temp.asInt());
           var buffered = host.apply(state, input);
+          if (downstream != null) downstream.commit(input, buffered);
           assertEquals(Decision.BUFFERED, buffered.decision());
           state = buffered.state();
           at++;
         }
-        var step = host.apply(state, source.progress(at));
+        var marker = source.progress(at);
+        var step = host.apply(state, marker);
+        if (downstream != null) downstream.commit(marker, step);
         events.addAll(step.outputs());
         state = step.state();
       }
       // 只有上游也已排空到窗尾，计数分支才可按该进度结算。
-      var end = host.apply(state, source.progress(HOUR));
+      var last = source.progress(HOUR);
+      var end = host.apply(state, last);
+      if (downstream != null) downstream.commit(last, end);
       assertTrue(end.outputs().isEmpty());
       assertEquals(HOUR, end.state().branches().get(route.branch().branchId()).closedThrough());
     }
     return events;
+  }
+
+  /** 每次收到动作后重开接管日志、加载器与宿主，用同一快照排空严格缓冲。 */
+  private static List<Emission> consume(Archives.Material material, ResolvedNode node, ResolvedNode upstream,
+                                        CommittedRoute source, CommittedRoute downstream) throws Exception {
+    var route = ordered(node, "hourly");
+    var results = new ArrayList<Emission>();
+    var input = Map.of("in", upstream.outputContracts().get("out"));
+    Snapshot state = null;
+    int restarts = 0;
+    while (source.hasNext()) {
+      if (state != null) {
+        source.reopen();
+        restarts++;
+      }
+      try (var loader = material.load(ROOT)) {
+        var binding = new Binding(node, material.factory(loader), Map.of(), input, source.decoder(),
+            action -> Phase.CLOSE_INTERVAL, d -> fail(d.message()));
+        try (var host = new ManagedTimeHost(CommittedRoute.partition(node), LIMITS, node.requiredCapabilities(),
+            List.of(binding), List.of(route))) {
+          if (state == null) state = host.empty();
+          while (source.hasNext()) {
+            var event = source.next();
+            var result = host.apply(state, event);
+            if (downstream != null) downstream.commit(event, result);
+            state = result.state();
+            results.addAll(result.outputs());
+            if (result.decision() == Decision.BUFFERED) {
+              assertTrue(result.outputs().isEmpty());
+              break;
+            }
+            if (downstream == null && !result.outputs().isEmpty())
+              assertEquals(HOUR, state.branches().get(route.branch().branchId()).closedThrough());
+          }
+        }
+      }
+    }
+    assertEquals(2, restarts);
+    assertEquals(HOUR, state.branches().get(route.branch().branchId()).closedThrough());
+    return results;
   }
 
   private static void verifyPair(List<Emission> events) throws Exception {
@@ -229,9 +290,29 @@ public final class AlarmHandoffProbe {
     return new InputEvent("in", event);
   }
 
-  /** 位置按次分配。每组同刻输入后重建宿主和包加载器，用提交候选快照续算下一组。 */
+  /** 仅用于隔离测试。在包入口注入原有正反例，独立检验包对来源和动作的判断。正式接管不用该适配器。 */
+  private record Isolated(Operator operator, Map<Identity, InputEvent> samples) implements Operator, TimerAwareV2 {
+    @Override public void open() { operator.open(); }
+    @Override public void close() { operator.close(); }
+    @Override public void onTimerV2(TimerEventV2 timer, OutputCollector output) {
+      ((TimerAwareV2) operator).onTimerV2(timer, output);
+    }
+    @Override public void onEvent(InputEvent input, OutputCollector output) {
+      var sample = samples.remove(input.event().eventId());
+      assertEquals(input.event().value(), sample.event().value());
+      operator.onEvent(sample, output);
+    }
+  }
+
   private static List<Emission> deliver(Archives.Material material, ResolvedNode node, ResolvedNode upstream,
                                         List<Emission> events, UnaryOperator<InputEvent> fault) throws Exception {
+    return deliver(material, node, upstream, events, fault, false);
+  }
+
+  /** 位置按次分配。每组同刻输入后重建宿主和包加载器，用提交候选快照续算下一组。 */
+  private static List<Emission> deliver(Archives.Material material, ResolvedNode node, ResolvedNode upstream,
+                                        List<Emission> events, UnaryOperator<InputEvent> fault,
+                                        boolean external) throws Exception {
     var route = ordered(node, "hourly");
     var results = new ArrayList<Emission>();
     Snapshot state = null;
@@ -239,10 +320,17 @@ public final class AlarmHandoffProbe {
       for (int i = 0; i < events.size();) {
         try (var loader = material.load(ROOT)) {
           var input = Map.of("in", upstream.outputContracts().get("out"));
-          var binding = new Binding(node, material.factory(loader), Map.of(), input, frame -> {
+          var samples = new HashMap<Identity, InputEvent>();
+          var factory = material.factory(loader);
+          OperatorFactory isolated = (n, context) -> new Isolated(factory.create(n, context), samples);
+          var binding = new Binding(node, external ? factory : isolated, Map.of(), input, frame -> {
             int index = number(decode(frame).get(0).event().value());
             var position = frame.reading().report().position();
-            return List.of(fault.apply(relay(events.get(index), upstream, id("delivery-" + position.position()))));
+            var transport = id("delivery-" + position.position());
+            var sample = fault.apply(relay(events.get(index), upstream, transport));
+            if (external) return List.of(sample);
+            assertNull(samples.put(transport, sample));
+            return List.of(new InputEvent("in", new EventRecord(transport, sample.event().value(), Map.of())));
           }, action -> Phase.CLOSE_INTERVAL, d -> fail(d.message()));
           try (var host = new ManagedTimeHost(PARTITION, LIMITS, node.requiredCapabilities(),
               List.of(binding), List.of(route))) {

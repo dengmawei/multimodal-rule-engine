@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 精确包的解析节点接入真实编译器。目录回执外壳、追加来源、目标额度均为受控夹具。 */
 public final class AdmissionCheck {
   private static final Revision VERSION = new Revision("1");
-  private static final Identity SPACE = new Identity("plant");
+  private final Identity space;
   private static final Identity SOURCE = new Identity("upstream");
   private static final Identity OUT = new Identity("out");
   private static final Identity IN = new Identity("in");
@@ -23,11 +23,12 @@ public final class AdmissionCheck {
   private final Set<String> caps;
 
   AdmissionCheck(ResolvedNode node, String json) {
-    this(input(), List.of(node), List.of(json));
+    this(new Identity("plant"), input(), List.of(node), List.of(json));
   }
 
   /** 按各包的真实解析输出组装逐段前向边，源与回执外壳保留为编译夹具。 */
-  private AdmissionCheck(EventContract initial, List<ResolvedNode> operators, List<String> configs) {
+  private AdmissionCheck(Identity space, EventContract initial, List<ResolvedNode> operators, List<String> configs) {
+    this.space = space;
     var first = operators.get(0);
     var config = new ConfigurationJsonCodec().canonicalize("{}");
     var port = new PortContract("out", PortContract.Direction.OUTPUT, "output", new PortContract.Cardinality(1, 1),
@@ -70,7 +71,7 @@ public final class AdmissionCheck {
 
   private NodeSpec bind(ResolvedNode node, String json, Role role, InputContracts inputs) {
     var context = new PackagePlanningWire.Context(VERSION, Map.of());
-    var pin = new PackagePlanningWire.Node(SPACE, node.nodeId(), node.packageDigest(), node.operatorType(),
+    var pin = new PackagePlanningWire.Node(space, node.nodeId(), node.packageDigest(), node.operatorType(),
         VERSION, json, context);
     var basis = new PackagePlanningWire.Basis(new Identity("catalog"), new Identity("attempt"), DIGEST);
     var definition = new PackagePlanningWire.Definition(json, node.configFingerprint(), node.portShape());
@@ -90,7 +91,7 @@ public final class AdmissionCheck {
         new Format(StateDescriptor.Kind.MAP, new Identity("public-value-json"), VERSION));
     var target = new Target(caps, formats, Set.of(new Identity("default")),
         progress ? markers : Map.of(), Set.of(), recovery);
-    var assets = new Assets(new AssetResourceRef.ReadScope(SPACE, Set.of()), Map.of(), Map.of());
+    var assets = new Assets(new AssetResourceRef.ReadScope(space, Set.of()), Map.of(), Map.of());
     var required = caps.stream().map(Identity::new).toList();
     var stages = graph.stages().stream().map(stage -> new PartitionPlanner.Stage(stage.stageId(),
         stage.demands().partition(), stage.demands().orderingProfile(), required,
@@ -103,7 +104,12 @@ public final class AdmissionCheck {
   }
 
   public static void verifyChain(EventContract initial, List<ResolvedNode> operators, List<String> configs) {
-    var check = new AdmissionCheck(initial, operators, configs);
+    verifyChain(new Identity("plant"), initial, operators, configs);
+  }
+
+  public static Compiled verifyChain(Identity space, EventContract initial, List<ResolvedNode> operators,
+                                     List<String> configs) {
+    var check = new AdmissionCheck(space, initial, operators, configs);
     var compiled = check.compile(true, true, 16384);
     assertEquals(operators.size() + 1, compiled.details().size());
     for (int i = 0; i < operators.size(); i++) {
@@ -113,6 +119,7 @@ public final class AdmissionCheck {
     }
     assertEquals(0, compiled.details().get(operators.size() - 1).stateBytes());
     assertEquals(16384, compiled.details().get(operators.size()).stateBytes());
+    return compiled;
   }
 
   void verify() {
