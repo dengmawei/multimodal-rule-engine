@@ -1,0 +1,42 @@
+{
+  "batches.csv": {
+    "bytes": 101816,
+    "sha256": "0b777189a4fc40892bcf249a47f1d136965ffe96cfdf39eec0e98a9766d81239"
+  },
+  "broker.json": {
+    "bytes": 37,
+    "sha256": "ba122e597e9cf1f186d8e49caa444ad3f6fc012c034302f32c968682d2c4cf73"
+  },
+  "curve.csv": {
+    "bytes": 4701,
+    "sha256": "a39d2fbf64d3306255fa1cd939aafbd7a42275530f6997bc8843e94b6e26f92e"
+  },
+  "environment.json": {
+    "bytes": 1338,
+    "sha256": "a127bfb3fac9c0f28ed0a6852069ac401992d8ed0e8d789add911bc05eeea91d"
+  },
+  "host.csv": {
+    "bytes": 5030,
+    "sha256": "33250b9dbc358e2713c4f6c9fdf6eedb094e11d6f96c0c4f48d36376441cd23d"
+  },
+  "probe.log": {
+    "bytes": 89045,
+    "sha256": "3f05e3264d1fb2d7db7aa71eebf426147a1605bfa2f05a065b056d13592ee5eb"
+  },
+  "receipts.csv": {
+    "bytes": 78889021,
+    "sha256": "712adc8ebcedb4e25acb8064f7440fd55fddd0c18f5516e7e94263ca13612702"
+  },
+  "segments.csv": {
+    "bytes": 388,
+    "sha256": "a97b08c740968fa341e12bac66255034930acb71c7eeb81ded9877c951342ec9"
+  },
+  "stages.csv": {
+    "bytes": 393404,
+    "sha256": "04fcbf97b1d2421346a308704e334d31728bb3ec3cbae27543aa9309015053e4"
+  },
+  "start.json": {
+    "bytes": 365,
+    "sha256": "f59bceb9f6ecf5a08e474623506df65d70070f31344423636498d0a3008af74d"
+  }
+}

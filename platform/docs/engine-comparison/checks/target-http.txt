@@ -1,0 +1,14 @@
+B blocked, A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=3] B=Status[backlog=Usage[items=3, bytes=36], inFlight=Usage[items=1, bytes=12], active=1, unknown=0, confirmed=0]
+paused before 45 at 44
+after GET B=Status[backlog=Usage[items=2, bytes=24], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=1]
+drained through 45 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=4] B=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=4]
+PUT effect-f0da6f43483d1223bf81715c9a779608cb6a2d1f6e4ebbb3d70d0d75784bf73b attempt-bfa472fc97d0ccacdc76d84560e832f101c2bc5550915eb5487e9232b146e2bb bytes=12
+PUT effect-3d8d3b06e994f4e3e1cc806e1506026e2d028aae44edf49bc3beda8662ce45c9 attempt-0abb67f94cc17e324fbd4957c832d3a6c8c51d6e18fa8e950e1168b53cab465b bytes=12
+PUT effect-85211c73d763b341eb11073629073b4ff7e04dd1cf7c1a2414c8196f836820c0 attempt-c512bfb29586873b9f65f75db18b71f677366fc629076bd45244148ac835a1a3 bytes=12
+PUT effect-12ed3ef658b2220a928010094690f1609075c61072d6710b34e233d549e731ab attempt-30839d2a2a46b5d1ca72ed9bb9e92af0e5b0c9f9e3a5772cebb3e9a5c52d1596 bytes=12
+PUT effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79 attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78 bytes=12
+GET effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79 attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78 bytes=0
+GET effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79 attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78 bytes=0
+PUT effect-629fd2d5f7b928e7d954645bca5b515daad08ef146631fdaa79bf774e42e49cd attempt-4f8053f1a3abd349c5210444c4cc4e8474d9ac072ca06a28fa52a842d9091899 bytes=12
+PUT effect-a8ed8dddf640c376bee83f804fe91ee60446316a7f52f51fd440d23045308aaa attempt-c45247d0f0cc2659ef5947d1475f91a9bb6d9f79f678a5e72346ef2932c5d060 bytes=12
+PUT effect-72e15ac5efcef0c4787e7da22c099fabb7888e2117a254dd87c0ad845d14a801 attempt-68253f146cf9296973de888c66e9abb0d6cb7fd5f534823d987fd6800b006beb bytes=12

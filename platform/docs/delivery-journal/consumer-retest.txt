@@ -1,0 +1,26 @@
+===== trial-consumer.log =====
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.306 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.06 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.388 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.11 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialJointIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.388 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:47 min
+[INFO] Finished at: 2026-12-27T08:42:46+08:00
+===== consumer-regression.log =====
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.858 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.036 s -- in io.gewu.platform.workbench.graph.NodeSamplePlanningTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.990 s -- in io.gewu.platform.workbench.graph.temperature.PointTrialsTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.317 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.559 s -- in io.gewu.platform.worker.commit.PointSubscriptionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.797 s -- in io.gewu.platform.worker.ingress.backup.KafkaRawBackupTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in io.gewu.platform.worker.InitialUnitPreparationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  42.486 s
+[INFO] Finished at: 2026-12-27T08:43:36+08:00

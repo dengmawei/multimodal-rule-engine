@@ -16,6 +16,12 @@
     <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
     ORDER BY asset_id, position_index
   </select>
+  <select id="meters" resultType="io.gewu.platform.asset.persistence.DirectoryMapper$PointRow">
+    SELECT asset_id, position_index, business_point_id, template_point_id, name, point_code, value_type, unit
+    FROM asset_business_point
+    WHERE space_id = #{space} AND business_point_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </select>
   <select id="countPoint" resultType="int">
     SELECT COUNT(*) FROM asset_business_point WHERE space_id = #{space}
   </select>

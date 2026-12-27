@@ -1,0 +1,178 @@
+===== it.log =====
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.492 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.95 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.434 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 81.41 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.080 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.55 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.094 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.572 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  4.582 s]
+[INFO] contracts .......................................... SUCCESS [  1.698 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.190 s]
+[INFO] contract-json ...................................... SUCCESS [  5.018 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.345 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.343 s]
+[INFO] service-http ....................................... SUCCESS [  1.285 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.165 s]
+[INFO] worker-service ..................................... SUCCESS [02:42 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:57 min
+[INFO] Finished at: 2026-12-27T08:21:41+08:00
+===== verify.log =====
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.481 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 34, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[ERROR] Tests run: 6, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 29.47 s <<< FAILURE! -- in io.gewu.platform.verifier.PlanningProcessTest
+[ERROR] io.gewu.platform.verifier.PlanningProcessTest.timedOutChildCannotProvideAPlanningResult -- Time elapsed: 2.113 s <<< ERROR!
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[ERROR] Tests run: 22, Failures: 0, Errors: 1, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.677 s]
+[INFO] contracts .......................................... SUCCESS [ 10.517 s]
+[INFO] operator-sdk ....................................... SUCCESS [ 12.774 s]
+[INFO] contract-json ...................................... SUCCESS [ 24.357 s]
+[INFO] plugin-verifier .................................... FAILURE [01:04 min]
+[INFO] execution-plan ..................................... SUCCESS [ 11.132 s]
+[INFO] service-http ....................................... SUCCESS [ 11.921 s]
+[INFO] package-service .................................... SKIPPED
+[INFO] field-calculation-operators ........................ SUCCESS [  8.326 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [ 13.084 s]
+[INFO] result-output-operator ............................. SUCCESS [  7.276 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  6.107 s]
+[INFO] workbench-service .................................. SKIPPED
+[INFO] asset-service ...................................... SUCCESS [  9.651 s]
+[INFO] control-service .................................... SKIPPED
+[INFO] period-aggregate-operator .......................... SUCCESS [  1.039 s]
+[INFO] worker-service ..................................... SKIPPED
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  8.181 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  7.262 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  9.239 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  6.859 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  4.473 s]
+[INFO] build-verification ................................. SKIPPED
+[INFO] BUILD FAILURE
+[INFO] Total time:  02:00 min (Wall Clock)
+[INFO] Finished at: 2026-12-27T08:23:50+08:00
+===== serial.log =====
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.234 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 20.91 s -- in io.gewu.platform.verifier.PlanningProcessTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 34, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.424 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Tests run: 177, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 182, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.990 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.431 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.112 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.763 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 116, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.77 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.326 s -- in io.gewu.platform.verification.ArtifactsIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.723 s -- in io.gewu.platform.verification.PlanningArtifactIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.415 s -- in io.gewu.platform.verification.VerifierArtifactIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  4.416 s]
+[INFO] contracts .......................................... SUCCESS [  9.229 s]
+[INFO] operator-sdk ....................................... SUCCESS [  3.776 s]
+[INFO] contract-json ...................................... SUCCESS [  8.961 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 46.866 s]
+[INFO] execution-plan ..................................... SUCCESS [  6.750 s]
+[INFO] service-http ....................................... SUCCESS [  8.078 s]
+[INFO] package-service .................................... SUCCESS [03:12 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  5.779 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  6.414 s]
+[INFO] result-output-operator ............................. SUCCESS [  4.420 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  5.827 s]
+[INFO] workbench-service .................................. SUCCESS [01:21 min]
+[INFO] asset-service ...................................... SUCCESS [  6.399 s]
+[INFO] control-service .................................... SUCCESS [01:23 min]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.248 s]
+[INFO] worker-service ..................................... SUCCESS [ 58.416 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  4.656 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  4.747 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  3.773 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  3.511 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  3.563 s]
+[INFO] build-verification ................................. SUCCESS [02:04 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  11:20 min
+[INFO] Finished at: 2026-12-27T08:35:26+08:00
+===== joint.log =====
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.601 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 32.23 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.503 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  3.103 s]
+[INFO] contracts .......................................... SUCCESS [  1.683 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.208 s]
+[INFO] contract-json ...................................... SUCCESS [  5.187 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.202 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.272 s]
+[INFO] service-http ....................................... SUCCESS [  1.169 s]
+[INFO] field-calculation-operators ........................ SUCCESS [  0.190 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  0.164 s]
+[INFO] result-output-operator ............................. SUCCESS [  0.175 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  0.159 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.097 s]
+[INFO] worker-service ..................................... SUCCESS [ 42.118 s]
+[INFO] workbench-service .................................. FAILURE [ 17.941 s]
+[INFO] BUILD FAILURE
+[INFO] Total time:  01:14 min
+[INFO] Finished at: 2026-12-27T08:36:49+08:00
+[ERROR]   required: io.gewu.platform.worker.application.PreparationLedger,io.gewu.platform.worker.host.PassiveOperatorLoader,io.gewu.platform.worker.config.PreparationConfiguration.Local,org.springframework.core.env.Environment,java.util.Optional<io.gewu.platform.worker.config.RawBackupConfiguration.BackupWorkers>
+[ERROR]   found:    io.gewu.platform.worker.application.PreparationLedger,io.gewu.platform.worker.host.PassiveOperatorLoader,io.gewu.platform.worker.config.PreparationConfiguration.Local,org.springframework.mock.env.MockEnvironment
+[ERROR]   reason: actual and formal argument lists differ in length
+===== candidate.log =====
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.255 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.30 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.420 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 46.62 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.943 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.92 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.082 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.521 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  4.404 s]
+[INFO] contracts .......................................... SUCCESS [  1.492 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.218 s]
+[INFO] contract-json ...................................... SUCCESS [  5.177 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.151 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.218 s]
+[INFO] service-http ....................................... SUCCESS [  1.014 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.083 s]
+[INFO] worker-service ..................................... SUCCESS [01:37 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:52 min
+[INFO] Finished at: 2026-12-27T08:38:55+08:00

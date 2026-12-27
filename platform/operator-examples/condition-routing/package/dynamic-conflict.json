@@ -1,0 +1,9 @@
+{
+  "kind":"reading",
+  "fields":[{"id":"t","type":"FLOAT64","unit":"Cel"},{"id":"limit","type":"FLOAT64","unit":"Cel"}],
+  "conditions":[
+    {"id":"hot","all":[{"field":"t","op":"GT","value":85,"unit":"Cel"}]},
+    {"id":"cool","all":[{"field":"t","op":"LE","other":"limit"}]}
+  ],
+  "exclusive":["hot","cool"]
+}

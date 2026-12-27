@@ -1,0 +1,24 @@
+test_clock_reversal (__main__.BaselineTest.test_clock_reversal) ... ok
+test_due_and_external (__main__.BaselineTest.test_due_and_external) ... ok
+test_formulas_and_burst (__main__.BaselineTest.test_formulas_and_burst) ... ok
+test_holes_and_missing_receipt (__main__.BaselineTest.test_holes_and_missing_receipt) ... ok
+test_hour (__main__.BaselineTest.test_hour) ... ok
+test_phase_and_clock (__main__.BaselineTest.test_phase_and_clock) ... ok
+test_retry_does_not_reset_clock (__main__.BaselineTest.test_retry_does_not_reset_clock) ... ok
+test_sample_not_original (__main__.BaselineTest.test_sample_not_original) ... ok
+Ran 8 tests in 0.407s
+OK
+test_burst_scheduled_together (__main__.CalibrationTest.test_burst_scheduled_together) ... ok
+test_clock (__main__.CalibrationTest.test_clock) ... ok
+test_confirmed_after_cutoff (__main__.CalibrationTest.test_confirmed_after_cutoff) ... ok
+test_content (__main__.CalibrationTest.test_content) ... ok
+test_missing_last_ack (__main__.CalibrationTest.test_missing_last_ack) ... ok
+test_wrong_phase (__main__.CalibrationTest.test_wrong_phase) ... ok
+Ran 6 tests in 5.992s
+OK
+capacity_baseline.py JSON equals platform/docs/capacity-baseline/baseline.json
+capacity_calibration.py --verify exit 0
+source-single
+source-mixed
+target-single
+target-mixed

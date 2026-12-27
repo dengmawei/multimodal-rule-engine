@@ -1,0 +1,32 @@
+asset-input=sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57
+same-asset=sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198
+field-arithmetic=sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e
+gewu-result-output=sha256:ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5 sdk=sha256:b446c94ecb6f3308b2ae4ce3226832ec864300812c0e9da6024d4bd0dec373ee
+deduplicated source offset=5
+batch=1 recovered seq=1 steps=1 next=0 digest=sha256:23a671a4c68afca65ce2dd7d532a23e0ce22e7a7723b9a10d170107e6f8478c1
+batch=1 recovered seq=2 steps=1 next=1 digest=sha256:17ae5385edfc9c4f0d49b3ada94d7d85ba1c034520b5fc401f95d6661c7d799c
+batch=1 recovered seq=3 steps=1 next=2 digest=sha256:aed7d9a9b1559b767a31c058da0cb2b272da6491bc61cad09989b996023302d3
+batch=1 recovered seq=4 steps=1 next=3 digest=sha256:b9b7b54f722b63471e42e69c14cef23d0f0dd6d7ab5bf3b7e15162a71104db13
+batch=1 recovered seq=5 steps=1 next=4 digest=sha256:396c5b62259318d1c21ab184f8eeb79caa8f691b59798cd025baf48592aade86
+batch=1 recovered seq=6 steps=1 next=4 digest=sha256:ece10ee4c0c1bba86e87ac480e7dcd2b28006af62a87481dd1918adcdc1d22b1
+batch=1 recovered seq=7 steps=1 next=4 digest=sha256:32a19ef5374f80d6dc0de977f860388aa629294a3987c753da081ef1a0de9e31
+batch=1 recovered seq=8 steps=1 next=5 digest=sha256:5d63e38b161c5d949b703d3bb3d08fc7a8303f6bf5d5ca926d436a339363f8c3
+batch=1 recovered seq=9 steps=1 next=6 digest=sha256:a741325aff4fe97179b8803ba2b281034a81e7390e18b580b2dc53a5b10f8d0b
+batch=1 recovered seq=10 steps=1 next=6 digest=sha256:85a5c12e9f9d1e5f3055e96633321bb8ff2717597375f09cb1d85733c75a096d
+batch=1 recovered seq=11 steps=1 next=6 digest=sha256:8c895ad503dfdbe0c865484cd3ec9a4b88d95ffc4c1cc8ad26596e24587dad76
+batch=1 recovered seq=12 steps=1 next=6 digest=sha256:60fbc4c172ef07f9bb8ad2065c5ac3be74006afc3d68a208019a03a03f83b86c
+batch=1 recovered seq=13 steps=1 next=6 digest=sha256:656ed547c145c48c8cc00116c079f425fc9833f73664b6f6b5db49778a0a37b1
+batch=1 confirmed=13 epoch=2
+batch=1 steps=13 digest=sha256:1b0709eb4ba55d13da05525a374490b0a11392de65db29445e95b58e3bbe856d
+batch=4 recovered seq=1 steps=1 next=0 digest=sha256:21fcecd1df70262ddccc65bd367c02073b6ecc3f88f8882ba9a8eea4e468dce1
+batch=4 recovered seq=2 steps=4 next=4 digest=sha256:8749d821db138e11722e7170096651f558da4367a23cedc423bc8ffbef23d64c
+batch=4 recovered seq=3 steps=1 next=4 digest=sha256:7d46cb63594e387e2c21ca952f0030373410f5f251bc680877313ea632dab117
+batch=4 recovered seq=4 steps=1 next=4 digest=sha256:9e9923b3ea1718ae215afe3795d7eea2beb90d9b635ba9e0992f70e3d003ebee
+batch=4 recovered seq=5 steps=2 next=6 digest=sha256:563039f754d53c48c9fcb44137d097149c59f7fa26d48e0f6f47ac027f1bb110
+batch=4 recovered seq=6 steps=1 next=6 digest=sha256:cf300bcf533f600ab7a979fc8edf14a949fe824ebb61ac5a4f4543c339c11f4c
+batch=4 recovered seq=7 steps=1 next=6 digest=sha256:782fd27d31f27a165f7f94d13c25393a869f285c04aed43388617848a45a8297
+batch=4 recovered seq=8 steps=1 next=6 digest=sha256:c999771b270f2a631ec12bf705841d2ec9fc599a5a12bb601a63fe0dd432a048
+batch=4 recovered seq=9 steps=1 next=6 digest=sha256:9363eb027b972c19162b5dadca07692118765136c64dac4717d76e64c4fc7a74
+batch=4 confirmed=9 epoch=2
+batch=4 steps=13 digest=sha256:1b0709eb4ba55d13da05525a374490b0a11392de65db29445e95b58e3bbe856d
+window=(0,10] counts=5/4/2 point=5, at=15 repeat=1 fresh=0

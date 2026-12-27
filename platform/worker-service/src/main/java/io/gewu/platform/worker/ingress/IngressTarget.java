@@ -2,13 +2,21 @@ package io.gewu.platform.worker.ingress;
 
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.worker.commit.PartitionJournal;
+import io.gewu.platform.worker.commit.PartitionBatch;
 import io.gewu.platform.worker.host.PartitionScheduler;
 import io.gewu.platform.worker.host.PartitionScheduler.Admission;
 import java.util.Optional;
 
 /** 目标分区独立拉取。只有与入口责任逐笔匹配的已提交前缀才能释放待交接项，入队不算确认。 */
 public final class IngressTarget {
-  private final IngressRun run;
+  public interface Source {
+    void requireAccess();
+    void requireTarget(Partition target);
+    void requireAccepted(PartitionBatch batch);
+    Optional<PartitionScheduler.Event> input(Partition target, long position);
+  }
+
+  private final Source run;
   private final Permit owner;
   private final PartitionJournal journal;
   private Boundary confirmed;
@@ -16,6 +24,10 @@ public final class IngressTarget {
 
   /** 每个目标独占一个从零开始的输入流。接管后丢弃旧内存队尾，按真实提交头查证。 */
   public IngressTarget(IngressRun run, Permit owner, PartitionJournal journal) {
+    this((Source) run, owner, journal);
+  }
+
+  public IngressTarget(Source run, Permit owner, PartitionJournal journal) {
     this.run = run;
     this.owner = owner;
     this.journal = journal;

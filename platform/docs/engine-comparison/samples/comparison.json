@@ -1,0 +1,596 @@
+{
+  "history": {
+    "summarySha256": "99f318cbb29b9d0e9083f1cb9dc1ed77be75c73603a43b7b42b8e2c89c602b3f",
+    "curveSha256": "14a57857b6f8e0cece9ade7a7cc64127493b37ffebd43848d92b2db6447a1164",
+    "loadPoints": 3600,
+    "peak": {
+      "timeUs": 1593000231,
+      "source": 7964950,
+      "committed": 7908300,
+      "A": 7908200,
+      "B": 7908100,
+      "gap": 56850,
+      "beforeCommit": 56650,
+      "afterCommit": 200
+    },
+    "sampledDeadline": {
+      "timeUs": "3600000881",
+      "phase": "deadline",
+      "issued": "17999950",
+      "broker": "17999946",
+      "committed": "17993500",
+      "A": "17993500",
+      "B": "17993458",
+      "heapBytes": "953935152"
+    },
+    "exact": {
+      "planned": 18000000,
+      "source": 17999946,
+      "committed": 17993500,
+      "ack": {
+        "A": 17993500,
+        "B": 17993400
+      },
+      "both": 17993400,
+      "gap": 6600,
+      "beforeSource": 54,
+      "beforeCommit": 6446,
+      "afterCommit": 100,
+      "rate": 4998.17,
+      "passed": false
+    },
+    "final": {
+      "A": 18000000,
+      "B": 18000000
+    },
+    "finalGap": 0,
+    "drainAfterLastSendUs": 1224746,
+    "reportedBSendToAckP99Us": 10526406,
+    "receiptsBytes": 5059992357,
+    "receiptsSha256": "b31b7776fdc30f787b02be09dfe951fb5f4714193e1af3de58ec1c4f0d0a5494",
+    "originalMatched": false,
+    "individuallyRechecked": false
+  },
+  "results": {
+    "pipeline": {
+      "beforeSource": 50,
+      "beforeCommit": 14550,
+      "afterCommit": 100,
+      "deadlineBoth": 60300,
+      "deadlineGap": 14700,
+      "peak": {
+        "timeUs": "14008887",
+        "phase": "load",
+        "issued": "70001",
+        "broker": "69950",
+        "committed": "55800",
+        "A": "55700",
+        "B": "55700",
+        "heapBytes": "574099960"
+      },
+      "finalGap": 0,
+      "overlapSamples": 0
+    },
+    "pipeline-hot": {
+      "beforeSource": 0,
+      "beforeCommit": 47400,
+      "afterCommit": 1993,
+      "deadlineBoth": 607,
+      "deadlineGap": 49393,
+      "peak": {
+        "timeUs": "9000274",
+        "phase": "load",
+        "issued": "45000",
+        "broker": "45000",
+        "committed": "2500",
+        "A": "517",
+        "B": "517",
+        "heapBytes": "98548880"
+      },
+      "finalGap": 48897,
+      "overlapSamples": 0
+    },
+    "first/balanced-1": {
+      "issued": 5000,
+      "appended": 2550,
+      "sendToAppendP99Ns": 1074029400,
+      "A": {
+        "deadline": 2450,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1083061400,
+        "appendToAckP99Ns": 25058500,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2450,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1081664900,
+        "appendToAckP99Ns": 27729700,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2450,
+      "deadlineGap": 2550,
+      "drainAfterLastSendNs": 1083290400,
+      "overlapSamples": 0,
+      "cpuMeanPct": 20.91,
+      "peakProbeMiB": 316
+    },
+    "first/balanced-2": {
+      "issued": 5000,
+      "appended": 3134,
+      "sendToAppendP99Ns": 564309000,
+      "A": {
+        "deadline": 3034,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 577977300,
+        "appendToAckP99Ns": 42558800,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 3034,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 580553800,
+        "appendToAckP99Ns": 41961600,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 3034,
+      "deadlineGap": 1966,
+      "drainAfterLastSendNs": 566971000,
+      "overlapSamples": 0,
+      "cpuMeanPct": 31.13,
+      "peakProbeMiB": 353
+    },
+    "first/balanced-4": {
+      "issued": 5000,
+      "appended": 4935,
+      "sendToAppendP99Ns": 35087100,
+      "A": {
+        "deadline": 4051,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 199826500,
+        "appendToAckP99Ns": 189624400,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 4076,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 195371600,
+        "appendToAckP99Ns": 184883000,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 4051,
+      "deadlineGap": 949,
+      "drainAfterLastSendNs": 165028500,
+      "overlapSamples": 0,
+      "cpuMeanPct": 18.74,
+      "peakProbeMiB": 347
+    },
+    "first/balanced-8": {
+      "issued": 4950,
+      "appended": 4950,
+      "sendToAppendP99Ns": 31736300,
+      "A": {
+        "deadline": 3085,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 443728000,
+        "appendToAckP99Ns": 434620400,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 3085,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 456372900,
+        "appendToAckP99Ns": 447879700,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 3085,
+      "deadlineGap": 1915,
+      "drainAfterLastSendNs": 464325900,
+      "overlapSamples": 0,
+      "cpuMeanPct": 23.17,
+      "peakProbeMiB": 432
+    },
+    "first/one-key-1": {
+      "issued": 5000,
+      "appended": 2400,
+      "sendToAppendP99Ns": 1052076800,
+      "A": {
+        "deadline": 578,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5694360800,
+        "appendToAckP99Ns": 4642277800,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 577,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5701215400,
+        "appendToAckP99Ns": 4649132400,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 577,
+      "deadlineGap": 4423,
+      "drainAfterLastSendNs": 5768967300,
+      "overlapSamples": 0,
+      "cpuMeanPct": 26.08,
+      "peakProbeMiB": 282
+    },
+    "first/one-key-8": {
+      "issued": 4990,
+      "appended": 1899,
+      "sendToAppendP99Ns": 1558884500,
+      "A": {
+        "deadline": 388,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 7347557500,
+        "appendToAckP99Ns": 5795360600,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 388,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 7367739800,
+        "appendToAckP99Ns": 5816145800,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 388,
+      "deadlineGap": 4612,
+      "drainAfterLastSendNs": 7440118700,
+      "overlapSamples": 0,
+      "cpuMeanPct": 28.5,
+      "peakProbeMiB": 375
+    },
+    "first/single": {
+      "issued": 5000,
+      "appended": 2100,
+      "sendToAppendP99Ns": 1249718500,
+      "A": {
+        "deadline": 601,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5492969600,
+        "appendToAckP99Ns": 4238782600,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 602,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5493069400,
+        "appendToAckP99Ns": 4238606500,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 601,
+      "deadlineGap": 4399,
+      "drainAfterLastSendNs": 5567300000,
+      "overlapSamples": 0,
+      "cpuMeanPct": 19.63,
+      "peakProbeMiB": 330
+    },
+    "first/batch-10": {
+      "issued": 4950,
+      "appended": 2300,
+      "sendToAppendP99Ns": 1043738200,
+      "A": {
+        "deadline": 2300,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1067156300,
+        "appendToAckP99Ns": 44969800,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2300,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1066902900,
+        "appendToAckP99Ns": 44836800,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2300,
+      "deadlineGap": 2700,
+      "drainAfterLastSendNs": 1070189600,
+      "overlapSamples": 0,
+      "cpuMeanPct": 14.87,
+      "peakProbeMiB": 328
+    },
+    "first/slow": {
+      "issued": 4950,
+      "appended": 2600,
+      "sendToAppendP99Ns": 846102800,
+      "A": {
+        "deadline": 2600,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 867220500,
+        "appendToAckP99Ns": 29973500,
+        "beforeRelease": 2600
+      },
+      "B": {
+        "deadline": 0,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1001950700,
+        "appendToAckP99Ns": 978131400,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 0,
+      "deadlineGap": 5000,
+      "drainAfterLastSendNs": 866817200,
+      "overlapSamples": 0,
+      "cpuMeanPct": 18.93,
+      "peakProbeMiB": 327
+    },
+    "first/lost": {
+      "issued": 5000,
+      "appended": 2500,
+      "sendToAppendP99Ns": 908513400,
+      "A": {
+        "deadline": 2450,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 923543300,
+        "appendToAckP99Ns": 29879700,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2450,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 923054800,
+        "appendToAckP99Ns": 33530700,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2450,
+      "deadlineGap": 2550,
+      "drainAfterLastSendNs": 928521000,
+      "overlapSamples": 0,
+      "cpuMeanPct": 17.39,
+      "peakProbeMiB": 325
+    },
+    "second/balanced-1": {
+      "issued": 5000,
+      "appended": 2500,
+      "sendToAppendP99Ns": 962508800,
+      "A": {
+        "deadline": 2500,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 978090900,
+        "appendToAckP99Ns": 34571600,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2500,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 975671100,
+        "appendToAckP99Ns": 33232500,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2500,
+      "deadlineGap": 2500,
+      "drainAfterLastSendNs": 977371100,
+      "overlapSamples": 0,
+      "cpuMeanPct": 30.41,
+      "peakProbeMiB": 328
+    },
+    "second/balanced-2": {
+      "issued": 5000,
+      "appended": 4325,
+      "sendToAppendP99Ns": 163357900,
+      "A": {
+        "deadline": 4225,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 173699100,
+        "appendToAckP99Ns": 28834100,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 4225,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 172783100,
+        "appendToAckP99Ns": 30511900,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 4225,
+      "deadlineGap": 775,
+      "drainAfterLastSendNs": 148190600,
+      "overlapSamples": 0,
+      "cpuMeanPct": 23.13,
+      "peakProbeMiB": 318
+    },
+    "second/balanced-4": {
+      "issued": 5000,
+      "appended": 4850,
+      "sendToAppendP99Ns": 32613900,
+      "A": {
+        "deadline": 3993,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 213804800,
+        "appendToAckP99Ns": 199328700,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 3996,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 213909200,
+        "appendToAckP99Ns": 199631100,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 3992,
+      "deadlineGap": 1008,
+      "drainAfterLastSendNs": 207842000,
+      "overlapSamples": 0,
+      "cpuMeanPct": 24.76,
+      "peakProbeMiB": 354
+    },
+    "second/balanced-8": {
+      "issued": 5000,
+      "appended": 4900,
+      "sendToAppendP99Ns": 40186500,
+      "A": {
+        "deadline": 3052,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 452926900,
+        "appendToAckP99Ns": 441388200,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 3028,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 453423400,
+        "appendToAckP99Ns": 444003500,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 3028,
+      "deadlineGap": 1972,
+      "drainAfterLastSendNs": 445771400,
+      "overlapSamples": 0,
+      "cpuMeanPct": 21.84,
+      "peakProbeMiB": 430
+    },
+    "second/one-key-1": {
+      "issued": 5000,
+      "appended": 2400,
+      "sendToAppendP99Ns": 1065590900,
+      "A": {
+        "deadline": 582,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5725536300,
+        "appendToAckP99Ns": 4652668900,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 582,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5724108400,
+        "appendToAckP99Ns": 4651385500,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 582,
+      "deadlineGap": 4418,
+      "drainAfterLastSendNs": 5786157100,
+      "overlapSamples": 0,
+      "cpuMeanPct": 26.07,
+      "peakProbeMiB": 282
+    },
+    "second/one-key-8": {
+      "issued": 4950,
+      "appended": 2200,
+      "sendToAppendP99Ns": 1182514500,
+      "A": {
+        "deadline": 459,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 7153016800,
+        "appendToAckP99Ns": 5962604900,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 459,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 7148362500,
+        "appendToAckP99Ns": 5958273000,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 459,
+      "deadlineGap": 4541,
+      "drainAfterLastSendNs": 7217426100,
+      "overlapSamples": 0,
+      "cpuMeanPct": 23.42,
+      "peakProbeMiB": 374
+    },
+    "second/single": {
+      "issued": 5000,
+      "appended": 2150,
+      "sendToAppendP99Ns": 1211764900,
+      "A": {
+        "deadline": 595,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5539369000,
+        "appendToAckP99Ns": 4330898000,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 594,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 5540979200,
+        "appendToAckP99Ns": 4332139200,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 594,
+      "deadlineGap": 4406,
+      "drainAfterLastSendNs": 5598494000,
+      "overlapSamples": 0,
+      "cpuMeanPct": 20.88,
+      "peakProbeMiB": 330
+    },
+    "second/batch-10": {
+      "issued": 5000,
+      "appended": 2350,
+      "sendToAppendP99Ns": 1053320200,
+      "A": {
+        "deadline": 2310,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1067755000,
+        "appendToAckP99Ns": 37924100,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2320,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 1067590800,
+        "appendToAckP99Ns": 37557200,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2310,
+      "deadlineGap": 2690,
+      "drainAfterLastSendNs": 1072304800,
+      "overlapSamples": 0,
+      "cpuMeanPct": 23.16,
+      "peakProbeMiB": 329
+    },
+    "second/slow": {
+      "issued": 5000,
+      "appended": 2900,
+      "sendToAppendP99Ns": 772703400,
+      "A": {
+        "deadline": 2800,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 787737200,
+        "appendToAckP99Ns": 28090600,
+        "beforeRelease": 2800
+      },
+      "B": {
+        "deadline": 6,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 994613900,
+        "appendToAckP99Ns": 973448800,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 6,
+      "deadlineGap": 4994,
+      "drainAfterLastSendNs": 796603100,
+      "overlapSamples": 0,
+      "cpuMeanPct": 21.31,
+      "peakProbeMiB": 276
+    },
+    "second/lost": {
+      "issued": 5000,
+      "appended": 2500,
+      "sendToAppendP99Ns": 885587600,
+      "A": {
+        "deadline": 2500,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 908535800,
+        "appendToAckP99Ns": 29762500,
+        "beforeRelease": 0
+      },
+      "B": {
+        "deadline": 2500,
+        "confirmed": 5000,
+        "sendToAckP99Ns": 909679500,
+        "appendToAckP99Ns": 32657400,
+        "beforeRelease": 0
+      },
+      "deadlineBoth": 2500,
+      "deadlineGap": 2500,
+      "drainAfterLastSendNs": 909570500,
+      "overlapSamples": 0,
+      "cpuMeanPct": 18.87,
+      "peakProbeMiB": 328
+    }
+  },
+  "hourEligible": false,
+  "interference": false
+}

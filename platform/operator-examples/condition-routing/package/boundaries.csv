@@ -1,0 +1,12 @@
+object,second,temperature,complete,hot,cool,shortage,route
+U01,0,90,true,TRUE,FALSE,FALSE,matched
+U02,0,80,true,FALSE,TRUE,FALSE,unmatched
+U01,5,90,true,TRUE,FALSE,FALSE,matched
+U01,6,85.04,true,TRUE,FALSE,FALSE,matched
+U01,7,85,true,FALSE,FALSE,FALSE,unmatched
+U01,8,80.01,true,FALSE,FALSE,FALSE,unmatched
+U01,9,80,true,FALSE,TRUE,FALSE,unmatched
+U01,10,,true,UNKNOWN,UNKNOWN,FALSE,unknown
+U01,11,75,false,UNKNOWN,UNKNOWN,TRUE,unknown
+U01,12,,false,UNKNOWN,UNKNOWN,TRUE,unknown
+U01,13,0,true,FALSE,TRUE,FALSE,unmatched

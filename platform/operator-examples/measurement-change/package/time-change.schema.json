@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "field",
+    "unit",
+    "maxGapMillis"
+  ],
+  "properties": {
+    "field": {
+      "type": "string",
+      "title": "实测字段",
+      "default": "temperature",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "unit": {
+      "type": "string",
+      "title": "输入单位",
+      "default": "℃",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "maxGapMillis": {
+      "type": "integer",
+      "title": "最大可比间隔（毫秒）",
+      "default": 120000,
+      "minimum": 1,
+      "maximum": 86400000
+    }
+  }
+}
