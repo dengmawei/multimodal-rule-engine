@@ -1,0 +1,18 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,
+  "required":["kind","definitionId","definitionVersion","ruleVersion","policy","evidence","trigger","triggerSeconds","recoverySeconds"],
+  "properties":{
+    "kind":{"type":"string","minLength":1,"maxLength":128},
+    "definitionId":{"type":"string","minLength":1,"maxLength":128},
+    "definitionVersion":{"type":"string","minLength":1,"maxLength":128},
+    "ruleVersion":{"type":"string","minLength":1,"maxLength":128},
+    "policy":{"type":"string","enum":["STRICT","TIMELY"]},
+    "evidence":{"type":"string","enum":["INTERVAL","POINT","FINAL_WINDOW"]},
+    "members":{"type":"string","enum":["STABLE","DYNAMIC","SINGLE"]},
+    "trigger":{"type":"string","minLength":1,"maxLength":64},
+    "recovery":{"type":"string","minLength":1,"maxLength":64},
+    "triggerSeconds":{"type":"integer","minimum":0,"maximum":2147483647},
+    "recoverySeconds":{"type":"integer","minimum":0,"maximum":2147483647}
+  }
+}
