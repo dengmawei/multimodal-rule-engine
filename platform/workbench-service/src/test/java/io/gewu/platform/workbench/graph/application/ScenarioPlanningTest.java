@@ -38,7 +38,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.*;
 
 /** 原包规划器、本机两阶段 HTTP 和工作台入口。授权目录、安装回执、事务端口均是受控样本。 */
-class ScenarioPlanningTest implements GraphPointBindings.Reader {
+public class ScenarioPlanningTest implements GraphPointBindings.Reader {
   private static final Identity SPACE = id("plant");
   private static final Revision REV = new Revision("1");
   private static final String USER = "Bearer " + "x".repeat(32);
@@ -248,6 +248,28 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
         "expectedRevision", "1", "title", "场景"));
     request.putNull("template");
     return request;
+  }
+
+  public record WindowInput(JsonNode request, JsonNode directory, AssetBindingSnapshot snapshot, String digest) {}
+
+  /** 联验只借用新表单的测点目录与请求生成器。单角色冻结正文从相同绑定产生，修订由建图回执指定。 */
+  public static WindowInput windowInput(Map<String, String> installed, String revision) throws InterruptedException {
+    var fixture = new ScenarioPlanningTest();
+    fixture.digests.putAll(installed);
+    var request = (ObjectNode) fixture.request(Kind.WINDOW, "U01", "P101", "P102");
+    request.put("expectedRevision", revision);
+    var role = id("temperature");
+    var content = fixture.snapshot.content();
+    var bindings = new HashMap<Identity, Binding>();
+    content.bindings().forEach((member, roles) -> bindings.put(member, roles.get(role).point()));
+    var single = new AssetBindingSnapshotJsonCodec().freeze(id("U01"), REV, content.streams().iterator().next(),
+        content.componentRoles().get(role), List.of(id("P101"), id("P102")), bindings);
+    ((ObjectNode) fixture.directory.at("/groups/0/snapshots/0")).put("contentDigest", single.ref().contentDigest().value());
+    var selection = decode(request.get("selection").toString(), Selection.class);
+    var assets = ScenarioAssets.load(new GraphPointBindings(fixture), USER, SPACE, selection, Duration.ofSeconds(5));
+    assertTrue(assets.issues().isEmpty());
+    assertTrue(assets.matches(single));
+    return new WindowInput(request, fixture.directory, single, assets.bindingDigest());
   }
 
   private DraftInput draft(JsonNode request) throws InterruptedException {
