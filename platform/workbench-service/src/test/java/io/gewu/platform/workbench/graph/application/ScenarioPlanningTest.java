@@ -15,6 +15,10 @@ import io.gewu.platform.contracts.DataStreamContract.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.json.PackagePlanningWire.*;
 import io.gewu.platform.sdk.*;
+import io.gewu.platform.verifier.PluginClassLoader;
+import io.gewu.platform.workbench.graph.api.*;
+import io.gewu.platform.workbench.graph.client.HttpPackageGraphClient;
+import io.gewu.platform.workbench.preview.trial.*;
 import io.gewu.platform.workbench.admission.PackageServiceLocator;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
 import io.gewu.platform.workbench.graph.domain.*;
@@ -26,6 +30,10 @@ import java.time.*;
 import java.util.*;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.*;
 
@@ -52,6 +60,9 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
       Map.entry("gewu.industrial.interval-report", new io.gewu.examples.metershift.ReportPlanner()),
       Map.entry("gewu.industrial.power-integral", new io.gewu.examples.power.PowerPlanner()));
   private final Map<String, String> digests = new TreeMap<>();
+  private final Map<String, OperatorPlanner> planners = new HashMap<>(operators);
+  private final List<PluginClassLoader> loaders = new ArrayList<>();
+  @TempDir Path root;
   private GraphWorkbenchService service;
   private HttpServer server;
   private MultiRoleSnapshot snapshot;
@@ -72,7 +83,18 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
             var manifest = GraphDocuments.read(new String(zip.getInputStream(zip.getEntry("manifest.json")).readAllBytes(), UTF_8));
             var type = string(manifest, "operatorType");
             if (!operators.containsKey(type)) continue;
-            assertEquals(operators.get(type).getClass().getName(), string(manifest.path("backend"), "plannerClass"));
+            var entry = manifest.path("backend");
+            var name = string(entry, "plannerClass");
+            assertEquals(operators.get(type).getClass().getName(), name);
+            var jar = root.resolve(type + ".jar");
+            try (var input = zip.getInputStream(zip.getEntry(string(entry, "entryJar")))) {
+              Files.copy(input, jar);
+            }
+            var loader = new PluginClassLoader(new URL[]{jar.toUri().toURL()});
+            loaders.add(loader);
+            var implementation = loader.loadClass(name).asSubclass(OperatorPlanner.class);
+            assertSame(loader, implementation.getClassLoader());
+            planners.put(type, implementation.getConstructor().newInstance());
             assertNull(digests.put(type, PackageDigest.ofBytes(Files.readAllBytes(path)).value()));
           }
         }
@@ -94,7 +116,10 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
         new StagePlanner(), null, Duration.ofSeconds(30), new GraphPointBindings(this), null, () -> grants);
   }
 
-  @AfterEach void stop() { if (server != null) server.stop(0); }
+  @AfterEach void stop() throws IOException {
+    if (server != null) server.stop(0);
+    for (var loader : loaders) loader.close();
+  }
 
   private void reply(HttpExchange exchange) throws IOException {
     try (exchange) {
@@ -103,7 +128,7 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
       var request = PackagePlanningWire.request(raw);
       var node = request.node();
       assertEquals(digests.get(node.operatorType()), node.packageDigest().value());
-      var planner = operators.get(node.operatorType());
+      var planner = planners.get(node.operatorType());
       var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
       var view = new ConfigView(config.value());
       assertTrue(planner.validateConfig(view).valid(), node.operatorType() + config.json());
@@ -114,8 +139,15 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
           Set.of("PORT_DISCOVERY_V1", "SAMPLING_GROUP_V1", "KEYED_STATE_V1", "BOUNDED_MAP_STATE_V1"),
           new ResolveContext.Binding(node.packageDigest(), node.operatorType(), config.fingerprint()));
       var discover = request.phase() == PlanningWire.Phase.DISCOVER;
-      var result = new Response(PlanningWire.digest(raw), request.phase(), "OK", basis, discovery,
-          discover ? definition : null, discover ? null : planner.resolve(context, view, request.inputs()), List.of());
+      Response result;
+      try {
+        result = new Response(PlanningWire.digest(raw), request.phase(), "OK", basis, discovery,
+            discover ? definition : null, discover ? null : planner.resolve(context, view, request.inputs()), List.of());
+      } catch (IllegalArgumentException invalid) {
+        if (!"WINDOW_INPUT_MISMATCH".equals(invalid.getMessage())) throw invalid;
+        result = new Response(PlanningWire.digest(raw), request.phase(), "WINDOW_INPUT_MISMATCH",
+            null, null, null, null, List.of());
+      }
       var body = PackagePlanningWire.write(result).getBytes(UTF_8);
       exchange.getResponseHeaders().set("Content-Type", "application/json");
       exchange.sendResponseHeaders(200, body.length);
@@ -298,7 +330,10 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var node = (ObjectNode) graph.path("nodes").get(1);
     node.put("configJson", string(node, "configJson").replace("10000", "20000"));
     var edited = input("save", "1", "改窗", write(graph), draft.editorStateJson());
-    var problem = preview(edited).analysis().diagnostics().get(0);
+    var rejected = preview(edited).analysis();
+    assertEquals("INVALID", rejected.status());
+    assertTrue(rejected.diagnostics().stream().anyMatch(i -> i.code().equals("WINDOW_INPUT_MISMATCH")));
+    var problem = rejected.diagnostics().get(0);
     assertEquals("WINDOW_MISMATCH", problem.code());
     assertEquals("equal", problem.nodeId());
     assertEquals("/window", problem.fieldPath());
@@ -397,5 +432,38 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
       assertEquals(row.editorStateJson(), view.editorStateJson());
       assertNull(scope(view.editorStateJson()));
     }
+  }
+
+  @Test void savedPreflightCannotBeUsedAsTrialMaterial() throws Exception {
+    var draft = draft(request(Kind.WINDOW, "U01", "P1", "P2"));
+    grant(draft);
+    assertEquals("PRECHECKED", preview(draft).scenario().status());
+    when(saves.submit(eq(USER), eq(actor), eq("save"), eq("graph"), eq(REV), any(), anyList())).thenAnswer(call -> {
+      PreparedGraphSnapshot row = call.getArgument(5);
+      assertEquals("PARTIAL", row.analysisState());
+      assertNull(GraphPlanStorage.plan(row.analysisJson()));
+      assertEquals(2, call.<List<GraphPackageBinding>>getArgument(6).size());
+      when(drafts.snapshot(actor, "graph", new Revision("2"))).thenReturn(row);
+      when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "2", row));
+      var intent = new GraphSaveIntent("op", "tenant", "org", "plant", "alice", "service", "save", "graph",
+          "1", row.fingerprint().value(), "COMMITTED", null, row.title(), row.graphJson(), row.editorStateJson(),
+          row.analysisJson(), row.analysisState(), Long.MAX_VALUE);
+      return new GraphSaveCoordinator.Progress(intent, null);
+    });
+    var permissions = mock(HttpPackageGraphClient.class);
+    when(permissions.authorizeDebug(USER, "plant", true)).thenReturn(actor);
+    var catalog = new TrialCatalog(root, mock(GraphRunPreparation.class), drafts);
+    var trials = new IsolatedTrials(permissions, catalog, mock(IsolatedTrials.Store.class), Clock.systemUTC());
+    var mvc = MockMvcBuilders.standaloneSetup(new GraphWorkbenchController(service, null, null, Optional.empty()),
+        new IsolatedTrialController(trials)).build();
+    var graph = "/api/workbench/spaces/plant/graphs/graph";
+    var edit = new Edit("save", "1", draft.title(), draft.graphJson(), draft.editorStateJson());
+    mvc.perform(post(graph + "/saves").header("Authorization", USER).contentType("application/json").content(write(edit)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.resultRevision").value("2"));
+    mvc.perform(get(graph + "/revisions/2").header("Authorization", USER)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.graphJson").value(draft.graphJson()))
+        .andExpect(jsonPath("$.editorStateJson").value(draft.editorStateJson()));
+    mvc.perform(get(graph + "/revisions/2/isolated-trial-plan").header("Authorization", USER))
+        .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GRAPH_PLAN_NOT_VALID"));
   }
 }
