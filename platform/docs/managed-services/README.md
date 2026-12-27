@@ -151,3 +151,5 @@ python -B -X utf8 $sampling @deps --scenario METER --channel --timely-meter --re
 ## 撤权后的父运行回读
 
 五图的 sampling_services.py 命令均可在 --channel 后加 --parent-summary。需要同一操作者在受管授权有效期内具备 RUN_VIEW 与父运行操作权。撤权完成后按原请求号复查 START，读取 /api/control/spaces/{space}/runs，检查同操作号恰好一条父摘要。必须保留同图修订、计划指纹与版本，父生命周期 RUNNING、控制修订 2，受管计算 INTERRUPTED、原因 MANAGED_INTERRUPTED、受管修订 2，动作只剩 STOP，旧阶段曲线、历史及帧均不可见。父摘要不替代撤权前 /progress 的提交原件。默认关闭该附加检查以兼容原脚本调用。
+
+共同候选的复核命令为 `python -B -X utf8 docs/managed-services/reconcile.py --joint`。可在 --joint 后指定一个新的收据目录，其中存放 pressure.json、realtime.json、window.json、alarm.json、meter.json、meter_timely.json、trial.json。前六份须带 --parent-summary，压差须启用同次备份，末份只来自 window_services.py 的独立试算。复算检查独立轮次、原操作归属、撤权后摘要、同批进度、交付计时、班日各自的接管与封闭，不能代替服务启动。

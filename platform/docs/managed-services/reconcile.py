@@ -143,7 +143,47 @@ def verify(sample):
                 targetElapsedNanos=targets(sample, rows, run))
 
 
+def joint(folder):
+    # 七次独占环境。历史样本与独立全天班各有一个正式运行，另一次仅允许试算。
+    rounds, graphs, operations = set(), set(), set()
+    for name in ("pressure", "realtime", "window", "alarm", "meter", "meter_timely"):
+        sample = json.loads((folder / (name + ".json")).read_bytes())
+        summary = verify(sample)
+        require(summary["scenario"] == name.split("_")[0].upper(), "scenario")
+        plan, parent = sample["runtimePlan"], sample["parent"]
+        require(all(plan[k] == parent[k] for k in ("operationId", "graphId", "graphRevision",
+                                                  "version", "planFingerprint"))
+                and parent["runScope"] == summary["run"] and parent["instance"] == "RUNNING"
+                and parent["calculation"] == "INTERRUPTED" and parent["cause"] == "MANAGED_INTERRUPTED"
+                and parent["controlRevision"] == parent["managedRevision"] == "2"
+                and not parent.get("eventExpired") and not parent.get("stageCurve")
+                and parent["actions"] == ["STOP"] and not parent["history"] and not parent["frames"],
+                "stale parent")
+        if name.startswith("meter"):
+            require(sample["meterEvidence"]["timely"] == (name == "meter_timely"), "meter case")
+        elif name == "pressure":
+            redis, raw = sample["redis"], sample["raw"]
+            require(redis["dedicatedInstances"] == 2 and redis["sameKeyIndependent"] and not redis["keysLeft"]
+                    and raw["offsets"] == [2, None] and len(raw["payloadDigest"]) == 2
+                    and raw["backup"]["state"] == "ENABLED" and sample["verified"]["subscribed"] == 2,
+                    "missing raw or subscriber")
+        rounds.add(sample["round"])
+        graphs.add(plan["graphId"])
+        operations.add(summary["run"])
+        print(name, json.dumps(summary))
+    require(len(operations) == len(graphs) == len(rounds) == 6, "reused operation")
+    trial = json.loads((folder / "trial.json").read_bytes())
+    require(trial["round"] not in rounds and trial["window"]["graph"] not in graphs
+            and trial["trial"]["formal"] is False and trial["trial"]["report"]["passed"] is True
+            and trial["trial"]["report"]["trial"]["outputMode"] == "ISOLATED"
+            and not any(key in trial for key in ("activation", "signed", "channel", "attempts")), "trial mixed with run")
+    print("trial", trial["window"]["graph"], "ISOLATED")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--joint"]:
+        joint(Path(sys.argv[2]) if len(sys.argv) == 3 else Path(__file__).with_name("samples") / "joint")
+        sys.exit(0)
     files = [Path(name) for name in sys.argv[1:]] or [
         Path(__file__).with_name("samples") / (name + ".json") for name in
         ("pressure-backup", "realtime-channel", "window-channel", "alarm-final", "meter-history", "meter-timely")]
