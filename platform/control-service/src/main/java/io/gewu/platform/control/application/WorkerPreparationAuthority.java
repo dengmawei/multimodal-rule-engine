@@ -1,6 +1,7 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.plan.SamplingTransfer;
+import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
@@ -11,6 +12,21 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default io.gewu.platform.contracts.CodecRef format(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Prepared reserve(EventChannel.Reserve request) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Prepared origins(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default Receipt release(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Result advance(EventChannel.Start start) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
   default io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
     throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
   }

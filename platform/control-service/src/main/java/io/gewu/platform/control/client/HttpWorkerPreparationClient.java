@@ -1,5 +1,7 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.EventChannel;
+
 import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.RunDiagnostics;
@@ -53,6 +55,30 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
 
   public IdentityProof identity() {
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
+  }
+
+  @Override public CodecRef format(EventChannel.Key key) {
+    return exchange("POST", "/internal/worker/event/format", WorkerPreparationCodec.write(key), CodecRef.class);
+  }
+
+  @Override public EventChannel.Prepared reserve(EventChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/event/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public EventChannel.Prepared origins(EventChannel.Key key) {
+    return exchange("POST", "/internal/worker/event/origins", WorkerPreparationCodec.write(key),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public Receipt release(EventChannel.Key key) {
+    return proof(exchange("POST", "/internal/worker/event/release", WorkerPreparationCodec.write(key),
+        Receipt.class), key.command());
+  }
+
+  @Override public EventChannel.Result advance(EventChannel.Start start) {
+    return exchange("POST", "/internal/worker/event/advance", WorkerPreparationCodec.write(start),
+        EventChannel.Result.class);
   }
 
   @Override public io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {

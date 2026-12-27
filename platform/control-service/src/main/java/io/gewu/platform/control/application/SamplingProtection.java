@@ -63,6 +63,23 @@ public final class SamplingProtection {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
     var plan = ExecutionPlanCodec.read(export.frozen());
+    // 窗口只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
+    if (EventPlan.uses(plan)) {
+      var refs = export.resources().snapshots();
+      if (before.published() != null && !EventPlan.uses(ExecutionPlanCodec.read(before.published().frozen()))
+          || before.run() != null || refs.size() != 1 || !export.resources().outputs().isEmpty())
+        throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
+      var ref = refs.get(0);
+      access.scope(ref);
+      var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
+      if (!ref.contentDigest().equals(relation.contentDigest()) || !relation.permittedActions().contains("readMembers"))
+        throw new RunStartException("WINDOW_RELATION_MISMATCH", 409);
+      return new Material("release-" + UUID.randomUUID(), actor.actorId(), command.graphId(),
+          command.graphRevision(), command.planFingerprint(), export.frozen().digest().value(),
+          export.frozen().payload(), write(new Evidence(refs, null)), "V" + command.graphRevision());
+    }
+    if (before.published() != null && EventPlan.uses(ExecutionPlanCodec.read(before.published().frozen())))
+      throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
     var nodes = SamplingPlan.compile(plan).nodes();
     if (nodes.stream().noneMatch(n -> !n.writes().isEmpty())) throw new RunStartException("POINT_TARGET_REQUIRED", 409);
 
@@ -152,15 +169,22 @@ public final class SamplingProtection {
     verify(actor, access, material, reserve, export);
   }
 
-  record Inputs(MultiRoleSnapshot snapshot, SamplingAdmission admission) {}
+  record Inputs(BindingSnapshot binding, SamplingAdmission admission) {
+    MultiRoleSnapshot snapshot() {
+      if (binding instanceof MultiRoleSnapshot roles) return roles;
+      throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
+    }
+  }
 
   /** 只为有持有者的正式运行取回完整包证明，重新核实已绑定写者。 */
   Inputs admission(String bearer, Actor actor, Access access, Material material) {
     var export = authority.admission(bearer, actor, material.command());
     var held = verify(actor, access, material, false, export);
-    if (held.size() != 1 || !(held.get(0) instanceof MultiRoleSnapshot multi) || export.admission() == null)
+    boolean event = EventPlan.uses(ExecutionPlanCodec.read(material.frozen()));
+    if (held.size() != 1 || export.admission() == null
+        || !(event ? held.get(0) instanceof AssetBindingSnapshot : held.get(0) instanceof MultiRoleSnapshot))
       throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
-    return new Inputs(multi, export.admission());
+    return new Inputs(held.get(0), export.admission());
   }
 
   private List<BindingSnapshot> verify(Actor actor, Access access, Material material, boolean reserve,
@@ -226,7 +250,13 @@ public final class SamplingProtection {
     var members = new TreeSet<String>();
     for (var node : plan.nodes()) if (node.role() == ExecutionPlan.Role.SOURCE)
       node.resourceSnapshots().values().forEach(resource -> members.addAll(resource.description().values().keySet()));
-    var targets = SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
+    if (EventPlan.uses(plan)) {
+      var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
+      var group = (PublicValue.ObjectValue) relation.description().values().get("members");
+      members.addAll(group.values().keySet());
+    }
+    var targets = EventPlan.uses(plan) ? List.<String>of()
+        : SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
         .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
     return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),
         "graphRevision", material.revision(), "planFingerprint", material.fingerprint(),

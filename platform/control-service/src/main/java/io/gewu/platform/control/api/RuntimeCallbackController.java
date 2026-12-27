@@ -41,8 +41,10 @@ public final class RuntimeCallbackController {
         || !MessageDigest.isEqual(credential.expected, header.get(0).getBytes(UTF_8))) throw new SecurityException();
 
     var bytes = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES + 1);
-    var call = WorkerPreparationCodec.read(bytes, Call.class);
-    var reply = sessions.callback(operation, call, PackageDigest.ofBytes(bytes));
+    var digest = PackageDigest.ofBytes(bytes);
+    var reply = "event".equals(operation)
+        ? sessions.checkEvent(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.EventChannel.Start.class), digest)
+        : sessions.callback(operation, WorkerPreparationCodec.read(bytes, Call.class), digest);
     return ResponseEntity.ok().header("Cache-Control", "no-store").header("Content-Type", "application/json")
         .body(WorkerPreparationCodec.write(reply).getBytes(UTF_8));
   }

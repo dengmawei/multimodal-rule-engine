@@ -34,10 +34,15 @@ public final class SamplingRuntimePlanner {
       formats.add(new Format(format.kind(), new Identity(format.codec()), new Revision(format.version())));
     var resources = new HashSet<Identity>();
     approval.resourceClasses().forEach(value -> resources.add(new Identity(value)));
-    var target = new Target(ready.worker().capabilities(), formats, resources, Map.of(), Set.of(),
-        approval.atomicRecovery());
     var inputs = ready.inputs();
-    var compiled = inputs.admission().compile(ready.command().plan(), inputs.snapshot(), target, approval.capacity());
+    var plan = ready.command().plan();
+    boolean event = EventPlan.uses(plan);
+    var target = new Target(ready.worker().capabilities(), formats, resources, Map.of(),
+        event ? Set.of(new Identity("window"), new Identity("equal")) : Set.of(), approval.atomicRecovery());
+    var compiled = event
+        ? new EventAdmission(inputs.admission().receipts()).compile(plan,
+            (AssetBindingSnapshot) inputs.binding(), target, approval.capacity())
+        : inputs.admission().compile(plan, inputs.snapshot(), target, approval.capacity());
     if (!approval.equals(profile.get()) || ready.expiresAtMillis() <= System.currentTimeMillis())
       throw new RunStartException("SAMPLING_APPROVAL_EXPIRED", 403);
     return new Candidate(ready, compiled, target, approval);

@@ -28,7 +28,17 @@ public final class SamplingRuntimeWire {
           List.of(), Set.of(), Set.of(), false, false);
     }
   }
-  public record Prepared(Receipt receipt, Reservation reservation, List<Origin> origins, long restoreBytes) {}
+  public record Prepared(Receipt receipt, Reservation reservation, List<Origin> origins, long restoreBytes) {
+    static Prepared event(io.gewu.platform.plan.EventChannel.Prepared proof) {
+      var budget = proof.reservation();
+      var reservation = new Reservation(budget.session(), budget.fingerprint(), budget.packages(), budget.slots(),
+          budget.stateBytes(), budget.timers(), budget.recoveryBytes());
+      var origins = proof.origins().stream().map(row -> new Origin(row.head(), row.positions(), row.format(),
+          row.checkpoint(), row.inbox(), row.delivery(),
+          row.cells().stream().map(cell -> new Cell(cell.key(), cell.content())).toList())).toList();
+      return new Prepared(proof.receipt(), reservation, origins, proof.restoreBytes());
+    }
+  }
   public record Owner(Boundary head, long ownerEpoch, Identity permitId, Map<String, Long> nextPositions,
                       CodecRef stateFormat) {
     Authority authority() {

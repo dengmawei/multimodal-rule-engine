@@ -168,6 +168,7 @@ public final class SamplingLifecycle {
 
   private boolean describe(Head head, Map<String,Object> row, String operator) {
     var state = head.state;
+    if (state.run() != null && EventPlan.uses(ExecutionPlanCodec.read(state.run().frozen()))) return false;
     if (state.actions().stream().noneMatch(Action::transfer) && state.history().isEmpty()) return false;
     if (head.gate == null) return false;
     for (var action : state.actions()) if (action.transfer())
@@ -230,7 +231,7 @@ public final class SamplingLifecycle {
       row.put("delivery", "NONE");
       for (var field : List.of("changes", "history", "nodes", "edges", "members", "queues", "sources",
           "deliveries", "frames", "recovery")) row.put(field, List.of());
-      if (head.gate == null || expired) {
+      if (head.gate == null || expired || EventPlan.uses(ExecutionPlanCodec.read(run.frozen()))) {
         if (expired) row.put("eventExpired", true);
         rows.add(row);
         continue;
@@ -625,7 +626,9 @@ public final class SamplingLifecycle {
       case ACTIVATE, ROLLBACK -> new Settlement(null, previous.run(), close, preparation.id);
       case STOP -> new Settlement(null, previous.run(), close);
       case PAUSE -> new Settlement(null, null, close);
-      case START, RESUME -> new Settlement(null, null, null, preparation.id);
+      // 事件的父槽仅持有原包，不分发旧采样许可。分区写权必须经过独立的 v2 原点签发。
+      case START, RESUME -> new Settlement(null, null, null,
+          EventPlan.uses(ExecutionPlanCodec.read(next.run().frozen())) ? null : preparation.id);
       default -> null;
     };
 
