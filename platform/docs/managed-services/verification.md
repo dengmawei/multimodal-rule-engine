@@ -43,3 +43,11 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 ## 同次实时均温
 
 沿用上述四服务制品，脚本改用 `--scenario REALTIME --channel`。运行 `run-2ee658bf-cce0-4d3c-8aba-db0024a211b2` 的 15 秒成员有效期内，0 秒 D101 为 10，等待 D102 的 40，5 秒和 9 秒 D101 分别为 20 和 30。Kafka 位置 0 至 3，四阶段末帧与控制进度一致，回环目标按序核对三次 PUT 及丢回执原尝试的一次 GET，撤权后拒绝再执行，原意向仍为 START。
+
+## 窗口首轮反例
+
+工作台专项首次冻结因公共编码不接受整条计划节点记录失败。3535db4 改用公共值、上下文与来源描述后，WindowFormTrialIT 的正式归档、原修订冻结、还原、包证明、分区和拒绝断言通过，通用 forRun 保持拒绝。
+
+控制 0c3e59d 和 Worker fb0a3c2 本地联合制品在图 bcc965e5-f632-4ce0-bcd2-e823ad8da006 修订 1、运行 run-9cc1b0a1-66eb-4b92-8c90-53c8f85fc352 上确认 PUBLISH、父 START 和 2/2/1 键的三阶段计划。受管命令 prepare 期望 START，实际 409 RUN_PREPARATION_REQUIRED。原命令分发只识别 stage-planner-v1，未进入窗口预留，未取得任何事件提交证据。此轮父状态 RUNNING 不计作窗口通过。
+
+修复按 EventPlan.RULE 识别已发布窗口。ManagedStartDispatchTest 在控制命令入口分别检查两类 START、原决定查询与同号重试、同号异参冲突、不支持的规则和发布计划错配。EventDispatchTest 另核对过期、歧义、越界、倒退与重复截止证明。

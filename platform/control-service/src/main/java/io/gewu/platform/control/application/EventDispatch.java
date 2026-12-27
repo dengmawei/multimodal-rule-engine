@@ -48,6 +48,13 @@ public final class EventDispatch {
     for (var stage : command.plan().stages()) {
       var grant = state.grants().stream().filter(g -> g.slot().stage().equals(stage.stageId())
           && g.slot().partition().value().equals("p0")).findFirst().orElseThrow();
+      var partition = grant.origin().head().partition();
+      require(partition.spaceId().value().equals(command.spaceId())
+          && partition.runScope().value().equals(command.runScope())
+          && partition.stageId().equals(stage.stageId()) && partition.partitionId().equals(grant.slot().partition())
+          && grant.worker().equals(ready.worker().identity()) && grant.permit() != null
+          && (writers.isEmpty() || grant.origin().format().equals(writers.get(0).format())),
+          "INVALID_EVENT_WRITER");
       writers.add(new SamplingChannel.Writer(grant.origin().head(), grant.epoch(), grant.permit(),
           grant.origin().format(), writers.size(), 0));
     }
