@@ -22,6 +22,7 @@ import io.gewu.platform.worker.config.PreparationConfiguration.Local;
 import io.gewu.platform.worker.host.PassiveOperatorLoader;
 import io.gewu.platform.worker.host.PackageMaterialClient;
 import io.gewu.platform.worker.host.RuntimeSamplingSession;
+import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.worker.host.SamplingReservation.*;
 import io.gewu.platform.contracts.CodecRef;
 import jakarta.servlet.http.HttpServletRequest;
@@ -119,6 +120,33 @@ public final class PreparationController {
 
   private RuntimeSamplingSession session() {
     return runtime.orElseThrow(() -> new ProtocolFailure("WORKER_RUNTIME_DISABLED", 409));
+  }
+
+  @PostMapping(path="/event/advance", consumes="application/json")
+  public ResponseEntity<EventChannel.Result> advanceEvent(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, EventChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    return reply(200, session().events().advance(start, local));
+  }
+
+  @PostMapping(path="/event/format", consumes="application/json")
+  public ResponseEntity<CodecRef> eventFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().format(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/event/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reserveEvent(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, EventChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/event/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> eventOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().origins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/event/release", consumes="application/json")
+  public ResponseEntity<Receipt> releaseEvent(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().release(readAsync(request, EventChannel.Key.class)));
   }
 
   @PostMapping(path="/runtime/advance", consumes="application/json")

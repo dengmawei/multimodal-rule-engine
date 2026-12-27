@@ -31,6 +31,9 @@ public final class RuntimeSamplingSession {
   private final RuntimeAccess.Control remote;
   private final Map<String, Held> held = new ConcurrentHashMap<>();
   private final Set<String> released = new HashSet<>();
+  private final RuntimeEventSession events;
+
+  public RuntimeEventSession events() { return events; }
 
   public RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
                                 Limits limits, Set<String> capabilities, RuntimeAccess.Control remote) {
@@ -40,6 +43,7 @@ public final class RuntimeSamplingSession {
     this.limits = limits;
     this.capabilities = Set.copyOf(capabilities);
     this.remote = Objects.requireNonNull(remote);
+    this.events = new RuntimeEventSession(ledger, workspace, this.capabilities, remote, this::capacity);
   }
 
   public CodecRef format(Key key) throws IOException {
@@ -90,8 +94,9 @@ public final class RuntimeSamplingSession {
   private void capacity(Reservation request) {
     long slots = request.slots(), bytes = request.stateBytes(), timers = request.timers();
     long restore = request.recoveryBytes();
-    for (var item : held.values()) {
-      var other = item.budget;
+    var budgets = new ArrayList<>(events.budgets());
+    held.values().forEach(item -> budgets.add(item.budget));
+    for (var other : budgets) {
       slots = Math.addExact(slots, other.slots());
       bytes = Math.addExact(bytes, other.stateBytes());
       timers = Math.addExact(timers, other.timers());

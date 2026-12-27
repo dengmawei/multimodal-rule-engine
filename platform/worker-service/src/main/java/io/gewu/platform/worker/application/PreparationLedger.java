@@ -23,6 +23,7 @@ import io.gewu.platform.plan.TimeExecutionWork;
 import io.gewu.platform.plan.TimeUnitPreparation;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 import io.gewu.platform.worker.host.PreparedSamplingRun;
+import io.gewu.platform.worker.host.EventPackages;
 import java.util.*;
 
 /** 管理本进程实有的被动实例。控制面的持久记录独立保留重试所需命令。 */
@@ -103,6 +104,36 @@ public final class PreparationLedger implements AutoCloseable {
 
   public synchronized void attachRuntime(IdentityProof host, Command command, AutoCloseable resource) {
     requireSampling(host, command);
+    attachChild(command, resource);
+  }
+
+  /** 事件槽必须由同一正式命令取材且完成原单元安装。不能借用及时采样槽。 */
+  public synchronized EventPackages event(IdentityProof host, Command command) {
+    if (!identity.equals(host)) throw new IllegalStateException("WORKER_SESSION_CHANGED");
+    var current = slot(command.commandId(), command.sessionId(), command.runId(), command.digest());
+    if (current == null || current.units() == null || !Receipt.OPERATORS_PREPARED.equals(current.receipt().state())
+        || !(current.resource() instanceof EventPackages packages) || !command.equals(packages.command()))
+      throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
+    current.receipt().require(command);
+    return packages;
+  }
+
+  public synchronized Receipt eventReceipt(IdentityProof host, Command command) {
+    event(host, command);
+    return slots.get(command.commandId()).receipt();
+  }
+
+  public synchronized void attachEvent(IdentityProof host, Command command, AutoCloseable child) {
+    event(host, command);
+    attachChild(command, child);
+  }
+
+  public synchronized void releaseEvent(IdentityProof host, Command command) throws Exception {
+    event(host, command);
+    closeRuntime(command.commandId());
+  }
+
+  private void attachChild(Command command, AutoCloseable resource) {
     if (runtime.putIfAbsent(command.commandId(), Objects.requireNonNull(resource)) != null)
       throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
   }

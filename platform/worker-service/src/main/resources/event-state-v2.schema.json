@@ -1,0 +1,26 @@
+{
+  "title": "EventStateCodec.Image",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["graph", "partition", "branches", "clock", "late", "outputs"],
+  "properties": {
+    "graph": {"type": "object", "description": "PackageDigest"},
+    "partition": {"type": "object", "description": "RuntimeCommit.Partition"},
+    "branches": {"type": "array", "items": {
+      "type": "object", "required": ["id", "sequence", "through", "transition", "pending", "nodes", "clock"],
+      "properties": {
+        "pending": {"type": "array", "items": {"type": "object", "required": ["frame", "bytes"]}},
+        "nodes": {"type": "array", "items": {
+          "type": "object", "required": ["owner", "generation", "cells", "timers"],
+          "properties": {
+            "cells": {"type": "array", "items": {"type": "object", "required": ["descriptor", "namespace", "value"]}},
+            "timers": {"type": "array", "items": {"type": "object", "required": ["action", "payload"]}}
+          }
+        }}
+      }
+    }},
+    "clock": {"type": ["object", "null"]},
+    "late": {"type": "integer", "minimum": 0},
+    "outputs": {"type": "array", "items": {"type": "string", "description": "EventRecordJsonCodec"}}
+  }
+}

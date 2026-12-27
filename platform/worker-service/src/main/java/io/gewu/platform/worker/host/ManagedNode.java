@@ -68,7 +68,37 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
   ManagedFrame invoke(Route route, ManagedFrame previous, Observation time, Identity trigger,
                       Frame data, SamplingEvent sample, Action action, List<Emission> outputs, int maximum) {
     var node = binding.node();
-    OutputCollector collect = (port, value) -> {
+    OutputCollector collect = collector(previous, trigger, outputs, maximum);
+
+    active = route;
+    try (var scope = new PluginInvocationScope(operator.getClass().getClassLoader())) {
+      if (action != null)
+        return callbacks.onTimer(previous, time, (TimerAwareV2) operator, action, collect);
+
+      return accept(previous, time, data, sample, node, collect);
+    } finally {
+      active = null;
+    }
+  }
+
+  /** 仅由已确认、经分区表复验的换键交接调用。保留事件成员身份，状态使用目的业务键。 */
+  ManagedFrame transfer(ManagedFrame previous, Observation time, Transfer proof, InputEvent input,
+                        List<Emission> outputs, int maximum) {
+    var contract = binding.inputs().get(input.inputPortId());
+    if (contract == null || !proof.route().destinationKey().equals(previous.owner().key())
+        || !proof.route().destinationStage().equals(previous.owner().stageId())
+        || !new PublicValue.TextValue(proof.originalKey().value().value()).equals(input.event().entityKey()))
+      throw new IllegalArgumentException("MANAGED_TRANSFER_MISMATCH");
+    records.requireContract(input.event(), contract);
+    try (var scope = new PluginInvocationScope(operator.getClass().getClassLoader())) {
+      return callbacks.onEvent(previous, time, operator, input,
+          collector(previous, proof.triggerId(), outputs, maximum));
+    }
+  }
+
+  private OutputCollector collector(ManagedFrame previous, Identity trigger, List<Emission> outputs, int maximum) {
+    var node = binding.node();
+    return (port, value) -> {
       if (outputs.size() >= maximum) throw new IllegalStateException("MANAGED_OUTPUT_LIMIT");
       var contract = node.outputContracts().get(port);
       if (contract == null) throw new IllegalArgumentException("MANAGED_OUTPUT_CONTRACT");
@@ -76,11 +106,10 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
       outputs.add(new Emission(previous.owner(), trigger, port, value));
     };
 
-    active = route;
-    try (var scope = new PluginInvocationScope(operator.getClass().getClassLoader())) {
-      if (action != null)
-        return callbacks.onTimer(previous, time, (TimerAwareV2) operator, action, collect);
+  }
 
+  private ManagedFrame accept(ManagedFrame previous, Observation time, Frame data, SamplingEvent sample,
+                              ResolvedNode node, OutputCollector collect) {
       var report = sample.reports().get(0);
       var inputs = List.copyOf(binding.decode().apply(data));
       for (var input : inputs) {
@@ -104,9 +133,6 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
       }
       if (inputs.size() != 1) throw new IllegalArgumentException("MANAGED_SINGLE_INPUT_REQUIRED");
       return callbacks.onEvent(previous, time, operator, inputs.get(0), collect);
-    } finally {
-      active = null;
-    }
   }
 
   @Override public long encodedBytes(PublicValue value, ValueType schema) {

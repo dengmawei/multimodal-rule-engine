@@ -53,7 +53,15 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
         || !Receipt.OPERATORS_PREPARED.equals(receipt.state()))
       throw new SecurityException("WORKER_SESSION_CHANGED");
     var call = new Call(host, receipt, Owner.of(owner), frame, proof, candidate, epoch, bindings);
-    var body = WorkerPreparationCodec.write(call);
+    return send(operation, WorkerPreparationCodec.write(call));
+  }
+
+  @Override public void event(io.gewu.platform.plan.EventChannel.Start start) {
+    if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    send("event", WorkerPreparationCodec.write(start));
+  }
+
+  private Optional<Attempt> send(String operation, String body) {
     var bytes = body.getBytes(UTF_8);
     if (bytes.length > WorkerPreparationCodec.MAX_BYTES) throw new IllegalArgumentException("WORKER_REQUEST_LIMIT");
 
