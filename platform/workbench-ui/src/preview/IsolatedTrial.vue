@@ -16,10 +16,11 @@ watch(lanes,list=>source.value=list?.[0]??'');
 const cursor=computed(()=>inspectScript(view.value.steps.slice(0,view.value.position),plan.value));
 const frozen=computed(()=>!view.value.allowed||view.value.loading
   ||['SUBMITTING','VERIFYING','UNCONFIRMED'].includes(view.value.command?.state.phase));
-const unit=id=>plan.value.inputs.find(input=>input.businessPointId===id)?.unit;
+const sourceKey=input=>input?.sourceId??input?.businessPointId;
+const unit=id=>plan.value.inputs.find(input=>sourceKey(input)===id)?.unit;
 
 watch(plan,current=>{
-  point.value=current?.inputs[0]?.businessPointId??'';
+  point.value=sourceKey(current?.inputs[0])??'';
   source.value=current?.trusted[0]??'';
   kind.value='sample';
   reading.value='';
@@ -70,7 +71,7 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
         <div class="bindings">
           <button v-for="input in plan.inputs" :key="input.businessPointId" class="text-button"
             @click="$emit('locate',{nodeId:input.to.nodeId,focusPort:input.to.portId})">
-            {{input.businessPointId}} {{input.fieldPath}} · {{input.type}} {{input.unit}}
+            <span v-if="input.sourceId">{{input.sourceId}} / </span>{{input.businessPointId}} {{input.fieldPath}} · {{input.type}} {{input.unit}}
             → {{input.to.nodeId}} / {{input.to.portId}}
           </button>
         </div>
@@ -106,9 +107,9 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
                 <input v-model.number="at" type="number" required min="0" step="0.001">
               </label>
               <template v-if="kind==='sample'">
-                <label>测点
+                <label class="point">测点
                   <select v-model="point">
-                    <option v-for="input in plan.inputs" :key="input.businessPointId">{{input.businessPointId}}</option>
+                    <option v-for="input in plan.inputs" :key="input.businessPointId" :value="sourceKey(input)">{{input.businessPointId}}</option>
                   </select>
                 </label>
                 <label>采样时间（秒）<input v-model.number="sampled" type="number" required min="0" step="0.001"></label>
@@ -195,6 +196,7 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
 .report{border-left:1px solid var(--line);padding-left:var(--gap)}
 label{display:grid;gap:4px;min-width:0;flex:1 1 132px;color:var(--muted)}
 input,select{min-width:0;width:100%;color:var(--ink)}
+.point{flex-basis:180px}
 .check{display:flex;align-items:center;min-height:38px;flex:0 0 68px}
 .cursor{padding:8px;background:var(--raised);font-variant-numeric:tabular-nums;margin-bottom:4px}
 .timeline{max-height:600px;overflow:auto}

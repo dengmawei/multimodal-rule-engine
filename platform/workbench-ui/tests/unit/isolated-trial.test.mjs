@@ -100,7 +100,7 @@ test('命令与 v2 原件一致，错脚本、串报告、错包和正式目标�
   transport.submit(trial);
   transport.lookup(trial.request);
   assert.deepEqual(calls,[
-    ['/api/workbench/spaces/demo/graphs/temperature/isolated-trials','POST',message('trial'),undefined],
+    ['/api/workbench/spaces/demo/graphs/temperature/isolated-trials','POST',message('trial'),undefined,{timeoutMillis:110_000}],
     ['/api/workbench/spaces/demo/trial-requests/trial-1','GET',null,undefined]
   ]);
 });

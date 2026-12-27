@@ -399,6 +399,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
   </main>
   <ScenarioTemplates :editor="graphView" @locate="locate('scenarios',$event)"/>
   <RuleViews v-if="section==='graph'&&binding" v-model="ruleTab" :binding="binding">
+    <template #trial><p class="muted">同窗均温场景可在下方核验隔离计划。试算报告不授予正式运行资格。</p></template>
     <template #business>
       <div class="business-nodes">
         <strong>业务配置</strong>

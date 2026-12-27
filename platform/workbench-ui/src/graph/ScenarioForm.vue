@@ -107,9 +107,9 @@ function generate(){
       <span v-if="busy">正在核对绑定和时间能力…</span>
     </div>
     <p v-if="plan" class="warning">
-      {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}不可试算或运行。
-      <template v-if="attachment">工作台已附来源节点，仍需复核授权、隔离材料、分区、目标和恢复额度。</template>
-      <template v-else>尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
+      {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
+      <template v-if="attachment">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
+      <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="plan.selection.kind==='ALARM'">当前隔离宿主不支持完整告警计数链。</template>
     </p>
     <template v-if="open">

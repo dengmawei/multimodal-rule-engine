@@ -50,23 +50,31 @@ export function readTrialDetail(data,report,material){
   };
 }
 
-// 每个已授权脚本使用一份与离线原件同源的只读投影。工作台接口不接受自由上传的事件或目标。
-export async function openSavedTrial({client,context,material,signal}){
-  requireTrial(context.authorized===true&&context.saved===true&&!signal.aborted);
-  const base=copyWireValue(context.base);
+// 草稿的保存资格不能替代隔离授权。每次查询均由服务端按当前主体和原修订独立编译。
+export async function savedTrialPlan(client,base,signal){
   const graph={spaceId:identity(base.space),graphId:identity(base.graphId),graphRevision:base.revision};
   revision(graph.graphRevision);
   const root='/api/workbench/spaces/'+encodeURIComponent(graph.spaceId);
   const path=root+'/graphs/'+encodeURIComponent(graph.graphId)+'/revisions/'+graph.graphRevision;
+  // 场景再审与预检共用 75 秒整图规划上限。
+  const message=await client.call(path+'/isolated-trial-plan','GET',null,signal,{timeoutMillis:85_000});
+  requireTrial(!signal.aborted);
+  return explainPlan(message,{graph,previewId:'trial',editSequence:0});
+}
+
+// 每个已授权脚本使用一份与离线原件同源的只读投影。工作台接口不接受自由上传的事件或目标。
+export async function openSavedTrial({client,context,material,signal}){
+  requireTrial(context.authorized===true&&context.saved===true&&!signal.aborted);
+  const base=copyWireValue(context.base);
   const approved=copyWireValue(material);
-  const message=await client.call(path+'/isolated-trial-plan','GET',null,signal);
+  const plan=await savedTrialPlan(client,base,signal);
+  const root='/api/workbench/spaces/'+encodeURIComponent(base.space);
 
   // 独立准入由已保存图编译，序号固定为零。编辑器代次另行比较，不能替换计划指纹或解除正式阻断。
-  const plan=explainPlan(message,{graph,previewId:'trial',editSequence:0});
   requireTrial(!signal.aborted&&time(base.localRevision)&&same(approved.plan,plan.plan)
     &&digest(approved.scriptDigest)&&['STRICT','TIMELY'].includes(approved.policy)
     &&typeof approved.unit==='string'&&approved.unit.length>0);
-  const sources=approved.inputs.map(input=>({sourceId:input.businessPointId,trusted:approved.policy==='STRICT'}));
+  const sources=approved.inputs.map(input=>({sourceId:input.sourceId??input.businessPointId,trusted:approved.policy==='STRICT'}));
   const candidate=projectPlan(plan,approved,sources);
   candidate.cutoffs=sources.filter(source=>!source.trusted).map(source=>source.sourceId);
   inspectScript(approved.steps,candidate);

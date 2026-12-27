@@ -33,6 +33,7 @@ import GraphNodeConfig from './GraphNodeConfig.vue';
 import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
+const CanvasTrial=defineAsyncComponent(()=>import('../preview/CanvasTrial.vue'));
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
@@ -976,6 +977,8 @@ onBeforeUnmount(()=>editor.discardPreview());
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
       :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
+      :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
     <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected" :view="view"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>

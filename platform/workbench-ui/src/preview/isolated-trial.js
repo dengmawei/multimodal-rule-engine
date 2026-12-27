@@ -79,7 +79,7 @@ export function inspectScript(steps,candidate){
     clock=at;
     if(kind==='sample'){
       exactFields(step,['kind','at','point','sampled','value'],['received']);
-      check(candidate.inputs.some(input=>input.businessPointId===step.point)&&millis(step.sampled)
+      check(candidate.inputs.some(input=>(input.sourceId??input.businessPointId)===step.point)&&millis(step.sampled)
         &&(step.received===undefined||(millis(step.received)&&step.received<=at))
         &&(step.value===null||Number.isFinite(step.value)));
     }else if(kind==='progress'||kind==='cutoff'){
@@ -153,7 +153,8 @@ export function trialTransport(client){
       fields(trial,'request plan sampleVersion clockScriptId expectationId outputMode');
       check(request.action==='TRIAL'&&trial.outputMode==='ISOLATED'&&same(request.base,plan.graph));
       const graph=root(request.base)+'/graphs/'+encodeURIComponent(identity(request.base.graphId));
-      return client.call(graph+'/isolated-trials','POST',{formatVersion:2,kind:'trial',data:trial},signal);
+      // 首次提交也要再审原图并回放。超过等待上限只允许查原号。
+      return client.call(graph+'/isolated-trials','POST',{formatVersion:2,kind:'trial',data:trial},signal,{timeoutMillis:110_000});
     },
     lookup(request,signal){
       const path=root(request.base)+'/trial-requests/'+encodeURIComponent(identity(request.requestId));
