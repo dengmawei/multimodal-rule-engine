@@ -23,7 +23,8 @@ public final class CatalogSessions {
         "DirectoryTemplate", "DirectoryInstance", "DirectoryGroup", "DirectorySpec",
         "DirectoryPoint", "DirectoryBinding", "DirectoryMember", "DirectoryVersion",
         "TemplateRelease", "AttributeDefinition", "AttributeConfirmation", "AssetRelation",
-        "PointProduction", "PointActivity")) {
+        "PointProduction", "PointActivity", "ResourceVersion", "CalendarSegment",
+        "CalendarDefault", "ResourceHold")) {
       String resource = "mapper/" + name + "Mapper.xml";
       try (var input = Resources.getResourceAsStream(resource)) {
         new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();
