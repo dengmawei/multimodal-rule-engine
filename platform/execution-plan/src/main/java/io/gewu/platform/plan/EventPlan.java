@@ -52,8 +52,13 @@ public final class EventPlan {
       stages.add(new StageSpec(id, List.of(id), spec.role(), node.requirements(), inputs, outputs, List.of()));
     }
     var terminals = List.of(new TerminalSpec(new PortRef(new Identity("equal"), out), TerminalMode.DISCARD_AUDITED));
-    var basis = PlanningFingerprint.of("event-inputs-v1", nodes);
-    var fingerprint = PlanningFingerprint.of(RULE.value(), List.of(graphFingerprint, basis, stages, exchanges, terminals));
+    // 只序列化契约和 SDK 公共值。固定端口、换键、阶段与审计终点由该规则版本唯一确定。
+    var basis = PlanningFingerprint.of("event-inputs-v1", nodes.stream().map(spec ->
+        List.of(spec.resolved(), spec.catalogGeneration(), spec.validationAttempt(),
+            spec.resourceContextFingerprint(), spec.resourceSnapshots())).toList());
+    var source = nodes.get(0).connector();
+    var fingerprint = PlanningFingerprint.of(RULE.value(),
+        List.of(graphFingerprint, basis, source.profile(), source.descriptorDigest()));
     return new ExecutionPlan(RULE, graphFingerprint, basis, fingerprint, nodes, stages, exchanges, terminals);
   }
 
