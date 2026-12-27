@@ -1,5 +1,7 @@
 # [#146](https://github.com/dengmawei/multimodal-rule-engine/issues/146) 计量关系与日历编辑实机记录
 
+本页记录独立交付时的固定响应验证。后续 C80 合并候选的实接口、隔离 MySQL、生产构建 Chrome 与 Nginx 证据见[真实代理联验记录](proxy/README.md)。
+
 2026-12-27，Windows x64 10.0.26300，Node 24.14.1，npm 11.11.0，本机 Chrome 159.0.8154.113。浏览器使用 Playwright 1.65.1 的 chrome 通道、无头、单 worker、零重试。页面走 Vite 本机回环地址，测试在浏览器网络层提供固定 JSON 响应。无数据库、Nacos、真实授权或代理配置参与。实服务签收仍待联调。
 
 ## 版本及责任范围

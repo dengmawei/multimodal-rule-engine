@@ -1,5 +1,7 @@
 # 计量与日历工作台 HTTP 对接清单
 
+后续进展见[同候选生产构建与真实代理联验](metering-verification/proxy/README.md)。C80 现已提供下列四条路由，实际接口及权限粒度以[控制服务说明](../../control-service/src/test/scenarios/metering-http/README.md)为准。下方保留接线前约定。
+
 [页面适配器](../src/assets/metering-resources.js) 和 [Chrome 固定响应](../tests/browser/metering.spec.mjs) 的最小联调约定，供 [#146](https://github.com/dengmawei/multimodal-rule-engine/issues/146) 与 [#143](https://github.com/dengmawei/multimodal-rule-engine/issues/143) 共同复测。基于合入版 `888911ac3c5c64b27b13b48f67d3eb2b4fb34644` 的 AssetController、MeteringResources 和维护说明。该版本只有资源 Java 入口，下列 HTTP 扩展待正式接线。
 
 ## 路径与授权
