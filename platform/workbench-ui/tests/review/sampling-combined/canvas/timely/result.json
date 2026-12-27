@@ -1,0 +1,525 @@
+{
+  "name": "timely",
+  "chrome": "159.0.8154.113",
+  "created": {
+    "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+    "requestId": "b72684da-c6cc-405f-8670-4c2aab078435",
+    "resultRevision": "0"
+  },
+  "receipt": {
+    "operationId": "5fac1131-a54b-4a9a-bb60-9ccddb22e3e3",
+    "saveId": "89ca3dfd-4cbe-420d-8ca9-3e674da3e7f1",
+    "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+    "expectedRevision": "0",
+    "phase": "COMMITTED",
+    "reason": null,
+    "waitingCode": null,
+    "resultRevision": "1",
+    "analysisState": "PARTIAL"
+  },
+  "checks": {
+    "windowEdit": 2,
+    "savedEdit": 2,
+    "targets": [],
+    "denied": "ACCESS_DENIED",
+    "outputRoundTrips": 2
+  },
+  "graph": {
+    "edges": [
+      {
+        "edgeId": "equal.in",
+        "from": {
+          "nodeId": "window",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "equal",
+          "portId": "in"
+        }
+      },
+      {
+        "edgeId": "window.in",
+        "from": {
+          "nodeId": "source",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "window",
+          "portId": "in"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"coveragePercent\":75,\"field\":\"temperature\",\"minimumSamples\":1,\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"refreshMillis\":0,\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+        "nodeId": "window",
+        "operatorType": "gewu.industrial.window-statistics",
+        "packageDigest": "sha256:f203301859c0678c3e26a3ed1e9379181817524a250addfa173de9c015e1fb01"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"coveragePercent\":75,\"field\":\"temperature\",\"memberPercent\":1E+2,\"minimumMembers\":0,\"minimumSamples\":1,\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"refreshMillis\":0,\"relation\":\"unit-members\",\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+        "nodeId": "equal",
+        "operatorType": "gewu.industrial.same-window",
+        "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{}",
+        "nodeId": "source",
+        "operatorType": "test.window-reading",
+        "packageDigest": "sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a"
+      }
+    ],
+    "terminals": [
+      {
+        "mode": "DISCARD_AUDITED",
+        "nodeId": "equal",
+        "portId": "out"
+      }
+    ]
+  },
+  "status": "PARTIAL",
+  "readbackMatched": true,
+  "oldRevision": 409,
+  "located": "window.in",
+  "localChangeInvalidated": true,
+  "revocationChecked": true,
+  "calls": [
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/scenario-forms",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/scenario-forms",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/saves",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/isolated-trials",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7934ab63-1655-4ef2-b46e-9d3af1d54c94/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/output-targets",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7934ab63-1655-4ef2-b46e-9d3af1d54c94",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7934ab63-1655-4ef2-b46e-9d3af1d54c94/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/isolated-trials",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/90431b35-0970-484a-bace-1436bc38a8ce/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/output-targets",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/90431b35-0970-484a-bace-1436bc38a8ce",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/90431b35-0970-484a-bace-1436bc38a8ce/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/90431b35-0970-484a-bace-1436bc38a8ce",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 403
+    }
+  ],
+  "runs": [
+    {
+      "report": {
+        "trial": {
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "spaceId": "plant",
+              "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+              "graphRevision": "1"
+            },
+            "requestId": "7934ab63-1655-4ef2-b46e-9d3af1d54c94"
+          },
+          "plan": {
+            "graph": {
+              "spaceId": "plant",
+              "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+              "graphRevision": "1"
+            },
+            "planFingerprint": "sha256:c3a4d09c92d050ede24edf7eaa533083aaa0caf89d185d16d813b1212db25939",
+            "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+            "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+          },
+          "sampleVersion": "unit-temperature-late-reading",
+          "clockScriptId": "restart",
+          "expectationId": "handbook",
+          "outputMode": "ISOLATED"
+        },
+        "reportId": "303dc052-4929-4bc0-9b82-4ff56fe5c171",
+        "actualOutputId": "sha256:5cbbf36e20fde9779d605703c3192e057afc7df26e2b9041d29fedc634d3bbdf",
+        "passed": true
+      },
+      "output": {
+        "namespace": "trial-c4afac7d-c8e4-4d07-a10f-98c8cf89f8d1",
+        "status": "COMPLETED",
+        "trace": [
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P101",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 1,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P102",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 2,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 9000,
+            "source": "P101",
+            "receivedMillis": 9000,
+            "sampledMillis": 9000,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "RESTART",
+            "atMillis": 9000,
+            "source": null,
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": null,
+            "decision": "RESTART",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P101",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 1,
+            "nextDue": 20000
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P102",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 0,
+            "nextDue": 20000
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 12000,
+            "source": "P101",
+            "receivedMillis": 12000,
+            "sampledMillis": 5000,
+            "throughMillis": null,
+            "decision": "LATE",
+            "pending": 0,
+            "nextDue": 20000
+          }
+        ],
+        "expected": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "actual": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "diagnostics": [],
+        "recordCount": 3
+      },
+      "scriptDigest": "sha256:04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+      "stale": false
+    },
+    {
+      "report": {
+        "trial": {
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "spaceId": "plant",
+              "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+              "graphRevision": "1"
+            },
+            "requestId": "90431b35-0970-484a-bace-1436bc38a8ce"
+          },
+          "plan": {
+            "graph": {
+              "spaceId": "plant",
+              "graphId": "34ba0cb8-060b-44ed-93ee-41944c710703",
+              "graphRevision": "1"
+            },
+            "planFingerprint": "sha256:c3a4d09c92d050ede24edf7eaa533083aaa0caf89d185d16d813b1212db25939",
+            "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+            "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+          },
+          "sampleVersion": "unit-temperature-late-reading",
+          "clockScriptId": "restart",
+          "expectationId": "handbook",
+          "outputMode": "ISOLATED"
+        },
+        "reportId": "c09bf23e-0458-4d8a-a990-af3643a60059",
+        "actualOutputId": "sha256:f0db820041da50952c454cbc7ae12b534d59cd06229f172fb88c3aa8044ca595",
+        "passed": true
+      },
+      "output": {
+        "namespace": "trial-69720f5c-7c54-4c7b-b7d4-f137d301762e",
+        "status": "COMPLETED",
+        "trace": [
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P101",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 1,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P102",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 2,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 9000,
+            "source": "P101",
+            "receivedMillis": 9000,
+            "sampledMillis": 9000,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "RESTART",
+            "atMillis": 9000,
+            "source": null,
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": null,
+            "decision": "RESTART",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P101",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 1,
+            "nextDue": 20000
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P102",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 0,
+            "nextDue": 20000
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 12000,
+            "source": "P101",
+            "receivedMillis": 12000,
+            "sampledMillis": 5000,
+            "throughMillis": null,
+            "decision": "LATE",
+            "pending": 0,
+            "nextDue": 20000
+          }
+        ],
+        "expected": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "actual": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "diagnostics": [],
+        "recordCount": 3
+      },
+      "scriptDigest": "sha256:04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+      "stale": false
+    }
+  ]
+}

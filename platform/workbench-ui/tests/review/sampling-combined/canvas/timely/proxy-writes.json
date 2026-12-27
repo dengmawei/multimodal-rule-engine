@@ -1,0 +1,52 @@
+[
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs",
+        "status":  201
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/scenario-forms",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/saves",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/isolated-trials",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/34ba0cb8-060b-44ed-93ee-41944c710703/isolated-trials",
+        "status":  200
+    }
+]

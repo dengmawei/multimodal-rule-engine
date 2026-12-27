@@ -17,7 +17,7 @@ import static org.mockito.Mockito.*;
 /** 审计型计划仍须登记受管关联键，且不应向普通采样会话索取诊断帧。 */
 class SamplingAuditSummaryTest {
   @ParameterizedTest
-  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1"})
+  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1", "managed-meter-reports-v1"})
   void includesFrozenRunBeforeSkippingDiagnostics(String rule) {
     var db = mock(SamplingRuleMapper.class);
     var protection = mock(SamplingProtection.class);

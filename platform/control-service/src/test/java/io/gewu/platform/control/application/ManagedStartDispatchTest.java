@@ -73,7 +73,7 @@ class ManagedStartDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1"})
+  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1", "managed-meter-reports-v1"})
   void auditOnlyRequestCannotReserveASamplingPlan(String rule) {
     var scope = new Scope(id("plant"), id(rule), id("operation"));
     var plan = mock(ExecutionPlan.class);

@@ -1,0 +1,67 @@
+[
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs",
+        "status":  201
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/scenario-forms",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/saves",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/isolated-trials",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/plan-preview",
+        "status":  200
+    },
+    {
+        "method":  "POST",
+        "path":  "/api/workbench/spaces/plant/graphs/45680f82-4354-4734-8cad-8cf049e24d23/isolated-trials",
+        "status":  200
+    }
+]
