@@ -9,7 +9,7 @@ export function memberCoverage(row) {
 
 export function captureKey(space,row,node) {
   return JSON.stringify([space,row.graphId,row.operationId,row.runScope,row.version,row.ownerEpoch,
-    row.groupId,row.eventId,node.nodeId,row.latestVersion]);
+    row.groupId,row.eventId,node.nodeId,row.latestVersion,row.graphRevision,row.planFingerprint]);
 }
 
 const decimal=value=>typeof value==='string' && /^-?\d+(\.\d+)?$/.test(value) && value.length<=128;

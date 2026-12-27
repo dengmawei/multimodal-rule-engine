@@ -59,7 +59,8 @@ onMounted(()=>{
         <slot name="observation" :context="context"/>
       </section>
       <section class="proof" aria-label="提交与回执">
-        <h2>{{diagnostic.computation==='COMMITTED'?'计算已提交':'尚未观测到提交'}}</h2>
+        <h2>{{diagnostic.computation==='COMMITTED'?'计算已提交':
+          diagnostic.computation==='NOT_COMMITTED'?'计算未提交':'尚未观测到提交'}}</h2>
         <p :class="{pending:diagnostic.targets.some(t=>t.receipt!=='CONFIRMED')}">
           原时刻{{deliveryText(diagnostic.targets)}}
         </p>
