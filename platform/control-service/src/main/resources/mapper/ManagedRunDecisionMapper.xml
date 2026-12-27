@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunTransferMapper">
+  <select id="decision" resultType="string">
+    SELECT decision_body FROM managed_run_decision
+    WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}
+      AND request_id=#{request}
+  </select>
+  <select id="used" resultType="boolean">
+    SELECT COUNT(*) FROM managed_run_decision
+    WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}
+      AND activated_version=#{version}
+  </select>
+  <insert id="record">
+    INSERT INTO managed_run_decision(space_id, rule_id, run_id, request_id, activated_version, decision_body)
+    VALUES(#{scope.space.value}, #{scope.rules.value}, #{scope.run.value}, #{request}, #{version,jdbcType=VARCHAR}, #{body})
+  </insert>
+</mapper>
