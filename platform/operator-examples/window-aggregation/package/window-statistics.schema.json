@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "field",
+    "window",
+    "observedFromMillis",
+    "policy"
+  ],
+  "properties": {
+    "field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "policy": {
+      "type": "string",
+      "enum": [
+        "TIMELY",
+        "STRICT"
+      ]
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeSource",
+        "alignment",
+        "startMillis",
+        "endMillis",
+        "metric",
+        "unit"
+      ],
+      "properties": {
+        "timeSource": {
+          "type": "string",
+          "enum": [
+            "SAMPLE"
+          ]
+        },
+        "alignment": {
+          "type": "string",
+          "enum": [
+            "FIXED"
+          ]
+        },
+        "startMillis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "endMillis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "HELD",
+            "SAMPLES"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    },
+    "observedFromMillis": {
+      "type": "integer"
+    },
+    "refreshMillis": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "coveragePercent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 100
+    },
+    "minimumSamples": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    }
+  }
+}
