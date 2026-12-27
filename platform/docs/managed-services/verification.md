@@ -95,3 +95,9 @@ d247e99 执行 window_services.py --boundaries，使用已安装包、Kafka 注�
 af5cca2 的计量新增测试与既有采样、窗口和告警回归共 33 项通过（JSON 7、计划 10、控制 16）。MeterSourceTest 校验原报位置、跨报混用拒绝和换表凭据缺失，MeterDispatchTest 校验设备签发者、漏分支、错主体、重复证明、越界与未结时刻。
 
 第二轮运行服务 80597ae、脚本补齐五字段后，图 a2dde388-0145-4071-bf97-6870c964cef3 修订 1 通过原图预检，缺许可按预期返回 403。随后批准编辑输入的字节摘要，工作台按保存规范字节拒绝 METER_PUBLICATION_DENIED。未发 PUBLISH、START 或受管预留。374dd83 改从已存修订取规范原件并核对编辑语义，新增回归拒绝异图、异修订、不同参数、布尔冒充数字和编辑意图变化。入口与摘要三项 Python 测试通过。b0f0d7c 合入 Worker c065c26 的已确认收据时刻，联编并复跑上述 33 项均通过。
+
+第三轮 374dd83 图 c8c8cc98-77f1-4205-84f3-fad624198d9d，父命令 PUBLISH 与 START 均 CONFIRMED，运行 run-345de1dc-46b6-405f-985f-7908f9b01100 已读出原计划并回读六笔 Kafka 原报。**实测**仅有 prepare 后的联合断言 `not signed`，不能据此区分决定不一致或拒绝，未记录拒绝码，未发通道命令。**代码复核**发现传给移交的日历清单为空，Plan.freeze 对含日历的节点将返回 CALENDAR_BRANCH_MISSING。5ac1f00 逐支路传递冻结日历和视图，同时补记失败时的原号决定。控制和依赖定向 40 项通过，含空日历和错误摘要的直接反例。
+
+755fe4b 已合入 Worker bdca329 的测试及[原始收据](../../worker-service/src/test/scenarios/runtime-meter/README.md)。从 platform 运行 `python -B -X utf8 worker-service/src/test/scenarios/runtime-meter/reconcile.py`，独立复核 48、40、48、40、48 帧共 224 帧。前四组受控时钟逐班及独立日报与上表一致。第五组为 Worker 系统时钟接管 1970 年历史样本，重开后每支仍有 10 件未结。Worker 侧控制授权与包下载为受控依赖，未计作四服务实测。
+
+重复验证命令 `mvn -pl control-service -am test '-Dtest=MeterCalendarDispatchTest,MeterDispatchTest,ManagedRunLifecycleTest' '-Dsurefire.failIfNoSpecifiedTests=false'`。共 13 项通过，未跳过。MeterCalendarDispatchTest 以受控四节点拓扑和已发布的 line/3 日历直接调用 MeterDispatch.calendars，要求恰好 shift 对应单一 SHIFT、day 对应单一 NATURAL_DAY，逐份核对原资源引用、日历全文和资源摘要。此项独立于 Plan.freeze 的节点与摘要检查。
