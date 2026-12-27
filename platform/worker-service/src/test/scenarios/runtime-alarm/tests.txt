@@ -1,0 +1,102 @@
+#175 Worker
+Code bbdd920b9287a485301d87d137e0456b1f6eba02
+
+alarm-packages
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.922 s -- in io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.34 s -- in io.gewu.examples.alarm.AlarmArchiveTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.241 s -- in io.gewu.examples.alarm.AlarmLifecycleTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.259 s -- in io.gewu.examples.eventcount.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:28:34+08:00
+
+alarm-it1
+23:30:59.334 [main] WARN io.gewu.platform.worker.api.PreparationController -- ALARM_CHANNEL_STOPPED IllegalStateException io.gewu.platform.worker.commit.RuntimeAccess.verify(RuntimeAccess.java:111)
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 24.03 s <<< FAILURE! -- in io.gewu.platform.worker.commit.AlarmGraphKafkaIT
+java.lang.IllegalStateException: ATTEMPT_MISMATCH
+	at io.gewu.platform.worker.commit.RuntimeAccess.verify(RuntimeAccess.java:111)
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Finished at: 2026-12-27T23:31:00+08:00
+
+alarm-it2
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.76 s -- in io.gewu.platform.worker.commit.AlarmGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:32:09+08:00
+
+alarm-it3
+alarm-readback source frames=37 handoffs=15
+alarm-readback condition frames=11 handoffs=15
+alarm-readback sustained-alarm frames=11 handoffs=2
+alarm-readback mapping frames=11 handoffs=2
+alarm-readback count frames=11 handoffs=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 46.13 s -- in io.gewu.platform.worker.commit.AlarmGraphKafkaIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.351 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.320 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:33:42+08:00
+
+alarm-regression
+alarm-rejected ALARM_SOURCE_MISMATCH
+alarm-rejected TRUSTED_PROGRESS_REQUIRED
+alarm-rejected MARKER_DEVICE_MISMATCH
+alarm-rejected PARTITION_DENIED
+alarm-rejected ALARM_CONTROL_REQUIRED
+alarm-rejected LOST_AFTER_KAFKA_COMMIT
+alarm-rejected QUERY_ORIGINAL_COMMIT
+alarm-rejected ATTEMPT_MISMATCH
+alarm-rejected ALARM_CONTROL_REQUIRED
+alarm-rejected ALARM_CONTROL_REQUIRED
+alarm-readback source frames=37 handoffs=15
+alarm-readback condition frames=11 handoffs=15
+alarm-readback sustained-alarm frames=11 handoffs=2
+alarm-readback mapping frames=11 handoffs=2
+alarm-readback count frames=11 handoffs=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 49.34 s -- in io.gewu.platform.worker.commit.AlarmGraphKafkaIT
+event-http missing-nde status=400 admitted=true pointer=/properties/nde registered=0
+event-http dual-point status=200 admitted=true next=4 registered=14 stages=6/6/2 late=1 mean=26
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 38.25 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.640 s -- in io.gewu.platform.worker.commit.RuntimeAccessIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.224 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 76.22 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 44.81 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.228 s -- in io.gewu.platform.worker.host.EventSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in io.gewu.platform.worker.host.ManagedTimerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.467 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.160 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.280 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in io.gewu.platform.worker.InitialUnitPreparationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 50, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:38:59+08:00
+
+alarm-verify
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:40:54+08:00
+
+runtime-alarm/reconcile.py
+frames {'source': 37, 'condition': 11, 'sustained-alarm': 11, 'mapping': 11, 'count': 11} markers 22 handoffs 34
+sustained-alarm commit 6 confirmed once after lost reply
+same episode TRIGGERED +110s RECOVERED +200s, counts 1/1/2, distinct MISSING_OBJECT
+
+runtime-event/reconcile.py
+timely frames {'source': 6, 'window': 6, 'equal': 2} accepted means 16 40 mean 28 late 0
+late frames {'source': 6, 'window': 6, 'equal': 2} accepted means 12 40 mean 26 late 1
+window commit 4 verified after lost confirmation
+
+runtime-sampling/reconcile_session.py
+37 frames, 16 effects, 12 HTTP requests, {'each': 5, 'change': 4, 'period': 2, 'point': 5}
+7 origins, 5992 recovery bytes, both original outcomes verified
