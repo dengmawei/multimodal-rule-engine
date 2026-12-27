@@ -1,6 +1,7 @@
 import {checkGuidance} from '../graph/port-contract.js';
 import {checkSamplingTrial} from '../graph/sampling-trial.js';
 import {checkTransfer} from '../run/diagnostics.js';
+import {checkRelease} from '../run/release-review.js';
 import {AssetApi} from './asset-api.js';
 import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
 import {templateSource} from './scenario-api.js';
@@ -194,6 +195,7 @@ export class GraphApi {
       revision(row.controlRevision);revision(row.ownerEpoch);
       array(row.actions,7).forEach(identity);
       if(row.run)identity(row.operationId);
+      checkRelease(row,this.space);
       checkTransfer(row);
       for(const value of [row.published,row.run]){
         if(value===null)continue;

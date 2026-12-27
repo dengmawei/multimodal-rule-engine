@@ -2,7 +2,7 @@ import {computed,onBeforeUnmount,shallowReactive,shallowRef,watch} from 'vue';
 import {createCommand} from '../shared/command.js';
 import {useWorkspace} from '../shell/workspace.js';
 import {identity,revision} from '../preview/wire-values.js';
-import {actions,transfers} from './diagnostics.js';
+import {actions,transfers,reachedCutover} from './diagnostics.js';
 
 const sessions=new WeakMap();
 const finished=record=>['CONFIRMED','REJECTED'].includes(record?.command.state.phase);
@@ -33,8 +33,8 @@ export function parsePending(raw,graph,operation){
 // 同一空间会话中，规则详情和运维页共享在途请求。准备中的确认仅属于当前视图。
 export function useRuleCommands(api,graph,operation){
   const {signal,space,access,client}=useWorkspace();
-  if(!sessions.has(signal))sessions.set(signal,shallowReactive(new Map()));
-  const submitted=sessions.get(signal);
+  if(!sessions.has(signal))sessions.set(signal,{submitted:shallowReactive(new Map()),cuts:shallowReactive(new Map())});
+  const {submitted,cuts}=sessions.get(signal);
   const ready=shallowRef(null);
   const storageWarning=shallowRef(false);
   const graphId=computed(graph);
@@ -47,7 +47,13 @@ export function useRuleCommands(api,graph,operation){
   function attach(record,allowed=null){
     const {intent,destination,prior}=record;
     const id=key(intent.operationId);
-    const send=verify=>api.command(intent,verify,destination,prior);
+    let generation=0,cutover;
+    async function send(verify){
+      const ticket=++generation;
+      const result=await api.command(intent,verify,destination,prior);
+      if(ticket===generation)cutover=result?.cutover;
+      return result;
+    }
     const command=createCommand({
       requestId:intent.requestId,signal,timeoutMs:85000,unconfirmed:!allowed,
       submit:()=>{
@@ -65,6 +71,7 @@ export function useRuleCommands(api,graph,operation){
     const stop=watch(()=>command.state.phase,phase=>{
       if(phase==='EXPIRED'||finished(entry))stop();
       if(!finished(entry))return;
+      if(phase==='CONFIRMED'&&cutover)cuts.set(id,cutover);
       try{sessionStorage.removeItem(id);}catch{storageWarning.value=true;}
     },{flush:'sync'});
     if(allowed)ready.value=entry;
@@ -92,7 +99,9 @@ export function useRuleCommands(api,graph,operation){
     }
   },{immediate:true,flush:'sync'});
   onBeforeUnmount(cancelReady);
-  return {current,terminal,clear,storageWarning,prepare(record,allowed){
+  // 只在本空间会话共享已确认的下界，结束核对不应放行尚未追上的观测。
+  const caughtUp=row=>reachedCutover(row,cuts.get(key(row?.operationId)));
+  return {current,terminal,clear,storageWarning,caughtUp,prepare(record,allowed){
     if(!current.value&&!signal.aborted)attach(record,allowed);
   }};
 }

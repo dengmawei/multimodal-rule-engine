@@ -1,4 +1,5 @@
 import {identity,revision} from '../preview/wire-values.js';
+import {checkContinuity,continuityLimit} from './continuity.js';
 
 export const causes = {
   MISSING:'缺少成员', PENDING:'等待发布', UNKNOWN:'回执待确认', FAILED:'执行失败',
@@ -37,11 +38,25 @@ export function transferable(row,action){
     &&report?.from===(row.version??row.run?.version)&&!!report?.to&&report.from!==report.to
     &&(action!=='ACTIVATE'||report.to===(row.latestVersion??row.published?.version))
     &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer
+    &&!continuityLimit(row,action)
+    &&row.commit!=='UNCONFIRMED'&&!row.frames?.some(f=>f.state==='UNCONFIRMED')
     &&(action!=='ROLLBACK'||!rollbackLimit(row))
     // 旧观测只支持单切点，必须由服务明确声明整组回执才开放多分区命令。
     &&(!row.transfer.partitions||row.transfer.partitions.length===1||row.transfer.partitionReceipt===true);
 }
 const partitionKey=p=>JSON.stringify([identity(p.stageId),identity(p.partitionId)]);
+// 回执是接管进度下界。读副本滞后时不可把旧版、旧代次或任一分区的旧位置当作回退结果。
+export function reachedCutover(row,cutover){
+  if(!cutover)return true;
+  if(!row||revision(row.controlRevision)<revision(cutover.revision)||
+    revision(row.ownerEpoch)<=revision(cutover.ownerEpoch))return false;
+  if(row.controlRevision===cutover.revision&&(row.version??row.run?.version)!==cutover.version)return false;
+  const heads=new Map(row.transfer?.partitions?.map(p=>[partitionKey(p),p.nextPosition]));
+  return heads.size===cutover.partitions.length&&cutover.partitions.every(p=>{
+    const next=heads.get(partitionKey(p));
+    return next!=null&&revision(next)>=revision(p.nextPosition);
+  });
+}
 function checkProgress(parts,previous){
   unique(parts,partitionKey);
   requireValid(parts.length>0);
@@ -74,9 +89,11 @@ export function checkTransfer(row,previous){
     requireValid(Array.isArray(report.affected)&&Array.isArray(report.differences)
       &&report.differences.every(v=>typeof v==='string'));
     report.affected.forEach(identity);
+    checkContinuity(row,report);
   }
   if(!row.transfer)return;
   const {partitions,segments,deliveries,commitSeq,nextPosition}=row.transfer;
+  if(row.transfer.partitionReceipt===true)requireValid(Array.isArray(partitions));
   if(deliveries!=null)checkResponsibilities(deliveries);
   if(partitions!=null)checkProgress(partitions,previous?.transfer?.partitions);
   else requireValid(!previous?.transfer?.partitions);
@@ -320,6 +337,8 @@ export class RunApi {
               &&/^sha256:[0-9a-f]{64}$/.test(cut.frameDigest));
           }
           return {requestId:intent.requestId,phase:receipt.phase,
+            cutover:{revision:receipt.revision,version:receipt.effectiveVersion,ownerEpoch:intent.ownerEpoch,
+              partitions:cuts.map(p=>pick(p,['stageId','partitionId','nextPosition']))},
             message:'已确认交接到 '+receipt.effectiveVersion+'，共 '+cuts.length+' 个分区。请核对最新提交头。'};
         }
         revision(receipt.nextPosition);
