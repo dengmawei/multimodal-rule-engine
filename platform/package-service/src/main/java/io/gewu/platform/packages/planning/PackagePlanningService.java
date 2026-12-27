@@ -8,6 +8,7 @@ import io.gewu.platform.packages.admission.domain.AuditActor;
 import io.gewu.platform.packages.admission.security.*;
 import io.gewu.platform.packages.loading.PackageNodePlanner;
 import io.gewu.platform.packages.validation.*;
+import io.gewu.platform.packages.validation.checks.ManagedDeclarations;
 import io.gewu.platform.packages.validation.configuration.PlanningConfigurationNormalizer.Defaults;
 import io.gewu.platform.sdk.ResolveContext;
 import java.io.IOException;
@@ -18,9 +19,10 @@ import java.util.concurrent.*;
 
 /** 委托规划在每次调用重新核验包和期限。跨节点不持久化请求配置或令牌。 */
 public final class PackagePlanningService {
-  private static final Set<String> PLANNING_CAPABILITIES = ManifestCapabilityRegistry.stages().entrySet().stream()
+  private static final Set<String> PLANNING_CAPABILITIES = java.util.stream.Stream.concat(
+      ManagedDeclarations.recognized().stream(), ManifestCapabilityRegistry.stages().entrySet().stream()
       .filter(entry -> entry.getValue() == Diagnostic.Phase.PLANNING || entry.getValue() == Diagnostic.Phase.DEPLOYMENT)
-      .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toUnmodifiableSet());
+      .map(Map.Entry::getKey)).collect(java.util.stream.Collectors.toUnmodifiableSet());
   private final InstalledNodePlanner installed;
   private final Path workspace;
   private final Clock clock;
@@ -85,7 +87,8 @@ public final class PackagePlanningService {
 
       // 解析前重复发现并复核实际材料、配置、资源及端口，拒绝客户端伪造或失效的冻结证据。
       if (!frozen.equals(request.discoveryDigest()))
-        return reject(request, requestDigest, "PLANNING_DISCOVERY_CHANGED", List.of());
+        return reject(request, requestDigest, "PLANNING_DISCOVERY_CHANGED", List.of(
+            diagnostic("PLANNING_DISCOVERY_CHANGED", "/discoveryDigest", "原包、配置、端口或资源已变化，请重新预览")));
       var resolved = session.planner().resolve(request.inputs(), remaining(deadline));
       ensureActive(deadline);
       if (!resolved.code().equals("OK"))
@@ -99,6 +102,9 @@ public final class PackagePlanningService {
       return reject(request, requestDigest, "PLANNING_CONFIG_SCHEMA_REJECTED", details);
     } catch (ValidationFailure failure) {
       ensureActive(deadline);
+      if (failure.diagnostic().code().equals("DIGEST_MISMATCH"))
+        return reject(request, requestDigest, "DIGEST_MISMATCH", List.of(
+            diagnostic("DIGEST_MISMATCH", "/node/packageDigest", "读取的包内容与指定摘要不符")));
       return reject(request, requestDigest, failure.diagnostic().code(), List.of(failure.diagnostic()));
     } catch (IOException failure) {
       if ("PLUGIN_NOT_TRUSTED".equals(failure.getMessage()))
@@ -150,6 +156,12 @@ public final class PackagePlanningService {
   }
 
   private static Response reject(Request request, PackageDigest digest, String code, List<Diagnostic> details) {
+    if (details.isEmpty() && code.startsWith("MANAGED_")) {
+      String pointer = code.startsWith("MANAGED_STATE") ? "/stateDescriptors"
+          : code.equals("MANAGED_CALLBACK_REQUIRED") ? "/backend/factoryClass"
+          : code.equals("MANAGED_EVENT_TIME_REQUIRED") ? "/requirements/time/domain" : "/requiredCapabilities";
+      details = List.of(diagnostic(code, pointer, "解析的入口、时间或状态与受管回调组合不符"));
+    }
     return new Response(digest, request.phase(), code, null, null, null, null, details);
   }
 
