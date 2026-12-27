@@ -30,7 +30,9 @@ public final class SamplingGraph implements AutoCloseable {
   private final List<RuntimeSamplingStage> runtimeStages = new ArrayList<>();
   record Passive(SamplingKernel kernel, PackageDigest base) {}
   final Map<Partition, Passive> passive = new LinkedHashMap<>();
-  private boolean closed;
+  private volatile boolean closed;
+
+  boolean closed() { return closed; }
 
   private SamplingGraph(OwnedPreparation owner) { this.owner = owner; }
 
