@@ -900,7 +900,17 @@ test('backlog-target 慢目标只查原尝试，归属不变且失权清空',asy
   await capture(page,'slow');
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  if (evidence) await panel.screenshot({path:evidence+'/mobile.png'});
+  await button(panel,'定位节点 output').click();
+  const selected=page.locator('.graph-node-selected:visible');
+  await expect(selected).toHaveAttribute('data-node-id','output');
+  await expect(selected.locator('button')).toBeFocused();
+  if (evidence) {
+    // 取完整窄屏分段区域时增加可见高度，避免固定底栏叠在跨屏的拼接截图中。
+    await page.setViewportSize({width:390,height:1200});
+    await panel.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await panel.screenshot({path:evidence+'/mobile.png'});
+    await page.setViewportSize({width:390,height:844});
+  }
   await button(page,'查询原回执').click();
   await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-B');
   expect(state.checks).toHaveLength(1);
