@@ -34,6 +34,22 @@ public final class ManagedRunController {
     return reply(200, commands.current(bearer, scope(space, rule, run)));
   }
 
+  @PostMapping("/channel")
+  public ResponseEntity<?> activateChannel(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), true));
+  }
+
+  @GetMapping("/channel")
+  public ResponseEntity<?> readChannel(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), false));
+  }
+
   @GetMapping("/commands/{requestId}")
   public ResponseEntity<?> lookup(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
                                   @PathVariable String requestId, HttpServletRequest request) throws IOException {

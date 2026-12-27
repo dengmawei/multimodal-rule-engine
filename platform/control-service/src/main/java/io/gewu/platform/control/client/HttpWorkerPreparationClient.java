@@ -55,6 +55,11 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
   }
 
+  @Override public io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
+    return exchange("POST", "/internal/worker/runtime/advance", WorkerPreparationCodec.write(start),
+        io.gewu.platform.plan.SamplingChannel.Result.class);
+  }
+
   @Override public CodecRef format(SamplingRuntimeWire.Key key) {
     return exchange("POST", "/internal/worker/runtime/format", WorkerPreparationCodec.write(key), CodecRef.class);
   }
@@ -189,7 +194,8 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
           "Accept", "application/json", "Content-Type", "application/json");
       // 同一 Worker 会话的命令必须投递到明确地址，任何失联都由控制面按原会话判断。
       int limit = type == SampleRound.Result.class ? SampleRound.MAX_REQUEST_BYTES
-          : type == SamplingRuntimeWire.Prepared.class || type == ExecutionFrame.class
+          : type == SamplingRuntimeWire.Prepared.class || type == io.gewu.platform.plan.SamplingChannel.Result.class
+              || type == ExecutionFrame.class
               || type == TimeDataBatch.Result.class || type == StartFrame.class
               || type == Outcome.class || type == EndFrame.class || type == TimerFrame.class
           ? WorkerPreparationCodec.MAX_BYTES : 65536;

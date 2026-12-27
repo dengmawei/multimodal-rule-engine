@@ -1,0 +1,78 @@
+d0845f1316abd6fadaefdf914fcc859b6fd8ea6d
+从本工作区分轮构建日志中提取测试计数、构建结果和完成时间。各轮有重叠。
+
+runtime-api.log
+[INFO] BUILD SUCCESS
+[INFO] Total time:  20.952 s
+[INFO] Finished at: 2026-12-27T21:54:02+08:00
+
+passive.log
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.636 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  34.106 s
+[INFO] Finished at: 2026-12-27T21:56:24+08:00
+
+reserved-pressure.log
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.18 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  50.487 s
+[INFO] Finished at: 2026-12-27T21:58:21+08:00
+
+runtime-regression.log
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.837 s -- in io.gewu.platform.worker.commit.RuntimeAccessIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.11 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.236 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.441 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  42.040 s
+[INFO] Finished at: 2026-12-27T21:59:26+08:00
+
+session-suite.log
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.179 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.71 s -- in io.gewu.platform.worker.commit.RuntimeAccessIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.62 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.314 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 60.65 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 50.43 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.981 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.26 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.558 s -- in io.gewu.platform.worker.host.SamplingGraphIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in io.gewu.platform.worker.InitialUnitPreparationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in io.gewu.platform.worker.WorkerRecoveryPointTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:58 min
+[INFO] Finished at: 2026-12-27T22:03:51+08:00
+
+session-verify.log
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:42 min
+[INFO] Finished at: 2026-12-27T22:05:45+08:00
+
+Worker JAR 内 schema 与源码字节完全相同，SHA-256 为 86541b54ca88c22776eeb67b0a72bac20b4bb125a7d7dd0c888fea1ca01ce41b
+
+负向对账将临时副本首次预留的 recoveryBytes 从 5992 改成 5993。以下为原断言输出。
+    assert first["reservation"] == second["reservation"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

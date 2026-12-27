@@ -11,6 +11,9 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
+  }
   default io.gewu.platform.contracts.CodecRef format(SamplingRuntimeWire.Key key) {
     throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
   }

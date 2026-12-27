@@ -41,8 +41,15 @@ public class ManagedRunConfiguration {
   @Bean
   @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
   SamplingRuntimeSessions samplingRuntimeSessions(SamplingRuntimePlanner planner, RunStartCoordinator coordinator,
-      ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions) {
-    return new SamplingRuntimeSessions(planner, coordinator.requireWorker(), host, runs, partitions);
+      ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions, Environment env,
+      org.springframework.beans.factory.ObjectProvider<io.gewu.platform.control.application.PointRunObservations> observations)
+      throws java.io.IOException {
+    var settings = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
+    return new SamplingRuntimeSessions(planner, coordinator.requireWorker(), host, runs, partitions,
+        observations::getObject,
+        io.gewu.platform.control.domain.SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")),
+        () -> ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class));
   }
 
   @Bean

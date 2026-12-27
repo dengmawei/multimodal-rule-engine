@@ -9,11 +9,12 @@ import tempfile
 import time
 import zipfile
 
+from confluent_kafka import Producer
 from confluent_kafka.admin import AdminClient, NewTopic
 from acquisition import start_control, start_package
 from fixture import Environment, HOST, PLATFORM, check, digest, properties, secret, stop, write
 from graph_points import install_archives
-from messaging import start_broker
+from messaging import start_broker, topic_instance
 from point_transfer import receivers
 from point_workbench import worker_host
 from proxy import identities
@@ -34,7 +35,8 @@ def encode(obj):
 def call(number, token, path, data=None, status=200):
     client = http.client.HTTPConnection(HOST, number, timeout=240)
     try:
-        client.request("GET" if data is None else "POST", path, None if data is None else encode(data).encode(),
+        body = None if data is None else b"" if data == b"" else encode(data).encode()
+        client.request("GET" if data is None else "POST", path, body,
                        {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
         reply = client.getresponse()
         body = json.loads(reply.read())
@@ -145,12 +147,20 @@ def profile(space, ref, pins, targets):
                 stateFormats=[dict(kind="MAP", codecId="public-value-json", version="1")])
 
 
+def modes(tools):
+    # FE26 等既有调用只传 managed。启用数据通道必须明确选择，不能由签发模式推断。
+    channel = getattr(tools, "channel", False) is True
+    return getattr(tools, "managed", False) is True or channel, channel
+
+
 def exercise(env):
+    managed, channel = modes(env.tools)
     db, _ = mysql(env, acquisition=True)
-    endpoint, _ = start_broker(env)
+    endpoint, cluster = start_broker(env)
     topic = SCENARIO.lower() + "-" + env.id
     admin = AdminClient({"bootstrap.servers": endpoint})
-    admin.create_topics([NewTopic(topic, 2, 1)])[topic].result(30)
+    source_settings = {"message.timestamp.type": "LogAppendTime"} if channel else {}
+    admin.create_topics([NewTopic(topic, 2, 1, config=source_settings)])[topic].result(30)
     space = "space-" + digest(b"5:local3:lab")
     registry = Registry(env)
     identity, tokens = identities(env, acquisition=True, admission=True)
@@ -162,26 +172,43 @@ def exercise(env):
     env.record("installed", packages=pins)
 
     worker_key, bridge = secret(), secret()
+    extra, creds = receivers(env, [("A", "7", 1 if channel else 0)])
+    control_connections = {}
+    worker_connections = {}
+    channel_config = ""
+    if channel:
+        control_connections = {"worker.timeout-millis": 60000, "sample.result-fields": "payload.value"}
+        journal = "journal-" + env.id
+        admin.create_topics([NewTopic(journal, 16, 1, config={
+            "cleanup.policy": "delete", "retention.ms": "-1", "retention.bytes": "-1"})])[journal].result(30)
+        journal_id = topic_instance(env, journal)
+        peer = extra.split("gewu.run-start.point-targets=")[1].strip()
+        worker_connections = creds | {"channel.kafka-file": properties(
+            env.root / "runtime-broker.properties", {"security.protocol": "PLAINTEXT"}).as_posix()}
+        channel_config = f"""gewu.worker-runtime.channel-enabled=true
+gewu.worker-runtime.bootstrap-servers={endpoint}
+gewu.worker-runtime.http-targets={peer}
+"""
     workspace = env.root / "worker-packages"
     workspace.mkdir()
     runtime = properties(env.root / "worker.properties", {
         "worker.id": "pressure-worker", "control.token": worker_key, "packages.token": tokens["worker"],
         "workspace.directory": workspace.as_posix(), "command.capacity": 1,
-        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
+        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()}
+        | worker_connections)
     worker_limits = """gewu.worker-runtime.enabled=true
 gewu.worker-runtime.control-service-id=control-service
 gewu.worker-runtime.slots=8
 gewu.worker-runtime.state-bytes=16777216
 gewu.worker-runtime.timers=2048
 gewu.worker-runtime.recovery-bytes=16777216
-""" if env.tools.managed else ""
-    _, worker = registry.service("worker", worker_limits + """gewu.worker-preparation.enabled=true
+""" if managed else ""
+    _, worker = registry.service("worker", channel_config + worker_limits + """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
 gewu.worker-preparation.point-capabilities=""" + ",".join(CAPS) + "\n",
                                  {"gewu.worker-preparation.runtime-file": runtime.as_posix()})
     identity = worker_host(worker, worker_key)
     check(set(identity["capabilities"]) == set(CAPS) and identity["availableSlots"] == 1, "wrong host")
-    extra, creds = receivers(env, [("A", "7", 0)])
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
                         extra + f"""gewu.run-start.worker-enabled=true
 gewu.run-start.point-lifecycle-enabled=true
@@ -189,7 +216,7 @@ gewu.run-start.point-execution-owner=worker
 gewu.run-start.sampling-runtime-profile={encode(PROFILE)}
 gewu.run-start.point-worker-grant={space}/pressure-worker/{identity["identity"]["sdkDigest"]}
 """, {"workbench.token": bridge, "worker.token": worker_key, "worker.origin": f"http://{HOST}:{worker}",
-      "request.timeout-millis": 60000} | creds)
+      "request.timeout-millis": 60000} | creds | control_connections)
     control_process = env.children[-1]
     directory, ref = assets(api, tokens, topic, space)
     env.record("snapshot", directoryRevision=directory, ref=ref)
@@ -273,7 +300,7 @@ gewu.run-preparation.enabled=true
           and len(plan["stages"]) == 3 + len(rows)
           and all(s["partitions"] == 1 and s["keys"] >= 1 for s in plan["stages"]), "admission drift")
     env.record("runtimePlan", **plan)
-    if not env.tools.managed:
+    if not managed:
         return
 
     # 授权对象必须是刚刚在控制库落定的真实运行号，不能配置通配符。
@@ -288,6 +315,12 @@ gewu.run-preparation.enabled=true
 gewu.managed-runs.sampling-enabled=true
 gewu.managed-runs.grants={encode([policy])}
 """
+    if channel:
+        storage = dict(spaceId=space, runId=operation, planFingerprint=plan["planFingerprint"],
+                       clusterId=cluster, sourceTopic=topic, sourcePartition=0, startOffset=0,
+                       journalTopic=journal, journalId=journal_id, validMillis=15000,
+                       subscriber=None if REALTIME else "observer-" + env.id, maxRecords=2, reserveBytes=16777216)
+        content += "gewu.managed-runs.sampling-channels=" + encode([storage]) + "\n"
     check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "policy")
     registry.wait_config(params, content)
     env.start("control-service", control_process.args, api, cwd=env.root / "control-service")
@@ -306,6 +339,64 @@ gewu.managed-runs.grants={encode([policy])}
           and all(row["partition"] == "p0" and row["inheritedSequence"] == "0"
                   and int(row["epoch"]) > 0 for row in view["origins"]), "unexpected grant")
     env.record("signed", **signed)
+    if not channel:
+        return
+
+    # 目标已持久化第一笔 PUT，但主动丢弃回复，允许按原尝试 GET 查证。
+    folder = env.root / "A"
+    (folder / "lookup-resumed").touch()
+    writer = Producer({"bootstrap.servers": endpoint})
+    offsets = []
+    for index, member in enumerate(["101", "102"] if REALTIME else ["101", "101"]):
+        values = {"temp": 20.0 + index * 10} if REALTIME else {"inlet": 0.5, "outlet": [1.2, 1.3][index]}
+        raw = encode(dict(deviceId="D" + member, timestamp=int(time.time()*1000), properties=values))
+        writer.produce(topic, raw.encode(), partition=0,
+                       on_delivery=lambda error, record: offsets.append(-1 if error else record.offset()))
+        check(writer.flush(10) == 0, "uncommitted source")
+        time.sleep(.1)
+    check(offsets == [0, 1], "source positions")
+    try:
+        observed = control("/channel", b"")
+    except Exception:
+        original = control(path)
+        env.record("channelFailure", original=original["result"], revision=control("")["revision"],
+                   effects=len(list(folder.glob("*.effect"))))
+        raise
+    env.record("channel", **observed)
+    check(control("/channel") == observed and control(path) == signed, "channel query mismatch")
+    check(observed["unresolved"] == 0 and observed["nextOffset"] == 2 and len(observed["stages"]) == len(rows)+3
+          and all(int(s["head"]["commitSeq"]) > 0 and s.get("evidence") is None for s in observed["stages"]),
+          "incomplete computation")
+    progress_path = "/api/control/spaces/" + space + "/runs/" + operation + "/progress"
+    progress = call(api, tokens["reviewer"], progress_path)
+    stages = [row["progress"] for row in progress["items"]]
+    check(len(stages) == len(observed["stages"]) and not progress["hasMore"] and not progress["truncated"]
+          and {row["compute"]["stageId"]: int(row["compute"]["committed"]) for row in stages} ==
+              {s["head"]["partition"]["stageId"]["value"]: int(s["head"]["commitSeq"]) for s in observed["stages"]}
+          and all(row["compute"].get("unresolved") is None for row in stages), "stage readback")
+    check({t["targetId"]: t["confirmed"] for row in stages for t in row["targets"]} ==
+          {target["id"]: 2 for target in rows}, "target projection")
+    env.record("progress", **progress)
+    effects = observed["effects"]
+    sends = [row for row in effects if row["target"] == "A" and row["operation"] == "SEND"]
+    lookup, = [row for row in effects if row["operation"] == "LOOKUP"]
+    put = (folder / "put-requests.log").read_text().splitlines()
+    check(put == [row["effect"] + " " + row["attempt"] for row in sends] and len(put) == 2, "PUT mismatch")
+    check((folder / "lookup-requests.log").read_text().splitlines() == [sends[0]["effect"]]
+          and lookup["attempt"] == sends[0]["attempt"] and lookup["effect"] == sends[0]["effect"]
+          and lookup["confirmed"] == 1 and sends[0]["confirmed"] == 0, "original lookup mismatch")
+    expected = [20.0, 25.0] if REALTIME else [.7, .8]
+    actual = []
+    for row in sends:
+        payload = (folder / (row["effect"] + ".effect")).read_bytes()
+        check("sha256:" + digest(payload) == row["payloadDigest"], "target payload mismatch")
+        actual.append(json.loads(payload)["fields"]["value"])
+    check(actual == expected, "target values mismatch")
+    if not REALTIME:
+        check(observed["subscribed"] == 2 and list(map(float, observed["values"])) == expected
+              and [r["confirmed"] for r in effects if r["target"] == "dp"] == [1, 1], "subscription mismatch")
+    env.record("verified", values=actual, httpPuts=len(put), originalGets=1, sourceOffsets=offsets,
+               subscribed=observed["subscribed"])
 
 
 if __name__ == "__main__":
@@ -314,6 +405,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
+    parser.add_argument("--channel", action="store_true")
     args = parser.parse_args()
     SCENARIO = args.scenario
     REALTIME = SCENARIO == "REALTIME"
@@ -331,8 +423,13 @@ if __name__ == "__main__":
             exercise(env)
         except Exception:
             for log in env.root.glob("*.log"):
+                contents = log.read_text(encoding="utf-8", errors="ignore")
+                for stop_reason in re.findall(
+                        r"SAMPLING_CHANNEL_STOPPED [\w$]+ (?:io\.gewu\.platform\.[\w.$]+\([\w.:]+\)|transport)",
+                        contents):
+                    print(stop_reason, flush=True)
                 failures = re.findall(r"\b[\w.]+(?:Exception|Error)\b|\b[A-Z]+(?:_[A-Z]+){2,}\b",
-                                      log.read_text(encoding="utf-8", errors="ignore"))
+                                      contents)
                 if failures:
                     print(log.stem, list(dict.fromkeys(failures))[-12:], flush=True)
             raise

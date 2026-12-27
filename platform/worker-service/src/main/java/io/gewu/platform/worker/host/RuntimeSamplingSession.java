@@ -60,6 +60,8 @@ public final class RuntimeSamplingSession {
     AutoCloseable resource;
     volatile boolean ready;
     volatile boolean active;
+    SamplingChannel.Start dispatched;
+    SamplingChannel.Result result;
 
     Held(Receipt receipt, Reserve request, PartitionRoutes routes, Reservation budget) {
       this.receipt = receipt;
@@ -185,8 +187,7 @@ public final class RuntimeSamplingSession {
   public Receipt release(Key key) throws Exception {
     synchronized (ledger) {
       var receipt = ledger.requireSampling(key.host(), key.command());
-      var item = held.get(receipt.commandId());
-      if (item != null) item.close();
+      ledger.releaseRuntime(key.host(), key.command());
       released.add(receipt.commandId());
       return receipt;
     }
@@ -194,8 +195,10 @@ public final class RuntimeSamplingSession {
 
   /** 所有分区都以原槽、同一控制适配器、实际回读的零态和独立实时许可建链后，才交付整图。 */
   public SamplingGraph activate(Receipt receipt, Collection<RuntimeSamplingStage.Binding> bindings) throws Exception {
-    synchronized (ledger) {
-      var item = require(receipt);
+    // 接管日志会反查控制端，不能占用整机命令锁。关闭方先撤 ready，再与 graph.activate 互斥。
+    var item = require(receipt);
+    synchronized (item) {
+      require(receipt);
       if (item.active) throw new IllegalStateException("GRAPH_ALREADY_BOUND");
       var local = new LinkedHashMap<PartitionCommit.Partition, RuntimeSamplingStage.Binding>();
       for (var binding : bindings) {
@@ -211,6 +214,7 @@ public final class RuntimeSamplingSession {
       try {
         item.graph.activate(item.routes, local);
         item.active = true;
+        require(receipt);
         return item.graph;
       } catch (Exception | LinkageError | AssertionError failure) {
         item.ready = false;
@@ -223,7 +227,8 @@ public final class RuntimeSamplingSession {
   private final RuntimeAccess.Control control = new RuntimeAccess.Control() {
     private Held permit(Receipt receipt, Authority owner) {
       var item = require(receipt);
-      if (!item.partitions.contains(owner.head().partition()) || !item.request.format().equals(owner.stateFormat())
+      if (owner.permitId() == null || owner.unresolved() != null
+          || !item.partitions.contains(owner.head().partition()) || !item.request.format().equals(owner.stateFormat())
           || !owner.nextPositions().keySet().equals(Set.of(new Identity("input"))))
         throw new SecurityException("PARTITION_DENIED");
       return item;
@@ -235,7 +240,8 @@ public final class RuntimeSamplingSession {
       permit(receipt, owner);
     }
     public void register(Receipt receipt, Authority owner, RuntimeCommit frame) {
-      if (!permit(receipt, owner).active) throw new SecurityException("GRAPH_NOT_ACTIVE");
+      var item = permit(receipt, owner);
+      if (!item.active || item.graph.closed()) throw new SecurityException("GRAPH_NOT_ACTIVE");
       remote.register(receipt, owner, frame);
     }
     public void settle(Receipt receipt, Authority owner, Lookup proof) {
@@ -251,11 +257,32 @@ public final class RuntimeSamplingSession {
       return remote.original(receipt, owner, candidate);
     }
     public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
-      permit(receipt, owner);
+      if (permit(receipt, owner).graph.closed()) throw new SecurityException("GRAPH_NOT_ACTIVE");
       remote.checkDelivery(receipt, owner, epoch, bindings);
-      permit(receipt, owner);
+      if (permit(receipt, owner).graph.closed()) throw new SecurityException("GRAPH_NOT_ACTIVE");
     }
   };
+
+  /** 接管只锁本次运行，父槽撤销经实时回调生效。未知结果只保留原派发，不重新开写者。 */
+  public SamplingChannel.Result advance(SamplingChannel.Start start, SamplingPump.Local local) throws Exception {
+    var item = require(start.receipt());
+    synchronized (item) {
+      require(start.receipt());
+      if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
+          || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
+        throw new SecurityException("WORKER_SESSION_DENIED");
+      if (item.dispatched != null) {
+        if (!item.dispatched.equals(start) || item.result == null)
+          throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        return item.result;
+      }
+      item.dispatched = start;
+      try (var pump = new SamplingPump(this, workspace, local, item.request, item.routes, start)) {
+        item.result = pump.run();
+      }
+      return item.result;
+    }
+  }
 
   public RuntimeAccess.Control control() { return control; }
 }

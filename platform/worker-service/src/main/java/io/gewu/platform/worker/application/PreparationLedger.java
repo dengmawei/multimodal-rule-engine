@@ -107,6 +107,20 @@ public final class PreparationLedger implements AutoCloseable {
       throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
   }
 
+  /** 同命令显式释放只清理子资源。关闭失败仍由父槽持有，不能丢失清理责任。 */
+  public synchronized void releaseRuntime(IdentityProof host, Command command) throws Exception {
+    requireSampling(host, command);
+    closeRuntime(command.commandId());
+  }
+
+  private void closeRuntime(String key) throws Exception {
+    var child = runtime.get(key);
+    if (child != null) {
+      child.close();
+      runtime.remove(key);
+    }
+  }
+
   public synchronized Receipt prepare(String key, String session, String run, String digest, Open open) throws Exception {
     var prior = slot(key,session,run,digest);
     if (prior!=null) return prior.receipt();
@@ -415,11 +429,7 @@ public final class PreparationLedger implements AutoCloseable {
     if (prior!=null && prior.resource()!=null) {
       slots.put(key,new Slot(receipt(key,run,digest,Receipt.CLOSING),prior.resource(),null));
       // 先停止 v2 分区并释放其资源。失败时保留 CLOSING 和原资源，按同一命令重试。
-      var child = runtime.get(key);
-      if (child != null) {
-        child.close();
-        runtime.remove(key);
-      }
+      closeRuntime(key);
       prior.resource().close();
     }
     // 先收到关闭也保留命令墓碑，避免网络中延迟的 PREPARE 重新取得资源。

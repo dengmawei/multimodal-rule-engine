@@ -11,6 +11,9 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.WorkerPreparation.Receipt;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.commit.RuntimeAccess.Attempt;
 import io.gewu.platform.worker.delivery.*;
 import io.gewu.platform.worker.host.*;
 import io.gewu.platform.worker.host.RuntimeSamplingStage.Binding;
@@ -33,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RuntimeSamplingGraphKafkaIT {
   private static final RuntimeJsonCodec CODEC = new RuntimeJsonCodec();
   private static final JsonMapper JSON = new JsonMapper();
-  private static final Identity CHANNEL = id("accepted");
+  private static final Identity CHANNEL = id("input");
   private static final TargetDelivery.Limits CAPACITY = new TargetDelivery.Limits(16, 65536);
   private static final List<Long> TIMES = List.of(1000L, 3000L, 4000L, 6000L, 8000L);
   private static final Map<String, List<Double>> EXPECTED = Map.of(
@@ -57,6 +60,60 @@ class RuntimeSamplingGraphKafkaIT {
   private SamplingGraphFixture fixture;
   private RuntimeDelivery lost;
   private long now;
+  private RuntimeSamplingSession runtime;
+  private SamplingReservation.Prepared prepared;
+  private PreparationLedger ledger;
+
+  /** 控制库由夹具代管。每次回调都核实原槽、真实分区和当下持有者。 */
+  private final class Control implements RuntimeAccess.Control {
+    private Lane lane(Receipt receipt, Authority owner) {
+      assertEquals(prepared.receipt(), receipt);
+      var lane = lanes.get(owner.head().partition().stageId().value());
+      lane.check(owner);
+      return lane;
+    }
+
+    public void check(Receipt receipt, Authority owner) { lane(receipt, owner); }
+    public void register(Receipt receipt, Authority owner, RuntimeCommit frame) {
+      var lane = lane(receipt, owner);
+      lane.reserve(owner, frame);
+      long next = owner.nextPositions().get(CHANNEL);
+      lane.attempt = new Attempt(owner.head(), CODEC.reference(frame), Map.of("input", next),
+          Map.of("input", frame.inputs().isEmpty() ? next : frame.inputs().get(0).nextPosition()), Outcome.UNKNOWN);
+    }
+    public void settle(Receipt receipt, Authority owner, Lookup proof) {
+      var lane = lane(receipt, owner);
+      var before = lane.attempt;
+      lane.settle(owner, proof);
+      lane.attempt = new Attempt(before.before(), before.candidate(), before.beforePositions(),
+          before.afterPositions(), proof.outcome());
+    }
+    public Optional<Attempt> latest(Receipt receipt, Authority owner) {
+      return Optional.ofNullable(lane(receipt, owner).attempt);
+    }
+    public Optional<Attempt> original(Receipt receipt, Authority owner, Boundary ref) {
+      var lane = lane(receipt, owner);
+      if (lane.missing) return Optional.empty();
+      assertEquals(lane.attempt.candidate(), ref);
+      return Optional.of(lane.attempt);
+    }
+    public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
+      var lane = lane(receipt, owner);
+      assertEquals(lane.bindings(), bindings);
+      lane.requireWriter(epoch);
+    }
+  }
+
+  private void reserve() throws Exception {
+    var request = fixture.request();
+    ledger = new PreparationLedger(request.host(), 1);
+    runtime = fixture.prepare(ledger, new Control(), new RuntimeSamplingSession.Limits(7, 114688, 7, 100000));
+    var result = runtime.reserve(request);
+    assertEquals(result, runtime.origins(new SamplingReservation.Key(request.host(), request.command())));
+    if (prepared != null) assertEquals(prepared.origins(), result.origins());
+    prepared = result;
+    evidence.add("prepared=" + WorkerPreparationCodec.write(result));
+  }
 
   private record Request(String method, String target, String effect, String attempt, String digest, String body) {}
 
@@ -150,6 +207,8 @@ class RuntimeSamplingGraphKafkaIT {
     final DeliveryJournal.Binding target;
     Authority owner;
     RuntimeCommit intent;
+    Attempt attempt;
+    boolean missing;
     boolean revoked;
     boolean fault;
     long deliveryEpoch;
@@ -164,6 +223,11 @@ class RuntimeSamplingGraphKafkaIT {
       var format = new CodecRef(digest, new Manifest.Codec("sampling", "PUBLIC_VALUE_CODEC_V1",
           WorkerPreparationCodec.class.getName(), "2", new PackagePath("sampling.json")), digest);
       var start = new Boundary(id, 0, 0, PackageDigest.ofBytes(WorkerPreparationCodec.write(id).getBytes(UTF_8)));
+      if (runtime != null) {
+        var actual = prepared.origins().stream().filter(o -> o.head().partition().equals(id)).findFirst().orElseThrow();
+        start = actual.head();
+        format = actual.format();
+      }
       origin = new Authority(start, 1, id(name + "-one"), Map.of(CHANNEL, 0L), format, null);
       owner = origin;
       archive = new RuntimeArchive(Files.createDirectory(root.resolve(name)), WorkerPreparationCodec.MAX_BYTES);
@@ -217,14 +281,25 @@ class RuntimeSamplingGraphKafkaIT {
       assertEquals(target.bindingVersion(), endpoint.target().bindingVersion());
     }
 
+    PackageDigest channelBindings;
+    PackageDigest bindings() {
+      if (channelBindings != null) return channelBindings;
+      return PackageDigest.ofBytes(WorkerPreparationCodec.write(target).getBytes(UTF_8));
+    }
+
+    RuntimeAccess access() { return new RuntimeAccess(prepared.receipt(), owner, runtime.control()); }
+
     void open() {
       assertNull(intent);
-      journal = new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, null);
+      var access = runtime == null ? null : access();
+      journal = access == null ? new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, null)
+          : access.open(broker.settings(), computation, archive, origin.head());
       if (receipts == null) {
         binding = new Binding(journal, archive, null, null);
         return;
       }
-      var log = DeliveryJournal.open(broker.settings(), receipts, origin.head(), ++deliveryEpoch, this);
+      var log = DeliveryJournal.open(broker.settings(), receipts, origin.head(), ++deliveryEpoch,
+          access == null ? this : access.delivery(journal, bindings()));
       var client = new HttpTarget(new ResultDelivery.Target(target.targetId(), target.bindingVersion()),
           "http://127.0.0.1:" + peer.getAddress().getPort(), UUID.randomUUID().toString(),
           Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
@@ -248,7 +323,17 @@ class RuntimeSamplingGraphKafkaIT {
     void rotate() {
       if (intent != null) {
         var original = CODEC.reference(intent);
-        try (var recovery = new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, original)) {
+        if (runtime != null) {
+          missing = true;
+          assertEquals("QUERY_ORIGINAL_COMMIT", assertThrows(IllegalStateException.class,
+              () -> access().open(broker.settings(), computation, archive, origin.head())).getMessage());
+          assertEquals(Outcome.UNKNOWN, attempt.outcome());
+          missing = false;
+          evidence.add("missing original rejected=" + WorkerPreparationCodec.write(attempt));
+        }
+        try (var recovery = runtime == null
+            ? new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, original)
+            : access().open(broker.settings(), computation, archive, origin.head())) {
           var proof = recovery.lookup(original);
           assertEquals(Decision.RESTORE_COMMITTED, proof.decide(original));
           assertEquals(original, owner.head());
@@ -382,7 +467,7 @@ class RuntimeSamplingGraphKafkaIT {
     try {
       lanes.values().forEach(Lane::open);
       var local = lanes.values().stream().map(l -> l.binding).toList();
-      try (var graph = fixture.openRuntime(local)) {
+      try (var graph = runtime == null ? fixture.openRuntime(local) : runtime.activate(prepared.receipt(), local)) {
         assertEquals(lanes.size(), graph.runtimeStages().size());
         assertTrue(graph.stages().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> fixture.openRuntime(List.of(local.get(0), local.get(0))));
@@ -409,7 +494,9 @@ class RuntimeSamplingGraphKafkaIT {
             assertEquals(3, lane.owner.head().commitSeq());
             assertEquals(CODEC.reference(lane.intent), lane.binding.delivery().reserved().original());
             assertThrows(IllegalStateException.class, () -> stage.advance(through));
-            assertTrue(lane.binding.delivery().poll(lane.target, SEND).isEmpty());
+            if (runtime == null) assertTrue(lane.binding.delivery().poll(lane.target, SEND).isEmpty());
+            else assertEquals("JOURNAL_REOPEN_REQUIRED", assertThrows(IllegalStateException.class,
+                () -> lane.binding.delivery().poll(lane.target, SEND)).getMessage());
             evidence.add("period UNKNOWN head=3 no dispatch intent=" + CODEC.write(lane.intent));
             continue;
           }
@@ -444,7 +531,81 @@ class RuntimeSamplingGraphKafkaIT {
     }
   }
 
-  @Test void pressure(@TempDir Path root) throws Exception {
+  /** 真实通道对接独占主题，使用平台追加时钟。重复派发只能回读同一份接管结果。 */
+  @Test void serviceChannel(@TempDir Path root) throws Exception {
+    peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    peer.createContext("/effects/", this::receive);
+    peer.start();
+    String input = "input-" + UUID.randomUUID(), log = "channel-" + UUID.randomUUID();
+    try (var kafka = new SchedulerKafka()) {
+      broker = kafka;
+      kafka.start();
+      try (var admin = Admin.create(kafka.settings())) {
+        var topics = admin.createTopics(List.of(
+            new org.apache.kafka.clients.admin.NewTopic(input, 1, (short) 1)
+                .configs(Map.of("message.timestamp.type", "LogAppendTime")),
+            new org.apache.kafka.clients.admin.NewTopic(log, 17, (short) 1)
+                .configs(Map.of("retention.ms", "-1", "retention.bytes", "-1", "cleanup.policy", "delete"))));
+        topics.all().get(30, SECONDS);
+        try (var graph = new SamplingGraphFixture(root, KafkaPointReader.sourceIdentity(admin, input),
+            "channel", false, false, true)) {
+          fixture = graph;
+          reserve();
+          var request = graph.request();
+          var writers = new ArrayList<SamplingChannel.Writer>();
+          for (var part : graph.partitions) {
+            var lane = new Lane(part, root);
+            lane.fault = false;
+            lane.deliveryEpoch = lane.target == null ? 0 : 1;
+            lanes.put(lane.name, lane);
+            writers.add(new SamplingChannel.Writer(lane.owner.head(), lane.owner.ownerEpoch(),
+                lane.owner.permitId(), lane.owner.stateFormat(), writers.size(), lane.deliveryEpoch));
+          }
+          var storage = new SamplingChannel.Storage("plant", "channel", request.command().plan().planFingerprint().value(),
+              admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
+              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216);
+          var point = new SamplingActivation.Output(id("point"), id("point"), id("point"), new Revision("7"),
+              new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.dp")), "value",
+              List.of(new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.inlet")),
+                  new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.outlet"))));
+          var dispatch = new SamplingChannel.Start(request.host(), prepared.receipt(), storage, writers,
+              List.of(point), System.currentTimeMillis() + 180000);
+          for (var writer : writers)
+            lanes.get(writer.origin().partition().stageId().value()).channelBindings = dispatch.binding(writer);
+          String address = "/7/http://127.0.0.1:" + peer.getAddress().getPort();
+          var local = new SamplingPump.Local(kafka.settings(), "each" + address + ",change" + address
+              + ",period" + address, key -> UUID.randomUUID().toString());
+          try (var out = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
+            for (double value : List.of(1.2, 1.3)) {
+              String raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101",
+                  "timestamp", System.currentTimeMillis(), "properties", Map.of("inlet", .5, "outlet", value)));
+              out.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS);
+            }
+          }
+          var result = runtime.advance(dispatch, local);
+          assertEquals(2L, result.nextOffset());
+          assertEquals(2L, result.subscribed());
+          assertEquals(List.of("0.7", "0.8"), result.values());
+          assertEquals(0, result.unresolved());
+          assertEquals(7, result.stages().size());
+          assertEquals(1, result.effects().stream().filter(row -> row.operation().equals("LOOKUP")).count());
+          int count = requests.size();
+          assertEquals(result, runtime.advance(dispatch, local));
+          assertEquals(count, requests.size());
+        } finally {
+          if (ledger != null) ledger.close();
+        }
+      }
+    } finally {
+      peer.stop(0);
+    }
+  }
+
+  @Test void pressure(@TempDir Path root) throws Exception { pressure(root, false); }
+
+  @Test void reservedPressure(@TempDir Path root) throws Exception { pressure(root, true); }
+
+  private void pressure(Path root, boolean reserved) throws Exception {
     peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     peer.createContext("/effects/", this::receive);
     peer.start();
@@ -459,6 +620,7 @@ class RuntimeSamplingGraphKafkaIT {
       try (var graph = new SamplingGraphFixture(root, source, "native", false, false, true)) {
         fixture = graph;
         evidence.addAll(graph.trace);
+        if (reserved) reserve();
         for (var p : graph.partitions) lanes.put(p.stageId().value(), new Lane(p, root));
 
         var stream = graph.assets.content().streams().iterator().next();
@@ -496,6 +658,10 @@ class RuntimeSamplingGraphKafkaIT {
               session(ingress, true);
               assertEquals(4, requests.size());
               lanes.values().forEach(Lane::rotate);
+              if (reserved) {
+                ledger.close();
+                reserve();
+              }
             }
           }
           session(ingress, false);
@@ -510,8 +676,9 @@ class RuntimeSamplingGraphKafkaIT {
       }
     } finally {
       peer.stop(0);
+      if (ledger != null) ledger.close();
       requests.forEach(request -> evidence.add(WorkerPreparationCodec.write(request)));
-      Files.write(Path.of("target/runtime-sampling-graph.txt"), evidence);
+      Files.write(Path.of(reserved ? "target/runtime-session-graph.txt" : "target/runtime-sampling-graph.txt"), evidence);
     }
   }
 }

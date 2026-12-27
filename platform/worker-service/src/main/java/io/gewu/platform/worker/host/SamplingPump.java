@@ -1,0 +1,382 @@
+package io.gewu.platform.worker.host;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.plan.PartitionCommit.Permit;
+import io.gewu.platform.plan.PartitionCommit.Partition;
+import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
+import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.SamplingChannel.*;
+import io.gewu.platform.worker.commit.*;
+import io.gewu.platform.worker.delivery.*;
+import io.gewu.platform.worker.host.RuntimeSamplingStage.Binding;
+import io.gewu.platform.worker.ingress.*;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import java.util.function.Function;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.Uuid;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** 一次有界采样接管。单源物理分区、每阶段一个逻辑分区。不推测起点，不把空轮询当作交付。 */
+public final class SamplingPump implements AutoCloseable {
+  public record Local(Map<String, Object> kafka, String targets, Function<String, String> credential) {
+    @Override public String toString() { return "SamplingPump.Local"; }
+  }
+
+  private final RuntimeSamplingSession session;
+  private final Path root;
+  private final Local local;
+  private final Start start;
+  private final Storage storage;
+  private final PartitionRoutes routes;
+  private final MultiRoleSnapshot snapshot;
+  private final SamplingPlan.Description graph;
+  private final Map<Partition, Binding> lanes = new LinkedHashMap<>();
+  private final Map<Partition, DeliveryJournal.Binding> sinks = new LinkedHashMap<>();
+  private final Deque<AutoCloseable> resources = new ArrayDeque<>();
+  private final List<Effect> effects = new ArrayList<>();
+  private PointSubscription subscriber;
+  private PointEndpoint point;
+  private PartitionJournal consumer;
+  private final Identity space;
+  private final Identity run;
+  private final Identity version;
+  private int auxiliary;
+
+  SamplingPump(RuntimeSamplingSession session, Path workspace, Local local, SamplingReservation.Reserve prepared,
+               PartitionRoutes routes, Start start) throws Exception {
+    this.session = session;
+    this.local = local;
+    this.start = start;
+    this.storage = start.storage();
+    this.routes = routes;
+    var command = prepared.command();
+    space = new Identity(command.spaceId());
+    run = new Identity(command.runScope());
+    version = prepared.version();
+    if (!space.value().equals(storage.spaceId()) || !run.value().equals(storage.runId())
+        || !command.plan().planFingerprint().value().equals(storage.planFingerprint()))
+      throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+
+    graph = SamplingPlan.compile(command.plan());
+    var ref = prepared.ref();
+    var scope = new AssetBindingSnapshot.ReadScope(space, Set.of(ref.groupId()));
+    snapshot = (MultiRoleSnapshot) new AssetBindingSnapshotJsonCodec().readAny(prepared.snapshot(), ref, scope);
+    root = Files.createDirectory(workspace.resolve("runtime-" + digest().value().substring(7)));
+    auxiliary = start.writers().size() * 2;
+    requireStorage(0);
+  }
+
+  private PackageDigest digest() {
+    return PackageDigest.ofBytes(WorkerPreparationCodec.write(start).getBytes(UTF_8));
+  }
+
+  private void requireStorage(long additions) {
+    try {
+      if (System.currentTimeMillis() >= start.until()
+          || Files.getFileStore(root).getUsableSpace() < Math.addExact(storage.reserveBytes(), additions))
+        throw new IllegalStateException("CHANNEL_STORAGE_OR_LEASE_UNAVAILABLE");
+    } catch (java.io.IOException failure) {
+      throw new IllegalStateException("CHANNEL_STORAGE_UNAVAILABLE", failure);
+    }
+  }
+
+  private <T extends AutoCloseable> T own(T resource) {
+    resources.push(resource);
+    return resource;
+  }
+
+  @Override public void close() throws Exception {
+    Exception first = null;
+    while (!resources.isEmpty()) {
+      try { resources.pop().close(); }
+      catch (Exception failure) {
+        if (first == null) first = failure;
+        else first.addSuppressed(failure);
+      }
+    }
+    if (first != null) throw first;
+  }
+
+  private KafkaBatchLog.Binding log(int index) {
+    return new KafkaBatchLog.Binding(storage.clusterId(), Uuid.fromString(storage.journalId()),
+        new TopicPartition(storage.journalTopic(), index));
+  }
+
+  /** 接入日志、点日志和下游订阅均使用独立物理分区与独立许可。计算帧只接受 RuntimeAccess。 */
+  private Permit permit(String stage, Identity scope, Writer owner) {
+    var id = new Partition(space, scope, version, new Identity(stage), new Identity("p0"));
+    return new Permit(id, owner.epoch(), new Identity("channel-" + PlanningFingerprint.of(
+        "sampling-auxiliary-v1", List.of(digest().value(), stage, scope.value())).value().substring(7)));
+  }
+
+  private PartitionJournal auxiliary(Permit permit, PartitionCommit.Boundary origin, Identity format,
+                                     Runnable authorized) {
+    var access = new PartitionJournal.Access() {
+      @Override public void requireWriter(Permit actual) {
+        if (!permit.equals(actual)) throw new SecurityException("CHANNEL_WRITER_DENIED");
+        authorized.run();
+      }
+      @Override public void requireAccepted(PartitionBatch batch) {
+        requireWriter(batch.writer());
+        requireStorage(0);
+      }
+    };
+    return own(KafkaBatchLog.open(local.kafka(), log(auxiliary++), origin, format, permit, access));
+  }
+
+  private PartitionJournal pointLog(Permit permit, Runnable authorized) {
+    var key = permit.partition();
+    var origin = new PartitionCommit.Boundary(key, 0, 0, PlanningFingerprint.of("sampling-point-origin-v1",
+        List.of(key.spaceId(), key.runScope(), key.version(), key.stageId(), key.partitionId(), digest().value())));
+    return auxiliary(permit, origin, new Identity("point-stream-v1"), authorized);
+  }
+
+  private DeliveryEndpoint endpoint(Writer writer, DeliveryJournal journal, DeliveryJournal.Binding binding,
+                                    SamplingPlan.Node sink) {
+    var output = start.outputs().stream().filter(o -> o.stage().equals(binding.partition().stageId()))
+        .findFirst().orElse(null);
+    String name = binding.targetId().value();
+    String revision = binding.bindingVersion().value();
+    if (output == null) {
+      var prefix = name + "/" + revision + "/";
+      var entries = Arrays.stream(local.targets().split(",")).filter(row -> row.startsWith(prefix)).toList();
+      if (entries.size() != 1) throw new SecurityException("TARGET_BINDING_DENIED");
+      var target = new ResultDelivery.Target(binding.targetId(), binding.bindingVersion());
+      var http = new HttpTarget(target, entries.get(0).substring(prefix.length()),
+          local.credential().apply(name + "." + revision), Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
+      return new DeliveryEndpoint.Http(http);
+    }
+    if (!output.node().value().equals(sink.nodeId()) || !binding.targetId().equals(output.target())
+        || !binding.bindingVersion().equals(output.binding()) || point != null)
+      throw new SecurityException("POINT_BINDING_DENIED");
+
+    var route = new PointStream.Binding(output.target(), output.point(), output.binding(), output.node(),
+        output.field(), storage.validMillis(), Set.copyOf(output.upstream()));
+    var writerPermit = permit("channel-points", run, writer);
+    var readerPermit = permit("channel-subscription", new Identity(storage.subscriber()), writer);
+    var producer = pointLog(writerPermit, journal::requireWriter);
+    consumer = pointLog(readerPermit, journal::requireWriter);
+    var permissions = new PointStream.Access() {
+      public void requireWrite(Permit owner, PointStream.Binding actual) {
+        if (!writerPermit.equals(owner) || !route.equals(actual)) throw new SecurityException("POINT_WRITE_DENIED");
+        journal.requireWriter();
+      }
+      public void requireRead(Permit owner, PointStream.Binding actual, Identity principal) {
+        if (!readerPermit.partition().runScope().equals(principal)) throw new SecurityException("POINT_READ_DENIED");
+        requireWrite(owner, actual);
+      }
+    };
+    point = new PointEndpoint(journal, binding, producer, writerPermit, List.of(route), permissions, 128);
+    var link = new PointSubscription.Route(writerPermit.partition(), route.point(), route.revision(),
+        new Identity("observe"), new Identity("p0"));
+    subscriber = new PointSubscription(consumer, readerPermit, link, this::retain);
+    subscriber.start(point.stream(), Instant.now());
+    return point;
+  }
+
+  private void retain(PartitionBatch batch) {
+    var bytes = WorkerPreparationCodec.write(batch).getBytes(UTF_8);
+    requireStorage(bytes.length);
+    new RuntimeArchive(root, 4194304).retain(PackageDigest.ofBytes(bytes), bytes);
+  }
+
+  private void bind(Writer writer) {
+    var authority = writer.authority();
+    var id = RuntimeSamplingStage.address(authority.head().partition());
+    if (writer.index() != lanes.size() || lanes.containsKey(id) || !id.runScope().equals(run)
+        || !id.spaceId().equals(space) || !id.version().equals(version) || !id.partitionId().value().equals("p0"))
+      throw new SecurityException("CHANNEL_PARTITION_MISMATCH");
+
+    var archive = new RuntimeArchive(root, 4194304);
+    var access = new RuntimeAccess(start.receipt(), authority, session.control());
+    var journal = own(access.open(local.kafka(), log(writer.index() * 2), archive, writer.origin()));
+    if (writer.deliveryEpoch() == 0) {
+      lanes.put(id, new Binding(journal, archive, null, null));
+      return;
+    }
+
+    var node = graph.nodes().stream().filter(n -> n.stageId().equals(id.stageId().value())
+        && n.role() == ExecutionPlan.Role.SINK).findFirst().orElseThrow();
+    var input = graph.routes().stream().filter(r -> r.toNode().equals(node.nodeId())).findFirst().orElseThrow();
+    var write = node.writes().get(0);
+    var target = new DeliveryJournal.Binding(writer.origin().partition(), new Identity(input.fromNode()),
+        new Identity(input.fromPort()), new Identity(write.resourceId()), new Revision(write.bindingRevision()));
+    var receipts = own(DeliveryJournal.open(local.kafka(), log(writer.index() * 2 + 1), writer.origin(),
+        writer.deliveryEpoch(), access.delivery(journal, start.binding(writer))));
+    var endpoint = endpoint(writer, receipts, target, node);
+    var grant = new TargetDelivery.Access() {
+      public byte[] read(RuntimeCommit.Target item) { return archive.read(item.payloadDigest()); }
+      public int size(RuntimeCommit.Target item) { return read(item).length; }
+      public void requireDelivery(DeliveryJournal.Binding actual, DeliveryEndpoint receiver,
+                                  TargetDelivery.Operation operation) {
+        if (!target.equals(actual) || receiver != endpoint) throw new SecurityException("TARGET_BINDING_DENIED");
+        receipts.requireWriter();
+      }
+      public void requireStorage(RuntimeCommit frame, TargetDelivery.Usage additions) {
+        if (!frame.predecessor().equals(journal.current().head()))
+          throw new SecurityException("CHANNEL_PARTITION_MISMATCH");
+        SamplingPump.this.requireStorage(additions.bytes());
+      }
+    };
+    var capacity = new TargetDelivery.Limits(128, 1048576);
+    var delivery = new TargetDelivery(receipts, grant, capacity,
+        Map.of(target, new TargetDelivery.Route(endpoint, capacity, capacity)), timing -> {
+          for (var attempt : timing.attempts())
+            effects.add(new Effect(target.targetId().value(), timing.operation().name(), attempt.effectId().value(),
+                attempt.attemptId().value(), attempt.target().payloadDigest().value(), timing.elapsedNanos(),
+                timing.confirmed()));
+        });
+    sinks.put(id, target);
+    lanes.put(id, new Binding(journal, archive, receipts, delivery));
+  }
+
+  private SharedIngress.Subscription subscription(Partition source) {
+    var content = snapshot.content();
+    if (content.streams().size() != 1) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+    var stream = content.streams().iterator().next();
+    var branches = new ArrayList<IngressBranch>();
+    var members = new ArrayList<>(content.members().keySet());
+    members.sort(Comparator.comparing(Identity::value));
+    for (var asset : members) {
+      var devices = new TreeMap<String, List<Identity>>();
+      content.bindings().get(asset).forEach((role, binding) -> {
+        if (!stream.ref().equals(binding.stream())) throw new IllegalArgumentException("STREAM_MISMATCH");
+        devices.computeIfAbsent(binding.point().deviceId().value(), id -> new ArrayList<>())
+            .add(content.componentRoles().get(role).pointCode());
+      });
+      var inputs = devices.entrySet().stream().map(entry -> new IngressBranch.Input(
+          new IngressBranch.Lane(storage.sourcePartition(), new Identity(entry.getKey())), entry.getValue())).toList();
+      branches.add(new IngressBranch(stream.ref(), asset, asset, RuntimeWindow.Policy.TIMELY,
+          RuntimeWindow.ProgressSource.NONE, 0, storage.validMillis(), inputs));
+    }
+    var ingress = new Partition(space, run, version, new Identity("channel-ingress"), source.partitionId());
+    return SharedIngress.Subscription.timed(new SharedIngress.Key(stream, snapshot.ref().contentDigest(), run),
+        ingress, Map.of(storage.sourcePartition(), storage.startOffset()), source.stageId(), branches);
+  }
+
+  /** 仅允许平台追加时间作为首次接收证明。读取的原记录在独立入口日志接管后才可派发。 */
+  private long consume(RuntimeSamplingStage stage) {
+    var id = RuntimeSamplingStage.address(stage.partition());
+    var subscription = subscription(id);
+    var writer = start.writers().stream().filter(row -> row.origin().partition().equals(stage.partition()))
+        .findFirst().orElseThrow();
+    var permit = permit(subscription.ingress().stageId().value(), run, writer);
+    Runnable check = () -> session.control().check(start.receipt(), stage.current());
+    var journal = auxiliary(permit, subscription.start(), subscription.version(), check);
+    var ingress = new IngressRun(subscription, routes, (actual, owner) -> {
+      if (!actual.equals(subscription) || !owner.equals(permit)) throw new SecurityException("INGRESS_DENIED");
+      check.run();
+    }, permit, journal, (s, p, c) -> { throw new SecurityException("CONTROL_DENIED"); }, Clock.systemUTC());
+    stage.connect(ingress, snapshot);
+    try (var reader = new SharedKafkaReader(local.kafka(), storage.sourceTopic(), subscription.key(), 1048576,
+        SharedKafkaReader.FirstReceipt.platformAppendTime())) {
+      for (int i = 0; i < storage.maxRecords(); i++) {
+        var request = ingress.request(storage.sourcePartition());
+        var read = reader.poll(request, Duration.ofSeconds(5));
+        if (read.isEmpty()) break;
+        if (!request.commit(read.get(), this::retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
+      }
+    }
+    return ingress.next().get(storage.sourcePartition());
+  }
+
+  private int deliver() {
+    int unresolved = 0;
+    for (var entry : sinks.entrySet()) {
+      var binding = lanes.get(entry.getKey());
+      var delivery = binding.delivery();
+      var target = entry.getValue();
+      for (int i = 0; i < 128; i++) {
+        var result = delivery.poll(target, TargetDelivery.Operation.SEND);
+        if (result.isEmpty()) break;
+        if (delivery.status(target).unknown() != 0) {
+          // 未知时只查原尝试，严禁更换请求重发。
+          var found = delivery.poll(target, TargetDelivery.Operation.LOOKUP);
+          if (found.isEmpty() || !found.get().attempt().equals(result.get().attempt())
+              || delivery.status(target).unknown() != 0) break;
+        }
+      }
+      unresolved += delivery.backlog().items();
+    }
+    return unresolved;
+  }
+
+  private List<String> subscribed() {
+    var values = new ArrayList<String>();
+    var progress = subscriber.poll(point.stream(), 128);
+    var receipt = subscriber.receipt(point.stream());
+    if (!progress.equals(receipt.progress())) throw new IllegalStateException("POINT_GAP");
+    for (long n = 1; n <= receipt.consumer().commitSeq(); n++)
+      for (var step : consumer.committed(n).steps())
+        for (var message : step.downstream()) {
+          var event = WorkerPreparationCodec.read(PartitionUpdate.decode(message.payload()), PointEvent.class);
+          if (event.position() != values.size() + 1 || !event.point().equals(progress.route().point()))
+            throw new IllegalStateException("POINT_GAP");
+          values.add(event.value());
+        }
+    if (progress.confirmed() != values.size()) throw new IllegalStateException("POINT_GAP");
+    return List.copyOf(values);
+  }
+
+  /** 只投影同一已提交头的原帧与原交付。跨帧累计值从独立交付日志读取。 */
+  private Stage measure(RuntimeSamplingStage stage) {
+    var owner = stage.current();
+    var head = owner.head();
+    long next = owner.nextPositions().get(new Identity("input"));
+    if (head.commitSeq() == 0) return new Stage(head, next, null);
+    var key = RuntimeSamplingStage.address(head.partition());
+    var lane = lanes.get(key);
+    var codec = new io.gewu.platform.json.RuntimeJsonCodec();
+    var frame = codec.write(lane.journal().committed(head));
+    var target = sinks.get(key);
+    if (target == null) return new Stage(head, next,
+        new Evidence(frame, null, null, 0, 0, 0, 0, 0, List.of()));
+    var receipts = lane.receipts();
+    // 周期节点尚未到期时可能已扫描多帧但没有产生交付责任，不可按未出现的绑定查逐笔索引。
+    var scanned = receipts.scanned();
+    var status = lane.delivery().status(target);
+    var items = receipts.bindings().contains(target) ? receipts.items(target, 0, 128)
+        : List.<DeliveryJournal.Item>of();
+    var attempts = items.stream()
+        .filter(item -> item.responsibility().position().committed().equals(head))
+        .flatMap(item -> item.attempts().stream()).map(item -> codec.write(item.delivery())).toList();
+    return new Stage(head, next, new Evidence(frame, target.targetId().value(), target.bindingVersion().value(),
+        scanned.commitSeq(), status.backlog().items(), status.inFlight().items(),
+        status.unknown(), status.confirmed(), attempts));
+  }
+
+  Result run() throws Exception {
+    long started = System.currentTimeMillis();
+    for (var writer : start.writers()) bind(writer);
+    var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
+    long nextOffset = -1;
+    for (var stage : stages) {
+      if (stage.role() == ExecutionPlan.Role.SOURCE) {
+        if (nextOffset >= 0) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+        nextOffset = consume(stage);
+      } else {
+        var sources = routes.sources(RuntimeSamplingStage.address(stage.partition()));
+        stage.connect(sources.stream().map(lanes::get).toList());
+      }
+    }
+    if (nextOffset < 0) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+    long through = System.currentTimeMillis();
+    boolean advanced;
+    int budget = 128 * stages.size();
+    do {
+      advanced = false;
+      for (var stage : stages) if (stage.advance(through).isPresent()) {
+        if (--budget < 0) throw new IllegalStateException("CHANNEL_BUDGET_REACHED");
+        advanced = true;
+      }
+    } while (advanced);
+    int unresolved = deliver();
+    var values = subscriber == null ? List.<String>of() : subscribed();
+    var heads = stages.stream().map(this::measure).toList();
+    return new Result(digest(), nextOffset, heads, List.copyOf(effects),
+        subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis());
+  }
+}

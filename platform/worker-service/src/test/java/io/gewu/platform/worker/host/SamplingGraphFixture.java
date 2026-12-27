@@ -33,6 +33,8 @@ public final class SamplingGraphFixture implements AutoCloseable {
   final Map<String, byte[]> archives = new LinkedHashMap<>();
   final Map<String, NodeSpec> nodes = new LinkedHashMap<>();
   final Map<Identity, Proof> proofs = new HashMap<>();
+  final Map<String, SamplingReservation.Planning> wire = new HashMap<>();
+  private Target target;
   final List<ExchangeSpec> exchanges = new ArrayList<>();
   final List<Binding> bindings = new ArrayList<>();
   final HttpServer server;
@@ -139,6 +141,28 @@ public final class SamplingGraphFixture implements AutoCloseable {
 
   public PackageDigest digest(String stage) { return nodes.get(stage).resolved().packageDigest(); }
 
+  PackageMaterialClient materials() {
+    return new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
+        UUID.randomUUID().toString(), Duration.ofSeconds(10));
+  }
+
+  public SamplingReservation.Reserve request() throws Exception {
+    var layout = compiled.partitions();
+    var host = new IdentityProof(command.workerId(), command.sessionId(), LocalSdkBinding.fingerprint(root).value());
+    return new SamplingReservation.Reserve(host, command, scope.version(), SamplingFrameCodec.format(host.sdkDigest()),
+        compiled.fingerprint(), layout.digest(), layout.payload(), wire, assets.ref(),
+        new AssetBindingSnapshotJsonCodec().writeRoles(assets), target);
+  }
+
+  public RuntimeSamplingSession prepare(io.gewu.platform.worker.application.PreparationLedger ledger,
+      io.gewu.platform.worker.commit.RuntimeAccess.Control control, RuntimeSamplingSession.Limits limits) throws Exception {
+    var client = materials();
+    var loader = new PassiveOperatorLoader(root, client, null, ledger.identity().sdkDigest());
+    ledger.prepare(command.commandId(), command.sessionId(), command.runId(), command.digest(), () -> loader.open(command));
+    ledger.prepareUnits(command);
+    return new RuntimeSamplingSession(ledger, root, client, limits, CAPS, control);
+  }
+
   public SamplingGraph open(int epoch) throws Exception {
     var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
         UUID.randomUUID().toString(), Duration.ofSeconds(10));
@@ -230,6 +254,12 @@ public final class SamplingGraphFixture implements AutoCloseable {
           pin, discovery, contracts));
       proofs.put(node, new Proof(definition, request, new PackagePlanningWire.Response(PlanningWire.digest(request),
           PlanningWire.Phase.RESOLVE, "OK", basis, discovery, null, resolved, List.of())));
+      var discover = PackagePlanningWire.write(new PackagePlanningWire.Request(id("discover"),
+          PlanningWire.Phase.DISCOVER, pin, null, null));
+      var discovered = new PackagePlanningWire.Response(PlanningWire.digest(discover), PlanningWire.Phase.DISCOVER,
+          "OK", basis, discovery, definition, null, List.of());
+      wire.put(name, new SamplingReservation.Planning(discover, PackagePlanningWire.write(discovered),
+          request, PackagePlanningWire.write(proofs.get(node).response())));
       nodes.put(name, new NodeSpec(resolved, REV, id("validated"), role,
           role == Role.OPERATOR ? null : new Connector(id("sampling"), digest),
           PlanningFingerprint.of("node-resource-context-v1", context), resources));
@@ -271,7 +301,7 @@ public final class SamplingGraphFixture implements AutoCloseable {
     var plan = new ExecutionPlan(id("sampling"), fingerprint, fingerprint, fingerprint,
         List.copyOf(nodes.values()), stages, exchanges, List.of());
     var request = PartitionPlanner.Request.forSampling(plan, null, 2, 2, layouts);
-    var target = new Target(CAPS, formats, Set.of(id("default"), id("standard")), Map.of(), Set.of(), true);
+    target = new Target(CAPS, formats, Set.of(id("default"), id("standard")), Map.of(), Set.of(), true);
     var resources = new Assets(new AssetResourceRef.ReadScope(SPACE, Set.of()), Map.of(), Map.of());
     return OperatorPlanAdmission.compile(plan, proofs, target, resources, request, PartitionPlanner.Strategy.STABLE);
   }

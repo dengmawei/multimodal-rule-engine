@@ -19,6 +19,9 @@ final class SamplingFrame {
       Objects.requireNonNull(graph);
       cells = List.copyOf(cells);
       upstream = List.copyOf(upstream);
+      if (cells.stream().anyMatch(c -> c.store() != PartitionBatch.Store.STATE || c.replacement() == null)
+          || upstream.stream().anyMatch(ref -> ref.commitSeq() == 0))
+        throw new IllegalArgumentException("GRAPH_STATE_CONFLICT");
     }
   }
 
