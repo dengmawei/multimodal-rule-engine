@@ -27,3 +27,5 @@
 [验证记录与后续接线](verify/README.md) · [四组业务预期](../../docs/pump-samples/v2/README.md) · [跨期宿主样本](verify/WorkerReplay.java)
 
 [同候选受管宿主联验](verify/joint.md)记录了双来源表计差值、班日报恢复、积分独立核对及原样交接迟到区间时的 LATE 限制。
+
+[授权派生交接复测](verify/derived.md)记录了原批首次接管、跨班恢复、截止后差额与原始入口拒绝，列明内存验证和正式部署的边界。
