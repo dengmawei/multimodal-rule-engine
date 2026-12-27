@@ -41,6 +41,7 @@ final class SamplingKernel {
   }
 
   public Role role() { return topology.stage.role(); }
+  Set<Identity> keys() { return keys; }
 
   void bind(NodeSpec spec, Manifest manifest, OperatorFactory factory, PassiveOperatorLoader.OwnedPreparation owner) {
     var node = spec.resolved();

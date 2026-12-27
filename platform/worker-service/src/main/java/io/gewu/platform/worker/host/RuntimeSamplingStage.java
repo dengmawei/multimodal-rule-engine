@@ -131,7 +131,8 @@ public final class RuntimeSamplingStage {
       if (!expected.remove(address(id))) throw new IllegalArgumentException("GRAPH_INBOX_MISMATCH");
       ordered.put(id, input);
     }
-    if (!expected.isEmpty() || ordered.isEmpty() || !ordered.keySet().containsAll(image.cursors().keySet()))
+    if (!expected.isEmpty() || ordered.isEmpty() && !kernel.keys().isEmpty()
+        || !ordered.keySet().containsAll(image.cursors().keySet()))
       throw new IllegalArgumentException("GRAPH_INBOX_MISMATCH");
     image.cursors().forEach((id, ref) -> {
       if (ordered.get(id).journal().lookup(ref).outcome() != Outcome.COMMITTED)

@@ -21,6 +21,9 @@ import io.gewu.platform.worker.application.PreparationLedger;
 import io.gewu.platform.worker.config.PreparationConfiguration.Local;
 import io.gewu.platform.worker.host.PassiveOperatorLoader;
 import io.gewu.platform.worker.host.PackageMaterialClient;
+import io.gewu.platform.worker.host.RuntimeSamplingSession;
+import io.gewu.platform.worker.host.SamplingReservation.*;
+import io.gewu.platform.contracts.CodecRef;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,9 +43,11 @@ public final class PreparationController {
   private final byte[] token;
   private final Environment environment;
   private final Optional<BackupWorkers> backups;
+  private final Optional<RuntimeSamplingSession> runtime;
 
   public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local,
-      Environment environment, Optional<BackupWorkers> backups) {
+      Environment environment, Optional<BackupWorkers> backups, Optional<RuntimeSamplingSession> runtime) {
+    this.runtime = runtime;
     this.backups = backups;
     this.environment = environment;
     this.ledger=ledger;
@@ -107,6 +112,34 @@ public final class PreparationController {
   @PostMapping(path="/initial-units",consumes="application/json")
   public ResponseEntity<InitialUnitPreparation.Ready> prepareUnits(HttpServletRequest request) throws IOException {
     return reply(200,ledger.prepareUnits(read(request)));
+  }
+
+  private RuntimeSamplingSession session() {
+    return runtime.orElseThrow(() -> new ProtocolFailure("WORKER_RUNTIME_DISABLED", 409));
+  }
+
+  @PostMapping(path="/runtime/format", consumes="application/json")
+  public ResponseEntity<CodecRef> format(HttpServletRequest request) throws IOException {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().format(key));
+  }
+
+  @PostMapping(path="/runtime/reserve", consumes="application/json")
+  public ResponseEntity<Prepared> reserve(HttpServletRequest request) throws Exception {
+    var reservation = readAsync(request, Reserve.class);
+    return reply(200, session().reserve(reservation));
+  }
+
+  @PostMapping(path="/runtime/origins", consumes="application/json")
+  public ResponseEntity<Prepared> origins(HttpServletRequest request) throws IOException {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().origins(key));
+  }
+
+  @PostMapping(path="/runtime/release", consumes="application/json")
+  public ResponseEntity<Receipt> release(HttpServletRequest request) throws Exception {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().release(key));
   }
 
   @PostMapping(path="/sampling-activations", consumes="application/json")
@@ -244,6 +277,8 @@ public final class PreparationController {
     if (error instanceof IllegalArgumentException || error instanceof JacksonException)
       return reply(400,Map.of("code","WORKER_REQUEST_INVALID"));
     if (error instanceof IllegalStateException && error.getMessage()!=null && Set.of("WORKER_COMMAND_CONFLICT","WORKER_SESSION_CHANGED",
+        "WORKER_RUNTIME_CAPACITY","WORKER_RUNTIME_REQUIRED","WORKER_RUNTIME_RELEASED",
+        "INCOMPLETE_RESTORE_GROUP","RECOVERY_BASE_MISMATCH",
         "WORKER_COMMAND_CAPACITY","WORKER_OPERATORS_NOT_PREPARED","WORKER_ROUND_TARGET_MISMATCH","WORKER_ROUND_CONFLICT",
         "WORKER_PACKAGE_CAPABILITY_UNSUPPORTED","WORKER_STAGE_PREPARATION_PROFILE_UNSUPPORTED",
         "WORKER_TIME_COPY_TARGET_MISMATCH","WORKER_TIME_COPY_FRONTIER_CHANGED","WORKER_TIME_COPY_CAPACITY",
