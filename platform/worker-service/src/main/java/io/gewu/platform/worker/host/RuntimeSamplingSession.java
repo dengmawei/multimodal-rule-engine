@@ -1,0 +1,261 @@
+package io.gewu.platform.worker.host;
+
+import static io.gewu.platform.worker.host.SamplingReservation.*;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.RuntimeCommit.*;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.WorkerPreparation.*;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.commit.RuntimeAccess;
+import io.gewu.platform.worker.commit.RuntimeAccess.Attempt;
+import java.io.*;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** 同一固定会话的计算资源归原命令槽管理。容量独立扣减，预留不创建写者。 */
+public final class RuntimeSamplingSession {
+  public record Limits(int slots, long stateBytes, long timers, long recoveryBytes) {
+    public Limits {
+      if (slots <= 0 || stateBytes <= 0 || timers < 0 || recoveryBytes <= 0)
+        throw new IllegalArgumentException("WORKER_RUNTIME_CAPACITY");
+    }
+  }
+
+  private final PreparationLedger ledger;
+  private final Path workspace;
+  private final PackageMaterialClient materials;
+  private final Limits limits;
+  private final Set<String> capabilities;
+  private final RuntimeAccess.Control remote;
+  private final Map<String, Held> held = new ConcurrentHashMap<>();
+  private final Set<String> released = new HashSet<>();
+
+  public RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
+                                Limits limits, Set<String> capabilities, RuntimeAccess.Control remote) {
+    this.ledger = ledger;
+    this.workspace = workspace;
+    this.materials = materials;
+    this.limits = limits;
+    this.capabilities = Set.copyOf(capabilities);
+    this.remote = Objects.requireNonNull(remote);
+  }
+
+  public CodecRef format(Key key) throws IOException {
+    ledger.requireSampling(key.host(), key.command());
+    if (!LocalSdkBinding.fingerprint(workspace).value().equals(key.host().sdkDigest()))
+      throw new SecurityException("SDK_MISMATCH");
+    return SamplingFrameCodec.format(key.host().sdkDigest());
+  }
+
+  private final class Held implements AutoCloseable {
+    final Receipt receipt;
+    final Reserve request;
+    final PartitionRoutes routes;
+    final List<FileProof> files = new ArrayList<>();
+    final Set<Partition> partitions = new HashSet<>();
+    Reservation budget;
+    SamplingGraph graph;
+    AutoCloseable resource;
+    volatile boolean ready;
+    volatile boolean active;
+
+    Held(Receipt receipt, Reserve request, PartitionRoutes routes, Reservation budget) {
+      this.receipt = receipt;
+      this.request = request;
+      this.routes = routes;
+      this.budget = budget;
+    }
+
+    Prepared read() throws IOException {
+      if (!ready || files.size() != budget.slots()) throw new IllegalStateException("INCOMPLETE_RESTORE_GROUP");
+      var origins = new ArrayList<Origin>();
+      for (var file : files) origins.add(file.read());
+      return new Prepared(receipt, budget, List.copyOf(origins), budget.recoveryBytes());
+    }
+
+    @Override public void close() throws Exception {
+      // 先撤销本地入口，再等分区停稳。清理失败时继续占用预算，不允许新请求覆盖。
+      active = false;
+      ready = false;
+      resource.close();
+      held.remove(receipt.commandId(), this);
+      released.add(receipt.commandId());
+    }
+  }
+
+  private void capacity(Reservation request) {
+    long slots = request.slots(), bytes = request.stateBytes(), timers = request.timers();
+    long restore = request.recoveryBytes();
+    for (var item : held.values()) {
+      var other = item.budget;
+      slots = Math.addExact(slots, other.slots());
+      bytes = Math.addExact(bytes, other.stateBytes());
+      timers = Math.addExact(timers, other.timers());
+      restore = Math.addExact(restore, other.recoveryBytes());
+    }
+    if (slots > limits.slots() || bytes > limits.stateBytes() || timers > limits.timers()
+        || restore > limits.recoveryBytes()) throw new IllegalStateException("WORKER_RUNTIME_CAPACITY");
+  }
+
+  public Prepared reserve(Reserve request) throws Exception {
+    var command = request.command();
+    var key = new Key(request.host(), command);
+    if (!format(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    var admitted = request.compile(capabilities);
+    var layout = admitted.partitions();
+    var scope = new PartitionRoutes.Scope(admitted.space(), new Identity(command.runScope()), request.version());
+    var routes = new PartitionRoutes(Map.of(scope, layout));
+    var packages = new TreeMap<String, PackageDigest>();
+    admitted.graph().nodes().forEach(n -> packages.put(n.resolved().nodeId().value(), n.resolved().packageDigest()));
+
+    long bytes = 0, timers = 0;
+    var local = new ArrayList<PartitionCommit.Partition>();
+    for (var stage : layout.selected().layouts()) {
+      for (int i = 0; i < stage.usage().size(); i++) {
+        var usage = stage.usage().get(i);
+        bytes = Math.addExact(bytes, usage.stateBytes());
+        timers = Math.addExact(timers, usage.timers());
+        local.add(new PartitionCommit.Partition(scope.space(), scope.run(), scope.version(), stage.stageId(),
+            new Identity("p" + i)));
+      }
+    }
+
+    synchronized (ledger) {
+      var receipt = ledger.requireSampling(request.host(), command);
+      if (released.contains(command.commandId())) throw new IllegalStateException("WORKER_RUNTIME_RELEASED");
+      var prior = held.get(command.commandId());
+      if (prior != null) {
+        if (!prior.request.equals(request)) throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+        return prior.read();
+      }
+
+      var budget = new Reservation(request.host(), admitted.fingerprint(), Map.copyOf(packages),
+          local.size(), bytes, timers, 0);
+      capacity(budget);
+      var item = new Held(receipt, request, routes, budget);
+      try {
+        item.graph = SamplingGraph.prepare(workspace, materials, command, admitted, routes, local);
+        item.resource = item.graph;
+        long restore = 0;
+        for (var part : item.graph.passive.values()) {
+          var file = FileProof.save(item.graph, part, request.format());
+          restore = Math.addExact(restore, file.size());
+          item.files.add(file);
+          item.partitions.add(file.read().head().partition());
+        }
+        item.budget = new Reservation(request.host(), admitted.fingerprint(), budget.packages(),
+            local.size(), bytes, timers, restore);
+        capacity(item.budget);
+        item.ready = true;
+        var result = item.read();
+        ledger.attachRuntime(request.host(), command, item);
+        held.put(command.commandId(), item);
+        return result;
+      } catch (Exception | LinkageError | AssertionError failure) {
+        item.ready = false;
+        if (failure instanceof PreparationLedger.Unreleased pending) item.resource = pending.resource();
+        if (item.resource != null) {
+          try { item.resource.close(); }
+          catch (Exception cleanup) {
+            failure.addSuppressed(cleanup);
+            ledger.attachRuntime(request.host(), command, item);
+            held.put(command.commandId(), item);
+          }
+        }
+        throw failure;
+      }
+    }
+  }
+
+  private Held require(Receipt receipt) {
+    var item = held.get(receipt.commandId());
+    if (item == null || !item.ready || !item.receipt.equals(receipt))
+      throw new IllegalStateException("WORKER_RUNTIME_REQUIRED");
+    return item;
+  }
+
+  public Prepared origins(Key key) throws IOException {
+    synchronized (ledger) {
+      return require(ledger.requireSampling(key.host(), key.command())).read();
+    }
+  }
+
+  public Receipt release(Key key) throws Exception {
+    synchronized (ledger) {
+      var receipt = ledger.requireSampling(key.host(), key.command());
+      var item = held.get(receipt.commandId());
+      if (item != null) item.close();
+      released.add(receipt.commandId());
+      return receipt;
+    }
+  }
+
+  /** 所有分区都以原槽、同一控制适配器、实际回读的零态和独立实时许可建链后，才交付整图。 */
+  public SamplingGraph activate(Receipt receipt, Collection<RuntimeSamplingStage.Binding> bindings) throws Exception {
+    synchronized (ledger) {
+      var item = require(receipt);
+      if (item.active) throw new IllegalStateException("GRAPH_ALREADY_BOUND");
+      var local = new LinkedHashMap<PartitionCommit.Partition, RuntimeSamplingStage.Binding>();
+      for (var binding : bindings) {
+        var id = RuntimeSamplingStage.address(binding.journal().current().head().partition());
+        if (local.put(id, binding) != null) throw new IllegalArgumentException("GRAPH_ASSIGNMENT_MISMATCH");
+      }
+      if (!local.keySet().equals(item.graph.passive.keySet()))
+        throw new IllegalArgumentException("GRAPH_ASSIGNMENT_MISMATCH");
+      for (var origin : item.read().origins()) {
+        var binding = local.get(RuntimeSamplingStage.address(origin.head().partition()));
+        binding.journal().requireSession(receipt, control, origin.head(), binding.archive());
+      }
+      try {
+        item.graph.activate(item.routes, local);
+        item.active = true;
+        return item.graph;
+      } catch (Exception | LinkageError | AssertionError failure) {
+        item.ready = false;
+        throw failure;
+      }
+    }
+  }
+
+  /** 回调不持命令锁。日志接管可以查证在途项，未激活时不能登记任何新的计算。 */
+  private final RuntimeAccess.Control control = new RuntimeAccess.Control() {
+    private Held permit(Receipt receipt, Authority owner) {
+      var item = require(receipt);
+      if (!item.partitions.contains(owner.head().partition()) || !item.request.format().equals(owner.stateFormat())
+          || !owner.nextPositions().keySet().equals(Set.of(new Identity("input"))))
+        throw new SecurityException("PARTITION_DENIED");
+      return item;
+    }
+
+    public void check(Receipt receipt, Authority owner) {
+      permit(receipt, owner);
+      remote.check(receipt, owner);
+      permit(receipt, owner);
+    }
+    public void register(Receipt receipt, Authority owner, RuntimeCommit frame) {
+      if (!permit(receipt, owner).active) throw new SecurityException("GRAPH_NOT_ACTIVE");
+      remote.register(receipt, owner, frame);
+    }
+    public void settle(Receipt receipt, Authority owner, Lookup proof) {
+      permit(receipt, owner);
+      remote.settle(receipt, owner, proof);
+    }
+    public Optional<Attempt> latest(Receipt receipt, Authority owner) {
+      permit(receipt, owner);
+      return remote.latest(receipt, owner);
+    }
+    public Optional<Attempt> original(Receipt receipt, Authority owner, Boundary candidate) {
+      permit(receipt, owner);
+      return remote.original(receipt, owner, candidate);
+    }
+    public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
+      permit(receipt, owner);
+      remote.checkDelivery(receipt, owner, epoch, bindings);
+      permit(receipt, owner);
+    }
+  };
+
+  public RuntimeAccess.Control control() { return control; }
+}

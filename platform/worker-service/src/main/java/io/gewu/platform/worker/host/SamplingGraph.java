@@ -28,6 +28,8 @@ public final class SamplingGraph implements AutoCloseable {
   private final OwnedPreparation owner;
   private final Map<Partition, SamplingStage> stages = new LinkedHashMap<>();
   private final List<RuntimeSamplingStage> runtimeStages = new ArrayList<>();
+  record Passive(SamplingKernel kernel, PackageDigest base) {}
+  final Map<Partition, Passive> passive = new LinkedHashMap<>();
   private boolean closed;
 
   private SamplingGraph(OwnedPreparation owner) { this.owner = owner; }
@@ -54,6 +56,26 @@ public final class SamplingGraph implements AutoCloseable {
 
   private interface Installation<T> {
     void install(SamplingGraph graph, T assignment, SamplingKernel kernel, PackageDigest base);
+  }
+
+  /** 只创建候选实例。未安装任何日志、授权、调度、订阅或外发端点。 */
+  static SamplingGraph prepare(Path workspace, PackageMaterialClient materials, Command command,
+                               OperatorPlanAdmission.Compiled admitted, PartitionRoutes routes,
+                               Collection<Partition> partitions) throws Exception {
+    return assemble(workspace, materials, command, admitted, routes, partitions, id -> id, ignored -> {},
+        (graph, id, kernel, base) -> graph.passive.put(id, new Passive(kernel, base)));
+  }
+
+  Path originFile() throws IOException { return owner.file(".origin"); }
+
+  synchronized void activate(PartitionRoutes routes, Map<Partition, RuntimeSamplingStage.Binding> bindings) {
+    if (closed || !runtimeStages.isEmpty() || !passive.keySet().equals(bindings.keySet()))
+      throw new IllegalStateException("GRAPH_ASSIGNMENT_MISMATCH");
+    for (var entry : passive.entrySet()) {
+      var part = entry.getValue();
+      runtimeStages.add(new RuntimeSamplingStage(bindings.get(entry.getKey()), part.kernel(), routes, part.base()));
+    }
+    runtimeStages.forEach(RuntimeSamplingStage::current);
   }
 
   private static <T> SamplingGraph assemble(Path workspace, PackageMaterialClient materials, Command command,
@@ -111,6 +133,11 @@ public final class SamplingGraph implements AutoCloseable {
         var keys = new LinkedHashMap<Partition, Set<Identity>>();
         var placement = layout.request().stages().stream()
             .filter(s -> stage.stageId().equals(s.stageId())).findFirst().orElseThrow();
+        // 空分区同样保留原点和槽位，禁止从缺少成员推断该分区不存在。
+        for (int i = 0; i < placement.budgets().size(); i++) {
+          var id = new Partition(scope.space(), scope.run(), scope.version(), stage.stageId(), new Identity("p" + i));
+          if (assigned.containsKey(id)) keys.put(id, new LinkedHashSet<>());
+        }
         for (var member : placement.members()) {
           var part = routes.partition(scope.space(), scope.run(), scope.version(), stage.stageId(), member.key());
           var id = new Partition(scope.space(), scope.run(), scope.version(), stage.stageId(), part);

@@ -3,6 +3,7 @@ package io.gewu.platform.worker.commit;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.json.RuntimeJsonCodec;
+import io.gewu.platform.plan.WorkerPreparation.Receipt;
 import java.util.*;
 import java.util.function.Function;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -19,6 +20,7 @@ public final class RuntimeJournal implements AutoCloseable {
   private final KafkaBatchLog log;
   private final Access access;
   private final RuntimeArchive archive;
+  private final Boundary start;
   private final Map<Long, Boundary> index = new HashMap<>();
   private Authority current;
   private boolean stopped;
@@ -28,6 +30,7 @@ public final class RuntimeJournal implements AutoCloseable {
                         RuntimeArchive archive, Access access, Authority origin,
                         Authority owner, Boundary pending) {
     this.archive = archive;
+    this.start = origin.head();
     this.access = access;
     this.log = new KafkaBatchLog(settings, binding);
     if (origin.unresolved() != null || owner.unresolved() != null || owner.permitId() == null
@@ -91,6 +94,17 @@ public final class RuntimeJournal implements AutoCloseable {
     frame.inputs().forEach(input -> positions.put(input.channelId(), input.nextPosition()));
     current = new Authority(head, frame.ownerEpoch(), frame.permitId(), positions, frame.stateFormat(), null);
     index.put(head.commitSeq(), head);
+  }
+
+  boolean belongsTo(RuntimeAccess access) { return this.access == access; }
+
+  /** 禁止用其他命令的日志、旧原点或临时授权回调激活正式预留。 */
+  public synchronized void requireSession(Receipt receipt, RuntimeAccess.Control control, Boundary origin,
+                                          RuntimeArchive expected) {
+    if (!(access instanceof RuntimeAccess runtime) || !runtime.matches(receipt, control)
+        || !start.equals(origin) || archive != expected)
+      throw new SecurityException("PARTITION_DENIED");
+    current();
   }
 
   public synchronized Authority current() {

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Worker sampling partition snapshot v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["graph", "cells", "upstream", "receipt"],
+  "properties": {
+    "graph": {"$ref": "#/$defs/digest"},
+    "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
+    "upstream": {"type": "array", "items": {"$ref": "#/$defs/boundary"}},
+    "receipt": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/digest"}]}
+  },
+  "$defs": {
+    "id": {
+      "type": "object", "additionalProperties": false, "required": ["value"],
+      "properties": {"value": {"type": "string", "minLength": 1}}
+    },
+    "digest": {
+      "type": "object", "additionalProperties": false, "required": ["value"],
+      "properties": {"value": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}
+    },
+    "cell": {
+      "type": "object", "additionalProperties": false,
+      "required": ["store", "node", "key", "slot", "replacement"],
+      "properties": {
+        "store": {"const": "STATE"}, "node": {"$ref": "#/$defs/id"},
+        "key": {"$ref": "#/$defs/id"}, "slot": {"$ref": "#/$defs/id"},
+        "replacement": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    "boundary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["partition", "ownerEpoch", "commitSeq", "frameDigest"],
+      "properties": {
+        "partition": {
+          "type": "object", "additionalProperties": false,
+          "required": ["spaceId", "runScope", "version", "stageId", "partitionId"],
+          "properties": {
+            "spaceId": {"$ref": "#/$defs/id"}, "runScope": {"$ref": "#/$defs/id"},
+            "version": {"$ref": "#/$defs/id"}, "stageId": {"$ref": "#/$defs/id"},
+            "partitionId": {"$ref": "#/$defs/id"}
+          }
+        },
+        "ownerEpoch": {"type": "integer", "minimum": 1},
+        "commitSeq": {"type": "integer", "minimum": 1},
+        "frameDigest": {"$ref": "#/$defs/digest"}
+      }
+    }
+  }
+}

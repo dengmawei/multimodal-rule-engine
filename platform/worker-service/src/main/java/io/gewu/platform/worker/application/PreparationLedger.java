@@ -62,12 +62,14 @@ public final class PreparationLedger implements AutoCloseable {
       super("WORKER_PREPARATION_CLEANUP_REQUIRED",cause);
       this.resource = resource;
     }
+    public AutoCloseable resource() { return resource; }
   }
 
   private record Slot(Receipt receipt, AutoCloseable resource, InitialUnitPreparation.Layout units) {}
   private final IdentityProof identity;
   private final int capacity;
   private final Map<String,Command> sampling = new HashMap<>();
+  private final Map<String,AutoCloseable> runtime = new HashMap<>();
   private final Map<String,Map<Permit,PartitionJournal>> journals = new HashMap<>();
   private final Map<String,Frozen> transfers = new HashMap<>();
   private record Frozen(SamplingTransfer.Report report, AtomicBoolean barrier, List<PartitionJournal> logs) {}
@@ -86,6 +88,24 @@ public final class PreparationLedger implements AutoCloseable {
   public synchronized int availableSlots() { return capacity - slots.size(); }
 
   public IdentityProof identity() { return identity; }
+
+  /** 只绑定已经取材并完成初始单元准备的同一条正式命令，不分配第二个命令槽。 */
+  public synchronized Receipt requireSampling(IdentityProof host, Command command) {
+    if (!identity.equals(host)) throw new IllegalStateException("WORKER_SESSION_CHANGED");
+    var current = slot(command.commandId(), command.sessionId(), command.runId(), command.digest());
+    if (current == null || !Receipt.OPERATORS_PREPARED.equals(current.receipt().state())
+        || !(current.resource() instanceof PreparedSamplingRun)
+        || !command.equals(sampling.get(command.commandId())))
+      throw new IllegalStateException("WORKER_OPERATORS_NOT_PREPARED");
+    current.receipt().require(command);
+    return current.receipt();
+  }
+
+  public synchronized void attachRuntime(IdentityProof host, Command command, AutoCloseable resource) {
+    requireSampling(host, command);
+    if (runtime.putIfAbsent(command.commandId(), Objects.requireNonNull(resource)) != null)
+      throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+  }
 
   public synchronized Receipt prepare(String key, String session, String run, String digest, Open open) throws Exception {
     var prior = slot(key,session,run,digest);
@@ -394,6 +414,12 @@ public final class PreparationLedger implements AutoCloseable {
     sampling.remove(key);
     if (prior!=null && prior.resource()!=null) {
       slots.put(key,new Slot(receipt(key,run,digest,Receipt.CLOSING),prior.resource(),null));
+      // 先停止 v2 分区并释放其资源。失败时保留 CLOSING 和原资源，按同一命令重试。
+      var child = runtime.get(key);
+      if (child != null) {
+        child.close();
+        runtime.remove(key);
+      }
       prior.resource().close();
     }
     // 先收到关闭也保留命令墓碑，避免网络中延迟的 PREPARE 重新取得资源。

@@ -14,7 +14,13 @@ import java.util.*;
 /** 原生计算帧只由本轮真实回调和上次确认的状态生成。所有正文先归档，帧中保留独立的身份和摘要。 */
 final class SamplingFrame {
   record Image(State state, Map<Partition, Boundary> cursors, PackageDigest receipt) {}
-  private record Snapshot(PackageDigest graph, List<Change> cells, List<Boundary> upstream, PackageDigest receipt) {}
+  record Snapshot(PackageDigest graph, List<Change> cells, List<Boundary> upstream, PackageDigest receipt) {
+    Snapshot {
+      Objects.requireNonNull(graph);
+      cells = List.copyOf(cells);
+      upstream = List.copyOf(upstream);
+    }
+  }
 
   private static final Identity CLOCK = new Identity("publication-clock");
   private final SamplingKernel kernel;
@@ -38,7 +44,7 @@ final class SamplingFrame {
     var cursors = image.cursors().values().stream()
         .sorted(Comparator.comparing((Boundary b) -> b.partition().stageId().value())
             .thenComparing(b -> b.partition().partitionId().value())).toList();
-    var bytes = WorkerPreparationCodec.write(new Snapshot(base, cells, cursors, image.receipt())).getBytes(UTF_8);
+    var bytes = SamplingFrameCodec.write(new Snapshot(base, cells, cursors, image.receipt()));
     if (bytes.length > WorkerPreparationCodec.MAX_BYTES) throw new IllegalArgumentException("GRAPH_STATE_LIMIT");
     return bytes;
   }
@@ -53,7 +59,7 @@ final class SamplingFrame {
     var frame = journal.committed(head);
     layout.requireFrame(frame);
     var bytes = archive.read(frame.stateDigest());
-    var snapshot = WorkerPreparationCodec.read(bytes, Snapshot.class);
+    var snapshot = SamplingFrameCodec.read(bytes);
     var cursors = new HashMap<Partition, Boundary>();
     for (var ref : snapshot.upstream()) {
       if (ref.commitSeq() == 0 || cursors.put(ref.partition(), ref) != null)
