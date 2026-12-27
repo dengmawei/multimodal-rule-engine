@@ -66,8 +66,12 @@ const hasVisits=computed(()=>summaries.value.size>0);
   <main class="entry-page">
     <div class="home-heading">
       <h1>工作台首页</h1>
-      <button class="text-button" @click="navigate('catalog')"><SignalIcon name="box"/>查看可用算子</button>
+      <div class="home-tools">
+        <slot name="tools"/>
+        <button class="text-button" @click="navigate('catalog')"><SignalIcon name="box"/>查看可用算子</button>
+      </div>
     </div>
+    <slot name="impact"/>
     <slot v-if="hasRuns&&!hasVisits"/>
     <section v-if="!hasVisits&&!reading&&!message" class="guide">
       <h2>先核对数据来源与资产</h2>
@@ -119,6 +123,9 @@ const hasVisits=computed(()=>summaries.value.size>0);
 .home-heading,.filters,.draft,.guide button{display:flex;align-items:center;gap:10px}
 .home-heading,.draft{justify-content:space-between}
 .home-heading{margin-bottom:var(--row)}
+.home-heading h1{flex:none}
+.home-tools{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.home-tools button{white-space:nowrap}
 h1,h2,p{margin:0}
 h1{font-size:22px}
 p,small{color:var(--muted)}

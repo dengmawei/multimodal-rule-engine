@@ -62,6 +62,17 @@ async function capture(page,name){
 }
 const direct='?space=plant&view=graph&graph=temperature&revision=7&node=associate';
 const selected=page=>page.locator('.graph-workbench .graph-node-selected .graph-node-handle');
+test('未提供窗口接口时由用户主动查询，失败不切换评审数据',async({page})=>{
+  const requests=[];
+  page.on('request',request=>{if(request.url().endsWith('/runs/alerts'))requests.push(request.method());});
+  await login(page);
+  await expect(button(page,'查询窗口异常')).toBeVisible();
+  expect(requests).toEqual([]);
+  await button(page,'查询窗口异常').click();
+  await expect(page.getByText(/无法读取窗口异常/)).toBeVisible();
+  await expect(button(page,'定位窗口节点')).toHaveCount(0);
+  expect(requests).toEqual(['GET']);
+});
 for(const write of [true,false])test('首次进入只提供有权入口 '+(write?'编辑':'只读'),async({page})=>{
   state.write=write;
   if(!write)state.actor='reader';

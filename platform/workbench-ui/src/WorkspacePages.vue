@@ -2,6 +2,10 @@
 import {computed,nextTick,ref,shallowRef,onBeforeUnmount,provide,readonly,toRef,watch} from 'vue';
 import {workspaceKey,subscribe} from './shell/workspace.js';
 import EntryPage from './shell/EntryPage.vue';
+import {useWindowVisit} from './shell/window-visit.js';
+import WindowEvidence from './shell/WindowEvidence.vue';
+import ObjectRevision from './shared/ObjectRevision.vue';
+import RuleViews from './shared/RuleViews.vue';
 import {useVisits} from './home/visits.js';
 import AssetPanel from './assets/AssetPanel.vue';
 import AcquisitionPanel from './components/AcquisitionPanel.vue';
@@ -47,6 +51,17 @@ const pane=ref(null),bridgeState=ref(''),diagnostic=ref(''),staged=ref(false);le
 const managementItem=ref(null),managementCurrent=ref(true),catalogRefreshing=ref(false);
 let catalogRead=0,managementSelection=0;
 const tab=ref('info'),graphView=ref(null);
+const evidence=useWindowVisit(props,openSection);
+const {impact,snapshot,error:evidenceError,active:showEvidence,loading:checkingImpact}=evidence;
+// 五个视图只持有画布暴露的身份。编辑、保存和未决请求仍由原编辑器管理。
+const ruleTab=ref('');
+const binding=computed(()=>{
+  const editor=graphView.value;
+  if(!editor?.currentGraph)return null;
+  return Object.freeze({spaceId:space,graphId:editor.currentGraph,graphRevision:editor.currentRevision,
+    nodeId:props.route.node,template:editor.sourceTarget,readOnly:!access.graphWrite});
+});
+watch(()=>binding.value?.graphId,()=>ruleTab.value='');
 const visits=useVisits({client:api,space,access,signal});
 // 每次进入时恢复独立的筛选副本。只记展示条件，禁止复制权限、运行观测或草稿内容。
 watch(()=>props.page,page=>{
@@ -284,8 +299,31 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
 <template>
   <EntryPage v-if="section==='home'" :visits="visits" :editor="graphView"
     :has-runs="!!monitor.data?.items.length" @denied="forgetGraph">
+    <template #tools>
+      <button v-if="!impact&&!evidenceError" class="text-button" :disabled="checkingImpact"
+        @click="evidence.load(true)">{{checkingImpact?'核对中…':'查询窗口异常'}}</button>
+    </template>
+    <template #impact>
+      <section v-if="impact" class="window-impact">
+        <ObjectRevision :context="impact.context" title="窗口异常">
+          <button class="primary" @click="evidence.open">定位窗口节点 <SignalIcon name="arrow"/></button>
+        </ObjectRevision>
+        <p>{{impact.impact}}</p>
+      </section>
+      <p v-else-if="evidenceError" role="alert" class="notice">{{evidenceError}}
+        <button class="text-button" @click="evidence.load(true)">重新读取</button>
+      </p>
+    </template>
     <RunSummary :monitor="monitor" compact/>
   </EntryPage>
+  <template v-if="showEvidence">
+    <WindowEvidence v-if="snapshot" :snapshot="snapshot" :diagnosing="section==='diagnostic'"
+      @diagnose="evidence.go('diagnostic')" @deny="evidence.deny"/>
+    <div v-else-if="evidenceError" class="notice" role="alert">{{evidenceError}}
+      <button class="text-button" @click="openSection('home')">返回首页</button>
+    </div>
+    <p v-else class="notice" role="status">正在核实原修订与事件权限…</p>
+  </template>
   <main v-if="section==='assets'&&!route.source">
     <AssetPanel :context="repair" @return="returnToInput" @locate="locate('assets',$event)"
       @binding-changed="graphView.invalidateInput($event)"/>
@@ -360,6 +398,18 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     </div>
   </main>
   <ScenarioTemplates :editor="graphView" @locate="locate('scenarios',$event)"/>
+  <RuleViews v-if="section==='graph'&&binding" v-model="ruleTab" :binding="binding">
+    <template #business>
+      <div class="business-nodes">
+        <strong>业务配置</strong>
+        <span v-if="!graphView.references.length" class="muted">还没有可配置的节点，请先在画布添加算子。</span>
+        <button v-for="node in graphView.references" :key="node.nodeId" class="text-button"
+          :aria-label="'配置定位 '+node.nodeId" @click="graphView.locateNode(node.nodeId)">
+          {{node.displayName||node.operatorType}} · {{node.nodeId}}
+        </button>
+      </div>
+    </template>
+  </RuleViews>
   <GraphWorkspace ref="graphView" :key="graphGeneration" @visit="visits.visit" @denied="forgetGraph"
     @scenarios="openSection('scenarios',$event)"
     :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"

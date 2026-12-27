@@ -339,9 +339,13 @@ test('rule canvas stages bundled configuration, connects stable ports and querie
   const nodes=page.getByTestId('graph-node');await expect(nodes).toHaveCount(2);
   await nodes.first().getByRole('button',{name:'配置'}).click();
   const frame=page.frameLocator('iframe[title="算子配置页面"]');
+  // iframe 的输入框早于 INIT 可见。先核对宿主已收到 INIT_ACK，防止初始化覆盖本次输入。
+  await expect(page.getByRole('button',{name:'应用到节点'})).toBeEnabled();
   await frame.getByLabel('精确系数').fill('0.01');
   await frame.getByRole('button',{name:'应用修改'}).click();
+  await expect(frame.getByLabel('精确系数')).toHaveValue('0.01');
   await page.getByRole('button',{name:'应用到节点'}).click();
+  await expect(page.getByRole('dialog',{name:'节点配置'})).toHaveCount(0);
   await page.getByRole('button',{name:'预览计划'}).click();
   await expect(page.getByText('SOURCE_TERMINAL_PATH_REQUIRED')).toBeVisible();
   await nodes.first().getByRole('button',{name:'输出 out'}).click();
