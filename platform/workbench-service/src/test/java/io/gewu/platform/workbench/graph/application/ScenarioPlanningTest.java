@@ -66,6 +66,8 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
   private GraphWorkbenchService service;
   private HttpServer server;
   private MultiRoleSnapshot snapshot;
+  private AssetBindingSnapshot approvedSnapshot;
+  private ScenarioWindowSource.Approval approval;
   private JsonNode directory;
   private String grants = "[]";
   private boolean denied, overlap;
@@ -113,7 +115,12 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "1",
         PreparedGraphSnapshot.empty("空白")));
     service = new GraphWorkbenchService(drafts, store, saves, packages, new GraphSemanticAnalyzer(),
-        new StagePlanner(), null, Duration.ofSeconds(30), new GraphPointBindings(this), null, () -> grants);
+        new StagePlanner(), null, Duration.ofSeconds(30), new GraphPointBindings(this), null, () -> grants,
+        Optional.of((bearer, space, group, revision, digest) -> {
+          assertEquals(USER, bearer);
+          assertEquals(SPACE, space);
+          return Optional.ofNullable(approval);
+        }));
   }
 
   @AfterEach void stop() throws IOException {
@@ -159,7 +166,8 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
   }
 
   @Override public BindingSnapshot read(String bearer, SnapshotRef ref, Duration remaining) {
-    return denied ? null : snapshot;
+    if (denied) return null;
+    return approvedSnapshot == null ? snapshot : approvedSnapshot;
   }
 
   @Override public JsonNode directory(String bearer, Identity space) {
@@ -200,7 +208,7 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var roster = new HashMap<Identity, MultiRoleSnapshot.Member>();
     var roles = new TreeMap<String, String>();
     var assets = new ArrayList<Object>();
-    kind.units().forEach((role, unit) -> {
+    new TreeMap<>(kind.units()).forEach((role, unit) -> {
       roles.put(role, role);
       fields.add(new PointField("properties." + role, id(role), ValueType.Primitive.FLOAT64, unit));
       templates.put(id(role), new TemplatePoint(id("pump." + role), id(role), ValueType.Primitive.FLOAT64, unit));
@@ -209,7 +217,7 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
       var points = new ArrayList<Object>();
       var mapping = new HashMap<Identity, MultiRoleSnapshot.RoleBinding>();
       roster.put(id(member), new MultiRoleSnapshot.Member(id("pump"), Map.of()));
-      kind.units().forEach((role, unit) -> {
+      new TreeMap<>(kind.units()).forEach((role, unit) -> {
         String point = member + "." + role;
         String path = "properties." + role;
         mapping.put(id(role), new MultiRoleSnapshot.RoleBinding(stream,
@@ -434,11 +442,111 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     }
   }
 
+  /** 故意把真实统计包错配到来源位置。服务端选包仍必须通过逐边输入检查。 */
+  private JsonNode incompatibleWindowSource() {
+    var request = request(Kind.WINDOW, "U01", "P1");
+    var point = id("temperature");
+    var field = "properties.temperature";
+    var stream = new DataStreamContract(1, new StreamRef(SPACE, id("sensors"), id("pumps"), REV, REV),
+        List.of(new PointField(field, point, ValueType.Primitive.FLOAT64, "℃")));
+    approvedSnapshot = new AssetBindingSnapshotJsonCodec().freeze(id("U01"), REV, stream,
+        new TemplatePoint(id("pump.temperature"), point, ValueType.Primitive.FLOAT64, "℃"), List.of(id("P1")),
+        Map.of(id("P1"), new Binding(id("raw.P1.temperature"), id("dP1"), field, id("P1.temperature"), REV)));
+    var type = "gewu.industrial.window-statistics";
+    var binding = new GraphPackageBinding(digests.get(type), type, 1);
+    approval = new ScenarioWindowSource.Approval(binding, write(pattern(Kind.WINDOW).get(0).path("config")),
+        new io.gewu.platform.plan.ExecutionPlan.Connector(id("wrong"), approvedSnapshot.ref().contentDigest()),
+        approvedSnapshot.ref());
+    return request;
+  }
+
+  @Test void approvedPinDoesNotReplaceARealSourceOrGrantAccessAfterRevocation() throws Exception {
+    var draft = draft(incompatibleWindowSource());
+    grant(draft);
+    assertEquals(3, draft.graph().nodes().size());
+    assertTrue(draft.graph().edges().contains(SOURCE_EDGE));
+    assertEquals("DISCARD_AUDITED", draft.terminals().get(0).mode().name());
+    var rejected = preview(draft).analysis();
+    assertEquals("INVALID", rejected.status());
+    assertTrue(rejected.diagnostics().stream().anyMatch(issue -> "INPUT_CARDINALITY".equals(issue.code())
+        && "source".equals(issue.nodeId())), rejected.diagnostics().toString());
+
+    var graph = GraphDocuments.read(draft.graphJson());
+    ((ObjectNode) graph.path("nodes").get(2)).put("catalogGeneration", "2");
+    var changed = input("save", "1", draft.title(), write(graph), draft.editorStateJson());
+    assertEquals("SCENARIO_TRIAL_SOURCE_MISMATCH", preview(changed).analysis().diagnostics().get(0).code());
+    approval = null;
+    var problem = preview(draft).analysis().diagnostics().get(0);
+    assertEquals("SCENARIO_TRIAL_SOURCE_MISMATCH", problem.code());
+    assertEquals("/nodes/source", problem.fieldPath());
+    assertEquals("GRAPH_CONFIGURATION_NOT_ADMITTED",
+        assertThrows(GraphException.class, () -> service.save(USER, "plant", "graph", draft)).code());
+  }
+
+  @Test void refusesStaleSnapshotAndMissingAuditTerminal() throws Exception {
+    var request = incompatibleWindowSource();
+    var draft = draft(request);
+    var graph = (ObjectNode) GraphDocuments.read(draft.graphJson());
+    graph.remove("terminals");
+    var changed = input("save", "1", draft.title(), write(graph), draft.editorStateJson());
+    assertEquals("SCENARIO_TERMINAL_INVALID", preview(changed).analysis().diagnostics().get(0).code());
+    var binding = (ObjectNode) directory.path("assets").get(0).path("points").get(0).path("binding");
+    binding.put("bindingRevision", "2");
+    assertEquals("SCENARIO_TRIAL_BINDING_CHANGED", assertThrows(GraphException.class, () -> draft(request)).code());
+  }
+
+  @Test void fullAlarmCounterNeverBecomesAThreeNodeTrial() throws Exception {
+    var draft = draft(request(Kind.ALARM, "U01", "P1", "P2"));
+    grant(draft);
+    var result = preview(draft);
+    assertEquals(4, result.analysis().nodes().size());
+    assertEquals("PRECHECKED", result.scenario().status());
+    var issue = result.analysis().diagnostics().get(0);
+    assertEquals("SCENARIO_TRIAL_CHAIN_UNSUPPORTED", issue.code());
+    assertEquals("mapping", issue.nodeId());
+    assertEquals("WARNING", issue.severity());
+    var graph = GraphDocuments.read(draft.graphJson());
+    ((ArrayNode) graph.path("nodes")).remove(3);
+    var truncated = input("save", "1", draft.title(), write(graph), draft.editorStateJson());
+    assertEquals("BLOCKED", preview(truncated).scenario().status());
+  }
+
+  @Test void evenStoredFingerprintCannotSubstituteForCurrentAuthorizationAndProofs() throws Exception {
+    var draft = draft(incompatibleWindowSource());
+    grant(draft);
+    // 模拟残留的服务端标记。即使有该字段，也必须重新核准原件，不能仅按字段存在放行。
+    var original = draft.withAnalysis("PARTIAL", Map.of("status", "PARTIAL", "diagnostics", List.of(),
+        "scenarioTrialFingerprint", approval.snapshot().contentDigest().value()));
+    var revision = new Revision("2");
+    when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "2", original));
+    when(drafts.snapshot(actor, "graph", revision)).thenReturn(original);
+    assertFalse(service.revision(USER, "plant", "graph", revision).analysis().has("scenarioTrialFingerprint"));
+    var other = new GraphActor("tenant", "org", "plant", "bob", "service", Long.MAX_VALUE, true);
+    assertEquals(403, assertThrows(GraphException.class, () ->
+        service.recheckScenarioTrial(USER, other, "graph", revision, original)).status());
+    assertEquals("GRAPH_REVISION_CONFLICT", assertThrows(GraphException.class, () ->
+        service.recheckScenarioTrial(USER, actor, "graph", REV, original)).code());
+
+    var permissions = mock(HttpPackageGraphClient.class);
+    when(permissions.authorizeDebug(USER, "plant", true)).thenReturn(actor);
+    var preparation = mock(GraphRunPreparation.class);
+    var catalog = new TrialCatalog(root, preparation, drafts, Optional.of(service));
+    var trials = new IsolatedTrials(permissions, catalog, mock(IsolatedTrials.Store.class), Clock.systemUTC());
+    var ref = new WorkbenchMessages.GraphRef("plant", "graph", "2");
+    approval = null;
+    assertEquals("SCENARIO_TRIAL_PLAN_CHANGED",
+        assertThrows(GraphException.class, () -> trials.plan(USER, "plant", ref)).code());
+    denied = true;
+    assertEquals(403, assertThrows(GraphException.class, () -> trials.plan(USER, "plant", ref)).status());
+    verifyNoInteractions(preparation);
+  }
+
   @Test void savedPreflightCannotBeUsedAsTrialMaterial() throws Exception {
     var draft = draft(request(Kind.WINDOW, "U01", "P1", "P2"));
     grant(draft);
     assertEquals("PRECHECKED", preview(draft).scenario().status());
-    var mvc = savedScenario(draft.bindings(), "save");
+    assertEquals(2, draft.bindings().size());
+    var mvc = savedScenario(Kind.WINDOW, draft.bindings(), "save");
     var graph = "/api/workbench/spaces/plant/graphs/graph";
     var edit = new Edit("save", "1", draft.title(), draft.graphJson(), draft.editorStateJson());
     mvc.perform(post(graph + "/saves").header("Authorization", USER).contentType("application/json").content(write(edit)))
@@ -455,16 +563,20 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var request = request(kind, "U01", "P1", "P2");
     var original = draft(request);
     grant(original);
-    ScenarioPortsBrowserFixture.run(root, savedScenario(original.bindings(), null), request, USER);
+    ScenarioPortsBrowserFixture.run(root, savedScenario(kind, original.bindings(), null), request, USER);
   }
 
   private org.springframework.test.web.servlet.MockMvc savedScenario(
-      List<GraphPackageBinding> bindings, String expectedId) throws Exception {
+      Kind kind, List<GraphPackageBinding> bindings, String expectedId) throws Exception {
     when(saves.submit(eq(USER), eq(actor), expectedId == null ? anyString() : eq(expectedId),
         eq("graph"), eq(REV), any(), anyList())).thenAnswer(call -> {
       PreparedGraphSnapshot row = call.getArgument(5);
       assertEquals("PARTIAL", row.analysisState());
       assertNull(GraphPlanStorage.plan(row.analysisJson()));
+      assertFalse(GraphDocuments.read(row.analysisJson()).has("scenarioTrialFingerprint"));
+      if (kind == Kind.WINDOW)
+        assertEquals("SCENARIO_TRIAL_SOURCE_REQUIRED",
+            GraphDocuments.read(row.analysisJson()).path("diagnostics").get(0).path("code").asString());
       assertEquals(bindings, call.<List<GraphPackageBinding>>getArgument(6));
       when(drafts.snapshot(actor, "graph", new Revision("2"))).thenReturn(row);
       when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "2", row));
@@ -475,7 +587,7 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     });
     var permissions = mock(HttpPackageGraphClient.class);
     when(permissions.authorizeDebug(USER, "plant", true)).thenReturn(actor);
-    var catalog = new TrialCatalog(root, mock(GraphRunPreparation.class), drafts);
+    var catalog = new TrialCatalog(root, mock(GraphRunPreparation.class), drafts, Optional.of(service));
     var trials = new IsolatedTrials(permissions, catalog, mock(IsolatedTrials.Store.class), Clock.systemUTC());
     return MockMvcBuilders.standaloneSetup(new GraphWorkbenchController(service, null, null, Optional.empty()),
         new IsolatedTrialController(trials)).build();

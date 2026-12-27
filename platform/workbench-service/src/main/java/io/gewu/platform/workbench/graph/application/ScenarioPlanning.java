@@ -5,6 +5,7 @@ import static io.gewu.platform.workbench.graph.application.ScenarioForms.*;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.json.WorkbenchMessages;
+import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.sdk.*;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService.*;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
@@ -22,7 +23,7 @@ public final class ScenarioPlanning {
       List<String> capabilities, Map<String, String> clocks, List<Target> targets,
       String status, String fingerprint) {}
   record Result(GraphSemanticAnalyzer.Result semantic, Map<Identity, Context> contexts,
-                List<Issue> issues, Projection projection) {}
+                List<Issue> issues, Projection projection, ScenarioWindowSource.Approval source) {}
   record TimeGrant(String spaceId, String bindingDigest, RuntimeWindow.ProgressSource progress,
                    boolean reliableCutoff, List<String> capabilities) {
     TimeGrant {
@@ -38,20 +39,44 @@ public final class ScenarioPlanning {
   private final GraphSemanticAnalyzer analyzer;
   private final Duration budget;
   private final Supplier<String> timeGrants;
+  private final Optional<ScenarioWindowSource> sources;
 
   ScenarioPlanning(GraphPointBindings bindings, HttpPackagePlanningClient packages,
-                   GraphSemanticAnalyzer analyzer, Duration budget, Supplier<String> timeGrants) {
+                   GraphSemanticAnalyzer analyzer, Duration budget, Supplier<String> timeGrants,
+                   Optional<ScenarioWindowSource> sources) {
     this.bindings = bindings;
     this.packages = packages;
     this.analyzer = analyzer;
     this.budget = budget;
     this.timeGrants = timeGrants;
+    this.sources = sources;
   }
 
   Form form(String bearer, String space, JsonNode request, PreparedGraphSnapshot template) throws InterruptedException {
     var selection = decode(request.path("selection").toString(), Selection.class);
     var assets = ScenarioAssets.load(bindings, bearer, new Identity(space), selection, budget);
-    return build(space, request, template, assets);
+    return build(space, request, template, assets, source(bearer, new Identity(space), assets));
+  }
+
+  private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets)
+      throws InterruptedException {
+    if (assets.selection().kind() != Kind.WINDOW || sources.isEmpty() || !assets.issues().isEmpty()) return null;
+    var group = new Identity(assets.selection().groupId());
+    var approval = sources.get().resolve(bearer, space, group, new Revision(assets.groupRevision()),
+        new PackageDigest(assets.bindingDigest())).orElse(null);
+    if (approval == null) return null;
+
+    var ref = approval.snapshot();
+    if (!ref.spaceId().equals(space) || !ref.groupId().equals(group)) throw new GraphException("ACCESS_DENIED", 403);
+    try {
+      var snapshot = bindings.reader().read(bearer, ref, budget);
+      if (snapshot == null) throw new GraphException("ACCESS_DENIED", 403);
+      if (!(snapshot instanceof AssetBindingSnapshot single) || !ref.equals(single.ref()) || !assets.matches(single))
+        throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+      return approval;
+    } catch (java.io.IOException unavailable) {
+      throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
+    }
   }
 
   Result inspect(String bearer, Identity space, DraftInput input, Scope scope) throws InterruptedException {
@@ -78,8 +103,17 @@ public final class ScenarioPlanning {
     var configs = new HashMap<String, JsonNode>();
     var expected = new LinkedHashMap<String, String>();
     for (var row : pattern(kind)) expected.put(string(row, "nodeId"), string(row, "operatorType"));
+    // 无来源的旧草稿不在预览时偷偷换图。带来源的草稿必须每次重新核对精确包及公开配置。
+    boolean attached = kind == Kind.WINDOW && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
+    var source = attached ? source(bearer, space, assets) : null;
     for (var node : input.graph().nodes()) {
       var id = node.nodeId();
+      if (attached && id.equals("source")) {
+        if (source == null || !source.matches(node))
+          issues.add(error("SCENARIO_TRIAL_SOURCE_MISMATCH", id, "/nodes/source"));
+        contexts.put(new Identity(id), new Context(new Revision(assets.groupRevision()), Map.of()));
+        continue;
+      }
       var type = node.packageBinding().operatorType();
       if (!type.equals(expected.remove(id))) {
         issues.add(error("SCENARIO_OPERATOR_MISMATCH", id, "/operatorType"));
@@ -87,26 +121,28 @@ public final class ScenarioPlanning {
       }
       var config = read(node.configJson());
       configs.put(id, config);
-      contexts.put(new Identity(id), context(assets, node, config, space, issues));
+      contexts.put(new Identity(id), context(assets, node, config, space, issues, source));
     }
     expected.keySet().forEach(id -> issues.add(error("SCENARIO_NODE_MISSING", id, "/nodes")));
-    checkEdges(input, kind, issues);
+    checkEdges(input, kind, issues, attached);
     checkParameters(kind, configs, issues);
 
     // 未核对的资源不能传给插件。正常断线仍执行配置发现，允许原保存协议留下待修草稿。
     boolean unsafe = issues.stream().anyMatch(i -> !Set.of("SCENARIO_NODE_MISSING", "SCENARIO_EDGE_MISSING",
         "SCENARIO_EDGE_MISMATCH", "WINDOW_MISMATCH", "SCENARIO_PARAMETER_MISMATCH").contains(i.code()));
     if (unsafe) return result(scope, assets, issues, new GraphSemanticAnalyzer.Result(
-        input.graph(), Map.of(), Map.of(), Map.of(), List.of()), Map.of(), Map.of(), List.of(), null);
+        input.graph(), Map.of(), Map.of(), Map.of(), List.of()), Map.of(), Map.of(), List.of(), null, null);
 
     var remaining = Duration.ofNanos(deadline - System.nanoTime());
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-    var boundary = expected.isEmpty() ? ScenarioInputs.boundary(kind, configs) : Map.<String, EventContract>of();
+    var boundary = !attached && expected.isEmpty()
+        ? ScenarioInputs.boundary(kind, configs) : Map.<String, EventContract>of();
     var resolved = analyzer.analyze(input.graph(), packages.bind(bearer, space, contexts, remaining), Map.of(), boundary);
     for (var issue : resolved.issues()) {
       // 末端由业务人员在输出页选择目标。此处只检查预览链，绝不签发丢弃或发布许可。
-      if ("OUTPUT_CARDINALITY".equals(issue.code()) && edges(kind).stream()
-          .noneMatch(e -> e.from().nodeId().equals(issue.nodeId()))) continue;
+      if ("OUTPUT_CARDINALITY".equals(issue.code()) && (attached
+          ? "equal".equals(issue.nodeId()) && "out".equals(issue.portId())
+          : edges(kind).stream().noneMatch(e -> e.from().nodeId().equals(issue.nodeId())))) continue;
       var detail = issue.detail();
       var path = issue.fieldPath();
       if (path == null && detail != null && detail.location() != null) path = detail.location().jsonPointer();
@@ -137,20 +173,30 @@ public final class ScenarioPlanning {
       }
     });
     var material = new ArrayList<>(List.of(space.value(), input.graphJson(), write(scope), write(grant)));
+    if (source != null) material.add(write(source));
     resolved.discovered().forEach((id, proof) -> material.add(write(List.of(id, proof.canonicalConfigJson(),
         proof.validationAttempt().value(), proof.resourceContextFingerprint().value()))));
     var digest = PreparedGraphSnapshot.digest(material).value();
-    return result(scope, assets, issues, resolved, contexts, clocks, List.copyOf(caps), digest);
+    if (issues.stream().noneMatch(i -> "ERROR".equals(i.severity()))) {
+      if (kind == Kind.WINDOW) {
+        issues.add(attached
+            ? new Issue("SCENARIO_TRIAL_PARTITIONS_REQUIRED", "WARNING", "equal", null, "in", "/trial/partitions")
+            : new Issue("SCENARIO_TRIAL_SOURCE_REQUIRED", "WARNING", "window", null, "in", "/nodes/source"));
+      } else if (kind == Kind.ALARM) {
+        issues.add(new Issue("SCENARIO_TRIAL_CHAIN_UNSUPPORTED", "WARNING", "mapping", null, "in", "/nodes/mapping"));
+      }
+    }
+    return result(scope, assets, issues, resolved, contexts, clocks, List.copyOf(caps), digest, source);
   }
 
   private static Result result(Scope scope, ScenarioAssets assets, List<Issue> issues,
       GraphSemanticAnalyzer.Result resolved, Map<Identity, Context> contexts, Map<String, String> clocks,
-      List<String> caps, String digest) {
+      List<String> caps, String digest, ScenarioWindowSource.Approval source) {
     boolean blocked = issues.stream().anyMatch(issue -> "ERROR".equals(issue.severity()));
     var projection = new Projection(scope.selection().kind(), scope.editSequence(), scope.selection().groupId(),
         assets.groupRevision(), assets.bindingDigest(), assets.members(), assets.points(), assets.calendar(),
         assets.periods(), caps, clocks, scope.targets(), blocked ? "BLOCKED" : "PRECHECKED", blocked ? null : digest);
-    return new Result(resolved, contexts, List.copyOf(issues), projection);
+    return new Result(resolved, contexts, List.copyOf(issues), projection, source);
   }
 
   private TimeGrant timeGrant(Identity space, String digest) {
@@ -169,7 +215,7 @@ public final class ScenarioPlanning {
   }
 
   private static Context context(ScenarioAssets assets, LogicalGraph.Node node, JsonNode config,
-                                 Identity space, List<Issue> issues) {
+                                 Identity space, List<Issue> issues, ScenarioWindowSource.Approval source) {
     var resources = new HashMap<Identity, ResourceSnapshot>();
     var type = node.packageBinding().operatorType();
     if (SamplingAssets.requiresSnapshot(type, node.configJson())) {
@@ -183,8 +229,14 @@ public final class ScenarioPlanning {
       var relation = new Identity("unit-members");
       if (!relation.value().equals(config.path("relation").asString("")))
         issues.add(error("RELATION_MISMATCH", node.nodeId(), "/relation"));
-      resources.put(relation, ScenarioAssets.snapshot(relation, ResourceSnapshot.Kind.RELATION,
-          write(Map.of("members", members, "group", assets.selection().groupId())), "readMembers"));
+      var description = new TreeMap<String, PublicValue>();
+      members.forEach((id, value) -> description.put(id, new PublicValue.Int32Value(value)));
+      var value = new PublicValue.ObjectValue(Map.of("members", new PublicValue.ObjectValue(description),
+          "group", new PublicValue.TextValue(assets.selection().groupId())));
+      resources.put(relation, source == null ? ScenarioAssets.snapshot(relation, ResourceSnapshot.Kind.RELATION,
+          write(Map.of("members", members, "group", assets.selection().groupId())), "readMembers")
+          : new ResourceSnapshot(relation, ResourceSnapshot.Kind.RELATION, source.snapshot().contentDigest(),
+              value, Set.of("readMembers")));
     }
     if (assets.selection().kind() == Kind.METER) {
       var selection = assets.selection();
@@ -204,8 +256,9 @@ public final class ScenarioPlanning {
     return new Context(new Revision(assets.groupRevision()), resources);
   }
 
-  private static void checkEdges(DraftInput input, Kind kind, List<Issue> issues) {
+  private static void checkEdges(DraftInput input, Kind kind, List<Issue> issues, boolean attached) {
     var required = new LinkedHashMap<LogicalGraph.Endpoint, LogicalGraph.Endpoint>();
+    if (attached) required.put(SOURCE_EDGE.to(), SOURCE_EDGE.from());
     for (var edge : edges(kind)) required.put(edge.to(), edge.from());
     for (var edge : input.graph().edges()) {
       if (!edge.from().equals(required.remove(edge.to())))
@@ -214,7 +267,9 @@ public final class ScenarioPlanning {
     }
     required.forEach((to, from) -> issues.add(new Issue("SCENARIO_EDGE_MISSING", "ERROR",
         to.nodeId(), null, to.portId(), "/ports/" + to.portId())));
-    if (!input.terminals().isEmpty()) issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
+    var terminals = attached ? List.of(new TerminalSpec(new PortRef(new Identity("equal"), new Identity("out")),
+        TerminalMode.DISCARD_AUDITED)) : List.<TerminalSpec>of();
+    if (!terminals.equals(input.terminals())) issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
   }
 
   private static void checkParameters(Kind kind, Map<String, JsonNode> configs, List<Issue> issues) {

@@ -35,13 +35,20 @@ public final class TrialCatalog {
   private final Path root;
   private final GraphRunPreparation preparation;
   private final GraphDraftStore drafts;
+  private final Optional<GraphWorkbenchService> workbench;
 
   public TrialCatalog(Path root, GraphRunPreparation preparation, GraphDraftStore drafts) {
+    this(root, preparation, drafts, Optional.empty());
+  }
+
+  public TrialCatalog(Path root, GraphRunPreparation preparation, GraphDraftStore drafts,
+                      Optional<GraphWorkbenchService> workbench) {
     if (!root.isAbsolute() || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS))
       throw new IllegalStateException("TRIAL_DIRECTORY_REQUIRED");
     this.root = root;
     this.preparation = preparation;
     this.drafts = drafts;
+    this.workbench = workbench;
   }
 
   static String file(GraphActor actor, GraphRef graph) {
@@ -50,11 +57,22 @@ public final class TrialCatalog {
   }
 
   public Candidate current(GraphActor actor, GraphRef graph) throws IOException {
+    return current(null, actor, graph);
+  }
+
+  Candidate current(String bearer, GraphActor actor, GraphRef graph) throws IOException {
     var draft = drafts.get(actor, graph.graphId());
     require(actor.spaceId().equals(graph.spaceId()) && draft.revision().equals(graph.graphRevision()),
         "GRAPH_REVISION_CONFLICT");
-    // 旧运行宿主的阶段形状与本宿主不同。只允许重新审定这一类能力差异，其他阻断不能被忽略。
-    if (!draft.snapshot().analysisState().equals("VALID")) {
+    // 仅服务端保存的完整窗口原图可以请求额外核验。普通预检和无来源草稿仍拒绝。
+    ScenarioWindowSource.Checked window = null;
+    if (draft.snapshot().analysisState().equals("PARTIAL")
+        && GraphDocuments.read(draft.snapshot().analysisJson()).hasNonNull("scenarioTrialFingerprint")) {
+      require(bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
+      window = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
+          new Revision(graph.graphRevision()), draft.snapshot());
+    } else if (!draft.snapshot().analysisState().equals("VALID")) {
+      // 旧运行宿主只允许重新审定阶段形状差异，其他阻断不能被忽略。
       var issues = GraphDocuments.read(draft.snapshot().analysisJson()).path("diagnostics");
       require(issues.isArray() && !issues.isEmpty() && issues.valueStream().allMatch(issue ->
           "STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED".equals(issue.path("code").asString(""))), "GRAPH_PLAN_NOT_VALID");
@@ -78,6 +96,7 @@ public final class TrialCatalog {
     var assets = new Assets(new AssetResourceRef.ReadScope(space, Set.of()), Map.of(), relations);
     var snapshot = draft.snapshot();
     var execution = assemble(snapshot, graph, proofs, layout.request(), bundle.source());
+    if (window != null) window.verify(execution, relations.values().stream().findFirst().orElse(null));
     var held = preparation.verifyTrial(actor, graph.graphId(), new Revision(graph.graphRevision()), execution);
     for (var node : execution.nodes()) {
       var resolved = node.resolved();

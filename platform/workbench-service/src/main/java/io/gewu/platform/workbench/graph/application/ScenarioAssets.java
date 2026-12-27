@@ -127,6 +127,20 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
     return null;
   }
 
+  /** 单角色窗口换键只能使用本次有权读取且与当前所有采集绑定一致的冻结正文。 */
+  boolean matches(AssetBindingSnapshot snapshot) {
+    var template = snapshot.template();
+    if (!template.pointCode().value().equals(selection.roles().get("temperature"))
+        || snapshot.members().size() != members.size() || points.size() != members.size()) return false;
+    for (var input : points) {
+      var point = snapshot.bindings().get(new Identity(input.member()));
+      if (point == null || !input.unit().equals(template.unit())
+          || !input.type().equals(template.type().toString())
+          || !matches(input, point, snapshot.stream().ref())) return false;
+    }
+    return true;
+  }
+
   private static boolean matches(MultiRoleSnapshot snapshot, Set<String> members, List<Point> points) {
     var content = snapshot.content();
     if (content.members().size() != members.size()) return false;
@@ -135,18 +149,21 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
       var row = content.bindings().get(new Identity(input.member()));
       if (row == null || !row.containsKey(role)) return false;
       var binding = row.get(role);
-      var point = binding.point();
-      var stream = binding.stream();
-      if (!point.businessPointId().value().equals(input.businessPointId())
-          || !point.bindingRevision().value().equals(input.bindingRevision())
-          || !point.fieldPath().equals(input.fieldPath()) || !point.deviceId().value().equals(input.deviceId())
-          || !point.acquisitionPointId().value().equals(input.acquisitionPointId())
-          || !stream.streamId().value().equals(input.stream().streamId())
-          || !stream.streamRevision().value().equals(input.stream().streamRevision())
-          || !stream.parserRevision().value().equals(input.stream().parserRevision())
-          || !stream.sourceInstanceId().value().equals(input.stream().sourceInstanceId())) return false;
+      if (!matches(input, binding.point(), binding.stream())) return false;
     }
     return true;
+  }
+
+  private static boolean matches(Point input, AssetBindingSnapshot.Binding point, DataStreamContract.StreamRef stream) {
+    return point.businessPointId().value().equals(input.businessPointId())
+        && point.bindingRevision().value().equals(input.bindingRevision())
+        && point.fieldPath().equals(input.fieldPath()) && point.deviceId().value().equals(input.deviceId())
+        && point.acquisitionPointId().value().equals(input.acquisitionPointId())
+        && stream.spaceId().value().equals(input.stream().spaceId())
+        && stream.streamId().value().equals(input.stream().streamId())
+        && stream.streamRevision().value().equals(input.stream().streamRevision())
+        && stream.parserRevision().value().equals(input.stream().parserRevision())
+        && stream.sourceInstanceId().value().equals(input.stream().sourceInstanceId());
   }
 
   private static List<FixedCalendar.Period> metering(GraphPointBindings.Reader reader, String bearer,
