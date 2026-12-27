@@ -54,6 +54,38 @@ public final class SamplingLifecycle {
   private final String space;
   private final int partitions;
 
+  record Ready(Head current, WorkerPreparation.Command command, PointAdmission.Host worker,
+               SamplingProtection.Inputs inputs, long expiresAtMillis) {}
+
+  /** 整图签发前再核一次当前决定、固定会话、原命令与整组准备。此处不发放旧版分区许可。 */
+  Ready ready(String bearer, String requested, String graph) {
+    var actor = authorize(bearer, requested);
+    var access = protection.access(bearer, space);
+    var scope = Scope.of(actor);
+    var current = head(scope, graph, null);
+    var gate = current.gate();
+    if (gate == null || !current.state().run().actor().equals(actor.actorId())
+        || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+
+    var run = current.state().run();
+    var inputs = protection.admission(bearer, actor, access, run);
+    var host = worker.pointHost();
+    protection.host(space, run, host, false);
+    if (!gate.host().equals(host.identity())) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+    var command = new Preparation(run, gate.host(), gate.commandId(), current.state().operation()).command(scope);
+    var live = worker.query(command);
+    if (live == null || !WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(live.state())) throw denied();
+    live.require(command);
+    gate.ready().require(command, InitialUnitPreparation.Layout.from(command));
+
+    var refreshed = refresh(bearer, actor);
+    validate(refreshed, access, 0);
+    if (!current.equals(head(scope, graph, null))) throw conflict();
+    long expires = Math.min(gate.validUntilMillis(), Math.min(access.validUntilMillis(), refreshed.validUntilMillis()));
+    if (expires <= System.currentTimeMillis()) throw denied();
+    return new Ready(current, command, host, inputs, expires);
+  }
+
   public SamplingLifecycle(SamplingRuleMapper db, TransactionTemplate tx, SamplingProtection protection,
                            WorkerPreparationAuthority worker, String space) {
     this(db, tx, protection, worker, space, 1);

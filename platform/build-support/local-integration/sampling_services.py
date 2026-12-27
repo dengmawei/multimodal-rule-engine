@@ -1,0 +1,299 @@
+"""在独立正式进程中从真实采样草稿取回发布计划，再由控制服务按原请求签收。"""
+import argparse
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import time
+import zipfile
+
+from confluent_kafka.admin import AdminClient, NewTopic
+from acquisition import start_control, start_package
+from fixture import Environment, HOST, PLATFORM, check, digest, properties, secret, stop, write
+from graph_points import install_archives
+from messaging import start_broker
+from point_transfer import receivers
+from point_workbench import worker_host
+from proxy import identities
+from registry import Registry
+from storage import mysql
+
+CAPS = ["PORT_DISCOVERY_V1", "SAMPLING_GROUP_V1", "KEYED_STATE_V1", "BOUNDED_MAP_STATE_V1"]
+PROFILE = dict(capacity=dict(partitions=1, computeConcurrency=2, commitConcurrency=2, partitionBytes=1048576,
+                             partitionTimers=64, memberBytes=65536, memberTimers=4),
+               formats=[dict(kind="MAP", codec="public-value-json", version="1")],
+               resourceClasses=["default", "standard"], atomicRecovery=True)
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def call(number, token, path, data=None, status=200):
+    client = http.client.HTTPConnection(HOST, number, timeout=240)
+    try:
+        client.request("GET" if data is None else "POST", path, None if data is None else encode(data).encode(),
+                       {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        reply = client.getresponse()
+        body = json.loads(reply.read())
+        code = str(body.get("code", "")) if isinstance(body, dict) else ""
+        check(reply.status == status, f"{path} HTTP {reply.status} " + (code if re.fullmatch("[A-Z_]+", code) else ""))
+        return body
+    finally:
+        client.close()
+
+
+def packages():
+    examples = PLATFORM / "operator-examples"
+    files = [examples / f"field-calculation/target/packages/{name}-2.0.0.zip"
+             for name in ("asset-input", "same-asset", "field-arithmetic")]
+    types = ["asset.input", "asset.associate", "field.arithmetic", "gewu.result.publish"]
+    if REALTIME:
+        files[1:] = [examples / f"member-aggregation/target/packages/{name}-2.0.0.zip"
+                     for name in ("relation-group", "set-statistics")]
+        types[1:3] = ["relation.group", "collection.statistics"]
+    files.append(examples / "result-output/target/result-output.zip")
+    for path, expected in zip(files, types):
+        with zipfile.ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+        check(manifest["operatorType"] == expected, "operator type mismatch")
+        data = path.read_bytes()
+        yield "sha256:" + digest(data), manifest, data
+
+
+def assets(api, tokens, topic, space):
+    base = "/api/control/spaces/" + space
+    acq = base + "/acquisition"
+    stream = json.loads((PLATFORM / "contract-json/src/test/resources/source-catalog/v1/local/stream.json").read_bytes())
+    source = call(api, tokens["writer"], acq + "/source?topic=" + topic)
+    stream["ref"].update(spaceId=space, sourceInstanceId=source["sourceInstanceId"])
+    if REALTIME:
+        stream["ref"]["streamId"] = "temperature"
+        stream["fields"] = [dict(fieldPath="properties.temp", pointCode="temp", unit="℃",
+                                 type=dict(kind="primitive", data="FLOAT64"))]
+    devices = [dict(deviceId="D" + m, points=[dict(fieldPath="properties." + r, acquisitionPointId="D" + m + "." + r)
+                                             for r in ROLES]) for m in MEMBERS]
+    call(api, tokens["writer"], acq + "/registrations", dict(topic=topic, stream=stream, devices=devices))
+
+    def model(path, data=None):
+        return call(api, tokens["reviewer"], base + "/assets" + path, data)
+
+    # 先在资产目录登记无来源的输出点，再冻结输入。发布期间新建点会推进机组修订，旧审批必须失效。
+    declared = ROLES if REALTIME else ROLES + ["dp"]
+    model("/templates", dict(id="pump", name="Pump", expectedRevision="0", points=[
+        dict(name=r, templatePointId="pump." + r, pointCode=r, **SPEC) for r in declared]))
+    names = ["P" + m for m in MEMBERS]
+    for m in MEMBERS:
+        name, device = "P" + m, "D" + m
+        model("/assets", dict(id=name, name=name, expectedRevision="0", templateId="pump", templateRevision="1",
+                              points=[dict(templatePointId="pump." + r, businessPointId=name + "." + r)
+                                      for r in declared]))
+        for i, role in enumerate(ROLES):
+            model("/bindings", dict(id=name, expectedRevision=str(i + 1), businessPointId=name + "." + role,
+                                    stream=stream["ref"], acquisitionPointId=device + "." + role, deviceId=device,
+                                    fieldPath="properties." + role))
+    model("/groups", dict(id="G1", expectedRevision="0", members=names))
+    ref = model("/model-snapshots", dict(id="G1", expectedRevision="1", revision="1", memberRole="pump",
+                                        roles={r: "pump." + r for r in ROLES}))
+    directory = model("")
+    group, = directory["groups"]
+    check(group["groupId"] == ref["groupId"] and sorted(group["members"]) == names, "group drift")
+    snapshot = model("/groups/G1/snapshot?revision=1&contentDigest=" + ref["contentDigest"])
+    check(snapshot["ref"]["contentDigest"] == ref["contentDigest"], "wrong frozen content")
+    return directory["directoryRevision"], snapshot["ref"]
+
+
+def targets(space):
+    if REALTIME:
+        return [dict(spaceId=space, objectId="G1", bindingRevision="7", kind="HTTP", id="A",
+                     memberIds=["G1"], fields={"value": SPEC})]
+    targets = [dict(spaceId=space, objectId="G1", bindingRevision="7", kind=kind, id=key,
+                    memberIds=["P101"], fields={"value": SPEC}) for key, kind in (("A", "HTTP"), ("dp", "POINT"))]
+    inputs = [dict(point=dict(assetId="P101", businessPointId="P101." + r), kind="VALUE", role=r) for r in ROLES]
+    targets[1]["pointScope"] = dict(pointCode="dp", members=[dict(assetId="P101", businessPointId="P101.dp",
+                                                               inputs=inputs)])
+    return targets
+
+
+def profile(space, ref, pins, targets):
+    patterns = json.loads((PLATFORM / "workbench-service/src/main/resources/graph/scenario-forms.json").read_bytes())
+    bindings = []
+
+    def approve(plugin, role, config, snapshot=None):
+        key = pins[plugin]["packageDigest"]
+        row = dict(spaceId=space, packageDigest=key, configJson=encode(config), role=role)
+        if role != "OPERATOR":
+            row.update(connectorProfile="sampling", connectorDescriptorDigest=key)
+        if snapshot:
+            row.update(samplingSnapshot={k: snapshot[k] for k in ("groupId", "revision", "contentDigest")})
+        bindings.append(row)
+
+    for node in patterns[SCENARIO]:
+        source = node["operatorType"] == "asset.input"
+        config = node["config"] | (dict(snapshot="G1") if source else {})
+        approve(node["operatorType"], "SOURCE" if source else "OPERATOR", config, ref if source or REALTIME else None)
+    for row in targets:
+        approve("gewu.result.publish", "SINK", dict(sourceNode=OUTPUT, sourcePort="row", structure="ROW",
+                ruleVersion="V1", target=row["id"], kind=row["kind"], bindingRevision="7", publish="EVERY_RESULT",
+                fields=[dict(source=FIELD, name="value", spec=SPEC)]))
+    return dict(profile="sampling", ordering=["ordered"], time=["sampling"],
+                publication=["append", "EVERY_RESULT", "ON_CHANGE", "PERIODIC"],
+                resourceClasses=["default", "standard"], exchange={"KEY_BY": ["ordered"], "FORWARD": ["ordered"]},
+                bindings=bindings, contextRevision="1", keyEncodings=["text"],
+                stateFormats=[dict(kind="MAP", codecId="public-value-json", version="1")])
+
+
+def exercise(env):
+    db, _ = mysql(env, acquisition=True)
+    endpoint, _ = start_broker(env)
+    topic = SCENARIO.lower() + "-" + env.id
+    admin = AdminClient({"bootstrap.servers": endpoint})
+    admin.create_topics([NewTopic(topic, 2, 1)])[topic].result(30)
+    space = "space-" + digest(b"5:local3:lab")
+    registry = Registry(env)
+    identity, tokens = identities(env, acquisition=True, admission=True)
+    archives = list(packages())
+    env.tools.trusted_archives = archives
+    package, settings, files = start_package(env, registry, db, space, identity)
+    installed = install_archives(package, tokens["editor"], space, archives)
+    pins = {row["operatorType"]: installed[row["packageId"]] for _, row, _ in archives}
+    env.record("installed", packages=pins)
+
+    worker_key, bridge = secret(), secret()
+    workspace = env.root / "worker-packages"
+    workspace.mkdir()
+    runtime = properties(env.root / "worker.properties", {
+        "worker.id": "pressure-worker", "control.token": worker_key, "packages.token": tokens["worker"],
+        "workspace.directory": workspace.as_posix(), "command.capacity": 1,
+        "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
+    _, worker = registry.service("worker", """gewu.worker-preparation.enabled=true
+gewu.worker-preparation.package-service-id=package-service
+gewu.worker-preparation.point-capabilities=""" + ",".join(CAPS) + "\n",
+                                 {"gewu.worker-preparation.runtime-file": runtime.as_posix()})
+    identity = worker_host(worker, worker_key)
+    check(set(identity["capabilities"]) == set(CAPS) and identity["availableSlots"] == 1, "wrong host")
+    extra, creds = receivers(env, [("A", "7", 0)])
+    api = start_control(env, registry, db, space, endpoint, topic, tokens,
+                        extra + f"""gewu.run-start.worker-enabled=true
+gewu.run-start.point-lifecycle-enabled=true
+gewu.run-start.point-execution-owner=worker
+gewu.run-start.sampling-runtime-profile={encode(PROFILE)}
+gewu.run-start.point-worker-grant={space}/pressure-worker/{identity["identity"]["sdkDigest"]}
+""", {"workbench.token": bridge, "worker.token": worker_key, "worker.origin": f"http://{HOST}:{worker}",
+      "request.timeout-millis": 60000} | creds)
+    directory, ref = assets(api, tokens, topic, space)
+    env.record("snapshot", directoryRevision=directory, ref=ref)
+    rows = targets(space)
+    write(Path(files["gewu.graph-workbench.profile-file"]), encode(profile(space, ref, pins, rows)))
+    proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
+    process, wb = registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
+gewu.t05.proxy-enabled=true
+gewu.t05.package-service-mode=discovery
+gewu.t05.package-service-id=package-service
+gewu.graph-workbench.planning-budget-millis=75000
+gewu.graph-workbench.output-targets={encode(rows)}
+gewu.run-preparation.enabled=true
+""", files | {"gewu.t02.proxy-file": proxy.as_posix(), "gewu.run-preparation.control-token": bridge})
+
+    def work(path, data=None, status=200):
+        return call(wb, tokens["reviewer"], "/api/workbench/spaces/" + space + path, data, status)
+
+    graph = work("/graphs", dict(requestId="create", title=SCENARIO), 201)["graphId"]
+    path = "/graphs/" + graph
+    selection = dict(kind=SCENARIO, groupId="G1", roles={r: r for r in ROLES}, scopeId=None, scopeVersion=None,
+                     snapshotDigest=ref["contentDigest"])
+    form = work(path + "/scenario-forms", dict(selection=selection, saveId="save", expectedRevision="0",
+                title=SCENARIO, template=None, packages={k: v for k, v in pins.items() if k != "gewu.result.publish"}))
+    check(not form["diagnostics"], "form " + str([d["code"] for d in form["diagnostics"]]))
+    edit = form["edit"]
+    editor = json.loads(edit["editorStateJson"])
+    editor["scenarioPlan"].update(targets=[dict(id=row["id"], bindingRevision="7") for row in rows], editSequence=1)
+    editor["publicationPanel"] = dict(nodeId=OUTPUT, portId="row", selections=[
+        dict(target=row["id"], revision="7", mode="EVERY_RESULT", fields={"value": FIELD},
+             stage="FINAL_ONLY", compare=[], periodMillis=0, repeat=False) for row in rows])
+    edit["editorStateJson"] = encode(editor)
+    preview = work(path + "/plan-preview", edit)
+    check(preview["scenario"]["status"] == "PRECHECKED" and preview["analysis"]["status"] == "PARTIAL",
+          "preview " + str([d["code"] for d in preview["analysis"]["diagnostics"]]))
+    saved = work(path + "/saves", edit)
+    check(saved["phase"] == "COMMITTED" and saved["resultRevision"] == "1" and saved["analysisState"] == "PARTIAL"
+          and work("/graph-save-requests/save") == saved, "original not preserved")
+    before = work(path)
+    release = path + "/revisions/1/scenario-publication"
+    check(work(release, status=403)["code"] == "SAMPLING_PUBLICATION_DENIED", "missing authorization")
+    env.record("draft", graph=graph, revision="1", status="PARTIAL", unapproved=403)
+    # 批准精确主体、快照与图修订。只在独占 Nacos 当前分组发布，重启原工作台读取。
+    grant = dict(tenantId="local", orgId="lab", spaceId=space, actorId="reviewer", graphId=graph, graphRevision="1",
+                 bindingDigest=editor["scenarioPlan"]["bindingDigest"], snapshotDigest=ref["contentDigest"],
+                 packageDigest=pins["gewu.result.publish"]["packageDigest"],
+                 generation=int(pins["gewu.result.publish"]["catalogGeneration"]), directoryRevision=directory,
+                 createAssets={}, expiresAtMillis=int(time.time()*1000) + 900000)
+    stop(process)
+    params = dict(dataId="workbench-service.properties", group=registry.group)
+    content = registry.configs[params["dataId"]] + "gewu.graph-workbench.sampling-publications=" + encode([grant]) + "\n"
+    check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "grant")
+    registry.wait_config(params, content)
+    env.start("workbench-service", process.args, wb, cwd=env.root / "workbench-service")
+    registry.registered("workbench-service", wb)
+    command = work(release)
+    check(command["graphId"] == graph and command["graphRevision"] == "1" and work(path) == before, "draft drift")
+    env.record("compiled", **command)
+    route = "/api/control/spaces/" + space + "/point-rules/" + graph
+
+    def control(suffix, data=None):
+        return call(api, tokens["reviewer"], route + suffix, data)
+
+    for n, (action, state) in enumerate([("PUBLISH", "IDLE"), ("START", "RUNNING")]):
+        key = action.lower()
+        result = control("/commands", command | dict(action=action, requestId=key, controlRevision=str(n)))
+        original = control("/commands/" + key)
+        check(result == original, "lost original receipt")
+        env.record(key, phase=result["phase"], instance=result["instance"], reason=result["reason"],
+                   revision=result["revision"])
+        check(result["phase"] == "CONFIRMED" and result["instance"] == state, "command refused")
+    check(work(path) == before, "start changed draft")
+    current = control("")
+    check(current["instance"] == "RUNNING" and current["run"]["planFingerprint"] == command["planFingerprint"]
+          and current["operationId"] == result["effectiveOperation"], "current run mismatch")
+    env.record("activation", scenario=SCENARIO, operationId=current["operationId"], version=current["run"]["version"],
+               dispatchConfirmed=True, deliveryVerified=False)
+    plan = control("/runtime-plan")
+    check(plan["operationId"] == current["operationId"] and plan["version"] == current["run"]["version"]
+          and all(plan[k] == command[k] for k in command)
+          and len(plan["stages"]) == 3 + len(rows)
+          and all(s["partitions"] == 1 and s["keys"] >= 1 for s in plan["stages"]), "admission drift")
+    env.record("runtimePlan", **plan)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    for name in ("mysql", "nacos", "minio", "kafka", "report"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME"], default="PRESSURE")
+    args = parser.parse_args()
+    SCENARIO = args.scenario
+    REALTIME = SCENARIO == "REALTIME"
+    MEMBERS = ["101", "102"] if REALTIME else ["101"]
+    ROLES = ["temp"] if REALTIME else ["inlet", "outlet"]
+    SPEC = dict(type="FLOAT64", unit="℃" if REALTIME else "MPa")
+    OUTPUT, FIELD = ("stats", "mean") if REALTIME else ("calc", "dp")
+    args.case = "commission"
+    args.run_materials = True
+    args.graph_minio = args.minio
+    with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") as root:
+        env = Environment(Path(root), args)
+        env.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
+        try:
+            exercise(env)
+        except Exception:
+            for log in env.root.glob("*.log"):
+                failures = re.findall(r"\b[\w.]+(?:Exception|Error)\b|\b[A-Z]+(?:_[A-Z]+){2,}\b",
+                                      log.read_text(encoding="utf-8", errors="ignore"))
+                if failures:
+                    print(log.stem, list(dict.fromkeys(failures))[-12:], flush=True)
+            raise
+        finally:
+            env.close()
+        args.report.write_text(json.dumps(env.facts, indent=2) + "\n", encoding="utf-8")

@@ -15,11 +15,11 @@ final class WindowTrialBundle {
   record Inputs(String graphDigest, String targetRevision, long partitionBytes, int partitionTimers,
                 long memberBytes, int memberTimers, List<TrialReplay.Script> scripts) {}
 
-  static TrialCatalog.Bundle prepare(PreparedGraphSnapshot draft, ScenarioWindowSource.Checked checked,
-                                     Inputs input) {
+  static TrialCatalog.Bundle prepare(String revision, PreparedGraphSnapshot draft,
+                                     ScenarioWindowSource.Checked checked, Inputs input) {
     var graph = PackageDigest.ofBytes(draft.graphJson().getBytes(UTF_8));
     require(graph.value().equals(input.graphDigest()) && !input.scripts().isEmpty(), "TRIAL_LAYOUT_MISMATCH");
-    var nodes = GraphDocuments.input("trial", "1", draft.title(), draft.graphJson(), draft.editorStateJson());
+    var nodes = GraphDocuments.input("trial", revision, draft.title(), draft.graphJson(), draft.editorStateJson());
     var topology = new GraphStructureAnalyzer().analyze(nodes.graph());
     require(topology.issues().isEmpty() && topology.order().equals(List.of("source", "window", "equal"))
         && checked.receipts.keySet().equals(Set.copyOf(topology.order())), "TRIAL_CHAIN_REQUIRED");

@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.SamplingResources;
+import io.gewu.platform.plan.SamplingAdmission;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.workbench.graph.application.GraphDocuments.DraftInput;
@@ -112,6 +113,7 @@ public final class GraphWorkbenchService {
   private final GraphPointBindings points;
   private final ScenarioService scenarios;
   private final ScenarioPlanning forms;
+  private final SamplingPublication publications;
 
   public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
       HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
@@ -131,6 +133,15 @@ public final class GraphWorkbenchService {
       HttpPackagePlanningClient packages, GraphSemanticAnalyzer semantic, StagePlanner planner,
       GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
       java.util.function.Supplier<String> timeGrants, Optional<ScenarioWindowSource> sources) {
+    this(drafts, intents, saves, packages, semantic, planner, profile, budget, points, scenarios, timeGrants, sources, null);
+  }
+
+  public GraphWorkbenchService(GraphDraftStore drafts, GraphSaveStore intents, GraphSaveCoordinator saves,
+      HttpPackagePlanningClient packages, GraphSemanticAnalyzer semantic, StagePlanner planner,
+      GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
+      java.util.function.Supplier<String> timeGrants, Optional<ScenarioWindowSource> sources,
+      SamplingPublication publications) {
+    this.publications = publications;
     this.forms = new ScenarioPlanning(points, packages, semantic, budget, timeGrants, sources);
     this.scenarios = scenarios;
     this.points = points;
@@ -163,6 +174,52 @@ public final class GraphWorkbenchService {
   public Collection<JsonNode> outputTargets(String bearer, String space) {
     saves.authorize(bearer, space, false);
     return points.directory(new Identity(space)).values();
+  }
+
+  public Map<String, String> publicationPreview(String bearer, String space, String graph, Revision revision) {
+    var actor = saves.authorize(bearer, space, true);
+    var candidate = publication(bearer, actor, graph, revision, false);
+    return Map.of("graphId", graph, "graphRevision", revision.value(),
+        "planFingerprint", candidate.graph().plan().planFingerprint().value());
+  }
+
+  /** 只编译已保存的原修订。此处产生待签发的计划，控制端仍须保管原意向并核实写者、目标和闭环。 */
+  public SamplingPublication.Prepared publication(String bearer, GraphActor actor, String graph,
+                                                   Revision revision, boolean pinned) {
+    if (publications == null) throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
+    var original = drafts.snapshot(actor, graph, revision);
+    var scope = ScenarioForms.scope(original.editorStateJson());
+    if (!"PARTIAL".equals(original.analysisState()) || scope == null || !Set.of(ScenarioForms.Kind.PRESSURE,
+        ScenarioForms.Kind.REALTIME).contains(scope.selection().kind()))
+      throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
+    if (!pinned) current(actor, graph, revision);
+    var grant = publications.authorize(actor, graph, revision, scope);
+    var draft = GraphDocuments.input("publication", revision.value(), original.title(),
+        original.graphJson(), original.editorStateJson());
+    var space = new Identity(actor.spaceId());
+    try {
+      var checked = forms.inspect(bearer, space, draft, scope);
+      if (!"PRECHECKED".equals(checked.projection().status()))
+        throw new GraphException("SCENARIO_PRECHECK_REQUIRED", 409);
+      var expanded = SamplingPublication.expand(draft, scope, grant, points.directory(space));
+      var receipts = new java.util.concurrent.ConcurrentHashMap<String, HttpPackagePlanningClient.Receipt>();
+      var analyzed = analyze(bearer, actor.spaceId(), expanded.graph(), List.of(), false, receipts);
+      if ("FAILED".equals(analyzed.view().status())) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+      if (analyzed.plan() == null) throw new GraphException("SAMPLING_PLAN_NOT_VALID", 409);
+      var evidence = new TreeMap<String, SamplingAdmission.Receipt>();
+      receipts.forEach((id, row) -> evidence.put(id, new SamplingAdmission.Receipt(
+          row.discovery(), row.discovered(), row.resolution(), row.resolved())));
+      SamplingPublication.require(evidence.size() == analyzed.plan().nodes().size());
+      var prepared = publications.verify(actor, graph, revision, original, draft, expanded,
+          analyzed.plan(), analyzed.prepared(), grant, new SamplingAdmission(evidence));
+      if (!grant.equals(publications.authorize(actor, graph, revision, scope)))
+        throw new GraphException("SAMPLING_PUBLICATION_DENIED", 403);
+      if (!pinned) current(actor, graph, revision);
+      return prepared;
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    }
   }
 
   public record PointInput(String nodeId, String portId, String assetId, String businessPointId) {}
@@ -645,6 +702,11 @@ public final class GraphWorkbenchService {
 
   private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
       boolean previewFields) throws InterruptedException {
+    return analyze(bearer, space, graph, terminals, previewFields, null);
+  }
+
+  private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
+      boolean previewFields, Map<String, HttpPackagePlanningClient.Receipt> receipts) throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
       return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
           List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of()), null);
@@ -654,8 +716,9 @@ public final class GraphWorkbenchService {
     var prepared = points.prepare(bearer, spaceId, graph, context, deadline, profile);
     var remaining = Duration.ofNanos(deadline - System.nanoTime());
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-    var resolved = semantic.analyze(graph, packages.bind(bearer, spaceId, prepared.contexts(), remaining),
-        prepared.failures());
+    var calls = receipts == null ? packages.bind(bearer, spaceId, prepared.contexts(), remaining)
+        : packages.capture(bearer, spaceId, prepared.contexts(), remaining, receipts);
+    var resolved = semantic.analyze(graph, calls, prepared.failures());
     var generated = planner.plan(resolved,profile.approved(spaceId,resolved),terminals,profile.capabilities(),
         context.resources(), prepared.contexts());
     var issues = new LinkedHashSet<Issue>();

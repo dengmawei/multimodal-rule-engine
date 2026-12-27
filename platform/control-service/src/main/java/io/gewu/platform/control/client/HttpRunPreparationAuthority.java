@@ -12,6 +12,7 @@ import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlanCodec;
 import io.gewu.platform.plan.SamplingResources;
+import io.gewu.platform.plan.SamplingAdmission;
 import java.nio.charset.StandardCharsets;
 import java.net.URI;
 import io.gewu.platform.servicehttp.FeignJsonTransport;
@@ -128,7 +129,16 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
     return export(bearer, actor, command, suffix, false).frozen();
   }
 
-  public record SamplingExport(ExecutionPlanCodec.Frozen frozen, SamplingResources resources) {}
+  public record SamplingExport(ExecutionPlanCodec.Frozen frozen, SamplingResources resources, SamplingAdmission admission) {
+    public SamplingExport(ExecutionPlanCodec.Frozen frozen, SamplingResources resources) {
+      this(frozen, resources, null);
+    }
+  }
+
+  public SamplingExport admission(String bearer, Actor actor, Command command) {
+    if (debug) throw new RunStartException("DEBUG_SESSION_PLAN_REQUIRED", 409);
+    return export(bearer, actor, command, "/sampling/admission", true);
+  }
 
   public SamplingExport sampling(String bearer, Actor actor, Command command, boolean published) {
     if (debug) throw new RunStartException("DEBUG_SESSION_PLAN_REQUIRED", 409);
@@ -142,6 +152,8 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
     var names = new ArrayList<>(List.of("tenantId", "orgId", "spaceId", "graphId",
         "graphRevision", "planFingerprint", "payloadDigest", "payload"));
     if (sampling) names.add("resources");
+    boolean capture = "/sampling/admission".equals(suffix);
+    if (capture) names.add("admission");
     var json = fields(bytes, names.toArray(String[]::new));
     expect(json,"tenantId",actor.tenantId());
     expect(json,"orgId",actor.orgId());
@@ -151,7 +163,8 @@ public final class HttpRunPreparationAuthority implements RunPreparationAuthorit
     expect(json,"planFingerprint",command.planFingerprint());
     var frozen = new ExecutionPlanCodec.Frozen(new PackageDigest(text(json,"payloadDigest")),text(json,"payload"));
     return new SamplingExport(frozen, sampling
-        ? read(text(json, "resources").getBytes(StandardCharsets.UTF_8), SamplingResources.class) : null);
+        ? read(text(json, "resources").getBytes(StandardCharsets.UTF_8), SamplingResources.class) : null,
+        capture ? read(text(json, "admission").getBytes(StandardCharsets.UTF_8), SamplingAdmission.class) : null);
   }
 
   @Override

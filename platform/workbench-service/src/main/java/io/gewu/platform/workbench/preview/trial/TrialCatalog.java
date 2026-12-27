@@ -81,7 +81,8 @@ public final class TrialCatalog {
     var raw = new String(TrialPackages.read(path, GraphDocuments.MAX_BYTES), UTF_8);
     // 保留旧版完整目录。新窗口只读取固定主体和图修订名下的脚本及容量，失败不回退。
     var bundle = window != null && GraphDocuments.read(raw).has("graphDigest")
-        ? WindowTrialBundle.prepare(draft.snapshot(), window, GraphDocuments.decode(raw, WindowTrialBundle.Inputs.class))
+        ? WindowTrialBundle.prepare(graph.graphRevision(), draft.snapshot(), window,
+            GraphDocuments.decode(raw, WindowTrialBundle.Inputs.class))
         : GraphDocuments.decode(raw, Bundle.class);
     var layout = LogicalPartitionPlan.read(new PackageDigest(bundle.partitionDigest()), bundle.partitions());
     var proofs = new HashMap<Identity, Proof>();

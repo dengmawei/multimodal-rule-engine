@@ -92,6 +92,12 @@ public final class GraphWorkbenchController {
     return workbench.scenarioForms(caller(space, request, response), space);
   }
 
+  @GetMapping("/graphs/{graph}/revisions/{revision}/scenario-publication")
+  public Object publication(@PathVariable String space, @PathVariable String graph, @PathVariable String revision,
+                            HttpServletRequest request, HttpServletResponse response) {
+    return workbench.publicationPreview(caller(space, request, response), space, graph, new Revision(revision));
+  }
+
   @PostMapping(path="/graphs/{graph}/scenario-forms", consumes="application/json")
   public Object applyForm(@PathVariable String space, @PathVariable String graph,
       HttpServletRequest request, HttpServletResponse response) throws IOException, InterruptedException {

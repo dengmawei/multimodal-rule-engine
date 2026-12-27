@@ -94,10 +94,39 @@ public final class GraphRunPreparation {
 
   private List<GraphReferenceProof> protectedReferences(GraphActor actor, String graph, Revision revision,
       PreparedGraphSnapshot snapshot, ExecutionPlan plan, boolean active) {
+    return protectedReferences(actor, graph, revision, snapshot, new HashMap<>(GraphPlanStorage.attempts(plan)), active);
+  }
+
+  /** 原图只持有编辑时选择的包。新增目标由正式发布另取 RUN 引用，不能拿草稿引用当成写权。 */
+  List<GraphReferenceProof> verifyScenario(GraphActor actor, String graph, Revision revision,
+      PreparedGraphSnapshot snapshot, GraphDocuments.DraftInput original, ExecutionPlan plan, Set<String> sinks) {
+    var saved = saves.committedForRevision(actor, graph, revision);
+    if (saved == null || !actor.actorId().equals(saved.actorId()) || !actor.tenantId().equals(saved.tenantId())
+        || !actor.orgId().equals(saved.orgId()) || !actor.spaceId().equals(saved.spaceId())
+        || !actor.serviceActor().equals(saved.serviceActor())) throw new GraphException("ACCESS_DENIED", 403);
+    var keys = new HashMap<String, String>();
+    for (var node : original.graph().nodes()) keys.put(node.nodeId(), node.packageBinding().key());
+    var attempts = new HashMap<>(GraphPlanStorage.attempts(plan));
+    for (var spec : plan.nodes()) {
+      var node = spec.resolved();
+      var key = new GraphPackageBinding(node.packageDigest().value(), node.operatorType(),
+          Long.parseLong(spec.catalogGeneration().value())).key();
+      if (sinks.contains(node.nodeId().value())) {
+        if (!OutputTargets.OPERATOR.equals(node.operatorType()) || spec.role() != Role.SINK)
+          throw new GraphException("GRAPH_PLAN_NODE_BINDINGS_MISMATCH", 409);
+        attempts.remove(key);
+      } else if (!key.equals(keys.remove(node.nodeId().value())))
+        throw new GraphException("GRAPH_PLAN_NODE_BINDINGS_MISMATCH", 409);
+    }
+    if (!keys.isEmpty()) throw new GraphException("GRAPH_PLAN_NODE_BINDINGS_MISMATCH", 409);
+    return protectedReferences(actor, graph, revision, snapshot, attempts, false);
+  }
+
+  private List<GraphReferenceProof> protectedReferences(GraphActor actor, String graph, Revision revision,
+      PreparedGraphSnapshot snapshot, Map<String,String> missing, boolean active) {
     var intent=saves.committedForRevision(actor,graph,revision);
     if (intent==null || !intent.prepared().equals(snapshot))
       throw new GraphException("GRAPH_PLAN_SAVE_PROOF_MISSING",409);
-    var missing=new HashMap<>(GraphPlanStorage.attempts(plan));
     var references = saves.references(intent.operationId(),actor.serviceActor());
     for (var ref : references) {
       String expected=missing.remove(ref.bindingKey());

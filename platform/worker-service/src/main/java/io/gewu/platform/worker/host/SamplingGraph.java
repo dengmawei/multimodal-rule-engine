@@ -27,6 +27,7 @@ public final class SamplingGraph implements AutoCloseable {
 
   private final OwnedPreparation owner;
   private final Map<Partition, SamplingStage> stages = new LinkedHashMap<>();
+  private final List<RuntimeSamplingStage> runtimeStages = new ArrayList<>();
   private boolean closed;
 
   private SamplingGraph(OwnedPreparation owner) { this.owner = owner; }
@@ -35,6 +36,30 @@ public final class SamplingGraph implements AutoCloseable {
   public static SamplingGraph open(Path workspace, PackageMaterialClient materials, Command command,
                                    OperatorPlanAdmission.Compiled admitted, PartitionRoutes routes,
                                    Collection<Permit> local, Consumer<Permit> authorize) throws Exception {
+    return assemble(workspace, materials, command, admitted, routes, local, Permit::partition, authorize,
+        (graph, permit, kernel, base) -> graph.stages.put(permit.partition(),
+            new SamplingStage(permit, new Boundary(permit.partition(), 0, 0, base), authorize, kernel)));
+  }
+
+  /** 只接受正式签发并已查清原尝试的日志。控制方按命令、会话、计划、分区及实时授权核实 current。 */
+  public static SamplingGraph openRuntime(Path workspace, PackageMaterialClient materials, Command command,
+                                          OperatorPlanAdmission.Compiled admitted, PartitionRoutes routes,
+                                          Collection<RuntimeSamplingStage.Binding> local) throws Exception {
+    return assemble(workspace, materials, command, admitted, routes, local,
+        binding -> RuntimeSamplingStage.address(binding.journal().current().head().partition()),
+        binding -> binding.journal().current(),
+        (graph, binding, kernel, base) -> graph.runtimeStages.add(new RuntimeSamplingStage(binding, kernel,
+            routes, base)));
+  }
+
+  private interface Installation<T> {
+    void install(SamplingGraph graph, T assignment, SamplingKernel kernel, PackageDigest base);
+  }
+
+  private static <T> SamplingGraph assemble(Path workspace, PackageMaterialClient materials, Command command,
+                                           OperatorPlanAdmission.Compiled admitted, PartitionRoutes routes,
+                                           Collection<T> local, java.util.function.Function<T, Partition> address,
+                                           Consumer<T> authorize, Installation<T> installation) throws Exception {
     var plan = command.plan();
     if (command.selectedStageId() != null || command.recoveryPoint() != null || !SamplingPlan.uses(plan)
         || !admitted.space().value().equals(command.spaceId())
@@ -45,14 +70,14 @@ public final class SamplingGraph implements AutoCloseable {
     layout.request().requireGraph(plan);
     var permits = List.copyOf(local);
     if (permits.isEmpty()) throw new IllegalArgumentException("GRAPH_ASSIGNMENT_MISSING");
-    var scope = Scope.of(permits.get(0).partition());
+    var scope = Scope.of(address.apply(permits.get(0)));
     if (!scope.space().equals(admitted.space()) || !scope.run().value().equals(command.runScope())
         || !routes.plan(scope).digest().equals(layout.digest()))
       throw new IllegalArgumentException("GRAPH_SCOPE_MISMATCH");
 
-    var assigned = new LinkedHashMap<Partition, Permit>();
+    var assigned = new LinkedHashMap<Partition, T>();
     for (var permit : permits) {
-      var id = permit.partition();
+      var id = address.apply(permit);
       if (!Scope.of(id).equals(scope) || assigned.put(id, permit) != null)
         throw new IllegalArgumentException("GRAPH_ASSIGNMENT_MISMATCH");
       authorize.accept(permit);
@@ -99,14 +124,15 @@ public final class SamplingGraph implements AutoCloseable {
           var base = PlanningFingerprint.of("sampling-graph-v1", List.of(id.spaceId(), id.runScope(),
               id.version(), id.stageId(), id.partitionId(), command.planPayloadDigest(),
               layout.digest(), admitted.fingerprint(), sdk));
-          var instance = new SamplingStage(permit, new Boundary(id, 0, 0, base), authorize,
+          var instance = new SamplingKernel(id,
               new SamplingTopology(plan, layout, stage, id, nodes), entry.getValue());
           for (var node : stage.nodeIds()) {
             var spec = nodes.get(node);
             var material = packages.get(spec.resolved().packageDigest());
             instance.bind(spec, material.manifest(), material.factory(), owner);
           }
-          graph.stages.put(id, instance);
+          authorize.accept(permit);
+          installation.install(graph, permit, instance, base);
         }
       }
       if (!assigned.isEmpty()) throw new IllegalArgumentException("GRAPH_ASSIGNMENT_MISMATCH");
@@ -123,10 +149,13 @@ public final class SamplingGraph implements AutoCloseable {
 
   public Collection<SamplingStage> stages() { return List.copyOf(stages.values()); }
 
+  public Collection<RuntimeSamplingStage> runtimeStages() { return List.copyOf(runtimeStages); }
+
   @Override public synchronized void close() throws Exception {
     if (!closed) {
       for (var stage : stages.values()) stage.requireStopped();
       stages.values().forEach(SamplingStage::stop);
+      runtimeStages.forEach(RuntimeSamplingStage::stop);
       closed = true;
     }
     owner.close();

@@ -1,8 +1,14 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.CodecRef;
+import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.control.domain.RunTransfer.*;
 import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.domain.RunStart;
+import io.gewu.platform.control.domain.TransferChecks.Reservation;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.OperatorPlanAdmission.*;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import java.time.Clock;
 import java.util.*;
@@ -37,7 +43,9 @@ public final class ManagedRunCommands {
     this.clock = clock;
   }
 
-  private ManagedRunHost.Policy authorize(String bearer, Scope scope, boolean write) {
+  private record Authorized(ManagedRunHost.Policy policy, RunStart.Actor actor, long expiresAt) {}
+
+  private Authorized authorize(String bearer, Scope scope, boolean write) {
     var viewer = auth.authorizeObservation(bearer, scope.space().value());
     var policy = host.policy(scope, new Identity(viewer.actorId()));
     if (!viewer.tenantId().equals(policy.tenantId()) || !viewer.orgId().equals(policy.orgId())
@@ -49,12 +57,61 @@ public final class ManagedRunCommands {
           || !actor.orgId().equals(viewer.orgId()) || !actor.spaceId().equals(viewer.spaceId())
           || !actor.serviceActor().equals(viewer.serviceActor()) || actor.validUntilMillis() <= clock.millis()
           || viewer.validUntilMillis() <= clock.millis()) throw new SecurityException();
+      return new Authorized(policy, actor, Math.min(viewer.validUntilMillis(), actor.validUntilMillis()));
     }
-    return policy;
+    return new Authorized(policy, null, viewer.validUntilMillis());
+  }
+
+  /** 仅由控制端准备宿主提供，禁止用表单参数、隔离回放目录或客户端报告替代。 */
+  public record Admission(Map<Identity, Proof> proofs, Target target, Assets assets,
+                          PartitionPlanner.Request partitions, PartitionPlanner.Strategy strategy) {
+    public Admission { proofs = Map.copyOf(proofs); }
+  }
+
+  public record Handoff(CodecRef codec, List<Branch> calendars, Reservation reservation,
+                        Map<Slot, Cut> cuts, Map<Slot, Image> restored, long restoreBytes) {
+    public Handoff {
+      calendars = List.copyOf(calendars);
+      cuts = Map.copyOf(cuts);
+      restored = Map.copyOf(restored);
+    }
+  }
+
+  /**
+   * 在线发布前重新取权威修订，授权、取图和分区编译均在事务外。只有已持有包、写权、防环证明及
+   * 固定会话预留的控制宿主才可调用。held 仅复核本地持有状态，不能在控制行锁内再发 RPC。
+   * 返回值由准备宿主持有至决定查明或预留撤回。缺图或过期均不登记命令。
+   */
+  public AutoCloseable publish(String bearer, Command command, RunStart.Command graph,
+                               Admission input, Handoff handoff, java.util.function.BooleanSupplier held) {
+    var scope = command.scope();
+    var authorized = authorize(bearer, scope, true);
+    var policy = authorized.policy();
+    require(command.operation() != Operation.REVOKE && command.confirmed()
+        && policy.operations().contains(command.operation())
+        && command.request().value().equals(graph.requestId())
+        && scope.rules().value().equals(graph.graphId()), "RUN_PREPARATION_REQUIRED");
+    var actor = authorized.actor();
+
+    var frozen = auth.plan(bearer, actor, graph);
+    var plan = ExecutionPlanCodec.read(RunStart.Spec.from(graph, frozen).frozen());
+    var compiled = OperatorPlanAdmission.compile(plan, input.proofs(), input.target(), input.assets(),
+        input.partitions(), input.strategy());
+    var sdk = new PackageDigest(command.target().sdkDigest());
+    var prepared = Plan.freeze(scope, command.version(), compiled, sdk, handoff.codec(), handoff.calendars());
+    require(prepared.fingerprint().equals(command.fingerprint())
+        && command.target().equals(handoff.reservation().session())
+        && prepared.fingerprint().equals(handoff.reservation().fingerprint())
+        && prepared.packages().equals(handoff.reservation().packages()), "RUN_PREPARATION_MISMATCH");
+
+    var proof = new ManagedRunLifecycle.Evidence(compiled, sdk, handoff.codec(), handoff.calendars(),
+        handoff.reservation(), handoff.cuts(), handoff.restored(), handoff.restoreBytes());
+    return host.prepare(new Identity(actor.actorId()), command, proof,
+        () -> authorized.expiresAt() > clock.millis() && held.getAsBoolean());
   }
 
   public Status current(String bearer, Scope scope) {
-    var policy = authorize(bearer, scope, false);
+    var policy = authorize(bearer, scope, false).policy();
     var body = mapper.current(scope);
     if (body == null) throw new RunStartException("MANAGED_RUN_NOT_FOUND", 404);
     var state = read(body.getBytes(UTF_8), State.class);
@@ -74,14 +131,14 @@ public final class ManagedRunCommands {
   }
 
   public Receipt lookup(String bearer, Scope scope, Identity request) {
-    var policy = authorize(bearer, scope, false);
+    var policy = authorize(bearer, scope, false).policy();
     var decision = original(scope, new Identity(policy.actorId()), request);
     if (decision == null) throw new RunStartException("COMMAND_NOT_OBSERVED", 404);
     return receipt(decision);
   }
 
   public Receipt execute(String bearer, Scope scope, Identity request, Confirmation input) {
-    var actor = new Identity(authorize(bearer, scope, true).actorId());
+    var actor = new Identity(authorize(bearer, scope, true).actor().actorId());
     if (!Boolean.TRUE.equals(input.confirmed()) || input.operation() == null || input.revision() == null)
       throw new RunStartException("OPERATOR_CONFIRMATION_REQUIRED", 400);
     var prior = original(scope, actor, request);
