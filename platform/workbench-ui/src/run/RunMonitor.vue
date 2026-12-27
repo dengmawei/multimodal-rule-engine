@@ -10,6 +10,7 @@ import {memberCoverage} from './node-samples.js';
 import NodeEvidence from './NodeEvidence.vue';
 import RunSummary from './RunSummary.vue';
 import RunControls from './RunControls.vue';
+import ManagedTransfer from './ManagedTransfer.vue';
 import RunEvidence from './RunEvidence.vue';
 import StageProgress from './StageProgress.vue';
 import {stageCurve} from './backlog.js';
@@ -47,6 +48,10 @@ watch([visit,()=>m.phase],([target,phase])=>{
 },{immediate:true});
 const behindTarget=computed(()=>current.value && route.value.observedAt &&
   Date.parse(current.value.observedAt)<Date.parse(route.value.observedAt));
+// 受管图不能套用旧点规则许可。即使投影损坏或未提供决定，也不挂载旧命令组件。
+const managed=computed(()=>current.value&&Object.hasOwn(current.value,'managedTransfer'));
+const handover=ref(null),handoverLink=ref(null);
+const showHandover=computed(()=>managed.value&&!notice.value&&!sample.value);
 const assessment=computed(()=>row.value && runAssessment(row.value,
   m.phase==='FROZEN'||(m.phase==='LIVE'&&!behindTarget.value)));
 const causeNode=computed(()=>assessment.value?.node);
@@ -113,11 +118,14 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
         @click="navigate('run',runTarget(current))">查看该运行最新观测</button>
     </template>
     <template v-else-if="row && current">
-      <p class="muted">{{m.phase==='LIVE'&&!assessment.expired?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}} · 持有代次 {{current.ownerEpoch}}</p>
+      <p class="muted">{{m.phase==='LIVE'&&!assessment.expired?'实时':'快照'}} {{row.observedAt}} · 运行范围 {{current.runScope}}
+        <template v-if="!managed"> · 持有代次 {{current.ownerEpoch}}</template>
+      </p>
       <div class="obs-line obs-version">
         <strong>正式运行版 {{current.version}}</strong>
         <span>最新发布版 {{current.latestVersion??'未知'}}</span>
         <small>规则 {{current.graphId}}</small>
+        <button v-if="showHandover" class="secondary" ref="handoverLink" @click="handover.focus()">核对版本交接</button>
         <div v-if="current.latestVersion && current.version!==current.latestVersion" class="obs-impact">
           <strong>当前运行沿用冻结版本</strong>
           <span v-for="(change,index) in current.changes" :key="index">{{change}}</span>
@@ -172,12 +180,14 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
         :has-issue="n=>n.nodeId===causeNode?.nodeId" @select="select">
         <template #default="{node}"><small :title="node.nodeId">{{node.nodeId}}</small><strong>{{deliveryLabel(node.state)}}</strong></template>
       </GraphCanvas>
-      <NodeEvidence v-if="!assessment.expired&&selectedNode" :node="selectedNode" :row="row" :monitor="m"
+      <NodeEvidence v-if="!managed&&!assessment.expired&&selectedNode" :node="selectedNode" :row="row" :monitor="m"
         @locate="id=>canvas.locate(id)"/>
       <p v-else-if="!assessment.expired&&!selected&&row.nodes.length" class="muted">选择节点查看端口与运行证据。</p>
       <p v-if="selected&&!row.nodes.some(n=>n.nodeId===selected)" class="obs-warning">此快照没有指定节点。</p>
-      <RunEvidence v-if="!assessment.expired" :row="row" :monitor="m"/>
+      <RunEvidence v-if="!managed&&!assessment.expired" :row="row" :monitor="m"/>
     </template>
   </section>
-  <RunControls :row="replaced||current?.eventExpired||behindTarget?null:current" :monitor="m"/>
+  <ManagedTransfer v-if="showHandover" :key="JSON.stringify([row.graphId,row.operationId,row.runScope,row.groupId])"
+    ref="handover" :row="current" :monitor="m" @back="handoverLink.focus()"/>
+  <RunControls v-else-if="!managed" :row="replaced||current?.eventExpired||behindTarget?null:current" :monitor="m"/>
 </template>

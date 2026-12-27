@@ -5,6 +5,7 @@ import {projection} from '../run-fixture.mjs';
 import {handover} from '../transfer-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
 import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
+import {managedRun} from '../fixtures/managed-run.mjs';
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -837,6 +838,105 @@ test('backlog-archive 分钟定位和固定证据，精确截止与负载峰值�
   state.denied=true;
   await button(page,'刷新观测').click();
   await expect(panel).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+async function openManaged(page,name){
+  state.sample=name;
+  state.project=data=>{data.items[0]=managedRun(state.sample);};
+  await login(page);
+  await rows(page).filter({hasText:'受管接续演练'}).click();
+  return page.getByRole('region',{name:'受管版本交接'});
+}
+
+test('managed-move 运行与交接往返、未知只认原请求、保留旧责任且无写命令',async({page})=>{
+  const panel=await openManaged(page,'lost');
+  const stage=page.getByRole('region',{name:'分段积压诊断'});
+  await button(stage,'定位全程峰值').click();
+  await expect(stage).toContainText('04:00:16 · 320 条');
+  const original=page.url();
+  const link=button(page,'核对版本交接');
+  await link.click();
+  await expect(panel).toBeFocused();
+  await expect(panel).toContainText('同版搬移 · 结果未知');
+  await expect(panel).toContainText('原请求 move');
+  const refresh=button(panel,'刷新观测核对原请求');
+  state.sample='stale';
+  await refresh.click();
+  await expect(panel).toContainText('本次观测未返回同一命令');
+  state.sample='move';
+  await refresh.click();
+  await expect(panel).toContainText('同版搬移 · 已确认');
+  await expect(panel).toContainText('report / p0 → worker2');
+  await expect(refresh).toHaveCount(0);
+  await panel.getByRole('button',{name:/定位 report.*告警 A1、窗口 W1、交付未结/}).click();
+  const first=panel.locator('article').first();
+  await expect(first).toBeFocused();
+  await expect(first).toContainText('worker2 · 代次 2');
+  await expect(first).toContainText('原尝试标识及目标未提供');
+  await expect(panel.locator('article').last()).toContainText('worker1 · 代次 1');
+  if(evidence)await panel.screenshot({path:evidence+'/managed-move.png'});
+  await button(panel,'返回运行诊断').click();
+  await expect(link).toBeFocused();
+  await expect(page).toHaveURL(original);
+  await expect(stage).toContainText('04:00:16 · 320 条');
+  await button(page,'返回运行总览').click();
+  await expect(rows(page).filter({hasText:'受管接续演练'})).toBeFocused();
+  expect(state.posts).toEqual([]);
+  expect(state.checks).toEqual([]);
+});
+
+test('managed-refusal 旧责任、计算未知与日历拒绝分开，改版后旧位置失效',async({page})=>{
+  const panel=await openManaged(page,'alarm');
+  await expect(panel).toContainText('旧版仍负责未恢复告警');
+  for(const [sample,message] of Object.entries({unknownCommit:'原宿主核对原批',denied:'授权已变化',
+    window:'未定稿窗口',delivery:'尚未结清',calendar:'节点 meter 的自然日没有共同边界'})){
+    state.sample=sample;
+    await button(page,'刷新观测').click();
+    await expect(panel).toContainText(message);
+    await expect(panel).toContainText('已拒绝');
+    await expect(panel).not.toContainText('结果未知');
+  }
+  if(evidence)await panel.screenshot({path:evidence+'/managed-calendar.png'});
+  state.sample='merge';
+  await button(page,'刷新观测').click();
+  await expect(page.getByText(/原运行实例已失效/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await button(page,'返回运行总览').click();
+  await rows(page).filter({hasText:'受管接续演练'}).click();
+  await expect(panel).toContainText('运行版 v2');
+  await expect(panel.locator('article')).toHaveCount(1);
+  await expect(panel).toContainText('16 个键');
+  expect(state.posts).toEqual([]);
+});
+
+test('managed-reverse 回退新版本核对原点、历史拒绝、撤权与缺失记录',async({page})=>{
+  const panel=await openManaged(page,'rollback');
+  await expect(panel).toContainText('回退 · 已确认');
+  await expect(panel).toContainText('运行版 v3 · 控制修订 4');
+  await expect(panel.locator('article')).toHaveCount(2);
+  for(const part of await panel.locator('article').all()){
+    await expect(part).toContainText('原点提交序号 0');
+    await expect(part).toContainText('通道 in 接续位置 10');
+  }
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  state.sample='history';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('决定时运行版 v1 · 修订 1');
+  await expect(panel).toContainText('运行版 v3 · 控制修订 4');
+  state.sample='stop';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('计算已中断');
+  await expect(panel).toContainText('不生成告警恢复');
+  state.project=data=>{data.items[0]={...managedRun('stop'),actions:['STOP','PAUSE'],managedTransfer:null};};
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('无法核对');
+  await expect(page.locator('.obs-commands')).toHaveCount(0);
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText('没有运行观测权限。').first()).toBeVisible();
   expect(state.posts).toEqual([]);
 });
 

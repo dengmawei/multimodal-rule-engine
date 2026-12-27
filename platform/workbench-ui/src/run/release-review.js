@@ -53,6 +53,8 @@ function calendarName(calendar){
 
 // 旧接口没有候选集合，继续走原保存稿。声明了集合却缺少依据时不可降级到旧发布路径。
 export function checkRelease(row,space){
+  // 受管运行未开放点规则命令，禁止通过旧版发布或启动路径代办。
+  requireValid(!Object.hasOwn(row,'managedTransfer'));
   for(const version of [row.run,row.published]){
     if(version?.preference!=null)requireValid(Object.hasOwn(preferences,identity(version.preference)));
     calendarName(version?.calendar);

@@ -7,7 +7,9 @@ import {resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
-const [executable,controlPort]=process.argv.slice(2);
+const [executable,option]=process.argv.slice(2);
+const managed=option==='--managed';
+const controlPort=managed?null:option;
 assert.ok(executable,'请指定本机 Nginx 可执行文件');
 if(controlPort)assert.ok(/^\d+$/.test(controlPort)&&Number(controlPort)>0&&Number(controlPort)<=65535);
 const nginx=realpathSync(executable);
@@ -67,8 +69,10 @@ try{
     assert.ok([401,403].includes(response.status),'未取得明确的权限拒绝，不能确认服务可用');
   }else{
     const test=spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',
-      'graph-temperature.spec.mjs','--grep','候选偏好|候选属于|完整接续','--workers=1','--output',dir+'/results'],{
+      managed?'run-monitor.spec.mjs':'graph-temperature.spec.mjs','--grep',managed?'managed-':'候选偏好|候选属于|完整接续',
+      '--workers=1','--output',dir+'/results'],{
       stdio:'inherit',windowsHide:true,env:{...process.env,GRAPH_EVIDENCE:dir+'/evidence',
+        RUN_EVIDENCE:dir+'/evidence',RUN_FIXTURE_PORT:String(upstream),RUN_PROXY_PORT:String(port),
         GRAPH_FIXTURE_PORT:String(upstream),GRAPH_MANAGEMENT_PORT:String(port)}
     });
     const [code]=await once(test,'exit');

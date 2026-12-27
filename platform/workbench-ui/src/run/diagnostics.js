@@ -33,6 +33,7 @@ export function transferPrior(row){
 }
 
 export function transferable(row,action){
+  if(row&&Object.hasOwn(row,'managedTransfer'))return false;
   const report=row?.[action];
   return row?.instance==='RUNNING'&&Array.isArray(row.actions)&&row.actions.includes(action)
     &&report?.from===(row.version??row.run?.version)&&!!report?.to&&report.from!==report.to
@@ -135,6 +136,7 @@ export function checkTransfer(row,previous){
   }
 }
 const labels = {
+  INTERRUPTED:'计算已中断',
   STALE:'观测过期', UNOBSERVED:'未观测', BLOCKED:'已阻断', RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
   INVALIDATED:'明确失效', WAITING_PERIOD:'等待周期',
@@ -238,6 +240,8 @@ export function checkProjection(space,data,previous) {
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
     const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
+    if(old?.runScope===row.runScope&&Object.hasOwn(old,'managedTransfer'))
+      requireValid(Object.hasOwn(row,'managedTransfer'));
     checkTransfer(row,old?.runScope===row.runScope?old:null);
     checkSample(row);
     requireValid(Date.parse(row.observedAt)<=Date.parse(data.observedAt));
@@ -365,12 +369,13 @@ export class RunApi {
 }
 
 export function intentFor(row,action,requestId) {
+  requireValid(!Object.hasOwn(row,'managedTransfer'));
   requireValid(Object.hasOwn(actions,action) && row.actions.includes(action));
   return Object.freeze({...pick(row,['operationId','runScope','version','ownerEpoch','controlRevision']),
     action,requestId:identity(requestId)});
 }
 export function permits(row,intent) {
-  return !!row && row.actions.includes(intent.action) &&
+  return !!row && !Object.hasOwn(row,'managedTransfer') && row.actions.includes(intent.action) &&
     (!Object.hasOwn(transfers,intent.action)||transferable(row,intent.action)) && matches(row,
     pick(intent,['operationId','runScope','version','ownerEpoch','controlRevision']));
 }
