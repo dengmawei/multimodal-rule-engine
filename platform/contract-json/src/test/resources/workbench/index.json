@@ -1,0 +1,172 @@
+{
+  "formatVersion": 2,
+  "fixtureVersion": "2.0.0",
+  "caseId": "unit-temperature-late-reading",
+  "caseVersion": "v2",
+  "sampleVersion": "unit-temperature-late-reading.v2",
+  "clockUnit": "ms",
+  "expectedRef": "unit-temperature-late-reading.v2.csv",
+  "oracleCommit": "72953a43767030b94e0ab96084cbfbb4c0735378",
+  "delivery": {
+    "atMillis": 13000,
+    "before": "diagnostic",
+    "lookupAtMillis": 14000,
+    "lookup": "attempt-lookup",
+    "after": "attempt-confirmed"
+  },
+  "trialEvidence": {
+    "clockScriptId": "late-clock-1",
+    "actualOutputId": "trial-output-1",
+    "sourceEvents": "complete-13",
+    "steps": [
+      {"atMillis": 0, "takeOver": ["s1", "s2"]},
+      {"atMillis": 9000, "takeOver": ["t9"]},
+      {"atMillis": 10000, "cutoff": "TIMELY"},
+      {"atMillis": 12000, "takeOver": ["t5"]},
+      {"atMillis": 13000, "trustedThroughMillis": 10000}
+    ],
+    "outputs": ["timely-10", "complete-12", "complete-13"]
+  },
+  "pages": {
+    "home": "home",
+    "window": "window",
+    "diagnostic": "diagnostic"
+  },
+  "timeline": [
+    {
+      "atMillis": 10000,
+      "timely": "timely-10",
+      "complete": "complete-10"
+    },
+    {
+      "atMillis": 12000,
+      "timely": "timely-12",
+      "complete": "complete-12"
+    },
+    {
+      "atMillis": 13000,
+      "timely": "timely-12",
+      "complete": "complete-13"
+    }
+  ],
+  "commands": {
+    "save": [
+      "save",
+      "save-unknown",
+      "save-lookup",
+      "save-ok"
+    ],
+    "preview": [
+      "preview",
+      "plan"
+    ],
+    "trial": [
+      "trial",
+      "trial-unknown",
+      "trial-lookup",
+      "report"
+    ],
+    "publish": [
+      "publish",
+      "publish-unknown",
+      "publish-lookup",
+      "publish-ok"
+    ],
+    "start": [
+      "start",
+      "start-unknown",
+      "start-lookup",
+      "start-ok"
+    ],
+    "attempt": [
+      "diagnostic",
+      "attempt-lookup",
+      "attempt-confirmed"
+    ]
+  },
+  "owners": {
+    "FE17": [
+      "home",
+      "window",
+      "diagnostic"
+    ],
+    "C80": [
+      "calendar",
+      "errors/calendar_version_missing"
+    ],
+    "C87": [
+      "plan",
+      "errors/trusted_progress_required"
+    ],
+    "C98": [
+      "trial",
+      "report"
+    ],
+    "C100": [
+      "diagnostic",
+      "attempt-lookup",
+      "attempt-confirmed"
+    ],
+    "C101": [
+      "save",
+      "preview",
+      "window",
+      "errors/point_missing"
+    ],
+    "C102": [
+      "publish",
+      "start"
+    ]
+  },
+  "messages": {
+    "window": "v2/window.json",
+    "calendar": "v2/calendar.json",
+    "save": "v2/save.json",
+    "save-conflict": "v2/save-conflict.json",
+    "preview": "v2/preview.json",
+    "plan": "v2/plan.json",
+    "trial": "v2/trial.json",
+    "report": "v2/report.json",
+    "publish": "v2/publish.json",
+    "start": "v2/start.json",
+    "save-unknown": "v2/save-unknown.json",
+    "save-lookup": "v2/save-lookup.json",
+    "save-ok": "v2/save-ok.json",
+    "publish-unknown": "v2/publish-unknown.json",
+    "publish-lookup": "v2/publish-lookup.json",
+    "publish-ok": "v2/publish-ok.json",
+    "start-unknown": "v2/start-unknown.json",
+    "start-lookup": "v2/start-lookup.json",
+    "start-ok": "v2/start-ok.json",
+    "trial-lookup": "v2/trial-lookup.json",
+    "trial-unknown": "v2/trial-unknown.json",
+    "errors/point_missing": "v2/errors/point_missing.json",
+    "errors/graph_revision_conflict": "v2/errors/graph_revision_conflict.json",
+    "errors/trusted_progress_required": "v2/errors/trusted_progress_required.json",
+    "errors/calendar_version_missing": "v2/errors/calendar_version_missing.json",
+    "errors/request_conflict": "v2/errors/request_conflict.json",
+    "errors/target_unknown": "v2/errors/target_unknown.json",
+    "errors/access_denied": "v2/errors/access_denied.json",
+    "home": "v2/home.json",
+    "timely-10": "v2/timely-10.json",
+    "complete-10": "v2/complete-10.json",
+    "timely-12": "v2/timely-12.json",
+    "complete-12": "v2/complete-12.json",
+    "complete-13": "v2/complete-13.json",
+    "diagnostic": "v2/diagnostic.json",
+    "attempt-lookup": "v2/attempt-lookup.json",
+    "attempt-confirmed": "v2/attempt-confirmed.json",
+    "zero": "v2/zero.json",
+    "partial": "v2/partial.json",
+    "missing": "v2/missing.json",
+    "expired": "v2/expired.json"
+  },
+  "reviewCases": "v2/reviews.json",
+  "invalidCases": "v2/invalid.json",
+  "legacy": {
+    "draft": "v1/draft.json",
+    "readOnly": "v1/read-only.json",
+    "save": "v1/save.json",
+    "receipt": "v1/receipt.json"
+  }
+}

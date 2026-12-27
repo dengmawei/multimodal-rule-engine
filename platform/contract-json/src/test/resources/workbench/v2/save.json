@@ -1,0 +1,80 @@
+{
+  "formatVersion": 2,
+  "kind": "save",
+  "data": {
+    "request": {
+      "action": "SAVE",
+      "base": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "7"
+      },
+      "requestId": "save-1"
+    },
+    "draft": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "7"
+      },
+      "editSequence": 19,
+      "title": "机组轴温窗口均值",
+      "objectId": "U01",
+      "asset": {
+        "spaceId": "demo",
+        "resourceId": "U01",
+        "publishedVersion": "3",
+        "origin": "RULE_SPECIFIED"
+      },
+      "calendar": null,
+      "inputs": [
+        {
+          "deviceId": "D1",
+          "businessPointId": "D1.temperature",
+          "fieldPath": "/temperature",
+          "type": "FLOAT64",
+          "unit": "℃",
+          "from": {
+            "nodeId": "points",
+            "portId": "D1.temperature"
+          },
+          "to": {
+            "nodeId": "window",
+            "portId": "D1"
+          }
+        },
+        {
+          "deviceId": "D2",
+          "businessPointId": "D2.temperature",
+          "fieldPath": "/temperature",
+          "type": "FLOAT64",
+          "unit": "℃",
+          "from": {
+            "nodeId": "points",
+            "portId": "D2.temperature"
+          },
+          "to": {
+            "nodeId": "window",
+            "portId": "D2"
+          }
+        }
+      ],
+      "output": {
+        "nodeId": "window",
+        "portId": "mean"
+      },
+      "downstream": [
+        {
+          "nodeId": "outputs",
+          "portId": "temperature"
+        }
+      ],
+      "method": "TIME_WEIGHTED_THEN_EQUAL",
+      "windowMillis": 10000,
+      "validityMillis": 15000,
+      "minimumCoveragePercent": 100,
+      "minimumMembers": 2,
+      "editorStateJson": "{\"selectedNodeId\":\"window\",\"positions\":{\"window\":{\"x\":320,\"y\":120}}}"
+    }
+  }
+}

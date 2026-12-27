@@ -1,0 +1,66 @@
+{
+  "formatVersion": 2,
+  "kind": "observation",
+  "data": {
+    "context": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "zero",
+        "graphRevision": "8"
+      },
+      "runId": "run-zero",
+      "objectId": "example",
+      "sourceId": "source-1",
+      "nodeId": "window",
+      "eventId": "s2",
+      "startMillis": 0,
+      "endMillis": 10000,
+      "observedAtMillis": 10000
+    },
+    "branch": "TIMELY",
+    "cutoffMillis": 10000,
+    "trustedThroughMillis": null,
+    "finalizedAtMillis": 10000,
+    "result": {
+      "state": "FINAL",
+      "completeness": "AS_RECEIVED",
+      "value": 0,
+      "unit": "℃",
+      "reason": "单泵实际温度为零。",
+      "resultKey": "zero-0",
+      "resultRevision": "1"
+    },
+    "members": [
+      {
+        "deviceId": "D2",
+        "objectId": "P102",
+        "currentEventId": "s2",
+        "coveredMillis": 10000,
+        "mean": 0,
+        "segments": [
+          {
+            "eventId": "s2",
+            "startMillis": 0,
+            "endMillis": 10000
+          }
+        ]
+      }
+    ],
+    "expectedMembers": 1,
+    "samples": [
+      {
+        "eventId": "s2",
+        "deviceId": "D2",
+        "sampledAtMillis": 0,
+        "receivedAtMillis": 0,
+        "takenOverAtMillis": 0,
+        "validUntilMillis": 15000,
+        "value": 0,
+        "included": true,
+        "reason": "前值保持至接替或窗尾。"
+      }
+    ],
+    "computation": "NOT_OBSERVED",
+    "targets": []
+  }
+}

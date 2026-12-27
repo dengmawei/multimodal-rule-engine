@@ -1,0 +1,27 @@
+{
+  "formatVersion": 2,
+  "kind": "publish",
+  "data": {
+    "request": {
+      "action": "PUBLISH",
+      "base": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "requestId": "publish-1"
+    },
+    "plan": {
+      "graph": {
+        "spaceId": "demo",
+        "graphId": "temperature",
+        "graphRevision": "8"
+      },
+      "planFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "resourceSnapshotId": "assets-3"
+    },
+    "reportId": "trial-report-1",
+    "controlRevision": "2"
+  }
+}

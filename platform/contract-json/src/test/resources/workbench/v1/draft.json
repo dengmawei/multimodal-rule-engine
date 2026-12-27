@@ -1,0 +1,11 @@
+{
+  "graphId": "temperature",
+  "revision": "7",
+  "title": "旧草稿",
+  "graphJson": "{\"nodes\":[{\"nodeId\":\"sensor\",\"packageDigest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"operatorType\":\"sensor\",\"catalogGeneration\":\"3\",\"configJson\":\"{\\\"unknown\\\":{\\\"threshold\\\":0.1234567890123456789}}\"}],\"edges\":[]}",
+  "editorStateJson": "{\"positions\":{},\"extension\":{\"precision\":0.1234567890123456789,\"future\":[\"keep\"]}}",
+  "analysis": {
+    "status": "PARTIAL",
+    "diagnostics": []
+  }
+}

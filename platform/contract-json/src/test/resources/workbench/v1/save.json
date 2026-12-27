@@ -1,0 +1,7 @@
+{
+  "saveId": "legacy-1",
+  "expectedRevision": "7",
+  "title": "新标题",
+  "graphJson": "{\"nodes\":[{\"nodeId\":\"sensor\",\"packageDigest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"operatorType\":\"sensor\",\"catalogGeneration\":\"3\",\"configJson\":\"{\\\"unknown\\\":{\\\"threshold\\\":0.1234567890123456789}}\"}],\"edges\":[]}",
+  "editorStateJson": "{\"positions\":{},\"extension\":{\"precision\":0.1234567890123456789,\"future\":[\"keep\"]}}"
+}

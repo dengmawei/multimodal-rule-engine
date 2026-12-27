@@ -1,0 +1,12 @@
+{
+  "formatVersion": 2,
+  "kind": "attemptLookup",
+  "data": {
+    "spaceId": "demo",
+    "runId": "run-1",
+    "targetId": "B",
+    "bindingRevision": "2",
+    "effectId": "effect-B",
+    "attemptId": "B-1"
+  }
+}
