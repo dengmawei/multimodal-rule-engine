@@ -211,6 +211,50 @@ def timings(batches, start, end):
                 limitingStage=max(stages, key=lambda k: stages[k]["sum"]) if measured and "postsA" not in end else None)
 
 
+def profile(supply, stages, start, end):
+    """按首条计量偏移配对。取数完成可早于回调，不能把两者之差截为零后当作消费延迟。"""
+    samples = {}
+    total = start["rate"] * start["seconds"]
+    burst = min(50, start["rate"] // 100)
+    last_saved = count = 0
+
+    def add(name, value):
+        require(value >= 0, "负耗时 " + name)
+        samples.setdefault(name, array("Q")).append(value)
+
+    for source in supply:
+        i, planned, sent, tail, callback = (int(source[k]) for k in
+            ("first", "plannedNs", "firstSendNs", "lastSendNs", "lastCallbackNs"))
+        require(i == count and i < total and planned == i * 10**9 // start["rate"]
+                and planned <= sent <= tail <= callback, "供给时标或偏移异常")
+        add("firstLagNs", sent - planned)
+        add("lastLagNs", tail - (i + BATCH - burst) * 10**9 // start["rate"])
+        add("lastBrokerNs", callback - tail)
+        count += BATCH
+        if i >= end["committed"]:
+            continue
+
+        row = next(stages, None)
+        require(row is not None and int(row["first"]) == i, "缺少计算批或批次错位")
+        values = {k: int(v) for k, v in row.items() if k != "first"}
+        fetched, saved = values.pop("fetchedNs"), values.pop("savedNs")
+        require(tail <= fetched <= saved and last_saved <= saved
+                and values["drainNs"] <= values["rotationNs"]
+                and values["kafkaNs"] + values["recheckNs"] <= values["writeNs"], "计算时标异常")
+        last_saved = saved
+        # 首条等待含凑齐一批，末条等待扣除组批供给间隔。等待前驱可能与上一批写入重叠。
+        add("firstToFetchNs", fetched - sent)
+        add("lastToFetchNs", fetched - tail)
+        add("firstToCommitNs", saved - sent)
+        for name, value in values.items():
+            add(name, value)
+
+    require(count == total and next(stages, None) is None, "供给或提交数量异常")
+    for stage, cost in (("kafkaNs", "computeKafkaNs"), ("recheckNs", "computeRecheckNs")):
+        require(sum(samples.get(stage, ())) == end["costs"][cost], "计算日志事务时间不符")
+    return {name: dict(sum=sum(values), p99=p99(values), max=max(values)) for name, values in samples.items()}
+
+
 def report(folder):
     start, end, env = (document(folder, name) for name in ("start", "end", "environment"))
     batch = "-Dload.batch=true" in env["flags"]
@@ -242,6 +286,8 @@ def report(folder):
     curve = check_curve(list(rows(folder, "curve")), start, end, total)
     targets = (batch_reconcile if batch else reconcile)(rows(folder, "receipts"), start, end, total)
     timing = timings(list(rows(folder, "batches")), start, end)
+    if "-Dload.stages=true" in env["flags"]:
+        timing["profile"] = profile(rows(folder, "supply"), rows(folder, "stages"), start, end)
     if "-Dload.recover=true" in env["flags"]:
         recovery = document(folder, "recovery")
         require(batch and total <= 100000 and all(t["confirmed"] == total for t in targets.values())
@@ -281,6 +327,13 @@ def archive(folder, dest, sample=False):
             shutil.copyfile(folder / name, dest / name)
     if (folder / "segments.csv").is_file():
         shutil.copyfile(folder / "segments.csv", dest / "segments.csv")
+    if "profile" in result:
+        for name in ("stages", "supply"):
+            with (folder / (name + ".csv")).open("rb") as source, gzip.GzipFile(
+                    dest / (name + ".csv.gz"), "wb", mtime=0) as target:
+                shutil.copyfileobj(source, target)
+        require(profile(rows(dest, "supply"), rows(dest, "stages"), document(dest, "start"),
+                        document(dest, "end")) == result["profile"], "阶段归档回读不符")
     if "recovery" in result:
         shutil.copyfile(folder / "recovery.json", dest / "recovery.json")
     if (folder / "broker.json").is_file():

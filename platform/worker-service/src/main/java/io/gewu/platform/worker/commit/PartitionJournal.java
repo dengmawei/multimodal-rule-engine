@@ -244,15 +244,29 @@ public final class PartitionJournal implements AutoCloseable {
 
   /** 订阅槽只允许由点流接管入口写入。提交前再核验读权，不在两个分区锁间交叉等待。 */
   Decision submit(PartitionBatch batch, Runnable checkRead) {
+    return submit(batch, checkRead, null);
+  }
+
+  /** 仅供本机剖析。调用线程独占，成功返回后采集，不在分区锁内回调观测者或输出日志。 */
+  static final class SubmitTiming {
+    long referenced, validated, prepared, acquired, checked, written, installed;
+  }
+
+  Decision submit(PartitionBatch batch, Runnable checkRead, SubmitTiming timing) {
     // 仅使用调用方已持有的不可变原批做摘要和编解码，可与上一轮的交付事务并行。
     // 准备不产生事务；许可、前驱、读权和容量仍在分区锁内按实时状态逐项核验。
     var ref = batch.reference();
+    if (timing != null) timing.referenced = System.nanoTime();
     var entry = new Entry(Entry.FORMAT, batch.writer(), ref.result(), batch);
+    if (timing != null) timing.validated = System.nanoTime();
     var prepared = log.prepare(entry);
-    return commit(entry, ref, checkRead, prepared);
+    if (timing != null) timing.prepared = System.nanoTime();
+    return commit(entry, ref, checkRead, prepared, timing);
   }
 
-  private synchronized Decision commit(Entry entry, Attempt ref, Runnable checkRead, Consumer<Runnable> prepared) {
+  private synchronized Decision commit(Entry entry, Attempt ref, Runnable checkRead,
+                                       Consumer<Runnable> prepared, SubmitTiming timing) {
+    if (timing != null) timing.acquired = System.nanoTime();
     var batch = entry.batch();
     writable();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
@@ -270,6 +284,7 @@ public final class PartitionJournal implements AutoCloseable {
     ledger.checkCapacity(batch);
 
     // 同分区只有一个事务在途。失联后封存整个会话，禁止用本地旧头推断未提交。
+    if (timing != null) timing.checked = System.nanoTime();
     stopped = true;
     try {
       prepared.accept(() -> {
@@ -278,9 +293,11 @@ public final class PartitionJournal implements AutoCloseable {
         if (checkRead != null) checkRead.run();
         if (points != null) points.authorize(batch);
       });
+      if (timing != null) timing.written = System.nanoTime();
       install(entry);
       if (points != null) points.install(batch);
       stopped = false;
+      if (timing != null) timing.installed = System.nanoTime();
       return new Decision(ref, Outcome.COMMITTED);
     } catch (RuntimeException failure) {
       throw new Uncertain(ref, failure);
