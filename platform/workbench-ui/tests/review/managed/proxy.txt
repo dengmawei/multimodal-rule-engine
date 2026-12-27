@@ -1,0 +1,29 @@
+--managed / fixed responses
+nginx.conf SHA256 B27DF22B02FD7ACC546709EE8DD2F71C2EFEA356506765BAC846411FC0D19A26
+GET /api/t05/spaces/plant/operator-access 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/t05/spaces/plant/operator-access 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/t05/spaces/plant/operator-access 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 200 200
+GET /api/control/spaces/plant/runs 403 403
+GET /api/t05/spaces/plant/operator-access 200 200
+18084 / live probe
+nginx.conf SHA256 9F3EF9555B52C2AB449843DEC3C8146BC780F96F53F8987E0D03FC103670B140
+GET /api/control/spaces/demo/runs 502 502
+2026/12/27 19:31:54 [error] 32196#2752: *1 connect() failed (10061: No connection could be made because the target machine actively refused it) while connecting to upstream, client: 127.0.0.1, server: , request: "GET /api/control/spaces/demo/runs HTTP/1.1", upstream: "http://127.0.0.1:18084/api/control/spaces/demo/runs", host: "127.0.0.1:63910"
+18084 / live probe
+nginx.conf SHA256 D9F741C82EFDF42E3E78B03F580EE8D96779C2C958E00599A1897F084F5F7005
+GET /api/control/spaces/demo/runs 502 502
+2026/12/27 19:37:10 [error] 28760#28712: *1 connect() failed (10061: No connection could be made because the target machine actively refused it) while connecting to upstream, client: 127.0.0.1, server: , request: "GET /api/control/spaces/demo/runs HTTP/1.1", upstream: "http://127.0.0.1:18084/api/control/spaces/demo/runs", host: "127.0.0.1:63818"
