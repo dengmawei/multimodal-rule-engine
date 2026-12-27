@@ -55,3 +55,9 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 第二轮仍为首版 Worker，运行 run-d309aaf8-c55d-4c4c-b681-fa28388b2a83 的三分区原点已签发，首次 /channel 返回 400 WORKER_REQUEST_INVALID，原 prepare 再查为 START，修订 1。登记流要求 de、nde 两个字段，脚本只发 de，违反完整报文契约。更正为同时提供非驱动端 18 ℃，它不能参与所选 de 均值。第二轮未计成功。
 
 2cabda9 纳入 Worker 0b4049c 的正式实现与复算脚本。联验控制 9 项、Worker 27 项通过。独立 Kafka 对账得及时前缀完整时 28 ℃，及时分支迟到时 26 ℃ 且 late=1，两轮均为 6/6/2 帧，第 4 个窗口提交丢回执后查证通过。采样复算仍为 37 帧、16 个独立效果、7 个原点。此专项目标及控制签发受控，不能替代整机结果或 STRICT 验收。
+
+## 窗口及时截止整机收据
+
+按 README 的 WINDOW 通道命令运行 d247e991e43da810d8105081693fbf8ae3b4f2fb 四服务制品，含 Worker 0b4049c。见 [原始脱敏结果](samples/window-channel.json)。图 d159f8c1-fd22-4a5b-a840-3b53a71e991c 修订 1 以 V1 发布，父运行 run-656b3a1a-9100-43d1-a52d-22409aca2c22 确认 RUNNING。独立的受管命令 prepare 获 START，三阶段各 p0。
+
+同一 Kafka 主题首三条原报后，两个成员分别获 [0,10000) 截止，第四条原报在截止后抵达。预期与实测均为 source、window、equal 各提交 6、6、2 帧，末端同窗 26 ℃，迟到 1 笔。原意向、通道重读和进度查询一致，撤权后拒绝重启通道。该运行仅覆盖 TIMELY 与 DISCARD_AUDITED，不计作 STRICT、外部交付、点订阅或原始备份验收。
