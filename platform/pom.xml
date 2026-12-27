@@ -27,6 +27,7 @@
     <module>asset-service</module>
     <module>worker-service</module>
     <module>operator-examples/period-aggregate</module>
+    <module>operator-examples/window-aggregation</module>
     <module>operator-examples/group-temperature</module>
     <module>operator-examples/field-calculation</module>
     <module>operator-examples/member-aggregation</module>
