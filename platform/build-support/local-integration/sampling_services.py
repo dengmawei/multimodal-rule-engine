@@ -156,6 +156,9 @@ def modes(tools):
 def exercise(env):
     managed, channel = modes(env.tools)
     db, _ = mysql(env, acquisition=True)
+    if channel and getattr(env.tools, "redis", None):
+        from storage import cache
+        cache(env)
     endpoint, cluster = start_broker(env)
     topic = SCENARIO.lower() + "-" + env.id
     admin = AdminClient({"bootstrap.servers": endpoint})
@@ -174,6 +177,14 @@ def exercise(env):
     worker_key, bridge = secret(), secret()
     extra, creds = receivers(env, [("A", "7", 1 if channel else 0)])
     control_connections = {}
+    archive = None
+    backup = {}
+    if channel and getattr(env.tools, "clickhouse_port", None):
+        from managed_services import RawProbe
+        source = "kafka." + cluster + "." + topic_instance(env, topic)
+        archive = RawProbe(env, env.tools.clickhouse_port, space, source, endpoint, topic)
+        backup = archive.config
+        extra += "gewu.acquisition.backup-worker-id=pressure-worker\n"
     worker_connections = {}
     channel_config = ""
     if channel:
@@ -206,7 +217,7 @@ gewu.worker-runtime.recovery-bytes=16777216
     _, worker = registry.service("worker", channel_config + worker_limits + """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
 gewu.worker-preparation.point-capabilities=""" + ",".join(CAPS) + "\n",
-                                 {"gewu.worker-preparation.runtime-file": runtime.as_posix()})
+                                 {"gewu.worker-preparation.runtime-file": runtime.as_posix()} | backup)
     identity = worker_host(worker, worker_key)
     check(set(identity["capabilities"]) == set(CAPS) and identity["availableSlots"] == 1, "wrong host")
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
@@ -347,9 +358,11 @@ gewu.managed-runs.grants={encode([policy])}
     (folder / "lookup-resumed").touch()
     writer = Producer({"bootstrap.servers": endpoint})
     offsets = []
+    payloads = []
     for index, member in enumerate(["101", "102"] if REALTIME else ["101", "101"]):
         values = {"temp": 20.0 + index * 10} if REALTIME else {"inlet": 0.5, "outlet": [1.2, 1.3][index]}
         raw = encode(dict(deviceId="D" + member, timestamp=int(time.time()*1000), properties=values))
+        payloads.append(raw.encode())
         writer.produce(topic, raw.encode(), partition=0,
                        on_delivery=lambda error, record: offsets.append(-1 if error else record.offset()))
         check(writer.flush(10) == 0, "uncommitted source")
@@ -377,6 +390,27 @@ gewu.managed-runs.grants={encode([policy])}
     check({t["targetId"]: t["confirmed"] for row in stages for t in row["targets"]} ==
           {target["id"]: 2 for target in rows}, "target projection")
     env.record("progress", **progress)
+    positions = [lane for row in stages if row.get("source") for lane in row["source"]["lanes"]]
+    check(positions and all(lane["partition"] == 0 and int(lane["next"]) == 2 for lane in positions),
+          "ingress position missing")
+    attempts = []
+    for row in stages:
+        for receipt in row["window"]["attempts"]:
+            original = receipt["original"]
+            probe = (progress_path.removesuffix("/progress") + "/targets/{targetId}/bindings/{bindingRevision}"
+                     "/effects/{effectId}/attempts/{attemptId}").format(**original)
+            message = call(api, tokens["reviewer"], probe)
+            check(message["kind"] == "attemptReceipt" and message["data"]["original"] == original
+                  and message["data"]["receipt"] == "CONFIRMED", "attempt projection mismatch")
+            attempts.append(message["data"])
+    check(len(attempts) == len(rows), "target original missing")
+    env.record("attempts", receipts=attempts)
+    if backup:
+        def source_observation():
+            return call(api, tokens["reviewer"], "/api/control/spaces/" + space + "/acquisition/source?topic=" + topic)
+        archive.verify(env, source_observation, payloads)
+        check(all(row["backup"]["observation"]["state"] == "ENABLED" and
+                  row["backup"]["observation"]["committedAt"] is not None for row in stages), "missing backup")
     effects = observed["effects"]
     sends = [row for row in effects if row["target"] == "A" and row["operation"] == "SEND"]
     lookup, = [row for row in effects if row["operation"] == "LOOKUP"]
@@ -397,6 +431,15 @@ gewu.managed-runs.grants={encode([policy])}
               and [r["confirmed"] for r in effects if r["target"] == "dp"] == [1, 1], "subscription mismatch")
     env.record("verified", values=actual, httpPuts=len(put), originalGets=1, sourceOffsets=offsets,
                subscribed=observed["subscribed"])
+    stop_path = "/commands/revoke"
+    decision = control(stop_path, dict(revision=view["revision"], operation="REVOKE",
+                                      version=None, fingerprint=None, confirmed=True))
+    check(control(stop_path) == decision and decision["result"] == "INTERRUPTED"
+          and control("")["interrupted"] and control(path) == signed, "original decision changed on revoke")
+    refused = call(api, tokens["reviewer"], route + "/channel", b"", status=409)
+    check(refused["code"] in ("RUN_PREPARATION_REQUIRED", "RUN_PREPARATION_EXPIRED")
+          and (folder / "put-requests.log").read_text().splitlines() == put, "revoked channel wrote again")
+    env.record("revoked", result=decision["result"], blocked=refused["code"], original=signed["result"])
 
 
 if __name__ == "__main__":
@@ -406,6 +449,8 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
     parser.add_argument("--channel", action="store_true")
+    parser.add_argument("--redis", type=Path)
+    parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     args = parser.parse_args()
     SCENARIO = args.scenario
     REALTIME = SCENARIO == "REALTIME"

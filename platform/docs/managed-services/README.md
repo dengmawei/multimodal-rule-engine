@@ -94,4 +94,6 @@ python -B -X utf8 worker-service/src/test/scenarios/runtime-sampling/reconcile_s
 4. 同一 managed-runs/{operationId} 后接 /channel。POST 空请求体启动本次有界接管，GET 只读当前会话回执。需要 RUN_START、RUN_VIEW、SAMPLE_RESULT_READ 和明确的 payload.value 白名单。仅支持单源物理分区、逐阶段一个 p0、最多一个点目标及独立订阅，最多 32 条输入。原调度返回未知时先核实原记录，禁止重建日志或另发新命令。未取得控制意向与原帧一致证明时不提供成功读数。
 5. GET /api/control/spaces/{space}/runs/{operationId}/progress 查询当前观察区间。各阶段取末次提交头和对应的交付尝试，累计确认数按目标另列。区间是本次接管的实测始末，没有生成业务聚合窗口。未接入或未测得的值保留空，不能解释为零积压。采样值与原文不从进度接口返回。
 
-只适用于隔离服务配置，未提供持续调度、控制端重启后自动恢复已激活的通道或跨宿主迁移。原日志与受管权威表须保留以便查证。
+如需同批原始备份，在 --channel 命令追加 --redis $env:GEWU_TEST_REDIS_SERVER --clickhouse-port $env:RAW_TEST_PORT。按上节提供专用回环 ClickHouse，脚本在独立临时库核对本批全部原始位置和内容、消费组位置以及固定 Worker 回执。Redis 只校验隔离实例、鉴权和键空间，恢复证据需另跑 RuntimeRecoveryIT。未选此项时不得把独立备份收据移植为本次运行的备份结论。
+
+通道联验的最后一步撤回受管写权并再次回读初始命令，检查同通道请求被拒绝且无新增 PUT。已撤销的运行不能继续写入。固定宿主在事务外回收写者和子槽，失联等待原命令查证。只适用于隔离服务配置，未提供持续调度、控制端重启后自动恢复已激活的通道或跨宿主迁移。原日志与受管权威表须保留以便查证。

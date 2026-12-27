@@ -37,6 +37,7 @@ public final class SamplingPump implements AutoCloseable {
   private final Map<Partition, DeliveryJournal.Binding> sinks = new LinkedHashMap<>();
   private final Deque<AutoCloseable> resources = new ArrayDeque<>();
   private final List<Effect> effects = new ArrayList<>();
+  private final List<SamplingChannel.Lane> positions = new ArrayList<>();
   private PointSubscription subscriber;
   private PointEndpoint point;
   private PartitionJournal consumer;
@@ -280,6 +281,13 @@ public final class SamplingPump implements AutoCloseable {
         if (!request.commit(read.get(), this::retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
       }
     }
+    for (var branch : subscription.branches()) {
+      var status = ingress.status(branch.branchId());
+      for (var row : status.positions())
+        positions.add(new SamplingChannel.Lane(branch.branchId().value(), row.lane().partition(),
+            row.lane().device().value(), row.next(), row.firstReceivedAtMillis(), row.progressMillis(),
+            row.idle(), status.blocking().contains(row.lane())));
+    }
     return ingress.next().get(storage.sourcePartition());
   }
 
@@ -377,6 +385,7 @@ public final class SamplingPump implements AutoCloseable {
     var values = subscriber == null ? List.<String>of() : subscribed();
     var heads = stages.stream().map(this::measure).toList();
     return new Result(digest(), nextOffset, heads, List.copyOf(effects),
-        subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis());
+        subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis(),
+        List.copyOf(positions));
   }
 }
