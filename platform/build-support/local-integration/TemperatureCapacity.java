@@ -24,6 +24,7 @@ import org.apache.kafka.common.serialization.*;
 public final class TemperatureCapacity implements PartitionJournal.Access {
   private static final int BATCH = 100;
   private static final boolean PIPELINE = Boolean.getBoolean("load.batch");
+  private static final boolean PROFILE = Boolean.getBoolean("load.stages");
   private static final int INPUT_RATE = Integer.getInteger("load.rate", RATE);
   private static final int BURST = Math.min(50, INPUT_RATE / 100);
   private static final int WINDOW = 2000;
@@ -43,6 +44,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private final AtomicInteger received = new AtomicInteger();
   private int deadlineReceived, deadlineCommitted;
   private final long[] sends;
+  private final long[] receivedAt;
   private volatile int issued, committed, ackA, ackB;
   private volatile long start, finish, cutoff;
   private final long[] brokerUs = new long[60_001];
@@ -56,6 +58,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private HttpDelivery http;
   private List<ReceiptPeer> peers;
   private BufferedWriter batches, receipts, curve;
+  private BufferedWriter stages;
 
   TemperatureCapacity(String[] args) throws Exception {
     folder = Path.of(args[0]);
@@ -67,6 +70,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       throw new IllegalArgumentException("invalid profile");
     total = seconds * INPUT_RATE;
     sends = new long[total];
+    receivedAt = PROFILE ? new long[total / BATCH] : null;
     load = new TemperatureLoad(scenario.equals("hot"));
   }
 
@@ -113,6 +117,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
             failure.compareAndSet(null, new IllegalStateException("offset gap " + index));
           else {
             long now = System.nanoTime();
+            if (PROFILE && (index + 1) % BATCH == 0) receivedAt[index / BATCH] = now;
             long elapsed = us(now - sends[index]);
             if (now <= finish) deadlineReceived = index + 1;
             brokerUs[(int) Math.min(elapsed / 1000, brokerUs.length - 1)]++;
@@ -241,6 +246,11 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private void collect(int sign) {
     collect("compute", log.computation, sign);
     collect("delivery", log.delivery, sign);
+    if (PROFILE) {
+      costs.merge("reserveNs", log.delivery.reserveNanos * sign, Long::sum);
+      costs.merge("settleNs", log.delivery.settleNanos * sign, Long::sum);
+      costs.merge("combinedNs", log.delivery.combinedNanos * sign, Long::sum);
+    }
   }
 
   private void collect(String name, KafkaBatchLog.Timing timing, int sign) {
@@ -253,13 +263,14 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   }
 
   /** 仅容量夹具切段。旧日志留在同一 broker，待两端逐笔核账清零才换卷，源偏移、前驱摘要和均温状态连续。 */
-  private void rotate() throws Exception {
+  private void rotate(Trace trace) throws Exception {
     long before = System.nanoTime();
     while (ackA != committed || ackB != committed) {
       check();
       if (System.nanoTime() >= cutoff) return;
       Thread.sleep(1);
     }
+    if (trace != null) trace.drain = System.nanoTime() - before;
     for (var peer : peers) {
       var backlog = http.backlog(peer.target.targetId());
       assertEquals(0, backlog.outstanding());
@@ -276,12 +287,30 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     base = committed;
     open(new Boundary(partition, 0, consumed, head.frameDigest()));
     collect(-1);
-    costs.merge("rotateNs", System.nanoTime() - before, Long::sum);
+    long elapsed = System.nanoTime() - before;
+    costs.merge("rotateNs", elapsed, Long::sum);
+    if (trace != null) trace.rotation = elapsed;
   }
 
-  private record Candidate(List<TemperatureLoad.Computed> rows, long elapsed) {}
+  // 供给回调与消费可以乱序观察。回调只在发送线程退出后读取，禁止用它阻塞下一批。
+  private void supply() throws IOException {
+    try (var file = csv(folder, "supply.csv", "first,plannedNs,firstSendNs,lastSendNs,lastCallbackNs")) {
+      for (int i = 0; i < total; i += BATCH) {
+        file.write(i + "," + SECONDS.toNanos(i) / INPUT_RATE + "," + (sends[i] - start)
+            + "," + (sends[i + BATCH - 1] - start) + "," + (receivedAt[i / BATCH] - start) + "\n");
+      }
+    }
+  }
 
-  private Candidate compute(List<String> messages, int startOffset) {
+  /** 消费线程填写取数与候选部分，交给唯一提交线程后不再修改。相对单调时钟以 ns 记录。 */
+  private static final class Trace {
+    long poll, fetched, capacity, calculated, queued, running, rotation, drain;
+    final PartitionJournal.SubmitTiming submit = new PartitionJournal.SubmitTiming();
+  }
+
+  private record Candidate(List<TemperatureLoad.Computed> rows, long elapsed, Trace trace) {}
+
+  private Candidate compute(List<String> messages, int startOffset, Trace trace) {
     long begin = System.nanoTime();
     var targets = peers.stream().map(peer -> peer.target).toList();
     var computed = new ArrayList<TemperatureLoad.Computed>();
@@ -290,12 +319,16 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       var row = load.compute(offset, body, run, targets);
       computed.add(row);
     }
-    return new Candidate(computed, System.nanoTime() - begin);
+    long end = System.nanoTime();
+    if (trace != null) trace.calculated = end;
+    return new Candidate(computed, end - begin, trace);
   }
 
   private void process(Candidate candidate, boolean warm) throws Exception {
+    var trace = candidate.trace();
     if (PIPELINE && !warm) {
-      if (committed - base == SEGMENT) rotate();
+      if (trace != null) trace.running = System.nanoTime();
+      if (committed - base == SEGMENT) rotate(trace);
       if (System.nanoTime() >= cutoff) return;
     }
     long begin = System.nanoTime();
@@ -306,9 +339,11 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     var second = new HashMap<>(first);
     var batch = new PartitionBatch(owner, predecessor, new Identity("batch-" + consumed), VERSION,
         computed.stream().map(TemperatureLoad.Computed::step).toList());
+    long kafkaBefore = log.computation.kafkaNanos;
+    long recheckBefore = log.computation.recheckNanos;
     long prepared = System.nanoTime();
     long computeUs = us(candidate.elapsed() + prepared - begin);
-    var decision = journal.submit(batch);
+    var decision = trace == null ? journal.submit(batch) : journal.submit(batch, null, trace.submit);
     assertEquals(Outcome.COMMITTED, decision.outcome());
     predecessor = decision.attempt().result();
     long saved = System.nanoTime();
@@ -319,6 +354,17 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     if (PIPELINE && !warm) {
       pumps.get(0).ready.add(new Submitted(first, saved));
       pumps.get(1).ready.add(new Submitted(second, saved));
+      if (trace != null) {
+        var t = trace.submit;
+        stages.write((committed - BATCH) + "," + trace.poll + "," + (trace.fetched - start)
+            + "," + trace.capacity + "," + candidate.elapsed() + "," + (trace.queued - trace.calculated)
+            + "," + (trace.running - trace.queued) + "," + trace.rotation + "," + trace.drain
+            + "," + (prepared - begin) + "," + (t.referenced - prepared) + "," + (t.validated - t.referenced)
+            + "," + (t.prepared - t.validated) + "," + (t.acquired - t.prepared) + "," + (t.checked - t.acquired)
+            + "," + (t.written - t.checked) + "," + (log.computation.kafkaNanos - kafkaBefore)
+            + "," + (log.computation.recheckNanos - recheckBefore) + "," + (t.installed - t.written)
+            + "," + (saved - start) + "\n");
+      }
       batches.write("measure," + consumed + "," + computed.size() + "," + computeUs
           + "," + us(saved - prepared) + ",0,0," + (committed - Math.min(ackA, ackB)) + "\n");
       return;
@@ -372,7 +418,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
         rows.add(new String(record.value(), UTF_8));
         if (rows.size() == BATCH) {
           if (System.nanoTime() >= timeout) return;
-          process(compute(rows, consumed), warm);
+          process(compute(rows, consumed, null), warm);
           if (System.nanoTime() >= timeout) return;
           rows.clear();
         }
@@ -388,26 +434,40 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     var rows = new ArrayList<String>(BATCH);
     int next = DEVICES;
     long blocked = 0;
+    long polling = 0;
     try {
       while (next < DEVICES + total && System.nanoTime() < cutoff) {
         check();
-        for (var record : reader.poll(Duration.ofMillis(200))) {
+        long pollingAt = System.nanoTime();
+        var records = reader.poll(Duration.ofMillis(200));
+        // 预热后有意留出的 1 秒不属于计量期取数等待。
+        polling += Math.max(0L, System.nanoTime() - Math.max(start, pollingAt));
+        for (var record : records) {
           assertEquals(next + rows.size(), record.offset());
           rows.add(new String(record.value(), UTF_8));
           if (rows.size() < BATCH) continue;
 
           // 在途提交也占用额度，同键热点须等两个目标都腾出完整一批。
           long before = System.nanoTime();
+          var trace = PROFILE ? new Trace() : null;
+          if (trace != null) {
+            trace.poll = polling;
+            trace.fetched = before;
+          }
+          polling = 0;
           while (next - DEVICES - Math.min(ackA, ackB) > WINDOW - BATCH && System.nanoTime() < cutoff) {
             check();
             if (pending.isDone()) pending.get();
             Thread.sleep(1);
           }
-          blocked += System.nanoTime() - before;
+          long wait = System.nanoTime() - before;
+          blocked += wait;
+          if (trace != null) trace.capacity = wait;
           if (System.nanoTime() >= cutoff) return;
-          var candidate = compute(rows, next);
+          var candidate = compute(rows, next, trace);
           pending.get();
           check();
+          if (trace != null) trace.queued = System.nanoTime();
           pending = writer.submit(() -> {
             process(candidate, false);
             return null;
@@ -480,6 +540,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       check();
       long end = reader.endOffsets(List.of(source)).get(source);
       assertEquals(total, received.get());
+      if (PROFILE) supply();
       assertEquals(DEVICES + total, end);
       try (var histogram = csv(folder, "broker.csv", "floorMs,count")) {
         for (int i = 0; i < brokerUs.length; i++)
@@ -527,8 +588,10 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       settings.put("batch.size", 131072);
       settings.put("linger.ms", 0);
     }
+    var batchEncoding = Boolean.getBoolean("load.reuseCanonical")
+        ? KafkaBatchLog.BatchEncoding.REUSE_CANONICAL : KafkaBatchLog.BatchEncoding.STANDARD;
     log = new KafkaBatchLog(settings, binding, PIPELINE ? KafkaBatchLog.DeliveryEncoding.BLOCK
-        : KafkaBatchLog.DeliveryEncoding.INDIVIDUAL);
+        : KafkaBatchLog.DeliveryEncoding.INDIVIDUAL, batchEncoding);
     journal = new PartitionJournal(origin, VERSION, owner, this, log);
     http = new HttpDelivery(journal, owner, (permit, target) -> {
       requireWriter(permit);
@@ -584,7 +647,11 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     try (var broker = new SchedulerKafka(); var a = new ReceiptPeer("A"); var b = new ReceiptPeer("B");
          var timing = csv(folder, "batches.csv", "phase,nextPosition,rows,computeUs,commitUs,extraUs,deliveryUs,pending");
          var detail = csv(folder, "receipts.csv", "target,index,group,mean,sendUs,commitUs,ackUs,receipt,effect");
-         var samples = csv(folder, "curve.csv", "timeUs,phase,issued,broker,committed,A,B,heapBytes")) {
+         var samples = csv(folder, "curve.csv", "timeUs,phase,issued,broker,committed,A,B,heapBytes");
+         var profile = PROFILE ? csv(folder, "stages.csv",
+             "first,pollNs,fetchedNs,capacityNs,candidateNs,previousNs,executorNs,rotationNs,drainNs,"
+             + "assembleNs,referenceNs,entryNs,codecNs,lockNs,validateNs,writeNs,kafkaNs,recheckNs,installNs,savedNs")
+             : null) {
       int transactionSegmentBytes = Integer.getInteger("load.transactionSegmentBytes", 512 * 1024 * 1024);
       broker.start(transactionSegmentBytes);
       Files.writeString(folder.resolve("broker.json"), WorkerPreparationCodec.write(
@@ -592,6 +659,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       batches = timing;
       curve = samples;
       receipts = detail;
+      stages = profile;
       peers = List.of(a, b);
       var origin = new Boundary(partition, 0, 0, load.digest());
       this.broker = broker;

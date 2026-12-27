@@ -2,7 +2,7 @@
 import unittest
 from copy import deepcopy
 
-from temperature_report import batch_progress, batch_reconcile, check_curve, expected, p99, reconcile, timings
+from temperature_report import batch_progress, batch_reconcile, check_curve, expected, p99, profile, reconcile, timings
 
 
 class TemperatureReportTest(unittest.TestCase):
@@ -114,6 +114,23 @@ class TemperatureReportTest(unittest.TestCase):
         self.assertNotEqual(hot[0][1], hot[-1][1])
         self.assertEqual(99, p99(range(1, 101)))
         self.assertIsNone(p99([]))
+
+    def test_phase_clock_and_transaction_cross_check(self):
+        start = dict(seconds=1, rate=100)
+        end = dict(committed=100, costs=dict(computeKafkaNs=20, computeRecheckNs=3))
+        source = dict(first=0, plannedNs=0, firstSendNs=1, lastSendNs=990000001,
+                      lastCallbackNs=990000009)
+        batch = dict(first=0, fetchedNs=990000004, savedNs=990000100, rotationNs=0, drainNs=0,
+                     writeNs=25, kafkaNs=20, recheckNs=3)
+        # 取数比生产者收到回调早 5 ns，仍以实际发送至取齐的 3 ns 计。
+        result = profile([source], iter([batch]), start, end)
+        self.assertEqual(3, result["lastToFetchNs"]["max"])
+        for bad in ([], [batch, batch], [dict(batch, first=100)], [dict(batch, kafkaNs=19)],
+                    [dict(batch, drainNs=1)], [dict(batch, writeNs=22)], [dict(batch, fetchedNs=0)]):
+            with self.assertRaises(ValueError):
+                profile([source], iter(bad), start, end)
+        with self.assertRaises(ValueError):
+            profile([dict(source, lastCallbackNs=1)], iter([batch]), start, end)
 
 
 if __name__ == "__main__":
