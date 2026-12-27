@@ -1,0 +1,76 @@
+{
+  "missing": [
+    {
+      "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/revisions/0/isolated-trial-plan",
+      "status": 409
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/revisions/1/isolated-trial-plan",
+      "status": 409
+    }
+  ],
+  "timely": [
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/0/isolated-trial-plan",
+      "status": 409
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 403
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/482e03c0-290d-42da-9325-9e42ba0a0cee/revisions/1/isolated-trial-plan",
+      "status": 403
+    }
+  ],
+  "strict": [
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/0/isolated-trial-plan",
+      "status": 409
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 403
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 409
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/e6d6ab5f-74e7-4e35-b43a-5d597e0b987e/revisions/1/isolated-trial-plan",
+      "status": 403
+    }
+  ]
+}

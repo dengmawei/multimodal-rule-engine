@@ -1,0 +1,21 @@
+{
+    "case":  "strict",
+    "fixture":  "single-threaded gateway",
+    "nginx":  [
+                  "127.0.0.1 - - [27/Dec/2026:21:25:02 +0800] \"POST /api/workbench/spaces/plant/graphs/5c255859-2c64-428c-8bdb-9fe4eac900bc/plan-preview HTTP/1.1\" 200 10585",
+                  "127.0.0.1 - - [27/Dec/2026:21:25:26 +0800] \"POST /api/workbench/spaces/plant/graphs/5c255859-2c64-428c-8bdb-9fe4eac900bc/plan-preview HTTP/1.1\" 200 10755",
+                  "127.0.0.1 - - [27/Dec/2026:21:25:52 +0800] \"POST /api/workbench/spaces/plant/graphs/5c255859-2c64-428c-8bdb-9fe4eac900bc/plan-preview HTTP/1.1\" 200 10746",
+                  "127.0.0.1 - - [27/Dec/2026:21:26:18 +0800] \"POST /api/workbench/spaces/plant/graphs/5c255859-2c64-428c-8bdb-9fe4eac900bc/plan-preview HTTP/1.1\" 200 10746",
+                  "127.0.0.1 - - [27/Dec/2026:21:26:19 +0800] \"GET /api/workbench/spaces/plant/output-targets HTTP/1.1\" 200 177",
+                  "127.0.0.1 - - [27/Dec/2026:21:26:34 +0800] \"GET /api/workbench/spaces/plant/output-targets HTTP/1.1\" 499 0",
+                  "127.0.0.1 - - [27/Dec/2026:21:26:41 +0800] \"POST /api/workbench/spaces/plant/graphs/5c255859-2c64-428c-8bdb-9fe4eac900bc/plan-preview HTTP/1.1\" 200 10788"
+              ],
+    "browser":  [
+                    "RESULT_UNKNOWN",
+                    "TARGET_SCOPE_DENIED · 核对授权与绑定版本",
+                    "Expected: \"mean\"",
+                    "Timeout: 5000ms",
+                    "Error: element(s) not found"
+                ],
+    "run":  "[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0"
+}
