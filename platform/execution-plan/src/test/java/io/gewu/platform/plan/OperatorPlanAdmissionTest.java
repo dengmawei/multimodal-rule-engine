@@ -16,8 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class OperatorPlanAdmissionTest {
   private static Identity id(String name) { return new Identity(name); }
   private static PackageDigest digest(String value) { return PackageDigest.ofBytes(value.getBytes(StandardCharsets.UTF_8)); }
+  // 样本发布时使用 LF，避免检出换行策略意外生成另一个测试版本。生产路径始终散列实际原文。
+  private static String sample(Path path) throws Exception { return Files.readString(path).replace("\r\n", "\n"); }
+
   private static String config(String name) throws Exception {
-    return Files.readString(Path.of("src/test/resources/operator-admission/v1", name + ".json"));
+    return sample(Path.of("src/test/resources/operator-admission/v1", name + ".json"));
   }
 
   final Identity source = id("source"), sum = id("sum"), space = id("plant");
@@ -48,8 +51,7 @@ class OperatorPlanAdmissionTest {
 
   @BeforeEach void prepare() throws Exception {
     var root = Path.of("../contract-json/src/test/resources/metering-calendar/v1");
-    var docs = Map.of(meters, Files.readString(root.resolve("scope.json")),
-        calendar, Files.readString(root.resolve("calendar-v3.json")));
+    var docs = Map.of(meters, sample(root.resolve("scope.json")), calendar, sample(root.resolve("calendar-v3.json")));
     assets = new Assets(new AssetResourceRef.ReadScope(space, docs.keySet()), docs, Map.of());
     for (var ref : docs.keySet()) {
       boolean meter = ref.equals(meters);
@@ -135,6 +137,8 @@ class OperatorPlanAdmissionTest {
     assertEquals(result.fingerprint().value(), preview.plan().planFingerprint());
     var codec = new WorkbenchJsonCodec();
     assertEquals(preview, codec.read(codec.write(new WorkbenchJsonCodec.Message("plan", preview))).data());
+    assertEquals(codec.read(config("preview")).data(), preview);
+    assertEquals(config("partitions"), layout.payload());
     assertEquals(result.fingerprint(), compilePlan().fingerprint());
 
     graph(config("overlap").replace("SUM", "COLUMNS"), "{\"policy\":\"STRICT\"}");
@@ -165,6 +169,17 @@ class OperatorPlanAdmissionTest {
     fails("RESOURCE_DIGEST_MISMATCH", "/nodes/source/config/metering/resourceId", this::compilePlan);
     assets = new Assets(new AssetResourceRef.ReadScope(space, Set.of(calendar)), documents, Map.of());
     fails("SCOPE_DENIED", "/nodes/source/config/metering/ref", this::compilePlan);
+  }
+
+  @Test void rechecksThePackagePinEvenWhenTheRequestDigestIsCorrect() {
+    var original = proofs.remove(source);
+    fails("PACKAGE_PROOF_REQUIRED", "/nodes/source/packageDigest", this::compilePlan);
+    var response = original.response();
+    String changed = original.resolutionJson().replace(digest("zip").value(), digest("replacement").value());
+    var mismatch = new PackagePlanningWire.Response(PlanningWire.digest(changed), response.phase(), response.code(),
+        response.basis(), response.discoveryDigest(), null, response.resolved(), List.of());
+    proofs.put(source, new Proof(original.definition(), changed, mismatch));
+    fails("PACKAGE_DIGEST_MISMATCH", "/nodes/source/packageDigest", this::compilePlan);
   }
 
   @Test void separateCapabilitiesDoNotProveCombinedRecoveryTimeOrState() {
