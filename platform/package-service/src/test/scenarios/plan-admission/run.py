@@ -112,7 +112,9 @@ def services(env, db, store, archives):
     workspace, scratch = env.root / "workspace", env.root / "planning"
     workspace.mkdir()
     scratch.mkdir()
-    trust = write(env.root / "trust.txt", "".join(f"{SPACE} sha256:{digest(b)}\n" for b in archives.values()))
+    # 只在本轮临时白名单加入一个从未上传的固定测试摘要，区分信任拒绝与目录缺失。
+    trusted = [*archives.values(), b"trusted-but-uninstalled"]
+    trust = write(env.root / "trust.txt", "".join(f"{SPACE} sha256:{digest(b)}\n" for b in trusted))
     settings = {"workspace.directory": workspace.as_posix(), "host.id": "lab", "workspace.id": env.id,
                 "service.actor": "validation", "trust.file": trust.as_posix(),
                 "runtime.java": Path(shutil.which("java")).as_posix()}

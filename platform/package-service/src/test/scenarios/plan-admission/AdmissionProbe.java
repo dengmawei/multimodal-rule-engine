@@ -125,7 +125,10 @@ public final class AdmissionProbe {
           config, node.context());
       rejectHttp(discover(wrong), true, 409, "CATALOG_GENERATION_CONFLICT");
       var missing = new Node(space, node.nodeId(), digest("missing"), pin.type(), pin.generation(), config, node.context());
-      rejectHttp(discover(missing), true, 404, "CATALOG_NOT_FOUND");
+      rejectHttp(discover(missing), true, 403, "PLUGIN_NOT_TRUSTED");
+      var absent = new Node(space, node.nodeId(), digest("trusted-but-uninstalled"), pin.type(),
+          pin.generation(), config, node.context());
+      rejectHttp(discover(absent), true, 404, "CATALOG_NOT_FOUND");
       var swapped = new Node(space, node.nodeId(), old.digest(), pin.type(), old.generation(), config, node.context());
       rejectHttp(discover(swapped), true, 409, "OPERATOR_TYPE_MISMATCH");
     }
