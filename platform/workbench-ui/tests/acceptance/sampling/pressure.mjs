@@ -3,7 +3,7 @@ import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 
 const [out,port]=process.argv.slice(2);
-const {space,graph,revision,phase,bearer,plan,receipts}=JSON.parse(readFileSync(0,'utf8'));
+const {space,graph,revision,phase,bearer,plan,receipts,signed}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+port;
 const approved=phase==='approved';
 const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -55,6 +55,52 @@ try{
     assert.equal(row.delivery,'NONE');
     assert.equal(row.deliveries.length,0);
     assert.equal(row.frames.length,0);
+    if(signed){
+      // 独立查询签发时的决定及当前状态，不能用采样父运行的控制修订推算受管修订。
+      const rule='stage-planner-v1';
+      const path=control+'/rules/'+rule+'/managed-runs/'+operationId;
+      await page.getByText('受管运行与原命令查证',{exact:true}).click();
+      const managed=page.getByRole('region',{name:'受管运行查证'});
+      await managed.getByLabel('规则标识').fill(rule);
+      await managed.getByLabel('运行标识').fill(operationId);
+      await managed.getByLabel('原请求号').fill('prepare');
+      const confirm=button(managed,'确认受管命令');
+      await expect(confirm).toBeDisabled();
+      const [lookup,now]=await Promise.all([read(path+'/commands/prepare'),read(path),
+        button(managed,'查证原意向').click()]);
+      assert.equal(lookup.status(),200);
+      assert.equal(now.status(),200);
+      const original=await lookup.json(),current=await now.json();
+      assert.deepEqual(original,receipts.prepare);
+      assert.deepEqual(original,signed);
+      assert.deepEqual([original.requestId,original.operation,original.result,original.requestedRevision,
+        original.requestedVersion,original.atDecision.activeVersion,original.atDecision.revision],
+      ['prepare','START','START','0','V1','V1','1']);
+      assert.equal(current.activeVersion,row.version);
+      assert.equal(current.interrupted,false);
+      assert.equal(current.revision,'1');
+      assert.deepEqual(current.origins,original.atDecision.origins);
+      assert.equal(current.origins.length,5);
+      const stages=new Set(plan.stages.map(stage=>stage.stageId));
+      assert.equal(stages.size,5);
+      await expect(managed).toContainText('原请求 prepare · 启动 · 已确认');
+      await expect(managed).toContainText('规则 '+rule+' · 运行 '+operationId);
+      await expect(managed).toContainText('当前版本 V1 · 控制修订 1');
+      await expect(managed.getByRole('article')).toHaveCount(5);
+      for(const p of current.origins){
+        assert.ok(stages.delete(p.stage));
+        assert.equal(p.partition,'p0');
+        assert.equal(p.inheritedSequence,'0');
+        assert.ok(BigInt(p.epoch)>0n);
+        const part=managed.getByRole('article').filter({hasText:p.stage});
+        await expect(part).toContainText(p.stage+' / p0');
+        await expect(part).toContainText('代次 '+p.epoch+' · 继承提交序号 0');
+      }
+      await expect(confirm).toBeDisabled();
+      await managed.screenshot({path:out+'/managed.png'});
+      report.managed={rule,operationId,original,current,confirmDisabled:true};
+      await page.getByText('受管运行与原命令查证',{exact:true}).click();
+    }
     for(const id of ['publish','start']){
       await panel.getByLabel('原命令请求号').fill(id);
       const [candidate,original,head]=await Promise.all([read(release),read(point+'/commands/'+id),read(point),query.click()]);
@@ -99,7 +145,9 @@ try{
     report.returned={operationId,version,focused:true};
   }
   assert.deepEqual(report.errors,[]);
-  assert.ok(report.calls.every(([method,path])=>method==='GET'&&!path.includes('/managed-runs/')));
+  assert.ok(report.calls.every(([method])=>method==='GET'));
+  const managedCalls=report.calls.filter(([,path])=>path.includes('/managed-runs/'));
+  assert.equal(managedCalls.length,signed?2:0);
   report.passed=true;
 }finally{
   writeFileSync(out+'/'+phase+'.json',JSON.stringify(report,null,2)+'\n');

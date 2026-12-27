@@ -88,6 +88,7 @@ async function query(original){
         </p>
         <p v-if="error" class="obs-warning">{{error}}</p>
         <template v-if="current">
+          <p>规则 {{rule}} · 运行 {{run}}</p>
           <p><strong>当前版本 {{current.activeVersion??'无'}} · 控制修订 {{current.revision}}</strong>
             <span v-if="current.interrupted" class="obs-warning"> · 计算已中断，原责任仍保留</span>
           </p>
