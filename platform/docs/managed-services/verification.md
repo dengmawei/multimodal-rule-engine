@@ -18,6 +18,7 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 * d47790f 在候选 daceed7 合入，原生 v2 采样图回归 14 项。43e5266 接独立点日志后 6 项通过。independent-point.txt 为该集成测试的实际订阅片段，2 条后换代续至 5，读权撤回即拒绝。受控图共 16 个唯一效果，含回环 HTTP 三组 5、4、2 和点 5，额外 GET 一次。
 * 51291c5 的 pressure.json 从真实安装与建模开始，未授权返回 403，原修订保持 PARTIAL。PUBLISH 和 START 原回执逐项相同，当前 V1 为 RUNNING，重编译 5 个阶段各 1 个分区。该样本只覆盖父运行。
 * 2309aa0 用 sampling_services.py 追加 --managed 生成 pressure-signed.json。按真实 operationId 独立审批，重启控制端回读同一计划，Worker 按原命令独立复编译和回读原点。POST 和 GET 原 prepare 均得到 START，当前 V1 对应 5 个已签发的 p0，继承序号均为 0。控制签发不证明消费或交付。
+* 53a9eb9 正式服务通道代码的压差样本为 [pressure-channel.json](samples/pressure-channel.json)，实际 operationId 为 run-87e2c908-0587-4151-bd3e-e9e9ea9c1554。脚本启动后补充了 FE26 的缺省开关兼容，显式 --channel 参数相同。MySQL 权属、Nacos 发现和授权、MinIO 包、真实 Kafka 日志、隔离回环 HTTP 与独立订阅均在同一轮。GET 原 prepare 和 GET /channel 回执一致，GET /progress 逐一核实 source、join、calc、out0、out1 的提交头均为 2。来源偏移 0、1，两个目标各确认 2 笔。HTTP 首次回复丢失后只查原尝试，实际 PUT 两次、GET 一次，逐笔摘要对应落盘文件。独立点订阅确认位置 2，值为 0.7 和 0.8 MPa，无未决。此轮未启用同源备份。未授权和初始草稿状态独立保留。activation.deliveryVerified 为签发前的快照，最终核账见 verified。
 * e1a77bc 合验 d0845f1，5f93b22 合入 8f32461 的[固定会话原件与逐帧核账脚本](../../worker-service/src/test/scenarios/runtime-sampling/session.md)。首次双边用例 21 项通过但核账脚本发现独立点目标以尝试号代替业务回执。修正为从持久化更新取回 updateId，重跑同组 21 项以及 reconcile.py 和 reconcile_session.py，均通过。两套均为 37 帧、16 个效果、12 个 HTTP 请求，后者另核 7 份原点共 5992 字节及两种原尝试结论。
 * build.json 的 verify 为首轮全量 29 模块 1248 项，pre 为字段和聚合 48 项，rerun 为采样、试算、备份和交付 33 项，mysql5 为移交 10 项，window2 为窗口 31 项，post2 为工作台 45 项，ctest3 为签发候选 22 项。admission 为 MySQL 采样准入探针。不同批次用例可能重合。
 
@@ -25,10 +26,10 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 
 | 场景 | 期望与实际 | 首个待验边界 |
 | --- | --- | --- |
-| 压差 | 已经正式发布、激活和受管签发，独立受控图查到 0.7、0.8、0.75、0.75、0.85 MPa | 实际接管、逐目标核账和订阅 |
+| 压差 | 正式同次运行验证了两笔计算、两个目标、原尝试与独立订阅，受控长样本另验证 5 笔 | 同一轮逐设备接管、备份与撤权回归 |
 | 实时均温 | 真实素材预检查通过，首次发布返回 409 SCENARIO_PUBLICATION_MISMATCH | 同一快照的来源与成员投影需分别核对，重跑发布 |
 | 窗口均温 | window.json 正式工作台隔离试算通过，controlled-window.json 对照 12 与 40 的均值 26，排除迟到输入 | 正式事件时间接管、运行签发与结果交付尚未验证 |
 | 告警 | 空草稿与无预留均拒绝 | 实际来源、阈值和动作授权下的原修订计划发布 |
 | 计量 | 空草稿与无预留均拒绝 | 原始量、周期与日历绑定下的原修订计划发布 |
 
-早期重跑修正过未预置信任、来源 schema 缺失、冻结后使用旧机组修订及未启用包取材。窗口复跑曾遇 Nacos 绑定失败、重打包时服务 503，另一次 Maven verify 遇在用 JAR，均未计为通过。采样发布中途新建点导致旧机组审批失效，已在冻结前声明无绑定的输出点。未通过网关或浏览器验证，未访问外部生产目标。五图全链验收尚未通过。
+早期重跑修正过未预置信任、来源 schema 缺失、冻结后使用旧机组修订及未启用包取材。窗口复跑曾遇 Nacos 绑定失败、重打包时服务 503，另一次 Maven verify 遇在用 JAR，均未计为通过。采样发布中途新建点导致旧机组审批失效，已在冻结前声明无绑定的输出点。首次通道测试因超出既有超时上限未启动控制服务，改为 60 秒后复跑。Worker 专项发现分区对象不能直接编码为原点摘要、周期未到期时不能查未登记绑定，分别按分区五元组和实际扫描头修正复验。未通过网关或浏览器验证，未访问外部生产目标。五图全链验收尚未通过。
