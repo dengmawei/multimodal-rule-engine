@@ -50,12 +50,23 @@ public record MeterAdmission(Map<String, SamplingAdmission.Receipt> receipts) {
     var json = new ConfigurationJsonCodec();
     var codec = new MeteringResourceJsonCodec();
     var meters = codec.readScope(json.resourceJson(snapshots.get(scope.resourceId()).description()), scope, access);
-    var original = (ObjectValue) snapshots.get(calendar.resourceId()).description().values().get("published");
-    var days = codec.readCalendar(json.resourceJson(original), calendar, access);
+    var days = calendar(plan);
     meters.requireAdditive(points, Set.copyOf(snapshot.members()), days.startMillis(), days.expiresAtMillis());
     var assets = new Assets(access, Map.of(scope, codec.writeScope(meters), calendar, codec.writeCalendar(days)),
         Map.of(ref.contentDigest(), snapshot));
     return OperatorPlanAdmission.compile(plan, proofs, target, assets, request, PartitionPlanner.Strategy.STABLE);
+  }
+
+  public static ProductionCalendar calendar(ExecutionPlan plan) {
+    MeterPlan.verify(plan);
+    var node = plan.nodes().get(2);
+    var config = node.resolved().canonicalConfig().value();
+    var space = new Identity(text(config, "spaceId"));
+    var ref = new AssetResourceRef(space, AssetResourceRef.Kind.PRODUCTION_CALENDAR,
+        new Identity(text(config, "calendarId")), new Revision(text(config, "calendarVersion")));
+    var original = (ObjectValue) node.resourceSnapshots().get(ref.resourceId()).description().values().get("published");
+    return new MeteringResourceJsonCodec().readCalendar(new ConfigurationJsonCodec().resourceJson(original),
+        ref, new AssetResourceRef.ReadScope(space, Set.of(ref)));
   }
 
   private static String text(ObjectValue config, String key) {

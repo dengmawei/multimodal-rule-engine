@@ -60,7 +60,7 @@ public final class SamplingProtection {
   }
 
   static boolean auditOnly(ExecutionPlan plan) {
-    return EventPlan.uses(plan) || AlarmPlan.uses(plan);
+    return EventPlan.uses(plan) || AlarmPlan.uses(plan) || MeterPlan.uses(plan);
   }
 
   Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
@@ -75,9 +75,9 @@ public final class SamplingProtection {
         throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
       var ref = refs.get(0);
       access.scope(ref);
-      if (AlarmPlan.uses(plan)) {
+      if (AlarmPlan.uses(plan) || MeterPlan.uses(plan)) {
         if (!ref.contentDigest().equals(plan.nodes().get(0).connector().descriptorDigest()))
-          throw new RunStartException("ALARM_SOURCE_MISMATCH", 409);
+          throw new RunStartException(MeterPlan.uses(plan) ? "METER_SOURCE_MISMATCH" : "ALARM_SOURCE_MISMATCH", 409);
       } else {
         var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
         if (!ref.contentDigest().equals(relation.contentDigest()) || !relation.permittedActions().contains("readMembers"))

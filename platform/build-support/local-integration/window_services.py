@@ -43,15 +43,15 @@ def packages():
         yield key, manifest, data
 
 
-def binding(snapshot, revision):
+def binding(snapshot, revision, role="temperature"):
     # 依照 ScenarioAssets 的成员、角色稳定顺序独立重算，不从草稿中反推授权。
     ref = snapshot["ref"]
     stream = snapshot["stream"]["ref"]
     points = []
     for member in sorted(snapshot["members"]):
         item = snapshot["bindings"][member]
-        points.append(dict(member=member, role="temperature", businessPointId=item["businessPointId"],
-                           deviceId=item["deviceId"], fieldPath=item["fieldPath"], type="FLOAT64", unit="℃",
+        points.append(dict(member=member, role=role, businessPointId=item["businessPointId"],
+                           deviceId=item["deviceId"], fieldPath=item["fieldPath"], type="FLOAT64", unit=snapshot["template"]["unit"],
                            bindingRevision=item["bindingRevision"], stream={k: stream[k] for k in
                            ("spaceId", "sourceInstanceId", "streamId", "streamRevision", "parserRevision")},
                            acquisitionPointId=item["acquisitionPointId"]))
@@ -59,14 +59,14 @@ def binding(snapshot, revision):
     return "sha256:" + digest("".join(f"{len(v)}:{v}" for v in parts).encode())
 
 
-def authorization(api, tokens, snapshot, space, source):
+def authorization(api, tokens, snapshot, space, source, role="temperature"):
     ref = snapshot["ref"]
     directory = json.loads(request(api, "/api/control/spaces/" + space + "/assets",
                                   headers={"Authorization": "Bearer " + tokens["reviewer"]}))
     group, = [g for g in directory["groups"] if g["groupId"] == ref["groupId"]]
     check(group["members"] == snapshot["members"], "membership changed after snapshot")
     revision = group["revision"]
-    proof = binding(snapshot, revision)
+    proof = binding(snapshot, revision, role)
     grant = dict(tenantId="local", orgId="lab", spaceId=space, actorId="reviewer", groupId=ref["groupId"],
                  groupRevision=revision, bindingDigest=proof, snapshotRevision=ref["revision"],
                  snapshotDigest=ref["contentDigest"], packageDigest=source["packageDigest"],

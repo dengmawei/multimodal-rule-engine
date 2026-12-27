@@ -62,11 +62,12 @@ public final class ScenarioPlanning {
                                                Capture capture)
       throws InterruptedException {
     var kind = assets.selection().kind();
-    if ((kind != Kind.WINDOW && kind != Kind.ALARM) || sources.isEmpty() || !assets.issues().isEmpty()) return null;
+    if ((kind != Kind.WINDOW && kind != Kind.ALARM && kind != Kind.METER) || sources.isEmpty() || !assets.issues().isEmpty()) return null;
     var group = new Identity(assets.selection().groupId());
     var revision = new Revision(assets.groupRevision());
     var digest = new PackageDigest(assets.bindingDigest());
-    var approval = (kind == Kind.ALARM ? sources.get().alarm(bearer, space, group, revision, digest)
+    var approval = (kind == Kind.METER ? sources.get().meter(bearer, space, group, revision, digest)
+        : kind == Kind.ALARM ? sources.get().alarm(bearer, space, group, revision, digest)
         : sources.get().resolve(bearer, space, group, revision, digest)).orElse(null);
     if (approval == null) return null;
 
@@ -119,7 +120,7 @@ public final class ScenarioPlanning {
     var expected = new LinkedHashMap<String, String>();
     for (var row : pattern(kind)) expected.put(string(row, "nodeId"), string(row, "operatorType"));
     // 无来源的旧草稿不在预览时偷偷换图。带来源的草稿必须每次重新核对精确包及公开配置。
-    boolean attached = (kind == Kind.WINDOW || kind == Kind.ALARM)
+    boolean attached = (kind == Kind.WINDOW || kind == Kind.ALARM || kind == Kind.METER)
         && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
     var source = attached ? source(bearer, space, assets, capture) : null;
     for (var node : input.graph().nodes()) {
@@ -159,7 +160,7 @@ public final class ScenarioPlanning {
     for (var issue : resolved.issues()) {
       // 末端由业务人员在输出页选择目标。此处只检查预览链，绝不签发丢弃或发布许可。
       if ("OUTPUT_CARDINALITY".equals(issue.code()) && (attached
-          ? terminal(kind).equals(issue.nodeId()) && "out".equals(issue.portId())
+          ? terminalNodes(kind).contains(issue.nodeId()) && "out".equals(issue.portId())
           : edges(kind).stream().noneMatch(e -> e.from().nodeId().equals(issue.nodeId())))) continue;
       var detail = issue.detail();
       var path = issue.fieldPath();
@@ -169,7 +170,7 @@ public final class ScenarioPlanning {
     }
 
     var grant = timeGrant(space, assets.bindingDigest());
-    if (kind == Kind.ALARM && attached && grant.progress() != RuntimeWindow.ProgressSource.VERIFIED_MARKER)
+    if ((kind == Kind.ALARM || kind == Kind.METER) && attached && grant.progress() != RuntimeWindow.ProgressSource.VERIFIED_MARKER)
       issues.add(error("TRUSTED_PROGRESS_REQUIRED", "source", "/policy"));
     var clocks = new TreeMap<String, String>();
     var caps = new TreeSet<String>();
@@ -258,7 +259,7 @@ public final class ScenarioPlanning {
           : new ResourceSnapshot(relation, ResourceSnapshot.Kind.RELATION, source.snapshot().contentDigest(),
               value, Set.of("readMembers")));
     }
-    if (assets.selection().kind() == Kind.METER) {
+    if (assets.selection().kind() == Kind.METER && !"source".equals(node.nodeId())) {
       var selection = assets.selection();
       boolean report = !node.nodeId().equals("delta");
       if (!space.value().equals(config.path("spaceId").asString(""))
@@ -278,8 +279,7 @@ public final class ScenarioPlanning {
 
   private static void checkEdges(DraftInput input, Kind kind, List<Issue> issues, boolean attached) {
     var required = new LinkedHashMap<LogicalGraph.Endpoint, LogicalGraph.Endpoint>();
-    var sourceEdge = kind == Kind.ALARM ? ALARM_EDGE : SOURCE_EDGE;
-    if (attached) required.put(sourceEdge.to(), sourceEdge.from());
+    if (attached) required.put(sourceEdge(kind).to(), sourceEdge(kind).from());
     for (var edge : edges(kind)) required.put(edge.to(), edge.from());
     for (var edge : input.graph().edges()) {
       if (!edge.from().equals(required.remove(edge.to())))
@@ -288,9 +288,11 @@ public final class ScenarioPlanning {
     }
     required.forEach((to, from) -> issues.add(new Issue("SCENARIO_EDGE_MISSING", "ERROR",
         to.nodeId(), null, to.portId(), "/ports/" + to.portId())));
-    var terminals = attached ? List.of(new TerminalSpec(new PortRef(new Identity(terminal(kind)), new Identity("out")),
-        TerminalMode.DISCARD_AUDITED)) : List.<TerminalSpec>of();
-    if (!terminals.equals(input.terminals())) issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
+    var terminals = attached ? terminalNodes(kind).stream().map(name -> new TerminalSpec(
+        new PortRef(new Identity(name), new Identity("out")), TerminalMode.DISCARD_AUDITED)).toList()
+        : List.<TerminalSpec>of();
+    if (terminals.size() != input.terminals().size() || !Set.copyOf(terminals).equals(Set.copyOf(input.terminals())))
+      issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
   }
 
   private static void checkParameters(Kind kind, Map<String, JsonNode> configs, List<Issue> issues) {

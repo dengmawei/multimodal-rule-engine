@@ -4,6 +4,7 @@ import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.EventPlan;
 import io.gewu.platform.plan.AlarmPlan;
+import io.gewu.platform.plan.MeterPlan;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
@@ -131,7 +132,8 @@ public final class RunPreparationController {
       }
       if (mode == Mode.ADMISSION && admission == null) throw new GraphException("PACKAGE_PROOF_REQUIRED", 409);
       boolean sampling = SamplingPlan.uses(value.plan());
-      boolean event = withResources && resources != null && (EventPlan.uses(value.plan()) || AlarmPlan.uses(value.plan()));
+      boolean event = withResources && resources != null
+          && (EventPlan.uses(value.plan()) || AlarmPlan.uses(value.plan()) || MeterPlan.uses(value.plan()));
       if (withResources && !sampling && !event) throw new GraphException("POINT_PLAN_REQUIRED", 409);
       if (published && !PointAdmission.uses(value.plan()) && !sampling && !event)
         throw new GraphException("PLAN_MISMATCH",409);

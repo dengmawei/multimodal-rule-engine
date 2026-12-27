@@ -128,7 +128,8 @@ public class GraphWorkbenchConfiguration {
   ScenarioWindowSource windowSources(GraphSaveCoordinator permissions, Environment env) {
     return new WindowSourceDirectory(permissions,
         () -> env.getProperty("gewu.graph-workbench.window-source-grants", "[]"),
-        () -> env.getProperty("gewu.graph-workbench.alarm-source-grants", "[]"));
+        () -> env.getProperty("gewu.graph-workbench.alarm-source-grants", "[]"),
+        () -> env.getProperty("gewu.graph-workbench.meter-source-grants", "[]"));
   }
 
   @Bean
@@ -160,6 +161,7 @@ public class GraphWorkbenchConfiguration {
             preparation),
         new WindowPublication(() -> env.getProperty("gewu.graph-workbench.window-publications", "[]"),
             () -> env.getProperty("gewu.graph-workbench.alarm-publications", "[]"),
+            () -> env.getProperty("gewu.graph-workbench.meter-publications", "[]"),
             preparation));
   }
 

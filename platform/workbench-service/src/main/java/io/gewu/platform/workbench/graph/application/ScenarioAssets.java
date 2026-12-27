@@ -133,7 +133,7 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
   /** 单角色窗口换键只能使用本次有权读取且与当前所有采集绑定一致的冻结正文。 */
   boolean matches(AssetBindingSnapshot snapshot) {
     var template = snapshot.template();
-    if (!template.pointCode().value().equals(selection.roles().get("temperature"))
+    if (!template.pointCode().value().equals(selection.roles().get(selection.kind() == Kind.METER ? "reading" : "temperature"))
         || snapshot.members().size() != members.size() || points.size() != members.size()) return false;
     for (var input : points) {
       var point = snapshot.bindings().get(new Identity(input.member()));

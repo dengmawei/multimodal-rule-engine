@@ -1,0 +1,143 @@
+"""独立表底原报与真实首次接管。历史输入不改时，未结与准时结算分开核账。"""
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+from confluent_kafka import Consumer, Producer, TopicPartition
+from event_boundaries import METER, packages as archives, register
+from fixture import PLATFORM, check, request
+from window_services import encode
+
+CAPS = ["PORT_DISCOVERY_V1", "KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1",
+        "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE.MAP", "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP"]
+FIELDS = "recordKind," + ",".join("payload." + key for key in (
+    "periodId", "calendarId", "calendarVersion", "view", "start", "end", "quantity", "intervalId", "reason",
+    "knownQuantity", "totalQuantity", "coveredMillis", "expectedMillis", "completeness", "cutoff",
+    "resultId", "category", "closedThrough", "revision"))
+BASE = 1768608000000
+DELAY = 300000
+HOUR = 3600000
+SAMPLES = PLATFORM / "build-support/local-integration/pump-samples/v2/shifts-normal.json"
+
+
+def packages():
+    for key, manifest, raw in archives(METER | {"gewu-counter-source": "gewu.industrial.counter-source"}):
+        if manifest["packageId"] == "gewu-counter-source":
+            sidecar, = (PLATFORM / "operator-examples/measurement-change/target/packages").glob(
+                "gewu-counter-source-1.0.0.zip.digest")
+            check(sidecar.read_text().strip() == key, "archive digest")
+        yield key, manifest, raw
+
+
+def calendar_days(start):
+    check(start == BASE, "wrong scope")
+    days = []
+    for day in range(3):
+        begin = start + day * 24 * HOUR
+        date = datetime.fromtimestamp(begin // 1000, timezone.utc).date().isoformat()
+        shifts = [dict(code=code, name=code, kind="SHIFT", startMillis=str(begin + i * 8 * HOUR),
+                       endMillis=str(begin + (i + 1) * 8 * HOUR)) for i, code in enumerate(("early", "mid", "night"))]
+        days.append(dict(date=date, replacement=False, shifts=shifts))
+    return days
+
+
+def configure(edit):
+    # 在保存前按原表底样本的最大采样间隔和 5 分钟延迟显式配置。发布后不再改写。
+    graph = json.loads(edit["graphJson"])
+    for node in graph["nodes"]:
+        cfg = json.loads(node["configJson"])
+        if node["nodeId"] == "delta":
+            cfg.update(maxGapMillis=8 * HOUR)
+        if node["nodeId"] in ("day", "shift"):
+            cfg.update(delayMillis=DELAY)
+        node["configJson"] = encode(cfg)
+    edit["graphJson"] = encode(graph)
+
+
+def markers(env, endpoint, storage, topic_id, snapshot, policy):
+    actions = json.loads(SAMPLES.read_bytes())["actions"]
+    member, = snapshot["members"]
+    device = snapshot["bindings"][member]["deviceId"]
+    issuer = "source-" + env.id
+    topic, partition = storage["sourceTopic"], storage["sourcePartition"]
+    producer = Producer({"bootstrap.servers": endpoint})
+    reader = Consumer({"bootstrap.servers": endpoint, "group.id": "readback-" + env.id,
+                       "enable.auto.commit": False, "isolation.level": "read_committed"})
+    offsets, marks, cutoffs = [], [], []
+    previous = ""
+    try:
+        reader.assign([TopicPartition(topic, partition, 0)])
+        for index, action in enumerate(actions):
+            if "sample" in action:
+                props = dict(reading=float(action["fields"]["reading"]), sampleId=action["id"],
+                             meter=action["fields"]["meter"], previousSample=previous, rollovers="0")
+                raw = encode(dict(deviceId=device, timestamp=BASE + 1000 * action["sample"], properties=props)).encode()
+                producer.produce(topic, raw, partition=partition,
+                                 on_delivery=lambda err, rec: offsets.append(-1 if err else rec.offset()))
+                check(producer.flush(10) == 0 and offsets == list(range(len(offsets))), "unconfirmed meter input")
+                record = reader.poll(10)
+                check(record is not None and not record.error() and record.partition() == partition
+                      and record.offset() == offsets[-1] and record.value() == raw, "unverified meter input")
+                previous = action["id"]
+                continue
+
+            right = BASE + action["end"] * 1000
+            check(all(row["sample"] > action["end"] for row in actions[index + 1:] if "sample" in row),
+                  "unproven meter prefix")
+            marks.append(dict(member=member, device=device, partition=partition, nextOffset=len(offsets),
+                              throughMillis=right + 1, issuer=issuer, proofId=f"mark-{env.id}-{index}"))
+            for stage in (("shift", "day") if action["end"] == 86400 else ("shift",)):
+                cutoffs.append(dict(stage=stage, member=member, nextOffset=len(offsets), throughMillis=right,
+                                    plannedMillis=right + DELAY, issuer=stage + "-" + env.id,
+                                    proofId=f"{stage}-{env.id}-{index}"))
+    finally:
+        reader.close()
+    check(len(offsets) == storage["maxRecords"] == 6 and len(cutoffs) == 4, "incomplete meter input")
+    env.record("meterEvidence", sourceOffsets=offsets, marks=marks, cutoffs=cutoffs, sourceTopicId=topic_id)
+    return dict(spaceId=storage["spaceId"], operationId=storage["runId"], fingerprint=storage["planFingerprint"],
+                snapshotDigest=snapshot["ref"]["contentDigest"], sourceTopicId=topic_id, nextOffset=len(offsets),
+                deviceIssuers={device: issuer}, marks=marks, cutoffIssuers={c["stage"]: c["issuer"] for c in cutoffs},
+                cutoffs=cutoffs, expiresAtMillis=policy["expiresAtMillis"])
+
+
+def audit(env, control, api, space, tokens, operation, signed, view):
+    try:
+        result = control("/channel", b"")
+    except Exception:
+        env.record("channelFailure", original=control("/commands/prepare")["result"], revision=control("")["revision"])
+        raise
+    env.record("channel", **result)
+    check(result == control("/channel") and signed == control("/commands/prepare"), "meter original changed")
+    stages = result["stages"]
+    check(result["nextOffset"] == 6 and result["late"] == 0 and len(stages) == 4
+          and {s["head"]["partition"]["stageId"]["value"] for s in stages} == {"source", "delta", "shift", "day"},
+          "incomplete meter chain")
+    intervals = [json.loads(item)["value"] for item in result["intervals"]]
+    quantities = [x["payload"]["data"]["values"] for x in intervals if x["recordKind"] == "quantityInterval"]
+    check(len({x["intervalId"]["data"]["value"] for x in quantities}) == 5 and
+          [Decimal(x["quantity"]["data"]["value"]) for x in quantities] == [80, 6, 14, 100, 60],
+          "wrong or duplicated interval")
+
+    # 这里运行的是历史原报，真实接管发生在全部截止之后，不能核销为三班按时到达。
+    pending = result["pending"]
+    check(len(pending) == 2 and {x["stage"] for x in pending} == {"shift", "day"}
+          and all(x["member"] == "P1" and x["entries"] == len(intervals)
+                  and x["firstTakenAtMillis"] > BASE + 24 * HOUR + DELAY for x in pending), "pending mismatch")
+    for value in result["shifts"] + result["days"]:
+        row = json.loads(value)["value"]["payload"]["data"]["values"]
+        check(row.get("totalQuantity", {}).get("kind", "null") == "null", "historical data finalized as timely")
+
+    path = "/api/control/spaces/" + space + "/runs/" + operation + "/progress"
+    progress = json.loads(request(api, path, headers={"Authorization": "Bearer " + tokens["reviewer"]}))
+    points = [item["progress"] for item in progress["items"]]
+    check(len(points) == 4 and not progress["truncated"] and not progress["hasMore"]
+          and {s["compute"]["stageId"]: int(s["compute"]["committed"]) for s in points}
+          == {s["head"]["partition"]["stageId"]["value"]: int(s["head"]["commitSeq"]) for s in stages}
+          and all(not s["targets"] and not s["compute"].get("unresolved") for s in points), "meter progress")
+    env.record("progress", **progress)
+    path = "/commands/revoke"
+    stop = control(path, dict(revision=view["revision"], operation="REVOKE", version=None,
+                              fingerprint=None, confirmed=True))
+    check(control(path) == stop and stop["result"] == "INTERRUPTED" and control("")["interrupted"]
+          and control("/commands/prepare") == signed, "revoke changed original decision")
+    env.record("verified", deltaKwh=260, timelySettlement=False, mode="DISCARD_AUDITED",
+               deliveryVerified=False, revoked=True)
