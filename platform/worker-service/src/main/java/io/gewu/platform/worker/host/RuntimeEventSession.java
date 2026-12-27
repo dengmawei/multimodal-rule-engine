@@ -37,7 +37,16 @@ public final class RuntimeEventSession {
     return held.values().stream().map(item -> item.budget).toList();
   }
 
-  public CodecRef format(Key key) throws IOException {
+  private static Key requirePlan(Key key, boolean alarm) {
+    var plan = key.command().plan();
+    if (!(alarm ? AlarmPlan.uses(plan) : EventPlan.uses(plan))) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+    return key;
+  }
+
+  public CodecRef alarmFormat(Key key) throws IOException { return formatOf(requirePlan(key, true)); }
+  public CodecRef format(Key key) throws IOException { return formatOf(requirePlan(key, false)); }
+
+  private CodecRef formatOf(Key key) throws IOException {
     ledger.event(key.host(), key.command());
     if (!LocalSdkBinding.fingerprint(workspace).value().equals(key.host().sdkDigest()))
       throw new SecurityException("SDK_MISMATCH");
@@ -63,8 +72,14 @@ public final class RuntimeEventSession {
     }
   }
 
+  /** 两种计划共享同一命令、预算和恢复组。原请求仍完整保留用于幂等比较。 */
+  private record Plan(Key key, Identity version, CodecRef format, Reserve window, AlarmChannel.Reserve alarm) {
+    WorkerPreparation.IdentityProof host() { return key.host(); }
+    WorkerPreparation.Command command() { return key.command(); }
+  }
+
   private final class Held implements AutoCloseable {
-    final Reserve request;
+    final Plan request;
     final Receipt receipt;
     final EventPackages packages;
     final LogicalPartitionPlan layout;
@@ -72,10 +87,11 @@ public final class RuntimeEventSession {
     final PassiveOperatorLoader.OwnedPreparation resources;
     final SamplingReservation.Reservation budget;
     volatile boolean closed;
-    Start dispatched;
+    Object dispatched;
     EventChannel.Result result;
+    AlarmChannel.Result alarmResult;
 
-    Held(Reserve request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
+    Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
       this.request = request;
       this.receipt = receipt;
@@ -106,10 +122,19 @@ public final class RuntimeEventSession {
   }
 
   public Prepared reserve(Reserve request) throws Exception {
+    var key = new Key(request.host(), request.command());
+    if (!format(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    return reserve(new Plan(key, request.version(), request.format(), request, null), request.compile(capabilities));
+  }
+
+  public Prepared reserve(AlarmChannel.Reserve request) throws Exception {
+    var key = new Key(request.host(), request.command());
+    if (!alarmFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    return reserve(new Plan(key, request.version(), request.format(), null, request), request.compile(capabilities));
+  }
+
+  private Prepared reserve(Plan request, OperatorPlanAdmission.Compiled admitted) throws Exception {
     var command = request.command();
-    if (!format(new Key(request.host(), command)).equals(request.format()))
-      throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    var admitted = request.compile(capabilities);
     var materials = new TreeMap<String, PackageDigest>();
     var seeds = new ArrayList<byte[]>();
     long bytes = 0, timers = 0, restore = 0;
@@ -168,13 +193,19 @@ public final class RuntimeEventSession {
     return item;
   }
 
-  public Prepared origins(Key key) throws IOException {
+  public Prepared origins(Key key) throws IOException { return readOrigins(requirePlan(key, false)); }
+  public Prepared alarmOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, true)); }
+
+  private Prepared readOrigins(Key key) throws IOException {
     synchronized (ledger) {
       return require(ledger.eventReceipt(key.host(), key.command())).read();
     }
   }
 
-  public Receipt release(Key key) throws Exception {
+  public Receipt release(Key key) throws Exception { return releasePlan(requirePlan(key, false)); }
+  public Receipt releaseAlarm(Key key) throws Exception { return releasePlan(requirePlan(key, true)); }
+
+  private Receipt releasePlan(Key key) throws Exception {
     synchronized (ledger) {
       var receipt = ledger.eventReceipt(key.host(), key.command());
       ledger.releaseEvent(key.host(), key.command());
@@ -187,6 +218,7 @@ public final class RuntimeEventSession {
     Held item;
     synchronized (ledger) {
       item = require(start.receipt());
+      if (item.request.window() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
       ledger.eventReceipt(start.host(), item.request.command());
     }
     synchronized (item) {
@@ -202,11 +234,39 @@ public final class RuntimeEventSession {
         live.run();
         return item.result;
       }
-      var pump = new EventPump(workspace, item.request, item.layout, item.packages, item.read(), start, local,
+      var pump = new EventPump(workspace, item.request.window(), item.layout, item.packages, item.read(), start, local,
           control, live);
       item.dispatched = start;
       item.result = pump.run();
       return item.result;
+    }
+  }
+
+  public AlarmChannel.Result advance(AlarmChannel.Start start, SamplingPump.Local local) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      if (item.request.alarm() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until())
+          throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      control.alarm(start);
+      if (item.dispatched != null) {
+        if (!item.dispatched.equals(start) || item.alarmResult == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        for (var writer : start.writers()) control.check(item.receipt, writer.authority());
+        live.run();
+        return item.alarmResult;
+      }
+      var pump = new AlarmPump(workspace, item.request.alarm(), item.layout, item.packages, item.read(), start, local,
+          control, live);
+      item.dispatched = start;
+      item.alarmResult = pump.run();
+      return item.alarmResult;
     }
   }
 }

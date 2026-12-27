@@ -24,6 +24,10 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
     default void event(io.gewu.platform.plan.EventChannel.Start start) {
       throw new SecurityException("EVENT_CONTROL_REQUIRED");
     }
+
+    default void alarm(io.gewu.platform.plan.AlarmChannel.Start start) {
+      throw new SecurityException("ALARM_CONTROL_REQUIRED");
+    }
     void check(Receipt receipt, Authority owner);
     void register(Receipt receipt, Authority owner, RuntimeCommit frame);
     void settle(Receipt receipt, Authority owner, Lookup proof);

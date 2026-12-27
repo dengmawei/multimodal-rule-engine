@@ -24,6 +24,8 @@ public final class EventPackages implements AutoCloseable {
   private final ExecutionPlan plan;
   private final Map<Identity, OperatorFactory> factories = new HashMap<>();
   private Operator connector;
+  private Operator condition;
+  private OperatorExecutionContext context;
 
   private EventPackages(OwnedPreparation resources, Command command, ExecutionPlan plan) {
     this.resources = resources;
@@ -37,8 +39,10 @@ public final class EventPackages implements AutoCloseable {
 
   static EventPackages load(Path workspace, PackageMaterialClient material, String sdk,
                             Command command, ExecutionPlan plan) throws Exception {
-    if (command.selectedStageId() != null || command.recoveryPoint() != null
-        || !plan.equals(EventPlan.window(plan.graphFingerprint(), plan.nodes())))
+    if (command.selectedStageId() != null || command.recoveryPoint() != null)
+      throw new IllegalArgumentException("EVENT_CHAIN_REQUIRED");
+    if (AlarmPlan.uses(plan)) AlarmPlan.verify(plan);
+    else if (!plan.equals(EventPlan.window(plan.graphFingerprint(), plan.nodes())))
       throw new IllegalArgumentException("WINDOW_CHAIN_REQUIRED");
     var resources = new OwnedPreparation(Files.createTempDirectory(workspace, "event-run-"));
     var packages = new EventPackages(resources, command, plan);
@@ -67,6 +71,18 @@ public final class EventPackages implements AutoCloseable {
         packages.connector = factory.create(node, new OperatorExecutionContext(new Identity(command.runScope()), node));
         holdPlugin(packages.connector::close, loader, resources);
         packages.connector.open();
+      }
+      if (AlarmPlan.uses(plan)) {
+        var spec = packages.node(1);
+        if (!spec.stateDescriptors().isEmpty()) throw new IllegalArgumentException("STATELESS_CONDITION_REQUIRED");
+        var evaluator = packages.factories.get(spec.nodeId());
+        var plugin = evaluator.getClass().getClassLoader();
+        try (var scope = new PluginInvocationScope(plugin)) {
+          packages.context = new OperatorExecutionContext(new Identity(command.runScope()), spec);
+          packages.condition = evaluator.create(spec, packages.context);
+          holdPlugin(packages.condition::close, plugin, resources);
+          packages.condition.open();
+        }
       }
       return packages;
     } catch (Exception | LinkageError | AssertionError failure) {
@@ -107,7 +123,11 @@ public final class EventPackages implements AutoCloseable {
   }
 
   EventRecord source(AssetBindingSnapshot assets, Frame frame) {
-    var record = reading(assets, frame);
+    return connect(reading(assets, frame));
+  }
+
+  EventRecord connect(EventRecord record) {
+    new EventRecordJsonCodec().requireContract(record, node(0).outputContracts().get("out"));
     var outputs = new ArrayList<OutputRecord>();
     try (var scope = new PluginInvocationScope(connector.getClass().getClassLoader())) {
       connector.onEvent(new InputEvent("connector", record), (port, value) -> {
@@ -119,11 +139,36 @@ public final class EventPackages implements AutoCloseable {
     return record;
   }
 
+  /** 条件包必须逐报给出完整判断，空判断或改写身份、时刻不得延长已有证据。 */
+  EventRecord evaluate(EventRecord event, long clock) {
+    var outputs = new ArrayList<OutputRecord>();
+    context.enter(event, new TimestampValue(Math.floorDiv(clock, 1000),
+        Math.floorMod(clock, 1000) * 1_000_000), new HashMap<>());
+    try (var scope = new PluginInvocationScope(condition.getClass().getClassLoader())) {
+      condition.onEvent(new InputEvent("in", event), (port, value) -> {
+        if (!port.equals("out") || !outputs.isEmpty() || !value.entityKey().equals(event.entityKey())
+            || !value.eventTime().equals(event.eventTime()) || !value.change().equals(event.change()))
+          throw new IllegalArgumentException("ALARM_CONDITION_MISMATCH");
+        outputs.add(value);
+      });
+    } finally {
+      context.exit();
+    }
+    if (outputs.isEmpty()) throw new IllegalArgumentException("ALARM_CONDITION_MISSING");
+    var id = EventStateCodec.digest(List.of(node(1).packageDigest(), event.eventId()));
+    var record = new EventRecord(new Identity(id.value()), outputs.get(0), Map.of());
+    new EventRecordJsonCodec().requireContract(record, node(1).outputContracts().get("out"));
+    return record;
+  }
+
   ManagedTimeHost.Binding binding(int index, AssetBindingSnapshot assets) {
     var node = node(index);
     return new ManagedTimeHost.Binding(node, factories.get(node.nodeId()), plan.nodes().get(index).resourceSnapshots(),
         Map.of("in", plan.exchanges().get(index - 1).edge().contract()),
-        frame -> List.of(new InputEvent("in", reading(assets, frame))),
+        frame -> {
+          if (AlarmPlan.uses(plan)) throw new SecurityException("ALARM_TRANSFER_REQUIRED");
+          return List.of(new InputEvent("in", reading(assets, frame)));
+        },
         action -> RuntimeWindow.Phase.CLOSE_INTERVAL, diagnostic -> {
           throw new IllegalStateException("EVENT_OPERATOR_DIAGNOSTIC");
         });

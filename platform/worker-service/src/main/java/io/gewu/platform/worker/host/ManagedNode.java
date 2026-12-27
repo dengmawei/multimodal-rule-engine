@@ -81,6 +81,16 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
     }
   }
 
+  ManagedFrame transfer(Route route, ManagedFrame previous, Observation time, AlarmBatch.Item item,
+                        List<Emission> outputs, int maximum) {
+    active = route;
+    try {
+      return transfer(previous, time, item.transfer(), new InputEvent("in", item.event()), outputs, maximum);
+    } finally {
+      active = null;
+    }
+  }
+
   /** 仅由已确认、经分区表复验的换键交接调用。保留事件成员身份，状态使用目的业务键。 */
   ManagedFrame transfer(ManagedFrame previous, Observation time, Transfer proof, InputEvent input,
                         List<Emission> outputs, int maximum) {
