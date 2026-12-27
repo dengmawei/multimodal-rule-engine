@@ -42,11 +42,12 @@ public class ManagedRunConfiguration {
   @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
   SamplingRuntimeSessions samplingRuntimeSessions(SamplingRuntimePlanner planner, RunStartCoordinator coordinator,
       ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions, Environment env,
-      org.springframework.beans.factory.ObjectProvider<io.gewu.platform.control.application.PointRunObservations> observations)
+      org.springframework.beans.factory.ObjectProvider<io.gewu.platform.control.application.PointRunObservations> observations,
+      org.springframework.beans.factory.ObjectProvider<io.gewu.platform.control.application.SourceObservation> source)
       throws java.io.IOException {
     var settings = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
     return new SamplingRuntimeSessions(planner, coordinator.requireWorker(), host, runs, partitions,
-        observations::getObject,
+        observations::getObject, source::getIfAvailable,
         io.gewu.platform.control.domain.SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
             .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class));
@@ -59,6 +60,15 @@ public class ManagedRunConfiguration {
     var settings = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
     return new io.gewu.platform.control.api.RuntimeCallbackController.Credential(
         ControlPersistence.required(settings, "worker.token"));
+  }
+
+  /** 清理可能等待在途网络调用，使用独立任务，不能阻塞父运行的撤销及超时处理。 */
+  @Bean(destroyMethod="shutdownNow")
+  @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
+  java.util.concurrent.ScheduledExecutorService samplingResourceExpiry(SamplingRuntimeSessions sessions) {
+    var executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+    executor.scheduleWithFixedDelay(sessions::reclaim, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
+    return executor;
   }
 
   @Bean

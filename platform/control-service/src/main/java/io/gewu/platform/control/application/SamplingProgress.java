@@ -15,7 +15,8 @@ final class SamplingProgress {
   private SamplingProgress() {}
 
   static ManagedStageSession record(ManagedRunLifecycle runs, PartitionAuthority partitions,
-      PointRunObservations observations, SamplingLifecycle.Ready ready, Scope scope, SamplingChannel.Start start,
+      PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
+      Scope scope, SamplingChannel.Start start,
       SamplingChannel.Result result) {
     var parent = ready.current().state();
     var tenant = parent.scope();
@@ -27,6 +28,10 @@ final class SamplingProgress {
     require(asset.content().streams().size() == 1 && result.started() < result.observed()
         && result.observed() <= System.currentTimeMillis(), "OBSERVATION_SCOPE_MISMATCH");
     var stream = asset.content().streams().iterator().next().ref();
+    var raw = source == null ? null : source.backup(tenant.space(), stream.sourceInstanceId().value());
+    var backup = raw == null || !raw.query().workerId().equals(start.host().workerId())
+        ? null : new StageProgress.Backup(raw, null);
+    long observed = System.currentTimeMillis();
     var version = new Identity(parent.run().version());
     var session = new ManagedStageSession(runs, partitions, observations, owner, scope, graph, version, members,
         Set.of(stream.sourceInstanceId()), Set.of(), null, null);
@@ -51,7 +56,7 @@ final class SamplingProgress {
         var event = calc.triggerId() == null ? calc.sampleGroupId() : calc.triggerId();
         var context = new Context(graph, scope.run().value(), calc.key().value().value(),
             stream.sourceInstanceId().value(), node.nodeId(), event.value(),
-            result.started(), result.observed(), result.observed());
+            result.started(), result.observed(), observed);
         var targets = new ArrayList<StageProgress.Destination>();
         var attempts = new ArrayList<Target>();
         Long scanned = null;
@@ -63,17 +68,36 @@ final class SamplingProgress {
               new StageProgress.Lag(evidence.backlog(), null, null), evidence.inFlight(),
               evidence.unknown(), evidence.confirmed()));
           var proof = new RuntimeCommit.Lookup(2, head, RuntimeCommit.Outcome.COMMITTED);
-          for (var raw : evidence.attempts())
-            attempts.add(StageProgress.attempt(frame, proof, codec.read(raw, RuntimeDelivery.class)));
+          for (var attempt : evidence.attempts())
+            attempts.add(StageProgress.attempt(frame, proof, codec.read(attempt, RuntimeDelivery.class)));
         }
 
-        // 没有独立取证的积压、持久检查点、原始备份和耗时留空，不能用帧数换算。
+        // 只投影原设备的接管位置。组输出不代表每台设备都已到达，不能补齐未知读数。
+        StageProgress.Source input = null;
+        var links = asset.content().bindings().get(calc.key().value());
+        if (links != null && node.role() == ExecutionPlan.Role.SOURCE) {
+          var devices = new HashSet<String>();
+          links.values().forEach(link -> devices.add(link.point().deviceId().value()));
+          var lanes = new ArrayList<StageProgress.Lane>();
+          for (var lane : result.lanes()) {
+            if (!lane.branch().equals(context.objectId())) continue;
+            require(devices.remove(lane.device()) && lane.next() == result.nextOffset()
+                && lane.partition() == start.storage().sourcePartition(), "OBSERVATION_SCOPE_MISMATCH");
+            lanes.add(new StageProgress.Lane(lane.partition(), lane.device(), lane.next(), lane.firstReceivedAt(),
+                lane.progress(), lane.idle(), lane.blocking()));
+          }
+          require(devices.isEmpty(), "OBSERVATION_SCOPE_MISMATCH");
+          input = new StageProgress.Source(stream.spaceId().value(), stream.sourceInstanceId().value(),
+              stream.streamId().value(), stream.streamRevision().value(), stream.parserRevision().value(),
+              context.objectId(), context.objectId(), RuntimeWindow.Policy.TIMELY, lanes, null);
+        }
+        // 没有独立取证的积压、持久检查点和耗时留空，不能用帧数换算。
         var window = new StageProgress.Window(context, Branch.TIMELY, State.FINAL, result.observed(), null,
             Commit.COMMITTED, attempts);
         var projection = scanned == null ? null : new StageProgress.Projection(null, null, scanned);
         var timers = StageProgress.Timers.from(frame.pendingActions(), null, result.observed());
-        session.record(start.host(), authority, new StageProgress(window, null, compute, timers,
-            projection, targets, null));
+        session.record(start.host(), authority, new StageProgress(window, input, compute, timers,
+            projection, targets, backup));
       }
       return session;
     } catch (RuntimeException failure) {

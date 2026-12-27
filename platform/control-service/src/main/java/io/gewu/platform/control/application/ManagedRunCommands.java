@@ -175,7 +175,10 @@ public final class ManagedRunCommands {
 
     require(input.equals(new Confirmation(Long.toString(command.revision()), command.operation(),
         version(command), command.fingerprint() == null ? null : command.fingerprint().value(), true)), "COMMAND_CONFLICT");
-    return receipt(runs.execute(actor, command));
+    var decision = runs.execute(actor, command);
+    if (sampling != null && command.operation() == Operation.REVOKE && decision.state().interrupted())
+      sampling.stop(scope);
+    return receipt(decision);
   }
 
   private static String version(Command command) {

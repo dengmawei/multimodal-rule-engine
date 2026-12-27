@@ -53,14 +53,17 @@ public final class SamplingChannel {
   /** 原帧及交付原件仅供控制端核账，不得从面向用户的状态接口外发。 */
   public record Evidence(String frame, String target, String revision, long scanned, long backlog,
                          long inFlight, long unknown, long confirmed, List<String> attempts) {}
+  public record Lane(String branch, int partition, String device, long next, Long firstReceivedAt,
+                     Long progress, boolean idle, boolean blocking) {}
   public record Stage(Boundary head, long next, Evidence evidence) {}
   public record Effect(String target, String operation, String effect, String attempt,
                        String payloadDigest, long elapsedNanos, int confirmed) {}
   public record Result(PackageDigest request, long nextOffset, List<Stage> stages, List<Effect> effects,
-                       Long subscribed, List<String> values, int unresolved, long started, long observed) {
+                       Long subscribed, List<String> values, int unresolved, long started, long observed,
+                       List<Lane> lanes) {
     public Result summary() {
       return new Result(request, nextOffset, stages.stream().map(s -> new Stage(s.head(), s.next(), null)).toList(),
-          effects, subscribed, values, unresolved, started, observed);
+          effects, subscribed, values, unresolved, started, observed, List.of());
     }
   }
 }

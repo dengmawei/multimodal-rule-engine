@@ -13,13 +13,14 @@ import java.util.function.Supplier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import static io.gewu.platform.control.application.SamplingRuntimeWire.*;
 import static io.gewu.platform.control.domain.RunTransfer.require;
 
 /** 受管运行绑定到已正式启动的采样父槽。父槽失效、独立授权撤销、会话重启均禁止沿用写权。 */
 public final class SamplingRuntimeSessions {
   private record Active(Scope scope, Identity actor, SamplingRuntimePlanner.Candidate candidate,
-                        Prepared prepared, long until, List<AutoCloseable> attachments) {}
+                        Prepared prepared, long until, List<AutoCloseable> attachments, AtomicBoolean stopped) {}
 
   private final SamplingRuntimePlanner planner;
   private final WorkerPreparationAuthority worker;
@@ -29,6 +30,7 @@ public final class SamplingRuntimeSessions {
   private final Map<String, Active> sessions = new ConcurrentHashMap<>();
   private final Supplier<SamplingChannel.Storage[]> channels;
   private final Supplier<PointRunObservations> observations;
+  private final Supplier<SourceObservation> source;
   private final io.gewu.platform.control.domain.SampleResultPolicy fields;
   private final Map<Scope, State> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
@@ -37,9 +39,11 @@ public final class SamplingRuntimeSessions {
   public SamplingRuntimeSessions(SamplingRuntimePlanner planner, WorkerPreparationAuthority worker,
                                  ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions,
                                  Supplier<PointRunObservations> observations,
+                                 Supplier<SourceObservation> source,
                                  io.gewu.platform.control.domain.SampleResultPolicy fields,
                                  Supplier<SamplingChannel.Storage[]> channels) {
     this.observations = observations;
+    this.source = source;
     this.fields = fields;
     this.channels = channels;
     this.planner = planner;
@@ -70,9 +74,46 @@ public final class SamplingRuntimeSessions {
   }
 
   private boolean live(Active active) {
+    if (active.stopped().get() || System.currentTimeMillis() >= active.until()) return false;
     var policy = host.policy(active.scope(), active.actor());
-    return System.currentTimeMillis() < active.until() && policy.operations().contains(Operation.START)
+    var dispatch = dispatched.get(active.scope());
+    return policy.operations().contains(Operation.START)
+        && (dispatch == null || dispatch.storage().equals(storage(active.scope())))
         && planner.current(active.candidate());
+  }
+
+  /** 撤权事务已落定，立刻停领。不能在撤权路径等待在途回调、远端释放或证据清理。 */
+  void stop(Scope scope) {
+    sessions.values().stream().filter(active -> active.scope().equals(scope))
+        .forEach(active -> active.stopped().set(true));
+  }
+
+  /** 只回收本机停稳的原槽。失联保留同一命令等待复查，不触碰计算原件及交付历史。 */
+  public void reclaim() {
+    for (var active : sessions.values()) {
+      if (!active.stopped().get() && System.currentTimeMillis() < active.until()) continue;
+      active.stopped().set(true);
+      try {
+        synchronized (active) {
+          var ready = active.candidate().ready();
+          var id = ready.command().commandId();
+          if (sessions.get(id) != active) continue;
+          for (var attachment : active.attachments()) attachment.close();
+          active.attachments().clear();
+          decisions.remove(active.scope());
+          dispatched.remove(active.scope());
+          results.remove(active.scope());
+          var original = worker.query(ready.command());
+          if (original != null && !WorkerPreparation.Receipt.CLOSED.equals(original.state())) {
+            require(original.equals(active.prepared().receipt()), "WORKER_SESSION_CONFLICT");
+            worker.release(new Key(ready.worker().identity(), ready.command()));
+          }
+          sessions.remove(id, active);
+        }
+      } catch (Exception pending) {
+        org.slf4j.LoggerFactory.getLogger(getClass()).warn("采样分区原槽释放待查 {}", pending.getClass().getSimpleName());
+      }
+    }
   }
 
   /** 只有原运行、原版本、编译指纹及当前主体完全相符才允许签发。未知时保留原预留，禁止自动换请求。 */
@@ -107,17 +148,26 @@ public final class SamplingRuntimeSessions {
     var proof = new ManagedRunLifecycle.Evidence(compiled, new PackageDigest(session.sdkDigest()),
         prepared.origins().get(0).format(), List.of(), prepared.reservation(), Map.of(), images,
         prepared.restoreBytes());
-    var active = new Active(scope, actor, candidate, prepared, Math.min(until, policy.expiresAtMillis()), new ArrayList<>());
+    var active = new Active(scope, actor, candidate, prepared,
+        Math.min(ready.expiresAtMillis(), Math.min(until, policy.expiresAtMillis())), new ArrayList<>(),
+        new AtomicBoolean());
     try (var ignored = host.prepare(actor, command, proof, () -> live(active))) {
       var decision = runs.execute(actor, command);
       if (!Operation.START.name().equals(decision.result())) {
         worker.release(new Key(session, ready.command()));
         return decision;
       }
-      for (var grant : decision.state().grants())
-        active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
-      sessions.put(ready.command().commandId(), active);
-      decisions.put(scope, decision.state());
+      synchronized (active) {
+        sessions.put(ready.command().commandId(), active);
+        decisions.put(scope, decision.state());
+        try {
+          for (var grant : decision.state().grants())
+            active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
+        } catch (RuntimeException partial) {
+          active.stopped().set(true);
+          throw partial;
+        }
+      }
       return decision;
     } catch (RuntimeException failure) {
       throw failure;
@@ -149,6 +199,7 @@ public final class SamplingRuntimeSessions {
     require(storage.planFingerprint().equals(fresh.ready().current().state().run().fingerprint()),
         "CHANNEL_APPROVAL_REQUIRED");
     synchronized (active) {
+      require(live(active), "RUN_PREPARATION_EXPIRED");
       var dispatch = dispatched.get(scope);
       if (dispatch != null) {
         require(dispatch.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
@@ -179,6 +230,7 @@ public final class SamplingRuntimeSessions {
         dispatched.put(scope, dispatch);
       }
       var result = worker.advance(dispatch);
+      require(live(active), "RUN_PREPARATION_EXPIRED");
       require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
           && result.stages().size() == dispatch.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
       for (var writer : dispatch.writers()) {
@@ -193,7 +245,7 @@ public final class SamplingRuntimeSessions {
             && proof.equals(partitions.original(scope, dispatch.host(), writer.authority(), stage.head())),
             "CHANNEL_RECEIPT_MISMATCH");
       }
-      var registration = SamplingProgress.record(runs, partitions, observations.get(), fresh.ready(), scope,
+      var registration = SamplingProgress.record(runs, partitions, observations.get(), source.get(), fresh.ready(), scope,
           dispatch, result);
       active.attachments().add(registration);
       results.put(scope, result);

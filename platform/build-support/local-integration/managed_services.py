@@ -91,24 +91,31 @@ class RawProbe:
         producer.produce(self.topic, value=payload, partition=0,
                          on_delivery=lambda error, m: sent.append((error, m.partition(), m.offset())))
         check(producer.flush(15) == 0 and sent == [(None, 0, 0)], "unexpected source position")
+        self.verify(env, observe, [payload], require_absent=True)
+
+    def verify(self, env, observe, payloads, *, require_absent=False):
+        config = {"bootstrap.servers": self.endpoint}
         group = f"gewu-raw-{len(self.space)}-{self.space}-{self.source}"
         reader = Consumer(config | {"group.id": group, "enable.auto.commit": False})
         try:
             def committed():
                 offsets = reader.committed([TopicPartition(self.topic, p) for p in (0, 1)], timeout=15)
-                return all(o.error is None for o in offsets) and [o.offset for o in offsets] == [1, OFFSET_INVALID]
+                return all(o.error is None for o in offsets) and [o.offset for o in offsets] == [len(payloads), OFFSET_INVALID]
 
             await_true(committed, "archive offset not observed")
             stored = self.sql("SELECT space_id, source_instance_id, kafka_partition, kafka_offset, "
-                              "payload_base64 FROM raw_kafka_message FORMAT TabSeparated")
-            check(stored.splitlines() == ["\t".join([self.space, self.source, "0", "0",
-                  base64.b64encode(payload).decode()])], "archive differs from Kafka")
+                              "payload_base64 FROM raw_kafka_message ORDER BY kafka_partition, kafka_offset FORMAT TabSeparated")
+            check(stored.splitlines() == ["\t".join([self.space, self.source, "0", str(i),
+                  base64.b64encode(payload).decode()]) for i, payload in enumerate(payloads)], "archive differs from Kafka")
             status = observe()["observation"]
             backup = status["backup"]
             check(backup["state"] == "ENABLED" and 0 < int(backup["committedAtMillis"])
                   <= int(backup["observedAtMillis"]), "missing backup confirmation")
-            check("reception" not in status, "backup alone claimed formal reception")
-            env.record("raw", offsets=[1, None], payloadDigest=digest(payload), backup=backup, reception=False)
+            if require_absent:
+                check("reception" not in status, "backup alone claimed formal reception")
+            hashes = [digest(payload) for payload in payloads]
+            env.record("raw", offsets=[len(payloads), None], payloadDigest=hashes[0] if require_absent else hashes,
+                       backup=backup, reception="reception" in status)
         finally:
             reader.close()
 
