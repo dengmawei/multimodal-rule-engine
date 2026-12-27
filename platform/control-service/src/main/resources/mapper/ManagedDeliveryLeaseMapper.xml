@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunTransferMapper">
+  <select id="lease" resultType="string">
+    SELECT lease_body FROM managed_delivery_lease WHERE partition_digest=#{partition}
+    ORDER BY lease_epoch DESC LIMIT 1 FOR UPDATE
+  </select>
+  <insert id="issue">
+    INSERT INTO managed_delivery_lease(partition_digest, lease_epoch, lease_body)
+    VALUES (#{partition}, #{epoch}, #{body})
+  </insert>
+</mapper>

@@ -55,10 +55,11 @@ public final class ScenarioPlanning {
   Form form(String bearer, String space, JsonNode request, PreparedGraphSnapshot template) throws InterruptedException {
     var selection = decode(request.path("selection").toString(), Selection.class);
     var assets = ScenarioAssets.load(bindings, bearer, new Identity(space), selection, budget);
-    return build(space, request, template, assets, source(bearer, new Identity(space), assets));
+    return build(space, request, template, assets, source(bearer, new Identity(space), assets, null));
   }
 
-  private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets)
+  private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets,
+                                               Capture capture)
       throws InterruptedException {
     if (assets.selection().kind() != Kind.WINDOW || sources.isEmpty() || !assets.issues().isEmpty()) return null;
     var group = new Identity(assets.selection().groupId());
@@ -73,13 +74,24 @@ public final class ScenarioPlanning {
       if (snapshot == null) throw new GraphException("ACCESS_DENIED", 403);
       if (!(snapshot instanceof AssetBindingSnapshot single) || !ref.equals(single.ref()) || !assets.matches(single))
         throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+      if (capture != null) capture.snapshot = single;
       return approval;
     } catch (java.io.IOException unavailable) {
       throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
     }
   }
 
+  static final class Capture {
+    AssetBindingSnapshot snapshot;
+    final Map<String, HttpPackagePlanningClient.Receipt> receipts = new HashMap<>();
+  }
+
   Result inspect(String bearer, Identity space, DraftInput input, Scope scope) throws InterruptedException {
+    return inspect(bearer, space, input, scope, null);
+  }
+
+  Result inspect(String bearer, Identity space, DraftInput input, Scope scope, Capture capture)
+      throws InterruptedException {
     long deadline = System.nanoTime() + budget.toNanos();
     var assets = ScenarioAssets.load(bindings, bearer, space, scope.selection(), budget);
     var issues = new ArrayList<>(assets.issues());
@@ -105,7 +117,7 @@ public final class ScenarioPlanning {
     for (var row : pattern(kind)) expected.put(string(row, "nodeId"), string(row, "operatorType"));
     // 无来源的旧草稿不在预览时偷偷换图。带来源的草稿必须每次重新核对精确包及公开配置。
     boolean attached = kind == Kind.WINDOW && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
-    var source = attached ? source(bearer, space, assets) : null;
+    var source = attached ? source(bearer, space, assets, capture) : null;
     for (var node : input.graph().nodes()) {
       var id = node.nodeId();
       if (attached && id.equals("source")) {
@@ -137,7 +149,9 @@ public final class ScenarioPlanning {
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
     var boundary = !attached && expected.isEmpty()
         ? ScenarioInputs.boundary(kind, configs) : Map.<String, EventContract>of();
-    var resolved = analyzer.analyze(input.graph(), packages.bind(bearer, space, contexts, remaining), Map.of(), boundary);
+    var planner = capture == null ? packages.bind(bearer, space, contexts, remaining)
+        : packages.capture(bearer, space, contexts, remaining, capture.receipts);
+    var resolved = analyzer.analyze(input.graph(), planner, Map.of(), boundary);
     for (var issue : resolved.issues()) {
       // 末端由业务人员在输出页选择目标。此处只检查预览链，绝不签发丢弃或发布许可。
       if ("OUTPUT_CARDINALITY".equals(issue.code()) && (attached

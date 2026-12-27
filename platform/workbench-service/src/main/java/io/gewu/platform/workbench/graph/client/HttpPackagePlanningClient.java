@@ -60,6 +60,15 @@ public final class HttpPackagePlanningClient {
   }
 
   private record Exchange(String request, String reply, Response response) {}
+  public record Receipt(String discovery, String discovered, String resolution, String resolved) {}
+
+  /** 试算仅接收本轮已通过出处、请求和内容核对的两阶段原文。普通预览不保留原文。 */
+  public NodePlanner capture(String bearer, Identity space, Map<Identity, Context> contexts,
+                             Duration budget, Map<String, Receipt> receipts) {
+    var planner = (Bound) bind(bearer, space, contexts, budget);
+    planner.receipts = Objects.requireNonNull(receipts);
+    return planner;
+  }
   private record Accepted(Node request, Basis basis, PackageDigest digest, Discovery proof, Exchange exchange) {}
 
   private final class Bound implements NodePlanner {
@@ -68,6 +77,7 @@ public final class HttpPackagePlanningClient {
     private final Map<Identity, Context> contexts;
     private final Long deadline;
     private final Map<String, Accepted> discoveries = new HashMap<>();
+    private Map<String, Receipt> receipts;
 
     private Bound(String bearer, Identity space, Map<Identity, Context> contexts,Long deadline) {
       this.bearer = bearer;
@@ -125,6 +135,8 @@ public final class HttpPackagePlanningClient {
       } catch (IllegalArgumentException mismatch) {
         throw invalid();
       }
+      if (receipts != null) receipts.put(discovery.nodeId(), new Receipt(accepted.exchange().request(),
+          accepted.exchange().reply(), exchange.request(), exchange.reply()));
       return new Reply<>("OK", new Resolution(discovery.binding(), result.basis().validationAttempt(), result.resolved()),
           result.diagnostics());
     }

@@ -83,6 +83,7 @@ public final class ManagedRunLifecycle {
           // 紧急撤权不依赖失联 Worker、包目录或恢复材料可用，不推断告警已经结束。
           decision = TransferChecks.decide(actor, state, cmd, null);
         } else {
+          require(!mapper.pending(scope), "QUERY_ORIGINAL_COMMIT");
           if (cmd.operation() != MOVE)
             require(!mapper.used(scope, cmd.version().value()), "VERSION_ALREADY_USED");
 
@@ -131,6 +132,14 @@ public final class ManagedRunLifecycle {
   /** 供固定会话在恢复和外发边界重新核权。只检查当前运行，不登记新意向或签发独立交付写权。 */
   public void requireCurrent(Scope scope, IdentityProof worker, Authority authority) {
     tx.executeWithoutResult(status -> checkLocked(scope, worker, authority));
+  }
+
+  /** 读取本地分区前缀时也必须先锁运行行，避免读取期间发生搬移。 */
+  <T> T withCurrent(Scope scope, IdentityProof worker, Authority authority, java.util.function.Supplier<T> read) {
+    return tx.execute(status -> {
+      checkLocked(scope, worker, authority);
+      return read.get();
+    });
   }
 
   private void checkLocked(Scope scope, IdentityProof worker, Authority authority) {

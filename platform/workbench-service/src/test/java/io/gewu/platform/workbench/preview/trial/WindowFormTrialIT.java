@@ -77,14 +77,26 @@ class WindowFormTrialIT {
     return read(send(post(path).contentType("application/json").content(write(data)), status));
   }
 
-  @Test void savesAndReplaysTheSameNewWindowRevision() throws Exception {
-    try (var packages = new WindowTrialPackages(root)) {
+  @Test void savesAndReplaysTheSameNewWindowRevision() throws Exception { exercise(false); }
+
+  @Test void approvedArchiveAndScopedGrant() throws Exception { exercise(true); }
+
+  private void exercise(boolean installed) throws Exception {
+    try (var packages = new WindowTrialPackages(root, installed)) {
       var rows = new WindowTrialRows();
       var host = new Host();
       var authority = new GraphSaveCoordinator(rows.saves, packages, Clock.systemUTC());
+      var directory = new WindowSourceDirectory(authority, () -> {
+        var ref = host.source.snapshot();
+        return write(List.of(new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(),
+            host.revoked ? "other" : ACTOR.actorId(), ref.groupId().value(),
+            host.data.directory().at("/groups/0/revision").asString(),
+            host.data.digest(), ref.revision().value(), ref.contentDigest().value(), packages.source().digest(),
+            packages.source().generation(), host.source.connector().descriptorDigest().value(), Long.MAX_VALUE)));
+      });
       var service = new GraphWorkbenchService(rows.drafts, rows.saves, authority, packages.client,
           new GraphSemanticAnalyzer(), new StagePlanner(), null, Duration.ofSeconds(75),
-          new GraphPointBindings(host), null, host::grants, Optional.of(host));
+          new GraphPointBindings(host), null, host::grants, Optional.of(installed ? directory : host));
       var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
       var catalog = new TrialCatalog(root, preparation, rows.drafts, Optional.of(service));
       var reports = new TrialReplayIT();
@@ -123,12 +135,21 @@ class WindowFormTrialIT {
       var held = Map.copyOf(packages.held);
       var assets = write(host.data.directory());
       var script = script(true, false, true, true);
+      if (installed) host.source = directory.resolve(AUTH, new Identity(ACTOR.spaceId()),
+          host.source.snapshot().groupId(), new Revision(read(edit.path("editorStateJson").asString())
+              .at("/scenarioPlan/groupRevision").asString()), new PackageDigest(host.data.digest())).orElseThrow();
       var materials = bundle(intent.prepared(), revision, host, Map.copyOf(packages.proofs), script);
       var file = root.resolve(TrialCatalog.file(ACTOR, ref));
       Files.writeString(file, write(materials));
 
       var endpoint = route + "/isolated-trial-plan";
       var plan = ((Plan) CODEC.read(send(get(endpoint), 200)).data()).plan();
+      var graphDigest = PackageDigest.ofBytes(intent.prepared().graphJson().getBytes(UTF_8)).value();
+      var inputs = new WindowTrialBundle.Inputs(graphDigest, "1", 65536, 128, 16384, 64, List.of(script));
+      Files.writeString(file, write(inputs).replace(graphDigest, packages.source().digest()));
+      assertEquals("TRIAL_LAYOUT_MISMATCH", read(send(get(endpoint), 409)).path("code").asString());
+      Files.writeString(file, write(inputs));
+      assertEquals(plan, ((Plan) CODEC.read(send(get(endpoint), 200)).data()).plan());
       assertEquals(ref, plan.graph());
       assertEquals(packages.digests().get(TrialPlan.GROUP), plan.packageDigest());
       var trial = new Trial(new RequestRef(Action.TRIAL, ref, "same-window-trial"), plan,
@@ -177,7 +198,7 @@ class WindowFormTrialIT {
       var evidence = Map.of("form", form, "saved", saved, "original", original, "held", held,
           "plan", plan, "partitionDigest", materials.partitionDigest(), "bindingDigest", materials.bindingDigest(),
           "report", report, "output", detail.output(), "actorId", ACTOR.actorId());
-      Files.writeString(Path.of("target/window-form-trial.json"), write(evidence));
+      Files.writeString(Path.of(installed ? "target/approved-window.json" : "target/window-form-trial.json"), write(evidence));
     }
   }
 

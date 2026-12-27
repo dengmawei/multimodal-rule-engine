@@ -51,18 +51,31 @@ final class Packages {
   static Material archive(boolean group) throws IOException {
     WindowPlan entry = group ? new SameWindow() : new WindowStatistics();
     String id = group ? "same-window" : "window-statistics";
-    String type = "gewu.industrial." + id;
     String name = group ? "同窗关联" : "窗口统计";
     String summary = group ? "按冻结成员、同一窗口和共同截至关联，按合格成员等权平均。"
         : "按对象统计有效样本或前值保持时间均值，默认只输出完整观测窗的终值。";
+    return archive(entry, id, name, summary, false);
+  }
+
+  static Material readings() throws IOException {
+    return archive(new WindowReading(), "window-reading", "每泵温度读数", "读取带原有效截止的摄氏温度。", true);
+  }
+
+  private static Material archive(PortDescriber entry, String id, String name, String summary, boolean source)
+      throws IOException {
+    String type = "gewu.industrial." + id;
     var manifest = JSON.createObjectNode().put("packageFormatVersion", "1.1-candidate")
         .put("packageId", id).put("packageVersion", "1.0.0").put("operatorType", type)
         .put("displayName", name).put("description", summary)
         .put("definition", "definition.json").put("configSchema", "schemas/config.schema.json");
     manifest.putObject("compatibility").put("backendSdkMajor", 1).put("frontendBridgeMajor", 1)
         .put("javaRelease", 17).put("contractProfile", "wp01-candidate-1");
-    manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1").add(EVENT).add(CLOCK);
-    manifest.putArray("requiredCapabilities").add("KEYED_STATE_V1");
+    var provided = manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1");
+    var required = manifest.putArray("requiredCapabilities");
+    if (!source) {
+      provided.add(EVENT).add(CLOCK);
+      required.add("KEYED_STATE_V1");
+    }
     manifest.putObject("backend").put("mode", "java-plugin").put("entryJar", "backend/operator.jar")
         .put("plannerClass", entry.getClass().getName()).put("factoryClass", entry.getClass().getName());
     manifest.putObject("frontend").put("mode", "iframe").put("entry", "frontend/index.html")

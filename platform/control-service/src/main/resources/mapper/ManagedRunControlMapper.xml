@@ -6,6 +6,10 @@
     VALUES(#{scope.space.value}, #{scope.rules.value}, #{scope.run.value}, #{body})
     ON DUPLICATE KEY UPDATE run_id=run_id
   </insert>
+  <select id="current" resultType="string">
+    SELECT state_body FROM managed_run_control
+    WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}
+  </select>
   <select id="lock" resultType="string">
     SELECT state_body FROM managed_run_control
     WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}

@@ -19,3 +19,5 @@ gewu.graph-workbench.output-targets=[]
 # 每项包含 spaceId、bindingDigest、progress（NONE / VERIFIED_MARKER / BOUNDED_DISORDER）、
 # reliableCutoff 布尔值及 capabilities 字符串数组（已核验的宿主能力，含完整受管组合）。
 gewu.graph-workbench.scenario-time-grants=[]
+# Nacos 托管窗口来源授权数组，默认空只允许编辑。窗口隔离试算必须按主体配置获批的精确包、快照、连接器和有效期。
+gewu.graph-workbench.window-source-grants=[]

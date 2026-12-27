@@ -610,7 +610,8 @@ public final class GraphWorkbenchService {
     var input = GraphDocuments.input("trial", revision.value(), original.title(), original.graphJson(),
         original.editorStateJson());
     try {
-      var result = forms.inspect(bearer, new Identity(actor.spaceId()), input, scope);
+      var capture = new ScenarioPlanning.Capture();
+      var result = forms.inspect(bearer, new Identity(actor.spaceId()), input, scope, capture);
       if (result.issues().stream().anyMatch(issue -> "NODE_DISCOVERY_UNAVAILABLE".equals(issue.code())
           || "NODE_RESOLUTION_UNAVAILABLE".equals(issue.code())))
         throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
@@ -618,7 +619,7 @@ public final class GraphWorkbenchService {
           || !GraphDocuments.string(report, "scenarioTrialFingerprint").equals(result.projection().fingerprint()))
         throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);
       current(reader, graph, revision);
-      return new ScenarioWindowSource.Checked(result.source(), result.semantic());
+      return new ScenarioWindowSource.Checked(result.source(), result.semantic(), capture);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);

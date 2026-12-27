@@ -1,0 +1,140 @@
+package io.gewu.platform.control.application;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.RuntimeCommit.*;
+import io.gewu.platform.control.domain.RunTransfer.Scope;
+import io.gewu.platform.control.persistence.RunTransferMapper;
+import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.json.RuntimeJsonCodec;
+import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
+import java.time.Clock;
+import java.util.*;
+import static io.gewu.platform.control.client.ControlJson.*;
+import static io.gewu.platform.control.domain.RunTransfer.require;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** 控制库中的原意向和独立交付租约。只由已认证的固定会话适配器使用，不绑定浏览器请求。 */
+public final class PartitionAuthority {
+  public record Attempt(Boundary before, Boundary candidate, Map<String, Long> beforePositions,
+                        Map<String, Long> afterPositions, Outcome outcome) {
+    public Attempt {
+      beforePositions = Map.copyOf(beforePositions);
+      afterPositions = Map.copyOf(afterPositions);
+    }
+  }
+
+  public record Lease(IdentityProof worker, long epoch, long expiresAtMillis, PackageDigest bindings) {
+    public Lease {
+      Objects.requireNonNull(worker);
+      Objects.requireNonNull(bindings);
+      require(epoch > 0 && expiresAtMillis > 0, "DELIVERY_LEASE_DENIED");
+    }
+  }
+
+  private final ManagedRunLifecycle runs;
+  private final RunTransferMapper mapper;
+  private final Clock clock;
+
+  public PartitionAuthority(ManagedRunLifecycle runs, RunTransferMapper mapper, Clock clock) {
+    this.runs = runs;
+    this.mapper = mapper;
+    this.clock = clock;
+  }
+
+  private static String key(Partition partition) {
+    return PlanningFingerprint.of("managed-compute-partition", List.of(partition.spaceId(), partition.runScope(),
+        partition.version(), partition.stageId(), partition.partitionId())).value();
+  }
+
+  private static Map<String, Long> positions(Authority owner) {
+    var result = new TreeMap<String, Long>();
+    owner.nextPositions().forEach((channel, next) -> result.put(channel.value(), next));
+    return result;
+  }
+
+  /** 持锁比对精确前驱，不能拿同代任意较大序号跳过未决提交。 */
+  public void register(Scope scope, IdentityProof worker, Authority owner, RuntimeCommit frame) {
+    frame.requireAppend(owner);
+    var candidate = new RuntimeJsonCodec().reference(frame);
+    var partition = key(candidate.partition());
+    var before = positions(owner);
+    var after = new TreeMap<>(before);
+    frame.inputs().forEach(input -> after.put(input.channelId().value(), input.nextPosition()));
+    var attempt = new Attempt(owner.head(), candidate, before, after, Outcome.UNKNOWN);
+
+    runs.reserve(scope, worker, owner, () -> {
+      var latest = mapper.latest(partition);
+      if (latest == null) {
+        require(owner.head().commitSeq() == 0, "UNVERIFIED_INITIAL_HEAD");
+      } else {
+        var last = read(latest.getBytes(UTF_8), Attempt.class);
+        require(last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
+        boolean committed = last.outcome() == Outcome.COMMITTED;
+        require(owner.head().equals(committed ? last.candidate() : last.before())
+            && before.equals(committed ? last.afterPositions() : last.beforePositions()), "COMPUTE_HEAD_MISMATCH");
+      }
+      require(mapper.original(partition, candidate.frameDigest().value()) == null, "QUERY_ORIGINAL_COMMIT");
+      mapper.register(scope, partition, candidate.frameDigest().value(), write(attempt));
+    });
+  }
+
+  /** 重启时先读取该许可下的最后一笔意向。没有记录不构成未提交证明。 */
+  public Optional<Attempt> latest(Scope scope, IdentityProof worker, Authority owner) {
+    return runs.withCurrent(scope, worker, owner, () -> {
+      var body = mapper.latest(key(owner.head().partition()));
+      return body == null ? Optional.empty() : Optional.of(read(body.getBytes(UTF_8), Attempt.class));
+    });
+  }
+
+  public Optional<Attempt> original(Scope scope, IdentityProof worker, Authority owner, Boundary candidate) {
+    runs.requireCurrent(scope, worker, owner);
+    require(candidate.partition().equals(owner.head().partition()), "PARTITION_DENIED");
+    var body = mapper.original(key(candidate.partition()), candidate.frameDigest().value());
+    if (body == null) return Optional.empty();
+
+    var attempt = read(body.getBytes(UTF_8), Attempt.class);
+    require(attempt.candidate().equals(candidate), "ATTEMPT_MISMATCH");
+    return Optional.of(attempt);
+  }
+
+  /** 仅接受事务已决定或隔离旧生产者后完整回读得到的原批结论。未知继续占用，不得释放。 */
+  public void settle(Scope scope, IdentityProof worker, Authority owner, Lookup proof) {
+    var ref = proof.requested();
+    require(ref.partition().equals(owner.head().partition()) && ref.ownerEpoch() == owner.ownerEpoch()
+        && proof.outcome() != Outcome.UNKNOWN, "ATTEMPT_MISMATCH");
+    var partition = key(ref.partition());
+
+    runs.reserve(scope, worker, owner, () -> {
+      var latest = mapper.latest(partition);
+      require(latest != null, "ATTEMPT_MISSING");
+      var record = read(latest.getBytes(UTF_8), Attempt.class);
+      require(record.candidate().equals(ref) && record.before().equals(owner.head())
+          && record.beforePositions().equals(positions(owner)), "ATTEMPT_MISMATCH");
+      if (record.outcome() == proof.outcome()) return;
+      var settled = new Attempt(record.before(), ref, record.beforePositions(), record.afterPositions(), proof.outcome());
+      require(mapper.settle(partition, ref.frameDigest().value(), proof.outcome().name(), write(settled)) == 1,
+          "ATTEMPT_ALREADY_SETTLED");
+    });
+  }
+
+  /** 控制宿主核实目标绑定、日志和保留配额后单独签发，绝不由 Worker 领取请求自行续租。 */
+  public void issue(Scope scope, Authority owner, Lease lease) {
+    var partition = key(owner.head().partition());
+    runs.reserve(scope, lease.worker(), owner, () -> {
+      var previous = mapper.lease(partition);
+      require(lease.expiresAtMillis() > clock.millis() && (previous == null
+          || read(previous.getBytes(UTF_8), Lease.class).epoch() < lease.epoch()), "DELIVERY_LEASE_DENIED");
+      mapper.issue(partition, lease.epoch(), write(lease));
+    });
+  }
+
+  public void checkDelivery(Scope scope, IdentityProof worker, Authority owner, long epoch, PackageDigest bindings) {
+    runs.reserve(scope, worker, owner, () -> {
+      var raw = mapper.lease(key(owner.head().partition()));
+      require(raw != null, "DELIVERY_LEASE_DENIED");
+      var lease = read(raw.getBytes(UTF_8), Lease.class);
+      require(worker.equals(lease.worker()) && epoch == lease.epoch() && bindings.equals(lease.bindings())
+          && clock.millis() < lease.expiresAtMillis(), "DELIVERY_LEASE_DENIED");
+    });
+  }
+}

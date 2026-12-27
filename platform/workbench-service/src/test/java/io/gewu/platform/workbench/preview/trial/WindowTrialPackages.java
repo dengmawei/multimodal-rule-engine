@@ -40,8 +40,14 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   private record Installed(Manifest manifest, byte[] jar, GraphPackageBinding binding, Basis basis, String upload) {}
 
   WindowTrialPackages(Path root) throws Exception {
+    this(root, false);
+  }
+
+  WindowTrialPackages(Path root, boolean installedSource) throws Exception {
     this.root = root;
-    install(sourcePackage(), WindowReadingSource.TYPE);
+    if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
+        WindowSourceDirectory.TYPE);
+    else install(sourcePackage(), WindowReadingSource.TYPE);
     for (var name : List.of("window-statistics", "same-window")) {
       install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
           "gewu.industrial." + name);
@@ -138,7 +144,9 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     return result;
   }
 
-  GraphPackageBinding source() { return installed.get(WindowReadingSource.TYPE).binding(); }
+  GraphPackageBinding source() {
+    return installed.getOrDefault(WindowSourceDirectory.TYPE, installed.get(WindowReadingSource.TYPE)).binding();
+  }
 
   private Installed exact(GraphPackageBinding binding) {
     var material = installed.get(binding.operatorType());

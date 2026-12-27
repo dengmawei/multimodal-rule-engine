@@ -125,6 +125,13 @@ public class GraphWorkbenchConfiguration {
 
   @Bean
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
+  ScenarioWindowSource windowSources(GraphSaveCoordinator permissions, Environment env) {
+    return new WindowSourceDirectory(permissions,
+        () -> env.getProperty("gewu.graph-workbench.window-source-grants", "[]"));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   GraphWorkbenchService graphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator coordinator,
       HttpPackagePlanningClient client,GraphSemanticAnalyzer analyzer,StagePlanner planner,Environment env, ScenarioService scenarios,
       ObjectProvider<LoadBalancerClient> balancer, Optional<ScenarioWindowSource> sources) throws IOException {
