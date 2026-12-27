@@ -25,7 +25,9 @@ final class ManagedRules {
   }
 
   String clock(ManagedProfile profile) {
-    var policy = config.choice("policy", RuntimeWindow.Policy.class);
+    // 单事件时钟包可用封闭 Schema 明确只等事件进度。禁止为双时钟包推测默认截止策略。
+    var policy = !config.value().values().containsKey("policy") && profile.clocks() == ManagedProfile.Clocks.EVENT_TIME
+        ? RuntimeWindow.Policy.STRICT : config.choice("policy", RuntimeWindow.Policy.class);
     var domain = policy == RuntimeWindow.Policy.STRICT
         ? RuntimeWindow.Domain.EVENT_TIME : RuntimeWindow.Domain.RUNTIME_CLOCK;
     check(profile.supports(domain), "CLOCK_POLICY_MISMATCH", config.path + "/policy");
@@ -90,7 +92,9 @@ final class ManagedRules {
     if (current != null) windows.put(id, current);
   }
 
-  String metering(String fallback) {
+  String metering(String fallback, Map<Identity, Set<Identity>> meterKeys) {
+    if (spec.resolved().operatorType().equals("gewu.industrial.meter-delta"))
+      return meterDelta(meterKeys);
     var fields = config.child("metering");
     if (fields == null) {
       check(spec.resourceSnapshots().values().stream().noneMatch(s -> s.permittedActions().contains("readMetering")),
@@ -117,6 +121,47 @@ final class ManagedRules {
       throw new Rejected(invalid.code(), fields.path + invalid.pointer());
     } catch (WireException invalid) {
       throw new Rejected(invalid.diagnostic().code(), fields.path);
+    }
+  }
+
+  /** 表计差值逐表持有原始基准，不做跨表相加。计量点选择和倍率责任与包内绑定一致。 */
+  private String meterDelta(Map<Identity, Set<Identity>> meterKeys) {
+    var space = config.id("spaceId");
+    check(space.equals(assets.access().spaceId()), "SPACE_MISMATCH", config.path + "/spaceId");
+    var scopeId = config.id("scopeId");
+    var version = config.text("scopeVersion");
+    AssetResourceRef ref;
+    try {
+      ref = new AssetResourceRef(space, AssetResourceRef.Kind.METERING_SCOPE, scopeId, new Revision(version));
+    } catch (IllegalArgumentException invalid) {
+      throw new Rejected("VERSION_INVALID", config.path + "/scopeVersion");
+    }
+    var snapshot = spec.resourceSnapshots().get(ref.resourceId());
+    check(snapshot != null && snapshot.kind() == ResourceSnapshot.Kind.EXTERNAL_RESOURCE
+        && snapshot.permittedActions().contains("read"), "RESOURCE_ACTION_REQUIRED", config.path + "/scopeId");
+    var codec = new MeteringResourceJsonCodec();
+    try {
+      var scope = codec.readScope(assets.documents().get(ref), ref, assets.access());
+      String body = codec.writeScope(scope);
+      check(PackageDigest.ofBytes(body.getBytes(StandardCharsets.UTF_8)).equals(snapshot.contentDigest())
+          && new ConfigurationJsonCodec().canonicalize(body).value().equals(snapshot.description()),
+          "RESOURCE_DIGEST_MISMATCH", config.path + "/scopeId");
+      var direction = config.text("direction");
+      var unit = config.text("unit");
+      var owner = config.text("multiplierOwner");
+      var points = new HashSet<Identity>();
+      for (var point : scope.points()) {
+        if (point.direction().name().equals(direction) && point.unit().equals(unit)
+            && point.multiplierOwner().name().equals(owner))
+          points.add(point.pointId());
+      }
+      check(!points.isEmpty(), "METER_SCOPE_INCOMPATIBLE", config.path + "/scopeId");
+      meterKeys.put(id, Set.copyOf(points));
+      return ref.resourceId().value() + " 第 " + ref.version().value() + " 版，逐表计算差值";
+    } catch (PointContractException invalid) {
+      throw new Rejected(invalid.code(), config.path + "/scopeVersion");
+    } catch (WireException invalid) {
+      throw new Rejected(invalid.diagnostic().code(), config.path + "/scopeVersion");
     }
   }
 

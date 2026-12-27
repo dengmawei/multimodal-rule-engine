@@ -15,7 +15,33 @@ public final class OperatorPlanAdmission {
 
   /** 保留请求原文以核对 RPC 摘要，重新序列化集合不保证原字节顺序。 */
   public record Proof(PackagePlanningWire.Definition definition, String resolutionJson,
-                      PackagePlanningWire.Response response) {}
+                      PackagePlanningWire.Response response) {
+    /** 从已鉴权的两次 RPC 原文组装。先查各自的请求身份，再确认两次读取的是同一份安装证据。 */
+    public static Proof capture(String discoverRequest, String discoverReply, String resolveRequest, String resolveReply) {
+      var first = PackagePlanningWire.request(discoverRequest);
+      var discovery = PackagePlanningWire.response(discoverReply);
+      var second = PackagePlanningWire.request(resolveRequest);
+      var resolution = PackagePlanningWire.response(resolveReply);
+      String base = path(first.node().nodeId());
+      check(first.phase() == PlanningWire.Phase.DISCOVER && discovery.phase() == first.phase()
+          && discovery.requestDigest().equals(PlanningWire.digest(discoverRequest)),
+          "DISCOVERY_PROOF_MISMATCH", base + "/requestDigest");
+      check(second.phase() == PlanningWire.Phase.RESOLVE && resolution.phase() == second.phase()
+          && resolution.requestDigest().equals(PlanningWire.digest(resolveRequest)),
+          "RESOLUTION_PROOF_MISMATCH", base + "/requestDigest");
+      for (var reply : List.of(discovery, resolution)) {
+        if ("OK".equals(reply.code())) continue;
+        String field = reply.diagnostics().stream().map(Diagnostic::location).filter(Objects::nonNull)
+            .map(Diagnostic.Location::jsonPointer).filter(Objects::nonNull).findFirst().orElse("");
+        throw new Rejected(reply.code(), base + field);
+      }
+      var frozen = PackagePlanningWire.discoveryDigest(first.node(), discovery.basis(), discovery.definition());
+      check(first.node().equals(second.node()) && discovery.basis().equals(resolution.basis())
+          && frozen.equals(discovery.discoveryDigest()) && frozen.equals(second.discoveryDigest())
+          && frozen.equals(resolution.discoveryDigest()), "DISCOVERY_DIGEST_MISMATCH", base + "/discoveryDigest");
+      return new Proof(discovery.definition(), resolveRequest, resolution);
+    }
+  }
 
   public record Format(StateDescriptor.Kind kind, Identity codec, Revision version) {}
 
@@ -86,6 +112,7 @@ public final class OperatorPlanAdmission {
     var inputs = new HashMap<Identity, InputContracts>();
     var details = new LinkedHashMap<Identity, Detail>();
     var windows = new HashMap<Identity, ManagedRules.Window>();
+    var meterKeys = new HashMap<Identity, Set<Identity>>();
     var bindings = new ArrayList<Object>();
     for (var spec : plan.nodes()) {
       var node = spec.resolved();
@@ -93,14 +120,14 @@ public final class OperatorPlanAdmission {
       check(nodes.put(id, spec) == null, "PLAN_NODE_DUPLICATE", path(id));
       var proof = proofs.get(id);
       inputs.put(id, verifyBinding(spec, proof, assets.access().spaceId()));
-      details.put(id, describe(spec, target, assets, windows));
+      details.put(id, describe(spec, target, assets, windows, meterKeys));
       bindings.add(List.of(proof.response().discoveryDigest(), node,
           target.progress().getOrDefault(id, RuntimeWindow.ProgressSource.NONE), target.reliableCutoff().contains(id)));
     }
     check(!nodes.isEmpty() && proofs.keySet().equals(nodes.keySet()), "PLAN_NODE_COVERAGE", "/nodes");
 
     verifyEdges(plan, nodes, inputs, windows);
-    var partitions = partitions(plan, details, request, strategy, assets);
+    var partitions = partitions(plan, details, request, strategy, assets, meterKeys);
     var fingerprint = PlanningFingerprint.of("operator-admission-v1",
         List.of(plan.planFingerprint(), bindings, partitions.digest()));
     return new Compiled(assets.access().spaceId(), plan, partitions, fingerprint, List.copyOf(details.values()));
@@ -155,7 +182,8 @@ public final class OperatorPlanAdmission {
     return request.inputs();
   }
 
-  private static Detail describe(NodeSpec spec, Target target, Assets assets, Map<Identity, ManagedRules.Window> windows) {
+  private static Detail describe(NodeSpec spec, Target target, Assets assets, Map<Identity, ManagedRules.Window> windows,
+                                 Map<Identity, Set<Identity>> meterKeys) {
     var node = spec.resolved();
     var id = node.nodeId();
     var base = path(id);
@@ -201,7 +229,7 @@ public final class OperatorPlanAdmission {
         windows.put(id, window);
         clock += "，窗口 " + window.startMillis() + " 至 " + window.endMillis() + "，" + window.metric();
       }
-      scope = rules.metering(scope);
+      scope = rules.metering(scope, meterKeys);
     } else if (legacyTimer) {
       check(demands.time().domain() == EventContract.TimeDomain.EVENT_TIME
           && target.progress().getOrDefault(id, RuntimeWindow.ProgressSource.NONE) != RuntimeWindow.ProgressSource.NONE,
@@ -300,7 +328,7 @@ public final class OperatorPlanAdmission {
 
   private static LogicalPartitionPlan partitions(ExecutionPlan plan, Map<Identity, Detail> details,
                                                  PartitionPlanner.Request request, PartitionPlanner.Strategy strategy,
-                                                 Assets assets) {
+                                                 Assets assets, Map<Identity, Set<Identity>> meterKeys) {
     try {
       verifyRelations(plan, request, assets);
       var stages = new HashMap<Identity, PartitionPlanner.Stage>();
@@ -313,6 +341,11 @@ public final class OperatorPlanAdmission {
         for (var id : stage.nodeIds()) {
           bytes = Math.addExact(bytes, details.get(id).stateBytes());
           timers = Math.addExact(timers, details.get(id).timers());
+          var allowed = meterKeys.get(id);
+          if (allowed != null)
+            for (var member : layout.members())
+              check(allowed.contains(member.key()), "METER_KEY_OUT_OF_SCOPE",
+                  "/stages/" + stage.stageId().value() + "/members/" + member.key().value());
         }
         for (var member : layout.members()) {
           var field = "/stages/" + stage.stageId().value() + "/members/" + member.key().value();

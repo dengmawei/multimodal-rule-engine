@@ -63,12 +63,16 @@ class OperatorPlanAdmissionTest {
   }
 
   private NodeSpec node(Identity id, String raw, InputContracts inputs) {
+    return node(id, raw, inputs, "test.window");
+  }
+
+  private NodeSpec node(Identity id, String raw, InputContracts inputs, String type) {
     boolean first = id.equals(source);
     var snapshots = first ? resources : Map.<Identity, ResourceSnapshot>of();
     var deps = new HashMap<Identity, PackageDigest>();
     snapshots.forEach((name, resource) -> deps.put(name, resource.contentDigest()));
     var context = new PackagePlanningWire.Context(version, snapshots);
-    var pin = new PackagePlanningWire.Node(space, id, digest("zip"), "test.window", version, raw, context);
+    var pin = new PackagePlanningWire.Node(space, id, digest("zip"), type, version, raw, context);
     var basis = new PackagePlanningWire.Basis(id("operation"), id("attempt"), digest("inventory"));
     var config = new ConfigurationJsonCodec().canonicalize(raw);
     var wanted = new PortContract.EventRequirement(output.recordKinds(), demands.outputChanges(),
@@ -180,6 +184,63 @@ class OperatorPlanAdmissionTest {
         response.basis(), response.discoveryDigest(), null, response.resolved(), List.of());
     proofs.put(source, new Proof(original.definition(), changed, mismatch));
     fails("PACKAGE_DIGEST_MISMATCH", "/nodes/source/packageDigest", this::compilePlan);
+  }
+
+  @Test void capturesBothRpcBodiesAndRejectsCrossAttemptSubstitution() {
+    var proof = proofs.get(source);
+    var reply = proof.response();
+    var pin = PackagePlanningWire.request(proof.resolutionJson()).node();
+    var first = PackagePlanningWire.write(new PackagePlanningWire.Request(id("discover"), PlanningWire.Phase.DISCOVER,
+        pin, null, null));
+    var discovery = PackagePlanningWire.write(new PackagePlanningWire.Response(PlanningWire.digest(first),
+        PlanningWire.Phase.DISCOVER, "OK", reply.basis(), reply.discoveryDigest(), proof.definition(), null, List.of()));
+    var second = PackagePlanningWire.write(reply);
+    assertEquals(proof, Proof.capture(first, discovery, proof.resolutionJson(), second));
+    fails("DISCOVERY_PROOF_MISMATCH", "/nodes/source/requestDigest",
+        () -> Proof.capture(first + " ", discovery, proof.resolutionJson(), second));
+
+    var changed = new PackagePlanningWire.Basis(reply.basis().catalogOperation(), id("other"), reply.basis().inventoryDigest());
+    var other = PackagePlanningWire.write(new PackagePlanningWire.Response(reply.requestDigest(), reply.phase(),
+        "OK", changed, reply.discoveryDigest(), null, reply.resolved(), List.of()));
+    fails("DISCOVERY_DIGEST_MISMATCH", "/nodes/source/discoveryDigest",
+        () -> Proof.capture(first, discovery, proof.resolutionJson(), other));
+  }
+
+  @Test void onlyAnUnambiguousEventClockCanOmitPolicy() throws Exception {
+    graph(config("shift"), "{}");
+    fails("TEXT_REQUIRED", "/nodes/sum/config/policy", this::compilePlan);
+    var rules = new ManagedRules(plan.nodes().get(1), target, assets);
+    var eventTime = new ManagedProfile(ManagedProfile.Entry.EVENT, ManagedProfile.Clocks.EVENT_TIME, Set.of());
+    assertEquals("等待可信事件进度", rules.clock(eventTime));
+    var unavailable = new Target(caps, formats, classes, Map.of(), cutoff, true);
+    fails("TRUSTED_PROGRESS_REQUIRED", "/nodes/sum/config/policy",
+        () -> new ManagedRules(plan.nodes().get(1), unavailable, assets).clock(eventTime));
+  }
+
+  @Test void deltaMatchesCanonicalScopeAndOnlyAdmitsTheSelectedMeterDomain() {
+    var codec = new MeteringResourceJsonCodec();
+    var body = codec.writeScope(codec.readScope(assets.documents().get(meters), meters, assets.access()));
+    resources.clear();
+    resources.put(meters.resourceId(), new ResourceSnapshot(meters.resourceId(), ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
+        digest(body), new ConfigurationJsonCodec().canonicalize(body).value(), Set.of("read")));
+    var config = """
+        {"spaceId":"plant","scopeId":"workshop","scopeVersion":"1",
+         "direction":"IMPORT","unit":"kWh","multiplierOwner":"SOURCE"}
+        """;
+    var keys = new HashMap<Identity, Set<Identity>>();
+    java.util.function.Consumer<String> evaluate = raw -> {
+      var spec = node(source, raw, new InputContracts(Map.of()), "gewu.industrial.meter-delta");
+      new ManagedRules(spec, target, assets).metering("", keys);
+    };
+    evaluate.accept(config);
+    assertEquals(Set.of(id("M01"), id("M11"), id("M12"), id("M13"), id("M14")), keys.get(source));
+    fails("METER_SCOPE_INCOMPATIBLE", "/nodes/source/config/scopeId",
+        () -> evaluate.accept(config.replace("SOURCE", "RULE")));
+    fails("VERSION_INVALID", "/nodes/source/config/scopeVersion", () -> evaluate.accept(config.replace("1", "01")));
+    fails("SPACE_MISMATCH", "/nodes/source/config/spaceId", () -> evaluate.accept(config.replace("plant", "other")));
+    resources.put(meters.resourceId(), new ResourceSnapshot(meters.resourceId(), ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
+        digest(body), new PublicValue.ObjectValue(Map.of()), Set.of("read")));
+    fails("RESOURCE_DIGEST_MISMATCH", "/nodes/source/config/scopeId", () -> evaluate.accept(config));
   }
 
   @Test void separateCapabilitiesDoNotProveCombinedRecoveryTimeOrState() {
