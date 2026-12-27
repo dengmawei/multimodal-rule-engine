@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spaceId",
+    "scopeId",
+    "scopeVersion",
+    "field",
+    "unit",
+    "direction",
+    "calendarId",
+    "calendarVersion",
+    "view",
+    "policy",
+    "delayMillis"
+  ],
+  "properties": {
+    "spaceId": {
+      "type": "string",
+      "title": "计量空间",
+      "default": "plant",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scopeId": {
+      "type": "string",
+      "title": "计量范围",
+      "default": "workshop",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scopeVersion": {
+      "type": "string",
+      "title": "计量范围版本",
+      "default": "1",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "field": {
+      "type": "string",
+      "title": "原始实测字段",
+      "default": "reading",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "unit": {
+      "type": "string",
+      "title": "区间单位",
+      "default": "kWh",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "direction": {
+      "type": "string",
+      "title": "计量方向",
+      "default": "IMPORT",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "IMPORT",
+        "EXPORT"
+      ]
+    },
+    "calendarId": {
+      "type": "string",
+      "title": "日历标识",
+      "default": "line",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "calendarVersion": {
+      "type": "string",
+      "title": "日历版本",
+      "default": "3",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "view": {
+      "type": "string",
+      "title": "统计周期",
+      "default": "SHIFT",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "SHIFT",
+        "PRODUCTION_DAY",
+        "NATURAL_DAY"
+      ]
+    },
+    "policy": {
+      "type": "string",
+      "title": "按已接管范围定稿",
+      "default": "TIMELY",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "TIMELY"
+      ]
+    },
+    "delayMillis": {
+      "type": "integer",
+      "title": "结算延迟（毫秒）",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 86400000
+    }
+  }
+}

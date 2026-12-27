@@ -1,0 +1,15 @@
+batch=1 seq=1 steps=1 next=1 digest=sha256:7d31d05b3ed142ec0975848d39969181e5213a36cd8235c8a988f8c1dff7e68c
+batch=1 seq=2 steps=1 next=2 digest=sha256:94dddcfb1b36dab7189ce65555125633974fc933ca9e24a0784f88bf4a80e1ed
+batch=1 seq=3 steps=1 next=3 digest=sha256:dbbf175d292fe71c8272e4b8005c54b75abefe7f6e7b757a5c469dc7d079714d
+batch=1 seq=4 steps=1 next=4 digest=sha256:aa3e0adc8860d9b1c7557b2775b81776386fc823d8a910de56c4a89af49d07f8
+batch=1 seq=5 steps=1 next=5 digest=sha256:f9cccab87ef45c09be0c5a58a8e639f98bdfdd7ce91122fea7082d52e8cb4d3e
+batch=1 seq=6 steps=1 next=6 digest=sha256:788f0a3a576304d04330d14b3866471e41d7251666be3db39517786030cf774a
+batch=1 seq=7 steps=1 next=7 digest=sha256:d0bdc3e6970cc084450c44251d667d60a5f60c62fc187be6e8057df220246a4c
+batch=1 seq=8 steps=1 next=8 digest=sha256:90469da2b2c951d5f09f4246e8ebfe93c436ef79427d0194733ab0fa49e3334d
+batch=1 seq=9 steps=1 next=9 digest=sha256:b3762b965f641212c0ab1b31f678e7738396454308113346b20e69e29b439e64
+epoch=2 confirmed=9 groups=9 Binding[clusterId=Fsc5N4-LTtGKQiHb2XsrdA, topicId=mNEAmOsxS9OrKIhmmaQnSA, log=gewu-scheduler-be1ed745-4031-4b2f-b0bf-48cc9bf134a8-0]
+batch=4 seq=1 steps=1 next=1 digest=sha256:f7edce7490c931855332fbdc635a2f06736fafc7bc67620e80a67b16e0fddb6a
+batch=4 seq=2 steps=4 next=5 digest=sha256:038ccbd391627d786cffc3d02aada869b6c073691faffefd77ad929fa480cd9f
+batch=4 seq=3 steps=4 next=9 digest=sha256:38b49299f637a0451c51c255a8ca00ac4a953a100cfd1079e8388ff8f246e596
+epoch=2 confirmed=3 groups=9 Binding[clusterId=Fsc5N4-LTtGKQiHb2XsrdA, topicId=hh6ksrobQtOsOJeeOP11Sg, log=gewu-scheduler-59dad79a-f030-45b7-b9b2-484fcabd5de9-0]
+equalSteps=9 uniqueOutputs=18

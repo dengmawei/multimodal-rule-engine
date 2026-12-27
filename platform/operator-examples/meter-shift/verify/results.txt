@@ -1,0 +1,55 @@
+[upstream]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.723 s -- in io.gewu.platform.contracts.CalendarSegmentTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in io.gewu.platform.contracts.FixedCalendarTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in io.gewu.platform.contracts.MeteringScopeTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.009 s -- in io.gewu.platform.json.MeteringResourceJsonCodecTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.820 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.471 s -- in io.gewu.platform.asset.MeteringResourcesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.018 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.634 s -- in io.gewu.examples.change.AdjacentTest
+shifts-normal/local [80, 6, 14, 100, 60] confirmed=260.000000
+shifts-normal/external [80, 6, 14, 100, 60] confirmed=260.000000
+shifts-missing/local [80, 20, 100, 60] confirmed=260.000000
+shifts-missing/external [80, 20, 100, 60] confirmed=260.000000
+shifts-replacement/local [80, MISSING_TERMINAL, 100, 60] confirmed=240.000000
+shifts-replacement/external [80, MISSING_TERMINAL, 100, 60] confirmed=240.000000
+shifts-late/local [80, 6, 14, 100, 60] confirmed=260.000000
+shifts-late/external [80, 6, 14, 100, 60] confirmed=260.000000
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.63 s -- in io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:24:25+08:00
+[packages]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 82.12 s -- in io.gewu.platform.packages.validation.ManagedPackageServiceTest
+[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.962 s -- in io.gewu.platform.packages.validation.StaticPackageValidatorTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:30:45+08:00
+[verified]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.901 s -- in io.gewu.examples.metershift.IntervalReportTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.505 s -- in io.gewu.examples.metershift.MeterOperatorCallbacksTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in io.gewu.examples.metershift.MeterSemanticsTest
+target\packages\gewu-interval-report-1.0.0.zip sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af
+shifts-normal shifts=[86.000000, 114.000000, 60.000000] evidence=[] day=260.000000 full=260.000000
+shifts-missing shifts=[80.000000, 100.000000, 60.000000] evidence=[UNALLOCATED=20.000000] day=260.000000 full=260.000000
+shifts-replacement shifts=[80.000000, 100.000000, 60.000000] evidence=[UNKNOWN=null] day=240.000000 full=null
+shifts-late shifts=[80.000000, 114.000000, 60.000000] evidence=[AFTER_CUTOFF=6.000000] day=260.000000 full=260.000000
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.609 s -- in io.gewu.examples.metershift.ReportArchiveTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:35:25+08:00
+[WorkerReplay]
+ManagedRules TIMELY OK / RELIABLE_CUTOFF_REQUIRED /nodes/SHIFT/config/policy
+ManagedTimeHost replay OK sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af first=80 second=100 covered=470/480 unallocated=20 pending=1
+[earlier failed attempts]
+ReportArchiveTest.java:[31,85] IOException
+org.opentest4j.AssertionFailedError: expected: <OK> but was: <MANAGED_CALLBACK_REQUIRED>

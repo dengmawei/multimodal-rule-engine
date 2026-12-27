@@ -1,0 +1,14 @@
+{
+  "policy": "STRICT",
+  "window": {
+    "timeSource": "SAMPLE", "alignment": "shift",
+    "startMillis": "1768608000000", "endMillis": "1768651200000",
+    "metric": "consumption", "unit": "kWh",
+    "calendar": {"resourceId": "line", "version": "3", "view": "SHIFT"}
+  },
+  "metering": {
+    "resourceId": "workshop", "version": "1", "mode": "SUM",
+    "startMillis": "1768608000000", "endMillis": "1768651200000",
+    "selected": ["M01", "M11"], "target": ["A", "B", "C"]
+  }
+}

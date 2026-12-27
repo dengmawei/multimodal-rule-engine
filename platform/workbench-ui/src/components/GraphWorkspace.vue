@@ -7,7 +7,13 @@ import PointPreflight from '../graph/outputs/PointPreflight.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
+import ScenarioForm from '../graph/ScenarioForm.vue';
+import {numberedChange,patchConfigs,strictNodes,checkStrict,managedSource,scenarioWire} from '../graph/scenario-plan.js';
 import RuleForm from '../graph/RuleForm.vue';
+import BranchTimeForm from '../graph/BranchTimeForm.vue';
+import PointPorts from '../graph/PointPorts.vue';
+import {downstream,inheritedUnits,pageConfig,pointConfig,portLabel,portUnit,reviewGraph,strictChangeError} from '../graph/graph-review.js';
+import {timeError} from '../graph/branch-time.js';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import {validStudy} from '../graph/alarm/study.js';
 import {changeChainIssues} from '../graph/alarm/change-chain.js';
@@ -40,7 +46,7 @@ import DiagnosticList from '../shared/DiagnosticList.vue';
 import {firstProblem,graphDiagnostics} from '../graph/diagnostics.js';
 
 /** @typedef {{operationId:string,packageDigest:string,operatorType:string,catalogGeneration:string,packageId:string,packageVersion:string,displayName?:string,state:string,selection?:string}} CatalogItem */
-const props=defineProps({access:Object,target:Object,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
+const props=defineProps({access:Object,target:Object,view:String,moreAvailable:Boolean,client:{type:Object,required:true},space:{type:String,required:true},
   catalog:{type:/** @type {import('vue').PropType<CatalogItem[]>} */(Array),required:true},
   pluginOrigin:{type:String,required:true},active:{type:Boolean,required:true}});
 const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','references','locate','repair','visit','denied','scenarios']);
@@ -85,7 +91,24 @@ watch(state,(current,previous)=>{
   catch{storageError.value=true;}
 },{flush:'sync'});
 const matches=(values,term)=>values.join(' ').toLowerCase().includes(term.trim().toLowerCase());
-const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId,item.packageVersion,item.packageDigest],search.value)));
+// 目录按精确绑定说明当前画布上的用法，不能把一个节点的单位或时间能力推广到同名包。
+const inputUnits=computed(()=>new Map((graph.value?.nodes??[]).map(n=>[n.nodeId,
+  currentAnalysis.value?inheritedUnits(graph.value,n,currentAnalysis.value):new Map()])));
+const unitOf=(node,port)=>portUnit(port)||(port.direction==='INPUT'?inputUnits.value.get(node.nodeId)?.get(port.portId):'');
+const usage=computed(()=>{
+  const result=new Map();
+  for(const node of graph.value?.nodes??[]){
+    const row=resolvedNode(node,currentAnalysis.value);
+    if(!row)continue;
+    const labels=row.ports.map(p=>[p.direction==='INPUT'?'输入':'输出',portLabel(node,p,row),unitOf(node,p)].filter(Boolean).join(' '));
+    if(row.branchTime)labels.push('分支时间');
+    result.set(node,[...new Set(labels)].join(' · '));
+  }
+  return result;
+});
+const packageUsage=item=>Array.from(usage.value).filter(([node])=>sameBinding(node,item)).map(([,text])=>text).join(' / ');
+const visiblePackages=computed(()=>packages.value.filter(item=>matches([item.displayName,item.operatorType,item.packageId,
+  item.packageVersion,item.packageDigest,packageUsage(item)],search.value)));
 const ruleChoices=computed(()=>directory.value.map(row=>({
   id:row.graphId,revision:row.revision,label:row.title,data:row
 })));
@@ -96,7 +119,8 @@ const sourceKeys=computed(()=>new Set(sources.value.map(sourceKey)));
 const outputs=computed(()=>selectedNode.value&&state.value.analysisCurrent
   ?(analysisNode(selectedNode.value)?.ports??[]).filter(p=>p.direction==='OUTPUT')
     .flatMap(p=>(p.fields??[]).map(field=>({...field,port:p.portId}))):[]);
-const hasPlan=computed(()=>!state.value.conflict&&!state.value.dirty&&state.value.analysisCurrent&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
+const hasPlan=computed(()=>!state.value.conflict&&!state.value.dirty&&state.value.analysisCurrent&&
+  !review.value.issues.length&&state.value.analysis?.status==='VALID'&&state.value.analysis.plan);
 const pointDecision=shallowRef(null);
 const resultRule=computed(()=>graph.value?.nodes.some(node=>node.operatorType===outputType));
 const needsPointCheck=computed(()=>graph.value?.nodes.some(node=>{
@@ -136,8 +160,7 @@ async function applyOffer(){
 }
 const availableRules=computed(()=>directory.value.filter(row=>row.analysisState==='VALID'&&row.graphId!==draft.value?.graphId));
 const suggested=computed(()=>reference.value&&graph.value?matchingParameters(graph.value,reference.value):[]);
-const nodeIssues=node=>state.value.analysisCurrent
-  ?(state.value.analysis?.diagnostics??[]).filter(issue=>issue.nodeId===node.nodeId&&issue.severity==='ERROR'):[];
+const nodeIssues=node=>findings.value.filter(issue=>issue.nodeId===node.nodeId&&issue.severity==='ERROR');
 const approvalNeeded=computed(()=>state.value.analysisCurrent&&state.value.analysis?.diagnostics.some(i=>i.code==='NODE_EXECUTION_EVIDENCE_REQUIRED'));
 let referenceTicket=0;
 async function inspectReference(){
@@ -156,8 +179,8 @@ async function inspectReference(){
 function reuseParameters(){
   if(!suggested.value.length||!writable.value)return;
   const updates=new Map(suggested.value.map(x=>[x.node.nodeId,x.configJson]));
-  changeGraph({nodes:graph.value.nodes.map(node=>updates.has(node.nodeId)
-    ?{...node,configJson:updates.get(node.nodeId)}:node)});
+  if(!changeGraph({nodes:graph.value.nodes.map(node=>updates.has(node.nodeId)
+    ?{...node,configJson:updates.get(node.nodeId)}:node)}))return;
   reference.value=null;referenceId.value='';
   hint.value='已复用 '+updates.size+' 个节点的参数，正在按当前规则重新校验。';
 }
@@ -169,13 +192,72 @@ function schedulePreview(delay=650){
 function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
 }
-function edit(change,preview=true){
+const scenarioBusy=ref(false);
+const canPlan=computed(()=>writable.value&&props.active&&!state.value.pending&&!state.value.conflict&&!state.value.saving);
+
+// 生成表单和切换完整策略都先校验候选原文。只有当前草稿、目录和授权仍匹配，才进入同一条撤销历史。
+async function scenarioChange(request=null,changes=null){
+  if(changes&&Object.hasOwn(changes,'source')&&draft.value.editor.scenarioPlan?.selection.kind==='WINDOW')return;
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty)return;
+  const snapshot=draft.value,page=navigation,analysis=currentAnalysis.value;
+  const current=()=>canPlan.value&&draft.value===snapshot&&navigation===page&&analysis===currentAnalysis.value;
+  scenarioBusy.value=true;localError.value='';
+  try{
+    let change;
+    if(request){
+      const items=Object.entries(request.packages).map(([operatorType,pin])=>
+        packages.value.find(item=>sameBinding({...pin,operatorType},item)));
+      if(items.some(item=>!item))throw new Error('未找到可用的精确算子包');
+      if(!await confirmPackages(items)||!current())return;
+      const result=await api.generate(snapshot.graphId,request);
+      if(!result.change)throw new Error(result.diagnostics.map(d=>[d.code,d.nodeId,d.fieldPath].join(' ')).join('、'));
+      change=result.change;
+    }else{
+      change={graph:patchConfigs(snapshot.graph,changes)};
+    }
+    if(!current())return;
+    if(strictNodes(change.graph).length){
+      const candidate={...snapshot,...numberedChange(snapshot,change)};
+      const result=await api.preview(snapshot.graphId,editor.input(candidate));
+      if(!current())return;
+      if(!checkStrict(change.graph,result.scenario)){
+        const issue=result.analysis.diagnostics.find(row=>row.severity==='ERROR');
+        throw new Error(['完整策略未获准，请核对可信进度',issue?.code,issue?.nodeId,issue?.fieldPath].join(' '));
+      }
+    }
+    const scope=(change.editor??snapshot.editor).scenarioPlan;
+    if(!current()||change.graph.nodes.some(n=>!managedSource(scope,n)&&!exactPackage(n)))throw new Error('STALE_NODE_CONFIG');
+    if(edit(change,true,true)){
+      if(request){selected.value='';config.value?.close();pendingPort.value=null;}
+      explicitPreview();
+    }
+  }catch(error){
+    if(!current())return;
+    localError.value=error.code??error.message;
+    if(error.status===409)editor.publish({conflict:true,scenario:null,analysisCurrent:false});
+  }finally{scenarioBusy.value=false;}
+}
+function windowPolicy(policy){
+  void scenarioChange(null,{window:{policy},equal:{policy}});
+}
+function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
+  if(change.graph&&draft.value.editor.scenarioPlan&&!checked){
+    for(const node of change.graph.nodes){
+      const old=graph.value.nodes.find(n=>n.nodeId===node.nodeId);
+      if(old!==node&&pageConfig(node)?.policy==='STRICT'&&(!sameBinding(node,old)||pageConfig(old)?.policy!=='STRICT')){
+        localError.value='请从场景表单核对可信进度后再应用完整策略。';return;
+      }
+    }
+  }
+  const reason=change.graph&&strictChangeError(graph.value,change.graph,review.value.contexts);
+  if(reason){localError.value=reason;return;}
   history.push(draft.value);
   if(history.length>40)history.shift();
   future.length=0;syncHistory();
   editor.edit(change);
   if(preview||!state.value.analysisCurrent)schedulePreview();
+  return true;
 }
 function shortcut(event){
   if(!writable.value||!draft.value||event.target.closest('input,textarea,select,[contenteditable],[role=dialog]'))return;
@@ -224,6 +306,16 @@ function save(){
 
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
+  SCENARIO_TRIAL_SOURCE_REQUIRED:'窗口缺少受信来源包，请核对来源授权后重建。',
+  SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
+  SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
+  SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',
+  SCENARIO_TERMINAL_INVALID:'同窗汇总需要唯一的审计终端。',
+  BRANCH_TIME_INVALID:'分支时间需核对',
+  TRUSTED_PROGRESS_REQUIRED:'来源无法证明进度，请核对输入或改选按截止已收。',
+  FIELD_REFERENCE_INVALID:'原字段或单位已变化，请重新选择。',
+  POINT_ROLE_CHANGED:'测点已不可用或单位已变化，请重新选点。',
+  PORT_CHANGED:'端口已变化，请核对原连线。',
   VALIDITY_INVALID:'有效期必须大于 0 秒。',
   VALIDITY_SCOPE_DENIED:'有效期超过样例授权上限 15 秒。',
   TARGET_SCOPE_DENIED:'无权向当前目标绑定修订发布结果。',
@@ -243,10 +335,13 @@ const diagnosticLabels={
   OUTPUT_FIELD_UNIT_MISMATCH:'算子输出的字段单位与端口契约不一致。',
   OUTPUT_FIELD_TYPE_MISMATCH:'算子输出的字段类型与端口契约不一致。',
   STAGE_POINT_EVENT_TIME_CONTRACT_UNSUPPORTED:'此输入要求毫秒精度的 eventTime 和追加事件，请检查上游端口契约。'};
-const diagnostics=computed(()=>state.value.analysisCurrent
-  ?graphDiagnostics(state.value.analysis.diagnostics,graph.value,diagnosticLabels,titleOf):[]);
+const review=computed(()=>currentAnalysis.value?reviewGraph(graph.value,currentAnalysis.value,fieldReferences(draft.value))
+  :{contexts:new Map(),issues:[]});
+const findings=computed(()=>[...currentAnalysis.value?.diagnostics??[],...review.value.issues]);
+const diagnostics=computed(()=>graph.value?graphDiagnostics(findings.value,graph.value,diagnosticLabels,titleOf):[]);
 const firstIssue=computed(()=>graph.value&&firstProblem(diagnostics.value,graph.value));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
+  GRAPH_READBACK_MISMATCH:'保存修订与提交的场景内容不符，请重新打开原件核对。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
@@ -266,7 +361,8 @@ function titleOf(node){
     &&other.nodeId.slice(0,length)===node.nodeId.slice(0,length)))length++;
   return name+' · '+node.nodeId.slice(0,length);
 }
-const exactPackage=node=>props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
+const fromService=node=>managedSource(draft.value?.editor.scenarioPlan,node);
+const exactPackage=node=>!fromService(node)&&props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
   &&item.selection!=='PENDING_REVIEW');
 const analysisNode=node=>resolvedNode(node,state.value.analysis);
 
@@ -360,7 +456,7 @@ defineExpose({
   ruleTitle:computed(()=>draft.value?.title)
 });
 
-function changeGraph(change){edit({graph:{...graph.value,...change}});}
+function changeGraph(change){return edit({graph:{...graph.value,...change}});}
 function selection(node){
   if(selected.value!==node.nodeId){config.value?.close();replacement.value='';}
   selected.value=node.nodeId;
@@ -398,8 +494,8 @@ async function add(item,point=null,configJson='{}',request=null){
   const node={nodeId:crypto.randomUUID(),packageDigest:item.packageDigest,operatorType:item.operatorType,
     catalogGeneration:item.catalogGeneration,configJson};
   const position=point??canvas.value.defaultPosition();
-  edit({graph:{...graph.value,nodes:[...graph.value.nodes,node]},
-    editor:{...draft.value.editor,positions:{...draft.value.editor.positions,[node.nodeId]:position}}});
+  if(!edit({graph:{...graph.value,nodes:[...graph.value.nodes,node]},
+    editor:{...draft.value.editor,positions:{...draft.value.editor.positions,[node.nodeId]:position}}}))return false;
   selection(node);void nextTick(()=>locate(node));return true;
 }
 function drop(key,position){
@@ -440,6 +536,50 @@ function repairChain(base,issue){
   selection(issue.target);
   void nextTick(()=>locate(issue.target));
 }
+const affected=computed(()=>{
+  if(!selectedNode.value)return [];
+  const ids=downstream(graph.value,[selected.value]);
+  return graph.value.nodes.filter(n=>n!==selectedNode.value&&ids.has(n.nodeId));
+});
+const reviewing=node=>!state.value.analysisCurrent&&state.value.review.has(node.nodeId);
+const portName=(node,port)=>port.unavailable?port.portId:portLabel(node,port,resolvedNode(node,currentAnalysis.value));
+const selectedConfig=computed(()=>selectedNode.value&&pageConfig(selectedNode.value));
+const selectedProof=computed(()=>selectedNode.value&&resolvedNode(selectedNode.value,currentAnalysis.value));
+const selectedTime=computed(()=>review.value.contexts.get(selected.value));
+const editable=computed(()=>writable.value&&props.active&&!state.value.pending&&!state.value.saving&&
+  !state.value.conflict&&!!selectedNode.value&&!!exactPackage(selectedNode.value)&&!!currentAnalysis.value);
+// 专项面板只提交绑定本次草稿和解析回执的节点参数。切换节点、复核或撤权后迟到的应用均拒绝。
+const panel=computed(()=>{
+  const node=selectedNode.value,base=draftRevision(props.space,state.value),analysis=currentAnalysis.value;
+  const snapshot=draft.value;
+  function applyBatch(changes){
+    if(!editable.value||snapshot!==draft.value||node!==selectedNode.value||analysis!==currentAnalysis.value||
+       base.space!==props.space||!snapshot.editor.scenarioPlan){
+      localError.value='STALE_NODE_CONFIG';return;
+    }
+    return scenarioChange(null,changes);
+  }
+  function apply(change){
+    if(!editable.value||snapshot!==draft.value||node!==selectedNode.value||analysis!==currentAnalysis.value||
+       base.space!==props.space||!selectedConfig.value){
+      localError.value='STALE_NODE_CONFIG';return;
+    }
+    try{
+      if(snapshot.editor.scenarioPlan)return applyBatch({[node.nodeId]:change});
+      const next={...selectedConfig.value,...change};
+      if(Object.hasOwn(change,'branchTime')&&timeError(selectedTime.value,next.branchTime))throw new Error();
+      updateNode(node,{configJson:canonicalWireValue(next)});
+      localError.value='';
+    }catch{localError.value='无法应用当前参数，请核对时间能力、配置格式与大小。';}
+  }
+  return {node,base,graph:graph.value,analysis,scenario:analysis?state.value.scenario:null,
+    scope:snapshot?.editor.scenarioPlan,applyBatch,proof:selectedProof.value,sources:sources.value,time:selectedTime.value,
+    writable:editable.value,apply,locate};
+});
+function applyPoints(ids){
+  try{panel.value.apply(pointConfig(selectedNode.value,selectedProof.value,ids));}
+  catch{localError.value='测点或快照不可用，请核对后重新选择。';}
+}
 const candidates=computed(()=>{
   const from=pendingPort.value;
   if(!from||!currentAnalysis.value)return [];
@@ -475,7 +615,10 @@ function choosePort(node,port,direction){
   if(!from){localError.value='请先选择上游算子的输出端口。';return;}
   const to={nodeId:node.nodeId,portId:port};
   const source=graph.value.nodes.find(n=>n.nodeId===from.nodeId);
-  const stale=!currentAnalysis.value&&[source,node].some(n=>n&&analysisNode(n)?.ports.some(p=>p.guidance));
+  const stale=!currentAnalysis.value&&[source,node].some(n=>{
+    const prior=n&&analysisNode(n);
+    return prior?.branchTime||prior?.pointOptions||prior?.ports.some(p=>p.guidance);
+  });
   const {error}=stale?{error:'草稿已变化，请在预览更新后重新连接。'}
     :portDecision(graph.value,currentAnalysis.value,from,to);
   pendingPort.value=null;
@@ -497,7 +640,7 @@ const recommended=computed(()=>{
 });
 function updateNode(node,change){
   pendingPort.value=null;
-  changeGraph({nodes:graph.value.nodes.map(item=>item.nodeId===node.nodeId?{...item,...change}:item)});
+  return changeGraph({nodes:graph.value.nodes.map(item=>item.nodeId===node.nodeId?{...item,...change}:item)});
 }
 const associationConfig=computed(()=>{
   if(selectedNode.value?.operatorType!=='gewu.member.association')return null;
@@ -558,7 +701,16 @@ function bindOutput(event){
   updateNode(selectedNode.value,{configJson:canonicalWireValue(config)});
 }
 function titleChange(event){edit({title:event.target.value},false);}
-function configChange(event){if(selectedNode.value)updateNode(selectedNode.value,{configJson:event.target.value});}
+function configChange(event){
+  const node=selectedNode.value;
+  if(!node)return;
+  let configJson=event.target.value;
+  if(draft.value.editor.scenarioPlan){
+    try{configJson=scenarioWire(configForPage(configJson));}
+    catch{event.target.value=node.configJson;localError.value='请使用可无损编辑的场景配置。';return;}
+  }
+  if(!updateNode(node,{configJson}))event.target.value=node.configJson;
+}
 async function replace(node){
   const picked=packages.value.find(item=>packageKey(item)===replacement.value);
   if(!picked||!await confirmPackages([picked])||node!==selectedNode.value||replacement.value!==packageKey(picked))return;
@@ -596,12 +748,19 @@ function issueFor(edge){
     const ports=analysisNode(node)?.ports;
     if(state.value.analysisCurrent&&ports&&!ports.some(port=>port.portId===end.portId&&port.direction===direction))return '端口已变化';
   }
-  return state.value.analysisCurrent&&state.value.analysis?.diagnostics.some(row=>row.edgeId===edge.edgeId&&row.severity==='ERROR')
+  return findings.value.some(row=>row.edgeId===edge.edgeId&&row.severity==='ERROR')
     ?'待修复':'';
 }
 // 新输出包在首次映射完成前还不能描述端口。只展示它声明的单输入，仍由正式规划验证。
 function displayPorts(node){
-  return analysisNode(node)?.ports??(node.operatorType===outputType&&exactPackage(node)
+  const row=analysisNode(node);
+  // 已移除的测点只保留断线锚点，避免旧线看起来接到了同卡片上的另一测点。
+  if(currentAnalysis.value&&node.operatorType==='asset.input'&&row?.pointOptions){
+    const missing=new Set(graph.value.edges.filter(e=>e.from.nodeId===node.nodeId).map(e=>e.from.portId));
+    for(const p of row.ports)if(p.direction==='OUTPUT')missing.delete(p.portId);
+    return [...row.ports,...Array.from(missing,portId=>({direction:'OUTPUT',portId,unavailable:true}))];
+  }
+  return row?.ports??(node.operatorType===outputType&&exactPackage(node)
     ?[{direction:'INPUT',portId:'result'}]:null);
 }
 function applyOutputs(base,change,nodeId){
@@ -635,8 +794,12 @@ function applyConfig(binding,json,choices){
     ||node.packageDigest!==binding.packageDigest||node.catalogGeneration!==binding.catalogGeneration||node.configJson!==binding.configJson){
     localError.value='STALE_NODE_CONFIG';return;
   }
-  edit({graph:{...graph.value,nodes:graph.value.nodes.map(n=>n===node?{...n,configJson:json}:n)},
-    editor:withReferences(draft.value,node,choices)});
+  if(draft.value.editor.scenarioPlan){
+    try{json=scenarioWire(configForPage(json));}
+    catch{localError.value='请使用可无损编辑的场景配置。';return;}
+  }
+  if(!edit({graph:{...graph.value,nodes:graph.value.nodes.map(n=>n===node?{...n,configJson:json}:n)},
+    editor:withReferences(draft.value,node,choices)}))return;
   hint.value=titleOf(node)+' 已更新，保存草稿后生效。';
 }
 function resetEditing(){
@@ -656,6 +819,11 @@ watch(()=>props.active,active=>{
   if(!active){clearTimeout(previewTimer);config.value?.close();outputsOpen.value=false;}
   else if(props.access)void listRules();
 },{immediate:true});
+// GET 没有本次主体的能力证明。保存回读完成或重新打开原件后，再按原修订预检。
+watch(()=>[draft.value,props.active,state.value.pending,writable.value],()=>{
+  if(draft.value?.editor.scenarioPlan&&canPlan.value&&!state.value.dirty&&!state.value.error
+    &&!state.value.analyzing&&!state.value.analysisCurrent)schedulePreview(0);
+});
 watch(()=>draft.value?.revision,()=>{hint.value='';if(props.active&&props.access)void listRules();});
 // 链接只提供定位意图。先按当前授权读取原规则，核实修订与节点后才能安装到画布。
 let restoring=false;
@@ -721,7 +889,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="secondary" :disabled="!canUndo" @click="restore(true)">撤销</button>
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
-        <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
+        <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)
+          ||(!!draft.editor.scenarioPlan&&(!currentAnalysis||currentAnalysis.status==='FAILED'||scenarioBusy))" @click="save">保存草稿</button>
         <PressureBatch v-if="access.graphWrite" :client="client" :space="space" :active="active" :draft="draft"
           :ready="batchReady" @binding="invalidateInput" @apply="applyBatch"/>
         <TemplateDraft v-if="access.graphWrite" :active="active" :draft="draft" :ready="canSwitch && !state.analyzing"
@@ -814,6 +983,7 @@ onBeforeUnmount(()=>editor.discardPreview());
       <span v-if="pendingPort&&!draggingPort">已选择输出 {{pendingPort.portId}}，点击另一个节点的输入完成连线。</span>
       <span v-else-if="state.analyzing">正在解析当前算子与端口…</span>
       <span v-else-if="approvalNeeded" class="approval-hint">部分参数未获运行许可。请在右侧复用已校验参数，或联系管理员核对。</span>
+      <span v-else-if="review.issues.length" class="approval-hint">请先核对端口、字段和时间设置。</span>
       <span v-else-if="state.analysisCurrent&&state.analysis?.status==='VALID'">{{state.dirty?'校验通过，保存草稿后可调试和运行。':'规则已通过校验。调试与启动需相应空间权限。'}}</span>
       <span v-else>{{hint||'拖入算子并配置参数。拖动输出到输入，或依次点击两个端口。'}}</span>
       <button v-for="{node,port} in recommended" :key="node.nodeId+'/'+port" class="secondary"
@@ -821,7 +991,7 @@ onBeforeUnmount(()=>editor.discardPreview());
       <button v-if="pendingPort&&!draggingPort" class="text-button" @click="pendingPort=null">取消连线</button>
       <button v-if="firstIssue" class="text-button approval-hint" @click="locate(firstIssue.target)">
         定位首个问题 · {{titleOf(firstIssue.target)}} {{firstIssue.message}}</button>
-      <a v-if="state.analysisCurrent&&state.analysis?.diagnostics.length" href="#plan-diagnostics">查看 {{state.analysis.diagnostics.length}} 条提示</a>
+      <a v-if="findings.length" href="#plan-diagnostics">查看 {{findings.length}} 条提示</a>
       <div class="canvas-tools">
         <button class="text-button" :disabled="!writable||!graph.nodes.length" @click="arrange">自动排列</button>
         <button class="text-button" aria-label="缩小画布" :disabled="zoom<=0.5" @click="zoom=(Math.round(zoom*10)-1)/10">−</button>
@@ -829,7 +999,10 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" aria-label="放大画布" :disabled="zoom>=1.5" @click="zoom=(Math.round(zoom*10)+1)/10">＋</button>
       </div>
     </div>
-    <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected"
+    <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
+      :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
+      @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected" :view="view"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>
     <details v-if="draft" :key="draft.graphId" @toggle="toggleAlarm">
@@ -850,7 +1023,9 @@ onBeforeUnmount(()=>editor.discardPreview());
           :aria-label="'添加 '+(item.displayName||item.packageId)+' v'+item.packageVersion" :draggable="canReference" :disabled="!canReference"
           @dragstart="$event.dataTransfer?.setData('application/x-gewu-package',packageKey(item))" @click="add(item)">
           <SignalIcon name="node"/><strong :title="item.operatorType">{{item.displayName||item.packageId}}<br>
-            v{{item.packageVersion}}{{item.selection==='RECOMMENDED'?' · 推荐':''}}</strong><span>＋</span></button>
+            v{{item.packageVersion}}{{item.selection==='RECOMMENDED'?' · 推荐':''}}
+            <small v-if="packageUsage(item)" class="usage">图中 · {{packageUsage(item)}}</small>
+          </strong><span>＋</span></button>
         <button v-if="moreAvailable" class="text-button" @click="emit('more')">加载更多算子</button>
         <button class="text-button" @click="emit('catalog')">查看算子说明</button>
       </aside>
@@ -860,20 +1035,22 @@ onBeforeUnmount(()=>editor.discardPreview());
         @select="selection" @move="moveNode" @drop="drop" @cancel="pendingPort=null">
         <template #default="{node}">
             <button class="text-button" :disabled="!exactPackage(node)" @click="openConfig(node)">配置</button>
+            <small v-if="reviewing(node)" class="approval-hint">待重检</small>
             <small v-if="!displayPorts(node)" class="port-help">{{state.analyzing?'解析端口中…':!exactPackage(node)?'原包不可用':state.analysisCurrent?'检查参数与诊断':'配置后预览端口'}}</small>
             <div v-else class="graph-ports">
-              <button v-for="port in displayPorts(node)" :key="port.portId" class="graph-port"
+              <button v-for="port in displayPorts(node)" :key="port.direction+'/'+port.portId" class="graph-port"
                 :data-match="inputState(node,port)" :aria-invalid="inputState(node,port)==='rejected'"
-                :aria-label="(port.direction==='INPUT'?'输入 ':'输出 ')+port.portId"
+                :aria-label="(port.direction==='INPUT'?'输入 ':'输出 ')+portName(node,port)" :title="port.portId"
                 :class="{'graph-port-selected':pendingPort?.nodeId===node.nodeId&&pendingPort.portId===port.portId}"
-                :disabled="!writable" :data-direction="port.direction" :data-port-id="port.portId"
-                :draggable="writable&&port.direction==='OUTPUT'"
+                :disabled="!writable||port.unavailable" :data-direction="port.direction" :data-port-id="port.portId"
+                :draggable="writable&&!port.unavailable&&port.direction==='OUTPUT'"
                 @dragstart.stop="beginWire($event,node,port.portId)"
                 @dragend="draggingPort=false;pendingPort=null" @dragover.prevent
                 @drop.prevent.stop="port.direction==='INPUT'&&$event.dataTransfer.types.includes('application/x-gewu-port')&&choosePort(node,port.portId,'INPUT')"
                 @click="choosePort(node,port.portId,port.direction)">
-                {{ port.direction==='INPUT'?'输入':'输出' }} {{ port.portId }}
-                <small v-if="port.guidance">{{kindLabel(port)}}</small></button>
+                {{ port.direction==='INPUT'?'输入':'输出' }} {{ portName(node,port) }}
+                <small v-if="port.unavailable" class="approval-hint">已移除</small>
+                <small v-else-if="currentAnalysis&&(port.guidance||unitOf(node,port))">{{[kindLabel(port),unitOf(node,port)].filter(Boolean).join(' · ')}}</small></button>
             </div>
         </template>
       </GraphCanvas>
@@ -904,6 +1081,25 @@ onBeforeUnmount(()=>editor.discardPreview());
           <button class="text-button" @click="emit('references')">查看草稿引用清单</button>
           <p v-if="nodeIssues(selectedNode).length" class="notice small">{{diagnosticLabels[nodeIssues(selectedNode)[0].code]||'该节点需要调整，请查看下方诊断。'}}</p>
           <button class="primary" :disabled="!exactPackage(selectedNode)" @click="openConfig(selectedNode)"><SignalIcon name="tune"/>设置参数</button>
+          <div v-if="affected.length" class="downstream">
+            影响 {{affected.length}} 个下游
+            <button v-for="next in affected" :key="next.nodeId" class="text-button"
+              :aria-label="'定位下游 '+titleOf(next)"
+              @click="locate(next)">{{titleOf(next)}}{{reviewing(next)?' · 待重检':nodeIssues(next).length?' · 需核对':''}}</button>
+          </div>
+          <template v-if="selectedConfig" :key="JSON.stringify([panel.base,selected,selectedProof?.validationAttempt])">
+            <PointPorts v-if="selectedNode.operatorType==='asset.input'&&selectedProof?.pointOptions"
+              :config="selectedConfig" :options="selectedProof.pointOptions" :writable="editable" @apply="applyPoints"/>
+            <BranchTimeForm v-if="selectedTime" :context="selectedTime" :value="selectedConfig.branchTime"
+              :writable="editable" :title-of="titleOf" :graph="graph" @locate="locate" @apply="panel.apply({branchTime:$event})"/>
+            <p v-else-if="selectedConfig.branchTime" class="approval-hint">保留原分支时间，待当前修订确认能力。</p>
+            <template v-if="!view||view==='business'||view==='canvas'">
+              <slot name="window" v-bind="panel"/>
+              <slot name="alarm" v-bind="panel"/>
+              <slot name="energy" v-bind="panel"/>
+            </template>
+            <slot v-if="view==='output'" name="outputs" v-bind="panel"/>
+          </template>
           <label v-if="associationConfig">有效期（秒）
             <input type="number" min="0" step="1" :disabled="!writable||!!state.saving||state.pending"
               :value="associationConfig.validForMillis/1000" @change="changeValidity">
@@ -925,7 +1121,8 @@ onBeforeUnmount(()=>editor.discardPreview());
           </template>
           <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending || !inputConfig?.snapshot"
             @click="repairInput(selectedNode)">核对成员与补绑</button>
-          <p v-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
+          <p v-if="fromService(selectedNode)" class="notice">窗口来源由工作台管理，预检和保存时重新核权。</p>
+          <p v-else-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
           <div v-if="inherited.length" class="field-list" aria-label="字段继承">
             <h3>字段继承</h3>
             <div v-for="ref in inherited" :key="ref.parameter">
@@ -952,10 +1149,10 @@ onBeforeUnmount(()=>editor.discardPreview());
               <small>{{field.port}} · {{field.type}} {{field.kind}} {{field.meaning}}</small></div></div>
           </details>
           <details><summary>高级设置</summary>
-          <fieldset :disabled="!writable">
+          <fieldset :disabled="!writable||fromService(selectedNode)">
           <label>配置 JSON<textarea :value="selectedNode.configJson" maxlength="65536" spellcheck="false"
             @change="configChange"></textarea></label>
-          <p v-if="!exactPackage(selectedNode)" class="muted">原包绑定当前不可选。刷新目录后可更新绑定。</p>
+          <p v-if="!fromService(selectedNode)&&!exactPackage(selectedNode)" class="muted">原包绑定当前不可选。刷新目录后可更新绑定。</p>
           <label>更新包绑定<select v-model="replacement"><option value="">选择可用算子</option>
             <option v-for="item in packages" :key="item.packageDigest" :value="packageKey(item)">{{ item.displayName||item.packageId }} v{{item.packageVersion}} · {{ item.catalogGeneration }}</option></select></label>
           <button class="text-button" :disabled="!replacement||!canReference" @click="replace(selectedNode)">应用包绑定</button>
@@ -964,7 +1161,7 @@ onBeforeUnmount(()=>editor.discardPreview());
           <button class="text-button" :disabled="!manualPort" @click="choosePort(selectedNode,manualPort,'OUTPUT')">选择为输出</button>
           <button class="text-button" :disabled="!manualPort||!pendingPort" @click="choosePort(selectedNode,manualPort,'INPUT')">连接至输入</button>
           </fieldset></details>
-          <button class="text-button danger" :disabled="!writable" @click="remove(selectedNode)">移除节点及其连线</button>
+          <button class="text-button danger" :disabled="!writable||fromService(selectedNode)" @click="remove(selectedNode)">移除节点及其连线</button>
         </template>
         <p v-else class="muted">选择节点可配置参数、查看输入字段。</p>
         <p v-if="pendingPort" class="muted">已选输出 {{ pendingPort.portId }}，请选择输入端口。
@@ -978,14 +1175,18 @@ onBeforeUnmount(()=>editor.discardPreview());
             · {{edge.from.portId}} → {{graph.nodes.find(n=>n.nodeId===edge.to.nodeId)?titleOf(graph.nodes.find(n=>n.nodeId===edge.to.nodeId)):'已移除节点'}} · {{edge.to.portId}}</span>
           <button v-if="issueFor(edge)" class="graph-pill warning"
             @click="canvas.locate(edge.to.nodeId,edge.to.portId)">{{ issueFor(edge) }} · 定位输入</button>
-          <button :disabled="!writable" class="text-button" @click="changeGraph({edges:graph.edges.filter((_,i)=>i!==index)})">删除连线</button>
+          <button :disabled="!writable" class="text-button" :title="'断开至 '+edge.to.nodeId+' / '+edge.to.portId"
+            @click="changeGraph({edges:graph.edges.filter((_,i)=>i!==index)})">删除连线</button>
         </div>
       </section>
       <SavedContractReport v-if="draft" :client="client" :space="space" :graph="draft.graphId" :revision="draft.revision"
         @debug-saved="emit('debug-saved',$event)"/>
       <section v-if="state.analysis" id="plan-diagnostics"><h2>执行计划与诊断</h2>
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
-        <p v-else class="graph-pill" data-testid="graph-analysis-status">{{ statusLabels[state.analysis.status] }}</p>
+        <p v-else class="graph-pill" :class="{warning:review.issues.length}" data-testid="graph-analysis-status">{{ review.issues.length?'需修复':statusLabels[state.analysis.status] }}</p>
+        <slot v-if="view==='trial'&&(!draft.editor.scenarioPlan||hasPlan)" name="trial"
+          :graph="graph" :scope="draft.editor.scenarioPlan" :scenario="state.scenario" :base="draftRevision(space,state)" :analysis="currentAnalysis" :saved="Boolean(hasPlan)"
+          :selected="selected" :locate="locate"/>
         <PointPreflight v-if="needsPointCheck" :draft="draft" :active="active" :api="api"
           :fingerprint="hasPlan?.planFingerprint" @decision="pointDecision=$event" @locate="canvas.locate($event)"/>
         <PointLifecycle :result-rule="resultRule" :analysis="state.analysis"

@@ -1,0 +1,38 @@
+2026-12-27 / aa392fba344a6fffdb1c6f2010070c55a6cff38a
+npm test
+ℹ tests 265
+ℹ pass 265
+ℹ fail 0
+ℹ skipped 0
+Chrome / Playwright
+  ok 33 tests\browser\scenario-ports.spec.mjs:54:1 › 保存的场景不代表当前授权，图读不触发重建、预检或策略申请 (2.6s)
+  ok 34 tests\browser\scenario-ports.spec.mjs:65:1 › 及时策略获准不推定可信进度，完整策略拒绝后保留原编辑序号和两节点参数 (1.3s)
+  43 passed (2.3m)
+Nginx / Chrome / Spring MVC / archive planners
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.57 s -- in io.gewu.platform.workbench.graph.application.ScenarioPlanningTest
+PASS PRESSURE 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS REALTIME 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+WINDOW 200 /api/workbench/spaces/plant/graph-directory
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph
+WINDOW 200 /api/workbench/spaces/plant/graph-directory
+WINDOW 200 /api/workbench/spaces/plant/scenario-forms
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/scenario-forms
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/saves
+WINDOW 200 /api/workbench/spaces/plant/graph-directory
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/revisions/2
+WINDOW 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PASS WINDOW 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS ALARM 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS METER 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS POWER 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 41.95 s -- in io.gewu.platform.workbench.graph.application.ScenarioPortsBrowserFixture
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.152 s -- in io.gewu.platform.workbench.graph.HttpPackagePlanningClientTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.178 s -- in io.gewu.platform.workbench.preview.trial.IsolatedTrialTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.747 s -- in io.gewu.platform.workbench.preview.trial.ScenarioTrialMaterialIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.739 s -- in io.gewu.platform.workbench.preview.trial.TrialReplayIT
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:46:54+08:00

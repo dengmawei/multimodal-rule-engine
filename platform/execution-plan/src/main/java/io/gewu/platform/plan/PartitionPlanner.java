@@ -200,6 +200,13 @@ public final class PartitionPlanner {
 
     /** 编译及装载时与已验证的逻辑计划核对。无键入口、终端等仍由原计划负责。 */
     public void requireGraph(ExecutionPlan plan) {
+      requireTopology(plan);
+      if (SamplingPlan.uses(plan))
+        require(new HashSet<>(exchanges).equals(new HashSet<>(samplingExchanges(plan))), "PARTITION_RELATION_MISMATCH");
+    }
+
+    /** 受管回调使用独立的关系快照核验。旧采样图仍须由 requireGraph 核对原版成员语义。 */
+    void requireTopology(ExecutionPlan plan) {
       var ids = requireStages(plan);
       var remaining = new HashMap<Identity, Exchange>();
       exchanges.forEach(edge -> remaining.put(edge.exchangeId(), edge));
@@ -210,8 +217,6 @@ public final class PartitionPlanner {
             && (edge.links().isEmpty() || spec.mode() == ExecutionPlan.Mode.KEY_BY), "PARTITION_EXCHANGE_MISMATCH");
       }
       require(remaining.isEmpty(), "PARTITION_EXCHANGE_MISMATCH");
-      if (SamplingPlan.uses(plan))
-        require(new HashSet<>(exchanges).equals(new HashSet<>(samplingExchanges(plan))), "PARTITION_RELATION_MISMATCH");
     }
   }
 

@@ -1,0 +1,37 @@
+[Maven selected regression]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.557 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.957 s -- in io.gewu.examples.metershift.IntervalReportTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.165 s -- in io.gewu.examples.metershift.MeterOperatorCallbacksTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in io.gewu.examples.metershift.MeterSemanticsTest
+target\packages\gewu-interval-report-1.0.0.zip sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.36 s -- in io.gewu.examples.metershift.ReportArchiveTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.899 s -- in io.gewu.examples.change.AdjacentTest
+target\packages\gewu-meter-delta-1.0.0.zip sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.07 s -- in io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+target\packages\gewu-power-integral-1.0.0.zip sha256:e42a1e8bdf24e1c5086a1aa5bdbc46b7eb8541f52c23b524b75edf49e05824d1
+target\packages\gewu-power-integral-1.0.0.zip sha256:e42a1e8bdf24e1c5086a1aa5bdbc46b7eb8541f52c23b524b75edf49e05824d1
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.31 s -- in io.gewu.examples.power.ArchiveTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.322 s -- in io.gewu.examples.power.PowerIntegralTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:42:43+08:00
+[JointReplay]
+powerIntegral -> interval-report: INPUT_EVENT_INCOMPATIBLE
+shifts-normal/local [86.000000, 114.000000, 60.000000] evidence=[] day=260.000000 full=260.000000
+shifts-normal/external [86.000000, 114.000000, 60.000000] evidence=[] day=260.000000 full=260.000000
+shifts-missing/local [80.000000, 100.000000, 60.000000] evidence=[UNALLOCATED=20.000000/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=260.000000 full=260.000000
+shifts-missing/external [80.000000, 100.000000, 60.000000] evidence=[UNALLOCATED=20.000000/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=260.000000 full=260.000000
+raw=LATE publication=28800001 cutoff=29100000 received=29160000 from=local-0-2 to=local-0-3 takeover=4/7 trigger=action-651c94add9f7110aa5e2cbb99d4767d8841cbfc7ea2a02ad6e5aaafef51b9ba8
+shifts-late/local [80.000000, 114.000000, 60.000000] evidence=[AFTER_CUTOFF=6.000000/interval-e2fbe5506d5c6825301e8a739910348c15894255d068f51ab2429da39b43c8e9] day=260.000000 full=260.000000
+raw=LATE publication=28800001 cutoff=29100000 received=29160000 from=external-2-802 to=external-2-803 takeover=4/7 trigger=action-651c94add9f7110aa5e2cbb99d4767d8841cbfc7ea2a02ad6e5aaafef51b9ba8
+shifts-late/external [80.000000, 114.000000, 60.000000] evidence=[AFTER_CUTOFF=6.000000/interval-e2fbe5506d5c6825301e8a739910348c15894255d068f51ab2429da39b43c8e9] day=260.000000 full=260.000000
+shifts-replacement/local [80.000000, 100.000000, 60.000000] evidence=[UNKNOWN=null/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=240.000000 full=null
+shifts-replacement/external [80.000000, 100.000000, 60.000000] evidence=[UNKNOWN=null/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=240.000000 full=null
+half-hour/local primary=27.500000 independent=27.500000 short=25.000000 missing=300000 full=null
+half-hour/external primary=27.500000 independent=27.500000 short=25.000000 missing=300000 full=null
+[WorkerReplay]
+ManagedRules TIMELY OK / RELIABLE_CUTOFF_REQUIRED /nodes/SHIFT/config/policy
+ManagedTimeHost replay OK sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af first=80 second=100 covered=470/480 unallocated=20 pending=1

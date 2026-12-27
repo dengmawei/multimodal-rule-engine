@@ -10,7 +10,7 @@ import java.util.*;
 
 /** 已准入的结果边。宿主按权威资源复核对象、绑定和配额，包不能自行选择目标或提交任意正文。 */
 public final class PublicationPlan {
-  enum Mode { EVERY_RESULT, ON_CHANGE, PERIODIC }
+  public enum Mode { EVERY_RESULT, ON_CHANGE, PERIODIC }
 
   final Partition partition;
   final Identity node;
@@ -163,6 +163,10 @@ public final class PublicationPlan {
 
   /** 行可同时含本次公式和历史保留值。仅按源字段标识取原时间，重命名后随目标字段输出。 */
   Map<String, TimestampValue> originalTimes(EventRecord event) {
+    return originalTimes(event, mapping);
+  }
+
+  static Map<String, TimestampValue> originalTimes(EventRecord event, Map<String, String> mapping) {
     if (!event.recordKind().equals("ROW") || !event.payload().field("fieldTimes").present()) return Map.of();
     var bySource = new HashMap<String, TimestampValue>();
     for (var item : ((ListValue) event.payload().field("fieldTimes").value()).values()) {

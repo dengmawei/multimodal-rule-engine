@@ -1,0 +1,870 @@
+{
+  "actor" : {
+    "value" : "operator"
+  },
+  "command" : {
+    "scope" : {
+      "space" : {
+        "value" : "plant"
+      },
+      "rules" : {
+        "value" : "pump"
+      },
+      "run" : {
+        "value" : "run1"
+      }
+    },
+    "request" : {
+      "value" : "move"
+    },
+    "revision" : 1,
+    "operation" : "MOVE",
+    "version" : {
+      "value" : "v1"
+    },
+    "fingerprint" : {
+      "value" : "sha256:56a65cc4e496767b0c9cbbfcc763e6ab3a0a6a56760dc9aa2ad1f2240de79ce5"
+    },
+    "target" : {
+      "workerId" : "worker2",
+      "sessionId" : "session2",
+      "sdkDigest" : "sha256:a9d0df1873a041a6e38e2c461ffc6b53d216fd7cfab9bece3e9b5bc5c69b4203"
+    },
+    "move" : {
+      "stage" : {
+        "value" : "report"
+      },
+      "partition" : {
+        "value" : "p0"
+      }
+    },
+    "switchMillis" : null,
+    "confirmed" : true
+  },
+  "result" : "MOVE",
+  "state" : {
+    "revision" : 2,
+    "plan" : {
+      "version" : {
+        "value" : "v1"
+      },
+      "fingerprint" : {
+        "value" : "sha256:56a65cc4e496767b0c9cbbfcc763e6ab3a0a6a56760dc9aa2ad1f2240de79ce5"
+      },
+      "sdk" : {
+        "value" : "sha256:a9d0df1873a041a6e38e2c461ffc6b53d216fd7cfab9bece3e9b5bc5c69b4203"
+      },
+      "codec" : {
+        "packageDigest" : {
+          "value" : "sha256:a5bba9c42ae2a5d3fe98e58d8a8a715bedc252a6861b5a6a3639b17bd4b01c48"
+        },
+        "declaration" : {
+          "id" : "state",
+          "interfaceProfile" : "PUBLIC_VALUE_CODEC_V1",
+          "implementationClass" : "sample.Report",
+          "formatVersion" : "1",
+          "valueSchema" : {
+            "value" : "value.json"
+          }
+        },
+        "valueSchemaDigest" : {
+          "value" : "sha256:df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4"
+        }
+      },
+      "stateContract" : {
+        "value" : "sha256:b91ec1463e5cb8a9486221daf0d52ff3e54823d36ce1bc10463ae998c5e124e4"
+      },
+      "packages" : {
+        "meter" : {
+          "value" : "sha256:a5bba9c42ae2a5d3fe98e58d8a8a715bedc252a6861b5a6a3639b17bd4b01c48"
+        }
+      },
+      "slices" : [ {
+        "slot" : {
+          "stage" : {
+            "value" : "report"
+          },
+          "partition" : {
+            "value" : "p0"
+          }
+        },
+        "keys" : [ {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G0"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G1"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G10"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G11"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G12"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G13"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G14"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G15"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G2"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G3"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G4"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G5"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G6"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G7"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G8"
+          }
+        }, {
+          "domain" : {
+            "value" : "pump"
+          },
+          "value" : {
+            "value" : "G9"
+          }
+        } ],
+        "bytes" : 1024,
+        "timers" : 32
+      } ],
+      "calendars" : [ {
+        "node" : {
+          "value" : "meter"
+        },
+        "resource" : {
+          "value" : "sha256:f2aecb716d972568332b03819083a7ff4d7509ec6774ddfba0963257fcba0142"
+        },
+        "calendar" : {
+          "ref" : {
+            "spaceId" : {
+              "value" : "plant"
+            },
+            "kind" : "PRODUCTION_CALENDAR",
+            "resourceId" : {
+              "value" : "line"
+            },
+            "version" : {
+              "value" : "3"
+            }
+          },
+          "zoneId" : "Asia/Shanghai",
+          "cutover" : "08:00:00",
+          "days" : [ {
+            "date" : "2026-01-17",
+            "replacement" : false,
+            "shifts" : [ {
+              "code" : {
+                "value" : "day"
+              },
+              "name" : "白班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768608000000,
+              "endMillis" : 1768651200000
+            }, {
+              "code" : {
+                "value" : "night"
+              },
+              "name" : "夜班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768651200000,
+              "endMillis" : 1768694400000
+            } ]
+          }, {
+            "date" : "2026-01-18",
+            "replacement" : false,
+            "shifts" : [ {
+              "code" : {
+                "value" : "day"
+              },
+              "name" : "白班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768694400000,
+              "endMillis" : 1768737600000
+            }, {
+              "code" : {
+                "value" : "night"
+              },
+              "name" : "夜班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768737600000,
+              "endMillis" : 1768780800000
+            } ]
+          }, {
+            "date" : "2026-01-19",
+            "replacement" : false,
+            "shifts" : [ {
+              "code" : {
+                "value" : "day"
+              },
+              "name" : "白班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768780800000,
+              "endMillis" : 1768824000000
+            }, {
+              "code" : {
+                "value" : "night"
+              },
+              "name" : "夜班",
+              "kind" : "SHIFT",
+              "startMillis" : 1768824000000,
+              "endMillis" : 1768867200000
+            } ]
+          } ],
+          "maintenance" : [ {
+            "startMillis" : 1768618800000,
+            "endMillis" : 1768622400000
+          } ]
+        },
+        "views" : [ "PRODUCTION_DAY", "SHIFT" ]
+      } ]
+    },
+    "previous" : null,
+    "grants" : [ {
+      "slot" : {
+        "stage" : {
+          "value" : "report"
+        },
+        "partition" : {
+          "value" : "p0"
+        }
+      },
+      "worker" : {
+        "workerId" : "worker2",
+        "sessionId" : "session2",
+        "sdkDigest" : "sha256:a9d0df1873a041a6e38e2c461ffc6b53d216fd7cfab9bece3e9b5bc5c69b4203"
+      },
+      "epoch" : 2,
+      "permit" : {
+        "value" : "masked-2"
+      },
+      "origin" : {
+        "head" : {
+          "partition" : {
+            "spaceId" : {
+              "value" : "plant"
+            },
+            "runScope" : {
+              "value" : "run1"
+            },
+            "version" : {
+              "value" : "v1"
+            },
+            "stageId" : {
+              "value" : "report"
+            },
+            "partitionId" : {
+              "value" : "p0"
+            }
+          },
+          "ownerEpoch" : 1,
+          "commitSeq" : 1,
+          "frameDigest" : {
+            "value" : "sha256:02c1837a0fe08108439f8bc3b1da4a0cd82c5cd5352bf98ca0fad0b0e1aa4bbb"
+          }
+        },
+        "positions" : {
+          "in" : 1
+        },
+        "format" : {
+          "packageDigest" : {
+            "value" : "sha256:a5bba9c42ae2a5d3fe98e58d8a8a715bedc252a6861b5a6a3639b17bd4b01c48"
+          },
+          "declaration" : {
+            "id" : "state",
+            "interfaceProfile" : "PUBLIC_VALUE_CODEC_V1",
+            "implementationClass" : "sample.Report",
+            "formatVersion" : "1",
+            "valueSchema" : {
+              "value" : "value.json"
+            }
+          },
+          "valueSchemaDigest" : {
+            "value" : "sha256:df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4"
+          }
+        },
+        "checkpoint" : {
+          "value" : "sha256:a09af16a5c74fceba5392e5fba22f450673940dde4dd2d80c1d458f5edcc53f0"
+        },
+        "inbox" : {
+          "value" : "sha256:a6b83db06c47662f602d9b4e0f6ce122ae7d5edaa5587ef81ebdd5a9ee92bf60"
+        },
+        "delivery" : {
+          "value" : "sha256:d51fec40c98f614029b291d5b61ed3fc5ab4de963ab277e074130793c1900367"
+        },
+        "cells" : [ {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G0"
+            }
+          },
+          "content" : {
+            "value" : "sha256:f29df8bbad35f6b2ac6013c04ae631fd15107f0f2e9d4293b7e053af9561aef9"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G1"
+            }
+          },
+          "content" : {
+            "value" : "sha256:7b778e4c1d1f33c90c619ed9bda321bbc5f05cf9f131a326c57fda87359d3b0b"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G10"
+            }
+          },
+          "content" : {
+            "value" : "sha256:1c20f5698ee892fd222597f496fb8a963c8221fc4fd2441a3b53763c10805eec"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G11"
+            }
+          },
+          "content" : {
+            "value" : "sha256:21803412ff955cdb6ca6d4e826339eca966d8364770f8cb407625487e6ee1fdb"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G12"
+            }
+          },
+          "content" : {
+            "value" : "sha256:c60c59d1085fc5f22cbe0857829a91a48ac0b470d0394df9cf6bb5ad2e94ddec"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G13"
+            }
+          },
+          "content" : {
+            "value" : "sha256:45c57e72232290188f60c708ed923b1745733d9c242ccd1539401aa816b43a71"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G14"
+            }
+          },
+          "content" : {
+            "value" : "sha256:ad8c8cf3a3c88a31f62eda47a313999f9a6f9c7c80847146fb6f7926ed5a7e97"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G15"
+            }
+          },
+          "content" : {
+            "value" : "sha256:4d6d98ef5ed6014b174835dac8e6c7dabb4ff06bc42665cdd28a30568d7ed2dc"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G2"
+            }
+          },
+          "content" : {
+            "value" : "sha256:48c6e3d042649ef6adcadb471794e27c341bcf5ff551cb790d2e875f2a5bd83c"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G3"
+            }
+          },
+          "content" : {
+            "value" : "sha256:0df036b638077d4b8612c0f7454ef59e8f957d8c149b87fa412b0a80a3ac0b89"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G4"
+            }
+          },
+          "content" : {
+            "value" : "sha256:978425f807853d5b45aa67dc5e37fcdb95ee73e1d250930cf7aaf6480254b803"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G5"
+            }
+          },
+          "content" : {
+            "value" : "sha256:441853c2c81e65e2b34ef5bccbf788680753224206355c8d47369f7cc48743d8"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G6"
+            }
+          },
+          "content" : {
+            "value" : "sha256:780d558be6960a54064f888577409d1c92eb7c3d6c65e6bf4f286a3e26dde543"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G7"
+            }
+          },
+          "content" : {
+            "value" : "sha256:3a5357e2b96761804f6b2353fecd783c64967403b17b0db6360624400047d6ea"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G8"
+            }
+          },
+          "content" : {
+            "value" : "sha256:55f47295187bdd6bda017e72f0d897e8500e054fccc48f30dde32ea5d2f59421"
+          }
+        }, {
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G9"
+            }
+          },
+          "content" : {
+            "value" : "sha256:38e531c0436a475097213eb1b1e2273ef1f6b75aa9a7a2ed89b60f3fa8a7ee48"
+          }
+        } ],
+        "actions" : [ {
+          "nodeId" : {
+            "value" : "meter"
+          },
+          "key" : {
+            "domain" : {
+              "value" : "pump"
+            },
+            "value" : {
+              "value" : "G0"
+            }
+          },
+          "slot" : {
+            "value" : "deadline"
+          },
+          "domain" : "EVENT_TIME",
+          "dueMillis" : 1768694400010,
+          "generation" : 7
+        } ],
+        "alarms" : [ {
+          "value" : "sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866"
+        } ],
+        "windows" : [ {
+          "value" : "W1"
+        } ],
+        "pendingDelivery" : true,
+        "pendingHandoff" : false
+      }
+    } ],
+    "interrupted" : false
+  },
+  "sources" : [ {
+    "head" : {
+      "partition" : {
+        "spaceId" : {
+          "value" : "plant"
+        },
+        "runScope" : {
+          "value" : "run1"
+        },
+        "version" : {
+          "value" : "v1"
+        },
+        "stageId" : {
+          "value" : "report"
+        },
+        "partitionId" : {
+          "value" : "p0"
+        }
+      },
+      "ownerEpoch" : 1,
+      "commitSeq" : 1,
+      "frameDigest" : {
+        "value" : "sha256:02c1837a0fe08108439f8bc3b1da4a0cd82c5cd5352bf98ca0fad0b0e1aa4bbb"
+      }
+    },
+    "positions" : {
+      "in" : 1
+    },
+    "format" : {
+      "packageDigest" : {
+        "value" : "sha256:a5bba9c42ae2a5d3fe98e58d8a8a715bedc252a6861b5a6a3639b17bd4b01c48"
+      },
+      "declaration" : {
+        "id" : "state",
+        "interfaceProfile" : "PUBLIC_VALUE_CODEC_V1",
+        "implementationClass" : "sample.Report",
+        "formatVersion" : "1",
+        "valueSchema" : {
+          "value" : "value.json"
+        }
+      },
+      "valueSchemaDigest" : {
+        "value" : "sha256:df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4"
+      }
+    },
+    "checkpoint" : {
+      "value" : "sha256:a09af16a5c74fceba5392e5fba22f450673940dde4dd2d80c1d458f5edcc53f0"
+    },
+    "inbox" : {
+      "value" : "sha256:a6b83db06c47662f602d9b4e0f6ce122ae7d5edaa5587ef81ebdd5a9ee92bf60"
+    },
+    "delivery" : {
+      "value" : "sha256:d51fec40c98f614029b291d5b61ed3fc5ab4de963ab277e074130793c1900367"
+    },
+    "cells" : [ {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G0"
+        }
+      },
+      "content" : {
+        "value" : "sha256:f29df8bbad35f6b2ac6013c04ae631fd15107f0f2e9d4293b7e053af9561aef9"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G1"
+        }
+      },
+      "content" : {
+        "value" : "sha256:7b778e4c1d1f33c90c619ed9bda321bbc5f05cf9f131a326c57fda87359d3b0b"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G10"
+        }
+      },
+      "content" : {
+        "value" : "sha256:1c20f5698ee892fd222597f496fb8a963c8221fc4fd2441a3b53763c10805eec"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G11"
+        }
+      },
+      "content" : {
+        "value" : "sha256:21803412ff955cdb6ca6d4e826339eca966d8364770f8cb407625487e6ee1fdb"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G12"
+        }
+      },
+      "content" : {
+        "value" : "sha256:c60c59d1085fc5f22cbe0857829a91a48ac0b470d0394df9cf6bb5ad2e94ddec"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G13"
+        }
+      },
+      "content" : {
+        "value" : "sha256:45c57e72232290188f60c708ed923b1745733d9c242ccd1539401aa816b43a71"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G14"
+        }
+      },
+      "content" : {
+        "value" : "sha256:ad8c8cf3a3c88a31f62eda47a313999f9a6f9c7c80847146fb6f7926ed5a7e97"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G15"
+        }
+      },
+      "content" : {
+        "value" : "sha256:4d6d98ef5ed6014b174835dac8e6c7dabb4ff06bc42665cdd28a30568d7ed2dc"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G2"
+        }
+      },
+      "content" : {
+        "value" : "sha256:48c6e3d042649ef6adcadb471794e27c341bcf5ff551cb790d2e875f2a5bd83c"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G3"
+        }
+      },
+      "content" : {
+        "value" : "sha256:0df036b638077d4b8612c0f7454ef59e8f957d8c149b87fa412b0a80a3ac0b89"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G4"
+        }
+      },
+      "content" : {
+        "value" : "sha256:978425f807853d5b45aa67dc5e37fcdb95ee73e1d250930cf7aaf6480254b803"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G5"
+        }
+      },
+      "content" : {
+        "value" : "sha256:441853c2c81e65e2b34ef5bccbf788680753224206355c8d47369f7cc48743d8"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G6"
+        }
+      },
+      "content" : {
+        "value" : "sha256:780d558be6960a54064f888577409d1c92eb7c3d6c65e6bf4f286a3e26dde543"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G7"
+        }
+      },
+      "content" : {
+        "value" : "sha256:3a5357e2b96761804f6b2353fecd783c64967403b17b0db6360624400047d6ea"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G8"
+        }
+      },
+      "content" : {
+        "value" : "sha256:55f47295187bdd6bda017e72f0d897e8500e054fccc48f30dde32ea5d2f59421"
+      }
+    }, {
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G9"
+        }
+      },
+      "content" : {
+        "value" : "sha256:38e531c0436a475097213eb1b1e2273ef1f6b75aa9a7a2ed89b60f3fa8a7ee48"
+      }
+    } ],
+    "actions" : [ {
+      "nodeId" : {
+        "value" : "meter"
+      },
+      "key" : {
+        "domain" : {
+          "value" : "pump"
+        },
+        "value" : {
+          "value" : "G0"
+        }
+      },
+      "slot" : {
+        "value" : "deadline"
+      },
+      "domain" : "EVENT_TIME",
+      "dueMillis" : 1768694400010,
+      "generation" : 7
+    } ],
+    "alarms" : [ {
+      "value" : "sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866"
+    } ],
+    "windows" : [ {
+      "value" : "W1"
+    } ],
+    "pendingDelivery" : true,
+    "pendingHandoff" : false
+  } ]
+}

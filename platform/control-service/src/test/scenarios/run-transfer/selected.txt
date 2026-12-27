@@ -1,0 +1,75 @@
+[mysql3]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.759 s -- in io.gewu.platform.control.application.ManagedRunLifecycleTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.772 s -- in io.gewu.platform.control.application.ManagedRunMysqlProbe
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:06:15+08:00
+
+[output]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.855 s -- in io.gewu.examples.output.OutputMappingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:00:14+08:00
+
+[joint]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.661 s -- in io.gewu.platform.worker.host.OutputBranchesIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.122 s -- in io.gewu.examples.fields.FieldSemanticsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 53.30 s -- in io.gewu.platform.worker.host.FieldPipelineIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 69.52 s -- in io.gewu.platform.worker.host.JointOutputIT
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:03:08+08:00
+
+[rerun]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.213 s -- in io.gewu.platform.plan.LogicalPartitionPlanTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.023 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.152 s -- in io.gewu.platform.plan.PartitionPlannerTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.627 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.884 s -- in io.gewu.platform.workbench.graph.temperature.PointTrialsTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.81 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.337 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 36.32 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.22 s -- in io.gewu.platform.worker.commit.ManagedPublicationIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.60 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.207 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.552 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.348 s -- in io.gewu.platform.worker.ingress.PartitionExecutionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.06 s -- in io.gewu.platform.worker.ingress.StageInboxIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.373 s -- in io.gewu.platform.worker.ingress.StageInboxTest
+[INFO] Tests run: 43, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:05:27+08:00
+
+epoch=1 encoding=REUSE_CANONICAL input=[B1, A1, A2, B2] inboxNext=4 targetBefore=0 targetAfter=2 count=2
+epoch=2 encoding=STANDARD input=[B1, A1, A2, B2, A3] inboxNext=5 targetBefore=2 targetAfter=5 count=5
+read_committed=3 original42=PackageDigest[value=sha256:4f7cfe56b851ae4fe91ec665a64cd3e21aa6932f6dd8489a85c5d37874805b21]
+42->44 rejected=PARTITION_REPLAY_GAP replicaAbsent=true
+epoch=10 restored=Proof[at=Boundary[partition=Partition[spaceId=Identity[value=plant-a], runScope=Identity[value=replay], version=Identity[value=v1], stageId=Identity[value=temperature], partitionId=Identity[value=p0]], ownerEpoch=8, commitSeq=44, frameDigest=PackageDigest[value=sha256:a6c5ac6d4d3fd05232c5355ef641484ab1253086ff1df23846bc18e743134b03]], digest=PackageDigest[value=sha256:17893f6bb52adaf0db9511cc2711028fbd0b4d600121996d82c8a46a2e561bed]] positions={data=11, progress=19} state=PackageDigest[value=sha256:18ec59e4b7935e6289bf61e3c9a6d8551e85d135edf1d0d835f6bebcc8e27ac6] actions=[Action[nodeId=Identity[value=mean], key=BusinessKey[domain=Identity[value=unit], value=Identity[value=U01]], slot=Identity[value=close-20000], domain=EVENT_TIME, dueMillis=20000, generation=1], Action[nodeId=Identity[value=mean], key=BusinessKey[domain=Identity[value=unit], value=Identity[value=U01]], slot=Identity[value=publish], domain=RUNTIME_CLOCK, dueMillis=30000, generation=2]]
+second DEL=1 epoch=9 rejected=RUNTIME_MIRROR_FENCED epoch=10 repaired=true
+A confirmed=1 B unknown=Identity[value=attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78] reserve rejected, queried release=44
+retained=PackageDigest[value=sha256:3f3699e04481e5db988d7fa1f6147d4bf5d9dff4cae472be9db6996d096ecd69] latest=PackageDigest[value=sha256:86f047f379c4826dde15112f0e89c06a7ba16f3d223be0074b4b7a8abdb9f537]
+PASS 5/4/2, 11 effects, 1 original lookup, 5 points, first 4->5, resume 1->4->5, expired 6
+REJECT PUT change
+REJECT "resumeAfter":0
+REJECT "position":1
+REJECT "plannedAt":5001
+
+[alarm-host]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.371 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.482 s -- in io.gewu.platform.packages.validation.StaticPackageValidatorTest
+[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.893 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.90 s -- in io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in io.gewu.examples.conditions.ConditionTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.513 s -- in io.gewu.examples.alarm.AlarmArchiveTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.162 s -- in io.gewu.examples.alarm.AlarmLifecycleTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.19 s -- in io.gewu.platform.worker.ingress.AlarmHostIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:13:29+08:00

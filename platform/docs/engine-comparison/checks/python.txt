@@ -1,0 +1,51 @@
+test_clock_reversal (__main__.BaselineTest.test_clock_reversal) ... ok
+test_due_and_external (__main__.BaselineTest.test_due_and_external) ... ok
+test_formulas_and_burst (__main__.BaselineTest.test_formulas_and_burst) ... ok
+test_holes_and_missing_receipt (__main__.BaselineTest.test_holes_and_missing_receipt) ... ok
+test_hour (__main__.BaselineTest.test_hour) ... ok
+test_phase_and_clock (__main__.BaselineTest.test_phase_and_clock) ... ok
+test_retry_does_not_reset_clock (__main__.BaselineTest.test_retry_does_not_reset_clock) ... ok
+test_sample_not_original (__main__.BaselineTest.test_sample_not_original) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.130s
+
+OK
+test_burst_scheduled_together (__main__.CalibrationTest.test_burst_scheduled_together) ... ok
+test_clock (__main__.CalibrationTest.test_clock) ... ok
+test_confirmed_after_cutoff (__main__.CalibrationTest.test_confirmed_after_cutoff) ... ok
+test_content (__main__.CalibrationTest.test_content) ... ok
+test_missing_last_ack (__main__.CalibrationTest.test_missing_last_ack) ... ok
+test_wrong_phase (__main__.CalibrationTest.test_wrong_phase) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.080s
+
+OK
+test_ack_after_deadline_does_not_count_in_window (__main__.TemperatureReportTest.test_ack_after_deadline_does_not_count_in_window) ... ok
+test_curve_holes_and_regression (__main__.TemperatureReportTest.test_curve_holes_and_regression) ... ok
+test_drain_requires_both_complete_prefixes (__main__.TemperatureReportTest.test_drain_requires_both_complete_prefixes) ... ok
+test_duplicate_and_missing_receipts (__main__.TemperatureReportTest.test_duplicate_and_missing_receipts) ... ok
+test_hot_group_keeps_updating_members (__main__.TemperatureReportTest.test_hot_group_keeps_updating_members) ... ok
+test_measured_transactions_exclude_warmup_and_grants (__main__.TemperatureReportTest.test_measured_transactions_exclude_warmup_and_grants) ... ok
+test_one_combined_transaction_must_match_each_join (__main__.TemperatureReportTest.test_one_combined_transaction_must_match_each_join) ... ok
+test_parallel_receipt_numbers_may_swap_but_cannot_repeat (__main__.TemperatureReportTest.test_parallel_receipt_numbers_may_swap_but_cannot_repeat) ... ok
+test_phase_clock_and_transaction_cross_check (__main__.TemperatureReportTest.test_phase_clock_and_transaction_cross_check) ... ok
+test_unknown_or_mismatched_totals (__main__.TemperatureReportTest.test_unknown_or_mismatched_totals) ... ok
+test_warmup_and_extra_cost (__main__.TemperatureReportTest.test_warmup_and_extra_cost) ... ok
+test_wrong_group_mean_attempt_or_effect (__main__.TemperatureReportTest.test_wrong_group_mean_attempt_or_effect) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.030s
+
+OK
+test_fault_must_be_observed (__main__.ComparisonTest.test_fault_must_be_observed) ... ok
+test_intersection_includes_deadline_excludes_distinct_holes (__main__.ComparisonTest.test_intersection_includes_deadline_excludes_distinct_holes) ... ok
+test_missing_or_duplicate (__main__.ComparisonTest.test_missing_or_duplicate) ... ok
+test_same_key_receipt_reversal (__main__.ComparisonTest.test_same_key_receipt_reversal) ... ok
+test_wrong_identity_timing_or_routing (__main__.ComparisonTest.test_wrong_identity_timing_or_routing) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.146s
+
+OK
