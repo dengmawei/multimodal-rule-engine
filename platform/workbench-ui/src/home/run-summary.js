@@ -30,6 +30,11 @@ function corroborated(row,node) {
 export function runAssessment(row,fresh) {
   if (!fresh || row.eventExpired) return {kind:'unknown',title:'状态未知',expired:true};
   if (row.cause==='NONE') return {kind:'none',title:causeLabel(row)};
+  // Worker 已确认接管但还没有分区帧。等待输入不证明已有计算、交付或阶段读数。
+  if(row.cause==='WAITING_INPUT'&&row.instance==='RUNNING'&&row.calculation==='WAITING'&&
+    row.commit==='NONE'&&row.delivery==='NONE'&&!row.frames.length&&!row.deliveries.length){
+    return {kind:'unknown',title:'等待输入',reason:'尚无分区提交和交付记录'};
+  }
 
   const node=row.nodes.find(n=>n.nodeId===row.nodeId);
   if (!Object.hasOwn(causes,row.cause) || !node || typeof row.reason!=='string' ||

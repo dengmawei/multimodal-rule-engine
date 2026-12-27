@@ -194,9 +194,9 @@ export class GraphApi {
       return report;
     });
   }
-  pointVersions(graph){
+  pointVersions(graph,signal){
     const path='/api/control/spaces/'+this.space+'/point-rules/'+identity(graph);
-    return this.client.checked(this.client.call(path),row=>{
+    return this.client.checked(this.client.call(path,'GET',null,signal),row=>{
       if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
         ||(row.instance==='IDLE')!==(row.run===null))throw new Error('RESPONSE_INVALID');
       revision(row.controlRevision);revision(row.ownerEpoch);

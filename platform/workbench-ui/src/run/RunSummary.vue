@@ -12,6 +12,7 @@ import {useWorkspace} from '../shell/workspace.js';
 import CommitArchive from './CommitArchive.vue';
 import StageExplorer from './StageExplorer.vue';
 import ManagedRunQuery from './ManagedRunQuery.vue';
+import SamplingPublication from './SamplingPublication.vue';
 import {commitArchive,formatCount,stageCurve} from './backlog.js';
 
 const props=defineProps({monitor:{type:Object,required:true},compact:Boolean});
@@ -129,6 +130,8 @@ function threshold(event) {
     </p>
     <p v-if="notice" class="obs-warning" role="status">{{notice}}</p>
     <ManagedRunQuery v-if="!compact&&m.phase!=='DENIED'" :key="m.api.space" :api="m.api"/>
+    <SamplingPublication v-if="!compact&&live" :key="m.api.space" :monitor="m"
+      :rows="visible.map(item=>item.row)" @locate="open"/>
     <template v-if="m.data">
       <StageExplorer v-if="!compact&&live" :monitor="monitor" @shown="showingStages=$event"/>
       <p v-if="archive?.invalid" class="obs-warning">历史曲线无法核对，请重新读取。</p>

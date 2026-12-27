@@ -860,6 +860,51 @@ async function openManaged(page,name){
   return page.getByRole('region',{name:'受管版本交接'});
 }
 
+test('采样查证 只读原计划，失权、错修订与旧实例均不能复用定位',async({page})=>{
+  const plan={graphId:'temperature',graphRevision:'3',planFingerprint:'sha256:'+'f'.repeat(64)};
+  const version={graphRevision:'3',planFingerprint:plan.planFingerprint,version:'V3',groupId:'G1',
+    members:['P101'],targets:['A R7'],id:'run-1',changes:[],snapshotRevision:'1'};
+  let operation='op-1',denied=false;
+  state.project=data=>Object.assign(data.items[0],plan);
+  const calls=[];
+  await page.route('**/graphs/temperature/revisions/*/scenario-publication',route=>{
+    calls.push(route.request().method());
+    return denied?route.fulfill({status:403,json:{code:'SAMPLING_PUBLICATION_DENIED'}}):route.fulfill({json:plan});
+  });
+  await page.route('**/point-rules/temperature**',route=>{
+    const req=route.request();
+    calls.push(req.method());
+    return route.fulfill({json:req.url().endsWith('/commands/start')?
+      {...plan,action:'START',requestId:'start',phase:'CONFIRMED',reason:null,
+        controlRevision:'3',instance:'RUNNING',revision:'4',effectiveOperation:operation}:
+      {graphId:'temperature',controlRevision:'4',instance:'RUNNING',ownerEpoch:'7',actions:[],
+        operationId:'op-1',run:version,published:version}});
+  });
+  await login(page);
+  await page.getByText('采样发布与启动查证',{exact:true}).click();
+  const panel=page.getByRole('region',{name:'采样发布查证'});
+  const query=button(panel,'核对采样修订'),link=button(panel,'查看对应运行');
+  await panel.getByLabel('采样规则标识').fill('temperature');
+  await panel.getByLabel('保存修订').fill('3');
+  await panel.getByLabel('原命令请求号').fill('start');
+  await query.click();
+  await expect(link).toBeVisible();
+  operation='old';
+  await query.click();
+  await expect(panel).toContainText('启动实例 old');
+  await expect(link).toHaveCount(0);
+  await panel.getByLabel('保存修订').fill('4');
+  await expect(panel).not.toContainText('启动已确认');
+  await query.click();
+  await expect(panel).toContainText('无法核对采样记录');
+  denied=true;
+  await query.click();
+  await expect(panel).toContainText('缺少发布许可');
+  await expect(link).toHaveCount(0);
+  expect(calls).toEqual(Array(8).fill('GET'));
+  expect(state.posts).toEqual([]);
+});
+
 test('managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空',async({page})=>{
   state.managedCalls=[];
   await login(page);
