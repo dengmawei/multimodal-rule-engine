@@ -1,0 +1,316 @@
+{
+  "output": {
+    "namespace": "trial-04af53b2-a3aa-45d3-a23f-66aad9b47341",
+    "status": "COMPLETED",
+    "trace": [
+      {
+        "kind": "DATA",
+        "atMillis": 0,
+        "source": "U01",
+        "receivedMillis": 0,
+        "sampledMillis": 0,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": null
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 1,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 1,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 60000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 40000,
+        "source": "U01",
+        "receivedMillis": 40000,
+        "sampledMillis": 40000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 60000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 40001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 40001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 160000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 50000,
+        "source": "U01",
+        "receivedMillis": 50000,
+        "sampledMillis": 50000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 160000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 50001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 50001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 110000
+      },
+      {
+        "kind": "RESTART",
+        "atMillis": 50001,
+        "source": null,
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": null,
+        "decision": "RESTART",
+        "pending": 0,
+        "nextDue": 110000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 100000,
+        "source": "U01",
+        "receivedMillis": 100000,
+        "sampledMillis": 100000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 110000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 100001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 100001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 110000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 110000,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 110000,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 220000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 120000,
+        "source": "U01",
+        "receivedMillis": 120000,
+        "sampledMillis": 120000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 220000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 120001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 120001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 240000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 130000,
+        "source": "U01",
+        "receivedMillis": 130000,
+        "sampledMillis": 130000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 240000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 130001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 130001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 160000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 150000,
+        "source": "U01",
+        "receivedMillis": 150000,
+        "sampledMillis": 150000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 160000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 150001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 150001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 270000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 170000,
+        "source": "U01",
+        "receivedMillis": 170000,
+        "sampledMillis": 170000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": 270000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 170001,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 170001,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 200000
+      },
+      {
+        "kind": "RESTART",
+        "atMillis": 170001,
+        "source": null,
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": null,
+        "decision": "RESTART",
+        "pending": 0,
+        "nextDue": 200000
+      },
+      {
+        "kind": "PROGRESS",
+        "atMillis": 200000,
+        "source": "U01",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 200000,
+        "decision": "PROGRESS",
+        "pending": 0,
+        "nextDue": 290000
+      }
+    ],
+    "expected": [
+      {
+        "atMillis": 110000,
+        "value": "TRIGGERED"
+      },
+      {
+        "atMillis": 200000,
+        "value": "RECOVERED"
+      }
+    ],
+    "actual": [
+      {
+        "atMillis": 110000,
+        "value": "TRIGGERED"
+      },
+      {
+        "atMillis": 200000,
+        "value": "RECOVERED"
+      }
+    ],
+    "records": [
+      "{\"eventId\":\"out-1018\",\"trace\":{},\"value\":{\"change\":\"APPEND\",\"entityKey\":{\"data\":{\"value\":\"U01\"},\"kind\":\"text\"},\"eventTime\":{\"data\":{\"epochSeconds\":\"110\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"payload\":{\"data\":{\"values\":{\"condition\":{\"data\":{\"value\":\"hot\"},\"kind\":\"text\"},\"conditionSince\":{\"data\":{\"epochSeconds\":\"50\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"definitionId\":{\"data\":{\"value\":\"high-temperature\"},\"kind\":\"text\"},\"definitionVersion\":{\"data\":{\"value\":\"1\"},\"kind\":\"text\"},\"effectiveTime\":{\"data\":{\"epochSeconds\":\"110\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"episodeId\":{\"data\":{\"value\":\"sha256:b5a94d0fa4f786812224c402e2de9c01d207d38dc222445016db4a571bcd57ea\"},\"kind\":\"text\"},\"eventId\":{\"data\":{\"value\":\"sha256:c9900bdd8c826779aa0c94f902a724246c0bd2a7a5b6d2039d4a3a3d8c8bc33e\"},\"kind\":\"text\"},\"evidenceId\":{\"data\":{\"value\":\"s4\"},\"kind\":\"text\"},\"evidenceTime\":{\"data\":{\"epochSeconds\":\"100\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"policy\":{\"data\":{\"value\":\"STRICT\"},\"kind\":\"text\"},\"ruleVersion\":{\"data\":{\"value\":\"1\"},\"kind\":\"text\"},\"runScope\":{\"data\":{\"value\":\"trial-04af53b2-a3aa-45d3-a23f-66aad9b47341\"},\"kind\":\"text\"},\"transition\":{\"data\":{\"value\":\"TRIGGERED\"},\"kind\":\"text\"},\"triggeredAt\":{\"data\":{\"epochSeconds\":\"110\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}},\"kind\":\"object\"},\"quality\":{\"flags\":[\"DERIVED\"],\"method\":\"alarm\",\"origins\":[\"s4\"]},\"recordKind\":\"alarm-event\"}}",
+      "{\"eventId\":\"out-1012\",\"trace\":{},\"value\":{\"change\":\"APPEND\",\"entityKey\":{\"data\":{\"value\":\"U01\"},\"kind\":\"text\"},\"eventTime\":{\"data\":{\"epochSeconds\":\"200\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"payload\":{\"data\":{\"values\":{\"condition\":{\"data\":{\"value\":\"cool\"},\"kind\":\"text\"},\"conditionSince\":{\"data\":{\"epochSeconds\":\"170\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"definitionId\":{\"data\":{\"value\":\"high-temperature\"},\"kind\":\"text\"},\"definitionVersion\":{\"data\":{\"value\":\"1\"},\"kind\":\"text\"},\"effectiveTime\":{\"data\":{\"epochSeconds\":\"200\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"episodeId\":{\"data\":{\"value\":\"sha256:b5a94d0fa4f786812224c402e2de9c01d207d38dc222445016db4a571bcd57ea\"},\"kind\":\"text\"},\"eventId\":{\"data\":{\"value\":\"sha256:eb1e1f44f732dd69da87be3e71775f74bd6f540179200c7feee5eb4aca2b0641\"},\"kind\":\"text\"},\"evidenceId\":{\"data\":{\"value\":\"s8\"},\"kind\":\"text\"},\"evidenceTime\":{\"data\":{\"epochSeconds\":\"170\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"policy\":{\"data\":{\"value\":\"STRICT\"},\"kind\":\"text\"},\"ruleVersion\":{\"data\":{\"value\":\"1\"},\"kind\":\"text\"},\"runScope\":{\"data\":{\"value\":\"trial-04af53b2-a3aa-45d3-a23f-66aad9b47341\"},\"kind\":\"text\"},\"transition\":{\"data\":{\"value\":\"RECOVERED\"},\"kind\":\"text\"},\"triggeredAt\":{\"data\":{\"epochSeconds\":\"110\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}},\"kind\":\"object\"},\"quality\":{\"flags\":[\"DERIVED\"],\"method\":\"alarm\",\"origins\":[\"s8\"]},\"recordKind\":\"alarm-event\"}}"
+    ],
+    "diagnostics": []
+  },
+  "report": {
+    "data": {
+      "trial": {
+        "request": {
+          "action": "TRIAL",
+          "base": {
+            "spaceId": "plant",
+            "graphId": "g",
+            "graphRevision": "1"
+          },
+          "requestId": "request"
+        },
+        "plan": {
+          "graph": {
+            "spaceId": "plant",
+            "graphId": "g",
+            "graphRevision": "1"
+          },
+          "planFingerprint": "sha256:83b6ca7c9eb78db0b11893147332ef5bf6cda20056cd1cf04d79d668bd59b3d8",
+          "packageDigest": "sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2",
+          "resourceSnapshotId": "snapshot-1"
+        },
+        "sampleVersion": "alarm-interruption",
+        "clockScriptId": "restart",
+        "expectationId": "handbook",
+        "outputMode": "ISOLATED"
+      },
+      "reportId": "e0a79334-c68e-4e1d-9512-e16c4ca05e39",
+      "actualOutputId": "sha256:abe90d02a05dfdf66483d689e650068d24a5b6b9969e1b63f93fc2f18f43f211",
+      "passed": true
+    },
+    "formatVersion": 2,
+    "kind": "report"
+  },
+  "trial": {
+    "data": {
+      "request": {
+        "action": "TRIAL",
+        "base": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "1"
+        },
+        "requestId": "request"
+      },
+      "plan": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "1"
+        },
+        "planFingerprint": "sha256:83b6ca7c9eb78db0b11893147332ef5bf6cda20056cd1cf04d79d668bd59b3d8",
+        "packageDigest": "sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2",
+        "resourceSnapshotId": "snapshot-1"
+      },
+      "sampleVersion": "alarm-interruption",
+      "clockScriptId": "restart",
+      "expectationId": "handbook",
+      "outputMode": "ISOLATED"
+    },
+    "formatVersion": 2,
+    "kind": "trial"
+  }
+}
