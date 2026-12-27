@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** 平台内部持久计划。契约只保存一次，恢复边时从原输出端口取完整契约。 */
 public final class ExecutionPlanCodec {
   private static final String SAMPLING_FORMAT = "execution-plan-storage-sampling-v1";
+  private static final String EVENT_FORMAT = "execution-plan-storage-managed-window-v1";
   private static final String LEGACY_FORMAT = "execution-plan-storage-v1";
   private static final String POINT_TIME_FORMAT = "execution-plan-storage-point-time-v1";
   private static final String CONTINUOUS_POINT_TIME_FORMAT = "execution-plan-storage-continuous-point-time-v1";
@@ -145,6 +146,7 @@ public final class ExecutionPlanCodec {
   }
 
   private static String formatFor(ExecutionPlan plan) {
+    if (EventPlan.uses(plan)) return EVENT_FORMAT;
     if (SamplingPlan.uses(plan)) return SAMPLING_FORMAT;
     if (StrictAsyncPlan.uses(plan)) return STRICT_ASYNC_FORMAT;
     // 旧读取器先拒绝未知格式，避免把新时间计划当作白名单中普通的旧样本计划。
@@ -161,6 +163,7 @@ public final class ExecutionPlanCodec {
   }
 
   private static boolean storesStageResources(String format) {
+    if (EVENT_FORMAT.equals(format)) return true;
     return SAMPLING_FORMAT.equals(format) || STAGE_EXCHANGE_TIME_FORMAT.equals(format) || BOUNDED_STAGE_TIME_FORMAT.equals(format)
         || MODE_COVERAGE_FORMAT.equals(format) || STRICT_ASYNC_FORMAT.equals(format);
   }
@@ -188,7 +191,8 @@ public final class ExecutionPlanCodec {
     if (plan.nodes().isEmpty() || plan.nodes().size()>32 || plan.stages().size()>32 || plan.terminals().size()>32)
       throw new IllegalArgumentException("PLAN_NODE_OR_STAGE_LIMIT");
     SamplePlanAdmission.verifyContinuousTimeRequirements(plan);
-    if (StrictAsyncPlan.uses(plan)) StrictAsyncPlan.verify(plan);
+    if (EventPlan.uses(plan)) EventPlan.verify(plan);
+    else if (StrictAsyncPlan.uses(plan)) StrictAsyncPlan.verify(plan);
     else if (SamplePlanAdmission.usesBoundedStageTime(plan)) BoundedStagePlan.verify(plan);
     else if (SamplePlanAdmission.usesStageExchangeTime(plan)) SamplePlanAdmission.verifyStageExchangeContract(plan);
     else if (!SamplingPlan.uses(plan) && plan.nodes().stream().anyMatch(node -> !node.resourceSnapshots().isEmpty()))
