@@ -32,6 +32,13 @@ def encode(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
+class ApiFailure(AssertionError):
+    def __init__(self, path, status, code):
+        self.status = status
+        self.code = code if re.fullmatch("[A-Z_]+", code) else ""
+        super().__init__(f"{path} HTTP {status} {self.code}")
+
+
 def call(number, token, path, data=None, status=200):
     client = http.client.HTTPConnection(HOST, number, timeout=240)
     try:
@@ -41,7 +48,8 @@ def call(number, token, path, data=None, status=200):
         reply = client.getresponse()
         body = json.loads(reply.read())
         code = str(body.get("code", "")) if isinstance(body, dict) else ""
-        check(reply.status == status, f"{path} HTTP {reply.status} " + (code if re.fullmatch("[A-Z_]+", code) else ""))
+        if reply.status != status:
+            raise ApiFailure(path, reply.status, code)
         return body
     finally:
         client.close()

@@ -138,7 +138,14 @@ def audit(env, control, api, space, tokens, operation, signed, view):
     try:
         result = control("/channel", b"")
     except Exception:
-        env.record("channelFailure", original=control("/commands/prepare")["result"], revision=control("")["revision"])
+        # 按原运行只读查证，不生成第二个截止，也不以父命令 START 解释通道结果。
+        try:
+            observed = control("/channel")
+            outcome = observed["request"]["value"]
+        except (AssertionError, OSError, ValueError) as error:
+            outcome = getattr(error, "code", None) or "LOOKUP_FAILED"
+        env.record("channelFailure", original=control("/commands/prepare")["result"],
+                   revision=control("")["revision"], channel=outcome)
         raise
     env.record("channel", **result)
     check(result == control("/channel") and signed == control("/commands/prepare"), "meter original changed")
@@ -195,5 +202,6 @@ def audit(env, control, api, space, tokens, operation, signed, view):
                               fingerprint=None, confirmed=True))
     check(control(path) == stop and stop["result"] == "INTERRUPTED" and control("")["interrupted"]
           and control("/commands/prepare") == signed, "revoke changed original decision")
+    env.record("revoked", result=stop["result"], original=signed["result"], originalRequestId=signed["requestId"])
     env.record("verified", deltaKwh=110 if TIMELY else 260, timelySettlement=TIMELY, mode="DISCARD_AUDITED",
                deliveryVerified=False, revoked=True)
