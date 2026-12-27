@@ -1,6 +1,6 @@
 # 计量范围与生产日历
 
-[Java 服务入口](../src/main/java/io/gewu/platform/asset/MeteringResources.java) 由 `AssetCatalog.management().resources()` 提供，与目录共用数据源、空间锁和一致性读。当前没有独立 HTTP 路由。业务日历、例外和计量关系归资产库管理。沿用现有资产库连接配置，未新增环境参数。
+[Java 服务入口](../src/main/java/io/gewu/platform/asset/MeteringResources.java) 由 `AssetCatalog.management().resources()` 提供，与目录共用数据源、空间锁和一致性读。业务日历、例外和计量关系归资产库管理。维护页面由控制服务 [AssetController](../../control-service/src/main/java/io/gewu/platform/control/api/AssetController.java) 经 `AssetManagement.metering()` 访问，沿用资产库连接和空间委托。见[HTTP 接线与复测](../../control-service/src/test/scenarios/metering-http/README.md)。
 
 ## 版本和授权
 

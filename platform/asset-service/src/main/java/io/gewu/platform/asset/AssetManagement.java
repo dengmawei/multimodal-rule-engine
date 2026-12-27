@@ -55,6 +55,10 @@ public final class AssetManagement {
     return new MeteringResources(sessions);
   }
 
+  public MeteringDirectory metering() {
+    return new MeteringDirectory(resources());
+  }
+
   public View directory(Access access) {
     access.check(false);
     return sessions.read(mapper -> {

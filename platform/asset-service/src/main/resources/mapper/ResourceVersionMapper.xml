@@ -5,6 +5,14 @@
     space_id = #{ref.spaceId.value} AND resource_kind = #{ref.kind}
     AND resource_id = #{ref.resourceId.value} AND resource_version = #{ref.version.value}
   </sql>
+  <select id="resourceVersions" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Version">
+    SELECT resource_kind, resource_id, resource_version, display_name, start_millis, end_millis
+    FROM asset_resource_version WHERE space_id = #{space}
+    <if test="after != null">
+      AND (resource_kind, resource_id, resource_version) &gt; (#{after.kind}, #{after.resource}, #{after.version})
+    </if>
+    ORDER BY resource_kind, resource_id, resource_version LIMIT 100
+  </select>
   <select id="header" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Header">
     SELECT display_name, start_millis, end_millis, segment_digests FROM asset_resource_version
     WHERE <include refid="versionKey"/>

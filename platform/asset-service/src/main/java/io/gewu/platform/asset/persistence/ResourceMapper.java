@@ -10,6 +10,10 @@ import org.apache.ibatis.annotations.Param;
 /** 版本、分段、默认来源和持有记录各自单表寻址，写入方持有目录空间锁。 */
 public interface ResourceMapper {
   record Header(String name, long startMillis, long endMillis, String digests) {}
+  record Version(String kind, String resource, String version, String name, long start, long end) {}
+  record Impact(long id, String kind, String resource, String version, String graph, String revision, String node) {}
+  List<Version> resourceVersions(@Param("space") String space, @Param("after") Version after);
+  List<Impact> activeResourceUses(@Param("space") String space, @Param("after") long after);
   record Segment(int index, String body) {}
   record DefaultRow(String kind, String id, String calendar, String version) {}
   record Hold(long id, String graph, String revision, String node, String locationKind,
