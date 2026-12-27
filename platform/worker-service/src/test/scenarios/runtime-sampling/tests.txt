@@ -1,0 +1,238 @@
+[output]
+raw UTF-16LE SHA-256 952C3C1DE5C5093DFC2F3251EBC675F777A79B5243888B6551EA6C9EBC47A2F8
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/5]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/5]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/5]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/5]
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building result-output-operator 0.1.0-SNAPSHOT                     [5/5]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  30.188 s
+[INFO] Finished at: 2026-12-27T21:20:39+08:00
+
+[packages]
+raw UTF-16LE SHA-256 B2B208B53CC7EC533BC974CBD381E78062303062551BA17D745E3E43C69DD41B
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/12]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/12]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/12]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/12]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/12]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/12]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.421 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/12]
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/12]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.494 s -- in io.gewu.platform.packages.admission.AdmissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 40.03 s -- in io.gewu.platform.packages.validation.SamplingPackageTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                 [9/12]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [10/12]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[30,22]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[47,74]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[152,21]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[24,48]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[49,20]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[51,71]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[158,29]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[180,70]
+[INFO] BUILD FAILURE
+[INFO] Total time:  01:26 min
+[INFO] Finished at: 2026-12-27T21:22:08+08:00
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.1:compile (default-compile) on project worker-service: Compilation failure: Compilation failure:
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[30,22]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[47,74]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[152,21]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[24,48]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[49,20]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[51,71]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingGraph.java:[158,29]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[180,70]
+
+[packages2]
+raw UTF-16LE SHA-256 847CC0FDFFB93439C10EF4C9E195BA0B5462B3CC317F9144B81C4177E949A252
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/12]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/12]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/12]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/12]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/12]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/12]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.451 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/12]
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/12]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.834 s -- in io.gewu.platform.packages.admission.AdmissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 30.08 s -- in io.gewu.platform.packages.validation.SamplingPackageTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                 [9/12]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [10/12]
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[24,48]
+[INFO] BUILD FAILURE
+[INFO] Total time:  01:09 min
+[INFO] Finished at: 2026-12-27T21:25:20+08:00
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.1:compile (default-compile) on project worker-service: Compilation failure
+[ERROR] /D:/work/orca/workspaces/multimodal-rule-engine/m3-c103-worker-commit/platform/worker-service/src/main/java/io/gewu/platform/worker/host/SamplingKernel.java:[24,48]
+
+[packages3]
+raw UTF-16LE SHA-256 643601F0754D5A179732375A8B7EFFB89297AB3DDD79CE76A2B83B244DFB5AEA
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/12]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/12]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/12]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/12]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/12]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/12]
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/12]
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/12]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                 [9/12]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [10/12]
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT              [11/12]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.954 s -- in io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 83.21 s -- in io.gewu.platform.worker.host.FieldPipelineIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building member-aggregation-operators 0.1.0-SNAPSHOT             [12/12]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.746 s -- in io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 160.8 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  05:05 min
+[INFO] Finished at: 2026-12-27T21:30:45+08:00
+
+[runtime1]
+raw UTF-16LE SHA-256 649DCC8D776261879E43278F021572167EEBFA036A627EEA116F9D503EC315BB
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.09 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  55.235 s
+[INFO] Finished at: 2026-12-27T21:29:48+08:00
+
+[runtime2]
+raw UTF-16LE SHA-256 9CC64FAA4748C5D02EEBB8760818BFBECC6719789D6D6E6E46DD7E5403BDBDEE
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 41.91 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:21 min
+[INFO] Finished at: 2026-12-27T21:33:42+08:00
+
+[consumers]
+raw UTF-16LE SHA-256 156668F5CEBE29D112EA2821734430BCA68D977C7EC0D6DAFB40AC33F9384502
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/11]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/11]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/11]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/11]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/11]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/11]
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/11]
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/11]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                 [9/11]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [10/11]
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT              [11/11]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 79.90 s -- in io.gewu.platform.worker.host.JointOutputIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:38 min
+[INFO] Finished at: 2026-12-27T21:35:24+08:00
+
+[regressions]
+raw UTF-16LE SHA-256 A6887934121DDC4E4BC71A25DDF30614A7602F97D526302359E1BBCC850986DF
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] BUILD FAILURE
+[INFO] Total time:  1.430 s
+[INFO] Finished at: 2026-12-27T21:35:30+08:00
+[ERROR] Unknown lifecycle phase "workbench-service". You must specify a valid lifecycle phase or a goal in the format <plugin-prefix>:<goal> or <plugin-group-id>:<plugin-artifact-id>[:<plugin-version>]:<goal>. Available lifecycle phases are: pre-clean, clean, post-clean, validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy, pre-site, site, post-site, site-deploy. -> [Help 1]
+
+[regressions2]
+raw UTF-16LE SHA-256 255726CECA68D1DA87E9C8DC648739ED685590EF695BBBF01236E0A4CE183DD0
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/24]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/24]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/24]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/24]
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/24]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/24]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.113 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/24]
+[INFO] Building window-aggregation-operators 0.1.0-SNAPSHOT              [8/24]
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT         [9/24]
+[INFO] Building condition-routing-operators 0.1.0-SNAPSHOT              [10/24]
+[INFO] Building sustained-alarm-operator 0.1.0-SNAPSHOT                 [11/24]
+[INFO] Building event-count-operator 0.1.0-SNAPSHOT                     [12/24]
+[INFO] Building measurement-change-operators 0.1.0-SNAPSHOT             [13/24]
+[INFO] Building power-integral-operators 0.1.0-SNAPSHOT                 [14/24]
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [15/24]
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT              [16/24]
+[INFO] Building member-aggregation-operators 0.1.0-SNAPSHOT             [17/24]
+[INFO] Building result-output-operator 0.1.0-SNAPSHOT                   [18/24]
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT              [19/24]
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [20/24]
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.719 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.670 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [21/24]
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [22/24]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.496 s -- in io.gewu.platform.control.application.SamplingGateTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [23/24]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [24/24]
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.148 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.26 s -- in io.gewu.platform.worker.commit.ManagedPublicationIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.49 s -- in io.gewu.platform.worker.commit.PartitionProjectionIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.04 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 31.00 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 47.00 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.14 s -- in io.gewu.platform.worker.commit.SharedIngressIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.776 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.583 s -- in io.gewu.platform.worker.host.OutputBranchesIT
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.438 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.974 s -- in io.gewu.platform.worker.host.SamplingGraphIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.270 s -- in io.gewu.platform.worker.host.SamplingPackageIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.56 s -- in io.gewu.platform.worker.host.SamplingSchedulerIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.99 s -- in io.gewu.platform.worker.ingress.StageInboxIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.394 s -- in io.gewu.platform.worker.ingress.StageInboxTest
+[INFO] Tests run: 68, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  04:31 min
+[INFO] Finished at: 2026-12-27T21:40:26+08:00
+
+[worker]
+raw UTF-16LE SHA-256 F78B09016941AAD4E89A48E5123F4A955ACA4A38ABFA698D19DFF84F0E908660
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:06 min
+[INFO] Finished at: 2026-12-27T21:42:37+08:00

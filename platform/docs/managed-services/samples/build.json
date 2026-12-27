@@ -1,0 +1,84 @@
+{
+  "baseline": "84d72325f7fc3bacd380b3ab6f8ef49f317ab24d",
+  "builds": {
+    "verify": {
+      "modules": 29,
+      "tests": 1248,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "pre": {
+      "modules": 12,
+      "tests": 48,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "rerun": {
+      "modules": 22,
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "mysql5": {
+      "modules": 8,
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "window2": {
+      "modules": 20,
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "post2": {
+      "modules": 20,
+      "tests": 45,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ctest3": {
+      "modules": 8,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "joint": {
+      "modules": 9,
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "point3": {
+      "modules": 9,
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "admission": {
+      "modules": 8,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "configSha256": {
+    "control-service/src/main/resources/application.properties": "4bddb8381562b677814b9a0b3a5ecee3ed42b7a99884d4d8544fbfa27f400337",
+    "workbench-service/src/main/resources/application.properties": "69a0c85fbc3e1931606e1034619c88ca04435d939a9cf0d74e3e525169387757",
+    "worker-service/src/main/resources/application.properties": "575ca6c0a40248a900df06af94e81caaa17fd2b1287b3966c8a5f3675b2e381e",
+    "package-service/src/main/resources/application.properties": "7562aef4819691884bf053c67cb64ec3f8645d2c0916a99ffab65b89563601df",
+    "config-examples/nacos/control-service.properties.example": "c99d3c31ee518f5dde129ce858b02f536ca394858bbb494faf798b79a939c673",
+    "config-examples/nacos/workbench-service.properties.example": "ca099cf46bd7789e5906a6c40f81b6f70962fc53cbaaf9f66fb87821f2f2be5d",
+    "control-service/src/main/resources/db/migration/V047__managed_partition_authority.sql": "eb64129630ad686f5f80e173c292f073d729e8d20bfee4d4abed919afde77ba8"
+  }
+}

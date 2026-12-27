@@ -1,0 +1,71 @@
+{
+  "saved": {
+    "operationId": "42302ba9-47fa-4f80-a1b2-6607e17e8049",
+    "saveId": "save",
+    "graphId": "cf35db15-7de8-424e-a8e8-9a01fd2c5ffe",
+    "expectedRevision": "0",
+    "phase": "COMMITTED",
+    "reason": null,
+    "waitingCode": null,
+    "resultRevision": "1",
+    "analysisState": "PARTIAL"
+  },
+  "plan": {
+    "graph": {
+      "spaceId": "plant",
+      "graphId": "cf35db15-7de8-424e-a8e8-9a01fd2c5ffe",
+      "graphRevision": "1"
+    },
+    "planFingerprint": "sha256:f23cdbb71fdbdab5cd119f6ec602de040c1b81016c72d20c9797676d74742f7e",
+    "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+    "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+  },
+  "report": {
+    "trial": {
+      "request": {
+        "action": "TRIAL",
+        "base": {
+          "spaceId": "plant",
+          "graphId": "cf35db15-7de8-424e-a8e8-9a01fd2c5ffe",
+          "graphRevision": "1"
+        },
+        "requestId": "same-window-trial"
+      },
+      "plan": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "cf35db15-7de8-424e-a8e8-9a01fd2c5ffe",
+          "graphRevision": "1"
+        },
+        "planFingerprint": "sha256:f23cdbb71fdbdab5cd119f6ec602de040c1b81016c72d20c9797676d74742f7e",
+        "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+        "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+      },
+      "sampleVersion": "unit-temperature-late-reading",
+      "clockScriptId": "restart",
+      "expectationId": "handbook",
+      "outputMode": "ISOLATED"
+    },
+    "reportId": "e240efa2-2ed9-4232-95f2-defd2521f856",
+    "actualOutputId": "sha256:f1efd23bfdec4647174b5f7af61e9a1608493ab41d38428667781e1db3ec1d90",
+    "passed": true
+  },
+  "partitionDigest": "sha256:f76d3d057df264cf4c6bdb2b9af2535d9c65e5e78590d2474352bba47535acab",
+  "bindingDigest": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08",
+  "output": {
+    "namespace": "trial-387fce84-640c-4ff0-a7ee-853ad7b4b5a0",
+    "status": "COMPLETED",
+    "expected": [
+      {
+        "atMillis": 10000,
+        "value": "26"
+      }
+    ],
+    "actual": [
+      {
+        "atMillis": 10000,
+        "value": "26"
+      }
+    ]
+  }
+}

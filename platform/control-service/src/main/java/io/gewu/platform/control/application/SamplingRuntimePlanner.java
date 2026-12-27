@@ -13,7 +13,7 @@ public final class SamplingRuntimePlanner {
   public record FormatSpec(StateDescriptor.Kind kind, String codec, String version) {}
   public record Profile(SamplingAdmission.Capacity capacity, Set<FormatSpec> formats,
                         Set<String> resourceClasses, boolean atomicRecovery) {}
-  record Candidate(SamplingLifecycle.Ready ready, Compiled compiled) {}
+  record Candidate(SamplingLifecycle.Ready ready, Compiled compiled, Target target, Profile profile) {}
 
   private final SamplingLifecycle lifecycle;
   private final Supplier<Profile> profile;
@@ -40,7 +40,19 @@ public final class SamplingRuntimePlanner {
     var compiled = inputs.admission().compile(ready.command().plan(), inputs.snapshot(), target, approval.capacity());
     if (!approval.equals(profile.get()) || ready.expiresAtMillis() <= System.currentTimeMillis())
       throw new RunStartException("SAMPLING_APPROVAL_EXPIRED", 403);
-    return new Candidate(ready, compiled);
+    return new Candidate(ready, compiled, target, approval);
+  }
+
+  boolean current(Candidate candidate) {
+    return candidate.profile().equals(profile.get()) && lifecycle.current(candidate.ready());
+  }
+
+  Candidate forOperation(String bearer, String space, String operation) {
+    var graph = lifecycle.graph(bearer, space, operation);
+    var candidate = prepare(bearer, space, graph);
+    if (!operation.equals(candidate.ready().command().runScope()))
+      throw new RunStartException("RUN_SCOPE_MISMATCH", 409);
+    return candidate;
   }
 
   public record Stage(String stageId, int partitions, int keys) {}

@@ -33,9 +33,16 @@ public final class ManagedRunCommands {
   private final ManagedRunLifecycle runs;
   private final RunTransferMapper mapper;
   private final Clock clock;
+  private final SamplingRuntimeSessions sampling;
 
   public ManagedRunCommands(RunPreparationAuthority auth, ManagedRunHost host, ManagedRunLifecycle runs,
                             RunTransferMapper mapper, Clock clock) {
+    this(auth, host, runs, mapper, clock, null);
+  }
+
+  public ManagedRunCommands(RunPreparationAuthority auth, ManagedRunHost host, ManagedRunLifecycle runs,
+                            RunTransferMapper mapper, Clock clock, SamplingRuntimeSessions sampling) {
+    this.sampling = sampling;
     this.auth = auth;
     this.host = host;
     this.runs = runs;
@@ -138,12 +145,15 @@ public final class ManagedRunCommands {
   }
 
   public Receipt execute(String bearer, Scope scope, Identity request, Confirmation input) {
-    var actor = new Identity(authorize(bearer, scope, true).actor().actorId());
+    var authorized = authorize(bearer, scope, true);
+    var actor = new Identity(authorized.actor().actorId());
     if (!Boolean.TRUE.equals(input.confirmed()) || input.operation() == null || input.revision() == null)
       throw new RunStartException("OPERATOR_CONFIRMATION_REQUIRED", 400);
     var prior = original(scope, actor, request);
     Command command;
     if (prior != null) command = prior.command();
+    else if (sampling != null && input.operation() == Operation.START && scope.rules().value().equals("stage-planner-v1"))
+      return receipt(sampling.start(bearer, scope, actor, request, input, authorized.expiresAt()));
     else if (input.operation() == Operation.REVOKE)
       command = new Command(scope, request, Long.parseLong(input.revision()), Operation.REVOKE, null, null,
           null, null, null, true);

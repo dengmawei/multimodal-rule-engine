@@ -5,6 +5,9 @@ import io.gewu.platform.control.application.PartitionAuthority;
 import io.gewu.platform.control.application.ManagedRunCommands;
 import io.gewu.platform.control.application.ManagedRunHost;
 import io.gewu.platform.control.application.RunPreparationAuthority;
+import io.gewu.platform.control.application.RunStartCoordinator;
+import io.gewu.platform.control.application.SamplingRuntimePlanner;
+import io.gewu.platform.control.application.SamplingRuntimeSessions;
 import io.gewu.platform.control.client.ControlJson;
 import java.time.Clock;
 import java.nio.charset.StandardCharsets;
@@ -29,8 +32,26 @@ public class ManagedRunConfiguration {
 
   @Bean
   ManagedRunCommands managedRunCommands(RunPreparationAuthority auth, ManagedRunHost host,
-                                        ManagedRunLifecycle runs, SqlSessionTemplate sql) {
-    return new ManagedRunCommands(auth, host, runs, sql.getMapper(RunTransferMapper.class), Clock.systemUTC());
+                                        ManagedRunLifecycle runs, SqlSessionTemplate sql,
+                                        java.util.Optional<SamplingRuntimeSessions> sessions) {
+    return new ManagedRunCommands(auth, host, runs, sql.getMapper(RunTransferMapper.class), Clock.systemUTC(),
+        sessions.orElse(null));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
+  SamplingRuntimeSessions samplingRuntimeSessions(SamplingRuntimePlanner planner, RunStartCoordinator coordinator,
+      ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions) {
+    return new SamplingRuntimeSessions(planner, coordinator.requireWorker(), host, runs, partitions);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
+  io.gewu.platform.control.api.RuntimeCallbackController.Credential runtimeCredential(Environment env)
+      throws java.io.IOException {
+    var settings = RunStartConfiguration.properties(env.getRequiredProperty("gewu.run-start.runtime-file"));
+    return new io.gewu.platform.control.api.RuntimeCallbackController.Credential(
+        ControlPersistence.required(settings, "worker.token"));
   }
 
   @Bean

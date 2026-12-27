@@ -6,6 +6,8 @@ import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.application.WorkerPreparationAuthority;
+import io.gewu.platform.control.application.SamplingRuntimeWire;
+import io.gewu.platform.contracts.CodecRef;
 import io.gewu.platform.plan.InitialUnitPreparation;
 import io.gewu.platform.plan.ExecutionFrame;
 import io.gewu.platform.plan.TimeExecutionWork;
@@ -51,6 +53,25 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
 
   public IdentityProof identity() {
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
+  }
+
+  @Override public CodecRef format(SamplingRuntimeWire.Key key) {
+    return exchange("POST", "/internal/worker/runtime/format", WorkerPreparationCodec.write(key), CodecRef.class);
+  }
+
+  @Override public SamplingRuntimeWire.Prepared reserve(SamplingRuntimeWire.Reserve request) {
+    return exchange("POST", "/internal/worker/runtime/reserve", WorkerPreparationCodec.write(request),
+        SamplingRuntimeWire.Prepared.class);
+  }
+
+  @Override public SamplingRuntimeWire.Prepared origins(SamplingRuntimeWire.Key key) {
+    return exchange("POST", "/internal/worker/runtime/origins", WorkerPreparationCodec.write(key),
+        SamplingRuntimeWire.Prepared.class);
+  }
+
+  @Override public Receipt release(SamplingRuntimeWire.Key key) {
+    return proof(exchange("POST", "/internal/worker/runtime/release", WorkerPreparationCodec.write(key),
+        Receipt.class), key.command());
   }
 
   @Override public io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
@@ -168,7 +189,8 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
           "Accept", "application/json", "Content-Type", "application/json");
       // 同一 Worker 会话的命令必须投递到明确地址，任何失联都由控制面按原会话判断。
       int limit = type == SampleRound.Result.class ? SampleRound.MAX_REQUEST_BYTES
-          : type == ExecutionFrame.class || type == TimeDataBatch.Result.class || type == StartFrame.class
+          : type == SamplingRuntimeWire.Prepared.class || type == ExecutionFrame.class
+              || type == TimeDataBatch.Result.class || type == StartFrame.class
               || type == Outcome.class || type == EndFrame.class || type == TimerFrame.class
           ? WorkerPreparationCodec.MAX_BYTES : 65536;
       response = client.send(method, origin.resolve(path), headers, body, timeout, limit);

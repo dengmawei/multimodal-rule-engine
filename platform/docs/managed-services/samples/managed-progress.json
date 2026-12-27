@@ -1,0 +1,79 @@
+{
+  "items": [
+    {
+      "sequence": "1",
+      "progress": {
+        "window": {
+          "context": {
+            "graph": {
+              "spaceId": "plant",
+              "graphId": "pump",
+              "graphRevision": "1"
+            },
+            "runId": "http-run",
+            "objectId": "G1",
+            "sourceId": "kafka-source",
+            "nodeId": "meter",
+            "eventId": "e1",
+            "startMillis": 0,
+            "endMillis": 10000,
+            "observedAtMillis": 11000
+          },
+          "branch": "COMPLETE",
+          "state": "WAITING",
+          "cutoffMillis": null,
+          "trustedThroughMillis": 8000,
+          "computation": "NOT_OBSERVED",
+          "attempts": []
+        },
+        "source": null,
+        "compute": {
+          "spaceId": "plant",
+          "runId": "http-run",
+          "version": "v1",
+          "stageId": "report",
+          "partitionId": "p0",
+          "ownerEpoch": "1",
+          "committed": 0,
+          "unresolved": null,
+          "queue": {
+            "items": 1,
+            "bytes": 128,
+            "oldestMillis": 100
+          },
+          "readyNanos": null,
+          "computeNanos": null,
+          "commitNanos": null
+        },
+        "timers": null,
+        "projection": null,
+        "targets": [],
+        "backup": {
+          "observation": {
+            "query": {
+              "workerId": "worker1",
+              "spaceId": "plant",
+              "sourceInstanceId": "kafka-source"
+            },
+            "state": "RETRYING",
+            "observedAt": 10000,
+            "committedAt": null
+          },
+          "lag": {
+            "items": 1,
+            "bytes": 128,
+            "oldestMillis": 250
+          }
+        }
+      },
+      "signals": [
+        "WAITING",
+        "COMPUTE_LAG",
+        "BACKUP_LAG"
+      ]
+    }
+  ],
+  "nextAfter": "1",
+  "hasMore": false,
+  "truncated": false
+}
