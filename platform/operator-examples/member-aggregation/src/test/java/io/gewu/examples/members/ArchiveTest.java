@@ -26,6 +26,8 @@ public class ArchiveTest {
     Files.createDirectories(OUTPUT);
     archive(new RelationGroup(), "按关系分组", "按冻结关系保留所有应到成员及其各字段的最近值和有效性。");
     archive(new SetStatistics(), "集合统计", "按同一参与条件生成组级指标，求和需验证可加性与贡献来源。");
+    archive(new IncrementalRelation(), "按关系分组", "单列变化仅交给配套的增量统计，不提供完整明细。");
+    archive(new IncrementalStatistics(), "集合统计", "仅接收配套关联的连续贡献变化，支持均值和人数。");
   }
 
   private void archive(MemberPlan entry, String name, String description) throws IOException {
@@ -41,13 +43,13 @@ public class ArchiveTest {
         .put("javaRelease", 17).put("contractProfile", "wp01-candidate-1");
     manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1").add("SAMPLING_GROUP_V1");
     var capabilities = manifest.putArray("requiredCapabilities").add("SAMPLING_GROUP_V1");
-    if (entry instanceof RelationGroup) capabilities.add("KEYED_STATE_V1").add("BOUNDED_MAP_STATE_V1");
+    if (!(entry instanceof SetStatistics)) capabilities.add("KEYED_STATE_V1").add("BOUNDED_MAP_STATE_V1");
     manifest.putObject("backend").put("mode", "java-plugin").put("entryJar", "backend/operator.jar")
         .put("plannerClass", entry.getClass().getName()).put("factoryClass", entry.getClass().getName());
     manifest.putObject("frontend").put("mode", "iframe").put("entry", "frontend/index.html")
         .put("previewContextProfile", "PACKAGE_PREVIEW_V1").putArray("requestedCapabilities").add("config.validate");
 
-    var example = example(id);
+    var example = example(entry instanceof IncrementalStatistics ? "mean-count" : id);
     var config = new ConfigView(new ConfigurationJsonCodec().canonicalize(example).value());
     var ports = JSON.createArrayNode();
     for (var port : entry.describePorts(config).ports()) {
@@ -62,14 +64,29 @@ public class ArchiveTest {
     var files = new TreeMap<String, byte[]>();
     files.put("manifest.json", manifest.toString().getBytes(UTF_8));
     files.put("definition.json", JSON.createObjectNode().put("operatorType", type).toString().getBytes(UTF_8));
-    files.put("schemas/config.schema.json", normalized(Path.of("package", id + ".json")));
+    var schema = normalized(Path.of("package", id + ".json"));
+    if (entry instanceof MemberChanges) {
+      var json = (tools.jackson.databind.node.ObjectNode) JSON.readTree(schema);
+      if (entry instanceof IncrementalRelation) {
+        json.withObject("/properties/fields").put("maxItems", 1);
+      } else {
+        var metrics = json.withObject("/properties/metrics").put("maxItems", 2);
+        metrics.withObject("/items/properties/method").putArray("enum").add("MEAN").add("COUNT");
+      }
+      schema = json.toString().getBytes(UTF_8);
+    }
+    files.put("schemas/config.schema.json", schema);
     var frontend = Path.of("../group-temperature-alarm/frontend");
     var html = Files.readString(frontend.resolve("index.html")).replace("{title}", name)
         .replace("{summary}", description).replace("{fields}", "").replace("{apply}", "");
     files.put("frontend/index.html", html.replace("\r\n", "\n").getBytes(UTF_8));
     for (String file : List.of("bridge.js", "config.css")) files.put("frontend/" + file, normalized(frontend.resolve(file)));
 
-    var included = Set.of("MemberPlan", "FrozenRelation", entry.getClass().getSimpleName());
+    var included = new HashSet<>(Set.of("MemberPlan", "FrozenRelation", entry.getClass().getSimpleName()));
+    if (entry instanceof MemberChanges) {
+      included.add("MemberChanges");
+      included.add(entry instanceof IncrementalRelation ? "RelationGroup" : "SetStatistics");
+    }
     var classes = Path.of("target/classes");
     var jar = new TreeMap<String, byte[]>();
     try (var paths = Files.walk(classes)) {
