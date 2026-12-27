@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.ResourceMapper">
+  <sql id="versionKey">
+    space_id = #{ref.spaceId.value} AND resource_kind = #{ref.kind}
+    AND resource_id = #{ref.resourceId.value} AND resource_version = #{ref.version.value}
+  </sql>
+  <select id="resourceVersions" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Version">
+    SELECT resource_kind, resource_id, resource_version, display_name, start_millis, end_millis
+    FROM asset_resource_version WHERE space_id = #{space}
+    <if test="after != null">
+      AND (resource_kind, resource_id, resource_version) &gt; (#{after.kind}, #{after.resource}, #{after.version})
+    </if>
+    ORDER BY resource_kind, resource_id, resource_version LIMIT 100
+  </select>
+  <select id="header" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Header">
+    SELECT display_name, start_millis, end_millis, segment_digests FROM asset_resource_version
+    WHERE <include refid="versionKey"/>
+  </select>
+  <select id="resourceBody" resultType="string">
+    SELECT resource_body FROM asset_resource_version WHERE <include refid="versionKey"/>
+  </select>
+  <select id="hasResources" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM asset_resource_version WHERE space_id = #{space}
+  </select>
+  <insert id="publishResource">
+    INSERT INTO asset_resource_version
+      (space_id, resource_kind, resource_id, resource_version, display_name, start_millis,
+       end_millis, segment_digests, resource_body)
+    VALUES (#{ref.spaceId.value}, #{ref.kind}, #{ref.resourceId.value}, #{ref.version.value},
+            #{header.name}, #{header.startMillis}, #{header.endMillis}, #{header.digests}, #{body})
+  </insert>
+</mapper>

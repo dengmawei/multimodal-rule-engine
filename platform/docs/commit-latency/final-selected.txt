@@ -1,0 +1,27 @@
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.113 s -- in io.gewu.platform.contracts.RuntimeWindowTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.636 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.077 s -- in io.gewu.platform.json.RuntimeSamplingVectorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.048 s -- in io.gewu.platform.json.RuntimeWindowVectorTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.606 s -- in io.gewu.platform.plan.SamplingCommitTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.875 s -- in io.gewu.platform.worker.commit.DeliveryBlockTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.04 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.676 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.32 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.367 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  1.185 s]
+[INFO] contracts .......................................... SUCCESS [  1.695 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.087 s]
+[INFO] contract-json ...................................... SUCCESS [  2.275 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.136 s]
+[INFO] execution-plan ..................................... SUCCESS [  1.699 s]
+[INFO] service-http ....................................... SUCCESS [  0.424 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.037 s]
+[INFO] worker-service ..................................... SUCCESS [01:04 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:12 min
+[INFO] Finished at: 2026-12-27T09:23:35+08:00

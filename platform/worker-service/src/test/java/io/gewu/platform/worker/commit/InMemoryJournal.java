@@ -15,7 +15,11 @@ public final class InMemoryJournal implements PartitionJournal.Log {
   public Consumer<PartitionBatch> after = batch -> {};
 
   public PartitionJournal open(Boundary start, Identity version, Permit permit) {
-    return new PartitionJournal(start, version, permit, new JournalSamples.Access(), this);
+    return open(start, version, permit, new JournalSamples.Access());
+  }
+
+  public PartitionJournal open(Boundary start, Identity version, Permit permit, PartitionJournal.Access access) {
+    return new PartitionJournal(start, version, permit, access, this);
   }
 
   @Override public void fenceAndReplay(Consumer<Entry> reader) { entries.forEach(reader); }

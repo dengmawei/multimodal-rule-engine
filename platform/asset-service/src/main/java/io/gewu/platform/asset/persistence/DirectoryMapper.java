@@ -27,6 +27,7 @@ public interface DirectoryMapper {
   List<Edge> directParts(@Param("space") String space, @Param("id") String id);
   String groupOwner(@Param("space") String space, @Param("id") String id);
   List<Edge> relations(@Param("space") String space, @Param("after") Edge after);
+  List<Edge> parents(@Param("space") String space, @Param("ids") List<String> ids);
   void setRelation(@Param("space") String space, @Param("edge") Edge edge, @Param("active") boolean active);
   List<String> boundAssets(@Param("space") String space, @Param("devices") List<String> devices);
 
@@ -72,6 +73,7 @@ public interface DirectoryMapper {
       String valueType, String unit) {}
   void insertPoint(@Param("space") String space, @Param("rows") List<PointRow> rows);
   List<PointRow> pointRows(@Param("space") String space, @Param("ids") List<String> ids);
+  List<PointRow> meters(@Param("space") String space, @Param("ids") List<String> ids);
   int countPoint(@Param("space") String space);
   void clearPoint(@Param("space") String space);
   List<String> ownersOfPoint(@Param("space") String space, @Param("ids") List<String> ids);

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.gewu.platform.asset.persistence.DirectoryMapper">
+  <select id="parents" resultType="io.gewu.platform.asset.AssetGraph$Edge">
+    SELECT relation_kind, parent_id, role_code, target_id FROM asset_relation
+    WHERE space_id = #{space} AND active = TRUE AND relation_kind IN ('PART', 'TREE', 'GROUP_POINT')
+      AND target_id IN
+    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+  </select>
   <select id="directParts" resultType="io.gewu.platform.asset.AssetGraph$Edge">
     SELECT relation_kind, parent_id, role_code, target_id FROM asset_relation
     WHERE space_id = #{space} AND relation_kind = 'PART' AND parent_id = #{id} AND active = TRUE

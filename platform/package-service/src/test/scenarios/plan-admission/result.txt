@@ -1,0 +1,34 @@
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 45, "tables": 75}, "workbench": {"migrations": 7, "tables": 15}, "asset": {"migrations": 10, "tables": 26}}, "denied1142": 24}
+PASS asset HTTP scope v1, calendar v3 after v4, read denial
+PASS installed legacy sha256:369f271c604584cfd0a9d7c8c090ec802253d880cdb35bf47e0fc9746b3c4478 generation 2
+PASS installed delta sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27 generation 2
+PASS installed ports sha256:5919473e062ed52e5d7c8c92ec2f1d818c946c57d22c0f93cdbb247512a47845 generation 2
+PASS 3 versioned objects and distinct latest replacements
+PASS RPC inlet sha256:4a3c823de2b381368fcdafc9957a56b81ebfba8689b57f39e30e3463e5710025 sha256:52dfd8d5b21a8ffd5d4147fc6497729f5d5de99dfd3b7715d033e7a7d0f0f999 sha256:24667a12651e93a25cd1a89b8ff7f3bf5ec3de5871c6d09c4d0c1f33f1765362 sha256:05c7ce13e131c8c30a1fc6bbd49cae6bd53e80fd8b793e88ca50d2f26bad8fbb
+PASS RPC periodic sha256:db0ef61b2e708c2af7a60260eaebb38a7c19348bf840eaa9f2c247c8e56246f7 sha256:acad5cdf0eefc92d37e13dc5d1d3637094884ba5c458e5045dc9bcaf34b554fb sha256:71c4f0b8fcee782868b731b49793254cc999ca9edaabdcb26ad2ca1f7252518b sha256:6028e78b406e23248e430f947e667becb03b2c3dc330196fe06c24afa200f6c6
+PASS legacy plan sha256:8705e61cf9f67fe5debb11e93baf2be79152be066423bbda669f9c341ec7ee0f
+PASS RPC counter sha256:3706c7a620971ecb65131c22ade72cf5f5e45d48f1dc3e67d8b7dd907d9529b2 sha256:e7fc8969ab84391c18798b5fb6860139c7d7f49f113ba6a2fb6820e864db9d9b sha256:976956dfa7fd669dbf816b52d548392421869e56427ef9f55eb857ea24c17f87 sha256:085ef82cf525f3e0ba3aa5cee34aa99e0828cf375f7d6ac7a751ca9aa8772fab
+PASS RPC delta sha256:d8a52efca9943d9de9e4bf143056c603ac1a4c80a60d71edc6955a5878ef5bf5 sha256:12b5cb17b0a6a6e77db3f6a87ebc855fcf53898ccbd32332759c85906d53ae02 sha256:2dff063ca9cf4833e3fb1435d9a33e2c0d1fbc10dae90f4525e0008c930ed249 sha256:bd5fb1138c626f504b1987bf81b0d35e6c3a497c66aef2151b6574711a8cecb2
+PASS reject DISCOVERY_PROOF_MISMATCH /nodes/delta/requestDigest
+PASS reject RESOLUTION_PROOF_MISMATCH /nodes/delta/requestDigest
+PASS reject PLANNING_DISCOVERY_CHANGED /nodes/delta/discoveryDigest
+PASS HTTP 403 FORBIDDEN
+PASS HTTP 409 CATALOG_GENERATION_CONFLICT
+PASS HTTP 403 PLUGIN_NOT_TRUSTED
+PASS HTTP 404 CATALOG_NOT_FOUND
+PASS HTTP 409 OPERATOR_TYPE_MISMATCH
+PASS RPC shift sha256:b959d9aa040f0ff74880e9ad2c5d959cd96d23d50249ebb4a88ed82930498866 sha256:d53ab76f0b05332cb7befca8e5eb756531ec8370cf634bab3e64dbf2e16ab452 sha256:6aa08f5726355ed6247a7a4e5d558d3737cdd8b4a2099a68d564267d5d15c268 sha256:0913f48b9a6370bcadd611e49a8e540cc845b0f212e984b6043fa434f71bacf3
+PASS shift plan sha256:5226821c16eef7bb4758f64fcaa8b8eadf7425b993f32cfc06c546bfbea54cf6 按 devices 计算，等待可信事件进度，窗口 1768608000000 至 1768651200000，consumption，每键状态 1024 字节，动作上限 64，workshop 第 1 版，2 块表互斥汇总，分区策略 STABLE
+PASS reject MANAGED_COMBINATION_MISSING /nodes/delta/requiredCapabilities
+PASS reject METER_KEY_OUT_OF_SCOPE /stages/delta/members/M15
+PASS reject RESOURCE_DIGEST_MISMATCH /nodes/delta/config/scopeId
+PASS reject METERING_VERSION_MISSING /nodes/delta/config/scopeVersion
+PASS reject SCOPE_DENIED /nodes/delta/config/scopeVersion
+PASS reject RESOURCE_DIGEST_MISMATCH /nodes/shift/config/window/calendar/resourceId
+PASS RPC overlap sha256:2c5513a80727761d3da9773bba3c649975d404037813d356b65bf63f07f285ea sha256:b2d7d0feb03e5a1008435f43f3240322d83681eb3ac8924e793829bcf992e87f sha256:e9c1ddef5f8467e5bf53926c3ac694c16e02b38e5fd597b821b6fbc5e47a6009 sha256:1aef461598224da3727a3d86cc637ff9f9b52975ed49aafad014bdad7f55cd51
+PASS reject INCLUDED_METER /nodes/overlap/config/metering/selected/0
+PASS RPC join sha256:c1f0de6e30086f7f70095fed0ad145ce67e022f0bd7f4cd45643bc215dfe6bf4 sha256:38f09b935c3c20c3c939e2574694a794033865a1c5210209785b2a9d2c70bac4 sha256:5ed6f0e8e7631ffedb45ec2ed07a1b01bf0bb4f4859ff27a6c1aabd503ece12a sha256:d2f03eb2f299fda46bcef078c09eb89062907a8240c56f314e1ccd865c4586a3
+PASS reject WINDOW_START_MISMATCH /nodes/join/config/window/startMillis
+PASS matched RPC basis and released planning reads and material references 15
+PASS stopped owned processes 5
+PASS temporary directory removed

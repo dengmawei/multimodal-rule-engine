@@ -1,0 +1,7 @@
+platform=Binding[clusterId=CYiuT58qQtOuQtqKpcl7yw, topicId=BHFMyV5uTAuZ8_dWzyl1xg, log=progress-0] external=Destination[clusterId=XLxBRrwBSS63jf7Bfxsy2Q, topicId=DajDkdMOQtmR6zHhrm02fA, topic=alarm, partitions=3]
+before close without reconcile attempt=Identity[value=attempt-c45247d0f0cc2659ef5947d1475f91a9bb6d9f79f678a5e72346ef2932c5d060] ack=Identity[value=kafka:XLxBRrwBSS63jf7Bfxsy2Q:DajDkdMOQtmR6zHhrm02fA:alarm:1:0]
+read_committed lookup=Evidence[finding=CONFIRMED, receipt=Identity[value=kafka:XLxBRrwBSS63jf7Bfxsy2Q:DajDkdMOQtmR6zHhrm02fA:alarm:1:0]]
+second=Evidence[finding=CONFIRMED, receipt=Identity[value=kafka:XLxBRrwBSS63jf7Bfxsy2Q:DajDkdMOQtmR6zHhrm02fA:alarm:1:1]] status=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=2]
+replayed confirmation=Confirmation[receiptId=Identity[value=kafka:XLxBRrwBSS63jf7Bfxsy2Q:DajDkdMOQtmR6zHhrm02fA:alarm:1:0], confirmedAtMillis=1798361168388]
+external partition=1 offset=0 effect=Identity[value=effect-a8ed8dddf640c376bee83f804fe91ee60446316a7f52f51fd440d23045308aaa] attempt=Identity[value=attempt-c45247d0f0cc2659ef5947d1475f91a9bb6d9f79f678a5e72346ef2932c5d060]
+external partition=1 offset=1 effect=Identity[value=effect-42d2b2a6e489be2ad9626ff3d39d501241872d3f1cc58506806f4a6c1c378d22] attempt=Identity[value=attempt-fda3c41102be3b8515a47e097c62b2dac28dd78b6e0f831083c041ff9f003834]

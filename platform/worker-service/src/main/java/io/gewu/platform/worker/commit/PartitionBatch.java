@@ -111,9 +111,17 @@ public record PartitionBatch(
   }
 
   public Attempt reference() {
-    var digest = PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(UTF_8));
+    return encode().reference();
+  }
+
+  /** 只在当前提交准备期间持有规范原文，不向历史索引或恢复快照附加缓存。 */
+  record Encoded(String json, Attempt reference) {}
+
+  Encoded encode() {
+    var json = WorkerPreparationCodec.write(this);
+    var digest = PackageDigest.ofBytes(json.getBytes(UTF_8));
     var result = new Boundary(writer.partition(), predecessor.commitSeq() + 1,
         steps.get(steps.size() - 1).nextPosition(), digest);
-    return new Attempt(writer, predecessor, attemptId, result);
+    return new Encoded(json, new Attempt(writer, predecessor, attemptId, result));
   }
 }

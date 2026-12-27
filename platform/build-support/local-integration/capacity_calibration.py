@@ -111,11 +111,11 @@ def send(connection, mode, seconds, start):
     return sends
 
 
-def conflicts():
+def conflicts(ignore=()):
     """只保留可能并发的构建/压测数量，不写入其他进程路径和参数。"""
     count = 0
     for proc in psutil.process_iter(["pid", "name"]):
-        if proc.pid == os.getpid():
+        if proc.pid == os.getpid() or proc.pid in ignore:
             continue
         name = (proc.info["name"] or "").lower().split(".")[0]
         if name in ("java", "javac", "mvn", "gradle"):

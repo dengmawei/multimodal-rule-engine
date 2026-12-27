@@ -26,7 +26,7 @@ public final class SchedulerKafka implements AutoCloseable {
 
   void start(int transactionSegmentBytes) throws Exception { broker.start(transactionSegmentBytes); }
 
-  Map<String, Object> settings() { return settings; }
+  public Map<String, Object> settings() { return settings; }
 
   public Binding newLog() throws Exception {
     var topic = "gewu-scheduler-" + UUID.randomUUID();

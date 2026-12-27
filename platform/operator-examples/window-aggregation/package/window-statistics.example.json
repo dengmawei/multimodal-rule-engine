@@ -1,0 +1,13 @@
+{
+  "field": "temperature",
+  "window": {
+    "timeSource": "SAMPLE",
+    "alignment": "FIXED",
+    "startMillis": "0",
+    "endMillis": "10000",
+    "metric": "HELD",
+    "unit": "℃"
+  },
+  "observedFromMillis": 0,
+  "policy": "TIMELY"
+}

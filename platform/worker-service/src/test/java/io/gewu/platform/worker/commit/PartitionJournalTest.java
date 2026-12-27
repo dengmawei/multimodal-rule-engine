@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.ResultDelivery.Trigger;
+import io.gewu.platform.plan.WorkerPreparationCodec;
+import java.nio.charset.StandardCharsets;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.commit.PartitionJournal.Entry;
 import java.util.*;
@@ -24,6 +26,24 @@ class PartitionJournalTest {
 
   private PartitionJournal open(long epoch) {
     return new PartitionJournal(START, VERSION, permit(epoch), new Access(), log);
+  }
+
+  @Test void reusedComputationHasIdenticalWireBytesAndRejectsAlteredDigest() {
+    var state = batch(1, START, "state", input(20, "10", null));
+    var outputs = batch(1, START, "effects", input(20, "10", "25"), input(21, "14", "12"));
+    var timer = new Step(20, Kind.TIMER, new Trigger(id("clock"), 0, 500, id("expiry"), id("G1")),
+        bytes("定时"), List.of(new Change(Store.TIMER, id("avg"), id("G1"), id("expiry"), null)),
+        List.of(), List.of(), List.of());
+    for (var batch : List.of(state, outputs, batch(1, START, "timer", timer))) {
+      var entry = new Entry(Entry.FORMAT, permit(1), batch.reference().result(), batch);
+      var actual = KafkaBatchLog.computeBytes(batch.encode());
+      assertArrayEquals(WorkerPreparationCodec.write(entry).getBytes(StandardCharsets.UTF_8), actual);
+      assertEquals(entry, KafkaBatchLog.canonical(actual, Entry.class));
+    }
+
+    var altered = KafkaBatchLog.computeBytes(new PartitionBatch.Encoded(
+        outputs.encode().json(), state.reference()));
+    assertThrows(RuntimeException.class, () -> KafkaBatchLog.canonical(altered, Entry.class));
   }
 
   @Test void stateOnlyAndTimerKeepIndependentClocks() {

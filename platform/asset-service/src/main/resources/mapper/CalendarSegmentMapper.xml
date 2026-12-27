@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.ResourceMapper">
+  <insert id="insertSegments">
+    INSERT INTO asset_calendar_segment
+      (space_id, calendar_id, calendar_version, segment_index, segment_body)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{ref.spaceId.value}, #{ref.resourceId.value}, #{ref.version.value}, #{row.index}, #{row.body})
+    </foreach>
+  </insert>
+  <select id="segment" resultType="string">
+    SELECT segment_body FROM asset_calendar_segment
+    WHERE space_id = #{ref.spaceId.value} AND calendar_id = #{ref.resourceId.value}
+      AND calendar_version = #{ref.version.value} AND segment_index = #{index}
+  </select>
+</mapper>

@@ -24,11 +24,18 @@ public final class GraphPointBindings {
     default JsonNode directory(String bearer, Identity space) throws IOException, InterruptedException {
       throw new IOException("ASSET_SERVICE_UNAVAILABLE");
     }
+
+    default JsonNode metering(String bearer, Identity space, Identity group, AssetResourceRef ref)
+        throws IOException, InterruptedException {
+      throw new IOException("ASSET_SERVICE_UNAVAILABLE");
+    }
   }
 
   private static final String INPUT = "gewu.point.input";
   private static final String ASSOCIATION = "gewu.member.association";
   private final Reader reader;
+
+  Reader reader() { return reader; }
   private final Supplier<String> targetGrants;
   private final Supplier<String> outputTargets;
 

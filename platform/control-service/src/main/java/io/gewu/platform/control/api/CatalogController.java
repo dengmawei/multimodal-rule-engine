@@ -28,11 +28,15 @@ abstract class CatalogController {
   }
 
   static JsonNode body(HttpServletRequest request, String... fields) throws IOException {
-    byte[] bytes = request.getInputStream().readNBytes(524289);
-    if (bytes.length > 524288) throw new RunStartException("REQUEST_LIMIT", 413);
-    var node = read(bytes, JsonNode.class);
+    var node = readBody(request);
     shape(node, fields);
     return node;
+  }
+
+  static JsonNode readBody(HttpServletRequest request) throws IOException {
+    byte[] bytes = request.getInputStream().readNBytes(524289);
+    if (bytes.length > 524288) throw new RunStartException("REQUEST_LIMIT", 413);
+    return read(bytes, JsonNode.class);
   }
 
   static void shape(JsonNode node, String... fields) {

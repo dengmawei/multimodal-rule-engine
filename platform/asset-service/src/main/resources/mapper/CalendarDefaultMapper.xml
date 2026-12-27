@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.ResourceMapper">
+  <select id="defaults" resultType="io.gewu.platform.asset.persistence.ResourceMapper$DefaultRow">
+    SELECT location_kind, location_id, calendar_id, calendar_version FROM asset_calendar_default
+    WHERE space_id = #{space} AND active = TRUE AND (location_kind, location_id) IN
+    <foreach collection="locations" item="item" open="(" close=")" separator=",">
+      (#{item.kind}, #{item.id.value})
+    </foreach>
+  </select>
+  <insert id="setDefault">
+    INSERT INTO asset_calendar_default (space_id, location_kind, location_id, calendar_id, calendar_version, active)
+    VALUES (#{ref.spaceId.value}, #{location.kind}, #{location.id.value}, #{ref.resourceId.value},
+            #{ref.version.value}, TRUE)
+    AS incoming ON DUPLICATE KEY UPDATE calendar_id = incoming.calendar_id,
+        calendar_version = incoming.calendar_version, active = TRUE
+  </insert>
+  <update id="removeDefault">
+    UPDATE asset_calendar_default SET active = FALSE
+    WHERE space_id = #{space} AND location_kind = #{location.kind} AND location_id = #{location.id.value}
+      AND active = TRUE
+  </update>
+</mapper>
