@@ -17,15 +17,15 @@ ALARM = {"named-condition": "condition.evaluate", "sustained-alarm": "alarm.sust
 METER = {"gewu-meter-delta": "gewu.industrial.meter-delta", "gewu-interval-report": "gewu.industrial.interval-report"}
 
 
-def packages():
-    for name, operator in (ALARM | METER).items():
+def packages(selection=None):
+    for name, operator in (selection or (ALARM | METER)).items():
         file, = (PLATFORM / "operator-examples").glob(f"*/target/packages/{name}-1.0.0.zip")
         raw = file.read_bytes()
         with zipfile.ZipFile(file) as archive:
             manifest = json.loads(archive.read("manifest.json"))
         check(manifest["packageId"] == name and manifest["operatorType"] == operator, "unexpected archive")
         key = "sha256:" + digest(raw)
-        if name in ALARM:
+        if name in ALARM or name == "group-temperature-snapshot":
             check(key == file.with_name(file.name + ".digest").read_text().strip(), "archive digest")
         yield key, manifest, raw
 
