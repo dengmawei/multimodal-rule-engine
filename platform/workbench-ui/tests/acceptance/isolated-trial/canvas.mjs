@@ -11,6 +11,9 @@ const [name,root,upstream]=process.argv.slice(2);
 const token=process.env.TRIAL_BEARER;
 delete process.env.TRIAL_BEARER;
 const strict=name==='strict',attached=name!=='missing';
+const panels=process.env.TRIAL_PANELS==='true'&&attached;
+const bound=panels&&strict;
+const checks={};
 const sample=JSON.parse(await readFile(resolve(root,'sample.json'),'utf8'));
 const channel=createInterface({input:process.stdin});
 const command=async value=>{
@@ -83,6 +86,57 @@ async function checkPlan(status){
   expect(res.status()).toBe(status);
   return res.json();
 }
+// 由窗口插槽实际提交参数差量。随后才申请完整策略，避免把本地口径演示当成试算。
+async function editWindow(){
+  await page.locator('[data-node-id="equal"] .graph-node-handle').click();
+  await button('配置窗口与同窗关联').click();
+  const dialog=page.getByRole('dialog',{name:'窗口统计与关联参数'});
+  const coverage=dialog.getByLabel('每泵最低覆盖');
+  await expect(coverage).toHaveValue('100');
+  await coverage.fill('75');
+  await dialog.screenshot({path:resolve(root,'window.png')});
+  const preview=wait('/plan-preview');
+  await button('应用窗口参数').click();
+  const result=await (await preview).json();
+  expect(result.scenario.status).toBe('PRECHECKED');
+  expect(result.analysis.status).toBe('PARTIAL');
+  expect(result.scenario.editSequence).toBe(2);
+  await expect(section()).toContainText('编辑 2');
+  await expect(section()).toContainText('预检通过');
+  checks.windowEdit=result.scenario.editSequence;
+}
+
+const targets=[{id:'window-mean',bindingRevision:'3'}];
+async function outputs(edit=false){
+  const directory=wait('/output-targets');
+  await button('结果输出视图').click();
+  expect((await directory).status()).toBe(200);
+  const view=page.getByRole('region',{name:'场景发布目标'});
+  await expect(panel()).toBeHidden();
+  await expect(view).toBeVisible();
+  if(edit){
+    await view.getByLabel('来源端口').selectOption('equal/out');
+    await view.getByLabel('可选目标').selectOption('window-mean');
+    await button('添加目标').click();
+    await expect(view.getByLabel('mean · DECIMAL:42:18 ℃')).toHaveValue('mean');
+    const preview=wait('/plan-preview');
+    const refreshed=wait('/output-targets');
+    await button('应用目标并预检').click();
+    expect((await refreshed).status()).toBe(200);
+    const result=await (await preview).json();
+    expect(result.scenario.status).toBe('PRECHECKED');
+    expect(result.scenario.targets).toEqual(targets);
+    expect(result.analysis.status).toBe('PARTIAL');
+    await expect(section()).toContainText('预检通过');
+  }
+  await expect(view).toContainText(bound?'已应用 1 项':'已应用 0 项');
+  if(bound){
+    await expect(view.getByLabel('来源端口')).toHaveValue('equal/out');
+    await expect(view.getByLabel('mean · DECIMAL:42:18 ℃')).toHaveValue('mean');
+  }
+  if(!edit)await view.screenshot({path:resolve(root,'output.png')});
+}
+
 async function replay(){
   const plan=await checkPlan(200);
   expect(plan.data.plan.graph.graphRevision).toBe('1');
@@ -111,6 +165,13 @@ async function replay(){
   expect(data.trace.filter(v=>v.decision==='LATE')).toHaveLength(strict?0:1);
   await button('关闭').click();
   await expect(panel()).toContainText('输出与预期一致');
+  if(panels){
+    await outputs();
+    await button('隔离试算视图').click();
+    await expect(panel()).toContainText(report.reportId);
+    await expect(panel()).toContainText('输出与预期一致');
+    checks.outputRoundTrips=(checks.outputRoundTrips??0)+1;
+  }
   await button('编排画布视图').click();
   await button('隔离试算视图').click();
   const id=report.trial.request.requestId;
@@ -142,10 +203,13 @@ try{
   await page.getByLabel('机组 ID',{exact:true}).fill(sample.selection.groupId);
   await button('生成并预检').click();
   await expect(section()).toContainText('预检通过',{timeout:85000});
+  if(panels)await editWindow();
   if(strict){
     await button('核对可信进度并应用完整策略').click();
     await expect(section()).toContainText('EVENT_TIME',{timeout:85000});
+    await expect(section()).toContainText('预检通过',{timeout:85000});
   }
+  if(bound)await outputs(true);
   await button('隔离试算视图').click();
   await expect(button('核验隔离计划')).toBeDisabled();
   const save=wait('/saves'),readback=wait('/revisions/1');
@@ -160,6 +224,22 @@ try{
   expect(graph.analysis.status).toBe('PARTIAL');
   expect(graph.analysis.plan).toBeNull();
   expect(graph.analysis).not.toHaveProperty('scenarioTrialFingerprint');
+  if(panels){
+    const {scenarioPlan,publicationPanel}=JSON.parse(graph.editorStateJson);
+    expect(scenarioPlan.targets).toEqual(bound?targets:[]);
+    expect(scenarioPlan.editSequence).toBe(bound?4:2);
+    const nodes=JSON.parse(graph.graphJson).nodes;
+    for(const nodeId of ['window','equal']){
+      const config=JSON.parse(nodes.find(row=>row.nodeId===nodeId).configJson);
+      expect(config.coveragePercent).toBe(75);
+      expect(config.policy).toBe(strict?'STRICT':'TIMELY');
+    }
+    if(bound){
+      expect(publicationPanel.nodeId).toBe('equal');
+      expect(publicationPanel.selections[0].fields).toEqual({mean:'mean'});
+    }
+    Object.assign(checks,{savedEdit:scenarioPlan.editSequence,targets:scenarioPlan.targets,publicationPanel});
+  }
   await expect(section()).toContainText('修订 1');
   await expect(section()).toContainText('预检通过',{timeout:85000});
   await expect(button('运行此修订')).toHaveCount(0);
@@ -175,6 +255,14 @@ try{
     await expect(page.locator('[data-node-id="window"] [data-port-id="in"]')).toBeFocused();
     await expect(button('核对脚本')).toHaveCount(0);
   }else{
+    if(panels){
+      const rejected=await checkPlan(403);
+      expect(rejected.data.code).toBe('ACCESS_DENIED');
+      await expect(panel()).toContainText('权限已撤回');
+      await expect(button('核对脚本')).toHaveCount(0);
+      checks.denied=rejected.data.code;
+      await command('grant');
+    }
     await replay();
     await panel().screenshot({path:resolve(root,'panel.png')});
     const edited=wait('/plan-preview');
@@ -182,7 +270,7 @@ try{
     await expect(panel()).toContainText('旧报告失效');
     await expect(button('核验隔离计划')).toBeDisabled();
     await expect(panel().getByRole('table')).toHaveCount(0);
-    // 单线程网关需先排空原页的自动预检，再用独立上下文回读保存稿。
+    // 图操作串行访问内存行，先排空原页的自动预检，再用独立上下文回读保存稿。
     expect((await edited).status()).toBe(200);
     await page.close();
     await connect('&graph='+created.graphId+'&revision=1');
@@ -191,6 +279,14 @@ try{
     expect(runs[0].report.trial.plan).toEqual(runs[1].report.trial.plan);
     expect(runs[0].output.namespace).not.toBe(runs[1].output.namespace);
     expect(runs[0].report.reportId).not.toBe(runs[1].report.reportId);
+    if(bound){
+      // 已保存引用仍为 R3。仅在受控目录切至 R4，旧引用不能再获准。
+      await command('rotate');
+      const conflict=await page.request.get(origin+g+'/revisions/1/isolated-trial-plan',auth);
+      expect(conflict.status()).toBe(409);
+      checks.rotated=(await conflict.json()).code;
+      expect(checks.rotated).toBe('SCENARIO_TRIAL_PLAN_CHANGED');
+    }
     await command('revoke');
     const denied=wait('/trial-requests/'+runs[1].report.trial.request.requestId);
     await button('查证原报告').click();
@@ -205,7 +301,7 @@ try{
   expect(calls.filter(c=>c.method!=='GET'&&![w+'/graphs',g+'/scenario-forms',g+'/plan-preview',g+'/saves',
     g+'/isolated-trials'].includes(c.path))).toEqual([]);
   expect(errors).toEqual([]);
-  await writeFile(resolve(root,'result.json'),JSON.stringify({name,chrome:browser.version(),created,receipt,
+  await writeFile(resolve(root,'result.json'),JSON.stringify({name,chrome:browser.version(),created,receipt,checks,
     graph:JSON.parse(graph.graphJson),status:graph.analysis.status,readbackMatched:true,oldRevision:stale.status(),
     located:'window.in',localChangeInvalidated:attached,revocationChecked:attached,calls,runs},null,2)+'\n');
 }catch(error){

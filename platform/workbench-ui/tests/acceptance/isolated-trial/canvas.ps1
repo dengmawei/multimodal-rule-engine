@@ -1,12 +1,14 @@
 param(
   [Parameter(Mandatory=$true)][string]$Lab,
-  [Parameter(Mandatory=$true)][string]$Nginx
+  [Parameter(Mandatory=$true)][string]$Nginx,
+  [switch]$Panels
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Lab).Path
 if(Test-Path "$root/.git"){throw 'Use a private archive directory'}
 $env:TRIAL_UI=(Resolve-Path "$PSScriptRoot/../../..").Path
 $env:TRIAL_NGINX=(Resolve-Path -LiteralPath $Nginx).Path
+$env:TRIAL_PANELS=if($Panels){'true'}else{'false'}
 $env:CANVAS_RUN=(New-Item -ItemType Directory -Path "$root/canvas-$([guid]::NewGuid())").FullName
 Write-Host $env:CANVAS_RUN
 $path="workbench-service/src/test/java/io/gewu/platform/workbench/preview/trial"

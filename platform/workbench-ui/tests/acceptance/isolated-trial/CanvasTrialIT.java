@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,19 +27,26 @@ import static org.mockito.Mockito.*;
 /** 在独立归档内复用窗口联验的来源、目录、行存储和真实两阶段规划。回环网关只转换本次随机凭据。 */
 class CanvasTrialIT {
   @ParameterizedTest
-  @ValueSource(strings={"missing","timely","strict"})
+  @ValueSource(strings={"strict","missing","timely"})
   void canvas(String name) throws Exception {
     var root = Files.createDirectory(Path.of(System.getenv("CANVAS_RUN"), name));
     var attached = !name.equals("missing");
     var strict = name.equals("strict");
+    var panels = Boolean.parseBoolean(System.getenv("TRIAL_PANELS"));
     try (var packages = new WindowTrialPackages(root)) {
       var rows = new WindowTrialRows();
       var host = new WindowFormTrialIT.Host();
       var authority = new GraphSaveCoordinator(rows.saves, packages, Clock.systemUTC());
+      // 目录只提供与归档同窗输出类型一致的标量映射。没有地址、写授权或发送器。
+      var rotated = new AtomicBoolean();
+      var points = panels ? new GraphPointBindings(host, () -> "", () -> write(List.of(Map.of(
+          "id", "window-mean", "spaceId", ACTOR.spaceId(), "objectId", "U01", "kind", "HTTP",
+          "memberIds", List.of("P101", "P102"), "bindingRevision", rotated.get() ? "4" : "3",
+          "fields", Map.of("mean", Map.of("type", "DECIMAL:42:18", "unit", "℃")))))) : new GraphPointBindings(host);
       // 仅完整策略演练使用场景联验的可信标记授权，精确绑定同一快照。无来源分支不提供来源适配器。
       var service = new GraphWorkbenchService(rows.drafts, rows.saves, authority, packages.client,
           new GraphSemanticAnalyzer(), new StagePlanner(), null, Duration.ofSeconds(75),
-          new GraphPointBindings(host), null, () -> strict ? host.grants().replace("\"NONE\"", "\"VERIFIED_MARKER\"")
+          points, null, () -> strict ? host.grants().replace("\"NONE\"", "\"VERIFIED_MARKER\"")
               : host.grants(), attached ? Optional.of(host) : Optional.empty());
       var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
       var reports = new TrialReplayIT();
@@ -57,6 +65,9 @@ class CanvasTrialIT {
       Files.writeString(root.resolve("sample.json"), write(host.data.request()));
       var token = UUID.randomUUID().toString();
       var gateway = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+      // 应用目标后会并发重读目录和预检。只读目录独立处理，图与报告的内存行仍串行访问。
+      var handlers = Executors.newFixedThreadPool(2);
+      gateway.setExecutor(handlers);
       gateway.createContext("/api/workbench/", exchange -> {
         try (exchange) {
           if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
@@ -66,7 +77,12 @@ class CanvasTrialIT {
           try {
             var request = MockMvcRequestBuilders.request(HttpMethod.valueOf(exchange.getRequestMethod()), exchange.getRequestURI())
                 .header("Authorization", AUTH).contentType("application/json").content(exchange.getRequestBody().readAllBytes());
-            var result = mvc.perform(request).andReturn().getResponse();
+            var directory = exchange.getRequestMethod().equals("GET")
+                && exchange.getRequestURI().getPath().equals(BASE + "/output-targets");
+            org.springframework.mock.web.MockHttpServletResponse result;
+            synchronized (directory ? points : rows) {
+              result = mvc.perform(request).andReturn().getResponse();
+            }
             var body = result.getContentAsByteArray();
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(result.getStatus(), body.length);
@@ -104,10 +120,24 @@ class CanvasTrialIT {
             Files.writeString(root.resolve("script.json"), write(Map.of("plan", plan, "scriptJson", write(sample))));
             assertEquals("GRAPH_PLAN_NOT_VALID", assertThrows(GraphException.class, () ->
                 preparation.forRun(ACTOR, graph, revision, new PackageDigest(plan.planFingerprint()))).code());
+            if (panels) revoked.set(true);
           }
           ack.write("ok\n");
           ack.flush();
           if (attached) {
+            if (panels) {
+              assertEquals("grant", commands.readLine(), () -> log(root));
+              assertTrue(reports.reports.isEmpty());
+              revoked.set(false);
+              ack.write("ok\n");
+              ack.flush();
+              if (strict) {
+                assertEquals("rotate", commands.readLine(), () -> log(root));
+                rotated.set(true);
+                ack.write("ok\n");
+                ack.flush();
+              }
+            }
             assertEquals("revoke", commands.readLine(), () -> log(root));
             revoked.set(true);
             ack.write("ok\n");
@@ -127,6 +157,7 @@ class CanvasTrialIT {
         }
       } finally {
         gateway.stop(0);
+        handlers.shutdownNow();
       }
     }
   }

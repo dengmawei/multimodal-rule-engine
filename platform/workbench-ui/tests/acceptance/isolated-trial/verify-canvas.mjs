@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 
 const root=process.argv[2]??fileURLToPath(new URL('../../review/isolated-trial/canvas/',import.meta.url));
+const panels=process.argv[3]==='--panels';
 const csv=new URL('../../../../docs/pump-samples/v2/unit-temperature-late-reading.csv',import.meta.url);
 const business=readFileSync(csv,'utf8').trim().split(/\r?\n/).slice(1).map(row=>row.split(','))
   .filter(row=>row[3]==='U01'&&row[4]==='held'&&row[9]==='business'&&row[12]==='FINAL');
@@ -21,6 +22,17 @@ for(const name of ['missing','timely','strict']){
   assert.ok(proof.saveUnchanged&&proof.snapshotUnchanged&&proof.directoryUnchanged&&proof.heldUnchanged);
   const rootPath='/api/workbench/spaces/plant',path=rootPath+'/graphs/'+id;
   const request=(suffix,method='GET')=>calls.filter(c=>c.path===suffix&&c.method===method).map(c=>c.status);
+  if(panels){
+    // 在新演练目录用完整代理日志，归档仅保留非 GET 的路径和状态，避免提交环境信息。
+    const log=join(root,name,'logs','access.log');
+    const writes=existsSync(log)?readFileSync(log,'utf8').trim().split(/\r?\n/).map(line=>{
+      const [,method,path,status]=line.match(/"([A-Z]+) ([^ ]+) HTTP[^ ]* (\d+) /);
+      return {method,path,status:Number(status)};
+    }).filter(row=>row.method!=='GET'):read('proxy-writes');
+    assert.deepEqual(writes,calls.filter(row=>row.method!=='GET'));
+    assert.ok(writes.every(row=>row.method==='POST'&&[rootPath+'/graphs',path+'/scenario-forms',
+      path+'/plan-preview',path+'/saves',path+'/isolated-trials'].includes(row.path)));
+  }
   assert.deepEqual(request(path+'/saves','POST'),[200]);
   assert.ok(request(path+'/revisions/1').includes(200));
   assert.equal(proof.reports,runs.length);
@@ -34,7 +46,7 @@ for(const name of ['missing','timely','strict']){
     continue;
   }
 
-  assert.deepEqual(plans,[200,200,200,200,403]);
+  assert.deepEqual(plans,panels?[403,200,200,200,200,403]:[200,200,200,200,403]);
   assert.deepEqual(request(path+'/isolated-trials','POST'),[200,200]);
   assert.equal(proof.heldCount,3);
   assert.equal(proof.formalCheck,'GRAPH_PLAN_NOT_VALID');
@@ -44,6 +56,29 @@ for(const name of ['missing','timely','strict']){
   const {scriptJson,plan}=read('script');
   const digest='sha256:'+createHash('sha256').update(scriptJson).digest('hex');
   const strict=name==='strict';
+  if(panels){
+    const {checks}=read('result');
+    assert.equal(checks.denied,'ACCESS_DENIED');
+    assert.equal(checks.windowEdit,2);
+    assert.equal(checks.savedEdit,strict?4:2);
+    assert.equal(checks.outputRoundTrips,2);
+    assert.deepEqual(request(rootPath+'/output-targets'),strict?[200,200,200,200]:[200,200]);
+    for(const nodeId of ['window','equal']){
+      const config=JSON.parse(graph.nodes.find(node=>node.nodeId===nodeId).configJson);
+      assert.equal(config.coveragePercent,75);
+      assert.equal(config.policy,strict?'STRICT':'TIMELY');
+    }
+    if(strict){
+      assert.deepEqual(checks.targets,[{id:'window-mean',bindingRevision:'3'}]);
+      assert.equal(checks.publicationPanel.nodeId,'equal');
+      assert.equal(checks.publicationPanel.portId,'out');
+      assert.deepEqual(checks.publicationPanel.selections[0].fields,{mean:'mean'});
+      assert.equal(checks.rotated,'SCENARIO_TRIAL_PLAN_CHANGED');
+    }else{
+      assert.deepEqual(checks.targets,[]);
+      assert.equal(checks.publicationPanel,undefined);
+    }
+  }
   const expected=business.filter(row=>row[5]===(strict?'complete-10':'timely-10'))
     .map(row=>({atMillis:Number(row[8])*1000,value:String(Number(row[10]))}));
   assert.equal(expected.length,1);
