@@ -81,10 +81,16 @@ final class JournalBroker implements AutoCloseable {
   }
 
   int crashWriter(KafkaBatchLog.Binding binding) throws Exception {
+    return crashWriter(binding, KafkaBatchLogIT.class, List.of());
+  }
+
+  int crashWriter(KafkaBatchLog.Binding binding, Class<?> writer, List<String> extra) throws Exception {
     String cp = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
     Files.writeString(root.resolve("worker.args"), "-cp \"" + cp.replace('\\', '/') + "\"");
-    return waitFor(run("writer", "@worker.args", KafkaBatchLogIT.class.getName(), Integer.toString(port),
+    var args = new ArrayList<>(List.of("@worker.args", writer.getName(), Integer.toString(port),
         clusterId, binding.topicId().toString(), binding.log().topic()));
+    args.addAll(extra);
+    return waitFor(run("writer", args.toArray(String[]::new)));
   }
 
   private Process run(String log, String... args) throws IOException {

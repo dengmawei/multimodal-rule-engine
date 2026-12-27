@@ -1,0 +1,10 @@
+mysql {"version": "8.0.46", "schemas": {"package": {"migrations": 20, "tables": 25}, "control": {"migrations": 45, "tables": 75}, "workbench": {"migrations": 7, "tables": 15}, "asset": {"migrations": 10, "tables": 26}}, "denied1142": 24}
+PASS bearer expiry, tenant, write denial and target existence
+PASS v1 publication, idempotency, conflicts, missing exact versions and inheritance
+PASS discarded write responses, GET-only verification, 13/11 shifts, restore, ambiguity
+PASS metering ownership, inclusion, 3 versions, deduplicated and restricted impacts
+PASS same bearer after asset grant revocation on all four routes
+PASS metering HTTP GET 35 POST 31
+PASS --serve additional Nginx control proxy, directory, inherited v3, viewer and denied
+PASS --serve revoked writer, viewer still reads
+PASS --serve cleanup

@@ -3,6 +3,8 @@ package io.gewu.platform.verifier;
 import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.json.PlanningWire;
 import io.gewu.platform.sdk.OperatorPlanner;
+import io.gewu.platform.sdk.ManagedProfile;
+import io.gewu.platform.contracts.ManifestCapabilityRegistry;
 import java.io.*;
 import java.net.URL;
 import java.nio.ByteBuffer;
@@ -65,7 +67,16 @@ public final class PlannerMain {
       thread.setContextClassLoader(loader);
       checkDeadline(deadline);
       var planner = (OperatorPlanner)type.getConstructor().newInstance();
-      return NodePlanningPass.run(planner,request,digest);
+      var response = NodePlanningPass.run(planner,request,digest);
+      if (response.resolved() != null && ManagedProfile.requested(response.resolved())) {
+        boolean grouped = response.resolved().requiredCapabilities()
+            .contains(ManifestCapabilityRegistry.SAMPLING_GROUP_V1);
+        var factory = Class.forName(prepared.factoryClass(), false, loader);
+        if (factory.getClassLoader() != loader || grouped != (prepared.sampling() != null)
+            || SamplingChecks.managedFactoryMismatch(factory, grouped) != null)
+          return NodePlanningPass.rejected(digest, request, "MANAGED_CALLBACK_REQUIRED", List.of());
+      }
+      return response;
     } catch (NodePlanningPass.Rejected known) {
       return NodePlanningPass.rejected(digest,request,known.getMessage(),List.of());
     } catch (JarMismatch invalid) {

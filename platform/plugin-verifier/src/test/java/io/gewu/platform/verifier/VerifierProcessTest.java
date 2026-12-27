@@ -3,6 +3,7 @@ package io.gewu.platform.verifier;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.json.ManifestJsonCodec;
 import io.gewu.platform.sdk.OperatorPlanner;
 import java.io.*;
 import java.nio.file.*;
@@ -16,6 +17,32 @@ import org.junit.jupiter.api.io.TempDir;
 /** Only explicitly authored, reviewed local fixtures are executed, always in a child JVM. */
 class VerifierProcessTest {
   @TempDir Path root;
+
+  @Test
+  void loadsPinnedPeriodicPackageOnCurrentSdkWithoutRebuildingIt() throws Exception {
+    var path = Path.of("src/test/resources/compatibility/periodic-asset-2.0.0.zip");
+    var digest = new PackageDigest("sha256:369f271c604584cfd0a9d7c8c090ec802253d880cdb35bf47e0fc9746b3c4478");
+    assertEquals(digest, PackageDigest.ofBytes(Files.readAllBytes(path)));
+    try (var zip = new java.util.zip.ZipFile(path.toFile())) {
+      var json = new String(zip.getInputStream(zip.getEntry("manifest.json")).readAllBytes(),
+          java.nio.charset.StandardCharsets.UTF_8);
+      var manifest = new ManifestJsonCodec().read(json);
+      assertEquals(Set.of("SAMPLING_GROUP_V1", "KEYED_STATE_V1", "BOUNDED_MAP_STATE_V1", "EVENT_TIME_TIMER_V1"),
+          manifest.requiredCapabilities());
+
+      var backend = manifest.backend();
+      var jar = zip.getInputStream(zip.getEntry(backend.entryJar().value())).readAllBytes();
+      Files.write(root.resolve("plugin.jar"), jar);
+      var request = new VerificationRequest(new Identity("legacy"), new Identity("test"), digest,
+          HostFingerprint.sdk(), PackageDigest.ofBytes(new byte[]{1}), backend.plannerClass(), backend.factoryClass(),
+          List.of(new VerificationRequest.Jar("plugin.jar", PackageDigest.ofBytes(jar), jar.length)),
+          List.of(), VerificationRequest.SamplingBinding.from(manifest));
+      var result = run(request);
+      assertEquals("ENTRY_OK", result.code());
+      assertEquals(digest, result.packageDigest());
+      assertEquals(2, result.constructedEntries());
+    }
+  }
 
   @Test
   void constructorCanReadItsOwnBundledResourcesThroughThreadContextLoader() throws Exception {

@@ -1,0 +1,46 @@
+MySQL 8.0.46 base 04bd3a4ceb4551ecc1b81d8780301d3c348f6c0f
+PASS old directory seed
+rejected INJECTED_TAIL_FAILURE
+rejected RESOURCE_VERSION_CONFLICT
+rejected CALENDAR_SOURCE_MISSING
+V3/V4 shared 08:00, 13+11 hours, reject 20:00 and open natural day
+rejected ASSET_REVISION_CONFLICT
+rejected CALENDAR_SOURCE_AMBIGUOUS
+rejected CALENDAR_SOURCE_MISMATCH
+rejected ORIGINAL_BINDING_MISSING
+rejected RESOURCE_HOLD_CONFLICT
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+rejected CALENDAR_VERSION_MISSING
+rejected RESOURCE_RELEASED
+rejected INCLUDED_METER
+rejected UNPROVEN_ADDITIVITY
+rejected RESOURCE_HOLD_CONFLICT
+rejected SCOPE_DENIED
+rejected SCOPE_DENIED
+900 Cursor[ref=AssetResourceRef[spaceId=Identity[value=plant], kind=PRODUCTION_CALENDAR, resourceId=Identity[value=annual], version=Revision[value=7]], index=0, endMillis=1793145600000, digest=PackageDigest[value=sha256:0e2a9d1ad9df155eae92b414a6999165a11e9a4d3b9a7251c822ccf250333b91]]
+PASS publish
+PASS rollback refused with active holds
+v1=0 v2=0 active=0 released=0
+rejected MODEL_MIGRATION_REQUIRED
+rejected RESOURCE_HOLD_CONFLICT
+rejected CALENDAR_EXHAUSTED
+195 Cursor[ref=AssetResourceRef[spaceId=Identity[value=plant], kind=PRODUCTION_CALENDAR, resourceId=Identity[value=annual], version=Revision[value=7]], index=1, endMillis=1798761600000, digest=PackageDigest[value=sha256:0f46cd3223b4ca088e1e21886018a5a8b43cab06cb00073b820d14baee6e4138]] covered=1095
+PASS resume
+rejected SEGMENT_CONFLICT
+PASS damaged
+PASS release
+archiving {'asset_resource_version': 4, 'asset_calendar_segment': 4, 'asset_calendar_default': 4, 'asset_resource_hold': 7}
+PASS old directory legacy
+rejected RESOURCE_RELEASED
+PASS restored
+PASS migration rollback recovery

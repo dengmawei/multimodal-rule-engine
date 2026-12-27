@@ -7,7 +7,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /** 写入使用稳定唯一键。命中旧键时由应用层核实存量内容，冲突不得覆盖。 */
-public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper {
+public interface CatalogMapper extends DirectoryMapper, SourceCatalogMapper, ResourceMapper {
   String activity(@Param("space") String space, @Param("asset") String asset,
                   @Param("point") String point, @Param("binding") String binding);
   void putActivity(@Param("space") String space, @Param("asset") String asset, @Param("point") String point,
