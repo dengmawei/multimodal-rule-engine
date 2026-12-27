@@ -199,8 +199,9 @@ public final class GraphWorkbenchService {
                                                    Revision revision, boolean pinned) {
     var original = drafts.snapshot(actor, graph, revision);
     var scope = ScenarioForms.scope(original.editorStateJson());
-    if (windows != null && scope != null && scope.selection().kind() == ScenarioForms.Kind.WINDOW) {
-      var checked = recheckWindow(bearer, actor, graph, revision, original);
+    if (windows != null && scope != null
+        && Set.of(ScenarioForms.Kind.WINDOW, ScenarioForms.Kind.ALARM).contains(scope.selection().kind())) {
+      var checked = recheckEvent(bearer, actor, graph, revision, original, scope.selection().kind());
       var result = windows.prepare(actor, graph, revision, original, scope, checked);
       current(actor, graph, revision);
       return result;
@@ -599,10 +600,11 @@ public final class GraphWorkbenchService {
     PreparedGraphSnapshot prepared;
     try {
       var document = GraphPlanStorage.store(analysis.view(),analysis.plan());
-      if (analysis.scenario() != null && analysis.scenario().kind() == ScenarioForms.Kind.WINDOW
+      if (analysis.scenario() != null && Set.of(ScenarioForms.Kind.WINDOW,
+          ScenarioForms.Kind.ALARM).contains(analysis.scenario().kind())
           && "PRECHECKED".equals(analysis.scenario().status())
           && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
-        document.put("scenarioTrialFingerprint", analysis.scenario().fingerprint());
+        document.put(eventFingerprint(analysis.scenario().kind()), analysis.scenario().fingerprint());
       }
       if (source != null) document.set("templateSource",source);
       prepared = input.withAnalysis(analysis.view().status(),document);
@@ -669,11 +671,15 @@ public final class GraphWorkbenchService {
   /** 隔离宿主已取得调试权限。这里重新读取同一主体的图、资产、精确包和时间许可，不发放运行许可。 */
   public ScenarioWindowSource.Checked recheckScenarioTrial(String bearer, GraphActor actor, String graph,
       Revision revision, PreparedGraphSnapshot original) {
-    return recheckWindow(bearer, actor, graph, revision, original);
+    return recheckEvent(bearer, actor, graph, revision, original, ScenarioForms.Kind.WINDOW);
   }
 
-  private ScenarioWindowSource.Checked recheckWindow(String bearer, GraphActor actor, String graph,
-      Revision revision, PreparedGraphSnapshot original) {
+  private static String eventFingerprint(ScenarioForms.Kind kind) {
+    return kind == ScenarioForms.Kind.ALARM ? "alarmPublicationFingerprint" : "scenarioTrialFingerprint";
+  }
+
+  private ScenarioWindowSource.Checked recheckEvent(String bearer, GraphActor actor, String graph,
+      Revision revision, PreparedGraphSnapshot original, ScenarioForms.Kind kind) {
     var reader = saves.authorize(bearer, actor.spaceId(), false);
     if (!reader.tenantId().equals(actor.tenantId()) || !reader.orgId().equals(actor.orgId())
         || !reader.spaceId().equals(actor.spaceId()) || !reader.actorId().equals(actor.actorId()))
@@ -682,8 +688,8 @@ public final class GraphWorkbenchService {
       throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
     var scope = ScenarioForms.scope(original.editorStateJson());
     var report = GraphDocuments.read(original.analysisJson());
-    if (scope == null || scope.selection().kind() != ScenarioForms.Kind.WINDOW
-        || !"PARTIAL".equals(original.analysisState()) || !report.hasNonNull("scenarioTrialFingerprint"))
+    if (scope == null || scope.selection().kind() != kind
+        || !"PARTIAL".equals(original.analysisState()) || !report.hasNonNull(eventFingerprint(kind)))
       throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
 
     var input = GraphDocuments.input("trial", revision.value(), original.title(), original.graphJson(),
@@ -695,7 +701,7 @@ public final class GraphWorkbenchService {
           || "NODE_RESOLUTION_UNAVAILABLE".equals(issue.code())))
         throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
       if (result.source() == null || !"PRECHECKED".equals(result.projection().status())
-          || !GraphDocuments.string(report, "scenarioTrialFingerprint").equals(result.projection().fingerprint()))
+          || !GraphDocuments.string(report, eventFingerprint(kind)).equals(result.projection().fingerprint()))
         throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);
       current(reader, graph, revision);
       return new ScenarioWindowSource.Checked(result.source(), result.semantic(), capture);

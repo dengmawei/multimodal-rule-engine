@@ -41,7 +41,7 @@ class ManagedStartDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"stage-planner-v1", "managed-window-timely-v1"})
+  @ValueSource(strings = {"stage-planner-v1", "managed-window-timely-v1", "managed-group-alarm-v1"})
   void dispatchesOnceThenUsesTheOriginalDecision(String rule) {
     var scope = new Scope(id("plant"), id(rule), id("operation"));
     var sessions = mock(SamplingRuntimeSessions.class);
@@ -80,7 +80,7 @@ class ManagedStartDispatchTest {
     var candidate = mock(SamplingRuntimePlanner.Candidate.class, RETURNS_DEEP_STUBS);
     when(planner.forOperation(user, "plant", "operation")).thenReturn(candidate);
     when(candidate.compiled().graph().rules()).thenReturn(id("stage-planner-v1"));
-    var sessions = new SamplingRuntimeSessions(planner, worker, host, runs, null, null, null, null, null, null);
+    var sessions = new SamplingRuntimeSessions(planner, worker, host, runs, null, null, null, null, null, null, null);
     var commands = new ManagedRunCommands(auth, host, runs, mapper, clock, sessions);
     assertEquals("PUBLISHED_PLAN_MISMATCH", assertThrows(Refused.class,
         () -> commands.execute(user, scope, request, input)).getMessage());

@@ -61,3 +61,7 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 按 README 的 WINDOW 通道命令运行 d247e991e43da810d8105081693fbf8ae3b4f2fb 四服务制品，含 Worker 0b4049c。见 [原始脱敏结果](samples/window-channel.json)。图 d159f8c1-fd22-4a5b-a840-3b53a71e991c 修订 1 以 V1 发布，父运行 run-656b3a1a-9100-43d1-a52d-22409aca2c22 确认 RUNNING。独立的受管命令 prepare 获 START，三阶段各 p0。
 
 同一 Kafka 主题首三条原报后，两个成员分别获 [0,10000) 截止，第四条原报在截止后抵达。预期与实测均为 source、window、equal 各提交 6、6、2 帧，末端同窗 26 ℃，迟到 1 笔。原意向、通道重读和进度查询一致，撤权后拒绝重启通道。该运行仅覆盖 TIMELY 与 DISCARD_AUDITED，不计作 STRICT、外部交付、点订阅或原始备份验收。
+
+## 无进度授权时的告警与计量
+
+d247e99 执行 window_services.py --boundaries，使用已安装包、Kafka 注册流、两成员资产和真实 MySQL 权威目录。见 [拒绝收据](samples/event-boundaries.json)。告警在缺事件回调能力与可信进度时返回 BLOCKED。计量成功读取指定范围与继承日历的六个区间，另缺可靠截止。两个草稿分别保存原修订，正式编译都按预期拒绝 GRAPH_PLAN_NOT_VALID。此项仅覆盖拒绝，未签发运行。
