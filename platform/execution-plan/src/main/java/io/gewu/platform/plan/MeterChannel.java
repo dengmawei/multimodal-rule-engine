@@ -128,8 +128,18 @@ public final class MeterChannel {
     }
   }
 
+  /** 空队列没有首次接管时间。未结计数只能来自末帧保管的派生原件，不能从统计结果反推。 */
+  public record Queue(String stage, String member, long entries, Long firstTakenAtMillis) {
+    public Queue {
+      new Identity(member);
+      if (!Set.of("shift", "day").contains(stage) || entries < 0 || (entries == 0) != (firstTakenAtMillis == null))
+        throw new IllegalArgumentException("METER_QUEUE_MISMATCH");
+    }
+  }
+
   /** 原区间、班报与日报各自保留提交顺序。不得将唯一未分配或逾期量重复加到统计量。 */
   public record Result(PackageDigest request, long nextOffset, List<SamplingChannel.Stage> stages,
                        List<SamplingChannel.Lane> lanes, List<String> intervals,
-                       List<String> shifts, List<String> days, long late, long started, long observed) {}
+                       List<String> shifts, List<String> days, List<Queue> pending,
+                       long late, long started, long observed) {}
 }
