@@ -9,6 +9,8 @@ import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
 import RuleForm from '../graph/RuleForm.vue';
 import TemperatureSample from '../graph/TemperatureSample.vue';
+import {validStudy} from '../graph/alarm/study.js';
+import {changeChainIssues} from '../graph/alarm/change-chain.js';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
 import {kindLabel,portDecision,resolvedNode,sameEnd} from '../graph/port-contract.js';
@@ -27,6 +29,7 @@ import GraphNodeConfig from './GraphNodeConfig.vue';
 import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
+const AlarmPanel=defineAsyncComponent(()=>import('../graph/alarm/AlarmPanel.vue'));
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
@@ -414,6 +417,29 @@ watch([writable,graph,()=>props.active],()=>{
   draggingPort.value=false;
 });
 const currentAnalysis=computed(()=>state.value.analysisCurrent?state.value.analysis:null);
+const alarmLoaded=ref(false);
+function toggleAlarm(event){
+  if(event.currentTarget.open)alarmLoaded.value=true;
+}
+watch(()=>draft.value?.graphId,()=>{alarmLoaded.value=false;});
+const alarmWritable=computed(()=>props.active&&writable.value&&!state.value.pending&&!state.value.saving
+  &&!state.value.conflict&&!state.value.creating&&localError.value!=='GRAPH_TARGET_STALE'
+  &&state.value.error!=='GRAPH_TARGET_STALE');
+const chainIssues=computed(()=>graph.value
+  ?changeChainIssues(graph.value,currentAnalysis.value,node=>!restriction(exactPackage(node))):[]);
+
+// 样本随编辑器快照保存，不改变正式节点参数。实际换线必须使用当前分析，走画布撤销和重新预览。
+function applyStudy(base,study){
+  if(!alarmWritable.value||base!==draft.value||!validStudy(study))return;
+  edit({editor:{...base.editor,alarmStudy:study}},false);
+}
+function repairChain(base,issue){
+  if(!alarmWritable.value||base!==draft.value||!chainIssues.value.includes(issue)||!issue.edges)return;
+  pendingPort.value=null;
+  changeGraph({edges:issue.edges});
+  selection(issue.target);
+  void nextTick(()=>locate(issue.target));
+}
 const candidates=computed(()=>{
   const from=pendingPort.value;
   if(!from||!currentAnalysis.value)return [];
@@ -806,6 +832,11 @@ onBeforeUnmount(()=>editor.discardPreview());
     <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>
+    <details v-if="draft" :key="draft.graphId" @toggle="toggleAlarm">
+      <summary>告警与事件统计 · 样本配置<span v-if="chainIssues.length"> · 检查 {{chainIssues.length}} 条分流连线</span></summary>
+      <AlarmPanel v-if="alarmLoaded" :draft="draft" :writable="alarmWritable" :issues="chainIssues"
+        @apply="applyStudy" @locate="locate" @repair="repairChain"/>
+    </details>
     <div v-if="draft" class="graph-layout">
       <aside class="graph-palette">
         <div class="section-heading"><h2>可用算子</h2><button class="text-button" @click="emit('import')">导入</button></div>
