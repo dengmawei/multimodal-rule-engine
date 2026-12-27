@@ -46,6 +46,38 @@ final class SamplingTopology {
       throw new IllegalArgumentException("GRAPH_NON_ENTRY_EDGE");
   }
 
+  Identity domain() { return stage.demands().partition().keyDomain(); }
+
+  /** 下游必须从已确认原批派生 Transfer。原报随业务键换组，不能把接管序号用作业务触发。 */
+  Event transferred(long position, RuntimeCommit.Transfer transfer, byte[] bytes) {
+    var route = transfer.route();
+    var m = WorkerPreparationCodec.read(bytes, Message.class);
+    var sample = samples.readEvent(m.sampling());
+    var original = RuntimeIdentities.sampling(sample, transfer.originalKey().domain(), List.of());
+    if (!m.stage().equals(transfer.upstream().partition().stageId())
+        || !route.destinationStage().equals(id.stageId()) || !route.destinationPartition().equals(id.partitionId())
+        || !route.payloadDigest().equals(PackageDigest.ofBytes(bytes))
+        || !original.key().equals(transfer.originalKey()) || !original.triggerId().equals(transfer.triggerId())
+        || !m.original().triggerId().equals(transfer.triggerId()))
+      throw new IllegalArgumentException("GRAPH_HANDOFF_CONFLICT");
+
+    var subject = route.destinationKey().value();
+    if (!subject.equals(original.key().value())) {
+      if (stage.role() == Role.SINK) throw new IllegalArgumentException("GRAPH_SINK_KEY_CHANGED");
+      var rule = sample.rule();
+      sample = new SamplingEvent(1, new SamplingEvent.Rule(rule.device(), subject, rule.policy(),
+          rule.requiredPoints()), sample.reports());
+    }
+    return event(position, sample, bytes);
+  }
+
+  static Event event(long position, SamplingEvent sample, byte[] bytes) {
+    var offset = sample.reports().get(0).offset();
+    var trigger = new Trigger(offset.source().sourceInstanceId(), offset.partition(), offset.position(),
+        SamplingEventJsonCodec.sampleGroupId(sample), sample.rule().subjectId());
+    return new Event(position, Kind.INPUT, trigger, PartitionUpdate.encode(bytes));
+  }
+
   Map<String, EventContract> contracts(Identity node) {
     var ports = new HashMap<String, EventContract>();
     var edges = new ArrayList<>(stage.internalEdges());
