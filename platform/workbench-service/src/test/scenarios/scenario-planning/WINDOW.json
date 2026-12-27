@@ -1,0 +1,99 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"equal.in\",\"from\":{\"nodeId\":\"window\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"equal\",\"portId\":\"in\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"window\",\"operatorType\":\"gewu.industrial.window-statistics\",\"packageDigest\":\"sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"relation\\\":\\\"unit-members\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"equal\",\"operatorType\":\"gewu.industrial.same-window\",\"packageDigest\":\"sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:b074cdcca0a267092f5b48363eb704f7109d75bfbf549850da450891515c5721\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"WINDOW\",\"roles\":{\"temperature\":\"temperature\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":null},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "gewu.industrial.same-window": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01"
+      },
+      "gewu.industrial.window-statistics": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "WINDOW",
+      "groupId": "U01",
+      "roles": {
+        "temperature": "temperature"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": null
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "WINDOW",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:b074cdcca0a267092f5b48363eb704f7109d75bfbf549850da450891515c5721",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "temperature",
+        "businessPointId": "P1.temperature",
+        "deviceId": "dP1",
+        "fieldPath": "properties.temperature",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.temperature"
+      },
+      {
+        "member": "P2",
+        "role": "temperature",
+        "businessPointId": "P2.temperature",
+        "deviceId": "dP2",
+        "fieldPath": "properties.temperature",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.temperature"
+      }
+    ],
+    "calendar": null,
+    "periods": [],
+    "capabilities": [
+      "KEYED_STATE_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE",
+      "PORT_DISCOVERY_V1"
+    ],
+    "clocks": {
+      "equal": "RUNTIME_CLOCK",
+      "window": "RUNTIME_CLOCK"
+    },
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:b323491aebe9032d1cbefa18f8f100476066a03a827cf611cf85f66b4c8c811e"
+  }
+}

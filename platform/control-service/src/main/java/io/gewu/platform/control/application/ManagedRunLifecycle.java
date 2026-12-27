@@ -83,6 +83,7 @@ public final class ManagedRunLifecycle {
           // 紧急撤权不依赖失联 Worker、包目录或恢复材料可用，不推断告警已经结束。
           decision = TransferChecks.decide(actor, state, cmd, null);
         } else {
+          require(!mapper.pending(scope), "QUERY_ORIGINAL_COMMIT");
           if (cmd.operation() != MOVE)
             require(!mapper.used(scope, cmd.version().value()), "VERSION_ALREADY_USED");
 
@@ -123,20 +124,40 @@ public final class ManagedRunLifecycle {
    */
   public void reserve(Scope scope, IdentityProof worker, Authority authority, Runnable recordAttempt) {
     tx.executeWithoutResult(status -> {
-      var state = lock(scope);
-      var partition = authority.head().partition();
-      var slot = new Slot(partition.stageId(), partition.partitionId());
-      require(state.plan() != null && !state.interrupted()
-          && slot.at(scope, state.plan().version()).equals(partition), "FENCED_WRITER");
-      var grant = state.grants().stream().filter(g -> g.slot().equals(slot)).findFirst()
-          .orElseThrow(() -> new Refused("FENCED_WRITER"));
-      require(worker.equals(grant.worker()) && grant.epoch() == authority.ownerEpoch()
-          && grant.permit().equals(authority.permitId())
-          && state.plan().codec().equals(authority.stateFormat()), "FENCED_WRITER");
-      require(authority.unresolved() == null, "QUERY_ORIGINAL_COMMIT");
-
-      source.access(worker, partition);
+      checkLocked(scope, worker, authority);
       recordAttempt.run();
     });
+  }
+
+  /** 供固定会话在恢复和外发边界重新核权。只检查当前运行，不登记新意向或签发独立交付写权。 */
+  public void requireCurrent(Scope scope, IdentityProof worker, Authority authority) {
+    tx.executeWithoutResult(status -> checkLocked(scope, worker, authority));
+  }
+
+  /** 读取本地分区前缀时也必须先锁运行行，避免读取期间发生搬移。 */
+  <T> T withCurrent(Scope scope, IdentityProof worker, Authority authority, java.util.function.Supplier<T> read) {
+    return tx.execute(status -> {
+      checkLocked(scope, worker, authority);
+      return read.get();
+    });
+  }
+
+  private void checkLocked(Scope scope, IdentityProof worker, Authority authority) {
+    var state = lock(scope);
+    var partition = authority.head().partition();
+    var slot = new Slot(partition.stageId(), partition.partitionId());
+    require(state.plan() != null && !state.interrupted()
+        && slot.at(scope, state.plan().version()).equals(partition), "FENCED_WRITER");
+    var grant = state.grants().stream().filter(g -> g.slot().equals(slot)).findFirst()
+        .orElseThrow(() -> new Refused("FENCED_WRITER"));
+    require(worker.equals(grant.worker()) && grant.epoch() == authority.ownerEpoch()
+        && grant.permit().equals(authority.permitId())
+        && state.plan().codec().equals(authority.stateFormat()), "FENCED_WRITER");
+    require(authority.unresolved() == null, "QUERY_ORIGINAL_COMMIT");
+
+    source.access(worker, partition);
+    var positions = new HashMap<String, Long>();
+    authority.nextPositions().forEach((channel, position) -> positions.put(channel.value(), position));
+    grant.requireFrontier(authority.head(), positions);
   }
 }

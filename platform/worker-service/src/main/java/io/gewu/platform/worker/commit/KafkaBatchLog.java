@@ -189,6 +189,11 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
     return WorkerPreparationCodec.write(entry).getBytes(UTF_8);
   }
 
+  /** v2 原帧由 RuntimeJournal 规范编码和回读，物理日志不能与旧批或交付事件共用。 */
+  void appendRuntime(byte[] bytes, Runnable recheck) {
+    preparedWrite(bytes, System.nanoTime()).accept(recheck);
+  }
+
   void appendProgress(DeliveryJournal.Event event, Runnable recheck) {
     long started = System.nanoTime();
     var bytes = encode(event);

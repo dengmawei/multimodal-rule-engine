@@ -64,10 +64,14 @@ public abstract class WindowPlan implements OperatorPlanner, PortDescriber, Oper
   }
 
   static EventContract readings(WindowSpec spec) {
+    return readings(spec.unit(), spec.field(), spec.held());
+  }
+
+  static EventContract readings(String unit, String field, boolean held) {
     var fields = new TreeMap<String, EventContract.Field>();
     fields.put("sampleId", new EventContract.Field(STRING, true, null, null));
-    fields.put("value", new EventContract.Field(optional(NUMBER), true, spec.unit(), spec.field()));
-    if (spec.held()) fields.put("validUntil", new EventContract.Field(INT64, true, null, "exclusiveMillis"));
+    fields.put("value", new EventContract.Field(optional(NUMBER), true, unit, field));
+    if (held) fields.put("validUntil", new EventContract.Field(INT64, true, null, "exclusiveMillis"));
     return contract("windowReading", fields, DEVICE, Set.of("GOOD", "BAD"), false);
   }
 
