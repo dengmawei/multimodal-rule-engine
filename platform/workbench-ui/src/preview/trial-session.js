@@ -10,7 +10,7 @@ const pending=command=>['SUBMITTING','VERIFYING','UNCONFIRMED'].includes(command
 export function createTrialSession({service,signal,onDenied,requestId=()=>crypto.randomUUID()}){
   const state=shallowReactive({
     candidate:null,steps:[],position:0,command:null,trial:null,report:null,rows:[],
-    notice:'',error:'',loading:false,allowed:false,closed:false
+    notice:'',error:'',loading:false,allowed:false,closed:false,detail:null
   });
   let generation=0,expected=[],graphKey,activeCommand;
   const controller=new AbortController();
@@ -19,6 +19,7 @@ export function createTrialSession({service,signal,onDenied,requestId=()=>crypto
     state.trial=null;
     state.report=null;
     state.rows=[];
+    state.detail=null;
     expected=[];
     state.error='';
     state.loading=false;
@@ -56,7 +57,7 @@ export function createTrialSession({service,signal,onDenied,requestId=()=>crypto
     graphKey=key;
     let candidate=null;
     try{
-      candidate=readCandidate(context);
+      candidate=service?.candidate?service.candidate(context):readCandidate(context);
     }catch(error){
       if(denied(error))return revoke();
     }
@@ -91,18 +92,37 @@ export function createTrialSession({service,signal,onDenied,requestId=()=>crypto
     }
   }
 
-  async function readOutputs(){
+  function invalidate(){
+    clearResult();
+    state.allowed=false;
+    state.candidate=null;
+    state.steps=[];
+    state.position=0;
+    state.notice='服务端修订已变更，旧报告失效。请重新打开当前修订。';
+  }
+
+  async function readOutputs(verify=false){
     const {report}=state;
     if(!state.allowed||!report||state.loading)return;
     const ticket=generation;
     state.loading=true;
     state.error='';
+    state.rows=[];
+    state.detail=null;
     try{
+      if(verify){
+        const original=await service.lookup(copyWireValue(report.trial.request),controller.signal);
+        if(ticket!==generation)return;
+        if(canonicalWireValue(readReport(original,report.trial))!==canonicalWireValue(report))
+          throw new Error('REPORT_MISMATCH');
+      }
       const output=await service.outputs(copyWireValue(report),controller.signal);
       if(ticket!==generation)return;
+      if(output.stale===true)return invalidate();
       if(output.reportId!==report.reportId||output.actualOutputId!==report.actualOutputId)
         throw new Error('OUTPUT_MISMATCH');
       state.rows=compareOutputs(expected,copyWireValue(output.rows));
+      state.detail=output.detail??null;
     }catch(error){
       if(denied(error))return revoke();
       if(ticket===generation)state.error='实际输出未能核对，请重读原报告。';
@@ -141,6 +161,12 @@ export function createTrialSession({service,signal,onDenied,requestId=()=>crypto
           return {phase:'CONFIRMED',requestId:trial.request.requestId,message:'已收到隔离报告，请核对输出。'};
         }catch(error){
           if(denied(error))return revoke();
+          if(!lookup&&[400,409,413,429].includes(error?.status)&&error.code!=='REQUEST_CONFLICT'){
+            const message=error.status===413?'脚本超限，未保存部分报告。':
+              error.status===429?'试算繁忙，请稍后再试。':'试算材料或计划被拒绝，请核对修订。';
+            if(ticket===generation)state.error=message;
+            return {phase:'REJECTED',requestId:trial.request.requestId,message};
+          }
           // 包括超时、结果未知、错修订和无效正文。查证失败仍只能查同一请求。
           return undefined;
         }

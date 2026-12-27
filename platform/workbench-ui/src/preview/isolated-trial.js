@@ -40,8 +40,12 @@ export function readCandidate({base,analysis,preview,plan,sources}){
   const {previewId,draft}=unpack(preview,'preview');
   const data=explainPlan(plan,{graph,previewId,editSequence:base.localRevision});
   check(analysis?.status==='VALID'&&analysis.plan?.planFingerprint===data.plan.planFingerprint
-    &&draft.editSequence===base.localRevision&&same(graph,draft.graph)&&Array.isArray(draft.inputs)&&draft.inputs.length
-    &&Array.isArray(draft.downstream)&&Array.isArray(sources));
+    &&draft.editSequence===base.localRevision&&same(graph,draft.graph));
+  return projectPlan(data,draft,sources);
+}
+
+export function projectPlan(data,draft,sources){
+  check(Array.isArray(draft.inputs)&&draft.inputs.length&&Array.isArray(draft.downstream)&&Array.isArray(sources));
   port(draft.output);
   draft.downstream.forEach(port);
   const points=new Set();
@@ -68,18 +72,20 @@ export function readCandidate({base,analysis,preview,plan,sources}){
 export function inspectScript(steps,candidate){
   const progress=new Map();
   let clock=0;
-  check(Array.isArray(steps));
+  check(Array.isArray(steps)&&steps.length<=256);
   for(const step of steps){
     const {kind,at}=step;
     check(millis(at)&&at>=clock);
     clock=at;
     if(kind==='sample'){
-      fields(step,'kind at point sampled value');
+      exactFields(step,['kind','at','point','sampled','value'],['received']);
       check(candidate.inputs.some(input=>input.businessPointId===step.point)&&millis(step.sampled)
+        &&(step.received===undefined||(millis(step.received)&&step.received<=at))
         &&(step.value===null||Number.isFinite(step.value)));
-    }else if(kind==='progress'){
+    }else if(kind==='progress'||kind==='cutoff'){
       fields(step,'kind at source through');
-      check(candidate.trusted.includes(step.source)&&millis(step.through)
+      const sources=kind==='progress'?candidate.trusted:candidate.cutoffs;
+      check(sources?.includes(step.source)&&millis(step.through)&&step.through<=at
         &&step.through>=(progress.get(step.source)??0));
       progress.set(step.source,step.through);
     }else{

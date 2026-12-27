@@ -8,9 +8,11 @@ const props=defineProps({session:{type:Object,required:true}});
 defineEmits(['locate']);
 const view=computed(()=>props.session.state);
 const plan=computed(()=>view.value.candidate);
-const actions={sample:'接管读数',clock:'推进时钟',progress:'推进来源进度',restart:'模拟重启'};
+const actions={sample:'接管读数',clock:'推进时钟',progress:'推进来源进度',cutoff:'按已收截止',restart:'模拟重启'};
 const kind=ref('sample'),at=ref(0),sampled=ref(0),point=ref(''),reading=ref(''),missing=ref(false);
 const source=ref(''),through=ref(0);
+const lanes=computed(()=>kind.value==='cutoff'?plan.value?.cutoffs:plan.value?.trusted);
+watch(lanes,list=>source.value=list?.[0]??'');
 const cursor=computed(()=>inspectScript(view.value.steps.slice(0,view.value.position),plan.value));
 const frozen=computed(()=>!view.value.allowed||view.value.loading
   ||['SUBMITTING','VERIFYING','UNCONFIRMED'].includes(view.value.command?.state.phase));
@@ -32,13 +34,14 @@ function append(){
   if(kind.value==='sample')Object.assign(next,{
     sampled:Math.round(sampled.value*1000),point:point.value,value:missing.value?null:reading.value
   });
-  if(kind.value==='progress')Object.assign(next,{source:source.value,through:Math.round(through.value*1000)});
+  if(['progress','cutoff'].includes(kind.value))Object.assign(next,{source:source.value,through:Math.round(through.value*1000)});
   if(props.session.replace([...view.value.steps,next]))reading.value='';
 }
 
 function actionText(step){
   if(step.kind==='sample')return step.point+'　'+(step.value===null?'缺测':step.value+' '+unit(step.point));
   if(step.kind==='progress')return step.source+' → '+seconds(step.through);
+  if(step.kind==='cutoff')return step.source+' 截止 '+seconds(step.through);
   return actions[step.kind];
 }
 
@@ -46,11 +49,14 @@ const states={FINAL:'定稿',WAIT:'等待',START:'开始计时',CANCEL:'计时�
 function result(row){
   if(!row)return '无记录';
   const status=states[row.state]??row.state;
-  if(row.unit==='event'&&['trigger','recover'].includes(row.value))
-    return (row.value==='trigger'?'触发':'恢复')+' · '+status;
+  if(row.unit==='event'&&['trigger','recover','TRIGGERED','RECOVERED'].includes(row.value))
+    return (['trigger','TRIGGERED'].includes(row.value)?'触发':'恢复')+' · '+status;
+  if(row.value==='UNAVAILABLE')return '不可用';
   return row.value===null?status:row.value+' '+row.unit+' · '+status;
 }
 const matched=computed(()=>view.value.rows.every(row=>row.match));
+const waiting=computed(()=>view.value.detail?.status==='WAITING');
+const observed=computed(()=>view.value.detail?.trace[view.value.position-1]);
 const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.value.clock&&row.got?.reason));
 </script>
 
@@ -93,7 +99,7 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
               <label>动作
                 <select v-model="kind">
                   <option v-for="(name,id) in actions" :key="id" :value="id"
-                    :disabled="id==='progress'&&!plan.trusted.length">{{name}}</option>
+                    :disabled="(id==='progress'&&!plan.trusted.length)||(id==='cutoff'&&!plan.cutoffs?.length)">{{name}}</option>
                 </select>
               </label>
               <label>{{kind==='sample'?'接管':'执行'}}时间（秒）
@@ -109,9 +115,9 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
                 <label>读数（{{unit(point)}}）<input v-model.number="reading" type="number" step="any" required :disabled="missing"></label>
                 <label class="check"><input v-model="missing" type="checkbox">缺测</label>
               </template>
-              <template v-if="kind==='progress'">
-                <label>可信来源<select v-model="source" required><option v-for="id in plan.trusted" :key="id">{{id}}</option></select></label>
-                <label>进度至（秒）<input v-model.number="through" type="number" min="0" step="0.001" required></label>
+              <template v-if="kind==='progress'||kind==='cutoff'">
+                <label>{{kind==='cutoff'?'截止来源':'可信来源'}}<select v-model="source" required><option v-for="id in lanes" :key="id">{{id}}</option></select></label>
+                <label>{{kind==='cutoff'?'截止':'进度至'}}（秒）<input v-model.number="through" type="number" min="0" step="0.001" required></label>
               </template>
               <button type="submit">追加一步</button>
               <button type="button" :disabled="!view.steps.length" @click="session.replace(view.steps.slice(0,-1))">撤回末步</button>
@@ -119,12 +125,16 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
           </form>
           <p class="cursor" aria-live="polite">观察第 {{view.position}} 步　时钟 {{seconds(cursor.clock)}}
             <span v-for="id in plan.trusted" :key="id">　{{id}} 进度 {{seconds(cursor.progress.get(id))}}</span>
+            <span v-for="id in plan.cutoffs" :key="id">　{{id}} 截止 {{seconds(cursor.progress.get(id))}}</span>
+            <span v-if="observed">　待排 {{observed.pending}}　下次到期 {{seconds(observed.nextDue)}}</span>
           </p>
           <div class="timeline" role="group" aria-label="脚本观察位置">
             <button v-for="(step,i) in view.steps" :key="i" :aria-pressed="view.position===Number(i)+1"
               @click="session.observe(Number(i)+1)">
               <span>{{Number(i)+1}}</span><b>{{seconds(step.at)}}</b>
-              <span>{{actionText(step)}} <small v-if="step.kind==='sample'">采样 {{seconds(step.sampled)}}</small></span>
+              <span>{{actionText(step)}} <small v-if="step.kind==='sample'">采样 {{seconds(step.sampled)}}</small>
+                <b v-if="view.detail?.trace[i]?.decision==='LATE'" class="warn"> 迟到</b>
+              </span>
             </button>
           </div>
         </div>
@@ -148,18 +158,20 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
           </details>
           <template v-if="view.report">
             <p>报告 {{view.report.reportId}}　实际输出 {{view.report.actualOutputId}}</p>
-            <button v-if="!view.rows.length&&!view.loading" @click="session.readOutputs()">重读原报告</button>
+            <button v-if="!view.loading" @click="session.readOutputs(true)">查证原报告</button>
+            <p v-if="view.detail" class="muted">隔离空间 {{view.detail.namespace}}　{{view.detail.diagnostics.join('、')}}</p>
             <template v-if="view.rows.length">
-              <strong role="status" :class="view.report.passed&&matched?'ok':'bad'">
+              <strong v-if="waiting" role="status" class="warn">等待来源进度或输入排空</strong>
+              <strong v-else role="status" :class="view.report.passed&&matched?'ok':'bad'">
                 {{!view.report.passed?'试算失败':matched?'输出与预期一致':'输出与预期不符'}}
               </strong>
               <table>
                 <thead><tr><th>观察 / 结果</th><th>预期</th><th>实际</th></tr></thead>
                 <tbody>
                   <tr v-for="row in view.rows" :key="JSON.stringify([row.at,row.key])"
-                    :class="{different:!row.match,current:row.at===cursor.clock}">
+                    :class="{different:!row.match&&!waiting,current:row.at===cursor.clock}">
                     <td>{{seconds(row.at)}} <small>{{row.key}}</small></td><td>{{result(row.want)}}</td>
-                    <td>{{result(row.got)}}<b v-if="!row.match">（差异）</b></td>
+                    <td>{{waiting&&!row.got?'等待':result(row.got)}}<b v-if="!row.match&&!waiting">（差异）</b></td>
                   </tr>
                 </tbody>
               </table>
