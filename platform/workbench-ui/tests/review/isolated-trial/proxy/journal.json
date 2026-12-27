@@ -1,0 +1,1040 @@
+{
+  "afterTakeover": {
+    "effects": [
+      {
+        "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71": {
+          "proof": {
+            "targetId": "A",
+            "effectId": "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-A-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-6b7ae52fa3ca5c28a6d195f69c8a1eecd8d4b6464552758f86289459970add63"
+        }
+      },
+      {
+        "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7": {
+          "proof": {
+            "targetId": "B",
+            "effectId": "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-B-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-919740a29baac0bc1a69d6ef11c1fb422a7b38b3f3a6a0454de55a7c77be0afc"
+        }
+      }
+    ],
+    "head": {
+      "partition": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "runScope": {
+          "value": "run"
+        },
+        "version": {
+          "value": "v3"
+        },
+        "stageId": {
+          "value": "average"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 22,
+      "frameDigest": {
+        "value": "sha256:1043208461fcfca4ad18f1ce02a2bc472d012bbc203046f79ed331e2c7294b40"
+      }
+    },
+    "requests": [
+      1,
+      1
+    ],
+    "statuses": [
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "A"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-A-1"
+          }
+        },
+        "hold": null
+      },
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "B"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-B-1"
+          }
+        },
+        "hold": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 20,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 700,
+          "itemId": {
+            "value": "P101"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMT0xMA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P101"
+            },
+            "replacement": "MTA="
+          }
+        ],
+        "points": [],
+        "downstream": [],
+        "deliveries": []
+      },
+      {
+        "position": 21,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 701,
+          "itemId": {
+            "value": "P102"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMj00MA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P102"
+            },
+            "replacement": "NDA="
+          }
+        ],
+        "points": [
+          {
+            "point": {
+              "value": "mean"
+            },
+            "binding": {
+              "value": "binding-1"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "downstream": [
+          {
+            "stage": {
+              "value": "next"
+            },
+            "partition": {
+              "value": "p1"
+            },
+            "messageId": {
+              "value": "output-9a41294f7b23a962f6802eade7a9b0def0a6a8984514dff52274b89e801ae089"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "deliveries": [
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "A"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          },
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "B"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          }
+        ]
+      }
+    ]
+  },
+  "before": {
+    "effects": [
+      {
+        "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71": {
+          "proof": {
+            "targetId": "A",
+            "effectId": "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-A-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-6b7ae52fa3ca5c28a6d195f69c8a1eecd8d4b6464552758f86289459970add63"
+        }
+      },
+      {
+        "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7": {
+          "proof": {
+            "targetId": "B",
+            "effectId": "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-B-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-919740a29baac0bc1a69d6ef11c1fb422a7b38b3f3a6a0454de55a7c77be0afc"
+        }
+      }
+    ],
+    "head": {
+      "partition": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "runScope": {
+          "value": "run"
+        },
+        "version": {
+          "value": "v3"
+        },
+        "stageId": {
+          "value": "average"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 22,
+      "frameDigest": {
+        "value": "sha256:1043208461fcfca4ad18f1ce02a2bc472d012bbc203046f79ed331e2c7294b40"
+      }
+    },
+    "requests": [
+      1,
+      1
+    ],
+    "statuses": [
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "A"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-A-1"
+          }
+        },
+        "hold": null
+      },
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "B"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-B-1"
+          }
+        },
+        "hold": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 20,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 700,
+          "itemId": {
+            "value": "P101"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMT0xMA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P101"
+            },
+            "replacement": "MTA="
+          }
+        ],
+        "points": [],
+        "downstream": [],
+        "deliveries": []
+      },
+      {
+        "position": 21,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 701,
+          "itemId": {
+            "value": "P102"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMj00MA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P102"
+            },
+            "replacement": "NDA="
+          }
+        ],
+        "points": [
+          {
+            "point": {
+              "value": "mean"
+            },
+            "binding": {
+              "value": "binding-1"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "downstream": [
+          {
+            "stage": {
+              "value": "next"
+            },
+            "partition": {
+              "value": "p1"
+            },
+            "messageId": {
+              "value": "output-9a41294f7b23a962f6802eade7a9b0def0a6a8984514dff52274b89e801ae089"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "deliveries": [
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "A"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          },
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "B"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "effects": [
+      {
+        "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71": {
+          "proof": {
+            "targetId": "A",
+            "effectId": "effect-a1f85fabae2f6a35cbddf49f9ed971e31b161f58f741a3cd37e5de3c4efbea71",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-A-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-6b7ae52fa3ca5c28a6d195f69c8a1eecd8d4b6464552758f86289459970add63"
+        }
+      },
+      {
+        "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7": {
+          "proof": {
+            "targetId": "B",
+            "effectId": "effect-269dc47345b4dd8e2f30d1e06537d4014cad5fa628b9a7a504d1df3585f075e7",
+            "payloadDigest": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+            "receiptId": "saved-B-1"
+          },
+          "payload": "25",
+          "attemptId": "attempt-919740a29baac0bc1a69d6ef11c1fb422a7b38b3f3a6a0454de55a7c77be0afc"
+        }
+      }
+    ],
+    "head": {
+      "partition": {
+        "spaceId": {
+          "value": "plant"
+        },
+        "runScope": {
+          "value": "run"
+        },
+        "version": {
+          "value": "v3"
+        },
+        "stageId": {
+          "value": "average"
+        },
+        "partitionId": {
+          "value": "p0"
+        }
+      },
+      "commitSeq": 1,
+      "nextPosition": 22,
+      "frameDigest": {
+        "value": "sha256:1043208461fcfca4ad18f1ce02a2bc472d012bbc203046f79ed331e2c7294b40"
+      }
+    },
+    "requests": [
+      1,
+      1
+    ],
+    "statuses": [
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "A"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-A-1"
+          }
+        },
+        "hold": null
+      },
+      {
+        "progress": {
+          "delivery": {
+            "result": {
+              "spaceId": {
+                "value": "plant"
+              },
+              "runScope": {
+                "value": "run"
+              },
+              "nodeId": {
+                "value": "avg"
+              },
+              "trigger": {
+                "sourceInstance": {
+                  "value": "pumps"
+                },
+                "sourcePartition": 0,
+                "offset": 701,
+                "itemId": {
+                  "value": "P102"
+                },
+                "groupId": {
+                  "value": "G1"
+                }
+              },
+              "portId": {
+                "value": "out"
+              },
+              "outputOrdinal": 0
+            },
+            "target": {
+              "targetId": {
+                "value": "B"
+              },
+              "bindingVersion": {
+                "value": "1"
+              }
+            },
+            "payloadDigest": {
+              "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+            }
+          },
+          "attemptNo": 1,
+          "state": "ACKNOWLEDGED",
+          "receiptId": {
+            "value": "saved-B-1"
+          }
+        },
+        "hold": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 20,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 700,
+          "itemId": {
+            "value": "P101"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMT0xMA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P101"
+            },
+            "replacement": "MTA="
+          }
+        ],
+        "points": [],
+        "downstream": [],
+        "deliveries": []
+      },
+      {
+        "position": 21,
+        "kind": "INPUT",
+        "trigger": {
+          "sourceInstance": {
+            "value": "pumps"
+          },
+          "sourcePartition": 0,
+          "offset": 701,
+          "itemId": {
+            "value": "P102"
+          },
+          "groupId": {
+            "value": "G1"
+          }
+        },
+        "source": "UDEwMj00MA==",
+        "changes": [
+          {
+            "store": "STATE",
+            "node": {
+              "value": "avg"
+            },
+            "key": {
+              "value": "G1"
+            },
+            "slot": {
+              "value": "P102"
+            },
+            "replacement": "NDA="
+          }
+        ],
+        "points": [
+          {
+            "point": {
+              "value": "mean"
+            },
+            "binding": {
+              "value": "binding-1"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "downstream": [
+          {
+            "stage": {
+              "value": "next"
+            },
+            "partition": {
+              "value": "p1"
+            },
+            "messageId": {
+              "value": "output-9a41294f7b23a962f6802eade7a9b0def0a6a8984514dff52274b89e801ae089"
+            },
+            "payload": "MjU="
+          }
+        ],
+        "deliveries": [
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "A"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          },
+          {
+            "delivery": {
+              "result": {
+                "spaceId": {
+                  "value": "plant"
+                },
+                "runScope": {
+                  "value": "run"
+                },
+                "nodeId": {
+                  "value": "avg"
+                },
+                "trigger": {
+                  "sourceInstance": {
+                    "value": "pumps"
+                  },
+                  "sourcePartition": 0,
+                  "offset": 701,
+                  "itemId": {
+                    "value": "P102"
+                  },
+                  "groupId": {
+                    "value": "G1"
+                  }
+                },
+                "portId": {
+                  "value": "out"
+                },
+                "outputOrdinal": 0
+              },
+              "target": {
+                "targetId": {
+                  "value": "B"
+                },
+                "bindingVersion": {
+                  "value": "1"
+                }
+              },
+              "payloadDigest": {
+                "value": "sha256:b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569"
+              }
+            },
+            "payload": "MjU="
+          }
+        ]
+      }
+    ]
+  }
+}

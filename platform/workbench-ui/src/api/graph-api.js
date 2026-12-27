@@ -85,8 +85,9 @@ const requestPath=(space,kind,id)=>`/api/workbench/spaces/${identity(space)}/gra
 /** 专用图接口继续复用现有仅内存凭据、同源 HTTP 和响应额度。 */
 export class GraphApi {
   constructor(client,space){this.client=client;this.space=identity(space);}
-  async outputTargets(){
-    const targets=await this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
+  // 场景预检只需组目标目录。已有输出节点的建点意图仍须另外读取资产范围。
+  async outputDirectory(){
+    return this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/output-targets'),rows=>
       array(rows,256).map(target=>{
         exactFields(target,['id','spaceId','objectId','bindingRevision','kind','fields'],
           ['acceptsMembers','maxMembers','maxBytes','minIntervalMillis','pointScope','memberIds']);
@@ -98,6 +99,9 @@ export class GraphApi {
         if(target.spaceId!==this.space||!['POINT','HTTP'].includes(target.kind))throw new Error('RESPONSE_INVALID');
         return {...target,authorized:true,label:target.kind==='POINT'?'虚拟测点':'HTTP'};
       }));
+  }
+  async outputTargets(){
+    const targets=await this.outputDirectory();
     if(!targets.some(t=>t.pointScope))return targets;
     const directory=await new AssetApi(this.client,this.space).read();
     return targets.map(t=>attachScope(t,directory));

@@ -1,0 +1,102 @@
+{
+  "chrome": "159.0.8154.113",
+  "revision": "2",
+  "graph": {
+    "edges": [
+      {
+        "edgeId": "mapping.in",
+        "from": {
+          "nodeId": "sustained-alarm",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "mapping",
+          "portId": "in"
+        }
+      },
+      {
+        "edgeId": "count.in",
+        "from": {
+          "nodeId": "mapping",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "count",
+          "portId": "in"
+        }
+      },
+      {
+        "edgeId": "sustained-alarm.in",
+        "from": {
+          "nodeId": "condition",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "sustained-alarm",
+          "portId": "in"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"conditions\":[{\"all\":[{\"field\":\"meanTemperature\",\"op\":\"GT\",\"unit\":\"Cel\",\"value\":85}],\"id\":\"hot\",\"requires\":\"membersComplete\"},{\"all\":[{\"field\":\"meanTemperature\",\"op\":\"LE\",\"unit\":\"Cel\",\"value\":8E+1}],\"id\":\"cool\",\"requires\":\"membersComplete\"},{\"all\":[{\"field\":\"membersComplete\",\"op\":\"EQ\",\"value\":false}],\"id\":\"shortage\"}],\"exclusive\":[\"hot\",\"cool\"],\"fields\":[{\"id\":\"meanTemperature\",\"precision\":24,\"scale\":6,\"type\":\"DECIMAL\",\"unit\":\"Cel\"},{\"id\":\"membersComplete\",\"type\":\"AVAILABILITY\"}],\"kind\":\"group-temperature-snapshot\"}",
+        "nodeId": "condition",
+        "operatorType": "condition.evaluate",
+        "packageDigest": "sha256:d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"definitionId\":\"high-temperature\",\"definitionVersion\":\"3\",\"evidence\":\"INTERVAL\",\"kind\":\"group-temperature-snapshot\",\"members\":\"STABLE\",\"policy\":\"STRICT\",\"recovery\":\"cool\",\"recoverySeconds\":3E+1,\"ruleVersion\":\"1\",\"trigger\":\"hot\",\"triggerSeconds\":6E+1}",
+        "nodeId": "sustained-alarm",
+        "operatorType": "alarm.sustained",
+        "packageDigest": "sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"definitionId\":\"high-temperature\",\"definitionVersion\":\"3\",\"policy\":\"STRICT\",\"ruleVersion\":\"1\",\"sourceNodeId\":\"sustained-alarm\"}",
+        "nodeId": "mapping",
+        "operatorType": "statistics.alarm-event-mapping",
+        "packageDigest": "sha256:1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"branch\":\"hourly\",\"items\":[{\"actions\":[\"TRIGGERED\"],\"field\":\"triggers\",\"method\":\"COUNT\"},{\"actions\":[\"RECOVERED\"],\"field\":\"recoveries\",\"method\":\"COUNT\"},{\"actions\":[\"TRIGGERED\",\"RECOVERED\"],\"field\":\"groups\",\"method\":\"DISTINCT\"},{\"actions\":[\"TRIGGERED\",\"RECOVERED\"],\"field\":\"transitions\",\"method\":\"COUNT\"}],\"maxEvents\":32,\"maxObjects\":8,\"policy\":\"STRICT\",\"retentionMillis\":7.2E+6,\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"1798340400000\",\"metric\":\"events\",\"startMillis\":\"1798336800000\",\"timeSource\":\"SAMPLE\",\"unit\":\"count\"}}",
+        "nodeId": "count",
+        "operatorType": "statistics.event-count",
+        "packageDigest": "sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08"
+      }
+    ],
+    "terminals": []
+  },
+  "editor": {
+    "scenarioPlan": {
+      "bindingDigest": "sha256:b074cdcca0a267092f5b48363eb704f7109d75bfbf549850da450891515c5721",
+      "calendar": null,
+      "editSequence": 5,
+      "groupRevision": "1",
+      "selection": {
+        "groupId": "U01",
+        "kind": "ALARM",
+        "roles": {
+          "temperature": "temperature"
+        },
+        "scopeId": null,
+        "scopeVersion": null,
+        "snapshotDigest": null
+      },
+      "targets": []
+    }
+  },
+  "status": "PARTIAL",
+  "diagnostics": [
+    {
+      "code": "SCENARIO_TRIAL_CHAIN_UNSUPPORTED",
+      "severity": "WARNING",
+      "nodeId": "mapping",
+      "edgeId": null,
+      "portId": "in",
+      "fieldPath": "/nodes/mapping"
+    }
+  ]
+}

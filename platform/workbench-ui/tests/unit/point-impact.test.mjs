@@ -46,6 +46,12 @@ test('只接受覆盖候选的预检结果，残缺回路或错版不能放行',
     graphRevision:'7',nodeId:w.nodeId,field:w.field,bindingRevision:'8',phase:'CANDIDATE'}));
   const ok={edges,issues:[],cycle:[],directoryRevision:'9'};
   assert.equal(checkReport(ok,plan),ok);
+  const back={...edges[0],phase:'BOUND',graphId:'other',from:edges[0].to,to:edges[0].from};
+  const closed={...ok,edges:[...edges,back],issues:['DEPENDENCY_CYCLE'],cycle:[edges[0],back]};
+  assert.equal(checkReport(closed,plan),closed);
+  for(const patch of [{graphRevision:'6'},{bindingRevision:'7'},{nodeId:'b'},{field:'other'}]){
+    assert.throws(()=>checkReport({...closed,cycle:[{...edges[0],...patch},back]},plan));
+  }
   for(const patch of [{edges:edges.slice(1)},{directoryRevision:'10'},{issues:['DEPENDENCY_CYCLE'],cycle:edges},
     {edges:[...edges,edges[0]]},{issues:['UNKNOWN']}])assert.throws(()=>checkReport({...ok,...patch},plan));
 });

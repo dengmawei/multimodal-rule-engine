@@ -1,0 +1,45 @@
+{
+  "chrome": "159.0.8154.113",
+  "posts": 2,
+  "reads": [
+    [
+      "",
+      200
+    ],
+    [
+      "/metering/ASSET/A",
+      200
+    ],
+    [
+      "/metering/ASSET/A/PRODUCTION_CALENDAR/line/3",
+      200
+    ],
+    [
+      "/metering/ASSET/A/METERING_SCOPE/workshop/1",
+      200
+    ],
+    [
+      "/metering/ASSET/A/PRODUCTION_CALENDAR/line/4",
+      200
+    ],
+    [
+      "/metering/ASSET/A/METERING_SCOPE/workshop/1",
+      200
+    ],
+    [
+      "/metering/ASSET/A/PRODUCTION_CALENDAR/line/3",
+      200
+    ],
+    [
+      "/metering/ASSET/A/METERING_SCOPE/workshop/1",
+      200
+    ]
+  ],
+  "denied": [
+    [
+      "",
+      403
+    ]
+  ],
+  "unexpectedWrites": 0
+}

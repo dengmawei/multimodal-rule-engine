@@ -1,0 +1,27 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/workbench/spaces/plant/graphs",
+    "status": 201
+  },
+  {
+    "method": "POST",
+    "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/scenario-forms",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/plan-preview",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/saves",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/workbench/spaces/plant/graphs/2b5fa379-bc11-4099-af28-49393297c9dd/plan-preview",
+    "status": 200
+  }
+]

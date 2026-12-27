@@ -1,0 +1,34 @@
+{
+  "archive": "java.nio.file.NoSuchFileException: ..\\..\\docs\\pump-samples\\v2\\hourly-events.csv",
+  "fixture": "+ FullyQualifiedErrorId : InvokeMethodOnNull,canvas.ps1",
+  "timelyFirst": [
+    "201 /api/workbench/spaces/plant/graphs",
+    "200 /api/workbench/spaces/plant/graphs/ce1e9175-1134-4102-9e2c-56ba0685e9c4/revisions/1/isolated-trial-plan",
+    "ExpectError: expect(locator).toContainText(expected) failed",
+    "Expected substring: \"P101.temperature\"",
+    "Received string:    \"隔离试算 · 修订 1核验隔离计划正在核对当前主体和修订…\"",
+    "Timeout: 5000ms"
+  ],
+  "strictFirst": [
+    "201 /api/workbench/spaces/plant/graphs",
+    "200 /api/workbench/spaces/plant/graphs/24914529-fdcc-43ce-b771-3a8015149a06/revisions/1/isolated-trial-plan",
+    "ExpectError: expect(locator).toContainText(expected) failed",
+    "Expected substring: \"P101.temperature\"",
+    "Received string:    \"隔离试算 · 修订 1核验隔离计划正在核对当前主体和修订…\"",
+    "Timeout: 5000ms"
+  ],
+  "timelyReopen": [
+    "201 /api/workbench/spaces/plant/graphs",
+    "200 /api/workbench/spaces/plant/graphs/c6e77f60-b4ac-4632-a8b1-f7dae73fba18/revisions/1/isolated-trial-plan",
+    "200 /api/workbench/spaces/plant/graphs/c6e77f60-b4ac-4632-a8b1-f7dae73fba18/revisions/1/isolated-trial-plan",
+    "ExpectError: expect(locator).toContainText(expected) failed",
+    "Expected substring: \"预检通过\"",
+    "Timeout: 85000ms",
+    "Error: element(s) not found"
+  ],
+  "nginx": [
+    "127.0.0.1 - - [27/Dec/2026:20:48:25 +0800] \"GET /api/t05/spaces/plant/operator-access HTTP/1.1\" 200 86 ",
+    "127.0.0.1 - - [27/Dec/2026:20:48:25 +0800] \"GET /api/workbench/spaces/plant/graphs/c6e77f60-b4ac-4632-a8b1-f7dae73fba18 HTTP/1.1\" 499 0 ",
+    "127.0.0.1 - - [27/Dec/2026:20:48:26 +0800] \"POST /api/workbench/spaces/plant/graphs/c6e77f60-b4ac-4632-a8b1-f7dae73fba18/plan-preview HTTP/1.1\" 200 10585 "
+  ]
+}
