@@ -1,12 +1,14 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.control.application.PointRunObservations.Scope;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.SampleObservation.Viewer;
 import io.gewu.platform.control.domain.SampleResultPolicy;
 import io.gewu.platform.plan.SamplingTrial;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.*;
 
@@ -26,9 +28,16 @@ public final class DiagnosticCapture {
   private static final class Window {
     final Owner owner;
     final long started;
+    final PackageDigest session;
+    long validUntil;
     int count;
     long last;
-    Window(Owner owner, long started) { this.owner = owner; this.started = started; }
+    Window(Owner owner, long started, PackageDigest session, long validUntil) {
+      this.owner = owner;
+      this.started = started;
+      this.session = session;
+      this.validUntil = validUntil;
+    }
   }
 
   private final Map<String,Window> windows = new HashMap<>();
@@ -44,32 +53,56 @@ public final class DiagnosticCapture {
   }
 
   boolean allowed(String bearer, Viewer viewer) {
-    if (!fields.trialInputAllowed()) return false;
+    return authorizedUntil(bearer, viewer) > System.currentTimeMillis();
+  }
+
+  void requireField(String role) { fields.requireField(role); }
+
+  private long authorizedUntil(String bearer, Viewer viewer) {
+    if (!fields.trialInputAllowed()) return 0;
     try {
       var reader = authorize.apply(bearer, viewer.spaceId());
-      long now = System.currentTimeMillis();
-      return viewer.validUntilMillis() > now && reader.validUntilMillis() > now
-          && viewer.actorId().equals(reader.actorId()) && viewer.serviceActor().equals(reader.serviceActor())
-          && viewer.tenantId().equals(reader.tenantId()) && viewer.orgId().equals(reader.orgId())
-          && viewer.spaceId().equals(reader.spaceId());
+      if (!viewer.actorId().equals(reader.actorId()) || !viewer.serviceActor().equals(reader.serviceActor())
+          || !viewer.tenantId().equals(reader.tenantId()) || !viewer.orgId().equals(reader.orgId())
+          || !viewer.spaceId().equals(reader.spaceId())) return 0;
+      return Math.min(reader.validUntilMillis(), viewer.validUntilMillis());
     } catch (RunStartException | SecurityException denied) {
-      return false;
+      return 0;
     }
   }
 
   private boolean expired(Window window) {
-    return nanos.getAsLong() - window.started >= 15_000_000_000L;
+    return nanos.getAsLong() - window.started >= 15_000_000_000L
+        || System.currentTimeMillis() >= window.validUntil;
   }
 
-  private synchronized Window acquire(String id, Owner owner, boolean start) {
+  // 仅用会话摘要比对同一凭据，令牌轮换后需显式新开窗口。摘要不写入响应和日志。
+  private static PackageDigest session(String bearer) {
+    return PackageDigest.ofBytes(bearer.getBytes(StandardCharsets.UTF_8));
+  }
+
+  synchronized void revoke(String bearer, String space, Request request) {
+    var window = windows.get(request.windowId());
+    if (window != null && window.session.equals(session(bearer))
+        && window.owner.scope.space().equals(space) && window.owner.target.equals(request.target()))
+      windows.remove(request.windowId());
+  }
+
+  /** 换主或释放原登记时，已开始的取样不能沿用新宿主。 */
+  synchronized void invalidate(Scope scope, String runId) {
+    windows.values().removeIf(w -> w.owner.scope.equals(scope) && w.owner.target.operationId().equals(runId));
+  }
+
+  private synchronized Window acquire(String id, Owner owner, boolean start, String bearer, long validUntil) {
     if (start) {
       windows.values().removeIf(this::expired);
       if (windows.size() >= 128 || windows.values().stream().anyMatch(w -> w.owner.equals(owner)))
         throw new RunStartException("CAPTURE_LIMIT", 429);
-      windows.put(id, new Window(owner, nanos.getAsLong()));
+      windows.put(id, new Window(owner, nanos.getAsLong(), session(bearer), validUntil));
     }
     var window = windows.get(id);
-    if (window != null && !window.owner.equals(owner)) throw PointRunObservations.missing();
+    if (window != null && (!window.owner.equals(owner) || !window.session.equals(session(bearer))))
+      throw PointRunObservations.missing();
     return window;
   }
 
@@ -83,7 +116,7 @@ public final class DiagnosticCapture {
     var id = start ? UUID.randomUUID().toString() : new Identity(request.windowId()).value();
     var owner = new Owner(scope, viewer.actorId(), request.target());
     if (start && request.stop()) throw new RunStartException("INVALID_CAPTURE", 400);
-    var window = acquire(id, owner, start);
+    var window = acquire(id, owner, start, bearer, viewer.validUntilMillis());
     if (window == null) return new Reply(id, "EXPIRED", null);
     if (request.stop()) return finish(id, "STOPPED", null);
 
@@ -91,17 +124,21 @@ public final class DiagnosticCapture {
     synchronized (window) {
       try {
         if (expired(window)) return finish(id, "EXPIRED", null);
-        if (!allowed(bearer, viewer)) return finish(id, "REVOKED", null);
+        long until = authorizedUntil(bearer, viewer);
+        if (until <= System.currentTimeMillis()) return finish(id, "REVOKED", null);
         synchronized (this) {
           if (windows.get(id) != window) return new Reply(id, "STOPPED", null);
+          window.validUntil = Math.min(window.validUntil, until);
           if (expired(window)) return finish(id, "EXPIRED", null);
         }
         var sample = read.get();
         sample.row().values().keySet().forEach(fields::requireField);
-        if (!allowed(bearer, viewer)) return finish(id, "REVOKED", null);
+        long verified = authorizedUntil(bearer, viewer);
+        if (verified <= System.currentTimeMillis()) return finish(id, "REVOKED", null);
 
         synchronized (this) {
           if (windows.get(id) != window) return new Reply(id, "STOPPED", null);
+          window.validUntil = Math.min(window.validUntil, verified);
           if (expired(window)) return finish(id, "EXPIRED", null);
           long position = Long.parseLong(sample.position());
           if (position < window.last) return finish(id, "CHANGED", null);
