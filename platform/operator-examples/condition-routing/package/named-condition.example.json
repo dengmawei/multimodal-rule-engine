@@ -1,0 +1,13 @@
+{
+  "kind": "group-temperature-snapshot",
+  "fields": [
+    {"id":"meanTemperature","type":"DECIMAL","precision":24,"scale":6,"unit":"Cel"},
+    {"id":"membersComplete","type":"AVAILABILITY"}
+  ],
+  "conditions": [
+    {"id":"hot","requires":"membersComplete","all":[{"field":"meanTemperature","op":"GT","value":85,"unit":"Cel"}]},
+    {"id":"cool","requires":"membersComplete","all":[{"field":"meanTemperature","op":"LE","value":80,"unit":"Cel"}]},
+    {"id":"shortage","all":[{"field":"membersComplete","op":"EQ","value":false}]}
+  ],
+  "exclusive":["hot","cool"]
+}
