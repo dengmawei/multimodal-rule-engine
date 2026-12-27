@@ -41,9 +41,11 @@ class WorkbenchServiceApplicationTest {
     try (var context = app.run("--spring.main.banner-mode=off","--spring.profiles.active=t02-isolated-test",
         "--gewu.t02.proxy-file=" + proxy,
         "--gewu.graph-saves.enabled=true","--gewu.graph-saves.runtime-file=" + graph,
+        "--gewu.isolated-trial.enabled=true","--gewu.isolated-trial.directory=" + directory,
         "--gewu.t06.workbench-enabled=true","--gewu.t06.workbench-file=" + preview)) {
       assertNotNull(context.getBean(GraphSaveCoordinator.class));
       assertNotNull(context.getBean(GraphDraftStore.class));
+      assertNotNull(context.getBean(io.gewu.platform.workbench.preview.trial.IsolatedTrials.class));
       assertNotNull(context.getBean(PreviewSessionService.class));
       assertEquals("test-workbench",context.getBean(PackageGraphClient.class).serviceActor());
       assertNotSame(context.getBean("graphSaveDataSource"),context.getBean("previewSessionDataSource"));
