@@ -112,3 +112,16 @@ python -B -X utf8 build-support/local-integration/window_services.py @deps --bou
 5. 第二条命令复用独立 Nacos、MinIO、MySQL 和 Kafka，须先生成 condition-routing、sustained-alarm、event-count、measurement-change 和 meter-shift 的正式归档。使用历史班表发布本轮口径和日历，核对缺可信事件进度时的阻断。此轮不签发运行、不写目标。
 
 通道联验的最后一步撤回受管写权并再次回读初始命令，检查同通道请求被拒绝且无新增 PUT。已撤销的运行不能继续写入。固定宿主在事务外回收写者和子槽，失联等待原命令查证。只适用于隔离服务配置，未提供持续调度、控制端重启后自动恢复已激活的通道或跨宿主迁移。原日志与受管权威表须保留以便查证。
+
+## 严格机组告警
+
+使用同一节声明的独立服务依赖。先由实际入口构建受信机组来源、条件、持续告警、映射和事件计数五个包。来源 ZIP 不含持续告警入口，配置仅允许空对象。
+
+~~~powershell
+mvn -pl operator-examples/condition-routing,operator-examples/sustained-alarm,operator-examples/event-count -am test
+python -B -X utf8 $sampling @deps --scenario ALARM --channel --report target/alarm-channel.json
+~~~
+
+工作台从 Nacos 的 gewu.graph-workbench.alarm-source-grants 读取独立清单，字段沿用窗口来源，connectorDigest 必须与冻结快照摘要一致。scenario-time-grants 需要 VERIFIED_MARKER 与实际安装的回调能力。alarm-publications 仅批准原图、主体、快照、修订和未过期期限。四节点旧草稿和窗口试算授权不能用于签发。
+
+控制服务按 managed-group-alarm-v1 登记 START 与 REVOKE。gewu.managed-runs.alarm-markers 每项指定 spaceId、operationId、fingerprint、snapshotDigest、sourceTopicId、nextOffset、deviceIssuers、marks、expiresAtMillis。只允许受信来源管理方发布到隔离 Nacos，同一设备按分区登记物理右端和已确认的 throughMillis。脚本掌握有限输入的完整计划，逐笔核对 Kafka 后才登记进度。不可把空轮询或其他设备的进度当作证明。没有点写者、外部目标和交付租约。审计字段清单见 alarm_services.py，复跑应核同一原命令、末帧、进度与撤权。
