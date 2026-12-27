@@ -225,7 +225,8 @@ public final class SamplingRuntimeSessions {
           "DUPLICATE_PARTITION");
     }
     var proof = new ManagedRunLifecycle.Evidence(compiled, new PackageDigest(session.sdkDigest()),
-        prepared.origins().get(0).format(), List.of(), prepared.reservation(), Map.of(), images,
+        prepared.origins().get(0).format(), MeterDispatch.calendars(compiled.graph()),
+        prepared.reservation(), Map.of(), images,
         prepared.restoreBytes());
     var active = new Active(scope, actor, candidate, prepared,
         Math.min(ready.expiresAtMillis(), Math.min(until, policy.expiresAtMillis())), new ArrayList<>(),

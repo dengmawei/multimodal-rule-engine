@@ -468,7 +468,11 @@ gewu.managed-runs.grants={encode([policy])}
             check(missing["code"] == "COMMAND_NOT_OBSERVED", "unverified original")
             env.record("prepareFailure", original=missing["code"])
         raise
-    check(signed == control(path) and signed["result"] == "START", "not signed")
+    observed = control(path)
+    if signed["result"] != "START" or signed != observed:
+        env.record("prepareFailure", original=observed["result"], same=signed == observed,
+                   revision=control("")["revision"])
+    check(signed == observed and signed["result"] == "START", "not signed")
     view = control("")
     check(view["revision"] == "1" and view["activeVersion"] == plan["version"] and not view["interrupted"]
           and view["origins"] == signed["atDecision"]["origins"]

@@ -2,6 +2,7 @@ package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.control.domain.RunTransfer.*;
+import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.plan.*;
 import java.util.*;
 
@@ -35,6 +36,27 @@ public final class MeterDispatch {
         && row.expiresAtMillis() > System.currentTimeMillis()).toList();
     require(rows.size() == 1 && MeterPlan.RULE.equals(scope.rules()), "TRUSTED_PROGRESS_REQUIRED");
     return rows.get(0);
+  }
+
+  /** 签发前将两条报告支路各自的已发布日历交给移交核验。共用资源也不能合并视图。 */
+  static List<Branch> calendars(ExecutionPlan plan) {
+    if (!MeterPlan.uses(plan)) return List.of();
+    var calendar = MeterAdmission.calendar(plan);
+    var branches = new ArrayList<Branch>();
+    for (var spec : plan.nodes()) {
+      var snapshot = spec.resourceSnapshots().get(calendar.ref().resourceId());
+      if (snapshot == null) continue;
+      var node = spec.resolved().nodeId();
+      var view = switch (node.value()) {
+        case "shift" -> ProductionCalendar.View.SHIFT;
+        case "day" -> ProductionCalendar.View.NATURAL_DAY;
+        default -> throw new Refused("CALENDAR_BINDING_MISMATCH");
+      };
+      require(snapshot.kind() == ResourceSnapshot.Kind.CALENDAR, "CALENDAR_BINDING_MISMATCH");
+      branches.add(new Branch(node, snapshot.contentDigest(), calendar, Set.of(view)));
+    }
+    require(branches.size() == 2, "CALENDAR_BRANCH_MISSING");
+    return List.copyOf(branches);
   }
 
   static MeterChannel.Start issue(SamplingLifecycle.Ready ready, WorkerPreparation.Receipt receipt,

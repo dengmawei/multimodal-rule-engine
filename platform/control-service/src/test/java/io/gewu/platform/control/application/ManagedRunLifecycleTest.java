@@ -73,6 +73,16 @@ class ManagedRunLifecycleTest extends ManagedRunSample {
     assertEquals(id("v3"), rollback.plan().version());
   }
 
+  @Test void startupRejectsOmittedCalendarEvidenceBeforeGrantingWrites() {
+    var version = cmd("start", 0, START, "v1", 1).version();
+    var compiled = plans.get(1);
+    refused("CALENDAR_BRANCH_MISSING", () -> Plan.freeze(scope, version, compiled, sdk, codec, List.of()));
+    var branch = branches.get(0);
+    var wrong = new Branch(node, digest("other"), branch.calendar(), branch.views());
+    refused("CALENDAR_BINDING_MISMATCH", () -> Plan.freeze(scope, version, compiled, sdk, codec, List.of(wrong)));
+    assertEquals(branches, Plan.freeze(scope, version, compiled, sdk, codec, branches).calendars());
+  }
+
   @Test void calendarMustRespectAllViewsIncludingNaturalDay() {
     var old = start(1);
     var branch = branches.get(0);
