@@ -1,5 +1,7 @@
 # 算子计划准入回环联验
 
+[本轮验收记录](Verification.md) · [脱敏实测输出](result.txt)
+
 以当前工作区构建的 package-service、control-service、plugin-verifier、SDK 和 execution-plan 为准。运行在 Windows 本机，使用两个指定的便携程序新建环境。脚本不接收运行中的服务地址、数据目录或账号。
 
 ## 复跑
