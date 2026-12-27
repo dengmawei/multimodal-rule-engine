@@ -3,7 +3,7 @@ import {computed,ref,shallowRef,watch} from 'vue';
 import {draftRevision,fieldChange,ruleFields} from './form-model.js';
 import {templateCheck,verdictLabel} from './trial-report.js';
 
-const props=defineProps({space:String,state:Object,writable:Boolean,titleOf:Function,exactPackage:Function,selected:String});
+const props=defineProps({space:String,state:Object,writable:Boolean,titleOf:Function,exactPackage:Function,selected:String,view:String});
 const emit=defineEmits(['configure','locate','field-change']);
 const open=ref(false),summary=shallowRef(null);
 const draft=computed(()=>props.state.draft);
@@ -17,7 +17,8 @@ const stale=computed(()=>summary.value&&(props.state.dirty||props.state.conflict
   summary.value.localRevision!==base.value.localRevision||summary.value.graphRevision!==base.value.revision||
   summary.value.planFingerprint!==analysis.value.plan?.planFingerprint));
 
-watch(()=>draft.value.graphId,()=>{summary.value=null;open.value=false;});
+watch(()=>draft.value.graphId,()=>{summary.value=null;});
+watch([()=>draft.value.graphId,()=>props.view],()=>{open.value=props.view==='business';},{immediate:true});
 function record(value){
   if(!value){summary.value=null;return;}
   if(value.rechecking){
@@ -62,6 +63,7 @@ function validity(row,event){
         <div>
           <span>{{row.info.join(' · ')||'按算子声明配置'}}</span>
           <small>{{row.proof?'当前修订解析值':'草稿值，待重新校验'}}</small>
+          <small v-if="!analysis&&state.review.has(row.node.nodeId)" class="warning">待重检</small>
           <small v-for="edge in row.incoming" :key="edge.edgeId">
             {{names.get(edge.from.nodeId)}} / {{edge.from.portId}} → {{edge.to.portId}}
           </small>

@@ -1,0 +1,138 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"join.inlet\",\"from\":{\"nodeId\":\"source\",\"portId\":\"inlet\"},\"to\":{\"nodeId\":\"join\",\"portId\":\"inlet\"}},{\"edgeId\":\"join.outlet\",\"from\":{\"nodeId\":\"source\",\"portId\":\"outlet\"},\"to\":{\"nodeId\":\"join\",\"portId\":\"outlet\"}},{\"edgeId\":\"calc.input\",\"from\":{\"nodeId\":\"join\",\"portId\":\"row\"},\"to\":{\"nodeId\":\"calc\",\"portId\":\"input\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"roles\\\":[{\\\"id\\\":\\\"inlet\\\",\\\"unit\\\":\\\"MPa\\\"},{\\\"id\\\":\\\"outlet\\\",\\\"unit\\\":\\\"MPa\\\"}],\\\"snapshot\\\":\\\"U01\\\"}\",\"nodeId\":\"source\",\"operatorType\":\"asset.input\",\"packageDigest\":\"sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"roles\\\":[{\\\"ageMs\\\":1.5E+4,\\\"field\\\":\\\"inlet\\\",\\\"id\\\":\\\"inlet\\\",\\\"kind\\\":\\\"INPUT\\\",\\\"node\\\":\\\"source\\\",\\\"point\\\":\\\"inlet\\\",\\\"port\\\":\\\"inlet\\\",\\\"unit\\\":\\\"MPa\\\"},{\\\"ageMs\\\":1.5E+4,\\\"field\\\":\\\"outlet\\\",\\\"id\\\":\\\"outlet\\\",\\\"kind\\\":\\\"INPUT\\\",\\\"node\\\":\\\"source\\\",\\\"point\\\":\\\"outlet\\\",\\\"port\\\":\\\"outlet\\\",\\\"unit\\\":\\\"MPa\\\"}]}\",\"nodeId\":\"join\",\"operatorType\":\"asset.associate\",\"packageDigest\":\"sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"formulas\\\":[{\\\"expression\\\":\\\"outlet - inlet\\\",\\\"id\\\":\\\"dp\\\"}],\\\"inputs\\\":[{\\\"id\\\":\\\"inlet\\\",\\\"unit\\\":\\\"MPa\\\"},{\\\"id\\\":\\\"outlet\\\",\\\"unit\\\":\\\"MPa\\\"}],\\\"kind\\\":\\\"ROW\\\",\\\"node\\\":\\\"join\\\",\\\"port\\\":\\\"row\\\"}\",\"nodeId\":\"calc\",\"operatorType\":\"field.arithmetic\",\"packageDigest\":\"sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:4a72fd3abba4e1dc833cee5c199f43760bfb9f92d89a8b3ef01d20099d765ce2\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"PRESSURE\",\"roles\":{\"inlet\":\"inlet\",\"outlet\":\"outlet\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":\"sha256:3b1fdcca4cb01557b5148090668abfd07af9625400e4042fbe59976755514386\"},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "asset.associate": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198"
+      },
+      "asset.input": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57"
+      },
+      "field.arithmetic": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "PRESSURE",
+      "groupId": "U01",
+      "roles": {
+        "inlet": "inlet",
+        "outlet": "outlet"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": "sha256:3b1fdcca4cb01557b5148090668abfd07af9625400e4042fbe59976755514386"
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "PRESSURE",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:4a72fd3abba4e1dc833cee5c199f43760bfb9f92d89a8b3ef01d20099d765ce2",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "inlet",
+        "businessPointId": "P1.inlet",
+        "deviceId": "dP1",
+        "fieldPath": "properties.inlet",
+        "type": "FLOAT64",
+        "unit": "MPa",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.inlet"
+      },
+      {
+        "member": "P1",
+        "role": "outlet",
+        "businessPointId": "P1.outlet",
+        "deviceId": "dP1",
+        "fieldPath": "properties.outlet",
+        "type": "FLOAT64",
+        "unit": "MPa",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.outlet"
+      },
+      {
+        "member": "P2",
+        "role": "inlet",
+        "businessPointId": "P2.inlet",
+        "deviceId": "dP2",
+        "fieldPath": "properties.inlet",
+        "type": "FLOAT64",
+        "unit": "MPa",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.inlet"
+      },
+      {
+        "member": "P2",
+        "role": "outlet",
+        "businessPointId": "P2.outlet",
+        "deviceId": "dP2",
+        "fieldPath": "properties.outlet",
+        "type": "FLOAT64",
+        "unit": "MPa",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.outlet"
+      }
+    ],
+    "calendar": null,
+    "periods": [],
+    "capabilities": [
+      "BOUNDED_MAP_STATE_V1",
+      "KEYED_STATE_V1",
+      "PORT_DISCOVERY_V1",
+      "SAMPLING_GROUP_V1"
+    ],
+    "clocks": {},
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:bb78e8e87ff2d344d47f24d2800ba62a34d2034553e4ccc5ac8257f886f0d3ad"
+  }
+}

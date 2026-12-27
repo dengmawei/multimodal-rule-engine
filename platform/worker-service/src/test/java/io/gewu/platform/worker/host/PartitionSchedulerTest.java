@@ -310,6 +310,97 @@ class PartitionSchedulerTest {
     }
   }
 
+  @Test void saturatedPoolReservesLowWeightTurnsAndIndependentControlAndRecovery() throws Exception {
+    var gate = new CountDownLatch(1);
+    var restore = new CountDownLatch(1);
+    var low = permit("a", "low", "cold");
+    var limits = new Limits(1, 1, 0, 2, new Capacity(8, 8192), LARGE,
+        new Capacity(1, 4096), Duration.ofSeconds(1), true);
+    var reserves = new Reserves(1, 1, new Capacity(2, 100), new Capacity(1, 1024), 3);
+    var order = new CopyOnWriteArrayList<String>();
+    var pool = new PartitionScheduler<Integer>(limits, (s, r, v, stage, k) -> k, reserves);
+    try (pool) {
+      var high = register(pool, A, new Quota(1, 1, Integer.MAX_VALUE), PartitionSchedulerTest::count, batch -> {
+        order.add("high");
+        waitFor(gate);
+      }, new InMemoryJournal());
+      register(pool, low, new Quota(1, 1, 1), PartitionSchedulerTest::count,
+          batch -> order.add("low"), new InMemoryJournal());
+      for (int i = 0; i < 7; i++) assertEquals(ACCEPTED, pool.offer(A, event(A, i)));
+      phase(pool, A, STAGING);
+      assertEquals(FULL, pool.offer(A, event(A, 7)));
+      assertEquals(1, pool.service(A).full());
+      assertEquals(ACCEPTED, pool.offer(low, event(low, 0)));
+      assertEquals(8, pool.queues().items());
+      assertEquals(1, pool.queues().commitSlots());
+      assertThrows(IllegalStateException.class, () -> pool.unregister(A));
+
+      var future = pool.recover(90, () -> {
+        waitFor(restore);
+        return Thread.currentThread().getName();
+      });
+      assertThrows(RejectedExecutionException.class, () -> pool.recover(11, () -> 1));
+      assertTrue(pool.control(() -> Thread.currentThread().getName()).toCompletableFuture()
+          .get(5, SECONDS).startsWith("worker-control-"));
+      assertEquals(90, pool.queues().recoveryBytes());
+      restore.countDown();
+      assertTrue(future.toCompletableFuture().get(5, SECONDS).startsWith("worker-recovery-"));
+      assertEquals(0, pool.queues().recoveryBytes());
+      assertThrows(ExecutionException.class, () -> pool.recover(100, () -> {
+        throw new IllegalStateException("missing checkpoint");
+      }).toCompletableFuture().get(5, SECONDS));
+      assertEquals(0, pool.queues().recovering());
+
+      gate.countDown();
+      phase(pool, A, IDLE);
+      phase(pool, low, IDLE);
+      assertEquals(List.of("high", "high", "high", "low", "high", "high", "high", "high"), order);
+      assertEquals(7, pool.service(A).rounds());
+      assertTrue(pool.service(low).maxWaitNanos() > 0);
+      assertEquals(CANCELLED, pool.control(() -> pool.cancel(A)).toCompletableFuture().get(5, SECONDS));
+      assertThrows(IllegalStateException.class, () -> pool.unregister(A));
+      high.close();
+      assertEquals(7, pool.unregister(A).nextPosition());
+      assertEquals(FENCED, pool.offer(A, event(A, 7)));
+      register(pool, C);
+      assertEquals(ACCEPTED, pool.offer(low, event(low, 1)));
+      phase(pool, low, IDLE);
+      assertEquals(2, pool.status(low).committed());
+    } finally {
+      gate.countDown();
+      restore.countDown();
+    }
+    assertTrue(pool.awaitTermination(Duration.ofSeconds(5)));
+  }
+
+  @Test void revocationAfterAppendFreezesLateSuccessUntilLookup() {
+    var log = new InMemoryJournal();
+    var valid = new AtomicBoolean(true);
+    log.after = batch -> valid.set(false);
+    var access = new PartitionJournal.Access() {
+      public void requireWriter(Permit permit) {
+        if (!valid.get()) throw new SecurityException("revoked");
+      }
+      public void requireAccepted(PartitionBatch batch) {}
+    };
+    try (var pool = scheduler(1, 1, 0, 2);
+         var journal = log.open(start(A), VERSION, A, access)) {
+      pool.register(A, start(A), VERSION, 0, QUOTA, PartitionSchedulerTest::count, batch -> {}, journal);
+      assertEquals(ACCEPTED, pool.offer(A, event(A, 0)));
+      phase(pool, A, UNKNOWN);
+      assertEquals(0, pool.status(A).committed());
+      assertEquals(0, pool.queues().commitSlots());
+      assertThrows(IllegalStateException.class, () -> pool.unregister(A));
+      var next = new Permit(A.partition(), 2, id("successor"));
+      try (var recovered = log.open(start(A), VERSION, next)) {
+        pool.resolve(A, recovered.lookup(pool.status(A).pending()));
+        assertEquals(RETIRED, pool.status(A).phase());
+        journal.close();
+        assertEquals(recovered.head(), pool.unregister(A));
+      }
+    }
+  }
+
   @Test void racingProducersCannotDuplicateHeadOrLoseWakeup() throws Exception {
     var writers = Executors.newFixedThreadPool(4);
     try (var pool = scheduler(4, 2, 2, 4)) {

@@ -209,30 +209,38 @@ public final class PublicationPolicy {
   }
 
   private byte[] body(Sample sample, Long plannedAt) {
+    return body(sample, plannedAt, plan.object, plan.units, plan.point);
+  }
+
+  static byte[] body(Sample sample, Long plannedAt, Identity object, Map<String, String> units, boolean point) {
     var body = new TreeMap<String, Object>();
-    body.put("objectId", plan.object.value());
+    body.put("objectId", object.value());
     body.put("outputId", sample.outputId().value());
     body.put("eventTime", sample.eventTime());
     if (!sample.fieldTimes().isEmpty()) {
       body.put("fieldTimes", sample.fieldTimes());
-      if (plan.point) {
+      if (point) {
         body.put("resultTime", sample.eventTime());
         body.put("eventTime", sample.fieldTimes().values().iterator().next());
       }
     }
     if (plannedAt != null) body.put("plannedAt", plannedAt);
     if (sample.fields() != null) body.put("fields", JSON.readTree(sample.fields()));
-    body.put("units", plan.units);
+    body.put("units", units);
     return JSON.writeValueAsBytes(body);
   }
 
   private PointUpdate point(byte[] body, String kind, Identity output) {
+    return point(body, kind, output, plan.node, plan.target);
+  }
+
+  static PointUpdate point(byte[] body, String kind, Identity output, Identity node, Target target) {
     var updateId = PlanningFingerprint.of("publication-point-v1",
-        List.of(output, plan.node, plan.target.targetId(), plan.target.bindingVersion(), kind));
+        List.of(output, node, target.targetId(), target.bindingVersion(), kind));
     var update = JSON.readTree(body).deepCopy();
     ((tools.jackson.databind.node.ObjectNode) update).put("kind", kind)
-        .put("nodeId", plan.node.value()).put("updateId", updateId.value());
-    return new PointUpdate(plan.target.targetId(), new Identity(plan.target.bindingVersion().value()),
+        .put("nodeId", node.value()).put("updateId", updateId.value());
+    return new PointUpdate(target.targetId(), new Identity(target.bindingVersion().value()),
         PartitionUpdate.encode(JSON.writeValueAsBytes(update)));
   }
 

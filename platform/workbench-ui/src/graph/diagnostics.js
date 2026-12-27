@@ -37,7 +37,8 @@ export function graphDiagnostics(issues, graph, labels, titleOf) {
     const edge=edges.get(issue.edgeId);
     const end=issue.nodeId&&edge?.from.nodeId===issue.nodeId?edge.from:edge?.to;
     const node=nodes.get(issue.nodeId??end?.nodeId);
-    const target=node&&{...node,focusPort:edge?(issue.portId??end?.portId):null};
+    const focusInput=edge||issue.code==='FIELD_REFERENCE_INVALID'||issue.code==='TRUSTED_PROGRESS_REQUIRED';
+    const target=node&&{...node,focusPort:focusInput?(issue.portId??end?.portId):null};
     return {
       id:ids.get(issue), rootId:ids.get(rootOf(issue)), code:issue.code, severity:issue.severity,
       message:[labels[issue.code], issue.portId, issue.fieldPath].filter(Boolean).join(' · '),

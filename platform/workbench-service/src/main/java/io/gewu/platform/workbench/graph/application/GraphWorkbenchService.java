@@ -26,7 +26,9 @@ public final class GraphWorkbenchService {
       String planEvidence, String planFingerprint, List<ContractBinding> bindings, List<Issue> diagnostics) {}
   public record SaveView(String operationId,String saveId,String graphId,String expectedRevision,
       String phase,String reason,String waitingCode,String resultRevision,String analysisState) {}
-  public record Preview(String graphId,String saveId,String revision,String inputFingerprint,Analysis analysis) {}
+  public record Preview(String graphId,String saveId,String revision,String inputFingerprint,Analysis analysis,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      ScenarioPlanning.Projection scenario) {}
   public record Issue(String code,String severity,String nodeId,String edgeId,String portId,String fieldPath) {}
   public record MemberColumn(String name, String type) {}
   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -96,7 +98,8 @@ public final class GraphWorkbenchService {
       SamplingPlan.Description sampling) {}
   public record Analysis(String status,List<Issue> diagnostics,List<Node> nodes,Plan plan) {}
   private record Analyzed(Analysis view, ExecutionPlan plan,
-      Map<String, GraphSemanticAnalyzer.Discovery> declarations, GraphPointBindings.Result prepared) {}
+      Map<String, GraphSemanticAnalyzer.Discovery> declarations, GraphPointBindings.Result prepared,
+      ScenarioPlanning.Projection scenario) {}
 
   private final GraphDraftStore drafts;
   private final GraphSaveStore intents;
@@ -108,10 +111,27 @@ public final class GraphWorkbenchService {
   private final Duration budget;
   private final GraphPointBindings points;
   private final ScenarioService scenarios;
+  private final ScenarioPlanning forms;
 
   public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
       HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
       GraphPlanningProfile profile,Duration budget,GraphPointBindings points, ScenarioService scenarios) {
+    this(drafts, intents, saves, packages, semantic, planner, profile, budget, points, scenarios, () -> "[]");
+  }
+
+  public GraphWorkbenchService(GraphDraftStore drafts, GraphSaveStore intents, GraphSaveCoordinator saves,
+      HttpPackagePlanningClient packages, GraphSemanticAnalyzer semantic, StagePlanner planner,
+      GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
+      java.util.function.Supplier<String> timeGrants) {
+    this(drafts, intents, saves, packages, semantic, planner, profile, budget, points, scenarios, timeGrants,
+        Optional.empty());
+  }
+
+  public GraphWorkbenchService(GraphDraftStore drafts, GraphSaveStore intents, GraphSaveCoordinator saves,
+      HttpPackagePlanningClient packages, GraphSemanticAnalyzer semantic, StagePlanner planner,
+      GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
+      java.util.function.Supplier<String> timeGrants, Optional<ScenarioWindowSource> sources) {
+    this.forms = new ScenarioPlanning(points, packages, semantic, budget, timeGrants, sources);
     this.scenarios = scenarios;
     this.points = points;
     this.drafts = drafts;
@@ -195,6 +215,37 @@ public final class GraphWorkbenchService {
         editingView(snapshot.analysisJson()), GraphDocuments.read(snapshot.analysisJson()).get("templateSource"));
   }
 
+  public DraftView revision(String bearer, String space, String graph, Revision revision) {
+    var actor = saves.authorize(bearer, space, false);
+    var snapshot = drafts.snapshot(actor, graph, revision);
+    return new DraftView(graph, revision.value(), snapshot.title(), snapshot.graphJson(), snapshot.editorStateJson(),
+        editingView(snapshot.analysisJson()), GraphDocuments.read(snapshot.analysisJson()).get("templateSource"));
+  }
+
+  public Object scenarioForms(String bearer, String space) {
+    saves.authorize(bearer, space, false);
+    return ScenarioForms.catalog();
+  }
+
+  public ScenarioForms.Form applyForm(String bearer, String space, String graph, JsonNode request)
+      throws InterruptedException {
+    var actor = saves.authorize(bearer, space, true);
+    GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
+    var expected = new Revision(GraphDocuments.string(request, "expectedRevision"));
+    current(actor, graph, expected);
+
+    PreparedGraphSnapshot template = null;
+    var ref = request.get("template");
+    if (!ref.isNull()) {
+      GraphDocuments.exact(ref, "graphId", "revision");
+      template = drafts.snapshot(actor, GraphDocuments.string(ref, "graphId"),
+          new Revision(GraphDocuments.string(ref, "revision")));
+    }
+    var result = forms.form(bearer, space, request, template);
+    current(actor, graph, expected);
+    return result;
+  }
+
   /** 打开草稿时从同一份已校验的冻结材料投影字段，避免重新执行插件或混用当前目录里的新包。 */
   private static JsonNode editingView(String stored) {
     var projection = GraphPlanStorage.view(stored);
@@ -234,7 +285,7 @@ public final class GraphWorkbenchService {
   public Preview preview(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
     var actor = saves.authorize(bearer,space,true);
     current(actor,graph,input.expected());
-    var result = analyze(bearer, space, input.graph(), input.terminals(), true);
+    var result = analyzeDraft(bearer, space, input, true);
     // 规划期间允许其他编辑者保存。不让迟到的分析继续声称基于当前修订。
     current(actor,graph,input.expected());
     return preview(graph, input, result);
@@ -246,7 +297,7 @@ public final class GraphWorkbenchService {
     var actor = saves.authorize(bearer, space, true);
     var base = current(actor, graph, input.expected()).snapshot();
 
-    var compiled = analyze(bearer, space, input.graph(), input.terminals(), true);
+    var compiled = analyzeDraft(bearer, space, input, true);
     var scope = points.pressureScope(bearer, new Identity(space), input.editorStateJson());
     var result = GraphExplanation.compare(preview(graph, input, compiled), input, base,
         compiled.plan(), compiled.declarations(), compiled.prepared().contexts(), scope);
@@ -258,7 +309,7 @@ public final class GraphWorkbenchService {
   private static Preview preview(String graph, DraftInput input, Analyzed result) {
     var fingerprint = PreparedGraphSnapshot.digest(List.of(graph,input.expected().value(),input.title(),
         input.graphJson(),input.editorStateJson())).value();
-    return new Preview(graph,input.saveId(),input.expected().value(),fingerprint,result.view());
+    return new Preview(graph,input.saveId(),input.expected().value(),fingerprint,result.view(),result.scenario());
   }
 
   /** 只读报告绑定明确修订。当前草稿指针、最新包和浏览器传来的分析均不能替代原材料。 */
@@ -474,6 +525,11 @@ public final class GraphWorkbenchService {
     PreparedGraphSnapshot prepared;
     try {
       var document = GraphPlanStorage.store(analysis.view(),analysis.plan());
+      if (analysis.scenario() != null && analysis.scenario().kind() == ScenarioForms.Kind.WINDOW
+          && "PRECHECKED".equals(analysis.scenario().status())
+          && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
+        document.put("scenarioTrialFingerprint", analysis.scenario().fingerprint());
+      }
       if (source != null) document.set("templateSource",source);
       prepared = input.withAnalysis(analysis.view().status(),document);
     } catch (IllegalArgumentException tooLarge) {
@@ -517,7 +573,56 @@ public final class GraphWorkbenchService {
   }
 
   private Analyzed analyze(String bearer,String space,DraftInput input) throws InterruptedException {
-    return analyze(bearer,space,input.graph(),input.terminals());
+    return analyzeDraft(bearer, space, input, false);
+  }
+
+  private Analyzed analyzeDraft(String bearer, String space, DraftInput input, boolean preview)
+      throws InterruptedException {
+    var scope = ScenarioForms.scope(input.editorStateJson());
+    if (scope == null) return analyze(bearer, space, input.graph(), input.terminals(), preview);
+
+    var result = forms.inspect(bearer, new Identity(space), input, scope);
+    var issues = result.issues();
+    boolean unavailable = issues.stream().anyMatch(issue -> Set.of("NODE_DISCOVERY_UNAVAILABLE",
+        "NODE_RESOLUTION_UNAVAILABLE").contains(issue.code()));
+    // 只持久化包配置证明和诊断。实时成员、点位和时间许可不写入草稿，更不能替代冻结执行计划。
+    var status = unavailable ? "FAILED" : result.projection().status().equals("BLOCKED") ? "INVALID" : "PARTIAL";
+    var view = new Analysis(status, issues, projectNodes(result.semantic(), preview), null);
+    var prepared = new GraphPointBindings.Result(result.contexts(), Map.of(), Map.of(), Map.of());
+    return new Analyzed(view, null, result.semantic().discovered(), prepared, result.projection());
+  }
+
+  /** 隔离宿主已取得调试权限。这里重新读取同一主体的图、资产、精确包和时间许可，不发放运行许可。 */
+  public ScenarioWindowSource.Checked recheckScenarioTrial(String bearer, GraphActor actor, String graph,
+      Revision revision, PreparedGraphSnapshot original) {
+    var reader = saves.authorize(bearer, actor.spaceId(), false);
+    if (!reader.tenantId().equals(actor.tenantId()) || !reader.orgId().equals(actor.orgId())
+        || !reader.spaceId().equals(actor.spaceId()) || !reader.actorId().equals(actor.actorId()))
+      throw new GraphException("ACCESS_DENIED", 403);
+    if (!current(reader, graph, revision).snapshot().equals(original))
+      throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
+    var scope = ScenarioForms.scope(original.editorStateJson());
+    var report = GraphDocuments.read(original.analysisJson());
+    if (scope == null || scope.selection().kind() != ScenarioForms.Kind.WINDOW
+        || !"PARTIAL".equals(original.analysisState()) || !report.hasNonNull("scenarioTrialFingerprint"))
+      throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
+
+    var input = GraphDocuments.input("trial", revision.value(), original.title(), original.graphJson(),
+        original.editorStateJson());
+    try {
+      var result = forms.inspect(bearer, new Identity(actor.spaceId()), input, scope);
+      if (result.issues().stream().anyMatch(issue -> "NODE_DISCOVERY_UNAVAILABLE".equals(issue.code())
+          || "NODE_RESOLUTION_UNAVAILABLE".equals(issue.code())))
+        throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+      if (result.source() == null || !"PRECHECKED".equals(result.projection().status())
+          || !GraphDocuments.string(report, "scenarioTrialFingerprint").equals(result.projection().fingerprint()))
+        throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);
+      current(reader, graph, revision);
+      return new ScenarioWindowSource.Checked(result.source(), result.semantic());
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
+    }
   }
 
   /** 单节点调试的三节点图沿用正式包解析、端口契约及阶段规划，不创建草稿或图用途。 */
@@ -541,7 +646,7 @@ public final class GraphWorkbenchService {
       boolean previewFields) throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
       return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
-          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of()));
+          List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of()), null);
     var spaceId = new Identity(space);
     var context = profile.context(spaceId);
     long deadline = System.nanoTime() + budget.toNanos();
@@ -570,10 +675,20 @@ public final class GraphWorkbenchService {
     for (var issue : generated.issues())
       if (!semanticErrors.contains(issue))
         issues.add(new Issue(issue.code(),"ERROR",issue.nodeId(),issue.edgeId(),issue.portId(),null));
+    var discovered = projectNodes(resolved, previewFields);
+    boolean unavailable = issues.stream().anyMatch(issue -> Set.of("NODE_DISCOVERY_UNAVAILABLE","NODE_RESOLUTION_UNAVAILABLE")
+        .contains(issue.code()));
+    var plan = generated.plan();
+    String state = unavailable ? "FAILED" : plan == null ? "INVALID" : "VALID";
+    return new Analyzed(new Analysis(state, List.copyOf(issues), discovered, plan == null ? null : project(plan)),
+        plan, resolved.discovered(), prepared, null);
+  }
+
+  private static List<Node> projectNodes(GraphSemanticAnalyzer.Result resolved, boolean previewFields) {
     var shapes = new TreeMap<String, io.gewu.platform.sdk.PortShape>();
     if (previewFields) resolved.discovered().forEach((id, n) -> shapes.put(id, n.ports()));
     var inputs = PortGuidance.candidates(shapes);
-    var discovered = resolved.discovered().values().stream().map(node -> new Node(node.nodeId(),node.binding().digest(),
+    return resolved.discovered().values().stream().map(node -> new Node(node.nodeId(),node.binding().digest(),
         Long.toString(node.binding().generation()),node.validationAttempt().value(),node.canonicalConfigJson(),
         node.ports().ports().stream().map(port -> {
           // 仅编辑期预览返回字段提示，保存材料和固定计划的编码不随页面调整。
@@ -582,12 +697,6 @@ public final class GraphWorkbenchService {
           return new Port(port.portId(), port.direction().name(), fields(contract),
               previewFields ? PortGuidance.project(node.nodeId(), port, contract, inputs) : null);
         }).toList())).toList();
-    boolean unavailable = issues.stream().anyMatch(issue -> Set.of("NODE_DISCOVERY_UNAVAILABLE","NODE_RESOLUTION_UNAVAILABLE")
-        .contains(issue.code()));
-    var plan = generated.plan();
-    String state = unavailable ? "FAILED" : plan == null ? "INVALID" : "VALID";
-    return new Analyzed(new Analysis(state, List.copyOf(issues), discovered, plan == null ? null : project(plan)),
-        plan, resolved.discovered(), prepared);
   }
 
   static Plan project(ExecutionPlan plan) {

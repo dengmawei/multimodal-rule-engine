@@ -1,0 +1,156 @@
+=== pre ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.492 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] --- surefire:3.5.4:test (default-test) @ package-service ---
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.662 s -- in io.gewu.platform.packages.admission.AdmissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.35 s -- in io.gewu.platform.packages.validation.SamplingPackageTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+[INFO] --- surefire:3.5.4:test (default-test) @ field-calculation-operators ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.911 s -- in io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 43.03 s -- in io.gewu.platform.worker.host.FieldPipelineIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 56.62 s -- in io.gewu.platform.worker.host.JointOutputIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ member-aggregation-operators ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.850 s -- in io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 124.6 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:43:15+08:00
+=== selected ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] --- surefire:3.5.4:test (default-test) @ field-calculation-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ member-aggregation-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ result-output-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ group-temperature-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ workbench-service ---
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ asset-service ---
+[INFO] --- surefire:3.5.4:test (default-test) @ control-service ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+[INFO] Tests run: 59, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T18:04:10+08:00
+=== verify ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+[INFO] Tests run: 168, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T18:06:59+08:00
+=== alarm-packages ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.322 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ package-service ---
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 56.17 s -- in io.gewu.platform.packages.validation.ManagedPackageServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ group-temperature-alarm-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ condition-routing-operators ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.42 s -- in io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in io.gewu.examples.conditions.ConditionTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ sustained-alarm-operator ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.80 s -- in io.gewu.examples.alarm.AlarmArchiveTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.357 s -- in io.gewu.examples.alarm.AlarmLifecycleTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ event-count-operator ---
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.650 s -- in io.gewu.examples.alarmmapping.AlarmEventMappingTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.50 s -- in io.gewu.examples.eventcount.ArchiveTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.282 s -- in io.gewu.examples.eventcount.EventCountTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T18:08:11+08:00
+=== route ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+original=28800001 cutoff=29100000 takeover=29160000 lookup=COMMITTED sequence=2,3 output=[6,7]
+trusted trace={sourceNodeId=Identity[value=left], sourcePortId=Identity[value=out]} wrong owner/port/archive/forged trace rejected
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.845 s -- in io.gewu.platform.worker.ingress.DerivedInboxTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.706 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T18:07:53+08:00
+=== candidate ===
+[INFO] --- surefire:3.5.4:test (default-test) @ contracts ---
+[INFO] --- surefire:3.5.4:test (default-test) @ operator-sdk ---
+[INFO] --- surefire:3.5.4:test (default-test) @ contract-json ---
+[INFO] --- surefire:3.5.4:test (default-test) @ plugin-verifier ---
+[INFO] --- surefire:3.5.4:test (default-test) @ execution-plan ---
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.199 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ service-http ---
+[INFO] --- surefire:3.5.4:test (default-test) @ field-calculation-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ member-aggregation-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ result-output-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ group-temperature-operators ---
+[INFO] --- surefire:3.5.4:test (default-test) @ workbench-service ---
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.941 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.596 s -- in io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ asset-service ---
+[INFO] --- surefire:3.5.4:test (default-test) @ control-service ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.447 s -- in io.gewu.platform.control.application.SamplingGateTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- surefire:3.5.4:test (default-test) @ period-aggregate-operator ---
+[INFO] --- surefire:3.5.4:test (default-test) @ worker-service ---
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.987 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.17 s -- in io.gewu.platform.worker.commit.PartitionProjectionIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.32 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.294 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 50.34 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.14 s -- in io.gewu.platform.worker.commit.SharedIngressIT
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.465 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.075 s -- in io.gewu.platform.worker.host.SamplingGraphIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in io.gewu.platform.worker.host.SamplingPackageIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.892 s -- in io.gewu.platform.worker.host.SamplingSchedulerIT
+original=28800001 cutoff=29100000 takeover=29160000 lookup=COMMITTED sequence=2,3 output=[6,7]
+trusted trace={sourceNodeId=Identity[value=left], sourcePortId=Identity[value=out]} wrong owner/port/archive/forged trace rejected
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.169 s -- in io.gewu.platform.worker.ingress.DerivedInboxTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.366 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.56 s -- in io.gewu.platform.worker.ingress.StageInboxIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.414 s -- in io.gewu.platform.worker.ingress.StageInboxTest
+[INFO] Tests run: 59, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T18:12:03+08:00
+=== sample regressions ===
+run.py --alarm exit 0
+run.py exit 0, Compare-Object -SyncWindow 0 on 12 lines against operator-examples/event-count/evidence/worker.txt returned no difference
+Ran 16 tests in 4.996s
+OK

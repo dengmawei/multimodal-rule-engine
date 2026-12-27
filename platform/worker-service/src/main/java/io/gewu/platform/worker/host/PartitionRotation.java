@@ -11,6 +11,11 @@ import java.util.Map;
 final class PartitionRotation<P> {
   private final Map<Identity, Space> spaces = new HashMap<>();
   private final ArrayDeque<Space> rotation = new ArrayDeque<>();
+  private final int maxBurst;
+
+  PartitionRotation() { this(Integer.MAX_VALUE); }
+
+  PartitionRotation(int maxBurst) { this.maxBurst = maxBurst; }
 
   private final class Space {
     final int limit;
@@ -28,7 +33,7 @@ final class PartitionRotation<P> {
           if (--run.remaining > 0) {
             order.addFirst(run);
           } else {
-            run.remaining = run.quota.weight();
+            run.remaining = run.burst();
             order.addLast(run);
           }
           return run;
@@ -45,12 +50,16 @@ final class PartitionRotation<P> {
     private final ArrayDeque<P> ready = new ArrayDeque<>();
     private int active;
     private int remaining;
+    private int registrations;
 
     private Run(Space space, Quota quota) {
       this.space = space;
       this.quota = quota;
-      remaining = quota.weight();
+      remaining = burst();
     }
+
+    private int burst() { return Math.min(maxBurst, quota.weight()); }
+    boolean minimumWeight() { return quota.weight() == 1; }
 
     void enqueue(P partition) { ready.addLast(partition); }
     void remove(P partition) { ready.remove(partition); }
@@ -72,11 +81,26 @@ final class PartitionRotation<P> {
       throw new IllegalArgumentException("WORKER_QUOTA_CONFLICT");
     }
 
-    return space.runs.computeIfAbsent(id.runScope(), key -> {
+    var registered = space.runs.computeIfAbsent(id.runScope(), key -> {
       var added = new Run(space, quota);
       space.order.addLast(added);
       return added;
     });
+    registered.registrations++;
+    return registered;
+  }
+
+  /** 只释放已停稳的分区。其他运行和同运行未停分区的轮转位置不变。 */
+  void unregister(Partition id) {
+    var space = spaces.get(id.spaceId());
+    var run = space.runs.get(id.runScope());
+    if (--run.registrations > 0) return;
+    space.runs.remove(id.runScope());
+    space.order.remove(run);
+    if (space.runs.isEmpty()) {
+      spaces.remove(id.spaceId());
+      rotation.remove(space);
+    }
   }
 
   P claim() {

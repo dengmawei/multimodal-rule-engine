@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** 一个运行串行接管各来源分区。原文、过滤决定与全部目标责任同批提交，目标确认另由目标日志持有。 */
-public final class IngressRun {
+public final class IngressRun implements IngressTarget.Source {
   public static final Identity VERSION = new Identity("shared-ingress-v1");
   public static final Identity TIMED_VERSION = new Identity("shared-ingress-v2");
 
@@ -105,7 +105,7 @@ public final class IngressRun {
     if (!head.equals(end)) throw new IllegalStateException("INGRESS_HEAD_CONFLICT");
   }
 
-  void requireAccess() {
+  @Override public void requireAccess() {
     if (stopped) throw new IllegalStateException("INGRESS_RECOVERY_REQUIRED");
     access.require(subscription, owner);
   }
@@ -262,12 +262,12 @@ public final class IngressRun {
     }
   }
 
-  void requireTarget(Partition target) {
+  @Override public void requireTarget(Partition target) {
     requireAccess();
     if (!partitions.contains(target)) throw new IllegalArgumentException("INGRESS_TARGET_MISMATCH");
   }
 
-  Optional<Event> input(Partition target, long position) {
+  @Override public Optional<Event> input(Partition target, long position) {
     requireAccess();
     synchronized (inputs) {
       var queue = inputs.getOrDefault(target, List.of());
@@ -276,7 +276,7 @@ public final class IngressRun {
   }
 
   /** 供目标日志的 Access.requireAccepted 在事务前后复核。仅准入由本入口独占的目标输入流。 */
-  public void requireAccepted(PartitionBatch batch) {
+  @Override public void requireAccepted(PartitionBatch batch) {
     var target = batch.writer().partition();
     requireTarget(target);
     for (var step : batch.steps()) {

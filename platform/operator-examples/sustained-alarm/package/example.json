@@ -1,0 +1,13 @@
+{
+  "kind": "group-temperature-snapshot",
+  "definitionId": "high-temperature",
+  "definitionVersion": "1",
+  "ruleVersion": "1",
+  "policy": "STRICT",
+  "evidence": "INTERVAL",
+  "members": "STABLE",
+  "trigger": "hot",
+  "triggerSeconds": 60,
+  "recovery": "cool",
+  "recoverySeconds": 30
+}

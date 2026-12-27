@@ -411,6 +411,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     </template>
   </RuleViews>
   <GraphWorkspace ref="graphView" :key="graphGeneration" @visit="visits.visit" @denied="forgetGraph"
+    :view="ruleTab"
     @scenarios="openSection('scenarios',$event)"
     :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
     :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>

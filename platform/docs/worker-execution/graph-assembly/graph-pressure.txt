@@ -1,0 +1,58 @@
+pressure sdk=sha256:b446c94ecb6f3308b2ae4ce3226832ec864300812c0e9da6024d4bd0dec373ee frozen=sha256:7ccc9f853c1d96c4a56a9407e4b5b5043db2da6565ca35dcc816f16551596ce5 admission=sha256:b9126975c0bfa45677861da8fdce3553797d6d59ee348b8dd4b1530c94c2b6cb
+source=sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57
+join=sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198
+calc=sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e
+each=sha256:ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5
+source offset=0 {"properties":{"inlet":0.5,"outlet":1.2},"timestamp":1000,"deviceId":"device.P101"}
+source offset=1 {"properties":{"inlet":0.55,"outlet":1.35},"timestamp":3000,"deviceId":"device.P101"}
+source offset=2 {"properties":{"inlet":0.6,"outlet":1.35},"timestamp":4000,"deviceId":"device.P101"}
+source offset=3 {"properties":{"inlet":0.6,"outlet":1.35},"timestamp":6000,"deviceId":"device.P101"}
+source offset=4 {"properties":{"inlet":0.65,"outlet":1.5},"timestamp":8000,"deviceId":"device.P101"}
+join Redis rebuilt epoch=1 cells=1 at=3 checkpoint=sha256:40edb6b57f4fc0733829e84d1cd9030647382c449182b743157f43ecc6e4df53
+period UNKNOWN before install next=3 STOPPED attempt=debb9a1d-44fc-4ece-9f59-323f06127898
+lookup ingress COMMITTED seq=3 attempt=fb8d7e70-7401-4ba7-b6d5-dadeb0b9080e
+lookup source COMMITTED seq=3 attempt=5da1d3bd-150d-4e79-96ce-185bab529986
+source epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=0 handoff=1 emitted=[source.inlet/INPUT@1000/output-7be2c17dba51fe838afed4480977f9fe56923dd1a9eaa0042aaf1236b93c365a, source.outlet/INPUT@1000/output-7b46419d5cd11ad5198665360bbdf97aba09f41411615f3b84df106f475aee05] out=[] commit=sha256:93d64e0218427e8f3ee5da82d89ebe44f95b4ead6c0d145bd48aac188fedb1d1
+source epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=0 handoff=1 emitted=[source.inlet/INPUT@3000/output-c3d6bec508794527f704eb366ae6b30f02687384f7e3459a7e31967fd22ed726, source.outlet/INPUT@3000/output-a07f6f5f3d4b57a14a5d6735b4ca858dbbcef352a9184594966cbdb757a912cd] out=[] commit=sha256:60371eabaca562204e5c370964362d5413a2545ae0c1f1a536071aeedbe76728
+source epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=0 handoff=1 emitted=[source.inlet/INPUT@4000/output-8899062d58ddde4200d2653b8cf9a6a2625d911a5fec3dcc10e1f226e0c18f26, source.outlet/INPUT@4000/output-44bad8c563f1bf5ff8bdea5ca173073e904cb60dbbd1ed7c09f2d2739d437a5f] out=[] commit=sha256:d49348415f71c3c2f12816db3dabe648310a2e8463d61ead9945f924b744ca4d
+source epoch=2 seq=4 INPUT key=P101 offset=3 next=4 states=0 handoff=1 emitted=[source.inlet/INPUT@6000/output-077d19d0498f74a83b6fa0cd8e7e06470a570619e6b62b9bc64bc1bbe254d38e, source.outlet/INPUT@6000/output-c6eefc8bf07551b444348ba8f75da1101000281f6a7ec32ab96010ba40b14f15] out=[] commit=sha256:8a3f9d826919eb08d44e69eaaaaf44e7c643d2a1d96d07fe64c386d9b6f80a11
+source epoch=2 seq=5 INPUT key=P101 offset=4 next=5 states=0 handoff=1 emitted=[source.inlet/INPUT@8000/output-8406a371f3c5cf26961f47de89e30f2ea48b8b286335bf1c8589748bc2fb6d8c, source.outlet/INPUT@8000/output-f47c8b272bf03dff2739648b9d35f55192f23f5eb8d3b30f2040520284fd164a] out=[] commit=sha256:8d8f9f8444c667bef2dcb3d35e048bc83077419ca2901fcd14ee96943dc07ec0
+lookup inbox-join COMMITTED seq=3 attempt=a8b98f4b-07dd-4f79-bf2c-83cd9a293acb
+lookup join COMMITTED seq=3 attempt=46420f7e-a0a7-4384-9534-7fda851d227a
+join Redis rebuilt epoch=2 cells=1 at=5 checkpoint=sha256:c2d7e10a9e95c464e2eec312948156a180a00ea8f9f2f029178c1f8c1b09a0b5
+join epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=1 handoff=1 emitted=[join.row/ROW@1000/output-37f1d58b058d6364ca3e9c69c0f9b0687d9ba6d898337bd87e1d6fe6f6cb92f9] out=[] commit=sha256:2047da947b41a9cf89ba0a621bc310e8a1a34382075b05d749b5e8dd1979677a
+join epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=1 handoff=1 emitted=[join.row/ROW@3000/output-e0c5e51f1b495a9120fe88f5e3d96996ff57952c1636675cf78eb339f25dc4e9] out=[] commit=sha256:80d14cb73529c45ef86e2a8576563462d73eca4ecbfe7ea558858a75008046b0
+join epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=1 handoff=1 emitted=[join.row/ROW@4000/output-7e8936c1e034bcfc11e4bc1c73e9d2e414115ee0846dd060665c4adb4be24b6d] out=[] commit=sha256:78e94bf6b2acc29ebcc2575803b88219646147298b6c60246182c2318b647eb2
+join epoch=2 seq=4 INPUT key=P101 offset=3 next=4 states=1 handoff=1 emitted=[join.row/ROW@6000/output-f269b37844de0af9c842c4cc26dc92df4a93e12ac16ed1c95a954795d16c48ec] out=[] commit=sha256:51fe4c1561fe55bc72360af41afb086d5e45e4217f49a9ff26f23bda54e5020a
+join epoch=2 seq=5 INPUT key=P101 offset=4 next=5 states=1 handoff=1 emitted=[join.row/ROW@8000/output-91c470878def7ed9e8f5dd6b42a62c81ddea3258939086367668fa338e3b45a4] out=[] commit=sha256:cbce21ff6c47787409351ccb9333bc978ab0dcc56988cdb53a74ac84411cd00b
+lookup inbox-calc COMMITTED seq=3 attempt=38fee33f-226f-4aa2-8512-45ac56f9be4b
+lookup calc COMMITTED seq=3 attempt=36b22b58-3c3d-4334-a726-934105c61c82
+calc epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=0 handoff=3 emitted=[calc.row/ROW@1000/output-d7325fd59b4a573d2d7fdbf4200390a3b60a87e5d196a34386cee4199f3457d3] out=[] commit=sha256:ac5b8641034fafe3c5db65ac328a51f125ca0e62370bc61e909f38e4abeda03d
+calc epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=0 handoff=3 emitted=[calc.row/ROW@3000/output-94a42aa2b1f817b4a16805052723f6d9fdd0e1f4401c34a1828bca797012e26a] out=[] commit=sha256:3207368532017143ea68604b34bebd86bc418e564f8e3d54bf4a004f66e883f7
+calc epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=0 handoff=3 emitted=[calc.row/ROW@4000/output-582b935615723507da9d7ad714d7b868da25e645f144683b2c7dc51b35ca1798] out=[] commit=sha256:bdafeedb229828be3f242b7401f09bfb73720b3bf1d643a8a526c4fc434ad487
+calc epoch=2 seq=4 INPUT key=P101 offset=3 next=4 states=0 handoff=3 emitted=[calc.row/ROW@6000/output-54ec1cbda5b3f03cf29523c418ba636ccdd3691ab8635fc6ac0df4be2e24d51f] out=[] commit=sha256:1b0769ed0082bbe819c5ea60a4d17eea57123db5ac2e5a52fca68dec44aced22
+calc epoch=2 seq=5 INPUT key=P101 offset=4 next=5 states=0 handoff=3 emitted=[calc.row/ROW@8000/output-56545e05c150716ef3fe60186306916bacece0ed7cec88dc8b1f547c8ccf1051] out=[] commit=sha256:457f9dd7d865846b045cc7ff7eebbe3e2cf9118bcc7b7e14b996f15e4d3fb10e
+lookup inbox-each COMMITTED seq=3 attempt=e6a8ed63-5279-459b-bd37-9ae3d06409a3
+lookup each COMMITTED seq=3 attempt=5a4cde4b-6560-413a-bdb1-600a79363062
+each epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=1 handoff=0 emitted=[] out=[0.7/effect-3d431015e973b9c2be827a92b845e028f8609fd320255be0c681a1f14a4e9dff] commit=sha256:d629f0363bd82613c57d351f640c69343bd23c70a89c80bcf913e53d47aff71a
+each epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=1 handoff=0 emitted=[] out=[0.8/effect-5bdd8a48afe4b13858723e3a3283b3a5ee14fa1bf1ff789b63c147dd9510bc34] commit=sha256:4d4d2ca421219189a2bd75ee056af2cb3a6704c29643ccb518b412bcbe2feeac
+each epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=1 handoff=0 emitted=[] out=[0.75/effect-dadb9d7ee83b230b245598307ffd4e1937f57aeed8cad8bab6a656d6cadeae29] commit=sha256:fb5da52bad567b709ba23a5911926a247f43e6d56a0e4101c8194e75feda54f5
+each epoch=2 seq=4 INPUT key=P101 offset=3 next=4 states=1 handoff=0 emitted=[] out=[0.75/effect-8ea109399740a7fd8685f06841da1670218566f24dea8120e1d0438e9310e944] commit=sha256:fcca80bbcfb80fc36d2795ef37369657dddda6a47991321a406f19fc3e722ea8
+each epoch=2 seq=5 INPUT key=P101 offset=4 next=5 states=1 handoff=0 emitted=[] out=[0.85/effect-a2d14b3a0d76777c5d1e50c2ae37dbe09730e019bcbbf666dafb13a8fc6fc628] commit=sha256:ba93900b16e35b02a2081d9e5fdc30e8431212109fce4be89b1e003d052d26e5
+lookup inbox-change COMMITTED seq=3 attempt=66e3e028-c28b-4029-b926-2c049c884550
+lookup change COMMITTED seq=3 attempt=603beec8-c873-4168-9d79-1ab137604749
+change epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=1 handoff=0 emitted=[] out=[0.7/effect-50ed604228f031498fc596d83a63950e83f5a6403819fae46d303b9bbedee0b8] commit=sha256:86651559ab91395746aeadce56194c4acf444b235623a71cf84435ecb30971dd
+change epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=1 handoff=0 emitted=[] out=[0.8/effect-d092651b8bece856eb10a3a4099cc4b29b4ed9e141ec64c1b0d13f320aa6eed4] commit=sha256:3e3c8fcb6cf5ed0c6b76c05f70e0db232ab01791426c02a34dfae0d7d94c5f9c
+change epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=1 handoff=0 emitted=[] out=[0.75/effect-2da2d12d262d78ea2930509606071b5ed0b9219a08f8043dc0c10b77d5f988af] commit=sha256:f730c18dc6d142fefdac4a285f617409aebe79008831793b6c7b3aad530880c3
+change epoch=2 seq=4 INPUT key=P101 offset=3 next=4 states=1 handoff=0 emitted=[] out=[] commit=sha256:0126335ab76be79a7219161a08d6e54d30575a2d1e4b699e9539d05aeebe2b5c
+change epoch=2 seq=5 INPUT key=P101 offset=4 next=5 states=1 handoff=0 emitted=[] out=[0.85/effect-92894ad557a9ff2de684fea0f45a2f64177496f78e4600d4572b4b924a50e1a7] commit=sha256:615730af8e70df4eb33dc3efdfcf716bcc150b6d275cce09b267c7948fcdaf2f
+lookup inbox-period COMMITTED seq=3 attempt=294edc92-2d9f-495f-bfe1-fbc8135cd917
+lookup period COMMITTED seq=4 attempt=debb9a1d-44fc-4ece-9f59-323f06127898
+period epoch=1 seq=1 INPUT key=P101 offset=0 next=1 states=1 handoff=0 emitted=[] out=[] commit=sha256:ea2b49384d23110df9cc044317b446018451857139eb99d2c8e9b03e62773b52
+period epoch=1 seq=2 INPUT key=P101 offset=1 next=2 states=1 handoff=0 emitted=[] out=[] commit=sha256:451b5f287d41f9bf45dc64c7bc3c5f1647257c41bc989653aa9eadc4e9bfb96c
+period epoch=1 seq=3 INPUT key=P101 offset=2 next=3 states=1 handoff=0 emitted=[] out=[] commit=sha256:519e83f8d7def87a07265c3b767b3f8acb757edd591028ad6bfe4fc81a31b69c
+period epoch=1 seq=4 TIMER key=P101 offset=5000 next=3 states=1 handoff=0 emitted=[] out=[0.75/effect-fae6cbc97097e4dfe707835be0d5021bd3d235dd92bf78e16d0de63ecd8334dc] commit=sha256:2b7b0b315fb17339b9c51c85dc103d1d19a7aae814d07f39daa60ceb0fb47900
+period epoch=2 seq=5 INPUT key=P101 offset=3 next=4 states=1 handoff=0 emitted=[] out=[] commit=sha256:c7c04abcd820e9a38e32498cdfd86deb99eba94f0bda3a3079cbd9d63c029688
+period epoch=2 seq=6 INPUT key=P101 offset=4 next=5 states=1 handoff=0 emitted=[] out=[] commit=sha256:e8e29a0447ad7063694cd8c7b938d0487a93081a5b246f24b592232f834ad532
+period epoch=2 seq=7 TIMER key=P101 offset=10000 next=5 states=1 handoff=0 emitted=[] out=[0.85/effect-4b12a30f194dd3287b152bcba55e051e791614636b9320b33565d7d9b71a99b3] commit=sha256:bb97990d4a2cb1f7d26dfa835b516a6219f6f8e4fe1bde0034938ce594770dd3
+verified={change=[0.7, 0.8, 0.75, 0.85], each=[0.7, 0.8, 0.75, 0.75, 0.85], period=[0.75, 0.85]} uniqueEffects=11

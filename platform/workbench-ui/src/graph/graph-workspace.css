@@ -50,6 +50,9 @@
 .graph-package span{color:var(--cyan);font-size:17px}
 .graph-package:active{cursor:grabbing}
 .graph-palette small{display:block;margin:10px 0}
+.graph-package .usage{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.downstream{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.downstream .text-button{font-size:inherit;margin-left:5px;white-space:normal;overflow-wrap:anywhere}
 .graph-surface{overflow:auto;height:max(360px,57vh);background:var(--canvas)}
 .graph-canvas{position:relative;min-width:100%;min-height:100%;background-image:radial-gradient(var(--dot) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px,100px 100px,100px 100px;background-position:0 0,10px 10px,10px 10px}
 .graph-empty{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(90%,430px);text-align:center}
