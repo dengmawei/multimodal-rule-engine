@@ -49,3 +49,29 @@ python -B -X utf8 build-support/local-integration/window_services.py --mysql $en
 ~~~
 
 NACOS_JAR 指 Nacos 发行包 target/nacos-server.jar，保留同版 conf/application.properties。MinIO 使用独立可执行文件，每轮随机桶前缀。工作台保存的新窗口仍为 PARTIAL，只允许原修订隔离试算。任何步骤连接失败或未达到断言，脚本非零退出。执行前请为每次报告选择新路径，不能把旧文件当成本轮结果。
+
+## 采样发布与固定会话
+
+以下命令使用本轮临时 Nacos 分组、MinIO 桶、回环接收端和随机 Kafka 主题。运行前先生成 field-calculation 和 member-aggregation 的 2.0.0 归档、result-output.zip，确认安装及受信摘要。服务启动后不要同时重打包正在加载的 JAR。脚本逐项核对图版本、未授权拒绝、授权后的计划指纹、原命令、当前运行与分区编译。报告只在全部步骤成功后写出。
+
+~~~powershell
+python -B -X utf8 operator-examples/result-output/package-operator.py
+python -B -X utf8 operator-examples/result-output/verify/joint/confirm.py
+mvn.cmd -B -ntp -pl operator-examples/member-aggregation -am -Pfield-pipeline,member-pipeline test "-Dtest=ArchiveTest,MemberPipelineIT,FieldPipelineIT" "-Dsurefire.failIfNoSpecifiedTests=false"
+$sampling = 'build-support/local-integration/sampling_services.py'
+$deps = @('--mysql', $env:MYSQLD, '--kafka', $env:GEWU_JOURNAL_KAFKA_LIBS, '--minio', $env:MINIO_EXE, '--nacos', $env:NACOS_JAR)
+python -B -X utf8 $sampling @deps --scenario PRESSURE --report target/pressure.json
+python -B -X utf8 $sampling @deps --scenario REALTIME --report target/realtime.json
+python -B -X utf8 control-service/src/test/scenarios/sampling-admission/verify.py --mysql $env:MYSQLD
+mvn.cmd -B -ntp -pl worker-service -am test "-Dtest=RuntimeSamplingGraphKafkaIT,PointSubscriptionTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+~~~
+
+工作台安装审批由 profile-file 精确绑定来源、算子与逐目标输出包。多角色模型从冻结回执取得 groupId、revision、contentDigest，经审批引用逐次按用户授权核读正文。先登记无绑定的输出业务点，再冻结输入、保存模板及 publicationPanel。发布新增测点会推进机组版本，此时须重读原始绑定并重新审批。不能代用户更新旧草稿或授权。
+
+Nacos 的 gewu.graph-workbench.sampling-publications 默认为空。每条 Grant 固定 tenantId、orgId、spaceId、actorId、graphId、graphRevision、bindingDigest、snapshotDigest、输出 packageDigest、generation、directoryRevision、createAssets 与 expiresAtMillis。createAssets 是目标至拟新增资产 ID 列表的映射，已有业务点使用空对象。精确目录与拟建选择不能免除实际写权、防环、RUN 引用和持有者核验。
+
+1. GET /api/workbench/spaces/{space}/graphs/{graph}/revisions/{revision}/scenario-publication 取得 graphId、graphRevision、planFingerprint。只支持已授权的压差或实时均温原修订。要求图主可写，原草稿仍为 PARTIAL，通用启动继续拒绝。
+2. POST /api/control/spaces/{space}/point-rules/{graph}/commands 使用上述三个字段，附 action、requestId、controlRevision。PUBLISH 使用当前修订，确认后再以新请求号和新控制修订 START。提交未知时仅 GET 同路径追加 /{requestId} 查原决定。GET /api/control/spaces/{space}/point-rules/{graph} 查看当前运行。RUNNING 证明固定会话激活，交付与订阅需分别核账。
+3. GET /api/control/spaces/{space}/point-rules/{graph}/runtime-plan 核对运行版、分区摘要、编译指纹与各阶段分区及键数。Nacos 的 gewu.run-start.sampling-runtime-profile 为空时拒绝。按 sampling_services.py 中 PROFILE 声明真实分区与单键预算、能力、资源类、编码格式和恢复能力。该接口不会发放写权或返回包回执。包服务必须启用 run-references、run-materials 和独立工作目录，固定 Worker 仅使用获授 RUN_MATERIAL_READ 的服务身份。
+
+回归样本见 [联验记录](verification.md)。受控 Kafka 写点用独立主题、独立写者、下游订阅运行及历史读权查证。点目标只接受已登记交付责任，不能把 HTTP 确认或上游计算进度投影为订阅确认。

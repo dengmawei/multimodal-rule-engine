@@ -126,7 +126,10 @@ public final class SamplingPublication {
   Prepared verify(GraphActor actor, String graph, Revision revision, PreparedGraphSnapshot draft,
                   DraftInput original, Expansion expansion, ExecutionPlan plan, GraphPointBindings.Result resources,
                   Grant grant, SamplingAdmission admission) {
-    require(plan != null && SamplingPlan.uses(plan) && resources.sampling().size() == 1);
+    // 输入和成员关系有各自的投影摘要，二者必须回指同一份已核权的资产快照。
+    var snapshots = resources.sampling().values().stream().map(MultiRoleSnapshot::ref)
+        .distinct().toList();
+    require(plan != null && SamplingPlan.uses(plan) && snapshots.size() == 1);
     var snapshot = resources.sampling().values().iterator().next();
     require(snapshot.ref().contentDigest().value().equals(grant.snapshotDigest())
         && actor.spaceId().equals(snapshot.ref().spaceId().value()));

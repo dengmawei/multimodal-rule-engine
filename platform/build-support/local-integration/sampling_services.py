@@ -168,7 +168,14 @@ def exercise(env):
         "worker.id": "pressure-worker", "control.token": worker_key, "packages.token": tokens["worker"],
         "workspace.directory": workspace.as_posix(), "command.capacity": 1,
         "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
-    _, worker = registry.service("worker", """gewu.worker-preparation.enabled=true
+    worker_limits = """gewu.worker-runtime.enabled=true
+gewu.worker-runtime.control-service-id=control-service
+gewu.worker-runtime.slots=8
+gewu.worker-runtime.state-bytes=16777216
+gewu.worker-runtime.timers=2048
+gewu.worker-runtime.recovery-bytes=16777216
+""" if env.tools.managed else ""
+    _, worker = registry.service("worker", worker_limits + """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
 gewu.worker-preparation.point-capabilities=""" + ",".join(CAPS) + "\n",
                                  {"gewu.worker-preparation.runtime-file": runtime.as_posix()})
@@ -183,6 +190,7 @@ gewu.run-start.sampling-runtime-profile={encode(PROFILE)}
 gewu.run-start.point-worker-grant={space}/pressure-worker/{identity["identity"]["sdkDigest"]}
 """, {"workbench.token": bridge, "worker.token": worker_key, "worker.origin": f"http://{HOST}:{worker}",
       "request.timeout-millis": 60000} | creds)
+    control_process = env.children[-1]
     directory, ref = assets(api, tokens, topic, space)
     env.record("snapshot", directoryRevision=directory, ref=ref)
     rows = targets(space)
@@ -265,6 +273,39 @@ gewu.run-preparation.enabled=true
           and len(plan["stages"]) == 3 + len(rows)
           and all(s["partitions"] == 1 and s["keys"] >= 1 for s in plan["stages"]), "admission drift")
     env.record("runtimePlan", **plan)
+    if not env.tools.managed:
+        return
+
+    # 授权对象必须是刚刚在控制库落定的真实运行号，不能配置通配符。
+    rules = "stage-planner-v1"
+    operation = current["operationId"]
+    policy = dict(tenantId="local", orgId="lab", spaceId=space, serviceActor="control",
+                  actorId="reviewer", ruleId=rules, runId=operation, operations=["START", "REVOKE"],
+                  expiresAtMillis=int(time.time() * 1000) + 600000)
+    stop(control_process)
+    params = dict(dataId="control-service.properties", group=registry.group)
+    content = registry.configs[params["dataId"]] + f"""gewu.managed-runs.enabled=true
+gewu.managed-runs.sampling-enabled=true
+gewu.managed-runs.grants={encode([policy])}
+"""
+    check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "policy")
+    registry.wait_config(params, content)
+    env.start("control-service", control_process.args, api, cwd=env.root / "control-service")
+    registry.registered("control-service", api)
+    check(control("/runtime-plan") == plan, "plan changed after restart")
+    route = "/api/control/spaces/" + space + "/rules/" + rules + "/managed-runs/" + operation
+    intent = dict(revision="0", operation="START", confirmed=True, version=plan["version"],
+                  fingerprint=plan["compiledFingerprint"])
+    path = "/commands/prepare"
+    signed = control(path, intent)
+    check(signed == control(path) and signed["result"] == "START", "not signed")
+    view = control("")
+    check(view["revision"] == "1" and view["activeVersion"] == plan["version"] and not view["interrupted"]
+          and view["origins"] == signed["atDecision"]["origins"]
+          and {row["stage"] for row in view["origins"]} == {row["stageId"] for row in plan["stages"]}
+          and all(row["partition"] == "p0" and row["inheritedSequence"] == "0"
+                  and int(row["epoch"]) > 0 for row in view["origins"]), "unexpected grant")
+    env.record("signed", **signed)
 
 
 if __name__ == "__main__":
@@ -272,6 +313,7 @@ if __name__ == "__main__":
     for name in ("mysql", "nacos", "minio", "kafka", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME"], default="PRESSURE")
+    parser.add_argument("--managed", action="store_true")
     args = parser.parse_args()
     SCENARIO = args.scenario
     REALTIME = SCENARIO == "REALTIME"

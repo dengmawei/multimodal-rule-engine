@@ -1,0 +1,25 @@
+{
+  "requestId": "missing",
+  "operation": "START",
+  "requestedRevision": "0",
+  "requestedVersion": "v1",
+  "result": "START",
+  "atDecision": {
+    "revision": "1",
+    "activeVersion": "v1",
+    "interrupted": false,
+    "origins": [
+      {
+        "stage": "report",
+        "partition": "p0",
+        "epoch": "1",
+        "inheritedSequence": "0",
+        "activeAlarms": [],
+        "openWindows": [],
+        "pendingDelivery": false,
+        "pendingHandoff": false
+      }
+    ],
+    "allowedOperations": []
+  }
+}
