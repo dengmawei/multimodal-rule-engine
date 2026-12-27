@@ -1,0 +1,94 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"direction\\\":\\\"IMPORT\\\",\\\"field\\\":\\\"power\\\",\\\"offsetMillis\\\":0,\\\"periodMillis\\\":1.8E+6,\\\"validForMillis\\\":9E+5}\",\"nodeId\":\"integral\",\"operatorType\":\"gewu.industrial.power-integral\",\"packageDigest\":\"sha256:e42a1e8bdf24e1c5086a1aa5bdbc46b7eb8541f52c23b524b75edf49e05824d1\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:7e2c94d18fc175e507b7412f34c2ee2feb695984a5493ac15546469b312dbaa2\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"POWER\",\"roles\":{\"power\":\"power\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":null},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "gewu.industrial.power-integral": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:e42a1e8bdf24e1c5086a1aa5bdbc46b7eb8541f52c23b524b75edf49e05824d1"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "POWER",
+      "groupId": "U01",
+      "roles": {
+        "power": "power"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": null
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "POWER",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:7e2c94d18fc175e507b7412f34c2ee2feb695984a5493ac15546469b312dbaa2",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "power",
+        "businessPointId": "P1.power",
+        "deviceId": "dP1",
+        "fieldPath": "properties.power",
+        "type": "FLOAT64",
+        "unit": "kW",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.power"
+      },
+      {
+        "member": "P2",
+        "role": "power",
+        "businessPointId": "P2.power",
+        "deviceId": "dP2",
+        "fieldPath": "properties.power",
+        "type": "FLOAT64",
+        "unit": "kW",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.power"
+      }
+    ],
+    "calendar": null,
+    "periods": [],
+    "capabilities": [
+      "KEYED_STATE_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
+      "PORT_DISCOVERY_V1"
+    ],
+    "clocks": {
+      "integral": "EVENT_TIME"
+    },
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:e7af99521d08e35f6f1a64f88bf63cfe9f92b7a87fa7214e5cf444726edd3218"
+  }
+}

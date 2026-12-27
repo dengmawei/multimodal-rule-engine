@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.workbench.preview.persistence.GraphIsolatedTrialMapper">
+  <sql id="scope">
+    tenant_id=#{a.tenantId} AND org_id=#{a.orgId} AND space_id=#{a.spaceId} AND actor_id=#{a.actorId}
+  </sql>
+  <select id="byRequest" resultType="string">
+    SELECT evidence FROM rule_isolated_trial WHERE <include refid="scope"/> AND request_id=#{id}
+    <if test="locked">FOR UPDATE</if>
+  </select>
+  <select id="byReport" resultType="string">
+    SELECT evidence FROM rule_isolated_trial WHERE <include refid="scope"/> AND report_id=#{id}
+  </select>
+  <insert id="record">
+    INSERT INTO rule_isolated_trial(tenant_id,org_id,space_id,actor_id,request_id,report_id,evidence)
+    VALUES(#{a.tenantId},#{a.orgId},#{a.spaceId},#{a.actorId},#{request},#{report},#{document})
+    ON DUPLICATE KEY UPDATE report_id=report_id
+  </insert>
+</mapper>

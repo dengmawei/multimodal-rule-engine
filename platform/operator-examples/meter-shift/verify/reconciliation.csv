@@ -1,0 +1,5 @@
+case,shift1_kWh,shift2_kWh,shift3_kWh,assigned_kWh,unallocated_kWh,after_cutoff_kWh,unknown_minutes,direct_day_known_kWh,direct_day_full_kWh
+shifts-normal,86,114,60,260,,,,260,260
+shifts-missing,80,100,60,240,20,,,260,260
+shifts-late,80,114,60,254,,6,,260,260
+shifts-replacement,80,100,60,240,,,20,240,

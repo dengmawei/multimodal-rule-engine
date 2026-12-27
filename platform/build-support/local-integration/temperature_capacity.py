@@ -33,7 +33,7 @@ def class_digest(module):
     return digest.hexdigest()
 
 
-def compile_probe(tmp):
+def compile_probe(tmp, extra_sources=()):
     worker = ROOT / "worker-service/target"
     report, = (worker / "surefire-reports").glob("TEST-*.HttpDeliveryTest.xml")
     suite = ET.parse(report).getroot()
@@ -44,7 +44,7 @@ def compile_probe(tmp):
     args = tmp / "classes.args"
     args.write_text('-cp "' + os.pathsep.join(map(str, paths)).replace("\\", "/") + '"', encoding="utf8")
     subprocess.run(["javac", "--release", "17", "-encoding", "UTF-8", "@" + str(args),
-                    "-d", tmp, *SOURCES], cwd=ROOT, check=True)
+                    "-d", tmp, *SOURCES, *extra_sources], cwd=ROOT, check=True)
     return "@" + str(args)
 
 

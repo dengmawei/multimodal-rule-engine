@@ -80,6 +80,12 @@ public final class GraphSemanticAnalyzer {
   }
 
   Result analyze(LogicalGraph graph, NodePlanner planner, Map<String, Issue> failures) throws InterruptedException {
+    return analyze(graph, planner, failures, Map.of());
+  }
+
+  /** 场景预检可从已核验字段推导入口契约。它仅用于检查算子链，不构成正式来源包或执行证据。 */
+  Result analyze(LogicalGraph graph, NodePlanner planner, Map<String, Issue> failures,
+      Map<String, EventContract> boundaries) throws InterruptedException {
     var topology = structure.analyze(graph);
     var issues = new LinkedHashSet<Issue>();
     for (var issue : topology.issues())
@@ -103,14 +109,14 @@ public final class GraphSemanticAnalyzer {
       var proof = discover(node, planner, issues);
       if (proof != null) frozen.put(node.nodeId(), proof);
     }
-    var connections = connect(graph, topology, frozen, issues);
+    var connections = connect(graph, topology, frozen, issues, boundaries);
     var resolved = new LinkedHashMap<String, ResolvedNode>();
     var edgeContracts = new LinkedHashMap<String, EventContract>();
     for (String node : topology.order()) {
       var proof = frozen.get(node);
       if (proof == null) continue;
       var incoming = connections.incoming().getOrDefault(node, List.of());
-      var inputs = inputs(node, proof, incoming, resolved, edgeContracts, issues);
+      var inputs = inputs(node, proof, incoming, resolved, edgeContracts, issues, boundaries.get(node));
       if (inputs == null || connections.blocked().contains(node) || failures.containsKey(node)) continue;
       var value = resolve(node, proof, inputs, planner, issues);
       if (value != null) resolved.put(node, value);
@@ -146,12 +152,13 @@ public final class GraphSemanticAnalyzer {
   }
 
   private static Connections connect(LogicalGraph graph, GraphStructureAnalyzer.Result topology,
-      Map<String, Frozen> frozen, Set<Issue> issues) {
+      Map<String, Frozen> frozen, Set<Issue> issues, Map<String, EventContract> boundaries) {
     var incoming = new HashMap<String, List<Edge>>();
     var blocked = new HashSet<String>();
     var invalidInputs = new HashSet<Endpoint>();
     var connectedIds = new HashSet<>(topology.edges().stream().map(Edge::edgeId).toList());
     var counts = new HashMap<Endpoint, Integer>();
+    boundaries.keySet().forEach(id -> counts.put(new Endpoint(id, "in"), 1));
     var uncertain = new HashMap<Endpoint, Integer>();
     for (var edge : graph.edges().stream().sorted(GraphStructureAnalyzer.EDGE_ORDER).toList()) {
       var source = checkPort(frozen, issues, edge.from(), edge.edgeId(), PortContract.Direction.OUTPUT);
@@ -197,8 +204,19 @@ public final class GraphSemanticAnalyzer {
   }
 
   private static InputContracts inputs(String node, Frozen proof, List<Edge> incoming,
-      Map<String, ResolvedNode> resolved, Map<String, EventContract> edgeContracts, Set<Issue> issues) {
+      Map<String, ResolvedNode> resolved, Map<String, EventContract> edgeContracts, Set<Issue> issues,
+      EventContract boundary) {
     var bindings = new LinkedHashMap<String, List<InputContracts.Binding>>();
+    if (boundary != null) {
+      var port = proof.ports().get("in");
+      if (port == null || port.direction() != PortContract.Direction.INPUT
+          || PlanningContractChecks.compare(port.requirement(), boundary) != null) {
+        issues.add(issue("SCENARIO_INPUT_MISMATCH", node, null, "in"));
+        return null;
+      }
+      bindings.put("in", new ArrayList<>(List.of(new InputContracts.Binding(
+          new Identity("input-contract"), new Identity("points"), "out", boundary))));
+    }
     boolean compatible = true;
     for (var edge : incoming) {
       String portId = edge.to().portId();

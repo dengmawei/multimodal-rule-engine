@@ -76,6 +76,24 @@ public final class GraphRunPreparation {
       throw new GraphException(rejected.getMessage(),409);
     }
 
+    var proofs = protectedReferences(actor, graph, revision, snapshot, plan, active);
+    // 远端查询期间允许编辑；出现新修订时本次准备应重来。固定材料本身不授予执行权。
+    if (!pinned) current(actor,graph,revision);
+    var prepared = new Prepared(actor.tenantId(),actor.orgId(),actor.spaceId(),graph,revision,plan,proofs);
+    return new Verified(prepared, logical, stored.frozen());
+  }
+
+  /** 隔离宿主独立编译受管图。仅复用原图的引用保护检查，不改变旧宿主的准入状态或生成运行许可。 */
+  public List<GraphReferenceProof> verifyTrial(GraphActor actor, String graph, Revision revision, ExecutionPlan candidate) {
+    var snapshot = current(actor, graph, revision);
+    verifyGraph(snapshot, revision, candidate);
+    var references = protectedReferences(actor, graph, revision, snapshot, candidate, false);
+    current(actor, graph, revision);
+    return references;
+  }
+
+  private List<GraphReferenceProof> protectedReferences(GraphActor actor, String graph, Revision revision,
+      PreparedGraphSnapshot snapshot, ExecutionPlan plan, boolean active) {
     var intent=saves.committedForRevision(actor,graph,revision);
     if (intent==null || !intent.prepared().equals(snapshot))
       throw new GraphException("GRAPH_PLAN_SAVE_PROOF_MISSING",409);
@@ -88,12 +106,8 @@ public final class GraphRunPreparation {
     }
     if (!missing.isEmpty()) throw new GraphException("GRAPH_PLAN_PACKAGE_UNPROTECTED",409);
     // 仅运行态并发读取本次已核对过的图引用。逐项匹配原持有者与验证代次，任一未知均不能放行。
-    var proofs = active ? checks.map(references, ref -> proof(intent, ref))
+    return active ? checks.map(references, ref -> proof(intent, ref))
         : references.stream().map(ref -> proof(intent, ref)).toList();
-    // 远端查询期间允许编辑；出现新修订时本次准备应重来。固定材料本身不授予执行权。
-    if (!pinned) current(actor,graph,revision);
-    var prepared = new Prepared(actor.tenantId(),actor.orgId(),actor.spaceId(),graph,revision,plan,proofs);
-    return new Verified(prepared, logical, stored.frozen());
   }
 
   private GraphReferenceProof proof(GraphSaveIntent intent, GraphSaveReference ref) {

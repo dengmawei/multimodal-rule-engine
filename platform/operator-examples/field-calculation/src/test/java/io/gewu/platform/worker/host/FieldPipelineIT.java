@@ -1,15 +1,75 @@
 package io.gewu.platform.worker.host;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.DataStreamContract.RecordPosition;
 import io.gewu.platform.contracts.PublicValue.*;
 import io.gewu.platform.sdk.*;
+import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 import static io.gewu.examples.fields.Samples.*;
 import static io.gewu.examples.fields.ArchiveTest.example;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FieldPipelineIT extends FieldPipelineFixture {
+  @Test void frozenPressureAndSameValueReports() throws Exception {
+    var source = load("source", "asset-input", example("asset-input"), new InputContracts(Map.of()));
+    var join = load("join", "same-asset", example("same-asset"), edges(source.node(), PRESSURE));
+    var calc = load("calc", "field-arithmetic", example("field-arithmetic"), edges(join.node(), Map.of("input", "row")));
+    assertEquals("MPa", calc.node().outputContracts().get("row").fields().get("dp").unit());
+    var runner = join.runner();
+    var arithmetic = calc.runner();
+    var root = Path.of("../../build-support/local-integration/pump-samples/v2");
+    for (var scenario : List.of("pressure", "two-minutes")) {
+      var fixture = JsonMapper.builder().build().readTree(Files.readString(root.resolve(scenario + ".json")));
+      var states = new HashMap<TextValue, SamplingGroupRunner.Snapshot>();
+      var seen = new HashMap<RecordPosition, SamplingEvent.Report>();
+      var emitted = new HashSet<Identity>();
+      var rows = new ArrayList<String>();
+      for (var item : fixture.get("actions")) {
+        if (!item.has("sample") || item.get("sample").asInt() >= 120) continue;
+        var local = item.get("local");
+        var pump = Map.of("D1", "P101", "D2", "P102").get(local.get(0).asString());
+        var values = new HashMap<String, Double>();
+        for (var field : PRESSURE.keySet()) {
+          var value = item.get("fields").get(field);
+          if (value != null) values.put(field, Double.valueOf(value.asString()));
+        }
+        var group = sample(snapshot, pump, local.get(1).asLong(), item.get("sample").asLong() * 1000, values);
+        var report = group.sampling().reports().get(0);
+        // 来源位置查重由宿主负责，重复 s5 在进入源算子前拦截。同值的新位置保留。
+        var prior = seen.putIfAbsent(report.position(), report);
+        if (prior != null) {
+          assertTrue(group.sampling().rule().accept(report, Optional.of(prior), Optional.empty()).isEmpty());
+          rows.add("replay");
+          continue;
+        }
+        var result = runner.invoke(group.sampling(), source.source(group), CLOCK,
+            Optional.ofNullable(states.get(group.businessKey())));
+        states.put(group.businessKey(), result.state());
+        if (result.outputs().isEmpty()) {
+          rows.add("wait");
+          continue;
+        }
+        assertEquals(1, result.outputs().size());
+        var row = calculate(arithmetic, group, result.outputs().get(0).value());
+        assertTrue(emitted.add(group.groupId()));
+        assertEquals(item.get("sample").asLong() * 1000, row.eventTime().instant().toEpochMilli());
+        var expected = pump.equals("P102") && scenario.equals("pressure") ? .88 : .70;
+        assertEquals(new Float64Value(expected), row.payload().field("dp").value());
+        rows.add(pump + "/" + item.get("id").asString());
+      }
+      if (scenario.equals("pressure")) {
+        assertEquals(List.of("wait", "wait", "P101/s3", "P102/s4", "P101/s5", "replay", "P101/s6"), rows);
+      } else {
+        assertEquals(48, emitted.size());
+        assertEquals(24, rows.stream().filter(row -> row.startsWith("P101/")).count());
+        assertEquals(24, rows.stream().filter(row -> row.startsWith("P102/")).count());
+      }
+    }
+  }
+
   @Test void pressureAndRestoredState() throws Exception {
     var source = load("source", "asset-input", example("asset-input"), new InputContracts(Map.of()));
     var joinEdges = edges(source.node(), PRESSURE);

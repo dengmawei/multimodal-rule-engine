@@ -1,0 +1,86 @@
+=== pump-upstream ===
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.338 s -- in io.gewu.platform.plan.OperatorPlanAdmissionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.858 s -- in io.gewu.platform.packages.admission.AdmissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 37.05 s -- in io.gewu.platform.packages.validation.SamplingPackageTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.954 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.986 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.411 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.276 s -- in io.gewu.platform.worker.ingress.PartitionExecutionTest
+[INFO] Tests run: 36, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.496 s -- in io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.826 s -- in io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:58 min
+[INFO] Finished at: 2026-12-27T17:00:19+08:00
+=== pump-pressure2 ===
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.892 s -- in io.gewu.examples.fields.FieldSemanticsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 77.16 s -- in io.gewu.platform.worker.host.FieldPipelineIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 61.38 s -- in io.gewu.platform.worker.host.JointOutputIT
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:35 min
+[INFO] Finished at: 2026-12-27T17:08:05+08:00
+=== pump-it ===
+hot=full samples=512 stateBytes=3201 cpuNs=1859375000 medianNs=3752501 p99Ns=10704000
+hot=incremental samples=512 stateBytes=2331 cpuNs=1000000000 medianNs=2225999 p99Ns=8632399
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 83.38 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:53 min
+[INFO] Finished at: 2026-12-27T17:03:21+08:00
+=== pump-member ===
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.893 s -- in io.gewu.examples.members.IncrementalEquivalenceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.987 s -- in io.gewu.examples.members.MemberSemanticsTest
+hot=full samples=512 stateBytes=3201 cpuNs=2109375000 medianNs=3954500 p99Ns=7559200
+hot=incremental samples=512 stateBytes=2331 cpuNs=1156250000 medianNs=2093500 p99Ns=4193400
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 166.2 s -- in io.gewu.platform.worker.host.MemberPipelineIT
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  03:13 min
+[INFO] Finished at: 2026-12-27T17:09:32+08:00
+=== pump-verify ===
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.201 s -- in io.gewu.platform.contracts.CalendarSegmentTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in io.gewu.platform.contracts.ContractsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in io.gewu.platform.contracts.EventContractsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in io.gewu.platform.contracts.FixedCalendarTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in io.gewu.platform.contracts.MeteringScopeTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in io.gewu.platform.contracts.RuntimeWindowTest
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in io.gewu.platform.sdk.AsyncEntryContractTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in io.gewu.platform.sdk.ConfigViewTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in io.gewu.platform.sdk.EntryClosureTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in io.gewu.platform.sdk.ManagedFrameTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in io.gewu.platform.sdk.PlanningContractsTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.558 s -- in io.gewu.platform.json.AppendEventJsonCodecTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in io.gewu.platform.json.ConfigurationJsonCodecTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in io.gewu.platform.json.EventRecordJsonCodecTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in io.gewu.platform.json.IntervalCoverageWireTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in io.gewu.platform.json.JsonLayoutTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in io.gewu.platform.json.ManifestJsonCodecTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.132 s -- in io.gewu.platform.json.MeteringResourceJsonCodecTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.206 s -- in io.gewu.platform.json.MultiRoleSnapshotTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.059 s -- in io.gewu.platform.json.PackagePlanningWireTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in io.gewu.platform.json.PublicValueJsonCodecTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.095 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.048 s -- in io.gewu.platform.json.RuntimeSamplingVectorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in io.gewu.platform.json.RuntimeWindowVectorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in io.gewu.platform.json.SamplingEventJsonCodecTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in io.gewu.platform.json.SourceCatalogJsonCodecTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in io.gewu.platform.json.TransportJsonCodecTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.591 s -- in io.gewu.platform.json.WorkbenchJsonCodecTest
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.447 s -- in io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.285 s -- in io.gewu.examples.fields.FieldSemanticsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.749 s -- in io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.046 s -- in io.gewu.examples.members.IncrementalEquivalenceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.470 s -- in io.gewu.examples.members.MemberSemanticsTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  21.850 s
+[INFO] Finished at: 2026-12-27T17:09:55+08:00

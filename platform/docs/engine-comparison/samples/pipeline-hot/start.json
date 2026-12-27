@@ -1,0 +1,1 @@
+{"inputCompression":"lz4","cooldown":5,"warmStart":"2026-12-27T08:50:08.961264700Z","source":"gewu-scheduler-d859f72c-f44d-4695-a530-c3ed20031351","run":"run-c298b830-f794-4d95-b46b-630994172b6e","rate":5000,"seconds":10,"scenario":"hot","loadStart":"2026-12-27T08:50:15.958149800Z","plan":"sha256:4dd0378e982e3bc5fa65c79ef04adec40362f68405d32402f6cb3aa4efd6c0b7"}

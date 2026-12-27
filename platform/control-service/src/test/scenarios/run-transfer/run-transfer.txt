@@ -1,0 +1,6 @@
+start v1 revision=1 partitions=2 replay=same scope=protected reuse=blocked authorization=blocked
+switch refused OLD_VERSION_OWNS_ALARM A1
+race MOVE=1 CONTROL_REVISION_CHANGED=1 p0=session2 epoch=2 p1=unchanged A1 W1 attempt1 retained
+reopen old=fenced new=accepted
+merge v2 2->1 epoch=3 keys=16 rollback v3 1->2 epoch=4 stale=fenced
+revoke revision=5 INTERRUPTED grants=preserved writes=blocked

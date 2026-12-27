@@ -1,0 +1,34 @@
+# 工作台有序隔离试算
+
+工作台对已保存图做独立的试算准入。支持「样本来源 → 窗口统计 → 同窗关联」与「样本来源 → 具名判断 → 持续告警」两条单入单出链。末端使用 DISCARD_AUDITED，返回模拟输出。没有正式来源客户端、写点、运行提交、发送或回执查证能力。运行、发布、目标授权仍分别由原服务负责。
+
+## 接线
+
+1. 按现有隔离环境装配工作台图保存与包引用，独立迁移工作台库到 [V008](src/main/resources/db/migration/V008__isolated_trial.sql)。原工作台图保存配置只接受 t02-isolated-test。Nacos 的 gewu.isolated-trial.enabled 默认 false。启用前由主机环境变量 WORKBENCH_ISOLATED_TRIAL_DIRECTORY 给出非空绝对路径，工作台只读。关闭开关并重启可撤下入口，保留已有报告。
+2. 只放运维批准的本机可信发行包和脱敏材料。ZIP 文件名为精确摘要去掉 sha256: 后的 64 位十六进制加 .zip，单文件最多 4 MiB，单入口 backend/operator.jar，无第三方依赖。按原始 ZIP 字节校验摘要。类加载器只隔离依赖，不能用来执行不受信任的程序。禁止把上传目录、用户可写目录或自动同步的未审定包目录作为试算目录。
+3. [TrialCatalog.Bundle](src/main/java/io/gewu/platform/workbench/preview/trial/TrialCatalog.java) 的 JSON 按租户、组织、空间、用户、图、修订预置，每份最多 1 MiB。文件名用 PlanningFingerprint.of("trial-catalog", List.of(tenantId, orgId, spaceId, actorId, graphId, graphRevision)) 去掉摘要前缀加 .json。目录中每个主体的材料代表该主体获批的离线范围。撤权时撤下对应文件并收回调试取样权限。调试授权每次请求重验。
+4. source 为冻结来源描述符。proofs 键为节点 ID，值为本次授权的发现请求、响应、解析请求、响应四段原文，分别为 discovery、discovered、resolution、resolved。不得重排、补写或混用安装代次。snapshotId 标识精确资源版本，窗口还需 groupId、bindingRevision、bindingDigest 和经过授权的 bindingJson。后者由资产快照编解码器复核。targetRevision 是单独跟踪的目标绑定修订，不能把写权或目标地址放入试算命令。
+5. partitions 与 partitionDigest 是 LogicalPartitionPlan 的原始 payload 和 digest。试算阶段按拓扑顺序一节点一阶段。分区请求绑定 PlanningFingerprint.of("trial-plan", List.of(digest, basis, source.profile(), source.descriptorDigest()))，digest 为 GraphDocuments.input 规范图的 UTF-8 包摘要，basis 是 PlanningFingerprint.of("trial-resolutions", 按拓扑排序的发现摘要列表)。可执行的装配示例见 [TrialFixture](src/test/java/io/gewu/platform/workbench/preview/trial/TrialFixture.java)。示例的目录和授权回执仅供受控验证。
+6. 原图节点、配置、连线、审计终端、已提交保存、包用途、安装代次和目录操作必须一致。旧五阶段正式宿主的 STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED 若为唯一诊断，允许向隔离宿主独立提交编译。其他图阻断仍拒绝。正式编译走 OperatorPlanAdmission.compile。通过试算不会改变保存时的诊断或开放正式执行。
+
+## 请求与查证
+
+所有路径相对 /api/workbench/spaces/{space}，只接受单个 Authorization Bearer，禁止查询串。信封使用工作台 formatVersion 2。[原协议](../contract-json/src/test/resources/workbench/README.md) 与旧版点、采样试算路径保持不变。
+
+| 方法与路径 | 调用和结果 |
+| --- | --- |
+| GET /graphs/{graph}/revisions/{revision}/isolated-trial-plan | 取得 plan 信封。试算只针对已保存修订，editSequence 为 0。取 data.plan 填试算请求 |
+| POST /graphs/{graph}/isolated-trials | trial 信封包含 request、plan、sampleVersion、clockScriptId、expectationId、outputMode。action 固定 TRIAL，outputMode 固定 ISOLATED。返回 report。持久化结果未知返回 202 receipt，原号查证 |
+| GET /trial-requests/{requestId} | 只读原 report，X-Trial-Stale 表示图修订已经变化。重复 POST 相同内容返回首份报告。同号异文拒绝。新请求须绑定当前修订 |
+| GET /trial-requests/{requestId}/output | 返回原 report、stale、scriptDigest 和 output。output 包含独立命名空间、trace、expected、actual、records 和诊断码。records 是 EventRecordJsonCodec 完整事件原文，包含窗段、覆盖、事件和同一告警周期身份 |
+| POST /graphs/{graph}/release-reviews | 输入对象只含 candidate（整个 plan 信封）和 previousReportId（首发填 null），返回 review。无差异返回 409 TRIAL_NO_PLAN_DIFFERENCE，查原报告。跨图、跨主体均不可借用报告 |
+
+首发或计算变化要求 RETRIAL。仅布局或标题变化且原报告通过、脚本摘要不变时 KEEP。仅目标变更须有控制侧实现 IsolatedTrials.TargetChecks，在本次身份下重新核实绑定修订、映射、写权、影响路径与接收能力，全部成立且原报告通过才可 REUSE。当前没有控制侧适配器，目标变更保守返回 RETRIAL 与未核验标志，禁止凭报告放行。正式发布需另行核对候选与授权。
+
+## 时钟与预算
+
+scripts 中每一组 sampleVersion、clockScriptId、expectationId 唯一。steps 按接管顺序给出 Kind、虚拟毫秒 atMillis、来源键 source、首次接收 receivedMillis、边界 throughMillis、事件原文 event，未用字段为 null。实际 JSON 键用 kind。DATA 的 event 按 EventRecordJsonCodec 编码，携带原采样时间和有效截止。CLOCK 独立推进运行时钟。PROGRESS 仅用于 STRICT，CUTOFF 仅用于 TIMELY。每个来源只排空严格早于边界的输入，先结旧区间再处理同刻接替。RESTART 关闭并重建算子，保留不可变帧、动作代次、待排序输入与各自进度，属于单次请求内的逻辑重启。
+
+expectedThrough 是各来源至少须到达的边界，expected 为按序的 atMillis、value 数组。窗口值使用去掉末尾零的十进制文本或 UNAVAILABLE，告警为 TRIGGERED 或 RECOVERED。值为 0 可通过。断言不符为 FAILED，待排空或进度不足为 WAITING，完整匹配为 COMPLETED。只对 COMPLETED 签发 passed=true。重复执行有新的隔离命名空间，比较业务时间与结果，不能要求跨运行效果身份相同。
+
+每实例同时至多 2 次执行，每脚本 256 步，每个设备最多 64 个缓存事件，窗口最多 16 个成员，告警单组。每次最多 1024 次回调及收集操作、128 条事件、256 KiB 编码输出。每键状态另服从 SDK 限制。超限返回 413，整轮丢弃，不落部分报告。请求冲突、旧修订、材料不符返回 409，繁忙返回 429。提交未知或网络超时先 GET 原号。只有报告已提交才算接纳，未提交的虚拟执行没有外部效果。
