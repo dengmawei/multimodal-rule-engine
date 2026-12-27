@@ -9,6 +9,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 const [root,upstream,nginx]=process.argv.slice(2);
 const sample=JSON.parse(await readFile(resolve(root,'request.json'),'utf8'));
 const {kind,groupId,scopeId,scopeVersion,snapshotDigest}=sample.selection;
+const alarmEvidence=kind==='ALARM' && process.env.ALARM_PROXY_EVIDENCE;
 const catalog=Object.entries(sample.packages).map(([operatorType,pin],i)=>({
   ...pin,operatorType,operationId:'op'+i,packageId:operatorType,packageVersion:'1.0.0',state:'AVAILABLE'
 }));
@@ -89,6 +90,10 @@ try{
       expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
         code:'SCENARIO_TRIAL_CHAIN_UNSUPPORTED',nodeId:'mapping',portId:'in',severity:'WARNING'}));
       await expect(section).toContainText('不支持完整告警计数链');
+      if(alarmEvidence){
+        const {editAlarm}=await import('./alarm-proxy.mjs');
+        await editAlarm(page,section,origin+g,sample,alarmEvidence);
+      }
     }
     if(kind==='WINDOW'){
       expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
@@ -127,7 +132,7 @@ try{
     expect(saved.analysis.status).toBe('PARTIAL');
     const scope=JSON.parse(saved.editorStateJson).scenarioPlan;
     expect(scope.selection).toEqual(sample.selection);
-    expect(scope.editSequence).toBe(kind==='ALARM'?1:2);
+    expect(scope.editSequence).toBe(alarmEvidence?5:kind==='ALARM'?1:2);
     const graph=JSON.parse(saved.graphJson);
     const params=Object.fromEntries(graph.nodes.map(n=>[n.nodeId,JSON.parse(n.configJson)]));
     expect(saved.analysis).not.toHaveProperty('scenarioTrialFingerprint');
@@ -145,6 +150,10 @@ try{
     const trial=await page.request.get(origin+g+'/revisions/2/isolated-trial-plan',auth);
     expect(trial.status()).toBe(409);
     expect((await trial.json()).code).toBe('GRAPH_PLAN_NOT_VALID');
+    if(alarmEvidence){
+      const {checkAlarm}=await import('./alarm-proxy.mjs');
+      await checkAlarm(page,params,graph,saved,alarmEvidence,browser.version());
+    }
     console.log('PASS',kind,browser.version(),'PARTIAL R2 409 GRAPH_PLAN_NOT_VALID');
   }catch(error){
     console.error((await page.locator('body').innerText()).slice(0,1200));

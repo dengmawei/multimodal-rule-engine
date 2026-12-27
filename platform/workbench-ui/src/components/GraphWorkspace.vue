@@ -17,6 +17,7 @@ import {timeError} from '../graph/branch-time.js';
 import TemperatureSample from '../graph/TemperatureSample.vue';
 import {validStudy} from '../graph/alarm/study.js';
 import {changeChainIssues} from '../graph/alarm/change-chain.js';
+import {alarmRepair} from '../graph/alarm/scenario.js';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
 import {kindLabel,portDecision,resolvedNode,sameEnd} from '../graph/port-contract.js';
@@ -523,6 +524,14 @@ const alarmWritable=computed(()=>props.active&&writable.value&&!state.value.pend
   &&state.value.error!=='GRAPH_TARGET_STALE');
 const chainIssues=computed(()=>graph.value
   ?changeChainIssues(graph.value,currentAnalysis.value,node=>!restriction(exactPackage(node))):[]);
+const missingAlarmEdge=computed(()=>draft.value?.editor.scenarioPlan?.selection.kind==='ALARM'
+  ?alarmRepair(graph.value,currentAnalysis.value):null);
+function restoreAlarmEdge(issue){
+  if(!issue||issue!==missingAlarmEdge.value||!alarmWritable.value||scenarioBusy.value||state.value.analyzing
+    ||graph.value.nodes.some(n=>restriction(exactPackage(n))))return;
+  pendingPort.value=null;
+  if(changeGraph({edges:issue.edges}))explicitPreview();
+}
 
 // 样本随编辑器快照保存，不改变正式节点参数。实际换线必须使用当前分析，走画布撤销和重新预览。
 function applyStudy(base,study){
@@ -1095,7 +1104,8 @@ onBeforeUnmount(()=>editor.discardPreview());
             <p v-else-if="selectedConfig.branchTime" class="approval-hint">保留原分支时间，待当前修订确认能力。</p>
             <template v-if="!view||view==='business'||view==='canvas'">
               <slot name="window" v-bind="panel"/>
-              <slot name="alarm" v-bind="panel"/>
+              <slot name="alarm" v-bind="panel" :repair="missingAlarmEdge" :restore-edge="restoreAlarmEdge"
+                :ready="alarmWritable&&!scenarioBusy&&!state.analyzing"/>
               <slot name="energy" v-bind="panel"/>
             </template>
             <slot v-if="view==='output'" name="outputs" v-bind="panel"/>

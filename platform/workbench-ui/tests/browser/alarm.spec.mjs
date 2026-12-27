@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 
 const evidence=process.env.ALARM_EVIDENCE;
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
@@ -76,8 +76,8 @@ async function fixture(page){
   return state;
 }
 
-async function login(page,revision){
-  await page.goto(origin+'?space=plant&view=graph&graph=thermal&revision='+revision+'&node=receiver');
+async function login(page,revision,node='receiver'){
+  await page.goto(origin+'?space=plant&view=graph&graph=thermal&revision='+revision+'&node='+node);
   await page.locator('#credential').fill('T'.repeat(40));
   await button(page,'连接工作台').click();
 }
@@ -179,4 +179,36 @@ test('旧链接、只读和未知编辑器版本不写入',async({page})=>{
   await expect(panel(page).getByLabel('自动恢复')).toHaveCount(0);
   expect(state.saves).toEqual([]);
   expect(state.errors).toEqual([]);
+});
+
+test('真实场景原文以只读身份打开，未取得预检授权不改图或试算',async({page})=>{
+  const {edit,request}=JSON.parse(await readFile(new URL(
+    '../../../workbench-service/src/test/scenarios/scenario-planning/ALARM.json',import.meta.url),'utf8'));
+  const posts=[];
+  await page.route(origin+'workbench-runtime.json',route=>route.fulfill({json:{pluginOrigin:'http://localhost:59999'}}));
+  await page.route(origin+'api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()==='POST')posts.push(path);
+    const ok=json=>route.fulfill({json});
+    if(path.endsWith('/operator-access'))return ok({spaceId:'plant',actorId:'reader',upload:false,manage:false,graphWrite:false});
+    if(path.endsWith('/catalog'))return ok({items:Object.entries(request.packages).map(([operatorType,pin],i)=>({
+      ...pin,operatorType,operationId:'op'+i,packageId:operatorType,packageVersion:'1.0.0',state:'AVAILABLE'
+    })),nextAfter:null});
+    if(path.endsWith('/graph-directory'))return ok({items:[],nextAfter:null});
+    if(path.endsWith('/graphs/thermal'))return ok({graphId,title:edit.title,revision:'7',
+      graphJson:edit.graphJson,editorStateJson:edit.editorStateJson,
+      analysis:{status:'PARTIAL',diagnostics:[],nodes:[],plan:null}});
+    return route.fulfill({status:403,json:{code:'FORBIDDEN'}});
+  });
+  await login(page,'6','count');
+  await expect(page.getByRole('alert')).toContainText('已失效');
+  await expect(page.getByTestId('graph-node')).toHaveCount(0);
+  await login(page,'7','count');
+  const settings=page.getByRole('region',{name:'持续告警与事件计数'});
+  await expect(settings.getByLabel('恢复依据')).toBeDisabled();
+  await expect(settings.getByLabel('对象去重范围')).toBeDisabled();
+  await expect(button(page,'应用告警与计数并预检')).toBeDisabled();
+  await expect(button(page,'运行此修订')).toHaveCount(0);
+  await expect(button(page,'调试规则')).toHaveCount(0);
+  expect(posts).toEqual([]);
 });
