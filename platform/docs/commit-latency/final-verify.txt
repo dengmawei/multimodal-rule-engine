@@ -1,0 +1,48 @@
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 177, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 182, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 117, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  1.250 s]
+[INFO] contracts .......................................... SUCCESS [  2.584 s]
+[INFO] operator-sdk ....................................... SUCCESS [  1.407 s]
+[INFO] contract-json ...................................... SUCCESS [  3.283 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 30.509 s]
+[INFO] execution-plan ..................................... SUCCESS [  2.649 s]
+[INFO] service-http ....................................... SUCCESS [  3.529 s]
+[INFO] package-service .................................... SUCCESS [01:32 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  1.685 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  2.107 s]
+[INFO] result-output-operator ............................. SUCCESS [  1.416 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  1.492 s]
+[INFO] workbench-service .................................. SUCCESS [ 16.233 s]
+[INFO] asset-service ...................................... SUCCESS [  2.008 s]
+[INFO] control-service .................................... SUCCESS [ 19.814 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.141 s]
+[INFO] worker-service ..................................... SUCCESS [ 18.882 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  2.838 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  3.613 s]
+[INFO] meter-shift-operators .............................. SUCCESS [  3.086 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  2.204 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.654 s]
+[INFO] build-verification ................................. SUCCESS [ 49.789 s]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  04:25 min
+[INFO] Finished at: 2026-12-27T15:12:04+08:00
