@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field", "direction", "periodMillis", "offsetMillis", "validForMillis"],
+  "properties": {
+    "field": {"title":"瞬时有功功率字段（kW）","type":"string","minLength":1,"maxLength":128,"default":"power"},
+    "direction": {"title":"方向（IMPORT 取电、EXPORT 送电、NET 净功率）","type":"string","enum":["IMPORT","EXPORT","NET"]},
+    "periodMillis": {"title":"固定窗口（毫秒）","type":"integer","minimum":1,"maximum":86400000,"default":1800000},
+    "offsetMillis": {"title":"相对 Unix 纪元的对齐偏移（毫秒，小于窗口）","type":"integer","minimum":0,"maximum":86399999,"default":0},
+    "validForMillis": {"title":"原采样起的有效期（毫秒）","type":"integer","minimum":1,"maximum":86400000,"default":900000}
+  }
+}

@@ -1,0 +1,11 @@
+second,phase,active,conditionSince,events
+0,TRIGGERING,false,0,0
+40,INACTIVE,false,,0
+50,TRIGGERING,false,50,0
+100,TRIGGERING,false,50,0
+110,ACTIVE,true,,1
+120,ACTIVE,true,,1
+130,RECOVERING,true,130,1
+150,ACTIVE,true,,1
+170,RECOVERING,true,170,1
+200,INACTIVE,false,,2
