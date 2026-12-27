@@ -102,16 +102,27 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
 
   /** 计算和交付各自独占不同物理分区和生产者。只共用隔离旧写者、核验保留策略和读取事务前缀的规则。 */
   void replayRecords(Consumer<byte[]> reader) {
+    readRecords(reader, true);
+  }
+
+  /** 已由宿主冻结的 v2 计算前缀。只读取已决定的事务，不取得写权或隔离正在服务的生产者。 */
+  void readCommitted(Consumer<byte[]> reader) {
+    readRecords(reader, false);
+  }
+
+  private void readRecords(Consumer<byte[]> reader, boolean fence) {
     try (var admin = Admin.create(settings)) {
       verifyBinding(admin);
 
       // 身份不含 Worker、代次或尝试号。initTransactions 终结旧事务后再冻结非隔离高水位。
-      var config = new HashMap<>(settings);
-      config.put("transactional.id", "worker-journal-" + binding.topicId() + "-" + log.partition());
-      config.put("enable.idempotence", true);
-      config.put("acks", "all");
-      producer = new KafkaProducer<>(config, new ByteArraySerializer(), new ByteArraySerializer());
-      producer.initTransactions();
+      if (fence) {
+        var config = new HashMap<>(settings);
+        config.put("transactional.id", "worker-journal-" + binding.topicId() + "-" + log.partition());
+        config.put("enable.idempotence", true);
+        config.put("acks", "all");
+        producer = new KafkaProducer<>(config, new ByteArraySerializer(), new ByteArraySerializer());
+        producer.initTransactions();
+      }
 
       long end = admin.listOffsets(Map.of(log, OffsetSpec.latest())).partitionResult(log).get(30, SECONDS).offset();
       readPrefix(end, reader);

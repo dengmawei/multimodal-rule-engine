@@ -5,6 +5,8 @@ import static io.gewu.platform.contracts.RuntimeCommit.Decision.*;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.json.RuntimeJsonCodec;
+import io.gewu.platform.plan.WorkerPreparationCodec;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -42,6 +44,20 @@ public final class DeliveryJournal implements AutoCloseable {
   public record Progress(Boundary scanned, Boundary unresolved, Boundary releaseThrough,
                          Position firstOpen, int pending, int inFlight, long confirmed) {}
 
+  /** 计算检查点只引用独立交付前缀。相同扫描头下的预留、排除与回执仍须逐笔核实。 */
+  public record Anchor(long sequence, PackageDigest digest, Boundary scanned,
+                       Boundary unresolved, Boundary releaseThrough) {
+    public Anchor {
+      List.of(digest, scanned, releaseThrough);
+      if (sequence < 1 || !releaseThrough.partition().equals(scanned.partition())
+          || releaseThrough.commitSeq() > scanned.commitSeq()
+          || releaseThrough.commitSeq() == scanned.commitSeq() && !releaseThrough.equals(scanned)
+          || unresolved != null && (!unresolved.partition().equals(scanned.partition())
+              || unresolved.commitSeq() - 1 != scanned.commitSeq()))
+        throw new IllegalArgumentException("DELIVERY_ANCHOR_INVALID");
+    }
+  }
+
   enum Kind { GRANT, SCAN, RESERVE, CONFIRM, EXCLUDE }
 
   /** 信封只存交付代次与本日志顺序。运行消息独立使用契约规范字节，拒绝未知版本和隐式降级。 */
@@ -65,6 +81,12 @@ public final class DeliveryJournal implements AutoCloseable {
   /** 只绑定独占的交付日志分区。start 必须是宿主核实无遗留责任的冻结起点，重开不得改写。 */
   public static DeliveryJournal open(Map<String, Object> settings, KafkaBatchLog.Binding binding,
                                      Boundary start, long epoch, Access access) {
+    return open(settings, binding, start, epoch, access, null);
+  }
+
+  /** 有基点时在写入新授权之前核实原前缀，禁止以新授权填补丢失的尾事件。 */
+  public static DeliveryJournal open(Map<String, Object> settings, KafkaBatchLog.Binding binding,
+                                     Boundary start, long epoch, Access access, Anchor required) {
     var kafka = new KafkaBatchLog(settings, binding);
     return new DeliveryJournal(start, epoch, access, new Log() {
       @Override public void fenceAndReplay(Consumer<Event> reader) {
@@ -72,7 +94,7 @@ public final class DeliveryJournal implements AutoCloseable {
       }
       @Override public void append(Event event, Runnable recheck) { kafka.appendProgress(event, recheck); }
       @Override public void close() { kafka.close(); }
-    });
+    }, required);
   }
 
   private final RuntimeJsonCodec codec = new RuntimeJsonCodec();
@@ -85,16 +107,30 @@ public final class DeliveryJournal implements AutoCloseable {
   private long sequence;
   private long writer;
   private boolean stopped;
+  private PackageDigest digest;
+  private final Anchor required;
 
   DeliveryJournal(Boundary start, long epoch, Access access, Log log) {
+    this(start, epoch, access, log, null);
+  }
+
+  DeliveryJournal(Boundary start, long epoch, Access access, Log log, Anchor required) {
     this.start = Objects.requireNonNull(start);
     this.scanned = start;
     this.access = Objects.requireNonNull(access);
     this.log = Objects.requireNonNull(log);
+    this.required = required;
+    digest = start.frameDigest();
 
     try {
       access.requireWriter(epoch);
-      log.fenceAndReplay(event -> install(event, prepare(event)));
+      log.fenceAndReplay(event -> {
+        install(event, prepare(event));
+        if (required != null && sequence == required.sequence() && !required.equals(anchor()))
+          throw new IllegalStateException("DELIVERY_ANCHOR_MISMATCH");
+      });
+      if (required != null && sequence < required.sequence())
+        throw new IllegalStateException("DELIVERY_ANCHOR_MISSING");
       append(new Event(Event.FORMAT, start, sequence + 1, epoch, Kind.GRANT, null, null));
     } catch (RuntimeException failure) {
       close();
@@ -105,6 +141,18 @@ public final class DeliveryJournal implements AutoCloseable {
   public synchronized Boundary scanned() {
     requireLive();
     return scanned;
+  }
+
+  public synchronized Anchor anchor() {
+    requireLive();
+    return new Anchor(sequence, digest, scanned, unresolved, index.releaseThrough(scanned));
+  }
+
+  synchronized Anchor verifiedFrom(Anchor base) {
+    var current = anchor();
+    if (!base.equals(required) && !base.equals(current))
+      throw new IllegalStateException("DELIVERY_ANCHOR_UNVERIFIED");
+    return current;
   }
 
   public synchronized Boundary unresolved() {
@@ -245,6 +293,9 @@ public final class DeliveryJournal implements AutoCloseable {
   }
 
   private void install(Event event, Runnable change) {
+    // 摘要只用于绑定前缀，不改变既有 Kafka 编码。每次只保留当前摘要。
+    digest = PackageDigest.ofBytes((digest.value() + WorkerPreparationCodec.write(event))
+        .getBytes(StandardCharsets.UTF_8));
     change.run();
     sequence = event.sequence();
   }
