@@ -10,16 +10,20 @@ import {createApp,h,ref} from 'vue';
 import '../../src/style.css';
 import {registerResultOutput} from '../../src/graph/outputs/register.js';
 import {fixture,sample} from './output-sample.js';
+import {meterProfiles,meterSample,pressureProfiles,pressureSample} from './publication-sample.js';
 
 const batch = location.search === '?batch';
-const context = ref(fixture(batch));
-const selected = ref(batch ? 'point' : 'period');
+const meter = location.search === '?meter';
+const pressure = location.search === '?pressure';
+const context = ref(meter ? meterProfiles() : pressure ? pressureProfiles() : fixture(batch));
+const results = batch ? {label:'U20 百泵 · 仅预览建点清单'} : meter ? meterSample : pressure ? pressureSample : sample;
+const selected = ref(batch || meter ? 'point' : 'period');
 const writable = location.search !== '?readonly';
 registerResultOutput((type,{component}) => {
   createApp({
     render() {
       return h(component,{context:context.value,selected:selected.value,writable,
-        sample:batch?{label:'U20 百泵 · 仅预览建点清单'}:sample,
+        sample:results,
         onSelect:id => selected.value = id,
         onChange:({binding,configJson,intent,sources}) => {
           const ctx = context.value;

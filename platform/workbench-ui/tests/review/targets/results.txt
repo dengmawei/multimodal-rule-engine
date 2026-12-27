@@ -1,0 +1,72 @@
+2026-12-27  北京时间    #166    12255c8dd8ef3e45644a29f15e5dff0b45ade34e
+
+Java 专项（基线服务及旧结果包）
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.046 s -- in io.gewu.platform.workbench.graph.application.GraphPointBindingsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.045 s -- in io.gewu.platform.control.api.AssetModelControllerTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.372 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.768 s -- in io.gewu.platform.worker.commit.TargetHttpTest
+[INFO] BUILD SUCCESS
+
+前端构建（初次失败及修正后复测）
+src/graph/outputs/output-preview.js(85,46): error TS2339: Property 'fields' does not exist on type '{ period: { resultKey: any; resultRevision: any; startMillis: any; endMillis: any; stage: any; completeness: any; }; reason: string; }'.
+dist/assets/CanvasOutputs-Ce9TuNfz.css               3.81 kB │ gzip:   1.14 kB
+dist/assets/CanvasOutputs-C8DC0ypD.js               24.90 kB │ gzip:   9.68 kB
+dist/assets/index-zBIkdMyV.js                      543.59 kB │ gzip: 181.68 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 3.22s
+
+独立时钟与引用检查
+point 5
+each 5
+change 4
+period 2
+同泵压差 5 个有效引用，变更单位后定位 point,each,change,period
+班次用量 3 个有效引用，变更单位后定位 point
+
+Node 单测（相关项与总计）
+✔ 单泵十秒压差，虚拟点保留同值新结果，HTTP 独立 5/4/2，重复身份不重计 (23.072ms)
+✔ 首值前不发，周期重发保留原时间，明确失效撤销最近值，同值恢复重新比较 (5.7175ms)
+✔ 只接受覆盖候选的预检结果，残缺回路或错版不能放行 (2.886ms)
+✔ 发布能力只约束对应绑定，逐次、按变化和周期预估独立于合批与展示保留方式 (45.2589ms)
+✔ 上游只声明旧协议时不写新键，新旧版本互换须明确核对，撤权不显示样本 (52.9764ms)
+✔ 样本与绑定须匹配当前对象、图修订、规则版本和目标修订 (16.4459ms)
+✔ 原尝试、写入和投影证明不可互换，仅明确授权的普通目标允许按有效期跳过未发项 (15.5749ms)
+✔ 同单位已确认量不能替代完整量，部分定稿只对状态与已确认目标可用 (11.605ms)
+✔ 迟到的历史定稿不能复活本期点，逐份交付仍保留历史责任，矛盾状态不外发 (5.0544ms)
+✔ 无依据时不补零，真实零可写入，未验证覆盖、非法修订和缺值不会借用上一班 (8.4974ms)
+✔ 定稿不被旧修订或后到过程覆盖，同值过程转定稿仍须发出，完整量失效后周期不重发 (4.0023ms)
+ℹ tests 254
+ℹ suites 0
+ℹ pass 254
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7805.029
+
+Chrome 全量（相关项与总计）
+Running 203 tests using 2 workers
+  ok  39 tests\browser\graph-pressure.spec.mjs:133:1 › 随发布建点清单在保存、重开与目录改版时复核 (6.5s)
+  ok  43 tests\browser\graph-pressure.spec.mjs:226:1 › 冻结修订复核实际点、触发回路、未决与独立分支 (2.6s)
+  ok  45 tests\browser\graph-pressure.spec.mjs:252:1 › 虚拟点回路与撤权定位当前输出，修复后以本次预检为准 (2.7s)
+  ok  47 tests\browser\graph-pressure.spec.mjs:278:1 › 压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动 (4.6s)
+  ok  48 tests\browser\graph-pressure.spec.mjs:380:1 › 双端口拖连与点击等价，集合误接定位，重开草稿后只恢复精确的原字段 (12.2s)
+  ok  52 tests\browser\graph-pressure.spec.mjs:452:1 › 窄屏键盘误接滚动到目标，切换节点后取消连线 (2.6s)
+  ok  54 tests\browser\graph-pressure.spec.mjs:472:1 › 正式画布从空结果节点连线、映射、保存再读，并处理授权撤回 (5.1s)
+  ok  57 tests\browser\graph-pressure.spec.mjs:532:1 › 多目标从旧修订显式启用，同源添加、撤回、统一撤销、保存重开及异版阻断 (6.1s)
+  ok  60 tests\browser\graph-pressure.spec.mjs:624:1 › 结果节点只能接一条流，虚拟测点保持逐次且取消不会写入草稿 (3.3s)
+  ok  86 tests\browser\outputs.spec.mjs:20:1 › 逐目标切换、必填阻断与原时间 (7.1s)
+  ok  89 tests\browser\outputs.spec.mjs:53:1 › 新能力逐目标配置，合批与保留策略不改变应发数 (2.5s)
+  ok  90 tests\browser\outputs.spec.mjs:77:1 › 部分定稿保留状态与已确认量，完整量虚拟点无本期值，过程发布独立 (2.8s)
+  ok  92 tests\browser\outputs.spec.mjs:105:1 › 百泵草稿只记录意图，恢复直报对象触发冲突 (1.9s)
+  ok  94 tests\browser\outputs.spec.mjs:124:1 › 窄屏只读可切换查看，编辑禁用 (1.5s)
+  ok 166 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 mixed (6.3s)
+  ok 169 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 light (3.0s)
+  ok 172 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 dark (3.2s)
+  ok 173 tests\browser\window-evidence.spec.mjs:74:1 › 窄屏保留返回、滚动、首页筛选与固定事件，直达两个子页 (4.0s)
+  ok 174 tests\browser\window-evidence.spec.mjs:106:1 › 返回时缺少原观察位置不能退回最新帧 (2.7s)
+  ok 176 tests\browser\window-evidence.spec.mjs:115:1 › 固定时收到撤权即清除，后退不能复活原事件 (3.3s)
+  ok 178 tests\browser\window-evidence.spec.mjs:125:1 › 只读原尝试，断网与迟到响应不触发重发 (3.2s)
+  ok 180 tests\browser\window-evidence.spec.mjs:148:1 › 返回重验修订，拒绝清空后退内容，地址不能恢复权限 (3.7s)
+  ok 182 tests\browser\window-evidence.spec.mjs:169:1 › 切空间及退出后退无法回看受限内容 (3.4s)
+  203 passed (6.6m)
