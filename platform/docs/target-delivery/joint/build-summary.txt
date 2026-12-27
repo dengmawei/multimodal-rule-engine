@@ -1,0 +1,119 @@
+=== ingress.log ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/11]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/11]
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/11]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/11]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.611 s -- in io.gewu.platform.json.RuntimeWindowVectorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/11]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/11]
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/11]
+[INFO] Building asset-service 0.1.0-SNAPSHOT                             [8/11]
+[INFO] Building control-service 0.1.0-SNAPSHOT                           [9/11]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.722 s -- in io.gewu.platform.control.domain.KafkaIngressTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.185 s -- in io.gewu.platform.control.ingress.IngressPlannerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [10/11]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [11/11]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 32.53 s -- in io.gewu.platform.worker.commit.SharedIngressIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.34 s -- in io.gewu.platform.worker.ingress.backup.BranchIngressIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.390 s -- in io.gewu.platform.worker.ingress.backup.KafkaRawBackupTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.255 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.256 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:34 min
+[INFO] Finished at: 2026-12-27T15:51:55+08:00
+Total tests: 28
+=== delivery.log ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                              [1/9]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                  [2/9]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.158 s -- in io.gewu.platform.contracts.RuntimeWindowTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                               [3/9]
+[INFO] Building contract-json 0.1.0-SNAPSHOT                              [4/9]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.675 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.076 s -- in io.gewu.platform.json.RuntimeSamplingVectorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in io.gewu.platform.json.RuntimeWindowVectorTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                            [5/9]
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                             [6/9]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.302 s -- in io.gewu.platform.plan.SamplingCommitTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                               [7/9]
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                  [8/9]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                             [9/9]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.815 s -- in io.gewu.platform.worker.commit.DeliveryBlockTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.26 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.160 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.32 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.684 s -- in io.gewu.platform.worker.commit.HttpDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.42 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.311 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.105 s -- in io.gewu.platform.worker.commit.TargetHttpTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.08 s -- in io.gewu.platform.worker.commit.TargetKafkaIT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.366 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 62, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:41 min
+[INFO] Finished at: 2026-12-27T15:53:39+08:00
+Total tests: 82
+=== verify.log ===
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/24]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/24]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/24]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/24]
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/24]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.455 s -- in io.gewu.platform.verifier.ProcessSupervisorTest
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/24]
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/24]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/24]
+[INFO] Tests run: 217, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT               [9/24]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building member-aggregation-operators 0.1.0-SNAPSHOT             [10/24]
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building result-output-operator 0.1.0-SNAPSHOT                   [11/24]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT              [12/24]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [13/24]
+[INFO] Tests run: 177, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [14/24]
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [15/24]
+[INFO] Tests run: 188, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [16/24]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [17/24]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.128 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.019 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.226 s -- in io.gewu.platform.worker.commit.TargetHttpTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.474 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 136, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT        [18/24]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building grid-alignment-operators 0.1.0-SNAPSHOT                 [19/24]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [20/24]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building measurement-change-operators 0.1.0-SNAPSHOT             [21/24]
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building mode-duration-operators 0.1.0-SNAPSHOT                  [22/24]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building device-area-lookup-operator 0.1.0-SNAPSHOT              [23/24]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building build-verification 0.1.0-SNAPSHOT                       [24/24]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.83 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  06:20 min
+[INFO] Finished at: 2026-12-27T16:00:01+08:00
+Total tests: 1088

@@ -1,0 +1,54 @@
+=== journal-evidence.txt ===
+Kafka 4.1.2 broker=55556 controller=55557 Binding[clusterId=4yZFhU2rS3atKbqf-lxp1g, topicId=_G9TFFx6RbSlIkgrykmGlg, log=gewu-worker-journal-7480bebf-5bb1-43d9-8189-232370b81ffc-0]
+wrong topic id rejected=JOURNAL_REPLACED
+after-send before-commit process exit=73
+epoch=3 commit rejected by broker ProducerFencedException
+read_uncommitted offset=2 epoch=1 seq=1 next=21 attempt=state inputs=1 changes=1 points=0 downstream=0 deliveries=0 digest=sha256:dfbde5e746c81681d14f5a57ec4cf768aca7eaa34489d10fa1c0ee0e49f89609
+read_uncommitted offset=4 epoch=1 seq=2 next=22 attempt=halt inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:5c9fe9c543bb68dec5482ce21df1818aabc96caccd16f2516f63298a06605def
+read_uncommitted offset=8 epoch=2 seq=2 next=22 attempt=timeout inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:eec84e35eb951cb41aee58d10c5c0516c26ad96dec947778668918d32f0ca111
+read_uncommitted offset=12 epoch=3 seq=3 next=24 attempt=old inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:15f8c535302ced5750ab4f085603e68c69d92705d0af48fbc84bd7e24fb35b86
+read_uncommitted offset=14 epoch=4 seq=2 next=22 grant
+read_uncommitted offset=16 epoch=4 seq=3 next=24 attempt=winner inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:a65ad3b6dc1fd40df823351461497346b76761e2ee739fd4f8f2b2d561cd8876
+read_committed offset=0 epoch=1 seq=0 next=20 grant
+read_committed offset=2 epoch=1 seq=1 next=21 attempt=state inputs=1 changes=1 points=0 downstream=0 deliveries=0 digest=sha256:dfbde5e746c81681d14f5a57ec4cf768aca7eaa34489d10fa1c0ee0e49f89609
+read_committed offset=6 epoch=2 seq=1 next=21 grant
+read_committed offset=8 epoch=2 seq=2 next=22 attempt=timeout inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:eec84e35eb951cb41aee58d10c5c0516c26ad96dec947778668918d32f0ca111
+read_committed offset=10 epoch=3 seq=2 next=22 grant
+read_committed offset=14 epoch=4 seq=2 next=22 grant
+read_committed offset=16 epoch=4 seq=3 next=24 attempt=winner inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:a65ad3b6dc1fd40df823351461497346b76761e2ee739fd4f8f2b2d561cd8876
+read_committed offset=18 epoch=5 seq=3 next=24 grant
+read_committed end=20
+=== journal-reuse-evidence.txt ===
+Kafka 4.1.2 broker=55834 controller=55835 Binding[clusterId=XffCxIxeSQ6uQb4if1eZow, topicId=8SceqhirTtGplPJbKtmk2Q, log=gewu-worker-journal-2fbd16e2-e275-4755-a98c-e60bfa054b2e-0]
+wrong topic id rejected=JOURNAL_REPLACED
+after-send before-commit process exit=73
+epoch=3 commit rejected by broker ProducerFencedException
+read_uncommitted offset=2 epoch=1 seq=1 next=21 attempt=state inputs=1 changes=1 points=0 downstream=0 deliveries=0 digest=sha256:dfbde5e746c81681d14f5a57ec4cf768aca7eaa34489d10fa1c0ee0e49f89609
+read_uncommitted offset=4 epoch=1 seq=2 next=22 attempt=halt inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:5c9fe9c543bb68dec5482ce21df1818aabc96caccd16f2516f63298a06605def
+read_uncommitted offset=8 epoch=2 seq=2 next=22 attempt=timeout inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:eec84e35eb951cb41aee58d10c5c0516c26ad96dec947778668918d32f0ca111
+read_uncommitted offset=12 epoch=3 seq=3 next=24 attempt=old inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:15f8c535302ced5750ab4f085603e68c69d92705d0af48fbc84bd7e24fb35b86
+read_uncommitted offset=14 epoch=4 seq=2 next=22 grant
+read_uncommitted offset=16 epoch=4 seq=3 next=24 attempt=winner inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:a65ad3b6dc1fd40df823351461497346b76761e2ee739fd4f8f2b2d561cd8876
+read_committed offset=0 epoch=1 seq=0 next=20 grant
+read_committed offset=2 epoch=1 seq=1 next=21 attempt=state inputs=1 changes=1 points=0 downstream=0 deliveries=0 digest=sha256:dfbde5e746c81681d14f5a57ec4cf768aca7eaa34489d10fa1c0ee0e49f89609
+read_committed offset=6 epoch=2 seq=1 next=21 grant
+read_committed offset=8 epoch=2 seq=2 next=22 attempt=timeout inputs=1 changes=1 points=1 downstream=1 deliveries=2 digest=sha256:eec84e35eb951cb41aee58d10c5c0516c26ad96dec947778668918d32f0ca111
+read_committed offset=10 epoch=3 seq=2 next=22 grant
+read_committed offset=14 epoch=4 seq=2 next=22 grant
+read_committed offset=16 epoch=4 seq=3 next=24 attempt=winner inputs=2 changes=2 points=2 downstream=2 deliveries=4 digest=sha256:a65ad3b6dc1fd40df823351461497346b76761e2ee739fd4f8f2b2d561cd8876
+read_committed offset=18 epoch=5 seq=3 next=24 grant
+read_committed end=20
+=== delivery-replay.txt ===
+Kafka 4.1.2 Binding[clusterId=jbx5OV4NRaCH-KSi-5CmBg, topicId=tviQ1r6xTVCVyZfibZpAGg, log=gewu-delivery-7fd1c4ec-a9f0-4ad5-9bed-24a00f034802-0]
+exit=74 after broker send before commit of B confirmation
+read_uncommitted offset=14 epoch=2 seq=8 CONFIRM
+read_committed offset=0 epoch=1 seq=1 GRANT
+read_committed offset=2 epoch=1 seq=2 SCAN
+read_committed offset=4 epoch=2 seq=3 GRANT
+read_committed offset=6 epoch=2 seq=4 SCAN
+read_committed offset=8 epoch=2 seq=5 RESERVE
+read_committed offset=10 epoch=2 seq=6 CONFIRM
+read_committed offset=12 epoch=2 seq=7 RESERVE
+read_committed offset=16 epoch=3 seq=8 GRANT
+read_committed offset=18 epoch=3 seq=9 CONFIRM
+read_committed offset=20 epoch=4 seq=10 GRANT

@@ -1,0 +1,8 @@
+source=kafka.pwWO5kp9RHeiUblfhx85vA.mRef2VzRR7q2c2gztYP06w partition=0 appendMillis=[1798357907105, 1798357907158, 1798357907173]
+offset=0 subscribers=2 dispatches=2 fastLate=true fullLate=false points=[Identity[value=inlet], Identity[value=outlet]] receipt=1798357907105
+primaryNext=2 peerNext=1 fetched=3 filteredOffset=1 filteredDispatches=0 rejectedOffset=2
+backupNext=3
+backupOffset=0 matched=sha256:e45af22bd6c0a55134d38f1ffc6e7cb4271a8a40711c7a4cc1ed4f55594da11a
+backupOffset=1 matched=sha256:dc6f0895f3d08532ffd231d81cb171bb7e35691501860a2bcb5ba8af5abbf62a
+backupOffset=2 matched=sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+recoveredNext=2 W=10 cutoff=10
