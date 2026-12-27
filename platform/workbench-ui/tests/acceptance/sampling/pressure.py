@@ -76,10 +76,19 @@ http {{
         self.record("gateway", ports=self.ports.copy(), config=digest(config.read_bytes()), artifacts=artifacts,
                     nginx=digest(self.tools.nginx.read_bytes()), index=digest((ui / "dist/index.html").read_bytes()))
 
+    def record(self, name, **facts):
+        super().record(name, **facts)
+        # 目标和订阅核账完成后同步查证，避免后续撤权覆盖运行中的授权视图。
+        if name == "verified" and self.tools.channel:
+            check(not (out / "approved.json").exists(), "duplicate running snapshot")
+            save("services.json", dict(self.facts, script=self.calls, receipts=self.receipts))
+            self.browser("approved")
+
     def browser(self, phase):
         # 同一轮的临时身份只经管道传给浏览器，结果与凭据分开。
         evidence = dict(phase=phase, space=self.space, graph=self.graph, revision=self.revision,
-                        plan=self.facts.get("runtimePlan"), receipts=self.receipts, signed=self.facts.get("signed"))
+                        plan=self.facts.get("runtimePlan"), receipts=self.receipts, signed=self.facts.get("signed"),
+                        progress=self.facts.get("progress"), channel=self.tools.channel)
         subprocess.run(["node", "tests/acceptance/sampling/pressure.mjs", str(out), str(self.ports["nginx"])],
                        cwd=ui, input=json.dumps(dict(evidence, bearer=self.bearer)).encode(), check=True, timeout=360)
 
@@ -99,13 +108,16 @@ http {{
             # 只允许宿主用本轮已确认的父运行号和编译指纹签发。页面只能 GET 原请求和现状。
             runtime = self.facts["runtimePlan"]
             base = f'/api/control/spaces/{self.space}/rules/stage-planner-v1/managed-runs/{runtime["operationId"]}'
-            check(self.tools.managed and path in (base, base + "/commands/prepare"), "wrong parent")
-            if data is not None:
+            if self.tools.channel and path == base + "/channel":
+                check(data is None or data == b"", "unexpected channel payload")
+            else:
+                check(self.tools.managed and path in (base, base + "/commands/prepare"), "wrong parent")
+            if data is not None and path != base + "/channel":
                 check(path.endswith("/commands/prepare") and data["operation"] == "START"
                       and data["fingerprint"] == runtime["compiledFingerprint"]
                       and data["version"] == runtime["version"], "wrong prepared command")
         if data is not None:
-            key = "prepare" if managed else data["requestId"]
+            key = path.rsplit("/", 1)[1] if managed else data["requestId"]
             check(key not in self.receipts, "duplicate write")
         result = original(self.ports["nginx"], token, path, data, status)
         self.calls.append(["GET" if data is None else "POST", path, status])
@@ -122,15 +134,18 @@ sampling.MEMBERS, sampling.ROLES = ["101"], ["inlet", "outlet"]
 sampling.SPEC = dict(type="FLOAT64", unit="MPa")
 sampling.OUTPUT, sampling.FIELD = "calc", "dp"
 parser = argparse.ArgumentParser()
-parser.add_argument("--managed", action="store_true", default=False)
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--managed", action="store_true", default=False)
+mode.add_argument("--channel", action="store_true")
 args = parser.parse_args()
-prefix = "sampling-signed-" if args.managed else "sampling-live-"
+prefix = "sampling-channel-" if args.channel else "sampling-signed-" if args.managed else "sampling-live-"
 out = ui / "node_modules" / (prefix + os.urandom(5).hex())
 out.mkdir()
 print(out.name, flush=True)
 tools = SimpleNamespace(mysql=binary("MYSQLD"), nacos=binary("NACOS_JAR"), minio=binary("MINIO_EXE"),
                         kafka=binary("GEWU_JOURNAL_KAFKA_LIBS"), nginx=binary("NGINX"), case="commission",
-                        run_materials=True, managed=args.managed, report=out / "services.json")
+                        run_materials=True, managed=args.managed or args.channel, channel=args.channel,
+                        report=out / "services.json")
 tools.graph_minio = tools.minio
 with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") as directory:
     env = Review(Path(directory), tools)
@@ -139,9 +154,14 @@ with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") 
         sampling.call = env.routed
         sampling.exercise(env)
         expected = ["publish", "start", "prepare"] if tools.managed else ["publish", "start"]
+        if tools.channel:
+            expected.append("channel")
         check(list(env.receipts) == expected, "missing original")
-        save("services.json", dict(env.facts, script=env.calls, receipts=env.receipts))
-        env.browser("approved")
+        if tools.channel:
+            check("verified" in env.facts and (out / "approved.json").is_file(), "missing running snapshot")
+        else:
+            save("services.json", dict(env.facts, script=env.calls, receipts=env.receipts))
+            env.browser("approved")
     except Exception:
         for log in env.root.glob("*.log"):
             errors = re.findall(r"\b[\w.]+(?:Exception|Error)\b|\b[A-Z]+(?:_[A-Z]+){2,}\b",
@@ -162,5 +182,7 @@ with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") 
           "unexpected point command")
     if tools.managed:
         check(writes[2].endswith("/commands/prepare 200 200") and "/managed-runs/" in writes[2], "signing")
+        if tools.channel:
+            check(writes[3].endswith("/channel 200 200") and "/managed-runs/" in writes[3], "channel")
     else:
         check("managed-runs" not in audit, "unexpected managed route")

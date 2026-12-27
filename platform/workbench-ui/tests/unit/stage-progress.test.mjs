@@ -22,12 +22,20 @@ test('读取跨模块阶段原件，同分区投影差额变化与未知回执�
   assert.deepEqual(latest.values.get(b).receipts,{confirmed:1n,pending:0n,inFlight:0n,unknown:0n});
 });
 
+test('分段耗时保留未观测、零和正数，不能按提交数补填',async()=>{
+  const page=recorded();
+  Object.assign(page.items[0].progress.compute,{computeNanos:null,commitNanos:0});
+  Object.assign(page.items[1].progress.compute,{computeNanos:48,commitNanos:null});
+  const {curves:[curve]}=await read(page);
+  assert.deepEqual(curve.samples.map(p=>[p.computeNanos,p.commitNanos]),[[null,0n],[48n,null]]);
+});
+
 test('拒收错误身份、负队列、超出权威头、交付计数不守恒、游标回退和精度丢失',async()=>{
   for (const change of [
     p=>p.compute.runId='other',p=>p.window.context.graph.spaceId='other',p=>p.backup.observation.query.sourceInstanceId='x',
     p=>p.targets.push(p.targets[0]),p=>p.targets[1].inFlight=0,p=>p.compute.queue={items:-1},
     p=>p.compute.committed=2**53,p=>p.projection.applied=43,p=>p.window.attempts[0].original.runId='wrong',
-    p=>p.compute.unresolved=44,p=>p.timers.due=3
+    p=>p.compute.unresolved=44,p=>p.timers.due=3,p=>p.compute.computeNanos=-1,p=>p.compute.commitNanos=2**53
   ]) {
     const page=recorded();
     change(page.items[0].progress);

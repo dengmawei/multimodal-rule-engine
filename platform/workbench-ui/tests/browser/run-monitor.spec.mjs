@@ -7,6 +7,7 @@ import {pressureRun} from '../pressure-diagnosis.mjs';
 import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
 import {managedRun} from '../fixtures/managed-run.mjs';
 import managedStart from '../fixtures/managed-start.json' with {type:'json'};
+import stageSample from '../../../docs/stage-observation/stage-progress.json' with {type:'json'};
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -902,6 +903,40 @@ test('采样查证 只读原计划，失权、错修订与旧实例均不能复�
   await expect(panel).toContainText('缺少发布许可');
   await expect(link).toHaveCount(0);
   expect(calls).toEqual(Array(8).fill('GET'));
+  expect(state.posts).toEqual([]);
+});
+
+test('采样查证 分段头与目标累计按时刻读取，缺测保留空值，失权清空',async({page})=>{
+  const data=structuredClone(stageSample);
+  for(const {progress:p} of data.items){
+    p.window.context.graph.spaceId=p.compute.spaceId='plant';
+    for(const a of p.window.attempts)a.original.spaceId='plant';
+    p.source=p.backup=null;
+  }
+  Object.assign(data.items[1].progress.compute,{computeNanos:null,commitNanos:0});
+  const calls=[];
+  await page.route('**/runs/replay/progress?**',route=>{
+    calls.push(route.request().method());
+    return calls.length===1?route.fulfill({json:data}):route.fulfill({status:403,json:{code:'ACCESS_DENIED'}});
+  });
+  await login(page);
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill('replay');
+  const query=button(panel,'查询分段进度');
+  await query.click();
+  const summary=panel.getByRole('group',{name:'分区提交与目标确认'});
+  await expect(summary).toContainText('mean / p0');
+  await expect(summary).toContainText('计算头 42');
+  await expect(summary).toContainText('目标 B · 绑定 3 · 累计确认 1 笔');
+  await expect(panel).toContainText('计算耗时 未提供');
+  await expect(panel).toContainText('提交耗时 0 ns');
+  await expect(panel).toContainText('备份 未观测');
+  await panel.getByRole('slider').press('Home');
+  await expect(summary).toContainText('目标 B · 绑定 3 · 累计确认 0 笔');
+  await query.click();
+  await expect(panel).toContainText('无权访问');
+  await expect(summary).toHaveCount(0);
+  expect(calls).toEqual(['GET','GET']);
   expect(state.posts).toEqual([]);
 });
 

@@ -3,11 +3,67 @@ import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 
 const [out,port]=process.argv.slice(2);
-const {space,graph,revision,phase,bearer,plan,receipts,signed}=JSON.parse(readFileSync(0,'utf8'));
+const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,progress:recorded}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+port;
 const approved=phase==='approved';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report={chrome:browser.version(),node:process.version,phase,calls:[],errors:[]};
+
+// 同轮脚本已核账原始尝试和订阅值。浏览器只比较实际获准的分段投影，不读通道或目标原文。
+async function checkProgress(stages,data){
+  assert.deepEqual(data,recorded);
+  assert.equal(data.hasMore,false);
+  assert.equal(data.truncated,false);
+  assert.equal(data.items.length,5);
+  const planned=new Set(plan.stages.map(stage=>stage.stageId));
+  const nodes=new Map([['source',null],['join',null],['calc',null],['out0','A'],['out1','dp']]);
+  const select=stages.getByLabel('选择分区与分支');
+  await expect(select.locator('option')).toHaveCount(5);
+  const summary=stages.getByRole('group',{name:'分区提交与目标确认'});
+  report.progress.stages=[];
+  for(const {progress:p} of data.items){
+    const {compute:c,targets,window:{context,attempts}}=p;
+    const node=context.nodeId,target=nodes.get(node);
+    assert.ok(nodes.delete(node)&&planned.delete(c.stageId));
+    assert.deepEqual(context.graph,{spaceId:space,graphId:graph,graphRevision:revision});
+    assert.equal(context.runId,plan.operationId);
+    assert.deepEqual([c.spaceId,c.runId,c.version,c.partitionId,c.committed,c.unresolved],
+      [space,plan.operationId,plan.version,'p0',2,null]);
+    assert.equal(c.ownerEpoch,signed.atDecision.origins.find(o=>o.stage===c.stageId).epoch);
+    assert.deepEqual([c.queue,c.computeNanos,c.commitNanos,p.backup],[null,null,null,null]);
+    const option=select.locator('option').filter({hasText:c.stageId+' / p0'});
+    await expect(option).toHaveCount(1);
+    await select.selectOption(await option.getAttribute('value'));
+    await expect(summary).toContainText(node+' / p0');
+    await expect(summary).toContainText('计算头 2');
+    for(const text of ['计算耗时 未提供','提交耗时 未提供','备份 未观测','检查点 未知']){
+      await expect(stages).toContainText(text);
+    }
+    for(const title of ['计算提交','原始备份']){
+      const lane=stages.getByRole('button',{name:new RegExp('^'+title)});
+      await expect(lane.locator('b')).toHaveText('未提供');
+    }
+    assert.equal(targets.length,target?1:0);
+    assert.equal(attempts.length,target?1:0);
+    if(target){
+      const [t]=targets,[a]=attempts;
+      assert.deepEqual([t.targetId,t.bindingRevision,t.confirmed,t.backlog.items,t.backlog.oldestMillis,
+        t.inFlight,t.unknown,p.projection.scanned],[target,'7',2,0,null,0,0,2]);
+      assert.deepEqual([a.original.targetId,a.receipt,a.sendCount,a.allowedAction],[target,'CONFIRMED',1,'NONE']);
+      const last=receipts.channel.effects.filter(e=>e.target===target&&e.operation==='SEND').at(-1);
+      assert.deepEqual([a.original.effectId,a.original.attemptId],[last.effect,last.attempt]);
+      const title='目标 '+target+' · 绑定 7';
+      await expect(summary).toContainText(title+' · 累计确认 2 笔');
+      const lane=stages.getByRole('button',{name:new RegExp('^'+title)});
+      await expect(lane).toContainText('无积压');
+      await lane.click();
+      await expect(stages).toContainText('已确认 2 · 待发送 0 · 在途 0，其中回执未知 0');
+      await expect(stages).toContainText('交付已扫描至 2');
+    }
+    report.progress.stages.push({node,compute:c,targets,attempts});
+    await stages.screenshot({path:out+'/'+node+'.png'});
+  }
+}
 try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}});
   page.setDefaultTimeout(20000);
@@ -123,14 +179,19 @@ try{
       button(stages,'查询分段进度').click()]);
     const data=await progress.json();
     report.progress={status:progress.status(),code:data.code,count:data.items?.length};
-    if(progress.status()===404){
-      await expect(stages).toContainText('未找到可见的运行或异常');
-    }else{
+    if(channel){
       assert.equal(progress.status(),200);
-      assert.deepEqual(data.items,[]);
-      await expect(stages).toContainText('未记录阶段采样');
+      await checkProgress(stages,data);
+    }else{
+      if(progress.status()===404){
+        await expect(stages).toContainText('未找到可见的运行或异常');
+      }else{
+        assert.equal(progress.status(),200);
+        assert.deepEqual(data.items,[]);
+        await expect(stages).toContainText('未记录阶段采样');
+      }
+      await expect(stages.getByRole('slider')).toHaveCount(0);
     }
-    await expect(stages.getByRole('slider')).toHaveCount(0);
     await page.getByRole('region',{name:'运行摘要'}).screenshot({path:out+'/summary.png'});
     await button(panel,'查看对应运行').click();
     const detail=page.getByRole('region',{name:'运行诊断',exact:true});
@@ -148,6 +209,7 @@ try{
   assert.ok(report.calls.every(([method])=>method==='GET'));
   const managedCalls=report.calls.filter(([,path])=>path.includes('/managed-runs/'));
   assert.equal(managedCalls.length,signed?2:0);
+  assert.ok(report.calls.every(([,path])=>!path.endsWith('/channel')));
   report.passed=true;
 }finally{
   writeFileSync(out+'/'+phase+'.json',JSON.stringify(report,null,2)+'\n');

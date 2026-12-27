@@ -2,6 +2,7 @@
 import {computed,onBeforeUnmount,ref,shallowRef} from 'vue';
 import {readFailure} from '../shared/interaction.js';
 import {readStages} from './stage-progress.js';
+import {formatCount} from './backlog.js';
 import StageProgress from './StageProgress.vue';
 import StageOriginal from './StageOriginal.vue';
 
@@ -75,16 +76,24 @@ onBeforeUnmount(clear);
           <option v-for="(c,i) in result.curves" :value="i" :key="c.key">{{label(c)}}</option>
         </select>
         <span v-else>{{label(curve)}}</span>
-        <small>本次查询快照，重新查询可更新</small>
+        <small>独立分段快照，重新查询可更新。目标确认按绑定累计，运行列表另取摘要。</small>
       </div>
       <StageProgress :key="curve.key" :curve="curve" :initial="curve.samples.includes(result.pin)?result.pin:null"
         @locate="original=$event" @change="original=null">
         <template #summary="{point}">
+          <div class="obs-line" aria-label="分区提交与目标确认" role="group">
+            <strong>{{point.entry.progress.window.context.nodeId}} / {{point.entry.progress.compute.partitionId}}</strong>
+            <span>计算头 {{point.entry.progress.compute.committed}}</span>
+            <span v-for="t in point.entry.progress.targets" :key="JSON.stringify([t.targetId,t.bindingRevision])">
+              目标 {{t.targetId}} · 绑定 {{t.bindingRevision}} · 累计确认 {{t.confirmed}} 笔
+            </span>
+          </div>
           <p>事件 {{point.entry.progress.window.context.eventId}} · {{point.reasons.join('、')||'未报告异常'}}</p>
         </template>
         <template #default="{point,latest}">
           <div class="obs-line positions">
-            <span>计算头 {{point.entry.progress.compute.committed}}</span>
+            <span>计算耗时 {{point.computeNanos==null?'未提供':formatCount(point.computeNanos)+' ns'}}</span>
+            <span>提交耗时 {{point.commitNanos==null?'未提供':formatCount(point.commitNanos)+' ns'}}</span>
             <span>已投影 {{point.entry.progress.projection?.applied??'未知'}}</span>
             <span>检查点 {{point.entry.progress.projection?.checkpoint??'未知'}}</span>
             <span>交付已扫描至 {{point.entry.progress.projection?.scanned??'未知'}}</span>

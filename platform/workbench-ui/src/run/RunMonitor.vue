@@ -149,7 +149,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <StageProgress v-else-if="curve" :key="curve.key" :curve="curve" :selected="selected" @locate="locateStage"/>
       <small v-else-if="!assessment.expired">
         {{row.cause==='MISSING'?'缺少依据。':row.nodes.some(n=>n.state==='WAITING_PERIOD')?'业务等待，尚未到周期。':''}}
-        未提供分段曲线，无法核对各阶段积压与最老等待。
+        当前摘要未提供分段曲线，可返回总览按运行 ID 单独查询阶段进度。
       </small>
       <div class="obs-line obs-timeline">
         <h3>{{current.history.length?'成员时间线':'成员最近值'}}</h3>

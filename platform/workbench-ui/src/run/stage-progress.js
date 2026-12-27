@@ -39,6 +39,9 @@ function sample(group,entry) {
   add('timers','到期动作',timers&&{items:timers.due},'项',
     timers?.pending&&!timers.due?'尚未到期':null);
   const head=count(compute.committed);
+  // 提交头不能换算为处理耗时。保留服务给出的纳秒值，缺测与实测零分开。
+  const computeNanos=optional(compute.computeNanos);
+  const commitNanos=optional(compute.commitNanos);
   if (compute.unresolved!=null) check(count(compute.unresolved)===head+1n);
   if (projection) {
     for (const n of [projection.applied,projection.checkpoint,projection.scanned]) {
@@ -65,7 +68,8 @@ function sample(group,entry) {
     check(Object.hasOwn(signals,code));
     return signals[code];
   });
-  return {entry,values,reasons,observedAt:new Date(c.observedAtMillis).toISOString(),label:c.observedAtMillis/1000+' 秒'};
+  return {entry,values,reasons,computeNanos,commitNanos,
+    observedAt:new Date(c.observedAtMillis).toISOString(),label:c.observedAtMillis/1000+' 秒'};
 }
 
 // 分页游标是登记次序。乱序补录按观察时刻定位，绝不将不同对象、分支、分区、版本或持有代次拼在一起。
