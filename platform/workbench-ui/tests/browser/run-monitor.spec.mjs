@@ -6,6 +6,7 @@ import {handover} from '../transfer-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
 import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
 import {managedRun} from '../fixtures/managed-run.mjs';
+import managedStart from '../fixtures/managed-start.json' with {type:'json'};
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -34,6 +35,16 @@ async function fixture(req,res,next) {
       candidate:null,comparison:null,base:{version:base,complete:false,assertions:[],coverage:[],status:'NOT_EVALUATED',
         evidence:{runScope:'isolated-scope',planFingerprint:base.planFingerprint,fixtureDigest:'sha256:'+'b'.repeat(64),
           selectedNodeId,nodes:['input','mean'],observations:[],truncated:false,total:0,processed:rows.length}}});
+  }
+  const managed='/api/control/spaces/plant/rules/pump/managed-runs/http-run';
+  if(pathname.startsWith(managed)&&state.managedCalls){
+    state.managedCalls.push([req.method,pathname]);
+    if(state.blocked&&pathname===managed)return send({code:'ACCESS_DENIED'},403);
+    if(pathname===managed+'/commands/missing')return send(managedStart);
+    if(pathname===managed+'/commands/unseen')return send({code:'COMMAND_NOT_OBSERVED'},404);
+    if(pathname===managed+'/commands/unknown')return send({code:'MANAGED_RESULT_UNKNOWN'},503);
+    if(pathname===managed)return send({...managedStart.atDecision,interrupted:true,revision:'2'});
+    return send({code:'NOT_FOUND'},404);
   }
   const base='/api/control/spaces/plant/runs';
   if (!pathname.startsWith(base)) return send({code:'NOT_FOUND'},404);
@@ -848,6 +859,47 @@ async function openManaged(page,name){
   await rows(page).filter({hasText:'受管接续演练'}).click();
   return page.getByRole('region',{name:'受管版本交接'});
 }
+
+test('managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空',async({page})=>{
+  state.managedCalls=[];
+  await login(page);
+  await page.getByText('受管运行与原命令查证',{exact:true}).click();
+  const panel=page.getByRole('region',{name:'受管运行查证'});
+  await panel.getByLabel('规则标识').fill('pump');
+  await panel.getByLabel('运行标识').fill('http-run');
+  const request=panel.getByLabel('原请求号');
+  const lookup=button(panel,'查证原意向');
+  const confirm=button(panel,'确认受管命令');
+  await expect(lookup).toBeDisabled();
+  await button(panel,'查询受管状态').click();
+  await expect(panel).toContainText('计算已中断');
+  await request.fill('missing');
+  await lookup.click();
+  await expect(panel).toContainText('启动 · 已确认');
+  await expect(panel).toContainText('决定时修订 1');
+  await expect(panel).toContainText('当前版本 v1 · 控制修订 2');
+  await expect(panel).toContainText('继承提交序号 0');
+  await expect(confirm).toBeDisabled();
+  if(evidence)await panel.screenshot({path:evidence+'/managed-http.png'});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for(const id of ['unknown','unseen']){
+    await request.fill(id);
+    await expect(panel).not.toContainText('已确认');
+    await lookup.click();
+    await expect(panel).toContainText('结果未知');
+    await expect(panel).toContainText('计算已中断');
+    await expect(confirm).toBeDisabled();
+  }
+  state.blocked=true;
+  await request.fill('missing');
+  await lookup.click();
+  await expect(panel).toContainText('无权访问');
+  await expect(panel).not.toContainText('决定时修订');
+  await expect(panel).not.toContainText('继承提交序号');
+  expect(state.managedCalls.map(([method,path])=>[method,path.split('/').at(-1)])).toEqual(
+    ['http-run','missing','http-run','unknown','http-run','unseen','http-run','missing','http-run'].map(id=>['GET',id]));
+});
 
 test('managed-move 运行与交接往返、未知只认原请求、保留旧责任且无写命令',async({page})=>{
   const panel=await openManaged(page,'lost');

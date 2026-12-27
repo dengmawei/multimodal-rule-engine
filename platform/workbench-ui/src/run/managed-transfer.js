@@ -1,6 +1,6 @@
 import {exactFields,identity,revision} from '../preview/wire-values.js';
 
-const operations={START:'启动',MOVE:'同版搬移',SWITCH:'换版',ROLLBACK:'回退',REVOKE:'紧急撤权'};
+import {operations} from './managed-runs.js';
 const views={SHIFT:'班次',PRODUCTION_DAY:'生产日',NATURAL_DAY:'自然日'};
 const refusals={
   OLD_VERSION_OWNS_ALARM:'旧版仍负责未恢复告警，等待自然恢复。',

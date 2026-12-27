@@ -11,6 +11,7 @@ import {resolveVisit,runVisits,visitKey} from '../home/run-visits.js';
 import {useWorkspace} from '../shell/workspace.js';
 import CommitArchive from './CommitArchive.vue';
 import StageExplorer from './StageExplorer.vue';
+import ManagedRunQuery from './ManagedRunQuery.vue';
 import {commitArchive,formatCount,stageCurve} from './backlog.js';
 
 const props=defineProps({monitor:{type:Object,required:true},compact:Boolean});
@@ -127,6 +128,7 @@ function threshold(event) {
       {{m.phase==='LOADING'?'正在读取最新观测':'运行观测不可用或已停更'}}，当前状态未知。{{m.data?'以下仅为上次快照。':''}}
     </p>
     <p v-if="notice" class="obs-warning" role="status">{{notice}}</p>
+    <ManagedRunQuery v-if="!compact&&m.phase!=='DENIED'" :key="m.api.space" :api="m.api"/>
     <template v-if="m.data">
       <StageExplorer v-if="!compact&&live" :monitor="monitor" @shown="showingStages=$event"/>
       <p v-if="archive?.invalid" class="obs-warning">历史曲线无法核对，请重新读取。</p>
