@@ -25,6 +25,11 @@
   <update id="releaseHold">
     UPDATE asset_resource_hold SET released = TRUE WHERE <include refid="ownerKey"/>
   </update>
+  <select id="activeResourceUses" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Impact">
+    SELECT hold_id, resource_kind, resource_id, resource_version, graph_id, graph_revision, node_id
+    FROM asset_resource_hold WHERE space_id = #{space} AND released = FALSE AND hold_id &gt; #{after}
+    ORDER BY hold_id LIMIT 100
+  </select>
   <select id="impacts" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Hold">
     SELECT <include refid="holdFields"/> FROM asset_resource_hold
     WHERE space_id = #{ref.spaceId.value} AND resource_kind = #{ref.kind}
