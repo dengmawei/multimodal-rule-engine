@@ -126,7 +126,7 @@ class CatalogMigration {
   private static Counts migrate(CatalogMapper db, String space, Operation op, Map<Reference, Integer> history) {
     var old = db.legacy(space);
     // 老格式无法表达分版本继承、确认值或关系，禁止旧工具清空新版目录。
-    check(!db.hasReleases(space) && !db.hasRelations(space)
+    check(!db.hasResources(space) && !db.hasReleases(space) && !db.hasRelations(space)
         && db.activeProductions(space, "").isEmpty(), "MODEL_MIGRATION_REQUIRED");
     var original = decode(old.body());
     var store = new DirectoryStore(db, space);

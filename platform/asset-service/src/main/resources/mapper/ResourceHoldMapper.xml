@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.asset.persistence.ResourceMapper">
+  <sql id="ownerKey">
+    space_id = #{use.graph.spaceId} AND graph_id = #{use.graph.graphId}
+    AND graph_revision = #{use.graph.graphRevision} AND node_id = #{use.node.value}
+    AND location_kind = #{use.target.kind} AND location_id = #{use.target.id.value}
+    AND owner_id = #{use.owner.value} AND resource_kind = #{kind}
+  </sql>
+  <sql id="holdFields">
+    hold_id, graph_id, graph_revision, node_id, location_kind, location_id, owner_id,
+    resource_id, resource_version, source_kind, source_id, selection_digest, released
+  </sql>
+  <select id="hold" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Hold">
+    SELECT <include refid="holdFields"/> FROM asset_resource_hold WHERE <include refid="ownerKey"/>
+  </select>
+  <insert id="insertHold">
+    INSERT INTO asset_resource_hold
+      (space_id, graph_id, graph_revision, node_id, location_kind, location_id, owner_id,
+       resource_kind, resource_id, resource_version, source_kind, source_id, selection_digest, released)
+    VALUES (#{use.graph.spaceId}, #{use.graph.graphId}, #{use.graph.graphRevision}, #{use.node.value},
+            #{use.target.kind}, #{use.target.id.value}, #{use.owner.value}, #{ref.kind},
+            #{ref.resourceId.value}, #{ref.version.value}, #{sourceKind}, #{source}, #{selection}, #{released})
+  </insert>
+  <update id="releaseHold">
+    UPDATE asset_resource_hold SET released = TRUE WHERE <include refid="ownerKey"/>
+  </update>
+  <select id="impacts" resultType="io.gewu.platform.asset.persistence.ResourceMapper$Hold">
+    SELECT <include refid="holdFields"/> FROM asset_resource_hold
+    WHERE space_id = #{ref.spaceId.value} AND resource_kind = #{ref.kind}
+      AND resource_id = #{ref.resourceId.value} AND resource_version = #{ref.version.value}
+      AND released = FALSE AND hold_id &gt; #{after}
+    ORDER BY hold_id LIMIT 100
+  </select>
+</mapper>
