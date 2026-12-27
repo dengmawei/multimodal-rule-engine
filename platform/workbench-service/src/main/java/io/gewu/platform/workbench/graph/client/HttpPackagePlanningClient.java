@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.json.PackagePlanningWire.*;
 import io.gewu.platform.sdk.InputContracts;
+import io.gewu.platform.plan.OperatorPlanAdmission;
 import io.gewu.platform.workbench.admission.*;
 import io.gewu.platform.workbench.graph.application.GraphSemanticAnalyzer.*;
 import io.gewu.platform.workbench.graph.domain.LogicalGraph;
@@ -58,7 +59,8 @@ public final class HttpPackagePlanningClient {
     return new Bound(userBearer, Objects.requireNonNull(spaceId), Map.copyOf(frozenContexts),deadline);
   }
 
-  private record Accepted(Node request, Basis basis, PackageDigest digest, Discovery proof) {}
+  private record Exchange(String request, String reply, Response response) {}
+  private record Accepted(Node request, Basis basis, PackageDigest digest, Discovery proof, Exchange exchange) {}
 
   private final class Bound implements NodePlanner {
     private final String bearer;
@@ -95,14 +97,15 @@ public final class HttpPackagePlanningClient {
       var command = new Node(space, id, new PackageDigest(binding.digest()), binding.operatorType(),
           new Revision(Long.toString(binding.generation())), node.configJson(), context);
       var request = new Request(requestId(), PlanningWire.Phase.DISCOVER, command, null, null);
-      var result = send(bearer, request, remaining(request));
+      var exchange = send(bearer, request, remaining(request));
+      var result = exchange.response();
       if (!result.code().equals("OK")) return new Reply<>(result.code(), null, result.diagnostics());
       var definition = result.definition();
       if (!result.discoveryDigest().equals(PackagePlanningWire.discoveryDigest(command, result.basis(), definition)))
         throw invalid();
       var proof = new Discovery(id.value(), binding, result.basis().validationAttempt(), definition.canonicalConfigJson(),
           definition.configFingerprint(), definition.ports(), PlanningFingerprint.of("node-resource-context-v1", command.context()));
-      discoveries.put(proof.nodeId(), new Accepted(command, result.basis(), result.discoveryDigest(), proof));
+      discoveries.put(proof.nodeId(), new Accepted(command, result.basis(), result.discoveryDigest(), proof, exchange));
       return new Reply<>("OK", proof, result.diagnostics());
     }
 
@@ -111,15 +114,23 @@ public final class HttpPackagePlanningClient {
       var accepted = discoveries.get(discovery.nodeId());
       if (accepted == null || !accepted.proof().equals(discovery)) throw invalid();
       var request = new Request(requestId(), PlanningWire.Phase.RESOLVE, accepted.request(), accepted.digest(), inputs);
-      var result = send(bearer, request, remaining(request));
+      var exchange = send(bearer, request, remaining(request));
+      var result = exchange.response();
       if (!result.code().equals("OK")) return new Reply<>(result.code(), null, result.diagnostics());
       if (!result.basis().equals(accepted.basis()) || !result.discoveryDigest().equals(accepted.digest())) throw invalid();
+      // 按两次实际发送的字节核对发现、输入和精确安装依据。原文仅在本次分析中保留。
+      try {
+        OperatorPlanAdmission.Proof.capture(accepted.exchange().request(), accepted.exchange().reply(),
+            exchange.request(), exchange.reply());
+      } catch (IllegalArgumentException mismatch) {
+        throw invalid();
+      }
       return new Reply<>("OK", new Resolution(discovery.binding(), result.basis().validationAttempt(), result.resolved()),
           result.diagnostics());
     }
   }
 
-  private Response send(String bearer, Request value,Duration budget) throws IOException, InterruptedException {
+  private Exchange send(String bearer, Request value,Duration budget) throws IOException, InterruptedException {
     String body = PackagePlanningWire.write(value);
     PackageDigest digest = PlanningWire.digest(body);
     FeignJsonTransport.Reply response;
@@ -155,13 +166,14 @@ public final class HttpPackagePlanningClient {
         var reply = PackagePlanningWire.response(raw);
         // 解析必须是此次逐边输入产生的回执。仅匹配节点、包或验证尝试无法证明没有重放。
         if (reply.phase() != value.phase() || !reply.requestDigest().equals(digest)) throw invalid();
-        return reply;
+        return new Exchange(body, raw, reply);
       }
       if (response.statusCode() >= 400 && response.statusCode() < 500) {
         var error = diagnostics.read(raw, Diagnostic.class);
         if (error.phase() == Diagnostic.Phase.PLANNING && error.severity() == Diagnostic.Severity.ERROR
             && !error.code().equals("OK") && !error.retryable())
-          return new Response(digest, value.phase(), error.code(), null, null, null, null, List.of(error));
+          return new Exchange(body, raw, new Response(digest, value.phase(), error.code(),
+              null, null, null, null, List.of(error)));
       }
     } catch (WireException malformed) {
       throw invalid();

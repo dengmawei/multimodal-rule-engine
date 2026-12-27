@@ -14,6 +14,48 @@
   <dependencies>
     <dependency>
       <groupId>io.gewu.platform</groupId>
+      <artifactId>condition-routing-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>window-aggregation-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>sustained-alarm-operator</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>event-count-operator</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>measurement-change-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>power-integral-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>meter-shift-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
       <artifactId>field-calculation-operators</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
@@ -176,6 +218,12 @@
   </profiles>
   <build>
     <testResources>
+      <testResource>
+        <directory>../contract-json/src/test/resources</directory>
+        <includes>
+          <include>workbench/v1/draft.json</include>
+        </includes>
+      </testResource>
       <testResource>
         <directory>src/test/resources</directory>
       </testResource>

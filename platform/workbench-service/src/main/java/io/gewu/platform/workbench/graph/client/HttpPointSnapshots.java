@@ -1,6 +1,7 @@
 package io.gewu.platform.workbench.graph.client;
 
 import io.gewu.platform.contracts.BindingSnapshot;
+import io.gewu.platform.contracts.AssetResourceRef;
 import io.gewu.platform.contracts.Identity;
 import tools.jackson.databind.JsonNode;
 import io.gewu.platform.contracts.AssetBindingSnapshot.*;
@@ -8,6 +9,7 @@ import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.servicehttp.FeignJsonTransport;
 import io.gewu.platform.workbench.graph.application.GraphDocuments;
 import io.gewu.platform.workbench.graph.application.GraphPointBindings;
+import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -30,14 +32,36 @@ public final class HttpPointSnapshots implements GraphPointBindings.Reader {
 
   @Override
   public JsonNode directory(String bearer, Identity space) throws IOException, InterruptedException {
-    var response = get(bearer, "/api/control/spaces/" + space.value() + "/assets", timeout);
+    return document(bearer, "/api/control/spaces/" + space.value() + "/assets");
+  }
+
+  /** 组位置决定默认日历。精确版本仍用同一身份逐一读取，目录条目不能替代正文授权。 */
+  @Override
+  public JsonNode metering(String bearer, Identity space, Identity group, AssetResourceRef ref)
+      throws IOException, InterruptedException {
+    var path = "/api/control/spaces/" + space.value() + "/assets/metering/GROUP/" + group.value();
+    if (ref != null) {
+      if (!space.equals(ref.spaceId())) throw new IllegalArgumentException();
+      path += "/" + ref.kind() + "/" + ref.resourceId().value() + "/" + ref.version().value();
+    }
+    return document(bearer, path);
+  }
+
+  private JsonNode document(String bearer, String path) throws IOException, InterruptedException {
+    var response = get(bearer, path, timeout);
     if (Set.of(401, 403).contains(response.statusCode())) return null;
-    if (response.statusCode() != 200) throw new IOException("ASSET_SERVICE_UNAVAILABLE");
+    if (!Set.of(200, 404, 409).contains(response.statusCode())) throw new IOException("ASSET_SERVICE_UNAVAILABLE");
+    JsonNode body;
     try {
-      return GraphDocuments.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(response.body())).toString());
+      body = GraphDocuments.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(response.body())).toString());
     } catch (RuntimeException malformed) {
       throw new IOException("ASSET_DIRECTORY_INVALID");
     }
+    if (response.statusCode() == 200) return body;
+    var code = body.path("code").asString("");
+    if (Set.of("CALENDAR_VERSION_MISSING", "METERING_VERSION_MISSING", "CALENDAR_SOURCE_AMBIGUOUS").contains(code))
+      throw new GraphException(code, response.statusCode());
+    throw new IOException("ASSET_SERVICE_UNAVAILABLE");
   }
 
   public BindingSnapshot read(String bearer, SnapshotRef ref, Duration remaining)

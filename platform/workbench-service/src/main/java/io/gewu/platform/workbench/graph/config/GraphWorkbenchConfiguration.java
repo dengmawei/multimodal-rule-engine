@@ -144,7 +144,8 @@ public class GraphWorkbenchConfiguration {
     return new GraphWorkbenchService(drafts, intents, coordinator, client, analyzer, planner,
         new GraphPlanningProfile(settings), budget, new GraphPointBindings(reader,
             () -> env.getProperty("gewu.graph-workbench.result-target-grants", ""),
-            () -> env.getProperty("gewu.graph-workbench.output-targets", "[]")), scenarios);
+            () -> env.getProperty("gewu.graph-workbench.output-targets", "[]")), scenarios,
+        () -> env.getProperty("gewu.graph-workbench.scenario-time-grants", "[]"));
   }
 
   @Bean
