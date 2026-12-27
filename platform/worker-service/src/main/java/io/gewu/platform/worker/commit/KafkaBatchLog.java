@@ -73,6 +73,17 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
   }
 
   @Override public void fenceAndReplay(Consumer<Entry> reader) {
+    replayRecords(bytes -> {
+      if (bytes.length > 0 && bytes[0] == '[') {
+        canonical(bytes, DeliveryBlock.class).expand().forEach(reader);
+      } else {
+        reader.accept(canonical(bytes, Entry.class));
+      }
+    });
+  }
+
+  /** 计算和交付各自独占不同物理分区和生产者。只共用隔离旧写者、核验保留策略和读取事务前缀的规则。 */
+  void replayRecords(Consumer<byte[]> reader) {
     try (var admin = Admin.create(settings)) {
       verifyBinding(admin);
 
@@ -111,7 +122,7 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
     }
   }
 
-  private void readPrefix(long end, Consumer<Entry> reader) {
+  private void readPrefix(long end, Consumer<byte[]> reader) {
     var config = new HashMap<>(settings);
     config.put("isolation.level", "read_committed");
     config.put("enable.auto.commit", false);
@@ -130,12 +141,7 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
         if (System.nanoTime() >= deadline) throw new IllegalStateException("JOURNAL_PREFIX_UNSTABLE");
         for (var record : consumer.poll(Duration.ofMillis(200))) {
           if (record.offset() >= end) throw new IllegalStateException("JOURNAL_LOG_CHANGED");
-          var bytes = record.value();
-          if (bytes.length > 0 && bytes[0] == '[') {
-            canonical(bytes, DeliveryBlock.class).expand().forEach(reader);
-          } else {
-            reader.accept(canonical(bytes, Entry.class));
-          }
+          reader.accept(record.value());
         }
       }
       if (consumer.position(log) != end || consumer.beginningOffsets(logs).get(log) != 0) {
@@ -152,6 +158,16 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
 
   private static byte[] encode(Object entry) {
     return WorkerPreparationCodec.write(entry).getBytes(UTF_8);
+  }
+
+  void appendProgress(DeliveryJournal.Event event, Runnable recheck) {
+    long started = System.nanoTime();
+    var bytes = encode(event);
+    if (!event.equals(canonical(bytes, DeliveryJournal.Event.class)))
+      throw new IllegalArgumentException("DELIVERY_ENCODING_MISMATCH");
+
+    var record = new ProducerRecord<byte[], byte[]>(log.topic(), log.partition(), null, bytes);
+    transact(List.of(record), delivery, 1, bytes.length, System.nanoTime() - started, recheck);
   }
 
   @Override public void append(Entry entry, Runnable recheck) {

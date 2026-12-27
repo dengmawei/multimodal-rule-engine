@@ -204,7 +204,8 @@ class SamplingTrialJointIT {
           assertEquals(List.of(frame), overview.frames());
           assertEquals(0, count.get());
           var local = new io.gewu.platform.worker.config.PreparationConfiguration.Local(packages, sdk, token);
-          var controller = new io.gewu.platform.worker.api.PreparationController(ledger, loader, local, new MockEnvironment());
+          var controller = new io.gewu.platform.worker.api.PreparationController(
+              ledger, loader, local, new MockEnvironment(), Optional.empty());
           var read = new MockHttpServletRequest();
           read.addHeader("X-Gewu-Worker-Control-Authorization", "Bearer " + token);
           read.setContent(WorkerPreparationCodec.write(query).getBytes(UTF_8));
