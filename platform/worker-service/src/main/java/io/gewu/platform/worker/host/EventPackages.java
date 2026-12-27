@@ -51,6 +51,11 @@ public final class EventPackages implements AutoCloseable {
           var node = plan.nodes().stream().map(ExecutionPlan.NodeSpec::resolved)
               .filter(n -> n.packageDigest().value().equals(binding.packageDigest())).findFirst().orElseThrow();
           if (!node.operatorType().equals(manifest.operatorType())) throw new IOException("WORKER_PACKAGE_TYPE_MISMATCH");
+          var declared = new HashSet<>(manifest.providedCapabilities());
+          declared.addAll(manifest.requiredCapabilities());
+          if (!declared.containsAll(node.requiredCapabilities())
+              || !node.requiredCapabilities().containsAll(manifest.requiredCapabilities()))
+            throw new IllegalStateException("WORKER_PACKAGE_CAPABILITY_UNSUPPORTED");
           packages.factories.put(node.nodeId(), factory(zip, manifest.backend(), resources));
         }
       }
@@ -86,8 +91,12 @@ public final class EventPackages implements AutoCloseable {
       throw new IllegalArgumentException("WINDOW_READING_REQUIRED");
     var sample = RuntimeIdentities.sampling(frame.sample(), node(0).requirements().partition().keyDomain(), List.of());
     var at = reading.report().timestampMillis();
+    // 源契约仅有六位小数，超精度不得在接管时隐式舍入。
+    BigDecimal temperature;
+    try { temperature = BigDecimal.valueOf(number.value()).setScale(6); }
+    catch (ArithmeticException invalid) { throw new IllegalArgumentException("WINDOW_READING_PRECISION", invalid); }
     var fields = new ObjectValue(Map.of("sampleId", new TextValue(sample.sampleGroupId().value()),
-        "value", new DecimalValue(BigDecimal.valueOf(number.value()).setScale(6)),
+        "value", new DecimalValue(temperature),
         "validUntil", new Int64Value(reading.expiresAtMillis())));
     var output = new OutputRecord("windowReading", new TextValue(frame.subject().value()),
         new TimestampValue(Math.floorDiv(at, 1000), Math.floorMod(at, 1000) * 1_000_000),

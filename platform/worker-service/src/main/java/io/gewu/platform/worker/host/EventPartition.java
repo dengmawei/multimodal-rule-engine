@@ -10,6 +10,7 @@ import io.gewu.platform.plan.*;
 import io.gewu.platform.sdk.*;
 import io.gewu.platform.worker.commit.*;
 import io.gewu.platform.worker.host.ManagedTimeHost.*;
+import io.gewu.platform.worker.ingress.BranchTimeline;
 import io.gewu.platform.worker.ingress.EventIngress.Taken;
 import java.util.*;
 
@@ -75,6 +76,7 @@ final class EventPartition implements AutoCloseable {
   }
 
   List<String> outputs() { return List.copyOf(outputs); }
+  void check() { journal.current(); }
   int size() { return history.size(); }
   byte[] input(int index) { return archive.read(history.get(index).inputs().get(0).inputDigest()); }
 
@@ -119,6 +121,25 @@ final class EventPartition implements AutoCloseable {
     commit(bytes(input), state, late, value == null ? List.of() : List.of(value), calculations, List.of(route));
   }
 
+  /** 供单节点分区复用。调用方校验获准来源和负载，宿主统一处理原报、可信控制、动作与迟到。 */
+  void receive(ManagedTimeHost host, Message message, Identity source, int sourcePartition) {
+    var frame = message.payload().source().frame();
+    var proof = message.proof();
+    var key = proof.route().destinationKey();
+    var data = frame.action() == BranchTimeline.Action.DATA;
+    if (!key.value().equals(frame.subject()) || !proof.originalKey().equals(key))
+      throw new IllegalArgumentException("MANAGED_TRANSFER_MISMATCH");
+    var trigger = new ResultDelivery.Trigger(source, sourcePartition,
+        data ? frame.reading().report().position().position() : frame.takeoverSeq(), proof.triggerId(), frame.subject());
+    var event = new PartitionScheduler.Event(size(), PartitionBatch.Kind.INPUT, trigger, PartitionUpdate.encode(bytes(frame)));
+    var cause = data ? RuntimeIdentities.sampling(frame.sample(), key.domain(), List.of())
+        : new Calculation(key, null, proof.triggerId(), List.of());
+    if (!proof.triggerId().equals(cause.triggerId())) throw new SecurityException("MANAGED_TRANSFER_MISMATCH");
+
+    check();
+    managed(message.identity(), cause, host.apply(state, event), frame.recordedAtMillis());
+  }
+
   /** 同一回调允许多个输出；动作触发独立于推进截止的输入。末端只有审计原件，没有外发责任。 */
   void managed(byte[] input, Calculation cause, ManagedTimeHost.Result result, long clock) {
     var calculations = new ArrayList<Calculation>();
@@ -135,7 +156,7 @@ final class EventPartition implements AutoCloseable {
       }
       var original = calculations.get(index);
       var results = new ArrayList<>(original.results());
-      var id = new Identity(digest(List.of("managed-output-v2", output.owner(), trigger, output.port(),
+      var id = new Identity(digest(List.of("managed-output-v2", part.version(), output.owner(), trigger, output.port(),
           results.size())).value());
       var record = new EventRecord(id, output.value(), Map.of());
       var change = record.change();
@@ -167,6 +188,8 @@ final class EventPartition implements AutoCloseable {
     var encoded = bytes(image);
     if (encoded.length > budget.stateBytes() || encoded.length > WorkerPreparationCodec.MAX_BYTES
         || image.actions().size() > budget.timers()) throw new IllegalStateException("EVENT_STATE_LIMIT");
+    // 持久化前按实际恢复路径校验嵌套上限和状态描述符，拒绝不可回读的原件。
+    if (!read(encoded).restore(node).equals(snapshot)) throw new IllegalStateException("EVENT_STATE_CONFLICT");
     var frame = new RuntimeCommit(2, before.head(), before.ownerEpoch(), before.permitId(), before.head().commitSeq() + 1,
         List.of(new Input(INPUT, position, position + 1, retain(raw))), before.stateFormat(),
         PackageDigest.ofBytes(encoded), image.actions(), calculations, routes);

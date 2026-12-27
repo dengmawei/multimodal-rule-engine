@@ -47,12 +47,14 @@ public final class RuntimeEventSession {
   record Seed(CodecRef format, Image state, List<BusinessKey> keys) {}
   record FileProof(Path file, int size, PackageDigest expected) {
     Origin read() throws IOException {
-      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) != size)
-        throw new IOException("EVENT_RESTORE_GAP");
-      var bytes = Files.readAllBytes(file);
+      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("EVENT_RESTORE_GAP");
+      byte[] bytes;
+      try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+        bytes = input.readNBytes(size + 1);
+      }
+      if (bytes.length != size || !PackageDigest.ofBytes(bytes).equals(expected)) throw new IOException("EVENT_RESTORE_GAP");
       var seed = WorkerPreparationCodec.read(bytes, Seed.class);
-      if (!PackageDigest.ofBytes(bytes).equals(expected) || !digest(seed).equals(expected))
-        throw new IOException("EVENT_RESTORE_GAP");
+      if (!digest(seed).equals(expected)) throw new IOException("EVENT_RESTORE_GAP");
       var head = new Boundary(seed.state().partition(), 0, 0, expected);
       var checkpoint = digest(seed.state());
       var cells = seed.keys().stream().map(key -> new Cell(key, digest(List.of(checkpoint, key, List.of())))).toList();
@@ -196,6 +198,7 @@ public final class RuntimeEventSession {
       control.event(start);
       if (item.dispatched != null) {
         if (!item.dispatched.equals(start) || item.result == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        for (var writer : start.writers()) control.check(item.receipt, writer.authority());
         live.run();
         return item.result;
       }

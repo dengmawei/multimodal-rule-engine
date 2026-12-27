@@ -105,34 +105,33 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
       records.requireContract(new EventRecord(trigger, value, Map.of()), contract);
       outputs.add(new Emission(previous.owner(), trigger, port, value));
     };
-
   }
 
   private ManagedFrame accept(ManagedFrame previous, Observation time, Frame data, SamplingEvent sample,
                               ResolvedNode node, OutputCollector collect) {
-      var report = sample.reports().get(0);
-      var inputs = List.copyOf(binding.decode().apply(data));
-      for (var input : inputs) {
-        // 保留来源字段只由已确认派生边生成，普通事件或外部解码器不能自报生产者。
-        var trace = input.event().trace();
-        if (!(binding.decode() instanceof DerivedInbox)
-            && (trace.containsKey("sourceNodeId") || trace.containsKey("sourcePortId")))
-          throw new IllegalArgumentException("MANAGED_UNTRUSTED_SOURCE");
-        var contract = binding.inputs().get(input.inputPortId());
-        var key = input.event().entityKey();
-        if (contract == null || !Instant.ofEpochMilli(report.timestampMillis()).equals(input.event().eventTime().instant())
-            || !key.equals(new PublicValue.TextValue(data.subject().value()))
-                && !key.equals(new PublicValue.TextValue(report.deviceId().value())))
-          throw new IllegalArgumentException("MANAGED_INPUT_MISMATCH");
-        records.requireContract(input.event(), contract);
-      }
+    var report = sample.reports().get(0);
+    var inputs = List.copyOf(binding.decode().apply(data));
+    for (var input : inputs) {
+      // 保留来源字段只由已确认派生边生成，普通事件或外部解码器不能自报生产者。
+      var trace = input.event().trace();
+      if (!(binding.decode() instanceof DerivedInbox)
+          && (trace.containsKey("sourceNodeId") || trace.containsKey("sourcePortId")))
+        throw new IllegalArgumentException("MANAGED_UNTRUSTED_SOURCE");
+      var contract = binding.inputs().get(input.inputPortId());
+      var key = input.event().entityKey();
+      if (contract == null || !Instant.ofEpochMilli(report.timestampMillis()).equals(input.event().eventTime().instant())
+          || !key.equals(new PublicValue.TextValue(data.subject().value()))
+              && !key.equals(new PublicValue.TextValue(report.deviceId().value())))
+        throw new IllegalArgumentException("MANAGED_INPUT_MISMATCH");
+      records.requireContract(input.event(), contract);
+    }
 
-      if (operator instanceof SamplingGroupOperator grouped) {
-        var group = new SamplingGroup(node.nodeId(), SamplingEventJsonCodec.sampleGroupId(sample), sample, inputs);
-        return callbacks.onSamplingGroup(previous, time, grouped, group, collect);
-      }
-      if (inputs.size() != 1) throw new IllegalArgumentException("MANAGED_SINGLE_INPUT_REQUIRED");
-      return callbacks.onEvent(previous, time, operator, inputs.get(0), collect);
+    if (operator instanceof SamplingGroupOperator grouped) {
+      var group = new SamplingGroup(node.nodeId(), SamplingEventJsonCodec.sampleGroupId(sample), sample, inputs);
+      return callbacks.onSamplingGroup(previous, time, grouped, group, collect);
+    }
+    if (inputs.size() != 1) throw new IllegalArgumentException("MANAGED_SINGLE_INPUT_REQUIRED");
+    return callbacks.onEvent(previous, time, operator, inputs.get(0), collect);
   }
 
   @Override public long encodedBytes(PublicValue value, ValueType schema) {

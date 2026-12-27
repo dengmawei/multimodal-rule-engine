@@ -144,6 +144,7 @@ final class EventPump {
   }
 
   private void take(EventPartition source, Taken input) {
+    source.check();
     var frame = input.frame();
     var domain = source.node.requirements().partition().keyDomain();
     if (frame.action() == BranchTimeline.Action.DATA) {
@@ -159,24 +160,15 @@ final class EventPump {
 
   private void accept(EventPartition window, ManagedTimeHost host, EventPartition.Message message) {
     var frame = message.payload().source().frame();
-    var proof = message.proof();
-    var key = proof.route().destinationKey();
     var data = frame.action() == BranchTimeline.Action.DATA;
-    if (!key.value().equals(frame.subject()) || !proof.originalKey().equals(key)
-        || !Objects.equals(message.payload().event(), data ? EventPartition.EVENTS.encode(packages.reading(assets, frame)) : null))
+    var original = data ? EventPartition.EVENTS.encode(packages.reading(assets, frame)) : null;
+    if (!Objects.equals(message.payload().event(), original))
       throw new IllegalArgumentException("MANAGED_TRANSFER_MISMATCH");
-
-    var trigger = new ResultDelivery.Trigger(assets.stream().ref().sourceInstanceId(), storage.sourcePartition(),
-        data ? frame.reading().report().position().position() : frame.takeoverSeq(), proof.triggerId(), frame.subject());
-    var event = new PartitionScheduler.Event(window.size(), PartitionBatch.Kind.INPUT, trigger,
-        PartitionUpdate.encode(bytes(frame)));
-    var cause = data ? RuntimeIdentities.sampling(frame.sample(), key.domain(), List.of())
-        : new Calculation(key, null, proof.triggerId(), List.of());
-    if (!cause.triggerId().equals(proof.triggerId())) throw new SecurityException("MANAGED_TRANSFER_MISMATCH");
-    window.managed(message.identity(), cause, host.apply(window.state, event), frame.recordedAtMillis());
+    window.receive(host, message, assets.stream().ref().sourceInstanceId(), storage.sourcePartition());
   }
 
   private void associate(EventPartition equal, ManagedNode node, EventPartition.Message message) {
+    equal.check();
     var proof = message.proof();
     var group = proof.route().destinationKey();
     if (!group.value().equals(assets.ref().groupId()) || !assets.members().contains(proof.originalKey().value()))
