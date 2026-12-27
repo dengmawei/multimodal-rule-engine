@@ -1,0 +1,179 @@
+{
+  "denied": 403,
+  "mappingMismatch": [
+    {
+      "code": "SCENARIO_PARAMETER_MISMATCH",
+      "severity": "ERROR",
+      "nodeId": "mapping",
+      "edgeId": null,
+      "portId": null,
+      "fieldPath": "/definitionVersion"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "SCENARIO_EDGE_MISSING",
+      "severity": "ERROR",
+      "nodeId": "sustained-alarm",
+      "edgeId": null,
+      "portId": "in",
+      "fieldPath": "/ports/in"
+    },
+    {
+      "code": "OUTPUT_CARDINALITY",
+      "severity": "ERROR",
+      "nodeId": "condition",
+      "edgeId": null,
+      "portId": "out",
+      "fieldPath": null
+    },
+    {
+      "code": "INPUT_CARDINALITY",
+      "severity": "ERROR",
+      "nodeId": "sustained-alarm",
+      "edgeId": null,
+      "portId": "in",
+      "fieldPath": null
+    },
+    {
+      "code": "BLOCKED_BY_UPSTREAM",
+      "severity": "ERROR",
+      "nodeId": "mapping",
+      "edgeId": "mapping.in",
+      "portId": "in",
+      "fieldPath": null
+    },
+    {
+      "code": "BLOCKED_BY_UPSTREAM",
+      "severity": "ERROR",
+      "nodeId": "count",
+      "edgeId": "count.in",
+      "portId": "in",
+      "fieldPath": null
+    }
+  ],
+  "zero": {
+    "condition": {
+      "conditions": [
+        {
+          "all": [
+            {
+              "field": "meanTemperature",
+              "op": "GT",
+              "unit": "Cel",
+              "value": 85
+            }
+          ],
+          "id": "hot",
+          "requires": "membersComplete"
+        },
+        {
+          "all": [
+            {
+              "field": "meanTemperature",
+              "op": "LE",
+              "unit": "Cel",
+              "value": 80
+            }
+          ],
+          "id": "cool",
+          "requires": "membersComplete"
+        },
+        {
+          "all": [
+            {
+              "field": "membersComplete",
+              "op": "EQ",
+              "value": false
+            }
+          ],
+          "id": "shortage"
+        }
+      ],
+      "exclusive": [
+        "hot",
+        "cool"
+      ],
+      "fields": [
+        {
+          "id": "meanTemperature",
+          "precision": 24,
+          "scale": 6,
+          "type": "DECIMAL",
+          "unit": "Cel"
+        },
+        {
+          "id": "membersComplete",
+          "type": "AVAILABILITY"
+        }
+      ],
+      "kind": "group-temperature-snapshot"
+    },
+    "sustained-alarm": {
+      "definitionId": "high-temperature",
+      "definitionVersion": "2",
+      "evidence": "INTERVAL",
+      "kind": "group-temperature-snapshot",
+      "members": "STABLE",
+      "policy": "STRICT",
+      "recoverySeconds": 0,
+      "ruleVersion": "1",
+      "trigger": "hot",
+      "triggerSeconds": 0
+    },
+    "mapping": {
+      "definitionId": "high-temperature",
+      "definitionVersion": "2",
+      "policy": "STRICT",
+      "ruleVersion": "1",
+      "sourceNodeId": "sustained-alarm"
+    },
+    "count": {
+      "branch": "hourly",
+      "items": [
+        {
+          "actions": [
+            "TRIGGERED"
+          ],
+          "field": "triggers",
+          "method": "COUNT"
+        },
+        {
+          "actions": [
+            "RECOVERED"
+          ],
+          "field": "recoveries",
+          "method": "COUNT"
+        },
+        {
+          "actions": [
+            "TRIGGERED",
+            "RECOVERED"
+          ],
+          "field": "groups",
+          "method": "DISTINCT"
+        },
+        {
+          "actions": [
+            "TRIGGERED",
+            "RECOVERED"
+          ],
+          "field": "transitions",
+          "method": "COUNT"
+        }
+      ],
+      "maxEvents": 32,
+      "maxObjects": 8,
+      "policy": "STRICT",
+      "retentionMillis": 7200000,
+      "window": {
+        "alignment": "FIXED",
+        "endMillis": "1798340400000",
+        "metric": "events",
+        "startMillis": "1798336800000",
+        "timeSource": "SAMPLE",
+        "unit": "count"
+      }
+    }
+  }
+}

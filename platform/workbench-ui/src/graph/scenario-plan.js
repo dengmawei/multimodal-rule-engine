@@ -95,11 +95,17 @@ export function numberedChange(draft,change){
   return {...change,editor:{...editor,scenarioPlan:checkScope({...plan,editSequence})}};
 }
 
+// 只允许面板显式请求省略可选参数。null 仍是普通配置值，undefined 仍交给传输校验拒绝。
+export const removeParameter=Symbol('removeParameter');
 export function patchConfigs(graph,changes){
   const ids=Object.keys(changes);
   requireValue(ids.length&&ids.every(id=>graph.nodes.some(n=>n.nodeId===id)));
-  return {...graph,nodes:graph.nodes.map(node=>Object.hasOwn(changes,node.nodeId)?
-    {...node,configJson:scenarioWire(copyWireValue({...configForPage(node.configJson),...changes[node.nodeId]}))}:node)};
+  return {...graph,nodes:graph.nodes.map(node=>{
+    if(!Object.hasOwn(changes,node.nodeId))return node;
+    const next={...configForPage(node.configJson),...changes[node.nodeId]};
+    for(const key of Object.keys(next))if(next[key]===removeParameter)delete next[key];
+    return {...node,configJson:scenarioWire(copyWireValue(next))};
+  })};
 }
 
 export function managedSource(scope,node){

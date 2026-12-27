@@ -1,4 +1,5 @@
 import {chromium,expect} from '@playwright/test';
+import {editEnergy,verifyEnergy} from './energy-scenario.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
@@ -6,9 +7,10 @@ import {once} from 'node:events';
 import {resolve} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 
-const [root,upstream,nginx]=process.argv.slice(2);
+const [root,upstream,nginx,windowMetric]=process.argv.slice(2);
 const sample=JSON.parse(await readFile(resolve(root,'request.json'),'utf8'));
 const {kind,groupId,scopeId,scopeVersion,snapshotDigest}=sample.selection;
+const alarmEvidence=kind==='ALARM' && process.env.ALARM_PROXY_EVIDENCE;
 const catalog=Object.entries(sample.packages).map(([operatorType,pin],i)=>({
   ...pin,operatorType,operationId:'op'+i,packageId:operatorType,packageVersion:'1.0.0',state:'AVAILABLE'
 }));
@@ -59,7 +61,7 @@ try{
     if(r.url().includes('/api/workbench/'))console.log(kind,r.status(),new URL(r.url()).pathname);
 
   });
-  try{
+  async function exercise(){
     page.setDefaultTimeout(10000);
     await page.goto(origin+'/?space=plant&view=graph&graph=graph&revision=1');
     await page.getByLabel('空间 ID').fill('plant');
@@ -89,6 +91,10 @@ try{
       expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
         code:'SCENARIO_TRIAL_CHAIN_UNSUPPORTED',nodeId:'mapping',portId:'in',severity:'WARNING'}));
       await expect(section).toContainText('不支持完整告警计数链');
+      if(alarmEvidence){
+        const {editAlarm}=await import('./alarm-proxy.mjs');
+        await editAlarm(page,section,origin+g,sample,alarmEvidence);
+      }
     }
     if(kind==='WINDOW'){
       expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
@@ -98,6 +104,11 @@ try{
       const fields=page.locator('.graph-detail .field-list');
       const output=preview.analysis.nodes.find(n=>n.nodeId==='window').ports.find(p=>p.direction==='OUTPUT');
       await expect(fields.first()).toContainText(output.fields[0].path);
+      if(windowMetric){
+        const {verifyWindow}=await import('./window-scenario-proxy.mjs');
+        await verifyWindow({page,origin,g,section,success,button,metric:windowMetric});
+        return;
+      }
       await button('核对可信进度并应用完整策略').click();
       await expect(section).toContainText('编辑 2',{timeout:15000});
       await success();
@@ -112,6 +123,8 @@ try{
       await success();
       await expect(duration).toHaveValue('12000');
     }
+    const output=['METER','POWER'].includes(kind)&&process.env.ENERGY_REVIEW_REPORT;
+    const binding=output&&await editEnergy({page,kind,section,success,button,preview,output});
     const committed=page.waitForResponse(r=>r.url()===origin+g+'/saves',{timeout:20000});
     await button('保存草稿').click();
     const response=await committed;
@@ -127,7 +140,8 @@ try{
     expect(saved.analysis.status).toBe('PARTIAL');
     const scope=JSON.parse(saved.editorStateJson).scenarioPlan;
     expect(scope.selection).toEqual(sample.selection);
-    expect(scope.editSequence).toBe(kind==='ALARM'?1:2);
+    const expectedSequence=alarmEvidence?5:output?(kind==='METER'?6:3):kind==='ALARM'?1:2;
+    expect(scope.editSequence).toBe(expectedSequence);
     const graph=JSON.parse(saved.graphJson);
     const params=Object.fromEntries(graph.nodes.map(n=>[n.nodeId,JSON.parse(n.configJson)]));
     expect(saved.analysis).not.toHaveProperty('scenarioTrialFingerprint');
@@ -136,7 +150,8 @@ try{
       expect([params.window.policy,params.equal.policy]).toEqual(['STRICT','STRICT']);
       expect(graph.terminals).toEqual([]);
     }
-    if(kind==='METER')expect([params.shift.delayMillis,params.day.delayMillis]).toEqual([12000,0]);
+    if(output)await verifyEnergy({page,kind,url:origin+g,params,graph,scope,saved,submitted,output,binding});
+    else if(kind==='METER')expect([params.shift.delayMillis,params.day.delayMillis]).toEqual([12000,0]);
     if(kind==='PRESSURE')expect(params.join.roles.map(r=>r.ageMs)).toEqual([12000,15000]);
     if(kind==='ALARM')expect(Object.keys(params).sort()).toEqual(['condition','count','mapping','sustained-alarm']);
     const stale=await page.request.post(origin+g+'/plan-preview',{...auth,data:submitted});
@@ -145,7 +160,14 @@ try{
     const trial=await page.request.get(origin+g+'/revisions/2/isolated-trial-plan',auth);
     expect(trial.status()).toBe(409);
     expect((await trial.json()).code).toBe('GRAPH_PLAN_NOT_VALID');
+    if(alarmEvidence){
+      const {checkAlarm}=await import('./alarm-proxy.mjs');
+      await checkAlarm(page,params,graph,saved,alarmEvidence,browser.version());
+    }
     console.log('PASS',kind,browser.version(),'PARTIAL R2 409 GRAPH_PLAN_NOT_VALID');
+  }
+  try{
+    await exercise();
   }catch(error){
     console.error((await page.locator('body').innerText()).slice(0,1200));
     throw error;

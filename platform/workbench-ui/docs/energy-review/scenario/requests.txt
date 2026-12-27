@@ -1,0 +1,36 @@
+PASS PRESSURE 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS REALTIME 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS WINDOW 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+PASS ALARM 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+METER 200 /api/workbench/spaces/plant/graph-directory
+METER 200 /api/workbench/spaces/plant/graphs/graph
+METER 200 /api/workbench/spaces/plant/graph-directory
+METER 200 /api/workbench/spaces/plant/scenario-forms
+METER 200 /api/workbench/spaces/plant/graphs/graph/scenario-forms
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+METER 200 /api/workbench/spaces/plant/graphs/graph/saves
+METER 200 /api/workbench/spaces/plant/graph-directory
+METER 200 /api/workbench/spaces/plant/graphs/graph/revisions/2
+METER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PASS METER 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+POWER 200 /api/workbench/spaces/plant/graph-directory
+POWER 200 /api/workbench/spaces/plant/graphs/graph
+POWER 200 /api/workbench/spaces/plant/graph-directory
+POWER 200 /api/workbench/spaces/plant/scenario-forms
+POWER 200 /api/workbench/spaces/plant/graphs/graph/scenario-forms
+POWER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+POWER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+POWER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+POWER 200 /api/workbench/spaces/plant/graphs/graph/saves
+POWER 200 /api/workbench/spaces/plant/graph-directory
+POWER 200 /api/workbench/spaces/plant/graphs/graph/revisions/2
+POWER 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PASS POWER 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 62.52 s -- in io.gewu.platform.workbench.graph.application.ScenarioPortsBrowserFixture
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
