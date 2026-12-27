@@ -1,0 +1,600 @@
+{
+  "chrome": "159.0.8154.113",
+  "checks": [
+    {
+      "name": "readback lineA V3",
+      "revision": "8",
+      "calendar": {
+        "spaceId": "isolated-space",
+        "resourceId": "line",
+        "publishedVersion": "3",
+        "origin": "ASSET_INHERITED"
+      },
+      "localDefault": null
+    },
+    {
+      "name": "gap, overlap, 13/11, unchanged V3"
+    },
+    {
+      "name": "readback lineA V3",
+      "revision": "9",
+      "calendar": {
+        "spaceId": "isolated-space",
+        "resourceId": "line",
+        "publishedVersion": "3",
+        "origin": "ASSET_INHERITED"
+      },
+      "localDefault": null
+    },
+    {
+      "name": "discarded default receipt",
+      "upstream": 200,
+      "postCount": 1
+    },
+    {
+      "name": "readback 设备A V4",
+      "revision": "10",
+      "calendar": {
+        "spaceId": "isolated-space",
+        "resourceId": "line",
+        "publishedVersion": "4",
+        "origin": "ASSET_INHERITED"
+      },
+      "localDefault": {
+        "spaceId": "isolated-space",
+        "kind": "PRODUCTION_CALENDAR",
+        "resourceId": "line",
+        "version": "4"
+      }
+    },
+    {
+      "name": "discarded default receipt",
+      "upstream": 200,
+      "postCount": 1
+    },
+    {
+      "name": "readback lineA V3",
+      "revision": "11",
+      "calendar": {
+        "spaceId": "isolated-space",
+        "resourceId": "line",
+        "publishedVersion": "3",
+        "origin": "ASSET_INHERITED"
+      },
+      "localDefault": null
+    },
+    {
+      "name": "discarded publish receipt",
+      "upstream": 200,
+      "postCount": 1
+    },
+    {
+      "name": "7 meters, M11+M12, M01 overlap"
+    },
+    {
+      "name": "stale revision, ambiguous peer, restoration",
+      "revision": "14"
+    },
+    {
+      "name": "viewer cannot write, unauthorized and cross-space requests denied"
+    },
+    {
+      "name": "revocation clears location, viewer reloads V3",
+      "revision": "14",
+      "status": 403,
+      "accessDelayMillis": [
+        0,
+        0
+      ]
+    }
+  ],
+  "writes": [
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/publish",
+      "body": {
+        "name": "一线班表",
+        "resource": {
+          "cutover": "08:00",
+          "days": [
+            {
+              "date": "2026-01-17",
+              "replacement": false,
+              "shifts": [
+                {
+                  "code": "day",
+                  "endMillis": "1768651200000",
+                  "kind": "SHIFT",
+                  "name": "白班",
+                  "startMillis": "1768608000000"
+                },
+                {
+                  "code": "night",
+                  "endMillis": "1768694400000",
+                  "kind": "SHIFT",
+                  "name": "夜班",
+                  "startMillis": "1768651200000"
+                }
+              ]
+            },
+            {
+              "date": "2026-01-18",
+              "replacement": true,
+              "shifts": [
+                {
+                  "code": "day",
+                  "endMillis": "1768741200000",
+                  "kind": "SHIFT",
+                  "name": "白班",
+                  "startMillis": "1768694400000"
+                },
+                {
+                  "code": "night",
+                  "endMillis": "1768780800000",
+                  "kind": "SHIFT",
+                  "name": "夜班",
+                  "startMillis": "1768741200000"
+                }
+              ]
+            },
+            {
+              "date": "2026-01-19",
+              "replacement": true,
+              "shifts": [
+                {
+                  "code": "day",
+                  "endMillis": "1768824000000",
+                  "kind": "SHIFT",
+                  "name": "白班",
+                  "startMillis": "1768780800000"
+                },
+                {
+                  "code": "off",
+                  "endMillis": "1768867200000",
+                  "kind": "UNSCHEDULED",
+                  "name": "未排班",
+                  "startMillis": "1768824000000"
+                }
+              ]
+            }
+          ],
+          "formatVersion": 1,
+          "maintenance": [
+            {
+              "endMillis": "1768622400000",
+              "startMillis": "1768618800000"
+            }
+          ],
+          "ref": {
+            "kind": "PRODUCTION_CALENDAR",
+            "resourceId": "line",
+            "spaceId": "isolated-space",
+            "version": "4"
+          },
+          "zoneId": "Asia/Shanghai"
+        }
+      }
+    },
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/default",
+      "body": {
+        "expectedRevision": "9",
+        "calendar": {
+          "spaceId": "isolated-space",
+          "resourceId": "line",
+          "publishedVersion": "4",
+          "origin": "ASSET_INHERITED"
+        }
+      }
+    },
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/default",
+      "body": {
+        "expectedRevision": "10",
+        "calendar": null
+      }
+    },
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/publish",
+      "body": {
+        "name": "车间用电",
+        "resource": {
+          "formatVersion": 1,
+          "ref": {
+            "kind": "METERING_SCOPE",
+            "spaceId": "isolated-space",
+            "resourceId": "workshop",
+            "version": "1"
+          },
+          "startMillis": "1768608000000",
+          "endMillis": "1768867200000",
+          "points": [
+            {
+              "pointId": "M01",
+              "direction": "IMPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "A",
+                "B",
+                "C"
+              ],
+              "includes": [
+                "M11",
+                "M12"
+              ],
+              "exhaustive": true
+            },
+            {
+              "pointId": "M11",
+              "direction": "IMPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "A"
+              ],
+              "includes": [],
+              "exhaustive": true
+            },
+            {
+              "pointId": "M12",
+              "direction": "IMPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "B"
+              ],
+              "includes": [],
+              "exhaustive": true
+            },
+            {
+              "pointId": "M13",
+              "direction": "IMPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "C"
+              ],
+              "includes": [],
+              "exhaustive": false
+            },
+            {
+              "pointId": "M14",
+              "direction": "IMPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "B",
+                "C"
+              ],
+              "includes": [],
+              "exhaustive": true
+            },
+            {
+              "pointId": "M15",
+              "direction": "EXPORT",
+              "unit": "kWh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "C"
+              ],
+              "includes": [],
+              "exhaustive": true
+            },
+            {
+              "pointId": "M16",
+              "direction": "IMPORT",
+              "unit": "Wh",
+              "multiplierOwner": "SOURCE",
+              "multiplier": "10",
+              "objects": [
+                "C"
+              ],
+              "includes": [],
+              "exhaustive": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/default",
+      "body": {
+        "expectedRevision": "12",
+        "calendar": {
+          "spaceId": "isolated-space",
+          "resourceId": "line",
+          "publishedVersion": "4",
+          "origin": "ASSET_INHERITED"
+        }
+      }
+    },
+    {
+      "role": "assets",
+      "path": "/metering/ASSET/A/default",
+      "body": {
+        "expectedRevision": "14",
+        "calendar": {
+          "spaceId": "isolated-space",
+          "resourceId": "line",
+          "publishedVersion": "4",
+          "origin": "ASSET_INHERITED"
+        }
+      }
+    }
+  ],
+  "readback": {
+    "v4": {
+      "cutover": "08:00",
+      "days": [
+        {
+          "date": "2026-01-17",
+          "replacement": false,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768651200000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768608000000"
+            },
+            {
+              "code": "night",
+              "endMillis": "1768694400000",
+              "kind": "SHIFT",
+              "name": "夜班",
+              "startMillis": "1768651200000"
+            }
+          ]
+        },
+        {
+          "date": "2026-01-18",
+          "replacement": true,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768741200000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768694400000"
+            },
+            {
+              "code": "night",
+              "endMillis": "1768780800000",
+              "kind": "SHIFT",
+              "name": "夜班",
+              "startMillis": "1768741200000"
+            }
+          ]
+        },
+        {
+          "date": "2026-01-19",
+          "replacement": true,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768824000000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768780800000"
+            },
+            {
+              "code": "off",
+              "endMillis": "1768867200000",
+              "kind": "UNSCHEDULED",
+              "name": "未排班",
+              "startMillis": "1768824000000"
+            }
+          ]
+        }
+      ],
+      "formatVersion": 1,
+      "maintenance": [
+        {
+          "endMillis": "1768622400000",
+          "startMillis": "1768618800000"
+        }
+      ],
+      "ref": {
+        "kind": "PRODUCTION_CALENDAR",
+        "resourceId": "line",
+        "spaceId": "isolated-space",
+        "version": "4"
+      },
+      "zoneId": "Asia/Shanghai"
+    },
+    "v3": {
+      "cutover": "08:00",
+      "days": [
+        {
+          "date": "2026-01-17",
+          "replacement": false,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768651200000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768608000000"
+            },
+            {
+              "code": "night",
+              "endMillis": "1768694400000",
+              "kind": "SHIFT",
+              "name": "夜班",
+              "startMillis": "1768651200000"
+            }
+          ]
+        },
+        {
+          "date": "2026-01-18",
+          "replacement": false,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768737600000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768694400000"
+            },
+            {
+              "code": "night",
+              "endMillis": "1768780800000",
+              "kind": "SHIFT",
+              "name": "夜班",
+              "startMillis": "1768737600000"
+            }
+          ]
+        },
+        {
+          "date": "2026-01-19",
+          "replacement": false,
+          "shifts": [
+            {
+              "code": "day",
+              "endMillis": "1768824000000",
+              "kind": "SHIFT",
+              "name": "白班",
+              "startMillis": "1768780800000"
+            },
+            {
+              "code": "night",
+              "endMillis": "1768867200000",
+              "kind": "SHIFT",
+              "name": "夜班",
+              "startMillis": "1768824000000"
+            }
+          ]
+        }
+      ],
+      "formatVersion": 1,
+      "maintenance": [
+        {
+          "endMillis": "1768622400000",
+          "startMillis": "1768618800000"
+        }
+      ],
+      "ref": {
+        "kind": "PRODUCTION_CALENDAR",
+        "resourceId": "line",
+        "spaceId": "isolated-space",
+        "version": "3"
+      },
+      "zoneId": "Asia/Shanghai"
+    },
+    "scope": {
+      "endMillis": "1768867200000",
+      "formatVersion": 1,
+      "points": [
+        {
+          "direction": "IMPORT",
+          "exhaustive": true,
+          "includes": [
+            "M11",
+            "M12"
+          ],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "A",
+            "B",
+            "C"
+          ],
+          "pointId": "M01",
+          "unit": "kWh"
+        },
+        {
+          "direction": "IMPORT",
+          "exhaustive": true,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "A"
+          ],
+          "pointId": "M11",
+          "unit": "kWh"
+        },
+        {
+          "direction": "IMPORT",
+          "exhaustive": true,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "B"
+          ],
+          "pointId": "M12",
+          "unit": "kWh"
+        },
+        {
+          "direction": "IMPORT",
+          "exhaustive": false,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "C"
+          ],
+          "pointId": "M13",
+          "unit": "kWh"
+        },
+        {
+          "direction": "IMPORT",
+          "exhaustive": true,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "B",
+            "C"
+          ],
+          "pointId": "M14",
+          "unit": "kWh"
+        },
+        {
+          "direction": "EXPORT",
+          "exhaustive": true,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "C"
+          ],
+          "pointId": "M15",
+          "unit": "kWh"
+        },
+        {
+          "direction": "IMPORT",
+          "exhaustive": true,
+          "includes": [],
+          "multiplier": "10",
+          "multiplierOwner": "SOURCE",
+          "objects": [
+            "C"
+          ],
+          "pointId": "M16",
+          "unit": "Wh"
+        }
+      ],
+      "ref": {
+        "kind": "METERING_SCOPE",
+        "resourceId": "workshop",
+        "spaceId": "isolated-space",
+        "version": "1"
+      },
+      "startMillis": "1768608000000"
+    }
+  },
+  "posts": 13
+}

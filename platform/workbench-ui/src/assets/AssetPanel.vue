@@ -16,6 +16,7 @@ const props = defineProps({preset:Object, source:Object, context:Object});
 const DirectoryTree = defineAsyncComponent(() => import('./DirectoryTree.vue'));
 const AssetTree = defineAsyncComponent(() => import('./AssetTree.vue'));
 const PointActivity = defineAsyncComponent(() => import('./PointActivity.vue'));
+const MeteringEditor = defineAsyncComponent(() => import('./MeteringEditor.vue'));
 const BindingList = defineAsyncComponent(() => import('./BindingList.vue'));
 const emit = defineEmits(['return','locate','binding-changed']);
 const {space,client,route,signal} = useWorkspace();
@@ -29,6 +30,13 @@ watch(route,target => {
 },{immediate:true});
 const data = shallowRef(null), error = ref(''), notice = ref(''), busy = ref(false);
 const dialog = ref(null), form = shallowRef(null), detail = ref(null);
+const refreshAfterEdit = ref(false);
+// 历史导航可能复用资产面板。离开原对象即卸载资源读序，旧位置的回执不能更新新位置。
+watch([tab,id],()=>{
+  if (form.value?.kind !== 'metering') return;
+  busy.value = false;
+  close();
+});
 const checked = shallowRef(null), changed = shallowRef(null);
 const progress = ref('');
 const choices = computed(() => (data.value?.[tab.value] ?? []).map(row => ({
@@ -77,6 +85,20 @@ function close() {
   if (busy.value) return;
   dialog.value?.close();
   form.value = null;
+  if (refreshAfterEdit.value) {
+    refreshAfterEdit.value = false;
+    void load();
+  }
+}
+function locateBinding({asset,point}) {
+  close();
+  select('assets',asset.assetId);
+  notice.value = point.businessPointId+' 未绑定，请核对采集点。';
+  if (data.value.writable && !busy.value) bind(asset,point);
+}
+function denyResource(cause) {
+  busy.value = refreshAfterEdit.value = false;
+  fail(cause);
 }
 function bind(asset, point) {
   void open('bindings',asset,point);
@@ -236,7 +258,11 @@ void load();
         <p v-if="!current" class="muted">{{id ? '原对象不可用，请核对定位信息。' :
           !data.templates.length ? '从模板开始，定义实例继承的业务点。' : '请选择'+tabs[tab]+'查看明细。'}}</p>
         <template v-else>
-          <p class="muted">{{tabs[tab]}} {{id}}　修订 {{current.revision}}</p>
+          <div class="section-heading">
+            <p class="muted">{{tabs[tab]}} {{id}}　修订 {{current.revision}}</p>
+            <button v-if="!preset&&!context&&tab!=='templates'" :disabled="busy"
+              @click="open('metering',{kind:tab==='groups'?'GROUP':'ASSET',id})">日历与计量关系</button>
+          </div>
           <GroupDetail v-if="tab==='groups'" :key="id" :api="api" :group="current" :data="data" :context="context" :busy="busy" @freeze="load"
             @edit="open('groups',current)" @bind="bind" @denied="fail" @checked="checked=$event"/>
           <template v-else>
@@ -270,8 +296,10 @@ void load();
         </template>
       </section>
     </div>
-    <dialog ref="dialog" :class="{wide:['tree','directory','list','picker','activity'].includes(form?.kind)}" @cancel.prevent="close">
-      <PointActivity v-if="form?.kind==='activity'" :api="api" :asset="form.item" :point="form.point"
+    <dialog ref="dialog" :class="{wide:['tree','directory','list','picker','activity','metering'].includes(form?.kind)}" @cancel.prevent="close">
+      <MeteringEditor v-if="form?.kind==='metering'" :api="api" :target="form.item" :data="data"
+        @busy="busy=$event" @updated="refreshAfterEdit=true" @close="close" @bind="locateBinding" @denied="denyResource"/>
+      <PointActivity v-else-if="form?.kind==='activity'" :api="api" :asset="form.item" :point="form.point"
         :directory-revision="data.directoryRevision" @close="close"/>
       <DirectoryTree v-else-if="form?.kind==='directory'" :data="data" :api="api" :initial="current"
         @busy="busy=$event" @updated="data=$event; checked=changed=null; notice=''" @cancel="close"

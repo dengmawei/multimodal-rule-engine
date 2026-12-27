@@ -48,8 +48,14 @@ def compile_probe(tmp):
     return "@" + str(args)
 
 
-def concurrent(exclude):
+def concurrent(exclude, probe=None):
     """只记录本机同项目其他联验的数量，不采集命令原文、账号或外部服务信息。"""
+    if exclude == "all-builds":
+        from capacity_calibration import conflicts
+        try:
+            return conflicts({probe.pid, *(p.pid for p in probe.children(recursive=True))} if probe else ())
+        except psutil.NoSuchProcess:
+            return conflicts()
     if not exclude:
         return 0
     count = 0
@@ -86,7 +92,7 @@ def record(process, output, exclude, tmp):
                 # 清理线程可能在枚举和读取之间替换日志段。缺测不记为零或中断正式消费。
                 transaction_bytes = ""
             writer.writerow([time.time_ns() // 1000000, psutil.cpu_percent(),
-                             psutil.virtual_memory().available >> 20, rss >> 20, broker >> 20, concurrent(exclude),
+                             psutil.virtual_memory().available >> 20, rss >> 20, broker >> 20, concurrent(exclude, probe),
                              transaction_bytes, shutil.disk_usage(ROOT).free])
             handle.flush()
             time.sleep(1)
@@ -108,6 +114,10 @@ def run(args):
         flags = ["-Xmx2048m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8"]
         if args.batch:
             flags.extend(["-Dload.batch=true", "-Dload.rate=" + str(args.rate)])
+        if args.stages:
+            flags.append("-Dload.stages=true")
+        if args.reuse_canonical:
+            flags.append("-Dload.reuseCanonical=true")
         if args.recover:
             flags.append("-Dload.recover=true")
         if args.small_segment:
@@ -157,8 +167,14 @@ if __name__ == "__main__":
     parser.add_argument("--rate", type=int, default=5000, help="批量模式每秒输入，须为 100 的倍数")
     parser.add_argument("--smoke", action="store_true", help="仅用于不计入正式结果的短测")
     parser.add_argument("--small-segment", action="store_true", help="仅短测复现事务状态段滚动")
-    parser.add_argument("--exclude", help="同机错峰的另一个工作区目录名")
+    parser.add_argument("--stages", action="store_true", help="采集分阶段耗时与每批首尾供给时标")
+    parser.add_argument("--reuse-canonical", action="store_true", help="复用原批规范 JSON，省略即按旧路径准备")
+    parser.add_argument("--exclude", help="同机错峰的工作区目录名，all-builds 按独立校准规则检查其他构建与压测")
     options = parser.parse_args()
+    if options.reuse_canonical and not options.batch:
+        parser.error("规范原文对照仅用于流水批量协议")
+    if options.stages and not options.batch:
+        parser.error("分段计时仅用于流水批量协议")
     if options.rate not in range(100, 5001, 100) or (not options.batch and options.rate != 5000):
         parser.error("仅批量模式可改速率，须为 100 至 5000 的整百数")
     if options.batch and options.scenario not in {"steady", "hot"}:

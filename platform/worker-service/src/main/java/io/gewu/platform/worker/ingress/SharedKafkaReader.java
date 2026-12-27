@@ -1,12 +1,16 @@
 package io.gewu.platform.worker.ingress;
 
 import io.gewu.platform.plan.PartitionCommit.Partition;
+import io.gewu.platform.contracts.PackageDigest;
+import io.gewu.platform.contracts.SourceCatalog.Offset;
+import io.gewu.platform.contracts.SourceCatalog.Source;
 import io.gewu.platform.worker.ingress.SharedIngress.*;
 import java.time.Duration;
 import java.util.*;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.record.TimestampType;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 
 /** 单读线程持有一份授权域专用客户端。每组请求拉一条已提交记录，游标始终来自各运行的交接日志。 */
@@ -14,6 +18,7 @@ public final class SharedKafkaReader implements AutoCloseable {
   private final Key key;
   private final String topic;
   private final int maxBytes;
+  private final FirstReceipt receipts;
   private final Admin admin;
   private final KafkaConsumer<byte[], byte[]> consumer;
   private Cursor active;
@@ -23,7 +28,26 @@ public final class SharedKafkaReader implements AutoCloseable {
   public long fetched() { return fetched; }
 
   public SharedKafkaReader(Map<String, Object> settings, String topic, Key key, int maxBytes) {
+    this(settings, topic, key, maxBytes, null);
+  }
+
+  /** 宿主按原始位置查证首次接收，异文或证据缺失必须拒绝。仅平台接入主题可明确采用 broker 追加时间。 */
+  @FunctionalInterface
+  public interface FirstReceipt {
+    long require(Offset origin, PackageDigest digest, TimestampType type, long timestamp);
+
+    static FirstReceipt platformAppendTime() {
+      return (origin, digest, type, timestamp) -> {
+        if (type != TimestampType.LOG_APPEND_TIME || timestamp < 0)
+          throw new IllegalStateException("INGRESS_RECEIPT_UNPROVEN");
+        return timestamp;
+      };
+    }
+  }
+
+  public SharedKafkaReader(Map<String, Object> settings, String topic, Key key, int maxBytes, FirstReceipt receipts) {
     this.key = Objects.requireNonNull(key);
+    this.receipts = receipts;
     this.topic = Objects.requireNonNull(topic);
     if (maxBytes < 1) throw new IllegalArgumentException("INGRESS_LIMIT_INVALID");
     this.maxBytes = maxBytes;
@@ -90,7 +114,11 @@ public final class SharedKafkaReader implements AutoCloseable {
       // 交接完成前允许用原请求重读。读取成功或失败都不能沿用本地预拉位置跳过未确认项。
       var row = records.iterator().next();
       if (row.serializedValueSize() > maxBytes) throw new IllegalArgumentException("RECORD_TOO_LARGE");
-      var read = new Read(cursor, row.offset(), KafkaPointReader.decode(row.value()));
+      var raw = KafkaPointReader.decode(row.value());
+      Long received = receipts == null ? null : receipts.require(
+          new Offset(Source.of(key.stream().ref()), cursor.partition(), row.offset()),
+          PackageDigest.ofBytes(row.value()), row.timestampType(), row.timestamp());
+      var read = new Read(cursor, row.offset(), raw, received);
       active = new Cursor(key, cursor.partition(), read.offset() + 1);
       return Optional.of(read);
     } catch (RuntimeException failure) {

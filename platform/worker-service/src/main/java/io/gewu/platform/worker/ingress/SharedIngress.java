@@ -6,6 +6,8 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.SamplingEvent.Report;
 import io.gewu.platform.json.DataStreamJsonCodec;
 import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.plan.IngressBranch;
+import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.plan.PartitionCommit.*;
 import io.gewu.platform.plan.PartitionUpdate;
 import io.gewu.platform.worker.commit.PartitionBatch;
@@ -24,9 +26,36 @@ public final class SharedIngress {
 
   /** 一个运行入口拥有一个独占日志。设备可扇出到多个业务键，目标阶段内由冻结分区函数决定归属。 */
   public record Subscription(Key key, Partition ingress, Map<Integer, Long> starts,
-                             Identity stage, Map<Identity, List<Identity>> subjects) {
+                             Identity stage, Map<Identity, List<Identity>> subjects, List<IngressBranch> branches) {
+    public Subscription(Key key, Partition ingress, Map<Integer, Long> starts,
+                        Identity stage, Map<Identity, List<Identity>> subjects) {
+      this(key, ingress, starts, stage, subjects, List.of());
+    }
+
+    public static Subscription timed(Key key, Partition ingress, Map<Integer, Long> starts,
+                                     Identity stage, List<IngressBranch> branches) {
+      return new Subscription(key, ingress, starts, stage, bindings(branches), branches);
+    }
+
+    private static Map<Identity, List<Identity>> bindings(List<IngressBranch> branches) {
+      var devices = new HashMap<Identity, Set<Identity>>();
+      for (var branch : branches)
+        for (var input : branch.inputs())
+          devices.computeIfAbsent(input.lane().device(), ignored -> new LinkedHashSet<>()).add(branch.subject());
+      var result = new HashMap<Identity, List<Identity>>();
+      devices.forEach((device, keys) -> result.put(device, List.copyOf(keys)));
+      return result;
+    }
+
     public Subscription {
       starts = Map.copyOf(starts);
+      branches = List.copyOf(branches);
+      if (!branches.isEmpty()) {
+        if (!bindings(branches).equals(subjects)
+            || branches.stream().map(IngressBranch::branchId).distinct().count() != branches.size())
+          throw new IllegalArgumentException("INGRESS_BRANCH_CONFLICT");
+        for (var branch : branches) branch.requireSource(key.stream(), starts.keySet());
+      }
       if (!key.stream().ref().spaceId().equals(ingress.spaceId()) || ingress.stageId().equals(stage)
           || starts.isEmpty() || starts.entrySet().stream().anyMatch(e -> e.getKey() < 0 || e.getValue() < 0)
           || subjects.isEmpty()) throw new IllegalArgumentException("INGRESS_BINDING_INVALID");
@@ -45,9 +74,13 @@ public final class SharedIngress {
     public Boundary start() {
       var positions = new TreeMap<String, Long>();
       starts.forEach((p, offset) -> positions.put(p.toString(), offset));
-      return new Boundary(ingress, 0, 0, PlanningFingerprint.of("shared-ingress-v1",
-          List.of(key.stream(), key.grant(), key.purpose(), positions, stage, subjects)));
+      var base = List.of(key.stream(), key.grant(), key.purpose(), positions, stage, subjects);
+      var digest = branches.isEmpty() ? PlanningFingerprint.of("shared-ingress-v1", base)
+          : PlanningFingerprint.of("shared-ingress-v2", List.of(base, WorkerPreparationCodec.write(branches)));
+      return new Boundary(ingress, 0, 0, digest);
     }
+
+    public Identity version() { return branches.isEmpty() ? IngressRun.VERSION : IngressRun.TIMED_VERSION; }
   }
 
   public record Cursor(Key key, int partition, long from) {}
@@ -96,12 +129,18 @@ public final class SharedIngress {
     final Cursor cursor;
     final Report report;
     final String source;
+    final Long firstReceivedAtMillis;
 
     Read(Cursor cursor, long offset, String raw) {
+      this(cursor, offset, raw, null);
+    }
+
+    Read(Cursor cursor, long offset, String raw, Long firstReceivedAtMillis) {
       if (offset < cursor.from() || offset == Long.MAX_VALUE)
         throw new IllegalArgumentException("INGRESS_OFFSET_INVALID");
 
       this.cursor = cursor;
+      this.firstReceivedAtMillis = firstReceivedAtMillis;
       var rows = new DataStreamJsonCodec().parse(cursor.key().stream(), cursor.partition(), offset, raw);
       var first = rows.get(0);
       var points = rows.stream().map(row -> row.field().pointCode()).collect(Collectors.toSet());
@@ -112,5 +151,6 @@ public final class SharedIngress {
     }
 
     public long offset() { return report.position().position(); }
+    public Long firstReceivedAtMillis() { return firstReceivedAtMillis; }
   }
 }

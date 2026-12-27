@@ -3,10 +3,12 @@
 gewu.run-start.workbench-service-id=workbench-service
 gewu.run-start.packages-service-id=package-service
 
-# 业务资产默认跟随采集开关。单独开启需 run-start、包服务 run-references 和资产库 V001 至 V003，主机注入 CONTROL_ACQUISITION_DATABASE_FILE。
+# 业务资产默认跟随采集开关。计量维护需 run-start、包服务 run-references 和资产库 V001 至 V010，主机注入 CONTROL_ACQUISITION_DATABASE_FILE。
 gewu.assets.enabled=${gewu.acquisition.enabled:false}
 # 启用时必须指定授权空间，默认沿用 Kafka 空间，采集开启时两者必须相同。
 gewu.assets.space-id=${gewu.kafka-source.space-id:}
+# 资产开启时计量版本到期预警提前量，由本 Nacos 服务配置提供非负 ISO-8601 时长，缺省 7 天。
+gewu.assets.metering-expiry-warning=P7D
 # 采集目录默认关闭。开启需业务资产模块和 Kafka 配置。
 # 复用 gewu.kafka-source.bootstrap-servers、space-id、topic 和主机 CONTROL_KAFKA_SOURCE_CREDENTIALS_FILE。
 gewu.acquisition.enabled=false

@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** 资产库维护不可变版本，宿主只提交已授权的规则修订和目标。发布新版不会推进旧引用。 */
@@ -106,7 +107,10 @@ public final class MeteringResources {
 
   /** 目录空间锁始终先于资源写。授权过期或任一段失败回滚整个事务，未知结果以原键复查。 */
   private <T> T execute(Grant grant, boolean edit, Function<CatalogMapper, T> action) {
-    var access = grant.access();
+    return execute(grant.access(), edit, action);
+  }
+
+  <T> T execute(AssetManagement.Access access, boolean edit, Function<CatalogMapper, T> action) {
     access.check(edit);
     Function<CatalogMapper, T> operation = db -> {
       new DirectoryStore(db, access.space().value()).open(edit);
@@ -123,6 +127,14 @@ public final class MeteringResources {
     grant.resource(ref);
     grant.access().check(true);
 
+    execute(grant, true, db -> {
+      publish(db, name, calendar);
+      return null;
+    });
+  }
+
+  void publish(CatalogMapper db, String name, ProductionCalendar calendar) {
+    var ref = calendar.ref();
     var parts = PublishedSegments.split(calendar);
     String digests = parts.stream().map(part -> part.contentDigest().value()).collect(Collectors.joining(","));
     var header = new Header(AssetDirectory.label(name), calendar.startMillis(), calendar.expiresAtMillis(), digests);
@@ -130,10 +142,7 @@ public final class MeteringResources {
     var rows = new ArrayList<Segment>();
     for (var part : parts) rows.add(new Segment(rows.size(), codec.writeSegment(part)));
 
-    execute(grant, true, db -> {
-      if (insert(db, ref, header, body)) db.insertSegments(ref, rows);
-      return null;
-    });
+    if (insert(db, ref, header, body)) db.insertSegments(ref, rows);
   }
 
   public void publish(Grant grant, String name, MeteringScope scope) {
@@ -142,12 +151,16 @@ public final class MeteringResources {
     grant.access().check(true);
     grant.meters(scope);
 
-    var header = new Header(AssetDirectory.label(name), scope.startMillis(), scope.endMillis(), "");
-    var body = codec.writeScope(scope);
     execute(grant, true, db -> {
-      validateMeters(db, grant, scope);
-      return insert(db, ref, header, body);
+      publish(db, name, scope, grant::location);
+      return null;
     });
+  }
+
+  void publish(CatalogMapper db, String name, MeteringScope scope, Consumer<Location> authorize) {
+    validateMeters(db, scope, authorize);
+    var header = new Header(AssetDirectory.label(name), scope.startMillis(), scope.endMillis(), "");
+    insert(db, scope.ref(), header, codec.writeScope(scope));
   }
 
   private boolean insert(CatalogMapper db, AssetResourceRef ref, Header header, String body) {
@@ -163,13 +176,13 @@ public final class MeteringResources {
   }
 
   /** 业务点和最小覆盖对象来自当前空间。只校验目录定义，采集绑定由规则发布时另行冻结。 */
-  private void validateMeters(CatalogMapper db, Grant grant, MeteringScope scope) {
-    String space = grant.access().space().value();
+  void validateMeters(CatalogMapper db, MeteringScope scope, Consumer<Location> authorize) {
+    String space = scope.ref().spaceId().value();
     var ids = scope.points().stream().map(p -> p.pointId().value()).toList();
     var meters = new HashMap<String, DirectoryMapper.PointRow>();
     for (int i = 0; i < ids.size(); i += 100) {
       for (var row : db.meters(space, ids.subList(i, Math.min(ids.size(), i + 100)))) {
-        grant.location(new Location(LocationKind.ASSET, new Identity(row.assetId())));
+        authorize.accept(new Location(LocationKind.ASSET, new Identity(row.assetId())));
         meters.put(row.businessPointId(), row);
       }
     }
@@ -183,7 +196,9 @@ public final class MeteringResources {
     var objects = scope.points().stream().flatMap(p -> p.objects().stream()).map(Identity::value).distinct().toList();
     for (int i = 0; i < objects.size(); i += 100) {
       var page = objects.subList(i, Math.min(objects.size(), i + 100));
-      require(db.instanceRows(space, page).size() == page.size(), "/objects", "UNKNOWN_COVERAGE_OBJECT");
+      var objectsInSpace = db.instanceRows(space, page);
+      require(objectsInSpace.size() == page.size(), "/objects", "UNKNOWN_COVERAGE_OBJECT");
+      for (var asset : objectsInSpace) authorize.accept(new Location(LocationKind.ASSET, new Identity(asset.assetId())));
     }
   }
 
@@ -230,25 +245,27 @@ public final class MeteringResources {
   public String setDefault(Grant grant, String expected, Location target, Optional<AssetResourceRef> calendar) {
     grant.location(target);
     calendar.ifPresent(grant::resource);
+    return execute(grant, true, db -> setDefault(db, grant, expected, target, calendar));
+  }
+
+  String setDefault(CatalogMapper db, Grant grant, String expected, Location target,
+                    Optional<AssetResourceRef> calendar) {
     String space = grant.access().space().value();
+    new CalendarInheritance(db, grant).checkTarget(target);
+    AssetDirectory.checkRevision(expected, db.directoryRevision(space));
+    for (var old : db.defaults(space, List.of(target)))
+      grant.resource(new AssetResourceRef(grant.access().space(), PRODUCTION_CALENDAR,
+          new Identity(old.calendar()), new Revision(old.version())));
 
-    return execute(grant, true, db -> {
-      new CalendarInheritance(db, grant).checkTarget(target);
-      AssetDirectory.checkRevision(expected, db.directoryRevision(space));
-      for (var old : db.defaults(space, List.of(target)))
-        grant.resource(new AssetResourceRef(grant.access().space(), PRODUCTION_CALENDAR,
-            new Identity(old.calendar()), new Revision(old.version())));
-
-      if (calendar.isPresent()) {
-        var ref = calendar.get();
-        readCalendar(db, grant, ref);
-        db.setDefault(target, ref);
-      } else if (db.removeDefault(space, target) == 0) {
-        return expected;
-      }
-      db.edited(space);
-      return db.directoryRevision(space);
-    });
+    if (calendar.isPresent()) {
+      var ref = calendar.get();
+      readCalendar(db, grant, ref);
+      db.setDefault(target, ref);
+    } else if (db.removeDefault(space, target) == 0) {
+      return expected;
+    }
+    db.edited(space);
+    return db.directoryRevision(space);
   }
 
   public Resolved inherited(Grant grant, Location target) {

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "field",
+    "unit",
+    "maxGapMillis",
+    "spaceId",
+    "scopeId",
+    "scopeVersion",
+    "direction",
+    "multiplierOwner",
+    "continuity",
+    "modulus"
+  ],
+  "properties": {
+    "field": {
+      "type": "string",
+      "title": "实测字段",
+      "default": "reading",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "unit": {
+      "type": "string",
+      "title": "输入单位",
+      "default": "kWh",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "maxGapMillis": {
+      "type": "integer",
+      "title": "最大可比间隔（毫秒）",
+      "default": 1800000,
+      "minimum": 1,
+      "maximum": 86400000
+    },
+    "spaceId": {
+      "type": "string",
+      "title": "计量空间",
+      "default": "plant",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scopeId": {
+      "type": "string",
+      "title": "计量范围",
+      "default": "workshop",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scopeVersion": {
+      "type": "string",
+      "title": "已发布版本",
+      "default": "1",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "direction": {
+      "type": "string",
+      "title": "方向（IMPORT / EXPORT）",
+      "default": "IMPORT",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "IMPORT",
+        "EXPORT"
+      ]
+    },
+    "multiplierOwner": {
+      "type": "string",
+      "title": "倍率责任（SOURCE / RULE）",
+      "default": "SOURCE",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "SOURCE",
+        "RULE"
+      ]
+    },
+    "continuity": {
+      "type": "string",
+      "title": "连续性（SOURCE_PAIR / DECLARED_NO_WRAP）",
+      "default": "SOURCE_PAIR",
+      "minLength": 1,
+      "maxLength": 128,
+      "enum": [
+        "SOURCE_PAIR",
+        "DECLARED_NO_WRAP"
+      ]
+    },
+    "modulus": {
+      "type": "string",
+      "title": "原始模数（不支持回绕时填 NONE）",
+      "default": "NONE",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  }
+}
