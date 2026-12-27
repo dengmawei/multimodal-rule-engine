@@ -116,6 +116,8 @@ def run(args):
             flags.extend(["-Dload.batch=true", "-Dload.rate=" + str(args.rate)])
         if args.stages:
             flags.append("-Dload.stages=true")
+        if args.reuse_canonical:
+            flags.append("-Dload.reuseCanonical=true")
         if args.recover:
             flags.append("-Dload.recover=true")
         if args.small_segment:
@@ -166,8 +168,11 @@ if __name__ == "__main__":
     parser.add_argument("--smoke", action="store_true", help="仅用于不计入正式结果的短测")
     parser.add_argument("--small-segment", action="store_true", help="仅短测复现事务状态段滚动")
     parser.add_argument("--stages", action="store_true", help="采集分阶段耗时与每批首尾供给时标")
+    parser.add_argument("--reuse-canonical", action="store_true", help="复用原批规范 JSON，省略即按旧路径准备")
     parser.add_argument("--exclude", help="同机错峰的工作区目录名，all-builds 按独立校准规则检查其他构建与压测")
     options = parser.parse_args()
+    if options.reuse_canonical and not options.batch:
+        parser.error("规范原文对照仅用于流水批量协议")
     if options.stages and not options.batch:
         parser.error("分段计时仅用于流水批量协议")
     if options.rate not in range(100, 5001, 100) or (not options.batch and options.rate != 5000):

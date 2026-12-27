@@ -246,12 +246,16 @@ def profile(supply, stages, start, end):
         add("firstToFetchNs", fetched - sent)
         add("lastToFetchNs", fetched - tail)
         add("firstToCommitNs", saved - sent)
+        if "referenceNs" in values:
+            add("prepareNs", values["referenceNs"] + values["entryNs"] + values["codecNs"])
         for name, value in values.items():
             add(name, value)
 
     require(count == total and next(stages, None) is None, "供给或提交数量异常")
     for stage, cost in (("kafkaNs", "computeKafkaNs"), ("recheckNs", "computeRecheckNs")):
         require(sum(samples.get(stage, ())) == end["costs"][cost], "计算日志事务时间不符")
+    if "reserveNs" in end["costs"] and end["committed"] == total:
+        require(sum(samples["rotationNs"]) == end["costs"].get("rotateNs", 0), "切段时间不符")
     return {name: dict(sum=sum(values), p99=p99(values), max=max(values)) for name, values in samples.items()}
 
 

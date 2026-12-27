@@ -28,6 +28,14 @@ public final class PartitionJournal implements AutoCloseable {
   interface Log extends AutoCloseable {
     void fenceAndReplay(Consumer<Entry> reader);
     void append(Entry entry, Runnable recheck);
+    default Prepared prepareBatch(PartitionBatch batch, SubmitTiming timing) {
+      var ref = batch.reference();
+      if (timing != null) timing.referenced = System.nanoTime();
+      var entry = new Entry(Entry.FORMAT, batch.writer(), ref.result(), batch);
+      if (timing != null) timing.validated = System.nanoTime();
+      return new Prepared(ref, prepare(entry));
+    }
+
     /** 仅准备不可变材料，不得访问生产者、分区状态或写入日志。 */
     default Consumer<Runnable> prepare(Entry entry) {
       return recheck -> append(entry, recheck);
@@ -58,6 +66,8 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   public record Decision(Attempt attempt, Outcome outcome) {}
+
+  record Prepared(Attempt reference, Consumer<Runnable> write) {}
 
   /** 保留底层错误供运维辨认超时、失权与故障。宿主不能据此推断事务已中止。 */
   public static final class Uncertain extends IllegalStateException {
@@ -200,7 +210,11 @@ public final class PartitionJournal implements AutoCloseable {
       return;
     }
 
-    if (!entry.writer().equals(current) || !head.equals(batch.predecessor())
+    validateBatch(batch);
+  }
+
+  private void validateBatch(PartitionBatch batch) {
+    if (!batch.writer().equals(current) || !head.equals(batch.predecessor())
         || !stateVersion.equals(batch.stateVersion()) || attempts.contains(batch.attemptId())
         || batch.steps().stream().anyMatch(step -> triggers.contains(step.trigger()))) {
       throw new IllegalStateException("JOURNAL_HISTORY_CONFLICT");
@@ -225,12 +239,17 @@ public final class PartitionJournal implements AutoCloseable {
       return;
     }
 
-    head = entry.head();
-    batches.put(head.commitSeq(), entry.batch());
-    subscriptions.install(entry.batch());
-    attempts.add(entry.batch().attemptId());
-    entry.batch().steps().forEach(step -> triggers.add(step.trigger()));
-    ledger.register(entry.batch());
+    installBatch(entry.head(), entry.batch());
+  }
+
+  /** 在线提交保留原批共享的不可变对象，完整回读副本在准备后即可释放。恢复只安装已验证的日志批。 */
+  private void installBatch(Boundary result, PartitionBatch batch) {
+    head = result;
+    batches.put(head.commitSeq(), batch);
+    subscriptions.install(batch);
+    attempts.add(batch.attemptId());
+    batch.steps().forEach(step -> triggers.add(step.trigger()));
+    ledger.register(batch);
   }
 
   public Decision submit(PartitionBatch batch) {
@@ -255,19 +274,15 @@ public final class PartitionJournal implements AutoCloseable {
   Decision submit(PartitionBatch batch, Runnable checkRead, SubmitTiming timing) {
     // 仅使用调用方已持有的不可变原批做摘要和编解码，可与上一轮的交付事务并行。
     // 准备不产生事务；许可、前驱、读权和容量仍在分区锁内按实时状态逐项核验。
-    var ref = batch.reference();
-    if (timing != null) timing.referenced = System.nanoTime();
-    var entry = new Entry(Entry.FORMAT, batch.writer(), ref.result(), batch);
-    if (timing != null) timing.validated = System.nanoTime();
-    var prepared = log.prepare(entry);
+    var prepared = log.prepareBatch(batch, timing);
     if (timing != null) timing.prepared = System.nanoTime();
-    return commit(entry, ref, checkRead, prepared, timing);
+    return commit(batch, prepared, checkRead, timing);
   }
 
-  private synchronized Decision commit(Entry entry, Attempt ref, Runnable checkRead,
-                                       Consumer<Runnable> prepared, SubmitTiming timing) {
+  private synchronized Decision commit(PartitionBatch batch, Prepared prepared,
+                                       Runnable checkRead, SubmitTiming timing) {
     if (timing != null) timing.acquired = System.nanoTime();
-    var batch = entry.batch();
+    var ref = prepared.reference();
     writable();
     if (!current.equals(batch.writer())) throw new IllegalStateException("JOURNAL_FENCED");
     access.requireWriter(current);
@@ -275,7 +290,7 @@ public final class PartitionJournal implements AutoCloseable {
     if (batch.equals(batches.get(ref.result().commitSeq()))) return new Decision(ref, Outcome.COMMITTED);
     if (checkRead != null) checkRead.run();
     else PointSubscription.rejectReserved(batch);
-    validate(entry);
+    validateBatch(batch);
     if (points != null) {
       points.prepare(batch, true);
       points.authorize(batch);
@@ -287,14 +302,14 @@ public final class PartitionJournal implements AutoCloseable {
     if (timing != null) timing.checked = System.nanoTime();
     stopped = true;
     try {
-      prepared.accept(() -> {
+      prepared.write().accept(() -> {
         access.requireWriter(current);
         access.requireAccepted(batch);
         if (checkRead != null) checkRead.run();
         if (points != null) points.authorize(batch);
       });
       if (timing != null) timing.written = System.nanoTime();
-      install(entry);
+      installBatch(ref.result(), batch);
       if (points != null) points.install(batch);
       stopped = false;
       if (timing != null) timing.installed = System.nanoTime();

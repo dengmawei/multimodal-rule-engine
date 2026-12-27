@@ -246,6 +246,11 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
   private void collect(int sign) {
     collect("compute", log.computation, sign);
     collect("delivery", log.delivery, sign);
+    if (PROFILE) {
+      costs.merge("reserveNs", log.delivery.reserveNanos * sign, Long::sum);
+      costs.merge("settleNs", log.delivery.settleNanos * sign, Long::sum);
+      costs.merge("combinedNs", log.delivery.combinedNanos * sign, Long::sum);
+    }
   }
 
   private void collect(String name, KafkaBatchLog.Timing timing, int sign) {
@@ -282,7 +287,9 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
     base = committed;
     open(new Boundary(partition, 0, consumed, head.frameDigest()));
     collect(-1);
-    costs.merge("rotateNs", System.nanoTime() - before, Long::sum);
+    long elapsed = System.nanoTime() - before;
+    costs.merge("rotateNs", elapsed, Long::sum);
+    if (trace != null) trace.rotation = elapsed;
   }
 
   // 供给回调与消费可以乱序观察。回调只在发送线程退出后读取，禁止用它阻塞下一批。
@@ -297,7 +304,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
 
   /** 消费线程填写取数与候选部分，交给唯一提交线程后不再修改。相对单调时钟以 ns 记录。 */
   private static final class Trace {
-    long poll, fetched, capacity, calculated, queued, running, drain;
+    long poll, fetched, capacity, calculated, queued, running, rotation, drain;
     final PartitionJournal.SubmitTiming submit = new PartitionJournal.SubmitTiming();
   }
 
@@ -351,7 +358,7 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
         var t = trace.submit;
         stages.write((committed - BATCH) + "," + trace.poll + "," + (trace.fetched - start)
             + "," + trace.capacity + "," + candidate.elapsed() + "," + (trace.queued - trace.calculated)
-            + "," + (trace.running - trace.queued) + "," + (begin - trace.running) + "," + trace.drain
+            + "," + (trace.running - trace.queued) + "," + trace.rotation + "," + trace.drain
             + "," + (prepared - begin) + "," + (t.referenced - prepared) + "," + (t.validated - t.referenced)
             + "," + (t.prepared - t.validated) + "," + (t.acquired - t.prepared) + "," + (t.checked - t.acquired)
             + "," + (t.written - t.checked) + "," + (log.computation.kafkaNanos - kafkaBefore)
@@ -433,7 +440,8 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
         check();
         long pollingAt = System.nanoTime();
         var records = reader.poll(Duration.ofMillis(200));
-        polling += System.nanoTime() - pollingAt;
+        // 预热后有意留出的 1 秒不属于计量期取数等待。
+        polling += Math.max(0L, System.nanoTime() - Math.max(start, pollingAt));
         for (var record : records) {
           assertEquals(next + rows.size(), record.offset());
           rows.add(new String(record.value(), UTF_8));
@@ -580,8 +588,10 @@ public final class TemperatureCapacity implements PartitionJournal.Access {
       settings.put("batch.size", 131072);
       settings.put("linger.ms", 0);
     }
+    var batchEncoding = Boolean.getBoolean("load.reuseCanonical")
+        ? KafkaBatchLog.BatchEncoding.REUSE_CANONICAL : KafkaBatchLog.BatchEncoding.STANDARD;
     log = new KafkaBatchLog(settings, binding, PIPELINE ? KafkaBatchLog.DeliveryEncoding.BLOCK
-        : KafkaBatchLog.DeliveryEncoding.INDIVIDUAL);
+        : KafkaBatchLog.DeliveryEncoding.INDIVIDUAL, batchEncoding);
     journal = new PartitionJournal(origin, VERSION, owner, this, log);
     http = new HttpDelivery(journal, owner, (permit, target) -> {
       requireWriter(permit);
