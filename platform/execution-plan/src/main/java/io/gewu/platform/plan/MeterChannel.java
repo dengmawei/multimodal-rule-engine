@@ -129,10 +129,19 @@ public final class MeterChannel {
   }
 
   /** 空队列没有首次接管时间。未结计数只能来自末帧保管的派生原件，不能从统计结果反推。 */
-  public record Queue(String stage, String member, long entries, Long firstTakenAtMillis) {
+  public record Queue(String stage, String member, long entries, Long firstTakenAtMillis,
+                      Long earliestTakeover, Long latestTakeover, Long lastSealed) {
+    /** 兼容只提供未结信息的原件。旧回执无完整接管时刻，禁止计为按时结算。 */
+    public Queue(String stage, String member, long entries, Long firstTakenAtMillis) {
+      this(stage, member, entries, firstTakenAtMillis, null, null, null);
+    }
+
     public Queue {
       new Identity(member);
-      if (!Set.of("shift", "day").contains(stage) || entries < 0 || (entries == 0) != (firstTakenAtMillis == null))
+      if (!Set.of("shift", "day").contains(stage) || entries < 0 || (entries == 0) != (firstTakenAtMillis == null)
+          || (earliestTakeover == null) != (latestTakeover == null)
+          || earliestTakeover != null && (earliestTakeover > latestTakeover || firstTakenAtMillis != null
+              && (firstTakenAtMillis < earliestTakeover || firstTakenAtMillis > latestTakeover)))
         throw new IllegalArgumentException("METER_QUEUE_MISMATCH");
     }
   }
