@@ -40,6 +40,9 @@ const AlarmPanel=defineAsyncComponent(()=>import('../graph/alarm/AlarmPanel.vue'
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
+const EnergyReview=defineAsyncComponent(()=>import('../graph/energy/EnergyReview.vue'));
+const EnergyNode=defineAsyncComponent(()=>import('../graph/energy/EnergyNode.vue'));
+const energyOpen=ref(false);
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
 import {readFailure} from '../shared/interaction.js';
@@ -54,6 +57,10 @@ const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','ref
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
+// 核对沿用当前画布定位，离开或切换修订时不保留资源与试算。
+watch([()=>props.active,()=>props.target,()=>draft.value?.graphId,()=>draft.value?.revision],()=>{
+  energyOpen.value=false;
+});
 const packages=computed(()=>props.catalog.filter(item=>!restriction(item)));
 const checking=ref(false);
 let navigation=0;
@@ -910,7 +917,12 @@ onBeforeUnmount(()=>editor.discardPreview());
           :disabled="!pointReady" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
+      <button class="secondary" :disabled="state.pending||state.conflict||!!state.saving||!!recovery||
+        state.error==='GRAPH_TARGET_STALE'||localError==='GRAPH_TARGET_STALE'"
+        @click="energyOpen=true">电量核对</button>
     </div>
+    <EnergyReview v-if="active&&energyOpen" :client="client" :space="space" :draft="draft"
+      :node="selected" @close="energyOpen=false"/>
     <p v-if="draft?.editor.pressureScope?.members" class="notice">
       压差方案 · {{draft.editor.pressureScope.members.length}} 台 · {{draft.editor.pressureScope.plans?.length}} 份。
       范围与周期仅供草稿复核，运行仍按原图快照和参数执行。
@@ -1107,7 +1119,10 @@ onBeforeUnmount(()=>editor.discardPreview());
               <slot name="window" v-bind="panel"/>
               <slot name="alarm" v-bind="panel" :repair="missingAlarmEdge" :restore-edge="restoreAlarmEdge"
                 :ready="alarmWritable&&!scenarioBusy&&!state.analyzing"/>
-              <slot name="energy" v-bind="panel"/>
+              <slot name="energy" v-bind="panel">
+                <EnergyNode v-if="active&&['METER','POWER'].includes(panel.scope?.selection.kind)"
+                  :panel="panel" :client="client"/>
+              </slot>
             </template>
             <slot v-if="view==='output'" name="outputs" v-bind="panel"/>
           </template>

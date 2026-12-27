@@ -1,0 +1,36 @@
+{
+  "kind": "POWER",
+  "revision": "2",
+  "scope": {
+    "bindingDigest": "sha256:7e2c94d18fc175e507b7412f34c2ee2feb695984a5493ac15546469b312dbaa2",
+    "calendar": null,
+    "editSequence": 3,
+    "groupRevision": "1",
+    "selection": {
+      "groupId": "U01",
+      "kind": "POWER",
+      "roles": {
+        "power": "power"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": null
+    },
+    "targets": []
+  },
+  "graph": {
+    "edges": [],
+    "nodes": [
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"direction\":\"IMPORT\",\"field\":\"power\",\"offsetMillis\":3E+4,\"periodMillis\":9E+5,\"validForMillis\":6E+5}",
+        "nodeId": "integral",
+        "operatorType": "gewu.industrial.power-integral",
+        "packageDigest": "sha256:e42a1e8bdf24e1c5086a1aa5bdbc46b7eb8541f52c23b524b75edf49e05824d1"
+      }
+    ],
+    "terminals": []
+  },
+  "status": "PARTIAL",
+  "unauthenticated": 401
+}
