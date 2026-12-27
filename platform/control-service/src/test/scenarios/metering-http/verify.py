@@ -1,17 +1,16 @@
-"""独占回环实例，打包服务和包服务委托经真实 HTTP 验证。只接受本机二进制路径。"""
+"""独占回环实例，经真实 HTTP 验证控制服务与包服务委托。只接受本机二进制路径。"""
 import argparse
 import copy
 import http.client
 import json
 from pathlib import Path
-import re
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 PLATFORM = HERE.parents[4]
 sys.path.insert(0, str(PLATFORM / "build-support/local-integration"))
-from fixture import Environment, HOST, check, digest, port, properties, request, secret, write
+from fixture import Environment, HOST, check, digest, port, properties, request, secret, stop, write
 from acquisition import start_package
 from proxy import identities, nginx
 from storage import mysql
@@ -27,6 +26,7 @@ class Loopback:
     """只在离线验证中使用固定回环地址。宿主仍以正式 OpenFeign 客户端调用包服务。"""
     def __init__(self, env):
         self.env = env
+        self.children = {}
 
     def service(self, module, settings, local):
         name = module + "-service"
@@ -41,7 +41,14 @@ class Loopback:
         child = self.env.start(name, [*self.env.java, "-XX:ActiveProcessorCount=2", "-XX:TieredStopAtLevel=1",
                                      "-jar", jar, "--spring.config.additional-location=" + boot.as_uri()],
                                number, cwd=folder)
+        self.children[module] = child, number
         return child, number
+
+    def reload_package(self):
+        # 隔离身份只在启动时加载。仅重启本轮包服务，控制端、用户令牌和数据保持原样。
+        child, number = self.children["package"]
+        stop(child)
+        self.env.start("package-revoked", child.args, number, cwd=self.env.root / "package-service")
 
 
 def fixture(name):
@@ -55,9 +62,12 @@ def exercise(env):
     db, connect = mysql(env, acquisition=True)
     services = Loopback(env)
     identity, tokens = identities(env, acquisition=True)
-    # 过期身份只修改本次生成的用户文件，保留另一个无资产权限的有效身份。
-    write(identity, re.sub(r"account.reader.expiresAt=.*", "account.reader.expiresAt=2020-01-01T00:00:00Z",
-                           identity.read_text(encoding="utf-8")))
+    # 即使配置了资产写权，凭据过期或委托属于其他租户也须拒绝。另保留有效无权用户。
+    realm = dict(line.split("=", 1) for line in identity.read_text(encoding="utf-8").splitlines())
+    realm["account.reader.expiresAt"] = "2020-01-01T00:00:00Z"
+    for account in ("reader", "other"):
+        realm[f"account.{account}.grant.0.permissions"] = "READ,ASSET_READ,ASSET_WRITE"
+    properties(identity, realm)
     packages, _, _ = start_package(env, services, db, SPACE, identity)
     runtime = properties(env.root / "control.properties", {
         "connections.file": properties(env.root / "run.properties", db["control"]).as_posix(),
@@ -102,6 +112,12 @@ gewu.assets.space-id={SPACE}
                                                 origin="ASSET_INHERITED")
         return api(path + "/default", dict(expectedRevision=revision(), calendar=ref), **options)
 
+    def revoke_writer():
+        realm["account.assets.grant.0.permissions"] = "READ"
+        properties(identity, realm)
+        services.reload_package()
+        api(BASE, status=403, error="ACCESS_DENIED")
+
     for role, status in [(None, 401), ("reader", 401), ("denied", 403), ("other", 403)]:
         api(BASE, role=role, status=status, error="ACCESS_DENIED")
     api(BASE.replace(SPACE, "other"), status=403, error="ACCESS_DENIED")
@@ -121,6 +137,23 @@ gewu.assets.space-id={SPACE}
                                                else asset + p) for p in ids]))
     for group in ("lineA", "peer"):
         api(ROOT + "/groups", dict(id=group, expectedRevision="0", members=["A"]))
+
+    if env.tools.serve:
+        # 人工联验仅准备旧版和上级默认。凭据只写入当前临时目录，控制台不打印令牌。
+        api(BASE + "/publish", dict(name="一线班表", resource=fixture("calendar-v3")))
+        bind(GROUP, "3")
+        check(api(BASE)["calendar"]["publishedVersion"] == "3", "seed inheritance")
+        origin = f"http://{HOST}:{gateway}"
+        session = write(env.root / "workbench.json", json.dumps({
+            "origin": origin, "spaceId": SPACE, "tokens": {k: tokens[k] for k in ("assets", "viewer", "denied")}}))
+        for sample in ("calendar-v4", "scope"):
+            write(env.root / (sample + ".json"), json.dumps(fixture(sample), ensure_ascii=False))
+        print("READY", origin, session, flush=True)
+        if input("Enter to stop, or revoke to remove writer access: ").strip() == "revoke":
+            revoke_writer()
+            print("REVOKED", flush=True)
+            input("Enter to stop: ")
+        return
 
     empty = api(BASE)
     check(set(empty) == set("spaceId target directoryRevision canPublish canSetDefault calendar sourceLabel "
@@ -146,6 +179,14 @@ gewu.assets.space-id={SPACE}
     api(BASE + CAL + "4", status=404, error="CALENDAR_VERSION_MISSING")
     api(BASE + "/METERING_SCOPE/workshop/1", status=404, error="METERING_VERSION_MISSING")
     api(BASE + "/default", dict(expectedRevision=rev, calendar=None), status=409, error="ASSET_REVISION_CONFLICT")
+    before = revision()
+    bind(BASE, "4", status=404, error="CALENDAR_VERSION_MISSING")
+    ref = dict(spaceId=SPACE, resourceId="line", publishedVersion="3", origin="ASSET_INHERITED")
+    for forged in [ref | dict(sourceId="peer"), ref | dict(origin="RULE_SPECIFIED")]:
+        api(BASE + "/default", dict(expectedRevision=before, calendar=forged), status=400, error="INVALID_REQUEST")
+    api(BASE + "/default", dict(expectedRevision=before, calendar=ref | dict(spaceId="other")),
+        status=403, error="ACCESS_DENIED")
+    check(revision() == before and api(BASE)["localDefault"] is None, "failed default changed directory")
     bind(GROUP, "3")
     check(api(BASE)["sourceLabel"] == "lineA" and api(BASE)["localDefault"] is None, "inherit group")
     print("PASS v1 publication, idempotency, conflicts, missing exact versions and inheritance", flush=True)
@@ -198,12 +239,22 @@ gewu.assets.space-id={SPACE}
         check(cursor.fetchone()[0] == 3, "unexpected version count")
     visible = api(BASE)
     viewer = api(BASE, role="viewer")
+    api(BASE + CAL + "3", role="other", status=403, error="ACCESS_DENIED")
+    api(BASE, role="denied", status=403, error="ACCESS_DENIED")
+    check(len(visible["resources"]) == len(viewer["resources"]) == 3, "index incomplete")
     check(not viewer["canPublish"] and not viewer["canSetDefault"] and
           all(not r["affected"] for r in viewer["resources"]), "viewer impact leaked")
     for row in visible["resources"]:
         expected = [dict(graphId="energy", graphRevision="8", nodeId="shift")] if row["ref"] == old["ref"] else []
         check(row["affected"] == expected and row["status"] == "EXPIRED", "affected or status")
     print("PASS metering ownership, inclusion, 3 versions, deduplicated and restricted impacts", flush=True)
+    revoke_writer()
+    api(BASE + CAL + "3", status=403, error="ACCESS_DENIED")
+    api(BASE + "/default", dict(expectedRevision=visible["directoryRevision"], calendar=ref),
+        status=403, error="ACCESS_DENIED")
+    api(publish, original, status=403, error="ACCESS_DENIED")
+    check(api(BASE, role="viewer") == viewer, "directory changed on revocation")
+    print("PASS same bearer after asset grant revocation on all four routes", flush=True)
     # 与真实代理访问日志逐条核对，只记录方法与上下游状态，不能重复发送写入。
     audit = (env.root / "gateway/logs/proxy.log").read_text(encoding="utf-8").splitlines()
     check([line.split()[0] for line in audit] == calls, "unexpected proxy request sequence")
@@ -214,6 +265,7 @@ gewu.assets.space-id={SPACE}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", action="store_true", help="临时提供独占页面联验环境，回车停止")
     for option in ("mysql", "nginx"):
         parser.add_argument("--" + option, type=Path, required=True)
     args = parser.parse_args()
