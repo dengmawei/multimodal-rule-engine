@@ -1,5 +1,6 @@
 """独立表底原报与真实首次接管。历史输入不改时，未结与准时结算分开核账。"""
 import json
+import time
 from datetime import datetime, timezone
 from decimal import Decimal
 from confluent_kafka import Consumer, Producer, TopicPartition
@@ -19,6 +20,23 @@ HOUR = 3600000
 SAMPLES = PLATFORM / "build-support/local-integration/pump-samples/v2/shifts-normal.json"
 
 
+TIMELY = False
+
+
+def initialize(timely):
+    global TIMELY, BASE, DELAY
+    TIMELY = timely
+    if timely:
+        # 全新授权的上一 UTC 自然日，不复用历史原报。日末到实际截止的延迟不得超过一天。
+        BASE = (int(time.time()) // 86400 - 1) * 86400000
+    else:
+        BASE, DELAY = 1768608000000, 300000
+
+
+def record_count():
+    return 4 if TIMELY else 6
+
+
 def packages():
     for key, manifest, raw in archives(METER | {"gewu-counter-source": "gewu.industrial.counter-source"}):
         if manifest["packageId"] == "gewu-counter-source":
@@ -36,12 +54,19 @@ def calendar_days(start):
         date = datetime.fromtimestamp(begin // 1000, timezone.utc).date().isoformat()
         shifts = [dict(code=code, name=code, kind="SHIFT", startMillis=str(begin + i * 8 * HOUR),
                        endMillis=str(begin + (i + 1) * 8 * HOUR)) for i, code in enumerate(("early", "mid", "night"))]
+        if TIMELY:
+            shifts = [dict(code="all", name="全天班", kind="SHIFT", startMillis=str(begin),
+                           endMillis=str(begin + 24 * HOUR))]
         days.append(dict(date=date, replacement=False, shifts=shifts))
     return days
 
 
 def configure(edit):
-    # 在保存前按原表底样本的最大采样间隔和 5 分钟延迟显式配置。发布后不再改写。
+    # 历史三班固定延迟五分钟。独立的全天班在保存前冻结实际截止，后续不得挪动。
+    global DELAY
+    if TIMELY:
+        DELAY = int(time.time() * 1000) + 360000 - BASE - 24 * HOUR
+        check(0 < DELAY <= 24 * HOUR, "outside allowed meter settlement delay")
     graph = json.loads(edit["graphJson"])
     for node in graph["nodes"]:
         cfg = json.loads(node["configJson"])
@@ -54,7 +79,11 @@ def configure(edit):
 
 
 def markers(env, endpoint, storage, topic_id, snapshot, policy):
-    actions = json.loads(SAMPLES.read_bytes())["actions"]
+    if TIMELY:
+        actions = [dict(sample=i * 28800, id=f"daily-{i}", fields=dict(reading=value, meter="local"))
+                   for i, value in enumerate((1000, 1020, 1055, 1110))] + [dict(end=86400)]
+    else:
+        actions = json.loads(SAMPLES.read_bytes())["actions"]
     member, = snapshot["members"]
     device = snapshot["bindings"][member]["deviceId"]
     issuer = "source-" + env.id
@@ -91,8 +120,8 @@ def markers(env, endpoint, storage, topic_id, snapshot, policy):
                                     proofId=f"{stage}-{env.id}-{index}"))
     finally:
         reader.close()
-    check(len(offsets) == storage["maxRecords"] == 6 and len(cutoffs) == 4, "incomplete meter input")
-    env.record("meterEvidence", sourceOffsets=offsets, marks=marks, cutoffs=cutoffs, sourceTopicId=topic_id)
+    check(len(offsets) == storage["maxRecords"] == record_count() and len(cutoffs) == (2 if TIMELY else 4), "incomplete meter input")
+    env.record("meterEvidence", timely=TIMELY, delayMillis=DELAY, sourceOffsets=offsets, marks=marks, cutoffs=cutoffs, sourceTopicId=topic_id)
     return dict(spaceId=storage["spaceId"], operationId=storage["runId"], fingerprint=storage["planFingerprint"],
                 snapshotDigest=snapshot["ref"]["contentDigest"], sourceTopicId=topic_id, nextOffset=len(offsets),
                 deviceIssuers={device: issuer}, marks=marks, cutoffIssuers={c["stage"]: c["issuer"] for c in cutoffs},
@@ -100,6 +129,12 @@ def markers(env, endpoint, storage, topic_id, snapshot, policy):
 
 
 def audit(env, control, api, space, tokens, operation, signed, view):
+    if TIMELY:
+        # 保留固定会话 HTTP 的等待预算。到期前开始接管，Worker 自行复验许可并等待真实截止。
+        remaining = BASE + 24 * HOUR + DELAY - int(time.time() * 1000)
+        check(remaining > 0, "deadline already passed before activation")
+        if remaining > 33000:
+            time.sleep((remaining - 33000) / 1000)
     try:
         result = control("/channel", b"")
     except Exception:
@@ -108,23 +143,44 @@ def audit(env, control, api, space, tokens, operation, signed, view):
     env.record("channel", **result)
     check(result == control("/channel") and signed == control("/commands/prepare"), "meter original changed")
     stages = result["stages"]
-    check(result["nextOffset"] == 6 and result["late"] == 0 and len(stages) == 4
+    check(result["nextOffset"] == record_count() and result["late"] == 0 and len(stages) == 4
           and {s["head"]["partition"]["stageId"]["value"] for s in stages} == {"source", "delta", "shift", "day"},
           "incomplete meter chain")
     intervals = [json.loads(item)["value"] for item in result["intervals"]]
     quantities = [x["payload"]["data"]["values"] for x in intervals if x["recordKind"] == "quantityInterval"]
-    check(len({x["intervalId"]["data"]["value"] for x in quantities}) == 5 and
-          [Decimal(x["quantity"]["data"]["value"]) for x in quantities] == [80, 6, 14, 100, 60],
-          "wrong or duplicated interval")
+    if TIMELY:
+        check(len({x["intervalId"]["data"]["value"] for x in quantities}) == 3 and
+              [Decimal(x["quantity"]["data"]["value"]) for x in quantities] == [20, 35, 55], "interval drift")
+        deadline = BASE + 24 * HOUR + DELAY
+        check(result["started"] < deadline <= result["observed"], "missed actual settlement deadline")
+        pending = result["pending"]
+        check(len(pending) == 2 and {x["stage"] for x in pending} == {"shift", "day"}
+              and all(x["entries"] == 0 and x["firstTakenAtMillis"] is None
+                      and result["started"] <= x["earliestTakeover"] <= x["latestTakeover"] < deadline
+                      <= x["lastSealed"] <= result["observed"] for x in pending), "missing timely takeover proof")
+        for branch, expected in (("shifts", "SHIFT"), ("days", "NATURAL_DAY")):
+            output, = result[branch]
+            value = json.loads(output)["value"]
+            fields = value["payload"]["data"]["values"]
+            check(value["recordKind"] == "periodFinal" and fields["view"]["data"]["value"] == expected
+                  and int(fields["cutoff"]["data"]["value"]) == deadline
+                  and int(fields["coveredMillis"]["data"]["value"]) == 24 * HOUR
+                  and int(fields["expectedMillis"]["data"]["value"]) == 24 * HOUR
+                  and Decimal(fields["knownQuantity"]["data"]["value"]) == Decimal(110)
+                  and Decimal(fields["totalQuantity"]["data"]["value"]) == Decimal(110), "incomplete settlement")
+    else:
+        check(len({x["intervalId"]["data"]["value"] for x in quantities}) == 5 and
+              [Decimal(x["quantity"]["data"]["value"]) for x in quantities] == [80, 6, 14, 100, 60],
+              "wrong or duplicated interval")
 
-    # 这里运行的是历史原报，真实接管发生在全部截止之后，不能核销为三班按时到达。
-    pending = result["pending"]
-    check(len(pending) == 2 and {x["stage"] for x in pending} == {"shift", "day"}
-          and all(x["member"] == "P1" and x["entries"] == len(intervals)
-                  and x["firstTakenAtMillis"] > BASE + 24 * HOUR + DELAY for x in pending), "pending mismatch")
-    for value in result["shifts"] + result["days"]:
-        row = json.loads(value)["value"]["payload"]["data"]["values"]
-        check(row.get("totalQuantity", {}).get("kind", "null") == "null", "historical data finalized as timely")
+        # 这里运行的是历史原报，真实接管发生在全部截止之后，不能核销为三班按时到达。
+        pending = result["pending"]
+        check(len(pending) == 2 and {x["stage"] for x in pending} == {"shift", "day"}
+              and all(x["member"] == "P1" and x["entries"] == len(intervals)
+                      and x["firstTakenAtMillis"] > BASE + 24 * HOUR + DELAY for x in pending), "pending mismatch")
+        for value in result["shifts"] + result["days"]:
+            row = json.loads(value)["value"]["payload"]["data"]["values"]
+            check(row.get("totalQuantity", {}).get("kind", "null") == "null", "historical data finalized as timely")
 
     path = "/api/control/spaces/" + space + "/runs/" + operation + "/progress"
     progress = json.loads(request(api, path, headers={"Authorization": "Bearer " + tokens["reviewer"]}))
@@ -139,5 +195,5 @@ def audit(env, control, api, space, tokens, operation, signed, view):
                               fingerprint=None, confirmed=True))
     check(control(path) == stop and stop["result"] == "INTERRUPTED" and control("")["interrupted"]
           and control("/commands/prepare") == signed, "revoke changed original decision")
-    env.record("verified", deltaKwh=260, timelySettlement=False, mode="DISCARD_AUDITED",
+    env.record("verified", deltaKwh=110 if TIMELY else 260, timelySettlement=TIMELY, mode="DISCARD_AUDITED",
                deliveryVerified=False, revoked=True)

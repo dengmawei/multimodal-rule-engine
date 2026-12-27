@@ -46,7 +46,8 @@ def register(api, tokens, space, topic, meter=False):
             type=dict(kind="primitive", data="INT64" if name == "rollovers" else "STRING"))
             for name in ("sampleId", "meter", "previousSample", "rollovers"))
     devices = [dict(deviceId="D" + m, points=[
-        dict(fieldPath="properties." + k, acquisitionPointId="D" + m + "." + k) for k in units]) for m in ids]
+        dict(fieldPath=row["fieldPath"], acquisitionPointId="D" + m + "." + row["pointCode"])
+        for row in stream["fields"]]) for m in ids]
     call(api, tokens["writer"], acq + "/registrations", dict(topic=topic, stream=stream, devices=devices))
 
     def model(path, data=None):
@@ -78,7 +79,8 @@ def register(api, tokens, space, topic, meter=False):
     scope["points"] = [dict(pointId=m + ".reading", direction="IMPORT", unit="kWh", multiplierOwner="SOURCE",
                             multiplier="1", objects=[m], exhaustive=True, includes=[]) for m in members]
     if meter:
-        from meter_services import calendar_days
+        from meter_services import calendar_days, BASE
+        scope.update(startMillis=str(BASE), endMillis=str(BASE + 3 * 86400000))
         calendar.update(zoneId="UTC", cutover="00:00", days=calendar_days(int(scope["startMillis"])), maintenance=[])
     for resource in (calendar, scope):
         pin = resource["ref"]

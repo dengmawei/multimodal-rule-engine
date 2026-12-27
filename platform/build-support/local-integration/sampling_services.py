@@ -170,6 +170,7 @@ def exercise(env):
         limits = limits | dict(formats=limits["formats"] + PROFILE["formats"])
     if meter:
         import meter_services as meters
+        meters.initialize(getattr(env.tools, "timely_meter", False))
         caps = meters.CAPS
         limits = limits | dict(formats=limits["formats"] + PROFILE["formats"])
     db, asset = mysql(env, acquisition=True)
@@ -380,7 +381,7 @@ gewu.managed-runs.grants={encode([policy])}
                        clusterId=cluster, sourceTopic=topic, sourcePartition=0, startOffset=0,
                        journalTopic=journal, journalId=journal_id, validMillis=40000 if alarm else 15000,
                        subscriber=None if REALTIME or event else "observer-" + env.id,
-                       maxRecords=6 if meter else 15 if alarm else 4 if REALTIME or event else 2, reserveBytes=16777216)
+                       maxRecords=meters.record_count() if meter else 15 if alarm else 4 if REALTIME or event else 2, reserveBytes=16777216)
         content += "gewu.managed-runs.sampling-channels=" + encode([storage]) + "\n"
         if meter:
             approval = meters.markers(env, endpoint, storage, topic_instance(env, topic), snapshot, policy)
@@ -556,10 +557,13 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
     parser.add_argument("--channel", action="store_true")
+    parser.add_argument("--timely-meter", action="store_true", help="单独核对新建全天班的实际到期结算")
     parser.add_argument("--redis", type=Path)
     parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     args = parser.parse_args()
     SCENARIO = args.scenario
+    if args.timely_meter and SCENARIO != "METER":
+        parser.error("--timely-meter requires --scenario METER")
     if SCENARIO in ("WINDOW", "ALARM", "METER") and (not args.channel or args.clickhouse_port):
         parser.error(f"{SCENARIO} requires --channel without --clickhouse-port")
     REALTIME = SCENARIO == "REALTIME"
