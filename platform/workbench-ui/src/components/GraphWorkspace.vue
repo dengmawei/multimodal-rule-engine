@@ -37,6 +37,7 @@ import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
 const AlarmPanel=defineAsyncComponent(()=>import('../graph/alarm/AlarmPanel.vue'));
+const ScenarioOutputs=defineAsyncComponent(()=>import('../graph/outputs/ScenarioOutputs.vue'));
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
@@ -247,6 +248,14 @@ async function scenarioChange(request=null,changes=null){
 }
 function windowPolicy(policy){
   void scenarioChange(null,{window:{policy},equal:{policy}});
+}
+// 目标编辑仅更新本次原稿的编辑意图，沿用公共撤销、序号和服务端重检。
+function applyTargets({snapshot,analysis,editor}){
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||!analysis||
+      snapshot!==draft.value||analysis!==currentAnalysis.value){
+    localError.value='STALE_NODE_CONFIG';return;
+  }
+  if(edit({editor}))explicitPreview();
 }
 function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
@@ -1024,6 +1033,10 @@ onBeforeUnmount(()=>editor.discardPreview());
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
       :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
+      :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"
+      :draft="draft" :api="api" :analysis="currentAnalysis" :scenario="state.scenario"
+      :writable="canPlan&&!scenarioBusy&&!state.analyzing" @apply="applyTargets" @locate="locate"/>
     <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected" :view="view"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>

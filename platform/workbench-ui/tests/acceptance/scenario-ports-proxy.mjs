@@ -1,6 +1,7 @@
 import {chromium,expect} from '@playwright/test';
 import {editEnergy,verifyEnergy} from './energy-scenario.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -9,6 +10,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 
 const [root,upstream,nginx,windowMetric]=process.argv.slice(2);
 const sample=JSON.parse(await readFile(resolve(root,'request.json'),'utf8'));
+const targets=existsSync(resolve(root,'targets'))?await import('./scenario-targets-proxy.mjs'):null;
 const {kind,groupId,scopeId,scopeVersion,snapshotDigest}=sample.selection;
 const alarmEvidence=kind==='ALARM' && process.env.ALARM_PROXY_EVIDENCE;
 const catalog=Object.entries(sample.packages).map(([operatorType,pin],i)=>({
@@ -125,6 +127,7 @@ try{
     }
     const output=['METER','POWER'].includes(kind)&&process.env.ENERGY_REVIEW_REPORT;
     const binding=output&&await editEnergy({page,kind,section,success,button,preview,output});
+    if(targets)await targets.edit(page,root,origin+g);
     const committed=page.waitForResponse(r=>r.url()===origin+g+'/saves',{timeout:20000});
     await button('保存草稿').click();
     const response=await committed;
@@ -140,7 +143,7 @@ try{
     expect(saved.analysis.status).toBe('PARTIAL');
     const scope=JSON.parse(saved.editorStateJson).scenarioPlan;
     expect(scope.selection).toEqual(sample.selection);
-    const expectedSequence=alarmEvidence?5:output?(kind==='METER'?6:3):kind==='ALARM'?1:2;
+    const expectedSequence=targets?4:alarmEvidence?5:output?(kind==='METER'?6:3):kind==='ALARM'?1:2;
     expect(scope.editSequence).toBe(expectedSequence);
     const graph=JSON.parse(saved.graphJson);
     const params=Object.fromEntries(graph.nodes.map(n=>[n.nodeId,JSON.parse(n.configJson)]));
@@ -164,6 +167,7 @@ try{
       const {checkAlarm}=await import('./alarm-proxy.mjs');
       await checkAlarm(page,params,graph,saved,alarmEvidence,browser.version());
     }
+    if(targets)await targets.readback(page,root,origin+g,auth,saved,submitted);
     console.log('PASS',kind,browser.version(),'PARTIAL R2 409 GRAPH_PLAN_NOT_VALID');
   }
   try{
