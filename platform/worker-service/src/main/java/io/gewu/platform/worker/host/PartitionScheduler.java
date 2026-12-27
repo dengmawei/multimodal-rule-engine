@@ -302,6 +302,16 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     }
   }
 
+  /** 只在原快照仍生效时向真实队尾投一个时钟动作。前序输入可能撤销该登记，计算时再核对代次。 */
+  synchronized Admission offerClock(Permit permit, S observed, Event event) {
+    var lane = require(permit);
+    if (event.kind() != Kind.TIMER || lane.journal.pointTimer(event.trigger()))
+      throw new IllegalArgumentException("WORKER_CLOCK_EVENT_INVALID");
+    if (lane.committed != observed || lane.expiry != null) return Admission.FULL;
+
+    return offer(permit, new Event(lane.tail, Kind.TIMER, event.trigger(), event.source()), true);
+  }
+
   /** 宿主持有时钟池和返回的任务。撤权、路由或容量配置错误停止时钟并由宿主查证，换权前取消任务。 */
   public ScheduledFuture<?> startPointClock(Permit permit, ScheduledExecutorService clockPool,
                                              Clock clock, Duration interval) {
