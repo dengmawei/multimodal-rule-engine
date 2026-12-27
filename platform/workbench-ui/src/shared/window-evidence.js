@@ -10,7 +10,7 @@ const matches=(actual,expected)=>Object.entries(expected).every(([key,value])=>a
 const hasText=value=>typeof value==='string'&&value.trim().length>0;
 const graphKeys='spaceId graphId graphRevision';
 
-function checkContext(context){
+export function checkContext(context){
   fields(context,'graph runId objectId sourceId nodeId eventId startMillis endMillis observedAtMillis');
   fields(context.graph,graphKeys);
   identity(context.graph.spaceId);
@@ -74,7 +74,7 @@ function checkAttempt(original){
   for(const id of Object.values(original))identity(id);
 }
 
-function checkTarget(row){
+export function checkTarget(row){
   fields(row,'original receipt confirmedAtMillis sendCount allowedAction');
   checkAttempt(row.original);
   requireValid(positive(row.sendCount));
@@ -112,7 +112,7 @@ export function readObservation(message,pin,history=false){
     requireValid(['WAITING','MISSING','EXPIRED'].includes(result.state)
       &&result.completeness===(result.state==='WAITING'?'PENDING':'UNAVAILABLE')
       &&result.value===null&&result.resultKey===null&&result.resultRevision===null
-      &&finalizedAtMillis===null&&data.computation==='NOT_OBSERVED');
+      &&finalizedAtMillis===null&&['NOT_OBSERVED','NOT_COMMITTED'].includes(data.computation));
   }
   const events=new Map();
   for(const sample of data.samples){
@@ -137,7 +137,7 @@ export function readObservation(message,pin,history=false){
         &&sample?.included&&sample.deviceId===member.deviceId);
     }
   }
-  requireValid(['COMMITTED','NOT_OBSERVED'].includes(data.computation)
+  requireValid(['COMMITTED','NOT_OBSERVED','NOT_COMMITTED'].includes(data.computation)
     &&(!targets.length||data.computation==='COMMITTED'));
   for(const row of targets){
     checkTarget(row);

@@ -79,7 +79,12 @@ export function useWindowVisit(props,navigate){
         // 草稿与受限观测分别重新授权。二者均匹配才整体显示，禁止回退到当前可写版本。
         const draftPath=`/api/workbench/spaces/${space}/graphs/${route.graph}/revisions/${route.revision}`;
         const eventPath=`${control}/${runId}/events/${eventId}/windows/${startMillis}/COMPLETE`;
-        const [draftMessage,observation]=await Promise.all([get(draftPath),get(eventPath)]);
+        // 旧宿主只有唯一事件入口。同一窗口存在多次观察时，只能追加原时刻消歧。
+        const original=get(eventPath).catch(cause=>{
+          if(cause.status!==409)throw cause;
+          return get(eventPath+'/at/'+context.observedAtMillis);
+        });
+        const [draftMessage,observation]=await Promise.all([get(draftPath),original]);
         if(ticket!==sequence)return;
         const draft=readWindow(draftMessage,context);
         const diagnostic=readObservation(observation,context);

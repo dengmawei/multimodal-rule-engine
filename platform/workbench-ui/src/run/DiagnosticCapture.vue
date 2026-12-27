@@ -4,7 +4,8 @@ import {GraphApi} from '../api/graph-api.js';
 import {identity,revision} from '../preview/wire-values.js';
 import {readFailure} from '../shared/interaction.js';
 
-const props=defineProps({monitor:Object,row:Object,node:Object});
+const props=defineProps({monitor:Object,row:Object,node:Object,limited:Boolean});
+const emit=defineEmits(['denied']);
 const api=props.monitor.api;
 const labels={LIMIT:'已达到 8 条上限',EXPIRED:'15 秒取样已结束，样本已清除',STOPPED:'已提前停止',
   CHANGED:'原观测已变化，样本已清除',REVOKED:'取样权限已撤销，样本已清除',UNAVAILABLE:'取样不可用，样本已清除'};
@@ -39,6 +40,7 @@ function finish(reason) {
     target=null;
   }
   report.value=null;
+  if (reason==='REVOKED') emit('denied');
 }
 function request(scope,id,stop,signal) {
   return api.client.call(api.base+'/'+identity(scope.operationId)+'/captures','POST',
@@ -110,10 +112,10 @@ onBeforeUnmount(()=>finish());
   <div class="obs-line">
     <button v-if="!active" :disabled="running||monitor.phase!=='LIVE'" @click="start">限时取样</button>
     <button v-else @click="finish('STOPPED')">停止取样</button>
-    <small>最多 15 秒、8 条，到期清除。转试算将发送到隔离环境。</small>
+    <small>最多 15 秒、8 条，到期清除。<template v-if="!limited">转试算将发送到隔离环境。</template></small>
     <span role="status">{{active?'取样中':status}} · {{samples.length}} 条</span>
     <template v-if="samples.length&&!active">
-      <button :disabled="running" @click="trial">{{running?'试算中':'转隔离试算'}}</button>
+      <button v-if="!limited" :disabled="running" @click="trial">{{running?'试算中':'转隔离试算'}}</button>
       <button @click="finish()">清除样本</button>
     </template>
   </div>

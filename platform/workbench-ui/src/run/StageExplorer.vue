@@ -1,0 +1,107 @@
+<script setup>
+import {computed,onBeforeUnmount,ref,shallowRef} from 'vue';
+import {readFailure} from '../shared/interaction.js';
+import {readStages} from './stage-progress.js';
+import StageProgress from './StageProgress.vue';
+import StageOriginal from './StageOriginal.vue';
+
+const props=defineProps({monitor:Object});
+const emit=defineEmits(['shown']);
+const run=ref(''),error=ref(''),busy=ref(false),result=shallowRef(null);
+const selected=ref(0),original=shallowRef(null);
+const curve=computed(()=>result.value?.curves[selected.value]);
+let request;
+function clear() {
+  request?.abort();
+  request=null;
+  result.value=original.value=null;
+  selected.value=0;
+  busy.value=false;
+  error.value='';
+  emit('shown',false);
+}
+function deny() {
+  clear();
+  error.value='无权访问，已清除分段观测和受限证据。';
+}
+async function load(alert) {
+  clear();
+  const task=request=new AbortController();
+  busy.value=true;
+  try {
+    const data=await readStages(props.monitor.api,run.value.trim(),task.signal,alert);
+    if (task.signal.aborted) return;
+    if (!data.curves.length) {
+      error.value='未记录阶段采样，当前状态未知。';
+      return;
+    }
+    if (data.pin) selected.value=data.curves.findIndex(c=>c.samples.includes(data.pin));
+    result.value=data;
+    emit('shown',true);
+    run.value=data.id;
+  } catch (e) {
+    if (task.signal.aborted) return;
+    if (readFailure(e)==='DENIED') return deny();
+    error.value=e.status===404?'未找到可见的运行或异常，请核对登记和权限。':
+      e.message==='AMBIGUOUS_STAGE'?'无法唯一定位原异常，请按运行 ID 核对各分支。':'无法核对阶段数据，请检查运行 ID 和服务连接。';
+  } finally {
+    if (!task.signal.aborted) busy.value=false;
+  }
+}
+function label(curve) {
+  const {compute,window:w}=curve.samples.at(-1).entry.progress;
+  const c=w.context;
+  return [c.graph.graphId+' 修订 '+c.graph.graphRevision,c.objectId,c.sourceId,c.nodeId,
+    w.branch==='COMPLETE'?'完整分支':'及时分支',compute.stageId+' / '+compute.partitionId,
+    '运行版 '+compute.version,'代次 '+compute.ownerEpoch].join(' · ');
+}
+onBeforeUnmount(clear);
+</script>
+<template>
+  <section aria-label="运行阶段查询" class="explorer">
+    <form class="obs-line" @submit.prevent="load(false)">
+      <input aria-label="分段观测运行 ID" placeholder="运行 ID" v-model="run" maxlength="128" :disabled="busy">
+      <button :disabled="busy||!run.trim()">查询分段进度</button>
+      <button type="button" class="text-button" :disabled="busy" @click="load(true)">定位最近异常</button>
+      <button type="button" v-if="busy||result" @click="clear">{{busy?'取消查询':'关闭分段诊断'}}</button>
+    </form>
+    <p v-if="busy" role="status">正在读取阶段记录…</p>
+    <p v-if="error" role="alert" class="obs-warning">{{error}}</p>
+    <template v-if="curve">
+      <p v-if="result.truncated||result.more" class="obs-warning">记录已截断，仅在可见采样内比较峰值。</p>
+      <div class="obs-line context">
+        <strong>运行 {{result.id}} · {{curve.samples.length}} 个采样点</strong>
+        <select v-if="result.curves.length>1" v-model="selected" aria-label="选择分区与分支" @change="original=null">
+          <option v-for="(c,i) in result.curves" :value="i" :key="c.key">{{label(c)}}</option>
+        </select>
+        <span v-else>{{label(curve)}}</span>
+        <small>本次查询快照，重新查询可更新</small>
+      </div>
+      <StageProgress :key="curve.key" :curve="curve" :initial="curve.samples.includes(result.pin)?result.pin:null"
+        @locate="original=$event" @change="original=null">
+        <template #summary="{point}">
+          <p>事件 {{point.entry.progress.window.context.eventId}} · {{point.reasons.join('、')||'未报告异常'}}</p>
+        </template>
+        <template #default="{point,latest}">
+          <div class="obs-line positions">
+            <span>计算头 {{point.entry.progress.compute.committed}}</span>
+            <span>已投影 {{point.entry.progress.projection?.applied??'未知'}}</span>
+            <span>检查点 {{point.entry.progress.projection?.checkpoint??'未知'}}</span>
+            <span>交付已扫描至 {{point.entry.progress.projection?.scanned??'未知'}}</span>
+            <span>登记动作 {{point.entry.progress.timers?.pending??'未知'}} 项</span>
+            <span>备份 {{point.entry.progress.backup?.observation.state??'未观测'}}</span>
+          </div>
+          <StageOriginal v-if="original===point.entry" :key="point.entry.sequence" :entry="point.entry"
+            :monitor="monitor" :latest="latest&&!result.more" @denied="deny" @close="original=null"/>
+        </template>
+      </StageProgress>
+    </template>
+  </section>
+</template>
+<style scoped>
+.explorer {margin-top:12px;overflow-wrap:anywhere}
+.context {background:var(--raised);padding:10px 12px;margin-top:10px;border-left:3px solid var(--cyan)}
+.context small {margin-left:auto}
+.context select {max-width:100%}
+.positions {margin-top:12px;color:var(--muted)}
+</style>

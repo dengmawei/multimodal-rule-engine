@@ -181,3 +181,20 @@ test('切空间及退出后退无法回看受限内容',async({page})=>{
   await expect(page.locator('#credential')).toHaveValue('');
   await expect(page.getByText(/U01/)).toHaveCount(0);
 });
+
+test('同窗多次观察仅追加原时刻，精确入口仍有歧义则撤下原窗',async({page})=>{
+  const paths=[];
+  await page.route('**/windows/0/COMPLETE**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    paths.push(path);
+    if (path===review.eventPath+'/at/'+sample.observedAtMillis&&paths.length===2)
+      return route.fulfill({json:message(index.pages.diagnostic)});
+    return route.fulfill({status:409,json:{code:'AMBIGUOUS'}});
+  });
+  await page.goto(review.origin+'#window');
+  await button(page,'查看只读诊断').click();
+  await expect(page.getByText(/未切换到最新草稿/)).toBeVisible();
+  await expect(button(page,'查证原尝试 B-1')).toHaveCount(0);
+  const pair=[review.eventPath,review.eventPath+'/at/'+sample.observedAtMillis];
+  expect(paths).toEqual([...pair,...pair]);
+});
