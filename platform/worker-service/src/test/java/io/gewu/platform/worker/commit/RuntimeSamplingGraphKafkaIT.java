@@ -42,6 +42,14 @@ class RuntimeSamplingGraphKafkaIT {
   private final Map<String, Lane> lanes = new LinkedHashMap<>();
   private final List<Request> requests = new CopyOnWriteArrayList<>();
   private final Map<Identity, String> points = new LinkedHashMap<>();
+  private KafkaBatchLog.Binding producerTopic;
+  private KafkaBatchLog.Binding consumerTopic;
+  private PartitionJournal producer;
+  private PartitionJournal consumer;
+  private PointEndpoint pointEndpoint;
+  private PointSubscription subscriber;
+  private final List<PartitionBatch> retained = new ArrayList<>();
+  private boolean readable = true;
   private final Set<Identity> effects = new HashSet<>();
   private final List<PartitionBatch> ingressAttempts = new ArrayList<>();
   private SchedulerKafka broker;
@@ -91,13 +99,46 @@ class RuntimeSamplingGraphKafkaIT {
       assertEquals("P101", body.path("objectId").stringValue());
       assertEquals("point", body.path("nodeId").stringValue());
       assertEquals(item.outputId().value(), body.path("outputId").stringValue());
+      assertThrows(IllegalArgumentException.class, () -> pointEndpoint.write(item, attempt, new byte[0], authorize));
+      var answer = pointEndpoint.write(item, attempt, payload, authorize);
+      assertEquals(Finding.CONFIRMED, answer.finding());
+      assertEquals(answer, pointEndpoint.lookup(item, attempt, authorize));
       assertNull(points.putIfAbsent(attempt.effectId(), new String(payload, UTF_8)));
-      return new Evidence(Finding.CONFIRMED, id(body.path("updateId").stringValue()));
+      return answer;
     }
 
     @Override public Evidence lookup(DeliveryJournal.Responsibility item, RuntimeDelivery attempt, Runnable authorize) {
       return fail("没有未决点请求");
     }
+  }
+
+  private void openPoints(DeliveryJournal receipts, DeliveryJournal.Binding source, long epoch) {
+    var space = source.partition().spaceId();
+    var key = new MultiRoleSnapshot.BusinessPointKey(space, id("P101"), id("P101.dp"));
+    var route = new PointStream.Binding(id("point"), key, new Revision("7"), id("point"), "value", 15000, Set.of());
+    var writer = new PartitionCommit.Permit(fixture.partition("point-stream"), epoch, id("writer-" + epoch));
+    var reader = new PartitionCommit.Permit(new PartitionCommit.Partition(space, id("observer"), id("v1"),
+        id("subscribe"), id("p0")), epoch, id("reader-" + epoch));
+    var version = id("point-stream-v1");
+    producer = broker.open(producerTopic, new PartitionCommit.Boundary(writer.partition(), 0, 0,
+        JournalSamples.START.frameDigest()), version, writer);
+    consumer = broker.open(consumerTopic, new PartitionCommit.Boundary(reader.partition(), 0, 0,
+        JournalSamples.START.frameDigest()), version, reader);
+    var access = new PointStream.Access() {
+      @Override public void requireWrite(PartitionCommit.Permit owner, PointStream.Binding binding) {
+        assertEquals(writer, owner);
+        assertEquals(route, binding);
+      }
+      @Override public void requireRead(PartitionCommit.Permit owner, PointStream.Binding binding, Identity principal) {
+        requireWrite(owner, binding);
+        if (!readable || !principal.equals(reader.partition().runScope())) throw new SecurityException();
+      }
+    };
+    pointEndpoint = new PointEndpoint(receipts, source, producer, writer, List.of(route), access, 32);
+    var link = new PointSubscription.Route(writer.partition(), key, route.revision(), id("observe"), id("p0"));
+    subscriber = new PointSubscription(consumer, reader, link, retained::add);
+    if (epoch == 1) assertEquals(0, subscriber.start(pointEndpoint.stream(), Instant.EPOCH).confirmed());
+    else assertEquals(2, subscriber.resume(pointEndpoint.stream()).confirmed());
   }
 
   private final class Lane implements RuntimeJournal.Access, DeliveryJournal.Access, TargetDelivery.Access {
@@ -189,6 +230,7 @@ class RuntimeSamplingGraphKafkaIT {
           Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
       var http = new DeliveryEndpoint.Http(client);
       if (name.equals("point")) {
+        openPoints(log, target, deliveryEpoch);
         var wrong = new TargetDelivery(log, this, CAPACITY, Map.of(target,
             new TargetDelivery.Route(http, CAPACITY, CAPACITY)));
         assertThrows(IllegalArgumentException.class, () -> wrong.requireSession(log, target, true));
@@ -380,10 +422,25 @@ class RuntimeSamplingGraphKafkaIT {
           lane.revoked = false;
           lane.send(first);
         }
-        if (!first) lanes.values().forEach(Lane::verify);
+        var stream = pointEndpoint.stream();
+        var progress = subscriber.poll(stream, first ? 2 : 10);
+        if (!first && progress.confirmed() < 5) progress = subscriber.poll(stream, 10);
+        assertEquals(first ? 2 : 5, progress.confirmed());
+        readable = false;
+        assertThrows(SecurityException.class, () -> subscriber.receipt(stream));
+        readable = true;
+        assertEquals(progress, subscriber.receipt(stream).progress());
+        evidence.add("independentPoint confirmed=" + progress.confirmed() + " deniedRead=true");
+        if (!first) {
+          var values = PointSubscriptionTest.outputs(consumer).stream().map(p -> Double.parseDouble(p.value())).toList();
+          assertEquals(EXPECTED.get("point"), values);
+          lanes.values().forEach(Lane::verify);
+        }
       }
     } finally {
       lanes.values().forEach(Lane::close);
+      if (producer != null) producer.close();
+      if (consumer != null) consumer.close();
     }
   }
 
@@ -394,6 +451,8 @@ class RuntimeSamplingGraphKafkaIT {
     try (var kafka = new SchedulerKafka()) {
       broker = kafka;
       kafka.start();
+      producerTopic = kafka.newLog();
+      consumerTopic = kafka.newLog();
       var input = kafka.newLog().log().topic();
       Identity source;
       try (var admin = Admin.create(kafka.settings())) { source = KafkaPointReader.sourceIdentity(admin, input); }
