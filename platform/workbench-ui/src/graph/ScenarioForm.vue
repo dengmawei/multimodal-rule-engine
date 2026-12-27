@@ -4,7 +4,7 @@ import {scenarios} from './scenario-plan.js';
 import {configForPage} from './configuration-wire.js';
 
 const props=defineProps({state:Object,api:Object,packages:{type:/** @type {import('vue').PropType<Array<{operatorType:string,packageDigest:string,catalogGeneration:string,packageVersion:string}>>} */(Array),required:true},writable:Boolean,busy:Boolean});
-const emit=defineEmits(['generate','policy','locate']);
+const emit=defineEmits(['generate','policy','locate','patch']);
 const draft=computed(()=>props.state.draft);
 const plan=computed(()=>draft.value.editor.scenarioPlan);
 const projection=computed(()=>props.state.analysisCurrent?props.state.scenario:null);
@@ -18,6 +18,35 @@ const picked=type=>choices(type).find(item=>key(item)===pins.value[type]);
 const multi=computed(()=>['PRESSURE','REALTIME'].includes(kind.value));
 const meter=computed(()=>kind.value==='METER');
 const blocked=computed(()=>!props.writable||props.busy||props.state.pending||props.state.saving||props.state.conflict);
+const attachment=computed(()=>plan.value?.selection.kind==='WINDOW'&&draft.value.graph.nodes.some(n=>n.nodeId==='source'));
+const timing=computed(()=>{
+  if(!plan.value)return [];
+  const fields=[];
+  for(const node of draft.value.graph.nodes){
+    const id=node.nodeId;
+    let c;
+    try{c=configForPage(node.configJson);}catch{continue;}
+    // 仅为场景原算子开放其真实参数。多角色时效分别保留，班次和自然日可使用不同等待值。
+    if(node.operatorType==='asset.associate'&&Array.isArray(c.roles)){
+      c.roles.forEach((role,index)=>fields.push({id,label:role.id+' 时效',value:role.ageMs,min:1,max:2147483647,
+        patch:value=>({roles:c.roles.map((r,i)=>i===index?{...r,ageMs:value}:r)})}));
+    }
+    if(node.operatorType==='relation.group')fields.push({id,label:'成员时效',value:c.ageMs,min:1,max:2147483647,
+      patch:value=>({ageMs:value})});
+    if(node.operatorType==='gewu.industrial.interval-report')fields.push({id,label:(id==='shift'?'班次':'自然日')+'等待',
+      value:c.delayMillis,min:0,max:86400000,patch:value=>({delayMillis:value})});
+    if(node.operatorType==='gewu.industrial.power-integral')fields.push({id,label:'功率时效',value:c.validForMillis,
+      min:1,max:86400000,patch:value=>({validForMillis:value})});
+  }
+  return fields;
+});
+function duration(row,event){
+  const value=event.target.valueAsNumber;
+  event.target.value=row.value;
+  if(value!==row.value&&Number.isSafeInteger(value)&&value>=row.min&&value<=row.max)
+    emit('patch',{[row.id]:row.patch(value)});
+}
+
 const policies=computed(()=>{
   if(!plan.value)return [];
   return draft.value.graph.nodes.flatMap(node=>{
@@ -78,7 +107,10 @@ function generate(){
       <span v-if="busy">正在核对绑定和时间能力…</span>
     </div>
     <p v-if="plan" class="warning">
-      {{state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。
+      {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}不可试算或运行。
+      <template v-if="attachment">工作台已附来源节点，仍需复核授权、隔离材料、分区、目标和恢复额度。</template>
+      <template v-else>尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
+      <template v-if="plan.selection.kind==='ALARM'">当前隔离宿主不支持完整告警计数链。</template>
     </p>
     <template v-if="open">
       <p v-if="failure" role="alert">{{failure}}</p>
@@ -107,6 +139,11 @@ function generate(){
         </fieldset>
       </form>
     </template>
+    <fieldset v-if="timing.length" :disabled="!!blocked||!projection" aria-label="时效与等待">
+      <label v-for="row in timing" :key="row.id+row.label">{{row.label}}（毫秒）
+        <input type="number" step="1" :min="row.min" :max="row.max" :value="row.value" @change="duration(row,$event)">
+      </label>
+    </fieldset>
     <div v-if="policies.length" class="line">
       <button v-for="row in policies" :key="row.node.nodeId" class="text-button" @click="emit('locate',row.node)">
         {{row.node.nodeId}} · {{row.policy==='STRICT'?'完整':row.policy==='TIMELY'?'及时':row.policy}}

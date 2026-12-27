@@ -85,7 +85,15 @@ try{
     await expect(section).toContainText('不可试算或运行');
     await expect(button('运行此修订')).toHaveCount(0);
     await expect(button('调试规则')).toHaveCount(0);
+    if(kind==='ALARM'){
+      expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
+        code:'SCENARIO_TRIAL_CHAIN_UNSUPPORTED',nodeId:'mapping',portId:'in',severity:'WARNING'}));
+      await expect(section).toContainText('不支持完整告警计数链');
+    }
     if(kind==='WINDOW'){
+      expect(preview.analysis.diagnostics).toContainEqual(expect.objectContaining({
+        code:'SCENARIO_TRIAL_SOURCE_REQUIRED',nodeId:'window',portId:'in',fieldPath:'/nodes/source',severity:'WARNING'}));
+      await expect(section).toContainText('尚缺受信来源包');
       await page.locator('[data-node-id="equal"] .graph-node-handle').click();
       const fields=page.locator('.graph-detail .field-list');
       const output=preview.analysis.nodes.find(n=>n.nodeId==='window').ports.find(p=>p.direction==='OUTPUT');
@@ -94,6 +102,15 @@ try{
       await expect(section).toContainText('编辑 2',{timeout:15000});
       await success();
       await expect(section).toContainText('EVENT_TIME');
+    }
+    const control={PRESSURE:'inlet 时效',REALTIME:'成员时效',METER:'班次等待',POWER:'功率时效'}[kind];
+    if(control){
+      const duration=page.getByLabel(control);
+      await duration.fill('12000');
+      await duration.press('Tab');
+      await expect(section).toContainText('编辑 2');
+      await success();
+      await expect(duration).toHaveValue('12000');
     }
     const committed=page.waitForResponse(r=>r.url()===origin+g+'/saves',{timeout:20000});
     await button('保存草稿').click();
@@ -110,9 +127,21 @@ try{
     expect(saved.analysis.status).toBe('PARTIAL');
     const scope=JSON.parse(saved.editorStateJson).scenarioPlan;
     expect(scope.selection).toEqual(sample.selection);
-    expect(scope.editSequence).toBe(kind==='WINDOW'?2:1);
+    expect(scope.editSequence).toBe(kind==='ALARM'?1:2);
+    const graph=JSON.parse(saved.graphJson);
+    const params=Object.fromEntries(graph.nodes.map(n=>[n.nodeId,JSON.parse(n.configJson)]));
+    expect(saved.analysis).not.toHaveProperty('scenarioTrialFingerprint');
+    if(kind==='WINDOW'){
+      expect(Object.keys(params).sort()).toEqual(['equal','window']);
+      expect([params.window.policy,params.equal.policy]).toEqual(['STRICT','STRICT']);
+      expect(graph.terminals).toEqual([]);
+    }
+    if(kind==='METER')expect([params.shift.delayMillis,params.day.delayMillis]).toEqual([12000,0]);
+    if(kind==='PRESSURE')expect(params.join.roles.map(r=>r.ageMs)).toEqual([12000,15000]);
+    if(kind==='ALARM')expect(Object.keys(params).sort()).toEqual(['condition','count','mapping','sustained-alarm']);
     const stale=await page.request.post(origin+g+'/plan-preview',{...auth,data:submitted});
     expect(stale.status()).toBe(409);
+    expect((await stale.json()).code).toBe('GRAPH_REVISION_CONFLICT');
     const trial=await page.request.get(origin+g+'/revisions/2/isolated-trial-plan',auth);
     expect(trial.status()).toBe(409);
     expect((await trial.json()).code).toBe('GRAPH_PLAN_NOT_VALID');
