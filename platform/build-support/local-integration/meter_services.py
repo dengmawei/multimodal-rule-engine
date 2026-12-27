@@ -65,7 +65,7 @@ def configure(edit):
     # 历史三班固定延迟五分钟。独立的全天班在保存前冻结实际截止，后续不得挪动。
     global DELAY
     if TIMELY:
-        DELAY = int(time.time() * 1000) + 360000 - BASE - 24 * HOUR
+        DELAY = int(time.time() * 1000) + 420000 - BASE - 24 * HOUR
         check(0 < DELAY <= 24 * HOUR, "outside allowed meter settlement delay")
     graph = json.loads(edit["graphJson"])
     for node in graph["nodes"]:

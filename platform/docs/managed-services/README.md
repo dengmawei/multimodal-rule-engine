@@ -138,9 +138,9 @@ python -B -X utf8 $sampling @deps --scenario METER --channel --timely-meter --re
 ~~~
 
 * 采集目录登记 reading、sampleId、meter、previousSample 和 rollovers 五个同报字段，计量口径只绑定 reading。独立签发 gewu.graph-workbench.meter-source-grants、scenario-time-grants 和 meter-publications。预检后保存草稿，按原修订逐项复核已存图、节点参数与编辑意图，graphDigest 取服务已保存的规范字节。草稿保留 PARTIAL。
-* 控制规则为 managed-meter-reports-v1。按 MeterDispatch.Approval 配置 gewu.managed-runs.meter-progress。除告警同名的运行、主体范围、指纹、源主题 UUID、快照、右端、设备签发者和 marks 外，另需 cutoffIssuers、cutoffs 与到期时间。限受信来源与日历管理方写入。每次截止的 stage、member、nextOffset、throughMillis、plannedMillis、issuer、proofId 均须与支路、进度、冻结日历和延迟相符。每个设备已回读的严格前缀须包括周期末表底，throughMillis 至少为周期末加 1 毫秒。不得用接管时刻替换业务时刻。
+* 控制规则为 managed-meter-reports-v1。按 MeterDispatch.Approval 配置 gewu.managed-runs.meter-progress。除告警同名的运行、主体范围、指纹、源主题 UUID、快照、右端、设备签发者和 marks 外，另需 cutoffIssuers、cutoffs 与到期时间。限受信来源与日历管理方写入。每次截止的 stage、member、nextOffset、throughMillis、plannedMillis、issuer、proofId 均须与支路、进度、冻结日历和延迟相符。本次完整输入的每个设备已回读的严格前缀包括周期末表底，throughMillis 至少为周期末加 1 毫秒。不得用接管时刻替换业务时刻。
 * source、delta、shift、day 各一分区。两条支路分别消费同一已提交差值的原区间和覆盖边界，各自确认接管与截止。首次接管和封闭时刻取已确认原件。GET /channel 返回受 SAMPLE_RESULT_READ 与 meter_services.FIELDS 限制的末端审计，GET /progress 逐阶段核对提交头。此图没有外发目标。
-* 历史三班延迟五分钟，检查未结队列，不追认为按时。另一次使用上一完整 UTC 日及单一全天班，原修订保存前规划约六分钟后的实际截止，输入为专用新样本。截止前约 45 秒启动通道，等待时仍复核写权。实际延迟必须在一天以内，截止须早于授权失效。接近 UTC 换日、启动过慢或超过固定会话 60 秒上限时，本轮无法认定成功。保留原号和查证结果，禁止修改原批或调整已冻结的截止。
+* 历史三班延迟五分钟，检查未结队列，不追认为按时。另一次使用上一完整 UTC 日及单一全天班，原修订保存前规划约七分钟后的实际截止，输入为专用新样本。截止前约 45 秒启动通道，等待时仍复核写权。实际延迟必须在一天以内，截止须早于授权失效。接近 UTC 换日、启动过慢或超过固定会话 60 秒上限时，本轮无法认定成功。保留原号和查证结果，禁止修改原批或调整已冻结的截止。
 
 ## 收据复算
 

@@ -1,6 +1,7 @@
 """离线逐份核对同一运行的签发、分区头、读数和目标计时。不能代替四服务复测。"""
 import json
 import sys
+from decimal import Decimal
 from collections import Counter
 from pathlib import Path
 
@@ -55,6 +56,49 @@ def targets(sample, rows, run):
     return dict(totals)
 
 
+def meter(sample, rows):
+    channel, evidence = sample["channel"], sample["meterEvidence"]
+    timely = evidence["timely"]
+    expected = [20, 35, 55] if timely else [80, 6, 14, 100, 60]
+    expected_offsets = [4] if timely else [3, 5, 6]
+    require(channel["nextOffset"] == expected_offsets[-1]
+            and evidence["sourceOffsets"] == list(range(expected_offsets[-1]))
+            and [m["nextOffset"] for m in evidence["marks"]] == expected_offsets, "input positions")
+    require(len(channel["intervals"]) == 2 * len(expected) and channel["late"] == 0, "interval count")
+    events = [json.loads(item)["value"] for item in channel["intervals"]]
+    fields = [x["payload"]["data"]["values"] for x in events if x["recordKind"] == "quantityInterval"]
+    require([Decimal(f["quantity"]["data"]["value"]) for f in fields] == expected
+            and len({f["intervalId"]["data"]["value"] for f in fields}) == len(expected), "delta amount")
+    require(Counter(q["stage"] for q in channel["pending"]) == Counter(["shift", "day"]), "queue count")
+    by_stage = {r["compute"]["stageId"]: r["window"] for r in rows}
+    for stage, output, view in (("shift", "shifts", "SHIFT"), ("day", "days", "NATURAL_DAY")):
+        proofs = [r for r in evidence["cutoffs"] if r["stage"] == stage]
+        require(len(proofs) == (1 if timely or stage == "day" else 3), "cutoff count")
+        for proof in proofs:
+            require(proof["plannedMillis"] == proof["throughMillis"] + evidence["delayMillis"]
+                    and any(m["throughMillis"] == proof["throughMillis"] + 1 and m["member"] == proof["member"]
+                            and m["nextOffset"] == proof["nextOffset"] for m in evidence["marks"]), "cutoff")
+        deadline = proofs[-1]["plannedMillis"]
+        queue, = [q for q in channel["pending"] if q["stage"] == stage]
+        first, last = queue["earliestTakeover"], queue["latestTakeover"]
+        require(channel["started"] <= first <= last <= queue["lastSealed"] <= channel["observed"]
+                and queue["lastSealed"] >= deadline == by_stage[stage]["cutoffMillis"], "settlement clock")
+        if timely:
+            require(last < deadline and queue["firstTakenAtMillis"] is None and queue["entries"] == 0
+                    and by_stage[stage]["state"] == "FINAL", "pending timely input")
+            report, = [json.loads(item)["value"] for item in channel[output]]
+            values = report["payload"]["data"]["values"]
+            require(report["recordKind"] == "periodFinal" and values["view"]["data"]["value"] == view
+                    and int(values["cutoff"]["data"]["value"]) == deadline
+                    and int(values["coveredMillis"]["data"]["value"]) == 86400000
+                    and int(values["expectedMillis"]["data"]["value"]) == 86400000
+                    and all(Decimal(values[k]["data"]["value"]) == sum(expected)
+                            for k in ("knownQuantity", "totalQuantity")), "settlement mismatch")
+        else:
+            require(deadline < first == queue["firstTakenAtMillis"] and queue["entries"] == len(events)
+                    and not channel[output] and by_stage[stage]["state"] == "WAITING", "historical settlement")
+
+
 def verify(sample):
     draft = sample["draft"]
     plan = sample["runtimePlan"]
@@ -70,6 +114,11 @@ def verify(sample):
             and signed["requestedVersion"] == signed["atDecision"]["activeVersion"] == version, "no start")
     stages = {stage["stageId"] for stage in plan["stages"]}
     rows = [item["progress"] for item in progress["items"]]
+    for row in rows:
+        context = row["window"]["context"]
+        require(context["runId"] == run and context["graph"]["graphId"] == plan["graphId"]
+                and context["graph"]["graphRevision"] == plan["graphRevision"]
+                and context["graph"]["spaceId"] == row["compute"]["spaceId"], "mismatched progress")
     reads = {item["compute"]["stageId"]: item["compute"] for item in rows}
     grants = {origin["stage"]: origin for origin in signed["atDecision"]["origins"]}
     require(not progress["truncated"] and not progress["hasMore"] and stages == set(reads) == set(grants)
@@ -88,6 +137,8 @@ def verify(sample):
                 and int(read["committed"]) == head["commitSeq"] > int(grant["inheritedSequence"]) == 0
                 and not read["unresolved"], "partition mismatch")
         sequences[name] = head["commitSeq"]
+    if sample["activation"]["scenario"] == "METER":
+        meter(sample, rows)
     return dict(scenario=sample["activation"]["scenario"], run=run, commits=list(sequences.values()),
                 targetElapsedNanos=targets(sample, rows, run))
 
