@@ -6,7 +6,7 @@ import io.gewu.platform.control.domain.RunStart;
 import io.gewu.platform.control.domain.RunTransfer.*;
 import io.gewu.platform.control.domain.SampleObservation;
 import io.gewu.platform.control.persistence.RunTransferMapper;
-import io.gewu.platform.plan.EventPlan;
+import io.gewu.platform.plan.ExecutionPlan;
 import java.time.Clock;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -72,8 +72,16 @@ class ManagedStartDispatchTest {
     verifyNoInteractions(sessions, runs);
   }
 
-  @Test void windowRequestCannotReserveASamplingPlan() {
-    var scope = new Scope(id("plant"), EventPlan.RULE, id("operation"));
+  @ParameterizedTest
+  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1"})
+  void auditOnlyRequestCannotReserveASamplingPlan(String rule) {
+    var scope = new Scope(id("plant"), id(rule), id("operation"));
+    var plan = mock(ExecutionPlan.class);
+    when(plan.rules()).thenReturn(scope.rules());
+    assertTrue(SamplingProtection.auditOnly(plan));
+    when(plan.rules()).thenReturn(id("stage-planner-v1"));
+    assertFalse(SamplingProtection.auditOnly(plan));
+
     var host = host(scope);
     var planner = mock(SamplingRuntimePlanner.class);
     var worker = mock(WorkerPreparationAuthority.class);

@@ -234,10 +234,15 @@ public final class SamplingProtection {
   }
 
   static List<SamplingActivation.Output> outputs(Material material) {
+    return outputs(material, null);
+  }
+
+  static List<SamplingActivation.Output> outputs(Material material, ExecutionPlan decoded) {
     var owner = evidence(material).publication();
     if (owner == null) return List.of();
     var nodes = new HashMap<String, SamplingPlan.Node>();
-    SamplingPlan.compile(ExecutionPlanCodec.read(material.frozen())).nodes().forEach(node -> nodes.put(node.nodeId(), node));
+    var plan = decoded == null ? ExecutionPlanCodec.read(material.frozen()) : decoded;
+    SamplingPlan.compile(plan).nodes().forEach(node -> nodes.put(node.nodeId(), node));
     var space = new Identity(owner.spaceId());
     return owner.plan().writes().stream().map(write -> {
       var node = nodes.get(write.nodeId());

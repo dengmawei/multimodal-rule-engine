@@ -27,8 +27,11 @@ public final class SamplingLifecycle {
   record Head(State state, SamplingGate gate, Integer partitions, List<SamplingActivation.Origin> origins) {
     Head(State state, SamplingGate gate) { this(state, gate, 1, null); }
     SamplingActivation grant() {
+      return grant(null);
+    }
+    SamplingActivation grant(ExecutionPlan plan) {
       return new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
-          outputs(state.run()), gate.transferDigest(), origins);
+          outputs(state.run(), plan), gate.transferDigest(), origins);
     }
     Head {
       if (partitions == null) partitions = 1;
@@ -149,16 +152,21 @@ public final class SamplingLifecycle {
     result.put("ownerEpoch", Long.toString(state.epoch()));
     result.put("actions", state.actions().stream().filter(action -> !action.transfer()).toList());
     result.put("reason", state.reason());
-    if (describe(current, result, actor.actorId()) && !current.equals(head(Scope.of(actor), graph, null)))
+    var plan = state.run() == null ? null : ExecutionPlanCodec.read(state.run().frozen());
+    if (describe(current, result, actor.actorId(), plan) && !current.equals(head(Scope.of(actor), graph, null)))
       throw conflict();
     validate(actor, access, 0);
     return result;
   }
 
   private SamplingTransfer.Report boundaries(Head current, InitialUnitPreparation.Ready candidate) {
+    return boundaries(current, candidate, null);
+  }
+
+  private SamplingTransfer.Report boundaries(Head current, InitialUnitPreparation.Ready candidate, ExecutionPlan plan) {
     var gate = current.gate;
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
-    var ack = current.grant().ack();
+    var ack = current.grant(plan).ack();
     var query = new SamplingTransfer.Query(ack, candidate);
     var report = worker.boundaries(query);
     report.require(query, gate.permits());
@@ -166,15 +174,15 @@ public final class SamplingLifecycle {
     return report;
   }
 
-  private boolean describe(Head head, Map<String,Object> row, String operator) {
+  private boolean describe(Head head, Map<String,Object> row, String operator, ExecutionPlan plan) {
     var state = head.state;
-    if (state.run() != null && SamplingProtection.auditOnly(ExecutionPlanCodec.read(state.run().frozen()))) return false;
+    if (plan != null && SamplingProtection.auditOnly(plan)) return false;
     if (state.actions().stream().noneMatch(Action::transfer) && state.history().isEmpty()) return false;
     if (head.gate == null) return false;
     for (var action : state.actions()) if (action.transfer())
-      row.put(action.name(), SamplingHandover.compare(state.run(), state.destination(action)));
+      row.put(action.name(), SamplingHandover.compare(state.run(), state.destination(action), plan));
     try {
-      var report = boundaries(head, null);
+      var report = boundaries(head, null, plan);
       row.put("transfer", SamplingHandover.project(state, report));
       if (state.run().actor().equals(operator)) row.put("actions", state.actions());
       return true;
@@ -246,14 +254,15 @@ public final class SamplingLifecycle {
       }
 
       try {
-        var report = report(head, null);
+        // 诊断、交接与每帧投影共用这条父运行的冻结计划，不跨请求缓存。
+        var report = report(head, null, plan);
         observed.add(body);
-        describe(head, row, operator);
+        describe(head, row, operator, plan);
         row.put("graphRevision", run.revision());
         row.put("planFingerprint", run.fingerprint());
         if (report.frames().isEmpty()) rows.add(row);
         for (var frame : report.frames())
-          rows.add(SamplingObservation.project(row, run, frame, System.currentTimeMillis(), allowed));
+          rows.add(SamplingObservation.project(row, run, plan, frame, System.currentTimeMillis(), allowed));
       } catch (RuntimeException unavailable) {
         // 缺少当前会话的对端证明时不沿用上次正常值。控制面仍可显示本次生命周期。
         rows.removeIf(item -> state.operation().equals(item.get("operationId")));
@@ -271,9 +280,13 @@ public final class SamplingLifecycle {
 
   /** 请求绑定原激活摘要，读取后复核控制库决定，拒绝换主、撤销或旧会话的迟到回包。 */
   private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target) {
+    return report(current, target, null);
+  }
+
+  private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target, ExecutionPlan plan) {
     var gate = current.gate;
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
-    var ack = current.grant().ack();
+    var ack = current.grant(plan).ack();
     var query = target == null ? new RunDiagnostics.Query(ack, null, null, null)
         : new RunDiagnostics.Query(ack, target.groupId(), target.nodeId(), target.eventId());
     var report = worker.diagnostics(query);
@@ -290,12 +303,13 @@ public final class SamplingLifecycle {
     var actor = new Scope(scope.tenant(), scope.org(), space, scope.service());
     var current = head(actor, null, operation);
     var state = current.state;
-    var report = report(current, null);
+    var plan = ExecutionPlanCodec.read(state.run().frozen());
+    var report = report(current, null, plan);
     if (!current.equals(head(actor, null, operation))) throw conflict();
 
     for (var frame : report.frames()) {
       if (!frame.groupId().equals(query.get("groupId"))) continue;
-      var row = SamplingObservation.project(Map.of(), state.run(), frame, System.currentTimeMillis(), false);
+      var row = SamplingObservation.project(Map.of(), state.run(), plan, frame, System.currentTimeMillis(), false);
       if (Boolean.TRUE.equals(row.get("eventExpired"))) throw conflict();
       for (var progress : frame.deliveries()) {
         if (progress.state() == ResultDelivery.State.PENDING) continue;

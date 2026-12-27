@@ -12,8 +12,8 @@ import static io.gewu.platform.control.application.PartitionDelivery.*;
 final class SamplingObservation {
   private SamplingObservation() {}
 
-  static Map<String,Object> project(Map<String,Object> base, Material run, Frame frame, long now, boolean allowed) {
-    var plan = ExecutionPlanCodec.read(run.frozen());
+  static Map<String,Object> project(Map<String,Object> base, Material run, ExecutionPlan plan,
+                                    Frame frame, long now, boolean allowed) {
     var description = SamplingPlan.compile(plan);
     var stage = frame.owner().partition().stageId().value();
     var selected = description.nodes().stream().filter(node -> node.nodeId().equals(frame.nodeId())
