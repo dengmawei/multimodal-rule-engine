@@ -1,0 +1,212 @@
+package io.gewu.platform.worker.host;
+
+import static io.gewu.platform.worker.host.EventStateCodec.*;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.RuntimeCommit.*;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.plan.EventChannel.*;
+import io.gewu.platform.plan.WorkerPreparation.Receipt;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.commit.RuntimeAccess;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** 事件分区与采样分区共用机器预算和原命令槽。预留只保存零态，不签发也不打开任何写者。 */
+public final class RuntimeEventSession {
+  private final PreparationLedger ledger;
+  private final Path workspace;
+  private final Set<String> capabilities;
+  private final RuntimeAccess.Control control;
+  private final Consumer<SamplingReservation.Reservation> capacity;
+  private final Map<String, Held> held = new HashMap<>();
+  private final Set<String> released = new HashSet<>();
+
+  RuntimeEventSession(PreparationLedger ledger, Path workspace, Set<String> capabilities, RuntimeAccess.Control control,
+                      Consumer<SamplingReservation.Reservation> capacity) {
+    this.ledger = ledger;
+    this.workspace = workspace;
+    this.capabilities = capabilities;
+    this.control = control;
+    this.capacity = capacity;
+  }
+
+  List<SamplingReservation.Reservation> budgets() {
+    return held.values().stream().map(item -> item.budget).toList();
+  }
+
+  public CodecRef format(Key key) throws IOException {
+    ledger.event(key.host(), key.command());
+    if (!LocalSdkBinding.fingerprint(workspace).value().equals(key.host().sdkDigest()))
+      throw new SecurityException("SDK_MISMATCH");
+    return EventStateCodec.format(key.host().sdkDigest());
+  }
+
+  record Seed(CodecRef format, Image state, List<BusinessKey> keys) {}
+  record FileProof(Path file, int size, PackageDigest expected) {
+    Origin read() throws IOException {
+      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("EVENT_RESTORE_GAP");
+      byte[] bytes;
+      try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+        bytes = input.readNBytes(size + 1);
+      }
+      if (bytes.length != size || !PackageDigest.ofBytes(bytes).equals(expected)) throw new IOException("EVENT_RESTORE_GAP");
+      var seed = WorkerPreparationCodec.read(bytes, Seed.class);
+      if (!digest(seed).equals(expected)) throw new IOException("EVENT_RESTORE_GAP");
+      var head = new Boundary(seed.state().partition(), 0, 0, expected);
+      var checkpoint = digest(seed.state());
+      var cells = seed.keys().stream().map(key -> new Cell(key, digest(List.of(checkpoint, key, List.of())))).toList();
+      return new Origin(head, Map.of("input", 0L), seed.format(), checkpoint,
+          digest(List.of("inbox", head, List.of())), digest(List.of("delivery", head, List.of())), cells);
+    }
+  }
+
+  private final class Held implements AutoCloseable {
+    final Reserve request;
+    final Receipt receipt;
+    final EventPackages packages;
+    final LogicalPartitionPlan layout;
+    final List<FileProof> files = new ArrayList<>();
+    final PassiveOperatorLoader.OwnedPreparation resources;
+    final SamplingReservation.Reservation budget;
+    volatile boolean closed;
+    Start dispatched;
+    EventChannel.Result result;
+
+    Held(Reserve request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
+         EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
+      this.request = request;
+      this.receipt = receipt;
+      this.packages = packages;
+      this.budget = budget;
+      layout = admission.partitions();
+      resources = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory(workspace, "event-origins-"));
+    }
+
+    Prepared read() throws IOException {
+      if (closed || files.size() != budget.slots()) throw new IllegalStateException("INCOMPLETE_RESTORE_GROUP");
+      var origins = new ArrayList<Origin>();
+      for (var file : files) origins.add(file.read());
+      var reservation = new Reservation(request.host(), budget.fingerprint(), budget.packages(), budget.slots(),
+          budget.stateBytes(), budget.timers(), budget.recoveryBytes());
+      return new Prepared(receipt, reservation, List.copyOf(origins), budget.recoveryBytes());
+    }
+
+    @Override public void close() throws Exception {
+      // 先让在途轮询和提交失权，再等本次运行释放包实例。运行线程不得反向持有命令锁。
+      closed = true;
+      synchronized (this) {
+        resources.close();
+        held.remove(receipt.commandId(), this);
+        released.add(receipt.commandId());
+      }
+    }
+  }
+
+  public Prepared reserve(Reserve request) throws Exception {
+    var command = request.command();
+    if (!format(new Key(request.host(), command)).equals(request.format()))
+      throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    var admitted = request.compile(capabilities);
+    var materials = new TreeMap<String, PackageDigest>();
+    var seeds = new ArrayList<byte[]>();
+    long bytes = 0, timers = 0, restore = 0;
+    for (var spec : admitted.graph().nodes()) {
+      var node = spec.resolved();
+      var id = node.nodeId();
+      materials.put(id.value(), node.packageDigest());
+      var stage = admitted.partitions().selected().layouts().stream()
+          .filter(s -> s.stageId().equals(id)).findFirst().orElseThrow();
+      if (stage.usage().size() != 1) throw new SecurityException("PARTITION_DENIED");
+      bytes = Math.addExact(bytes, stage.usage().get(0).stateBytes());
+      timers = Math.addExact(timers, stage.usage().get(0).timers());
+      var partition = new Partition(admitted.space(), new Identity(command.runScope()), request.version(), id,
+          new Identity("p0"));
+      var keys = stage.assignments().stream().map(a -> new BusinessKey(node.requirements().partition().keyDomain(),
+          a.key())).sorted(Comparator.comparing(k -> k.value().value())).toList();
+      var seed = bytes(new Seed(request.format(),
+          new Image(admitted.fingerprint(), partition, List.of(), null, 0, List.of()), keys));
+      restore = Math.addExact(restore, seed.length);
+      seeds.add(seed);
+    }
+
+    synchronized (ledger) {
+      var receipt = ledger.eventReceipt(request.host(), command);
+      if (released.contains(command.commandId())) throw new IllegalStateException("WORKER_RUNTIME_RELEASED");
+      var prior = held.get(command.commandId());
+      if (prior != null) {
+        if (!prior.request.equals(request)) throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+        return prior.read();
+      }
+      var budget = new SamplingReservation.Reservation(request.host(), admitted.fingerprint(), Map.copyOf(materials),
+          seeds.size(), bytes, timers, restore);
+      capacity.accept(budget);
+      var item = new Held(request, receipt, admitted, ledger.event(request.host(), command), budget);
+      ledger.attachEvent(request.host(), command, item);
+      held.put(command.commandId(), item);
+      try {
+        for (var seed : seeds) {
+          var file = item.resources.file(".seed");
+          Files.write(file, seed, StandardOpenOption.WRITE, StandardOpenOption.SYNC, LinkOption.NOFOLLOW_LINKS);
+          item.files.add(new FileProof(file, seed.length, PackageDigest.ofBytes(seed)));
+        }
+        return item.read();
+      } catch (Exception failure) {
+        try { ledger.releaseEvent(request.host(), command); }
+        catch (Exception cleanup) { failure.addSuppressed(cleanup); }
+        throw failure;
+      }
+    }
+  }
+
+  private Held require(Receipt receipt) {
+    var item = held.get(receipt.commandId());
+    if (item == null || item.closed || !item.receipt.equals(receipt))
+      throw new IllegalStateException("WORKER_RUNTIME_REQUIRED");
+    return item;
+  }
+
+  public Prepared origins(Key key) throws IOException {
+    synchronized (ledger) {
+      return require(ledger.eventReceipt(key.host(), key.command())).read();
+    }
+  }
+
+  public Receipt release(Key key) throws Exception {
+    synchronized (ledger) {
+      var receipt = ledger.eventReceipt(key.host(), key.command());
+      ledger.releaseEvent(key.host(), key.command());
+      released.add(receipt.commandId());
+      return receipt;
+    }
+  }
+
+  public EventChannel.Result advance(Start start, SamplingPump.Local local) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until())
+          throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      control.event(start);
+      if (item.dispatched != null) {
+        if (!item.dispatched.equals(start) || item.result == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        for (var writer : start.writers()) control.check(item.receipt, writer.authority());
+        live.run();
+        return item.result;
+      }
+      var pump = new EventPump(workspace, item.request, item.layout, item.packages, item.read(), start, local,
+          control, live);
+      item.dispatched = start;
+      item.result = pump.run();
+      return item.result;
+    }
+  }
+}

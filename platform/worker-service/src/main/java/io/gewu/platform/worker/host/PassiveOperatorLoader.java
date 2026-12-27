@@ -61,6 +61,8 @@ public final class PassiveOperatorLoader {
   public AutoCloseable open(Command command) throws Exception {
     var plan = command.plan();
     if (SamplingPlan.uses(plan)) return prepareSampling(command, plan);
+    if (io.gewu.platform.plan.EventPlan.uses(plan))
+      return EventPackages.load(workspace, material, sdkDigest, command, plan);
     boolean bounded = SamplePlanAdmission.usesBoundedStageTime(plan);
     boolean strict = StrictAsyncPlan.uses(plan);
     boolean stageExchange = timeExecution && SamplePlanAdmission.usesStageExchangeTime(plan);

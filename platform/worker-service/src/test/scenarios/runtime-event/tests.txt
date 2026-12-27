@@ -1,0 +1,94 @@
+Worker integration evidence for #175
+Worker code fdfe1855e448d70360f77a94c128ae35e872f41d
+Independent runs overlap. Do not add their test counts.
+
+zip
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.91 s -- in io.gewu.examples.window.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T22:51:25+08:00
+
+pipeline
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.893 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.531 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+window-statistics sha256:f203301859c0678c3e26a3ed1e9379181817524a250addfa173de9c015e1fb01 STATIC_OK
+same-window sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb STATIC_OK
+unit-temperature-on-time local held timely s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading local held timely s1@0-9+t9@9-10 s2@0-10 U01=26.00 late=1
+unit-temperature-on-time external held timely s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading external held timely s1@0-9+t9@9-10 s2@0-10 U01=26.00 late=1
+unit-temperature-on-time local samples timely n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading local samples timely n=2 n=1 U01=30.00 late=1
+unit-temperature-on-time external samples timely n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading external samples timely n=2 n=1 U01=30.00 late=1
+unit-temperature-on-time local held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading local held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-on-time external held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading external held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-on-time local samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading local samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-on-time external samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading external samples complete n=3 n=1 U01=30.00 late=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 31.06 s -- in io.gewu.examples.window.WindowPipelineIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T22:57:47+08:00
+
+regression
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.33 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.204 s -- in io.gewu.platform.worker.commit.RuntimeAccessIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.77 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.230 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 80.08 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 46.88 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.049 s -- in io.gewu.platform.worker.host.EventSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in io.gewu.platform.worker.host.ManagedTimerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.927 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.341 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.081 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.417 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.271 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in io.gewu.platform.worker.InitialUnitPreparationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 49, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:03:10+08:00
+
+final
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.16 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.761 s -- in io.gewu.platform.worker.host.EventSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.540 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.116 s -- in io.gewu.platform.worker.host.SamplingGraphIT
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.482 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:04:59+08:00
+
+verify
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:06:50+08:00
+
+Independent readback
+37 frames, 16 effects, 12 HTTP requests, {'each': 5, 'change': 4, 'period': 2, 'point': 5}
+7 origins, 5992 recovery bytes, both original outcomes verified
+37 frames, 16 effects, 12 HTTP requests, {'each': 5, 'change': 4, 'period': 2, 'point': 5}
+timely frames {'source': 6, 'window': 6, 'equal': 2} accepted means 16 40 mean 28 late 0
+late frames {'source': 6, 'window': 6, 'equal': 2} accepted means 12 40 mean 26 late 1
+window commit 4 verified after lost confirmation
+tampered input rejected AssertionError: source input digest
+tampered payload rejected AssertionError: handoff payload digest
+tampered transfer rejected AssertionError: transfer digest
+tampered state rejected AssertionError
+tampered frame rejected AssertionError
+
+Worker JAR event-state-v2.schema.json sha256:f55564de702d48ff4708781690f914a4c86e842b19ffdb70f9d99cc5fb0c0138
+events.txt sha256:91f2569f6c999e0f0a78ec792c74cbeeb8c1d5167fb9744690c8a430ec9f843d
+reconcile.py sha256:03ba75cff641a0039ee5620e1397cfca36a04191ad1440776d52d30638377145
