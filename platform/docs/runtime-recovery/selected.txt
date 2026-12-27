@@ -1,0 +1,42 @@
+[baseline]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.235 s -- in io.gewu.platform.sdk.ManagedFrameTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.108 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.424 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.583 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.715 s -- in io.gewu.platform.worker.commit.PartitionProjectionTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:15 min
+[INFO] Finished at: 2026-12-27T15:35:24+08:00
+[quick]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.55 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.335 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  48.136 s
+[INFO] Finished at: 2026-12-27T15:42:50+08:00
+[selected]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in io.gewu.platform.sdk.ManagedFrameTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.009 s -- in io.gewu.platform.json.RuntimeCommitVectorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.57 s -- in io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.923 s -- in io.gewu.platform.workbench.graph.NodeSamplePlanningTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.745 s -- in io.gewu.platform.workbench.graph.temperature.PointTrialsTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.16 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.575 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 45.74 s -- in io.gewu.platform.worker.commit.KafkaBatchLogIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in io.gewu.platform.worker.commit.PartitionJournalTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.06 s -- in io.gewu.platform.worker.commit.PartitionProjectionIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.326 s -- in io.gewu.platform.worker.commit.PartitionProjectionTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.029 s -- in io.gewu.platform.worker.commit.PointSubscriptionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.60 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.193 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.457 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  03:22 min
+[INFO] Finished at: 2026-12-27T15:46:50+08:00

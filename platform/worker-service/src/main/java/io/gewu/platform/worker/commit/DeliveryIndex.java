@@ -54,8 +54,8 @@ final class DeliveryIndex {
   private final Map<Identity, Entry> effects = new HashMap<>();
 
   /** 先校验整份责任，再一次安装。重复效果保留最早位置和原尝试，原绑定或载荷冲突则拒绝整批。 */
-  Runnable prepare(RuntimeCommit frame, Boundary committed) {
-    var additions = new ArrayList<Entry>();
+  List<Responsibility> additions(RuntimeCommit frame, Boundary committed) {
+    var additions = new ArrayList<Responsibility>();
     var partition = committed.partition();
     int ordinal = 0;
     for (var calculation : frame.calculations()) {
@@ -69,7 +69,7 @@ final class DeliveryIndex {
           var item = new Responsibility(position, binding, calculation.key(), output, target, effect);
           var previous = effects.get(effect);
           if (previous == null) {
-            additions.add(new Entry(item, frame.predecessor()));
+            additions.add(item);
           } else if (!previous.responsibility.target().equals(target)) {
             throw new IllegalStateException("DELIVERY_CONTENT_CONFLICT");
           }
@@ -77,8 +77,14 @@ final class DeliveryIndex {
       }
     }
 
+    return List.copyOf(additions);
+  }
+
+  Runnable prepare(RuntimeCommit frame, Boundary committed) {
+    var additions = additions(frame, committed);
     return () -> {
-      for (var entry : additions) {
+      for (var item : additions) {
+        var entry = new Entry(item, frame.predecessor());
         effects.put(entry.responsibility.effectId(), entry);
         lanes.computeIfAbsent(entry.responsibility.binding(), ignored -> new Lane()).register(entry);
       }
