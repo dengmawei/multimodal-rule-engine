@@ -5,6 +5,8 @@ import static io.gewu.platform.control.domain.RunTransfer.Operation.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zaxxer.hikari.HikariDataSource;
+import io.gewu.platform.contracts.RuntimeCommit.Authority;
+import io.gewu.platform.contracts.RuntimeCommit.Boundary;
 import io.gewu.platform.control.config.ControlPersistence;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import java.nio.file.*;
@@ -19,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class ManagedRunMysqlProbe extends ManagedRunSample {
   ManagedRunMysqlProbe() throws Exception { super(); }
 
-  private HikariDataSource open() {
+  static HikariDataSource openPool() {
     var config = new Properties();
     config.setProperty("jdbc.url", "jdbc:mysql://127.0.0.1:" + Integer.parseInt(System.getenv("RUN_TEST_PORT"))
         + "/run_test?allowPublicKeyRetrieval=true&sslMode=DISABLED");
@@ -28,10 +30,11 @@ class ManagedRunMysqlProbe extends ManagedRunSample {
     return ControlPersistence.dataSource(config);
   }
 
-  private ManagedRunLifecycle lifecycle(HikariDataSource pool) throws Exception {
+  static ManagedRunLifecycle lifecycle(HikariDataSource pool,
+                                       ManagedRunLifecycle.AuthoritySource source) throws Exception {
     var sql = new SqlSessionTemplate(ControlPersistence.sessions(pool));
     return new ManagedRunLifecycle(sql.getMapper(RunTransferMapper.class),
-        new TransactionTemplate(new DataSourceTransactionManager(pool)), this);
+        new TransactionTemplate(new DataSourceTransactionManager(pool)), source);
   }
 
   @Test void commitRaceReopenRollbackRevoke() throws Exception {
@@ -41,8 +44,8 @@ class ManagedRunMysqlProbe extends ManagedRunSample {
     Decision initial;
     Decision moved;
     Command winner;
-    try (var pool = open()) {
-      var runs = lifecycle(pool);
+    try (var pool = openPool()) {
+      var runs = lifecycle(pool, this);
       initial = runs.execute(actor, start);
       assertEquals("START", initial.result());
       assertEquals(initial, runs.execute(actor, start));
@@ -78,14 +81,33 @@ class ManagedRunMysqlProbe extends ManagedRunSample {
       }
     }
 
-    try (var pool = open()) {
-      var runs = lifecycle(pool);
+    try (var pool = openPool()) {
+      var runs = lifecycle(pool, this);
       assertEquals(moved, runs.lookup(actor, winner).orElseThrow());
       assertEquals(initial, runs.execute(actor, start));
       var old = initial.state().grants().get(0);
       var current = moved.state().grants().get(0);
       assertThrows(Refused.class, () -> runs.reserve(scope, first, authority(old, old.origin()), () -> fail()));
-      runs.reserve(scope, second, authority(current, current.origin()), () -> output.add("reopen old=fenced new=accepted"));
+      // 即使套用刚签发的新许可，也不能从旧快照或不同摘要的同序号起点恢复领取。
+      var stale = authority(current, old.origin());
+      assertEquals("SOURCE_PREFIX_REGRESSED", assertThrows(Refused.class,
+          () -> runs.reserve(scope, second, stale, () -> fail())).getMessage());
+      var head = current.origin().head();
+      var live = authority(current, current.origin());
+      var fork = new Boundary(head.partition(), head.ownerEpoch(), head.commitSeq(), digest("fork"));
+      var forged = new Authority(fork, current.epoch(),
+          current.permit(), live.nextPositions(), codec, null);
+      assertEquals("SOURCE_PREFIX_REGRESSED", assertThrows(Refused.class,
+          () -> runs.reserve(scope, second, forged, () -> fail())).getMessage());
+      var sameHead = new Authority(head, current.epoch(), current.permit(), stale.nextPositions(), codec, null);
+      assertEquals("SOURCE_PREFIX_REGRESSED", assertThrows(Refused.class,
+          () -> runs.requireCurrent(scope, second, sameHead)).getMessage());
+      var ahead = new Boundary(head.partition(), current.epoch(), head.commitSeq() + 1, digest("ahead"));
+      var regressed = new Authority(ahead, current.epoch(), current.permit(), stale.nextPositions(), codec, null);
+      assertEquals("SOURCE_PREFIX_REGRESSED", assertThrows(Refused.class,
+          () -> runs.requireCurrent(scope, second, regressed)).getMessage());
+      output.add("new permit rejected old origin, same-sequence fork, changed position and later input regression");
+      runs.reserve(scope, second, live, () -> output.add("reopen old=fenced new=accepted"));
       alarm = window = delivery = false;
       var refused = cmd("switch", 1, SWITCH, "v2", 1);
       assertEquals("OLD_VERSION_OWNS_ALARM", runs.execute(actor, refused).result());

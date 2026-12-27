@@ -137,6 +137,18 @@ public final class RunTransfer {
 
   public record Grant(Slot slot, IdentityProof worker, long epoch, Identity permit, Image origin) {
     public Grant { List.of(slot, worker, permit, origin); }
+
+    /** 新许可只能从继承头接续。其后仍由日志核验完整前驱链，不能仅凭较大序号证明提交。 */
+    public void requireFrontier(Boundary head, Map<String, Long> positions) {
+      if (origin.head().commitSeq() == head.commitSeq()) {
+        require(origin.head().equals(head) && origin.positions().equals(positions), "SOURCE_PREFIX_REGRESSED");
+        return;
+      }
+      require(head.partition().equals(origin.head().partition())
+          && head.commitSeq() > origin.head().commitSeq() && head.ownerEpoch() == epoch, "SOURCE_PREFIX_REGRESSED");
+      origin.positions().forEach((channel, position) ->
+          require(positions.getOrDefault(channel, -1L) >= position, "SOURCE_PREFIX_REGRESSED"));
+    }
   }
   public record State(long revision, Plan plan, PackageDigest previous,
                       List<Grant> grants, boolean interrupted) {

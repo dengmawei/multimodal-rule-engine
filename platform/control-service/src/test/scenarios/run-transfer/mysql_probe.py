@@ -6,8 +6,48 @@ import socket
 import subprocess
 import tempfile
 import time
+import sys
+import xml.etree.ElementTree as ET
 
 service = Path(__file__).resolve().parents[4]
+worker = service.parent / "worker-service"
+
+
+def test_path(module, test):
+    suite = module / f"target/surefire-reports/TEST-{test}.xml"
+    return ET.parse(suite).find("./properties/property[@name='java.class.path']").attrib["value"]
+
+
+def joint(env):
+    # 只在探针进程合并两端测试类路径，正式服务保持独立依赖。
+    name = "io.gewu.platform.control.application"
+    control_cp = test_path(service, name + ".ManagedRunLifecycleTest")
+    worker_cp = test_path(worker, "io.gewu.platform.worker.ingress.PartitionExecutionTest")
+    out = service / "target/worker-transfer"
+    out.mkdir(exist_ok=True)
+    # ControlPersistence 扫描全部 mapper 资源。只引入 Worker 的原编译类，避免混入其 ClickHouse Mapper。
+    classes = worker / "target/classes"
+    original = worker_cp.split(os.pathsep)
+    if classes not in map(Path, original):
+        raise RuntimeError("worker test classpath must use the exploded build")
+    code = out / "worker-classes.jar"
+    subprocess.run(["jar", "--create", "--file", code, "-C", classes, "io"], check=True)
+    needed = [str(code) if Path(item) == classes else item for item in original]
+    cp = os.pathsep.join(dict.fromkeys([str(out), *control_cp.split(os.pathsep), *needed]))
+    args = out / "classpath.args"
+    args.write_text('-cp "' + cp.replace(chr(92), "/") + '"', encoding="utf-8")
+    source = Path(__file__).with_name("WorkerTransferProbe.java").resolve()
+    subprocess.run(["javac", "-encoding", "UTF-8", "@" + str(args), "-d", out, source], check=True, cwd=service)
+    subprocess.run(["java", "-Dfile.encoding=UTF-8", "@" + str(args), name + ".WorkerTransferProbe"],
+                   check=True, cwd=service, env=env)
+
+
+if sys.argv[1:] not in ([], ["--worker"]):
+    raise ValueError("expected no arguments or --worker")
+with_worker = bool(sys.argv[1:])
+if with_worker and not (Path(os.environ["GEWU_JOURNAL_KAFKA_LIBS"]) / "kafka_2.13-4.1.2.jar").is_file():
+    raise FileNotFoundError("Kafka 4.1.2 test libraries required")
+service.joinpath("target").mkdir(exist_ok=True)
 server = Path(os.environ["MYSQLD"]).resolve(strict=True)
 if "Ver 8.0." not in subprocess.check_output([server, "--version"], text=True):
     raise RuntimeError("MySQL 8.0 required")
@@ -47,10 +87,13 @@ with tempfile.TemporaryDirectory(dir=service / "target") as temp:
         ddl = service / "src/main/resources/db/migration/V046__managed_run_transfer.sql"
         subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
                        input=ddl.read_bytes(), check=True)
-        subprocess.run(["mvn.cmd", "-o", "-B", "-ntp", "-pl", "control-service", "-am", "test",
-                        "-Dtest=ManagedRunLifecycleTest,ManagedRunMysqlProbe",
-                        "-Dsurefire.failIfNoSpecifiedTests=false"], check=True, cwd=service.parent,
-                       env=dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret))
+        env = dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret)
+        if with_worker:
+            joint(env)
+        else:
+            subprocess.run(["mvn.cmd", "-o", "-B", "-ntp", "-pl", "control-service", "-am", "test",
+                            "-Dtest=ManagedRunLifecycleTest,ManagedRunMysqlProbe",
+                            "-Dsurefire.failIfNoSpecifiedTests=false"], check=True, cwd=service.parent, env=env)
     finally:
         if process.poll() is None:
             subprocess.run([admin, *options, "shutdown"], timeout=90, check=True)

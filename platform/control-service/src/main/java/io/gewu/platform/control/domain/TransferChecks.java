@@ -129,17 +129,12 @@ public final class TransferChecks {
     var image = cut.image();
     verifyImage(cmd.scope(), plan, slice, image);
     var origin = grant.origin();
+    grant.requireFrontier(image.head(), image.positions());
     if (image.head().commitSeq() == origin.head().commitSeq()) {
       // 计算未推进时交付可以独立结算，但不能替换原计算内容或清空未恢复实例。
-      require(image.head().equals(origin.head()) && image.cells().equals(origin.cells())
-          && image.positions().equals(origin.positions()) && image.actions().equals(origin.actions())
+      require(image.cells().equals(origin.cells()) && image.actions().equals(origin.actions())
           && image.alarms().equals(origin.alarms()) && image.windows().equals(origin.windows()),
           "SOURCE_PREFIX_REGRESSED");
-    } else {
-      require(image.head().commitSeq() > origin.head().commitSeq()
-          && image.head().ownerEpoch() == grant.epoch(), "SOURCE_PREFIX_REGRESSED");
-      origin.positions().forEach((channel, position) ->
-          require(image.positions().getOrDefault(channel, -1L) >= position, "SOURCE_PREFIX_REGRESSED"));
     }
     require(authority.head().equals(image.head()) && authority.stateFormat().equals(image.format())
         && authority.nextPositions().size() == image.positions().size()

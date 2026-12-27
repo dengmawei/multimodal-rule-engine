@@ -123,20 +123,32 @@ public final class ManagedRunLifecycle {
    */
   public void reserve(Scope scope, IdentityProof worker, Authority authority, Runnable recordAttempt) {
     tx.executeWithoutResult(status -> {
-      var state = lock(scope);
-      var partition = authority.head().partition();
-      var slot = new Slot(partition.stageId(), partition.partitionId());
-      require(state.plan() != null && !state.interrupted()
-          && slot.at(scope, state.plan().version()).equals(partition), "FENCED_WRITER");
-      var grant = state.grants().stream().filter(g -> g.slot().equals(slot)).findFirst()
-          .orElseThrow(() -> new Refused("FENCED_WRITER"));
-      require(worker.equals(grant.worker()) && grant.epoch() == authority.ownerEpoch()
-          && grant.permit().equals(authority.permitId())
-          && state.plan().codec().equals(authority.stateFormat()), "FENCED_WRITER");
-      require(authority.unresolved() == null, "QUERY_ORIGINAL_COMMIT");
-
-      source.access(worker, partition);
+      checkLocked(scope, worker, authority);
       recordAttempt.run();
     });
+  }
+
+  /** 供固定会话在恢复和外发边界重新核权。只检查当前运行，不登记新意向或签发独立交付写权。 */
+  public void requireCurrent(Scope scope, IdentityProof worker, Authority authority) {
+    tx.executeWithoutResult(status -> checkLocked(scope, worker, authority));
+  }
+
+  private void checkLocked(Scope scope, IdentityProof worker, Authority authority) {
+    var state = lock(scope);
+    var partition = authority.head().partition();
+    var slot = new Slot(partition.stageId(), partition.partitionId());
+    require(state.plan() != null && !state.interrupted()
+        && slot.at(scope, state.plan().version()).equals(partition), "FENCED_WRITER");
+    var grant = state.grants().stream().filter(g -> g.slot().equals(slot)).findFirst()
+        .orElseThrow(() -> new Refused("FENCED_WRITER"));
+    require(worker.equals(grant.worker()) && grant.epoch() == authority.ownerEpoch()
+        && grant.permit().equals(authority.permitId())
+        && state.plan().codec().equals(authority.stateFormat()), "FENCED_WRITER");
+    require(authority.unresolved() == null, "QUERY_ORIGINAL_COMMIT");
+
+    source.access(worker, partition);
+    var positions = new HashMap<String, Long>();
+    authority.nextPositions().forEach((channel, position) -> positions.put(channel.value(), position));
+    grant.requireFrontier(authority.head(), positions);
   }
 }
