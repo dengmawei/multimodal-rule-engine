@@ -28,6 +28,8 @@ final class MeterInbox implements Function<Frame, List<InputEvent>> {
   private final Map<Identity, Long> through = new HashMap<>();
   private final Map<Identity, Boundary> seals = new HashMap<>();
   private final Map<Long, Accepted> accepted = new HashMap<>();
+  private final Map<Identity, LongSummaryStatistics> arrivals = new HashMap<>();
+  private final Map<Identity, Long> closedAt = new HashMap<>();
   private int position;
   private long last = -1;
 
@@ -97,7 +99,7 @@ final class MeterInbox implements Function<Frame, List<InputEvent>> {
           PartitionUpdate.encode(bytes(receipt)), new RuntimeJsonCodec().write(reading), branch.inputs().get(0).points(),
           null, through.get(key.value()), null, List.of());
       accepted.put(frame.takeoverSeq(), new Accepted(frame, event));
-      append(host, branch, receipt, frame, transfer.triggerId());
+      append(host, branch, receipt, frame, new Identity(digest(transfer).value()));
     }
   }
 
@@ -145,6 +147,14 @@ final class MeterInbox implements Function<Frame, List<InputEvent>> {
       if (result.decision() == ManagedTimeHost.Decision.LATE) throw new IllegalStateException("DERIVED_CLOCK_REGRESSION");
       target.managed(bytes(receipt), new Calculation(key, null, trigger, List.of()), result, frame.recordedAtMillis());
     }
+    // 唯有已确认原件才能进入审计统计。恢复同样回读原时刻，不能用新接管会话的墙钟覆盖它。
+    var confirmed = WorkerPreparationCodec.read(target.input(position), Receipt.class);
+    if (!confirmed.equals(receipt)) throw new IllegalStateException("DERIVED_ORIGINAL_CONFLICT");
+    if (confirmed.cutoff() == null) {
+      arrivals.computeIfAbsent(branch.subject(), ignored -> new LongSummaryStatistics()).accept(confirmed.takenAtMillis());
+    } else {
+      closedAt.put(branch.subject(), confirmed.takenAtMillis());
+    }
     position++;
   }
 
@@ -161,7 +171,9 @@ final class MeterInbox implements Function<Frame, List<InputEvent>> {
         var at = item.frame().recordedAtMillis();
         if (first == null || first > at) first = at;
       }
-      queues.add(new MeterChannel.Queue(target.part.stageId().value(), member.value(), pending.size(), first));
+      var times = arrivals.get(point);
+      queues.add(new MeterChannel.Queue(target.part.stageId().value(), member.value(), pending.size(), first,
+          times == null ? null : times.getMin(), times == null ? null : times.getMax(), closedAt.get(point)));
     }
     return queues;
   }
