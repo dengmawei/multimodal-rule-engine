@@ -1,4 +1,6 @@
 import {checkGuidance} from '../graph/port-contract.js';
+import {checkBranchTime} from '../graph/branch-time.js';
+import {checkPointOptions} from '../graph/graph-review.js';
 import {checkSamplingTrial} from '../graph/sampling-trial.js';
 import {checkTransfer} from '../run/diagnostics.js';
 import {AssetApi} from './asset-api.js';
@@ -48,7 +50,11 @@ function parseAnalysis(value){
   array(value.nodes??[],32).forEach(row=>{
     identity(row.nodeId);identity(row.validationAttempt);revision(row.catalogGeneration);
     if(!digest.test(row.packageDigest)||typeof row.normalizedConfigJson!=='string')throw new Error('RESPONSE_INVALID');
+    if(Object.hasOwn(row,'branchTime'))checkBranchTime(row.branchTime,array);
+    if(Object.hasOwn(row,'pointOptions'))checkPointOptions(row.pointOptions,array);
     array(row.ports,256).forEach(port=>{
+      if(port.displayName!=null&&(typeof port.displayName!=='string'||!port.displayName.trim()||port.displayName.length>128))
+        throw new Error('RESPONSE_INVALID');
       identity(port.portId);if(!['INPUT','OUTPUT'].includes(port.direction))throw new Error('RESPONSE_INVALID');
       if(port.guidance!=null)checkGuidance(port.guidance,identity,array);
       if(port.fields!=null){

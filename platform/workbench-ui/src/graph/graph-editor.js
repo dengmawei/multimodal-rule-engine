@@ -1,4 +1,5 @@
 import {identity} from '../preview/wire-values.js';
+import {changedNodes} from './graph-review.js';
 
 // 字段来源属于编辑器。业务配置继续传算子声明的标量，断线或上游删除不改写下游引用。
 // 只有目标参数被显式改写、删除或换包时才清除，撤销和本地恢复沿用同一份编辑快照。
@@ -27,7 +28,7 @@ export function withReferences(draft,node,choices){
 }
 
 const blank=()=>({draft:null,templateSource:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
-  pending:false,analyzing:false,error:null});
+  pending:false,analyzing:false,error:null,review:new Set()});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
 const rejected=new Set(['INVALID_GRAPH_REQUEST','GRAPH_REQUEST_LIMIT','GRAPH_SNAPSHOT_LIMIT','UNAUTHENTICATED',
   'FORBIDDEN','GRAPH_WRITE_FORBIDDEN','GRAPH_NOT_FOUND','GRAPH_IDENTITY_EXPIRED','GRAPH_SAVE_REQUEST_CONFLICT',
@@ -45,8 +46,14 @@ export class GraphEditor {
     this.analysisAbort?.abort();
     this.analysisAbort=null;
   }
+  rememberWire(value){
+    // 旧草稿可能省略 terminals 或带页面无法精确表示的小数。未改动的部分沿用服务回读原文。
+    this.wire={graphId:value.graphId,graph:value.graph,editor:value.editor,
+      graphJson:value.graphJson,editorStateJson:value.editorStateJson};
+  }
   install(value){
     this.discardPreview();
+    this.rememberWire(value);
     this.sequence++;
     this.publish({...blank(),draft:{graphId:value.graphId,revision:value.revision,title:value.title,graph:value.graph,editor:value.editor},
       // 实例来源只由授权回读提供，不进入可编辑内容、撤销栈或保存请求。
@@ -67,7 +74,9 @@ export class GraphEditor {
     if(change.graph&&Array.isArray(draft.editor.fieldReferences)){
       draft.editor={...draft.editor,fieldReferences:fieldReferences(draft)};
     }
-    this.publish({localRevision:this.state.localRevision+1,draft,dirty:true,
+    const review=new Set(this.state.analysisCurrent?[]:this.state.review);
+    if(change.graph)for(const id of changedNodes(this.state.draft.graph,change.graph))review.add(id);
+    this.publish({localRevision:this.state.localRevision+1,draft,dirty:true,review,
       analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
   }
   // 仅在服务端重读成功后展示本地内容。不同基准只允许比对，不能把本地内容套到新修订提交。
@@ -82,6 +91,7 @@ export class GraphEditor {
       this.discardPreview();
       this.sequence++;
       const conflict=server.revision!==draft.revision;
+      if(!conflict)this.rememberWire(server);
       const saving=save?{graphId:draft.graphId,revision:draft.revision,operationId:save.operationId,
         sequence:save.submittedRevision===localRevision?this.sequence:-1,localRevision:save.submittedRevision,
         input:{saveId:save.saveId},phase:'UNKNOWN'}:null;
@@ -145,8 +155,12 @@ export class GraphEditor {
     }finally{this.publish({pending:false});}
   }
   input(draft){
+    const raw=this.wire?.graphId===draft.graphId?this.wire:null;
+    const keep=(value,original,text)=>text&&(value===original||JSON.stringify(value)===JSON.stringify(original))
+      ?text:JSON.stringify(value);
     return Object.freeze({saveId:this.id(),expectedRevision:draft.revision,title:draft.title,
-      graphJson:JSON.stringify(draft.graph),editorStateJson:JSON.stringify(draft.editor)});
+      graphJson:keep(draft.graph,raw?.graph,raw?.graphJson),
+      editorStateJson:keep(draft.editor,raw?.editor,raw?.editorStateJson)});
   }
   async preview(){
     const draft=this.state.draft;
