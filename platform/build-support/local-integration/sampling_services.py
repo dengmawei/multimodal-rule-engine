@@ -330,7 +330,8 @@ gewu.managed-runs.grants={encode([policy])}
         storage = dict(spaceId=space, runId=operation, planFingerprint=plan["planFingerprint"],
                        clusterId=cluster, sourceTopic=topic, sourcePartition=0, startOffset=0,
                        journalTopic=journal, journalId=journal_id, validMillis=15000,
-                       subscriber=None if REALTIME else "observer-" + env.id, maxRecords=2, reserveBytes=16777216)
+                       subscriber=None if REALTIME else "observer-" + env.id,
+                       maxRecords=4 if REALTIME else 2, reserveBytes=16777216)
         content += "gewu.managed-runs.sampling-channels=" + encode([storage]) + "\n"
     check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "policy")
     registry.wait_config(params, content)
@@ -359,15 +360,20 @@ gewu.managed-runs.grants={encode([policy])}
     writer = Producer({"bootstrap.servers": endpoint})
     offsets = []
     payloads = []
-    for index, member in enumerate(["101", "102"] if REALTIME else ["101", "101"]):
-        values = {"temp": 20.0 + index * 10} if REALTIME else {"inlet": 0.5, "outlet": [1.2, 1.3][index]}
-        raw = encode(dict(deviceId="D" + member, timestamp=int(time.time()*1000), properties=values))
+    expected = [25.0, 30.0, 35.0] if REALTIME else [.7, .8]
+    readings = [("101", 0, 10.), ("102", 0, 40.), ("101", 5000, 20.), ("101", 9000, 30.)] if REALTIME else [
+        ("101", 0, 1.2), ("101", 100, 1.3)]
+    begin = int(time.time()*1000)
+    for member, elapsed, value in readings:
+        time.sleep(max(0, (begin + elapsed) / 1000 - time.time()))
+        values = {"temp": value} if REALTIME else {"inlet": 0.5, "outlet": value}
+        raw = encode(dict(deviceId="D" + member, timestamp=begin + elapsed, properties=values))
         payloads.append(raw.encode())
         writer.produce(topic, raw.encode(), partition=0,
                        on_delivery=lambda error, record: offsets.append(-1 if error else record.offset()))
         check(writer.flush(10) == 0, "uncommitted source")
         time.sleep(.1)
-    check(offsets == [0, 1], "source positions")
+    check(offsets == list(range(len(readings))), "source positions")
     try:
         observed = control("/channel", b"")
     except Exception:
@@ -377,7 +383,8 @@ gewu.managed-runs.grants={encode([policy])}
         raise
     env.record("channel", **observed)
     check(control("/channel") == observed and control(path) == signed, "channel query mismatch")
-    check(observed["unresolved"] == 0 and observed["nextOffset"] == 2 and len(observed["stages"]) == len(rows)+3
+    check(observed["unresolved"] == 0 and observed["nextOffset"] == len(readings)
+          and len(observed["stages"]) == len(rows)+3
           and all(int(s["head"]["commitSeq"]) > 0 and s.get("evidence") is None for s in observed["stages"]),
           "incomplete computation")
     progress_path = "/api/control/spaces/" + space + "/runs/" + operation + "/progress"
@@ -388,10 +395,10 @@ gewu.managed-runs.grants={encode([policy])}
               {s["head"]["partition"]["stageId"]["value"]: int(s["head"]["commitSeq"]) for s in observed["stages"]}
           and all(row["compute"].get("unresolved") is None for row in stages), "stage readback")
     check({t["targetId"]: t["confirmed"] for row in stages for t in row["targets"]} ==
-          {target["id"]: 2 for target in rows}, "target projection")
+          {target["id"]: len(expected) for target in rows}, "target projection")
     env.record("progress", **progress)
     positions = [lane for row in stages if row.get("source") for lane in row["source"]["lanes"]]
-    check(positions and all(lane["partition"] == 0 and int(lane["next"]) == 2 for lane in positions),
+    check(positions and all(lane["partition"] == 0 and int(lane["next"]) == len(readings) for lane in positions),
           "ingress position missing")
     attempts = []
     for row in stages:
@@ -415,11 +422,11 @@ gewu.managed-runs.grants={encode([policy])}
     sends = [row for row in effects if row["target"] == "A" and row["operation"] == "SEND"]
     lookup, = [row for row in effects if row["operation"] == "LOOKUP"]
     put = (folder / "put-requests.log").read_text().splitlines()
-    check(put == [row["effect"] + " " + row["attempt"] for row in sends] and len(put) == 2, "PUT mismatch")
+    check(put == [row["effect"] + " " + row["attempt"] for row in sends] and len(put) == len(expected),
+          "PUT mismatch")
     check((folder / "lookup-requests.log").read_text().splitlines() == [sends[0]["effect"]]
           and lookup["attempt"] == sends[0]["attempt"] and lookup["effect"] == sends[0]["effect"]
           and lookup["confirmed"] == 1 and sends[0]["confirmed"] == 0, "original lookup mismatch")
-    expected = [20.0, 25.0] if REALTIME else [.7, .8]
     actual = []
     for row in sends:
         payload = (folder / (row["effect"] + ".effect")).read_bytes()
