@@ -9,19 +9,29 @@ const props=defineProps({row:Object,node:Object,monitor:Object});
 const emit=defineEmits(['locate']);
 const edges=computed(()=>props.row.edges.filter(e=>
   e.from.nodeId===props.node.nodeId||e.to.nodeId===props.node.nodeId));
-const authorized=computed(()=>props.monitor.phase==='LIVE' && props.node.samplingAllowed===true);
+const authorized=computed(()=>props.monitor.phase==='LIVE' && props.node.samplingAllowed===true &&
+  props.node.captureAvailable==null);
 const key=computed(()=>authorized.value?captureKey(props.monitor.api.space,props.row,props.node):null);
 const pairs=ref([]),active=ref(false),warning=ref(''),finished=ref(false);
-const verdict=computed(()=>comparePairs(pairs.value,!!warning.value));
+const summary=ref(null);
+const verdict=computed(()=>summary.value?.verdict??comparePairs(pairs.value,!!warning.value));
 let timer,deadline;
 
 function stop(message='') {
-  clearTimeout(timer);
   active.value=false;
   finished.value=true;
   if (message) warning.value=message;
 }
+// 到期只留下本页汇总结论，清除位置和读数。后续失权或切换身份再清除结论。
+function expire() {
+  clearTimeout(timer);
+  stop();
+  summary.value={verdict:verdict.value,count:pairs.value.length};
+  pairs.value=[];
+}
 function clear() {
+  clearTimeout(timer);
+  summary.value=null;
   stop();
   pairs.value=[];
   finished.value=false;
@@ -29,7 +39,7 @@ function clear() {
 }
 function collect() {
   if (!active.value) return;
-  if (performance.now()>=deadline) return stop();
+  if (performance.now()>=deadline) return expire();
   try {
     const pair=readPair(props.row,props.node);
     if (!pair) {
@@ -55,7 +65,7 @@ function start() {
   clear();
   active.value=true;
   deadline=performance.now()+15000;
-  timer=setTimeout(()=>stop(),15000);
+  timer=setTimeout(expire,15000);
   collect();
 }
 watch(key,clear);
@@ -78,7 +88,7 @@ onBeforeUnmount(clear);
       <button class="text-button" @click="emit('locate',edge.to.nodeId)">{{edge.to.nodeId}} / {{edge.to.portId}}</button>
     </div>
     <p v-if="!edges.length" class="muted">未提供端口连线</p>
-    <DiagnosticCapture v-if="node.captureAvailable===true" :key="captureKey(monitor.api.space,row,node)"
+    <DiagnosticCapture v-if="node.captureAvailable===true&&node.samplingAllowed!==false" :key="captureKey(monitor.api.space,row,node)"
       :monitor="monitor" :row="row" :node="node"/>
     <div v-else class="obs-line sampling">
       <button v-if="!active" :disabled="!authorized" @click="start">限时取样</button>
@@ -90,7 +100,8 @@ onBeforeUnmount(clear);
     </div>
     <template v-if="active||finished">
       <p role="status" :class="{'obs-wait':finished&&verdict==='INCONCLUSIVE','obs-fail':finished&&verdict==='FAILED'}">
-        <strong>短样本隔离对比 · {{active?'取样中':verdictLabel[verdict]}} · {{pairs.length}} 条</strong>
+        <strong>短样本隔离对比 · {{active?'取样中':verdictLabel[verdict]}} · {{summary?.count??pairs.length}} 条</strong>
+        <span v-if="summary"> · 已到期，样本已清除</span>
         <span v-if="warning" class="obs-wait">{{warning}}</span>
       </p>
       <small v-if="finished&&verdict==='INCONCLUSIVE'">需至少两个连续位置、完整成员、同一隔离运行及每条断言和释放证明。</small>

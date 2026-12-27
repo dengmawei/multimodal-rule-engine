@@ -11,6 +11,8 @@ import NodeEvidence from './NodeEvidence.vue';
 import RunSummary from './RunSummary.vue';
 import RunControls from './RunControls.vue';
 import RunEvidence from './RunEvidence.vue';
+import StageProgress from './StageProgress.vue';
+import {stageCurve} from './backlog.js';
 
 const props=defineProps({monitor:{type:Object,required:true}});
 const emit=defineEmits(['locate']);
@@ -48,6 +50,13 @@ const behindTarget=computed(()=>current.value && route.value.observedAt &&
 const assessment=computed(()=>row.value && runAssessment(row.value,
   m.phase==='FROZEN'||(m.phase==='LIVE'&&!behindTarget.value)));
 const causeNode=computed(()=>assessment.value?.node);
+const curve=computed(()=>current.value && !notice.value && m.phase==='LIVE'
+  ?stageCurve(m.api.space,current.value):null);
+function locateStage(node) {
+  if (node===selected.value) canvas.value?.locate(node);
+  // 保留原运行的历史项，浏览器后退可回到原节点和观察时刻。
+  else navigate('run',{...runTarget(current.value),...route.value,node});
+}
 const positions=computed(()=>Object.fromEntries(row.value.nodes.map(({nodeId},i)=>
   [nodeId,{x:24+(i%6)*226,y:30+Math.floor(i/6)*150}])));
 function select(node) {
@@ -128,6 +137,12 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       </div>
       <small v-if="causeNode" class="mono">节点 {{causeNode.nodeId}}</small>
       <small v-if="row.eventId" class="mono">事件 {{row.eventId}}</small>
+      <p v-if="curve?.invalid" class="obs-warning">分段数据无法核对，请刷新观测。</p>
+      <StageProgress v-else-if="curve" :key="curve.key" :curve="curve" :selected="selected" @locate="locateStage"/>
+      <small v-else-if="!assessment.expired">
+        {{row.cause==='MISSING'?'缺少依据。':row.nodes.some(n=>n.state==='WAITING_PERIOD')?'业务等待，尚未到周期。':''}}
+        未提供分段曲线，无法核对各阶段积压与最老等待。
+      </small>
       <div class="obs-line obs-timeline">
         <h3>{{current.history.length?'成员时间线':'成员最近值'}}</h3>
         <button v-for="point in current.history" :key="point.observedAt" :aria-pressed="row===point"

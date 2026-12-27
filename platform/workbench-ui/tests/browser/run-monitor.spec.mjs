@@ -4,6 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {projection} from '../run-fixture.mjs';
 import {handover} from '../transfer-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
+import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -210,6 +211,8 @@ test('sampling 仅授权节点跟随已有轮询，限时退出，缺口和撤�
   expect(state.reads).toBe(reads+1);
   await page.clock.fastForward(15001);
   await expect(proof).toContainText('短样本隔离对比 · 样本断言通过');
+  await expect(proof).toContainText('已到期，样本已清除');
+  await expect(proof.locator('.values')).toHaveCount(0);
   await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
   await capture(page,'comparison');
   await button(page,'限时取样').click();
@@ -801,5 +804,166 @@ test('capture 服务限时取样按原节点停止，撤权清除，冻结不发
   await button(page,'暂停观察').click();
   await expect.poll(()=>calls.at(-1).stop).toBe(true);
   await expect(button(page,'限时取样')).toBeDisabled();
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-archive 分钟定位和固定证据，精确截止与负载峰值分开',async({page})=>{
+  const archive=archiveFixture();
+  state.project=data=>{data.commitArchive=archive;};
+  await page.setViewportSize({width:1366,height:768});
+  await login(page);
+  await page.getByText(/查看历史提交积压/).click();
+  const panel=page.locator('.archive');
+  const slider=panel.getByRole('slider');
+  await slider.press('Home');
+  await expect(slider).toHaveValue('0');
+  await panel.locator('.bars button').nth(9).click();
+  await expect(slider).toHaveValue('9');
+  await button(panel,'定位全程峰值').click();
+  await expect(slider).toHaveValue('26');
+  for (const value of ['26 分 33.000231 秒','56,850 条','56,650 条','200 条','6,600 条','来源前 54','提交前 6,446','提交后 100'])
+    await expect(panel).toContainText(value);
+  await button(panel,'固定采样证据').click();
+  await expect(slider).toBeDisabled();
+  state.reconciliation={peak:{...archive.minutes[26]},deadline:archive.deadline,
+    displayed:await panel.getByRole('region',{name:'历史采样对账'}).innerText()};
+  await button(page,'刷新观测').click();
+  await expect(slider).toHaveValue('26');
+  await capture(page,'archive');
+  archive.minutes[26].B='7908101';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('原采样已变化');
+  await expect(slider).toBeEnabled();
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-compute 定位计算、观测最老等待与业务等待，返回原版并处理采样失效',async({page})=>{
+  const run=stagedRun();
+  state.project=data=>{data.items[0]=run;};
+  await page.setViewportSize({width:1366,height:768});
+  await login(page);
+  const item=rows(page).filter({hasText:'提交积压演练'});
+  await expect(item).toContainText('计算提交 120 条，最老 2,100 ms');
+  await item.click();
+  const original=page.url();
+  const panel=page.getByRole('region',{name:'分段积压诊断'});
+  await expect(panel).toContainText('业务等待');
+  await expect(panel).toContainText('平台延迟');
+  await button(panel,'定位全程峰值').click();
+  await expect(panel).toContainText('04:00:16 · 320 条');
+  await capture(page,'compute');
+  await page.getByLabel('趋势指标').selectOption('age');
+  await button(panel,'定位全程峰值').click();
+  await expect(panel).toContainText('04:00:20 · 2,100 ms');
+  await panel.getByRole('button',{name:/原始备份/}).click();
+  await panel.getByRole('slider').press('Home');
+  await expect(panel).toContainText('未提供');
+  await expect(panel).toContainText('缺少依据');
+  await button(panel,'定位节点 input').click();
+  await expect(page).toHaveURL(/node=input/);
+  await expect(page.locator('.graph-node-selected button:visible')).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(original);
+  await expect(page.locator('.graph-node-selected:visible')).toHaveAttribute('data-node-id','mean');
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await expect(panel.getByRole('slider')).toHaveValue('0');
+  run.stageCurve.points.shift();
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('原采样不再可见');
+  run.version='V4';
+  await button(page,'刷新观测').click();
+  await expect(page.getByText(/原运行实例已失效/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-target 慢目标只查原尝试，归属不变且失权清空',async({page})=>{
+  let confirmed=false;
+  state.project=data=>{data.items[0]=stagedRun({slow:true,confirmed});};
+  await login(page);
+  await rows(page).filter({hasText:'慢目标演练'}).click();
+  const panel=page.getByRole('region',{name:'分段积压诊断'});
+  const a=panel.getByRole('button',{name:/目标 A/}),b=panel.getByRole('button',{name:/目标 B/});
+  await expect(a).toContainText('无等待');
+  await expect(b).toContainText('外部等待');
+  await expect(b).toHaveAttribute('aria-pressed','true');
+  await a.click();
+  await expect(panel).toContainText('已确认 5,000 · 待发送 0 · 回执未知 0');
+  await b.click();
+  await expect(panel).toContainText('04:00:20 · 490 条');
+  await expect(panel).toContainText('已确认 4,510 · 待发送 489 · 回执未知 1');
+  state.before=await panel.locator('p').innerText();
+  await button(panel,'定位节点 output').click();
+  await capture(page,'slow');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if (evidence) await panel.screenshot({path:evidence+'/mobile.png'});
+  await button(page,'查询原回执').click();
+  await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-B');
+  expect(state.checks).toHaveLength(1);
+  expect(state.checks[0]).toMatchObject({attemptId:'B-4511',targetId:'B',version:'V3',ownerEpoch:'7',
+    runScope:'run-2',groupId:'GB20',bindingVersion:'7'});
+  confirmed=true;
+  await button(page,'刷新观测').click();
+  await expect(b).toContainText('489');
+  await expect(panel).toContainText('已确认 4,511 · 待发送 489 · 回执未知 0');
+  state.after=await panel.locator('p').innerText();
+  await a.click();
+  await expect(panel).toContainText('已确认 5,000 · 待发送 0 · 回执未知 0');
+  await expect(a).toContainText('无等待');
+  await expect(button(page,'查询原回执')).toHaveCount(0);
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.obs-targets')).toHaveCount(0);
+  await expect(page.getByText('没有运行观测权限。').first()).toBeVisible();
+  expect(state.checks).toHaveLength(1);
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-expiry 主动停止后仍按原期限清除，服务到期、换修订和失权均撤下',async({page})=>{
+  await page.clock.install();
+  const run=stagedRun();
+  const node=run.nodes.find(n=>n.nodeId==='mean');
+  node.captureAvailable=true;
+  state.project=data=>{data.items[0]=run;};
+  let reason='ACTIVE';
+  state.capture=({windowId,stop})=>({windowId:windowId??'capture',reason:stop?'STOPPED':reason,
+    sample:windowId||reason!=='ACTIVE'?null:{position:'1',row:{sourceNodeId:'input',assetId:'P061',atMillis:16000,
+      values:{inlet:0.5,outlet:0.9}}}});
+  await login(page);
+  await rows(page).filter({hasText:'提交积压演练'}).click();
+  const proof=page.getByRole('region',{name:'节点证据'});
+  const trial=button(proof,'转隔离试算');
+  async function start() {
+    await button(proof,'限时取样').click();
+    await expect(proof).toContainText('取样中 · 1 条');
+  }
+  await start();
+  await button(proof,'停止取样').click();
+  await expect(trial).toBeVisible();
+  await page.clock.fastForward(15001);
+  await expect(proof).toContainText('样本已清除 · 0 条');
+  await expect(trial).toHaveCount(0);
+  await capture(page,'expired');
+  await start();
+  reason='EXPIRED';
+  await page.clock.fastForward(1100);
+  await expect(proof).toContainText('样本已清除 · 0 条');
+  reason='ACTIVE';
+  await start();
+  run.graphRevision=run.stageCurve.context.graphRevision='4';
+  await button(page,'刷新观测').click();
+  await expect(proof).toContainText('0 条');
+  await start();
+  node.captureAvailable=false;
+  await button(page,'刷新观测').click();
+  await expect(button(proof,'限时取样')).toBeDisabled();
+  await expect(trial).toHaveCount(0);
+  await expect(proof).not.toContainText('取样中');
+  await capture(page,'revoked');
   expect(state.posts).toEqual([]);
 });

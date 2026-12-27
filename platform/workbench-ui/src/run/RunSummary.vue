@@ -9,6 +9,8 @@ import {matchRun,targetNotice,runTarget} from '../home/run-target.js';
 import {emptyFilters,filterRuns,focusCounts,focusRanges,memberFacts,summarizeRuns} from '../home/run-summary.js';
 import {resolveVisit,runVisits,visitKey} from '../home/run-visits.js';
 import {useWorkspace} from '../shell/workspace.js';
+import CommitArchive from './CommitArchive.vue';
+import {commitArchive,formatCount,stageCurve} from './backlog.js';
 
 const props=defineProps({monitor:{type:Object,required:true},compact:Boolean});
 const {navigate,page}=useWorkspace();
@@ -50,6 +52,18 @@ watch([mode,expanded,origin,pins,visitOrigin,filters],()=>{
 },{deep:true,immediate:true,flush:'sync'});
 const previous=computed(()=>origin.value && m.data?.items.find(row=>matchRun(row,origin.value)));
 const live=computed(()=>m.phase==='LIVE');
+const archive=computed(()=>!props.compact&&live.value?commitArchive(m.api.space,m.data?.commitArchive):null);
+// 仅提示本次观测的非空分段，不按数量大小推定首因，也不把不同阶段相加。
+function progress(row) {
+  if (props.compact) return '';
+  const curve=stageCurve(m.api.space,row);
+  if (!curve || curve.invalid) return '';
+  const latest=curve.samples.at(-1).values;
+  return curve.lanes.filter(l=>latest.get(l.key)?.count>0n).map(l=>{
+    const {count,age}=latest.get(l.key);
+    return l.title+' '+formatCount(count)+' 条'+(age==null?'':'，最老 '+formatCount(age)+' ms');
+  }).join(' · ');
+}
 const summary=computed(()=>summarizeRuns(m.data?.items??[],live.value,m.threshold));
 const metrics=computed(()=>focusCounts(summary.value.rows));
 const references=computed(()=>live.value ? (pins.value?visits.pins:visits.recent)
@@ -112,6 +126,8 @@ function threshold(event) {
     </p>
     <p v-if="notice" class="obs-warning" role="status">{{notice}}</p>
     <template v-if="m.data">
+      <p v-if="archive?.invalid" class="obs-warning">历史曲线无法核对，请重新读取。</p>
+      <CommitArchive v-else-if="archive" :archive="archive" :key="archive.archiveId"/>
       <div v-if="compact&&m.data.items.length" class="run-metrics" role="group" aria-label="按摘要查看运行">
         <button v-for="(name,id) in focusRanges" :key="id" :disabled="!live" @click="openRange(id)">
           {{name}} <strong>{{live?metrics[id]:'—'}}</strong><span aria-hidden="true">›</span>
@@ -160,7 +176,8 @@ function threshold(event) {
           :aria-current="row===previous?'true':undefined" @click="open(row)">
           <span><strong>{{row.title}} · {{row.groupId}}</strong><small>{{row.operationId}} · 运行版 {{row.version}}</small>
             <small v-if="compact">{{row.graphId}} · {{row.runScope}}</small>
-            <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small></span>
+            <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small>
+            <small v-if="!assessment.expired&&row.stageCurve">{{progress(row)}}</small></span>
           <template v-if="!assessment.expired">
             <span data-label="实例">{{label(row.instance)}}</span>
             <span data-label="计算进度">{{label(row.calculation)}}
