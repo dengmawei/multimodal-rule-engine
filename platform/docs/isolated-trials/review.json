@@ -1,0 +1,83 @@
+{
+  "original": {
+    "trial": {
+      "request": {
+        "action": "TRIAL",
+        "base": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "1"
+        },
+        "requestId": "review"
+      },
+      "plan": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "1"
+        },
+        "planFingerprint": "sha256:ba0148876f7ed3ab80a7ca1e33183547d71c54611a75629100a163caa44155a7",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+        "resourceSnapshotId": "snapshot-1"
+      },
+      "sampleVersion": "unit-temperature-late-reading",
+      "clockScriptId": "restart",
+      "expectationId": "handbook",
+      "outputMode": "ISOLATED"
+    },
+    "reportId": "b18025aa-c0ba-4347-a072-c4462bd4e9ff",
+    "actualOutputId": "sha256:2dcc20c8f126ccb923fe4e7d4a6cd20c0817672bb4706fa19514221b914186de",
+    "passed": true
+  },
+  "request": {
+    "candidate": {
+      "data": {
+        "previewId": "trial",
+        "editSequence": 0,
+        "plan": {
+          "graph": {
+            "spaceId": "plant",
+            "graphId": "g",
+            "graphRevision": "2"
+          },
+          "planFingerprint": "sha256:ba0148876f7ed3ab80a7ca1e33183547d71c54611a75629100a163caa44155a7",
+          "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+          "resourceSnapshotId": "snapshot-1"
+        },
+        "scope": "group",
+        "requiredCapabilities": [
+          "KEYED_STATE_V1",
+          "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
+          "PORT_DISCOVERY_V1"
+        ],
+        "explanation": "按 group 计算，等待可信事件进度，窗口 0 至 10000，HELD，每键状态 16384 字节，动作上限 64，固定依赖 1 项，分区策略 STABLE"
+      },
+      "formatVersion": 2,
+      "kind": "plan"
+    },
+    "previousReportId": "b18025aa-c0ba-4347-a072-c4462bd4e9ff"
+  },
+  "review": {
+    "data": {
+      "candidate": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "2"
+        },
+        "planFingerprint": "sha256:ba0148876f7ed3ab80a7ca1e33183547d71c54611a75629100a163caa44155a7",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+        "resourceSnapshotId": "snapshot-1"
+      },
+      "previousReportId": "b18025aa-c0ba-4347-a072-c4462bd4e9ff",
+      "changes": [
+        "DESCRIPTION"
+      ],
+      "target": null,
+      "decision": "KEEP",
+      "reason": "仅布局或说明变化，保留原计算证据。"
+    },
+    "formatVersion": 2,
+    "kind": "review"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,
+  "required":["sourceNodeId","definitionId","definitionVersion","ruleVersion","policy"],
+  "properties":{
+    "sourceNodeId":{"type":"string","minLength":1,"maxLength":128},
+    "definitionId":{"type":"string","minLength":1,"maxLength":128},
+    "definitionVersion":{"type":"string","minLength":1,"maxLength":128},
+    "ruleVersion":{"type":"string","minLength":1,"maxLength":128},
+    "policy":{"enum":["STRICT"]}
+  }
+}

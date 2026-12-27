@@ -34,6 +34,9 @@ gewu:
     planning-budget-millis: 30000
   run-preparation:
     enabled: true
+  isolated-trial:
+    # 默认关闭。启用需图保存、调试授权、V008 以及本机 WORKBENCH_ISOLATED_TRIAL_DIRECTORY。
+    enabled: false
   sampling-trial:
     # 默认关闭。启用需图工作台、资产服务及主机环境 SAMPLING_TRIAL_SERVICE_TOKEN。
     enabled: false

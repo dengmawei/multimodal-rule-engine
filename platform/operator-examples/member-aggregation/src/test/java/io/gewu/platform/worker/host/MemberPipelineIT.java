@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.host;
 
 import io.gewu.examples.members.ArchiveTest;
+import io.gewu.examples.members.MemberImplementation;
 import io.gewu.examples.members.Samples;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.PublicValue.*;
@@ -53,8 +54,13 @@ class MemberPipelineIT {
   }
 
   private Loaded load(Samples samples, String nodeId, String pkg, String config, InputContracts inputs) throws Exception {
+    return load(samples, nodeId, pkg, "2.0.0", config, inputs);
+  }
+
+  private Loaded load(Samples samples, String nodeId, String pkg, String version, String config,
+      InputContracts inputs) throws Exception {
     var resources = Map.of(RELATION, samples.resource);
-    var path = Path.of("target/packages", pkg + "-2.0.0.zip");
+    var path = Path.of("target/packages", pkg + "-" + version + ".zip");
     var digest = PackageDigest.ofBytes(Files.readAllBytes(path));
     assertEquals(Files.readString(Path.of(path + ".digest")).trim(), digest.value());
     var profile = ValidationProfile.defaults();
@@ -65,7 +71,7 @@ class MemberPipelineIT {
          var zip = new ZipFile(path.toFile())) {
       var manifest = PassiveOperatorLoader.manifest(zip);
       assertEquals(pkg, manifest.packageId());
-      assertEquals("2.0.0", manifest.packageVersion());
+      assertEquals(version, manifest.packageVersion());
       var validator = new ControlledEntryValidator(profile, trust, new ProcessSupervisor());
       try (var session = validator.start(SPACE, id("entry"), material,
           Files.createTempDirectory(root, "entry"), LIMIT, check)) {
@@ -103,7 +109,7 @@ class MemberPipelineIT {
         assertEquals(plan.configFingerprint(), node.configFingerprint());
         var evidence = Files.createDirectories(Path.of("target/member-plans"));
         Files.writeString(evidence.resolve("sdk.txt"), planner.sdkDigest().value());
-        Files.writeString(evidence.resolve(samples.snapshot.ref().groupId().value() + "-" + pkg + "-"
+        Files.writeString(evidence.resolve(samples.snapshot.ref().groupId().value() + "-" + pkg + "-" + version + "-"
             + node.configFingerprint().value().substring(7) + ".json"),
             ResolvedNodeJson.write(node));
         var factory = PassiveOperatorLoader.factory(zip, manifest.backend(), owner);
@@ -123,6 +129,132 @@ class MemberPipelineIT {
     }
   }
 
+
+  private record Pair(MemberImplementation nodes, SamplingGroupRunner join, SamplingGroupRunner stats) {
+    Step invoke(SamplingGroup sample, Step previous) {
+      var changes = join.invoke(sample.sampling(), sample.inputs(), CLOCK,
+          Optional.ofNullable(previous).map(Step::relation));
+      assertEquals(1, changes.outputs().size());
+      var set = changes.outputs().get(0).value();
+      var event = new InputEvent("members", new EventRecord(sample.groupId(), set, Map.of()));
+      var row = stats.invoke(sample.sampling(), List.of(event), CLOCK, Optional.ofNullable(previous).map(Step::totals));
+      return new Step(changes.state(), row.state(), row.outputs());
+    }
+  }
+
+  private record Step(SamplingGroupRunner.Snapshot relation, SamplingGroupRunner.Snapshot totals,
+      List<SamplingGroupRunner.Emission> outputs) {
+    int bytes() {
+      return java.util.stream.Stream.concat(relation.values().values().stream(), totals.values().values().stream())
+          .mapToInt(value -> value.getBytes(UTF_8).length).sum();
+    }
+  }
+
+  private Pair pair(Samples samples, String version) throws Exception {
+    var join = load(samples, "join", "relation-group", version, example("relation-group"), samples.input("temp"));
+    var stats = load(samples, "stats", "set-statistics", version, example("mean-count"),
+        edge(join.node(), "members", "members"));
+    if (version.equals("3.0.0")) {
+      assertEquals(CAPS, join.node().requiredCapabilities());
+      assertEquals(CAPS, stats.node().requiredCapabilities());
+      assertEquals(2, join.node().stateDescriptors().size());
+      assertEquals(1, stats.node().stateDescriptors().size());
+    }
+    return new Pair(new MemberImplementation(join.node(), stats.node()), join.runner(), stats.runner());
+  }
+
+  @Test void exactPairRecoveryAndHotKey() throws Exception {
+    var samples = new Samples("Hot", 1, 40);
+    var full = pair(samples, "2.0.0");
+    var delta = pair(samples, "3.0.0");
+    Step reference = null;
+    Step actual = null;
+    for (int i = 1; i <= 40; i++) {
+      var sample = samples.sample("P%03d".formatted(i), "temp", i == 1 ? 0 : 1000, 0, 30d);
+      reference = full.invoke(sample, reference);
+      actual = delta.invoke(sample, actual);
+      assertEquals(reference.outputs(), actual.outputs());
+      assertEquals(i == 40 ? 1 : 0, actual.outputs().size());
+    }
+
+    var next = samples.sample("P002", "temp", 15000, 15000, 30d);
+    Step committed = actual;
+    Step oldFormat = reference;
+    assertEquals("SAMPLING_SNAPSHOT_MISMATCH", assertThrows(IllegalArgumentException.class,
+        () -> delta.invoke(next, oldFormat)).getMessage());
+    assertEquals("CHANGES_DISCONTINUITY", assertThrows(IllegalArgumentException.class,
+        () -> delta.invoke(next, new Step(committed.relation(), null, List.of()))).getMessage());
+    reference = full.invoke(next, reference);
+    actual = delta.invoke(next, committed);
+    assertTrue(actual.outputs().isEmpty());
+    assertEquals(reference.outputs(), actual.outputs());
+    // 重开精确包，从两节点同一提交恢复，重算未提交候选不应重复扣减。
+    var restored = pair(samples, "3.0.0");
+    assertEquals(actual, restored.invoke(next, committed));
+    var recovery = samples.sample("P001", "temp", 15001, 15001, 10d);
+    reference = full.invoke(recovery, reference);
+    actual = restored.invoke(recovery, actual);
+    assertEquals(reference.outputs(), actual.outputs());
+    assertEquals(new Float64Value(29.5), actual.outputs().get(0).value().payload().field("mean").value());
+
+    // 固定 40 人单键，交替先后顺序。只计真实 runner 回调与状态编解码，样本准备和核对不计。
+    var time = new long[2][512];
+    var cpu = java.lang.management.ManagementFactory.getThreadMXBean();
+    var nanos = new long[2];
+    var pairs = List.of(full, restored);
+    var state = new Step[] {reference, actual};
+    for (int i = -128; i < time[0].length; i++) {
+      var sample = samples.sample("P%03d".formatted(1 + Math.floorMod(i, 40)), "temp", 15200 + i, 0,
+          20d + Math.floorMod(i, 11));
+      for (int order = 0; order < 2; order++) {
+        int index = (i + order) & 1;
+        long begin = cpu.getCurrentThreadCpuTime();
+        long start = System.nanoTime();
+        state[index] = pairs.get(index).invoke(sample, state[index]);
+        long duration = System.nanoTime() - start;
+        if (i >= 0) {
+          time[index][i] = duration;
+          nanos[index] += cpu.getCurrentThreadCpuTime() - begin;
+        }
+      }
+      assertEquals(1, state[0].outputs().size());
+      assertEquals(state[0].outputs(), state[1].outputs(), sample.groupId().value());
+    }
+    for (int i = 0; i < 2; i++) {
+      Arrays.sort(time[i]);
+      System.out.printf("hot=%s samples=512 stateBytes=%d cpuNs=%d medianNs=%d p99Ns=%d%n",
+          i == 0 ? "full" : "incremental", state[i].bytes(), nanos[i], time[i][255], time[i][506]);
+    }
+    var candidate = Optional.of(delta.nodes());
+    var onlyStats = List.of(id("stats"));
+    assertSame(full.nodes(), full.nodes().select(onlyStats, Optional.empty(), 16384));
+    assertSame(full.nodes(), full.nodes().select(List.of(id("stats"), id("detail")), candidate, 16384));
+    assertSame(full.nodes(), full.nodes().select(onlyStats, Optional.of(full.nodes()), 16384));
+    assertSame(delta.nodes(), full.nodes().select(onlyStats, candidate, 16384));
+    assertEquals("MEMBER_STATE_BUDGET", assertThrows(IllegalArgumentException.class,
+        () -> full.nodes().select(onlyStats, candidate, 100)).getMessage());
+  }
+
+  @Test void exactTemperatureFixture() throws Exception {
+    var samples = new Samples("U01", 101, 2);
+    var full = pair(samples, "2.0.0");
+    var delta = pair(samples, "3.0.0");
+    Step reference = null;
+    Step actual = null;
+    var fixture = Path.of("../../build-support/local-integration/pump-samples/v2/unit-temperature-on-time.json");
+    var means = new ArrayList<PublicValue>();
+    for (var action : JsonMapper.builder().build().readTree(Files.readString(fixture)).get("actions")) {
+      if (!action.has("sample")) continue;
+      var member = Map.of("D1", "P101", "D2", "P102").get(action.get("local").get(0).asString());
+      long time = action.get("sample").asLong() * 1000;
+      var sample = samples.sample(member, "temp", time, time, action.get("fields").get("temperature").asDouble());
+      reference = full.invoke(sample, reference);
+      actual = delta.invoke(sample, actual);
+      assertEquals(reference.outputs(), actual.outputs());
+      for (var output : actual.outputs()) means.add(output.value().payload().field("mean").value());
+    }
+    assertEquals(List.of(new Float64Value(25), new Float64Value(30), new Float64Value(35)), means);
+  }
 
   @Test void threeUnitsThroughSameArchives() throws Exception {
     var samples = new Samples("G1", 101, 3);

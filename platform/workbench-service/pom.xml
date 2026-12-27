@@ -12,6 +12,30 @@
     <maven.jar.forceCreation>true</maven.jar.forceCreation>
   </properties>
   <dependencies>
+    <!-- 仅在隔离试算中按已核验摘要打开受信发行包。算子实现和 Worker 不进入工作台制品。 -->
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>plugin-verifier</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>window-aggregation-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>sustained-alarm-operator</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.gewu.platform</groupId>
+      <artifactId>condition-routing-operators</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>io.gewu.platform</groupId>
       <artifactId>field-calculation-operators</artifactId>
@@ -119,7 +143,10 @@
       <activation><property><name>!sampling.trial.joint</name></property></activation>
       <build><plugins><plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <configuration><testExcludes><testExclude>**/SamplingTrialJointIT.java</testExclude></testExcludes></configuration>
+        <configuration><testExcludes>
+          <testExclude>**/SamplingTrialJointIT.java</testExclude>
+          <testExclude>**/TrialJournalIT.java</testExclude>
+        </testExcludes></configuration>
       </plugin></plugins></build>
     </profile>
     <profile>
