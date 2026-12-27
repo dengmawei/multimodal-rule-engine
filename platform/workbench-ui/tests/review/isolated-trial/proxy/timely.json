@@ -1,0 +1,437 @@
+{
+  "chrome": "159.0.8154.113",
+  "plan": {
+    "kind": "plan",
+    "data": {
+      "previewId": "trial",
+      "editSequence": 0,
+      "plan": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "g",
+          "graphRevision": "1"
+        },
+        "planFingerprint": "sha256:4cf993581795af256dfc6732172831290ff2c008a4c35afc837c9b90a66348fb",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+        "resourceSnapshotId": "snapshot-1"
+      },
+      "scope": "group",
+      "requiredCapabilities": [
+        "KEYED_STATE_V1",
+        "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE",
+        "PORT_DISCOVERY_V1"
+      ],
+      "explanation": "按 group 计算，运行时钟截止，按已收计算，窗口 0 至 10000，HELD，每键状态 16384 字节，动作上限 64，固定依赖 1 项，分区策略 STABLE"
+    },
+    "formatVersion": 2
+  },
+  "material": {
+    "clockScriptId": "restart",
+    "expectationId": "handbook",
+    "expected": [
+      {
+        "atMillis": 10000,
+        "value": "26"
+      }
+    ],
+    "plan": {
+      "graph": {
+        "spaceId": "plant",
+        "graphId": "g",
+        "graphRevision": "1"
+      },
+      "planFingerprint": "sha256:4cf993581795af256dfc6732172831290ff2c008a4c35afc837c9b90a66348fb",
+      "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+      "resourceSnapshotId": "snapshot-1"
+    },
+    "policy": "TIMELY",
+    "sampleVersion": "unit-temperature-late-reading",
+    "scriptDigest": "sha256:04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+    "steps": [
+      {
+        "at": 0,
+        "kind": "sample",
+        "point": "P101",
+        "sampled": 0,
+        "value": 10
+      },
+      {
+        "at": 0,
+        "kind": "sample",
+        "point": "P102",
+        "sampled": 0,
+        "value": 40
+      },
+      {
+        "at": 9000,
+        "kind": "sample",
+        "point": "P101",
+        "sampled": 9000,
+        "value": 30
+      },
+      {
+        "at": 9000,
+        "kind": "restart"
+      },
+      {
+        "at": 10000,
+        "kind": "cutoff",
+        "source": "P101",
+        "through": 10000
+      },
+      {
+        "at": 10000,
+        "kind": "cutoff",
+        "source": "P102",
+        "through": 10000
+      },
+      {
+        "at": 12000,
+        "kind": "sample",
+        "point": "P101",
+        "sampled": 5000,
+        "value": 20
+      }
+    ],
+    "unit": "℃"
+  },
+  "calls": [
+    {
+      "path": "/api/workbench/spaces/plant/graphs/g/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/g/isolated-trials",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/23411810-cf8e-49e8-8617-e84e21718dba/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/23411810-cf8e-49e8-8617-e84e21718dba",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/23411810-cf8e-49e8-8617-e84e21718dba/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/g/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/g/isolated-trials",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7fbbf3ff-5620-415b-8d59-714529dbea02/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7fbbf3ff-5620-415b-8d59-714529dbea02",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7fbbf3ff-5620-415b-8d59-714529dbea02/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/23411810-cf8e-49e8-8617-e84e21718dba",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/23411810-cf8e-49e8-8617-e84e21718dba/output",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/trial-requests/7fbbf3ff-5620-415b-8d59-714529dbea02",
+      "method": "GET",
+      "status": 403
+    }
+  ],
+  "checks": {
+    "directPlan": 200,
+    "anonymous": 401,
+    "invalidBearer": 403,
+    "oldPlan": 409,
+    "stale": true,
+    "revoked": 403
+  },
+  "runs": [
+    {
+      "report": {
+        "trial": {
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "spaceId": "plant",
+              "graphId": "g",
+              "graphRevision": "1"
+            },
+            "requestId": "23411810-cf8e-49e8-8617-e84e21718dba"
+          },
+          "plan": {
+            "graph": {
+              "spaceId": "plant",
+              "graphId": "g",
+              "graphRevision": "1"
+            },
+            "planFingerprint": "sha256:4cf993581795af256dfc6732172831290ff2c008a4c35afc837c9b90a66348fb",
+            "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+            "resourceSnapshotId": "snapshot-1"
+          },
+          "sampleVersion": "unit-temperature-late-reading",
+          "clockScriptId": "restart",
+          "expectationId": "handbook",
+          "outputMode": "ISOLATED"
+        },
+        "reportId": "c356e71e-e8a7-48c9-9a5d-6690bb08097a",
+        "actualOutputId": "sha256:3bb725ae130ca14483786d9301a5e17d06d67a60f8f44e89b2ec966e4a52bcd5",
+        "passed": true
+      },
+      "scriptDigest": "sha256:04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+      "stale": false,
+      "output": {
+        "namespace": "trial-69456845-e1b8-426a-9cab-033d5bdceec3",
+        "status": "COMPLETED",
+        "trace": [
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P101",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 1,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P102",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 2,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 9000,
+            "source": "P101",
+            "receivedMillis": 9000,
+            "sampledMillis": 9000,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "RESTART",
+            "atMillis": 9000,
+            "source": null,
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": null,
+            "decision": "RESTART",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P101",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 1,
+            "nextDue": 20000
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P102",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 0,
+            "nextDue": 20000
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 12000,
+            "source": "P101",
+            "receivedMillis": 12000,
+            "sampledMillis": 5000,
+            "throughMillis": null,
+            "decision": "LATE",
+            "pending": 0,
+            "nextDue": 20000
+          }
+        ],
+        "expected": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "actual": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "diagnostics": []
+      },
+      "recordCount": 3
+    },
+    {
+      "report": {
+        "trial": {
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "spaceId": "plant",
+              "graphId": "g",
+              "graphRevision": "1"
+            },
+            "requestId": "7fbbf3ff-5620-415b-8d59-714529dbea02"
+          },
+          "plan": {
+            "graph": {
+              "spaceId": "plant",
+              "graphId": "g",
+              "graphRevision": "1"
+            },
+            "planFingerprint": "sha256:4cf993581795af256dfc6732172831290ff2c008a4c35afc837c9b90a66348fb",
+            "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+            "resourceSnapshotId": "snapshot-1"
+          },
+          "sampleVersion": "unit-temperature-late-reading",
+          "clockScriptId": "restart",
+          "expectationId": "handbook",
+          "outputMode": "ISOLATED"
+        },
+        "reportId": "498ed270-fc2a-431e-a230-abb15fa49809",
+        "actualOutputId": "sha256:57c345a8762ba6f7772bad4fe802f226a78d7bee56a01282bd3b675dcbe1bcfe",
+        "passed": true
+      },
+      "scriptDigest": "sha256:04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+      "stale": false,
+      "output": {
+        "namespace": "trial-dc7b1e10-be1c-4886-8243-4b81a4991ed1",
+        "status": "COMPLETED",
+        "trace": [
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P101",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 1,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 0,
+            "source": "P102",
+            "receivedMillis": 0,
+            "sampledMillis": 0,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 2,
+            "nextDue": null
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 9000,
+            "source": "P101",
+            "receivedMillis": 9000,
+            "sampledMillis": 9000,
+            "throughMillis": null,
+            "decision": "BUFFERED",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "RESTART",
+            "atMillis": 9000,
+            "source": null,
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": null,
+            "decision": "RESTART",
+            "pending": 3,
+            "nextDue": null
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P101",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 1,
+            "nextDue": 20000
+          },
+          {
+            "kind": "CUTOFF",
+            "atMillis": 10000,
+            "source": "P102",
+            "receivedMillis": null,
+            "sampledMillis": null,
+            "throughMillis": 10000,
+            "decision": "CUTOFF",
+            "pending": 0,
+            "nextDue": 20000
+          },
+          {
+            "kind": "DATA",
+            "atMillis": 12000,
+            "source": "P101",
+            "receivedMillis": 12000,
+            "sampledMillis": 5000,
+            "throughMillis": null,
+            "decision": "LATE",
+            "pending": 0,
+            "nextDue": 20000
+          }
+        ],
+        "expected": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "actual": [
+          {
+            "atMillis": 10000,
+            "value": "26"
+          }
+        ],
+        "diagnostics": []
+      },
+      "recordCount": 3
+    }
+  ]
+}

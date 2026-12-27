@@ -70,6 +70,7 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
   private ScenarioWindowSource.Approval approval;
   private JsonNode directory;
   private String grants = "[]";
+  java.util.function.Supplier<String> outputDirectory = () -> "[]";
   private boolean denied, overlap;
   private String calendarId = "line";
   private static Identity id(String value) { return new Identity(value); }
@@ -115,7 +116,8 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
     when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "1",
         PreparedGraphSnapshot.empty("空白")));
     service = new GraphWorkbenchService(drafts, store, saves, packages, new GraphSemanticAnalyzer(),
-        new StagePlanner(), null, Duration.ofSeconds(30), new GraphPointBindings(this), null, () -> grants,
+        new StagePlanner(), null, Duration.ofSeconds(30), new GraphPointBindings(this, () -> "", outputDirectory),
+        null, () -> grants,
         Optional.of((bearer, space, group, revision, digest) -> {
           assertEquals(USER, bearer);
           assertEquals(SPACE, space);
@@ -156,6 +158,8 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
             null, null, null, null, List.of());
       }
       var body = PackagePlanningWire.write(result).getBytes(UTF_8);
+      if (Files.exists(root.resolve("targets")) && !discover && node.nodeId().equals(id("calc")))
+        Files.write(root.resolve("calc.json"), body);
       exchange.getResponseHeaders().set("Content-Type", "application/json");
       exchange.sendResponseHeaders(200, body.length);
       exchange.getResponseBody().write(body);
@@ -586,6 +590,33 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var original = draft(request);
     grant(original);
     ScenarioPortsBrowserFixture.run(root, savedScenario(kind, original.bindings(), null), request, USER);
+  }
+
+  // 只读身份只能取原稿。让预检与保存请求走控制器的授权拒绝路径，不由代理代答。
+  void windowPanel(String metric) throws Exception {
+    var request = request(Kind.WINDOW, "U01", "P1", "P2");
+    var original = draft(request);
+    grant(original);
+    var reader = "Bearer " + "r".repeat(32);
+    var readOnly = new GraphActor("tenant", "org", "plant", "reader", "service", Long.MAX_VALUE, false);
+    when(saves.authorize(reader, "plant", false)).thenReturn(readOnly);
+    when(saves.authorize(reader, "plant", true)).thenThrow(new GraphException("GRAPH_WRITE_FORBIDDEN", 403));
+    when(drafts.snapshot(actor, "graph", REV)).thenReturn(PreparedGraphSnapshot.empty("空白"));
+    when(drafts.snapshot(readOnly, "graph", REV)).thenReturn(PreparedGraphSnapshot.empty("空白"));
+    ScenarioPortsBrowserFixture.run(root, savedScenario(Kind.WINDOW, original.bindings(), null), request,
+        USER, metric, reader);
+  }
+
+  void targetsBrowser() throws Exception {
+    var request = request(Kind.PRESSURE, "U01", "P101", "P102");
+    var original = draft(request);
+    grant(original);
+    when(saves.authorize(USER, "plant", true)).thenAnswer(call -> {
+      if (Files.exists(root.resolve("revoked"))) throw new GraphException("ACCESS_DENIED", 403);
+      return actor;
+    });
+    Files.createFile(root.resolve("targets"));
+    ScenarioPortsBrowserFixture.run(root, savedScenario(Kind.PRESSURE, original.bindings(), null), request, USER);
   }
 
   private org.springframework.test.web.servlet.MockMvc savedScenario(

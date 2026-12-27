@@ -1,0 +1,78 @@
+{
+  "kind": "METER",
+  "revision": "2",
+  "scope": {
+    "bindingDigest": "sha256:14f635e0e1f60392bd69398196f5bba3ae8fa03bb44924113c576cec327c4b3b",
+    "calendar": {
+      "origin": "ASSET_INHERITED",
+      "publishedVersion": "1",
+      "resourceId": "line",
+      "spaceId": "plant"
+    },
+    "editSequence": 6,
+    "groupRevision": "1",
+    "selection": {
+      "groupId": "U01",
+      "kind": "METER",
+      "roles": {
+        "reading": "reading"
+      },
+      "scopeId": "meters",
+      "scopeVersion": "1",
+      "snapshotDigest": null
+    },
+    "targets": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "edgeId": "shift.in",
+        "from": {
+          "nodeId": "delta",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "shift",
+          "portId": "in"
+        }
+      },
+      {
+        "edgeId": "day.in",
+        "from": {
+          "nodeId": "delta",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "day",
+          "portId": "in"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"continuity\":\"SOURCE_PAIR\",\"direction\":\"IMPORT\",\"field\":\"reading\",\"maxGapMillis\":8.64E+7,\"modulus\":\"12345678901234567890.125000\",\"multiplierOwner\":\"SOURCE\",\"scopeId\":\"meters\",\"scopeVersion\":\"1\",\"spaceId\":\"plant\",\"unit\":\"kWh\"}",
+        "nodeId": "delta",
+        "operatorType": "gewu.industrial.meter-delta",
+        "packageDigest": "sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"calendarId\":\"line\",\"calendarVersion\":\"1\",\"delayMillis\":3E+5,\"direction\":\"IMPORT\",\"field\":\"reading\",\"policy\":\"TIMELY\",\"scopeId\":\"meters\",\"scopeVersion\":\"1\",\"spaceId\":\"plant\",\"unit\":\"kWh\",\"view\":\"SHIFT\"}",
+        "nodeId": "shift",
+        "operatorType": "gewu.industrial.interval-report",
+        "packageDigest": "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"calendarId\":\"line\",\"calendarVersion\":\"1\",\"delayMillis\":9E+5,\"direction\":\"IMPORT\",\"field\":\"reading\",\"policy\":\"TIMELY\",\"scopeId\":\"meters\",\"scopeVersion\":\"1\",\"spaceId\":\"plant\",\"unit\":\"kWh\",\"view\":\"NATURAL_DAY\"}",
+        "nodeId": "day",
+        "operatorType": "gewu.industrial.interval-report",
+        "packageDigest": "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af"
+      }
+    ],
+    "terminals": []
+  },
+  "status": "PARTIAL",
+  "unauthenticated": 401
+}

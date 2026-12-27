@@ -1,0 +1,225 @@
+{
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/api/control/spaces/plant-a/runs/running/commands",
+      "body": {
+        "operationId": "running",
+        "runScope": "running",
+        "version": "V4",
+        "ownerEpoch": "2",
+        "controlRevision": "4",
+        "action": "ROLLBACK",
+        "requestId": "c322fbdc-a508-4f7f-832d-efcc25223884"
+      },
+      "status": 504,
+      "result": {
+        "code": "RESULT_UNKNOWN"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/control/spaces/plant-a/runs/running/commands/c322fbdc-a508-4f7f-832d-efcc25223884",
+      "body": null,
+      "status": 200,
+      "result": {
+        "operationId": "running",
+        "runScope": "running",
+        "version": "V4",
+        "ownerEpoch": "2",
+        "controlRevision": "4",
+        "action": "ROLLBACK",
+        "requestId": "c322fbdc-a508-4f7f-832d-efcc25223884",
+        "phase": "CONFIRMED",
+        "effectiveVersion": "V3",
+        "effectiveOperation": "running",
+        "instance": "RUNNING",
+        "revision": "5",
+        "partitions": [
+          {
+            "stageId": "pressure",
+            "partitionId": "p0",
+            "startPosition": "53",
+            "nextPosition": "54",
+            "commitSeq": "1",
+            "frameDigest": "sha256:f71d9ec165fed032bff8bb4aaf706526726cde31eb883daf9e5dad933ad4cb32",
+            "lastPosition": "53",
+            "stateOnly": true,
+            "acceptedNextPosition": "55"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/control/spaces/plant-a/runs/running/commands/c322fbdc-a508-4f7f-832d-efcc25223884",
+      "body": null,
+      "status": 200,
+      "result": {
+        "operationId": "running",
+        "runScope": "running",
+        "version": "V4",
+        "ownerEpoch": "2",
+        "controlRevision": "4",
+        "action": "ROLLBACK",
+        "requestId": "c322fbdc-a508-4f7f-832d-efcc25223884",
+        "phase": "CONFIRMED",
+        "effectiveVersion": "V3",
+        "effectiveOperation": "running",
+        "instance": "RUNNING",
+        "revision": "5",
+        "partitions": [
+          {
+            "stageId": "pressure",
+            "partitionId": "p0",
+            "startPosition": "53",
+            "nextPosition": "54",
+            "commitSeq": "1",
+            "frameDigest": "sha256:f71d9ec165fed032bff8bb4aaf706526726cde31eb883daf9e5dad933ad4cb32",
+            "lastPosition": "53",
+            "stateOnly": true,
+            "acceptedNextPosition": "55"
+          },
+          {
+            "stageId": "pressure",
+            "partitionId": "p1",
+            "startPosition": "38",
+            "nextPosition": "38",
+            "commitSeq": "0",
+            "frameDigest": "sha256:b667446e6eb2552fbe29d98e8f5c3bb7197cad4ab1ec72cf710c406956e71e55",
+            "acceptedNextPosition": "38"
+          }
+        ]
+      }
+    }
+  ],
+  "row": {
+    "version": "V3",
+    "latestVersion": "V4",
+    "ownerEpoch": "3",
+    "controlRevision": "5",
+    "instance": "RUNNING",
+    "actions": [],
+    "deliveries": [],
+    "delivery": "NONE",
+    "commit": "COMMITTED",
+    "changes": [],
+    "transfer": {
+      "deliveries": [],
+      "partitions": [
+        {
+          "stageId": "pressure",
+          "partitionId": "p0",
+          "startPosition": "54",
+          "nextPosition": "54",
+          "commitSeq": "0",
+          "frameDigest": "sha256:f71d9ec165fed032bff8bb4aaf706526726cde31eb883daf9e5dad933ad4cb32",
+          "acceptedNextPosition": "55"
+        },
+        {
+          "stageId": "pressure",
+          "partitionId": "p1",
+          "startPosition": "38",
+          "nextPosition": "38",
+          "commitSeq": "0",
+          "frameDigest": "sha256:b667446e6eb2552fbe29d98e8f5c3bb7197cad4ab1ec72cf710c406956e71e55",
+          "acceptedNextPosition": "38"
+        }
+      ],
+      "segments": [
+        {
+          "stageId": "pressure",
+          "partitionId": "p0",
+          "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": "V3",
+          "epoch": "1",
+          "commitSeq": "52",
+          "nextPosition": "53",
+          "deliveries": [
+            {
+              "outputId": "pressure-52",
+              "targetId": "A",
+              "bindingVersion": "7",
+              "effectId": "effect-52",
+              "attemptId": "original-52",
+              "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "state": "ACKNOWLEDGED",
+              "receiptId": "receipt-52"
+            }
+          ]
+        },
+        {
+          "stageId": "pressure",
+          "partitionId": "p1",
+          "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": "V3",
+          "epoch": "1",
+          "commitSeq": "37",
+          "nextPosition": "38",
+          "deliveries": []
+        },
+        {
+          "stageId": "pressure",
+          "partitionId": "p0",
+          "startPosition": "53",
+          "nextPosition": "54",
+          "commitSeq": "1",
+          "frameDigest": "sha256:f71d9ec165fed032bff8bb4aaf706526726cde31eb883daf9e5dad933ad4cb32",
+          "lastPosition": "53",
+          "stateOnly": true,
+          "acceptedNextPosition": "55",
+          "epoch": "2",
+          "version": "V4",
+          "deliveries": []
+        },
+        {
+          "stageId": "pressure",
+          "partitionId": "p1",
+          "startPosition": "38",
+          "nextPosition": "38",
+          "commitSeq": "0",
+          "frameDigest": "sha256:b667446e6eb2552fbe29d98e8f5c3bb7197cad4ab1ec72cf710c406956e71e55",
+          "acceptedNextPosition": "38",
+          "epoch": "2",
+          "version": "V4",
+          "deliveries": []
+        }
+      ],
+      "partitionReceipt": true
+    },
+    "graphId": "group-temperature",
+    "operationId": "running",
+    "published": {
+      "graphRevision": "0",
+      "planFingerprint": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "groupId": "G1",
+      "snapshotRevision": "1",
+      "targets": [
+        "A R7"
+      ],
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "changes": [],
+      "version": "V4",
+      "id": "pub"
+    },
+    "run": {
+      "graphRevision": "0",
+      "planFingerprint": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "groupId": "G1",
+      "snapshotRevision": "1",
+      "targets": [
+        "A R7"
+      ],
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "changes": [],
+      "version": "V3",
+      "id": "running"
+    }
+  }
+}

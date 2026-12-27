@@ -9,6 +9,11 @@ import {matchRun,targetNotice,runTarget} from '../home/run-target.js';
 import {emptyFilters,filterRuns,focusCounts,focusRanges,memberFacts,summarizeRuns} from '../home/run-summary.js';
 import {resolveVisit,runVisits,visitKey} from '../home/run-visits.js';
 import {useWorkspace} from '../shell/workspace.js';
+import CommitArchive from './CommitArchive.vue';
+import StageExplorer from './StageExplorer.vue';
+import ManagedRunQuery from './ManagedRunQuery.vue';
+import SamplingPublication from './SamplingPublication.vue';
+import {commitArchive,formatCount,stageCurve} from './backlog.js';
 
 const props=defineProps({monitor:{type:Object,required:true},compact:Boolean});
 const {navigate,page}=useWorkspace();
@@ -18,7 +23,8 @@ const mode=ref('all'),expanded=ref(false),origin=ref(null);
 const filters=ref(emptyFilters()),pins=ref(false),visitOrigin=ref('');
 const visits=runVisits(m);
 const list=ref(null),links=ref(null);
-const instances=['RUNNING','PAUSED','STOPPED','FAILED'];
+const showingStages=ref(false);
+const instances=['RUNNING','INTERRUPTED','PAUSED','STOPPED','FAILED'];
 const targets=computed(()=>[...new Set([filters.value.target,
   ...(m.data?.items??[]).flatMap(row=>row.deliveries.map(d=>d.targetId))].filter(Boolean))].sort());
 
@@ -50,6 +56,18 @@ watch([mode,expanded,origin,pins,visitOrigin,filters],()=>{
 },{deep:true,immediate:true,flush:'sync'});
 const previous=computed(()=>origin.value && m.data?.items.find(row=>matchRun(row,origin.value)));
 const live=computed(()=>m.phase==='LIVE');
+const archive=computed(()=>!props.compact&&live.value?commitArchive(m.api.space,m.data?.commitArchive):null);
+// 仅提示本次观测的非空分段，不按数量大小推定首因，也不把不同阶段相加。
+function progress(row) {
+  if (props.compact) return '';
+  const curve=stageCurve(m.api.space,row);
+  if (!curve || curve.invalid) return '';
+  const latest=curve.samples.at(-1).values;
+  return curve.lanes.filter(l=>latest.get(l.key)?.count>0n).map(l=>{
+    const {count,age}=latest.get(l.key);
+    return l.title+' '+formatCount(count)+' 条'+(age==null?'':'，最老 '+formatCount(age)+' ms');
+  }).join(' · ');
+}
 const summary=computed(()=>summarizeRuns(m.data?.items??[],live.value,m.threshold));
 const metrics=computed(()=>focusCounts(summary.value.rows));
 const references=computed(()=>live.value ? (pins.value?visits.pins:visits.recent)
@@ -111,7 +129,13 @@ function threshold(event) {
       {{m.phase==='LOADING'?'正在读取最新观测':'运行观测不可用或已停更'}}，当前状态未知。{{m.data?'以下仅为上次快照。':''}}
     </p>
     <p v-if="notice" class="obs-warning" role="status">{{notice}}</p>
+    <ManagedRunQuery v-if="!compact&&m.phase!=='DENIED'" :key="m.api.space" :api="m.api"/>
+    <SamplingPublication v-if="!compact&&live" :key="m.api.space" :monitor="m"
+      :rows="visible.map(item=>item.row)" @locate="open"/>
     <template v-if="m.data">
+      <StageExplorer v-if="!compact&&live" :monitor="monitor" @shown="showingStages=$event"/>
+      <p v-if="archive?.invalid" class="obs-warning">历史曲线无法核对，请重新读取。</p>
+      <CommitArchive v-else-if="archive" :archive="archive" :key="archive.archiveId"/>
       <div v-if="compact&&m.data.items.length" class="run-metrics" role="group" aria-label="按摘要查看运行">
         <button v-for="(name,id) in focusRanges" :key="id" :disabled="!live" @click="openRange(id)">
           {{name}} <strong>{{live?metrics[id]:'—'}}</strong><span aria-hidden="true">›</span>
@@ -148,7 +172,7 @@ function threshold(event) {
         <small class="muted">仅优先显示，不改变成员有效期</small>
       </div>
       <p v-if="!compact&&invalidTime" class="error" role="alert">结束时间不能早于开始时间。</p>
-      <p v-else-if="!rows.length && live" class="muted">
+      <p v-else-if="!rows.length && live && (!showingStages||m.data.items.length)" class="muted">
         {{!m.data.items.length?'暂无可见运行。':compact&&mode==='issue'?'本次观测没有已核实异常。':'未匹配到运行，请调整筛选。'}}
       </p>
       <div v-if="rows.length" class="obs-runs" ref="list">
@@ -160,9 +184,10 @@ function threshold(event) {
           :aria-current="row===previous?'true':undefined" @click="open(row)">
           <span><strong>{{row.title}} · {{row.groupId}}</strong><small>{{row.operationId}} · 运行版 {{row.version}}</small>
             <small v-if="compact">{{row.graphId}} · {{row.runScope}}</small>
-            <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small></span>
+            <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small>
+            <small v-if="!assessment.expired&&row.stageCurve">{{progress(row)}}</small></span>
           <template v-if="!assessment.expired">
-            <span data-label="实例">{{label(row.instance)}}</span>
+            <span data-label="实例">{{assessment.interrupted?'父实例 · ':''}}{{label(row.instance)}}</span>
             <span data-label="计算进度">{{label(row.calculation)}}
               <small v-if="assessment.kind==='issue'&&row.cause==='MISSING'">{{memberFacts(row.members)}}</small>
             </span>

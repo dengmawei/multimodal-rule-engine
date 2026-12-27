@@ -4,6 +4,7 @@ import io.gewu.platform.control.application.ManagedRunLifecycle;
 import io.gewu.platform.control.application.PartitionAuthority;
 import io.gewu.platform.control.application.ManagedRunCommands;
 import io.gewu.platform.control.application.ManagedRunHost;
+import io.gewu.platform.control.application.ManagedSamplingObservations;
 import io.gewu.platform.control.application.RunPreparationAuthority;
 import io.gewu.platform.control.application.RunStartCoordinator;
 import io.gewu.platform.control.application.SamplingRuntimePlanner;
@@ -28,6 +29,12 @@ public class ManagedRunConfiguration {
   ManagedRunHost managedRunHost(Environment env) {
     return new ManagedRunHost(() -> ControlJson.read(env.getProperty("gewu.managed-runs.grants", "[]")
         .getBytes(StandardCharsets.UTF_8), ManagedRunHost.Policy[].class), Clock.systemUTC());
+  }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
+  ManagedSamplingObservations managedSamplingObservations(ManagedRunHost host, SqlSessionTemplate sql) {
+    return new ManagedSamplingObservations(host, sql.getMapper(RunTransferMapper.class));
   }
 
   @Bean

@@ -4,6 +4,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {projection} from '../run-fixture.mjs';
 import {handover} from '../transfer-fixture.mjs';
 import {pressureRun} from '../pressure-diagnosis.mjs';
+import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
+import {managedRun} from '../fixtures/managed-run.mjs';
+import managedStart from '../fixtures/managed-start.json' with {type:'json'};
+import stageSample from '../../../docs/stage-observation/stage-progress.json' with {type:'json'};
+import backupSample from '../../../docs/managed-services/samples/pressure-backup.json' with {type:'json'};
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -32,6 +37,16 @@ async function fixture(req,res,next) {
       candidate:null,comparison:null,base:{version:base,complete:false,assertions:[],coverage:[],status:'NOT_EVALUATED',
         evidence:{runScope:'isolated-scope',planFingerprint:base.planFingerprint,fixtureDigest:'sha256:'+'b'.repeat(64),
           selectedNodeId,nodes:['input','mean'],observations:[],truncated:false,total:0,processed:rows.length}}});
+  }
+  const managed='/api/control/spaces/plant/rules/pump/managed-runs/http-run';
+  if(pathname.startsWith(managed)&&state.managedCalls){
+    state.managedCalls.push([req.method,pathname]);
+    if(state.blocked&&pathname===managed)return send({code:'ACCESS_DENIED'},403);
+    if(pathname===managed+'/commands/missing')return send(managedStart);
+    if(pathname===managed+'/commands/unseen')return send({code:'COMMAND_NOT_OBSERVED'},404);
+    if(pathname===managed+'/commands/unknown')return send({code:'MANAGED_RESULT_UNKNOWN'},503);
+    if(pathname===managed)return send({...managedStart.atDecision,interrupted:true,revision:'2'});
+    return send({code:'NOT_FOUND'},404);
   }
   const base='/api/control/spaces/plant/runs';
   if (!pathname.startsWith(base)) return send({code:'NOT_FOUND'},404);
@@ -210,6 +225,8 @@ test('sampling 仅授权节点跟随已有轮询，限时退出，缺口和撤�
   expect(state.reads).toBe(reads+1);
   await page.clock.fastForward(15001);
   await expect(proof).toContainText('短样本隔离对比 · 样本断言通过');
+  await expect(proof).toContainText('已到期，样本已清除');
+  await expect(proof.locator('.values')).toHaveCount(0);
   await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
   await capture(page,'comparison');
   await button(page,'限时取样').click();
@@ -801,5 +818,475 @@ test('capture 服务限时取样按原节点停止，撤权清除，冻结不发
   await button(page,'暂停观察').click();
   await expect.poll(()=>calls.at(-1).stop).toBe(true);
   await expect(button(page,'限时取样')).toBeDisabled();
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-archive 分钟定位和固定证据，精确截止与负载峰值分开',async({page})=>{
+  const archive=archiveFixture();
+  state.project=data=>{data.commitArchive=archive;};
+  await page.setViewportSize({width:1366,height:768});
+  await login(page);
+  await page.getByText(/查看历史提交积压/).click();
+  const panel=page.locator('.archive');
+  const slider=panel.getByRole('slider');
+  await slider.press('Home');
+  await expect(slider).toHaveValue('0');
+  await panel.locator('.bars button').nth(9).click();
+  await expect(slider).toHaveValue('9');
+  await button(panel,'定位全程峰值').click();
+  await expect(slider).toHaveValue('26');
+  for (const value of ['26 分 33.000231 秒','56,850 条','56,650 条','200 条','6,600 条','来源前 54','提交前 6,446','提交后 100'])
+    await expect(panel).toContainText(value);
+  await button(panel,'固定采样证据').click();
+  await expect(slider).toBeDisabled();
+  state.reconciliation={peak:{...archive.minutes[26]},deadline:archive.deadline,
+    displayed:await panel.getByRole('region',{name:'历史采样对账'}).innerText()};
+  await button(page,'刷新观测').click();
+  await expect(slider).toHaveValue('26');
+  await capture(page,'archive');
+  archive.minutes[26].B='7908101';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('原采样已变化');
+  await expect(slider).toBeEnabled();
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+async function openManaged(page,name){
+  state.sample=name;
+  state.project=data=>{data.items[0]=managedRun(state.sample);};
+  await login(page);
+  await rows(page).filter({hasText:'受管接续演练'}).click();
+  return page.getByRole('region',{name:'受管版本交接'});
+}
+
+test('采样查证 只读原计划，失权、错修订与旧实例均不能复用定位',async({page})=>{
+  const plan={graphId:'temperature',graphRevision:'3',planFingerprint:'sha256:'+'f'.repeat(64)};
+  const version={graphRevision:'3',planFingerprint:plan.planFingerprint,version:'V3',groupId:'G1',
+    members:['P101'],targets:['A R7'],id:'run-1',changes:[],snapshotRevision:'1'};
+  let operation='op-1',denied=false;
+  state.project=data=>Object.assign(data.items[0],plan);
+  const calls=[];
+  await page.route('**/graphs/temperature/revisions/*/scenario-publication',route=>{
+    calls.push(route.request().method());
+    return denied?route.fulfill({status:403,json:{code:'SAMPLING_PUBLICATION_DENIED'}}):route.fulfill({json:plan});
+  });
+  await page.route('**/point-rules/temperature**',route=>{
+    const req=route.request();
+    calls.push(req.method());
+    return route.fulfill({json:req.url().endsWith('/commands/start')?
+      {...plan,action:'START',requestId:'start',phase:'CONFIRMED',reason:null,
+        controlRevision:'3',instance:'RUNNING',revision:'4',effectiveOperation:operation}:
+      {graphId:'temperature',controlRevision:'4',instance:'RUNNING',ownerEpoch:'7',actions:[],
+        operationId:'op-1',run:version,published:version}});
+  });
+  await login(page);
+  await page.getByText('采样发布与启动查证',{exact:true}).click();
+  const panel=page.getByRole('region',{name:'采样发布查证'});
+  const query=button(panel,'核对采样修订'),link=button(panel,'查看对应运行');
+  await panel.getByLabel('采样规则标识').fill('temperature');
+  await panel.getByLabel('保存修订').fill('3');
+  await panel.getByLabel('原命令请求号').fill('start');
+  await query.click();
+  await expect(link).toBeVisible();
+  operation='old';
+  await query.click();
+  await expect(panel).toContainText('启动实例 old');
+  await expect(link).toHaveCount(0);
+  await panel.getByLabel('保存修订').fill('4');
+  await expect(panel).not.toContainText('启动已确认');
+  await query.click();
+  await expect(panel).toContainText('无法核对采样记录');
+  denied=true;
+  await query.click();
+  await expect(panel).toContainText('缺少发布许可');
+  await expect(link).toHaveCount(0);
+  expect(calls).toEqual(Array(8).fill('GET'));
+  expect(state.posts).toEqual([]);
+});
+
+test('受管中断 刷新撤下同版本旧曲线，保留父级停止，未授权时不补操作',async({page})=>{
+  const data=structuredClone(stageSample);
+  for(const {progress:p} of data.items){
+    p.window.context.graph.spaceId=p.compute.spaceId='plant';
+    for(const a of p.window.attempts)a.original.spaceId='plant';
+    p.source=p.backup=null;
+  }
+  let interrupted=false,writable=true;
+  state.project=payload=>{
+    const item=payload.items[0];
+    payload.items=[{...item,operationId:'replay',runScope:'replay',graphId:'temperature',graphRevision:'8',
+      version:'v1',latestVersion:'v1',eventId:null,nodeId:null,waitMillis:null,actions:writable?['STOP']:[],
+      history:[],frames:[],queues:[],deliveries:[],recovery:[],sources:[],members:[],nodes:[],edges:[],
+      cause:'WAITING_INPUT',calculation:'WAITING',delivery:'NONE',commit:'NONE',
+      ...(interrupted?{calculation:'INTERRUPTED',cause:'MANAGED_INTERRUPTED',managedRevision:'2'}:{})}];
+  };
+  await page.route('**/runs/replay/progress?**',route=>route.fulfill({json:data}));
+  await login(page);
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill('replay');
+  await button(panel,'查询分段进度').click();
+  await expect(panel.getByRole('slider')).toHaveCount(1);
+  await expect(rows(page)).toContainText('等待输入');
+  interrupted=true;
+  await button(page,'刷新观测').click();
+  await expect(rows(page)).toContainText('受管计算已中断');
+  await expect(panel.getByRole('slider')).toHaveCount(0);
+  await button(panel,'查询分段进度').click();
+  await expect(panel).toContainText('已撤下中断前的分段快照');
+  await expect(panel.getByRole('slider')).toHaveCount(0);
+  await rows(page).click();
+  await expect(button(page,'停止规则')).toBeEnabled();
+  await expect(page.getByRole('region',{name:'运行诊断',exact:true})).toContainText('受管计算已中断');
+  writable=false;
+  await button(page,'刷新观测').click();
+  await expect(button(page,'停止规则')).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+test('采样查证 分段头与目标累计按时刻读取，缺测保留空值，失权清空',async({page})=>{
+  const data=structuredClone(stageSample);
+  for(const {progress:p} of data.items){
+    p.window.context.graph.spaceId=p.compute.spaceId='plant';
+    for(const a of p.window.attempts)a.original.spaceId='plant';
+    p.source=p.backup=null;
+  }
+  Object.assign(data.items[1].progress.compute,{computeNanos:null,commitNanos:0});
+  const calls=[];
+  await page.route('**/runs/replay/progress?**',route=>{
+    calls.push(route.request().method());
+    return calls.length===1?route.fulfill({json:data}):route.fulfill({status:403,json:{code:'ACCESS_DENIED'}});
+  });
+  await login(page);
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill('replay');
+  const query=button(panel,'查询分段进度');
+  await query.click();
+  const summary=panel.getByRole('group',{name:'分区提交与目标确认'});
+  await expect(summary).toContainText('mean / p0');
+  await expect(summary).toContainText('计算头 42');
+  await expect(summary).toContainText('目标 B · 绑定 3 · 累计确认 1 笔');
+  await expect(panel).toContainText('计算耗时 未提供');
+  await expect(panel).toContainText('提交耗时 0 ns');
+  await expect(panel).toContainText('备份 未观测');
+  await panel.getByRole('slider').press('Home');
+  await expect(summary).toContainText('目标 B · 绑定 3 · 累计确认 0 笔');
+  await query.click();
+  await expect(panel).toContainText('无权访问');
+  await expect(summary).toHaveCount(0);
+  expect(calls).toEqual(['GET','GET']);
+  expect(state.posts).toEqual([]);
+});
+
+test('采样查证 回放独立备份原件，保留原空间、设备位置和目标身份',async({page},info)=>{
+  const {progress,raw}=backupSample;
+  const {spaceId,runId}=progress.items[0].progress.compute;
+  expect(raw.reception).toBe(false);
+  const base='/api/control/spaces/'+spaceId+'/runs';
+  const calls=[];
+  // 空摘要只提供查询入口。分段观测来自同一份留存原件，绝不拼入其他真实运行。
+  await page.route(origin+'/api/**',route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    calls.push(req.method());
+    if(path.endsWith('/operator-access')){
+      return route.fulfill({json:{spaceId,actorId:'observer',graphWrite:false,upload:false,manage:false}});
+    }
+    if(path===base)return route.fulfill({json:{...projection(++state.seq),spaceId,items:[]}});
+    if(path===base+'/'+runId+'/progress')return route.fulfill({json:progress});
+    return route.fulfill({status:404,json:{code:'NOT_FOUND'}});
+  });
+  await page.goto(origin+'/?space='+spaceId+'&view=run');
+  await page.locator('#credential').fill('M'.repeat(40));
+  await button(page,'连接工作台').click();
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill(runId);
+  await button(panel,'查询分段进度').click();
+  const select=panel.getByLabel('选择分区与分支');
+  await expect(select.locator('option')).toHaveCount(5);
+  for(const {progress:p} of progress.items){
+    const node=p.window.context.nodeId;
+    const option=select.locator('option').filter({hasText:p.compute.stageId+' / p0'});
+    await select.selectOption(await option.getAttribute('value'));
+    await expect(panel).toContainText(node+' / p0');
+    await expect(panel).toContainText('备份 已启用 · 最近提交 '+new Date(Number(raw.backup.committedAtMillis)).toISOString());
+    await expect(panel).toContainText('正式接收和目标确认需分别核对');
+    if(node==='source'){
+      await expect(panel).toContainText('设备 D101 · 来源分区 0 · 下一位置 2');
+      await panel.screenshot({path:info.outputPath('backup-replay.png')});
+    }
+    for(const a of p.window.attempts)await expect(panel).toContainText('原尝试 '+a.original.attemptId);
+  }
+  expect(calls.every(method=>method==='GET')).toBe(true);
+});
+
+test('managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空',async({page})=>{
+  state.managedCalls=[];
+  await login(page);
+  await page.getByText('受管运行与原命令查证',{exact:true}).click();
+  const panel=page.getByRole('region',{name:'受管运行查证'});
+  await panel.getByLabel('规则标识').fill('pump');
+  await panel.getByLabel('运行标识').fill('http-run');
+  const request=panel.getByLabel('原请求号');
+  const lookup=button(panel,'查证原意向');
+  const confirm=button(panel,'确认受管命令');
+  await expect(lookup).toBeDisabled();
+  await button(panel,'查询受管状态').click();
+  await expect(panel).toContainText('计算已中断');
+  await request.fill('missing');
+  await lookup.click();
+  await expect(panel).toContainText('启动 · 已确认');
+  await expect(panel).toContainText('决定时修订 1');
+  await expect(panel).toContainText('当前版本 v1 · 控制修订 2');
+  await expect(panel).toContainText('继承提交序号 0');
+  await expect(confirm).toBeDisabled();
+  if(evidence)await panel.screenshot({path:evidence+'/managed-http.png'});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for(const id of ['unknown','unseen']){
+    await request.fill(id);
+    await expect(panel).not.toContainText('已确认');
+    await lookup.click();
+    await expect(panel).toContainText('结果未知');
+    await expect(panel).toContainText('计算已中断');
+    await expect(confirm).toBeDisabled();
+  }
+  state.blocked=true;
+  await request.fill('missing');
+  await lookup.click();
+  await expect(panel).toContainText('无权访问');
+  await expect(panel).not.toContainText('决定时修订');
+  await expect(panel).not.toContainText('继承提交序号');
+  expect(state.managedCalls.map(([method,path])=>[method,path.split('/').at(-1)])).toEqual(
+    ['http-run','missing','http-run','unknown','http-run','unseen','http-run','missing','http-run'].map(id=>['GET',id]));
+});
+
+test('managed-move 运行与交接往返、未知只认原请求、保留旧责任且无写命令',async({page})=>{
+  const panel=await openManaged(page,'lost');
+  const stage=page.getByRole('region',{name:'分段积压诊断'});
+  await button(stage,'定位全程峰值').click();
+  await expect(stage).toContainText('04:00:16 · 320 条');
+  const original=page.url();
+  const link=button(page,'核对版本交接');
+  await link.click();
+  await expect(panel).toBeFocused();
+  await expect(panel).toContainText('同版搬移 · 结果未知');
+  await expect(panel).toContainText('原请求 move');
+  const refresh=button(panel,'刷新观测核对原请求');
+  state.sample='stale';
+  await refresh.click();
+  await expect(panel).toContainText('本次观测未返回同一命令');
+  state.sample='move';
+  await refresh.click();
+  await expect(panel).toContainText('同版搬移 · 已确认');
+  await expect(panel).toContainText('report / p0 → worker2');
+  await expect(refresh).toHaveCount(0);
+  await panel.getByRole('button',{name:/定位 report.*告警 A1、窗口 W1、交付未结/}).click();
+  const first=panel.locator('article').first();
+  await expect(first).toBeFocused();
+  await expect(first).toContainText('worker2 · 代次 2');
+  await expect(first).toContainText('原尝试标识及目标未提供');
+  await expect(panel.locator('article').last()).toContainText('worker1 · 代次 1');
+  if(evidence)await panel.screenshot({path:evidence+'/managed-move.png'});
+  await button(panel,'返回运行诊断').click();
+  await expect(link).toBeFocused();
+  await expect(page).toHaveURL(original);
+  await expect(stage).toContainText('04:00:16 · 320 条');
+  await button(page,'返回运行总览').click();
+  await expect(rows(page).filter({hasText:'受管接续演练'})).toBeFocused();
+  expect(state.posts).toEqual([]);
+  expect(state.checks).toEqual([]);
+});
+
+test('managed-refusal 旧责任、计算未知与日历拒绝分开，改版后旧位置失效',async({page})=>{
+  const panel=await openManaged(page,'alarm');
+  await expect(panel).toContainText('旧版仍负责未恢复告警');
+  for(const [sample,message] of Object.entries({unknownCommit:'原宿主核对原批',denied:'授权已变化',
+    window:'未定稿窗口',delivery:'尚未结清',calendar:'节点 meter 的自然日没有共同边界'})){
+    state.sample=sample;
+    await button(page,'刷新观测').click();
+    await expect(panel).toContainText(message);
+    await expect(panel).toContainText('已拒绝');
+    await expect(panel).not.toContainText('结果未知');
+  }
+  if(evidence)await panel.screenshot({path:evidence+'/managed-calendar.png'});
+  state.sample='merge';
+  await button(page,'刷新观测').click();
+  await expect(page.getByText(/原运行实例已失效/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await button(page,'返回运行总览').click();
+  await rows(page).filter({hasText:'受管接续演练'}).click();
+  await expect(panel).toContainText('运行版 v2');
+  await expect(panel.locator('article')).toHaveCount(1);
+  await expect(panel).toContainText('16 个键');
+  expect(state.posts).toEqual([]);
+});
+
+test('managed-reverse 回退新版本核对原点、历史拒绝、撤权与缺失记录',async({page})=>{
+  const panel=await openManaged(page,'rollback');
+  await expect(panel).toContainText('回退 · 已确认');
+  await expect(panel).toContainText('运行版 v3 · 控制修订 4');
+  await expect(panel.locator('article')).toHaveCount(2);
+  for(const part of await panel.locator('article').all()){
+    await expect(part).toContainText('原点提交序号 0');
+    await expect(part).toContainText('通道 in 接续位置 10');
+  }
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  state.sample='history';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('决定时运行版 v1 · 修订 1');
+  await expect(panel).toContainText('运行版 v3 · 控制修订 4');
+  state.sample='stop';
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('计算已中断');
+  await expect(panel).toContainText('不生成告警恢复');
+  state.project=data=>{data.items[0]={...managedRun('stop'),actions:['STOP','PAUSE'],managedTransfer:null};};
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('无法核对');
+  await expect(page.locator('.obs-commands')).toHaveCount(0);
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText('没有运行观测权限。').first()).toBeVisible();
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-compute 定位计算、观测最老等待与业务等待，返回原版并处理采样失效',async({page})=>{
+  const run=stagedRun();
+  state.project=data=>{data.items[0]=run;};
+  await page.setViewportSize({width:1366,height:768});
+  await login(page);
+  const item=rows(page).filter({hasText:'提交积压演练'});
+  await expect(item).toContainText('计算提交 120 条，最老 2,100 ms');
+  await item.click();
+  const original=page.url();
+  const panel=page.getByRole('region',{name:'分段积压诊断'});
+  await expect(panel).toContainText('业务等待');
+  await expect(panel).toContainText('平台延迟');
+  await button(panel,'定位全程峰值').click();
+  await expect(panel).toContainText('04:00:16 · 320 条');
+  await capture(page,'compute');
+  await page.getByLabel('趋势指标').selectOption('age');
+  await button(panel,'定位全程峰值').click();
+  await expect(panel).toContainText('04:00:20 · 2,100 ms');
+  await panel.getByRole('button',{name:/原始备份/}).click();
+  await panel.getByRole('slider').press('Home');
+  await expect(panel).toContainText('未提供');
+  await expect(panel).toContainText('缺少依据');
+  await button(panel,'定位节点 input').click();
+  await expect(page).toHaveURL(/node=input/);
+  await expect(page.locator('.graph-node-selected button:visible')).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(original);
+  await expect(page.locator('.graph-node-selected:visible')).toHaveAttribute('data-node-id','mean');
+  await expect(page.locator('.obs-version')).toContainText('正式运行版 V3');
+  await expect(panel.getByRole('slider')).toHaveValue('0');
+  run.stageCurve.points.shift();
+  await button(page,'刷新观测').click();
+  await expect(panel).toContainText('原采样不再可见');
+  run.version='V4';
+  await button(page,'刷新观测').click();
+  await expect(page.getByText(/原运行实例已失效/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-target 慢目标只查原尝试，归属不变且失权清空',async({page})=>{
+  let confirmed=false;
+  state.project=data=>{data.items[0]=stagedRun({slow:true,confirmed});};
+  await login(page);
+  await rows(page).filter({hasText:'慢目标演练'}).click();
+  const panel=page.getByRole('region',{name:'分段积压诊断'});
+  const a=panel.getByRole('button',{name:/目标 A/}),b=panel.getByRole('button',{name:/目标 B/});
+  await expect(a).toContainText('无等待');
+  await expect(b).toContainText('外部等待');
+  await expect(b).toHaveAttribute('aria-pressed','true');
+  await a.click();
+  await expect(panel).toContainText('已确认 5,000 · 待发送 0 · 回执未知 0');
+  await b.click();
+  await expect(panel).toContainText('04:00:20 · 490 条');
+  await expect(panel).toContainText('已确认 4,510 · 待发送 489 · 回执未知 1');
+  state.before=await panel.locator('p').innerText();
+  await button(panel,'定位节点 output').click();
+  await capture(page,'slow');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button(panel,'定位节点 output').click();
+  const selected=page.locator('.graph-node-selected:visible');
+  await expect(selected).toHaveAttribute('data-node-id','output');
+  await expect(selected.locator('button')).toBeFocused();
+  if (evidence) {
+    // 取完整窄屏分段区域时增加可见高度，避免固定底栏叠在跨屏的拼接截图中。
+    await page.setViewportSize({width:390,height:1200});
+    await panel.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await panel.screenshot({path:evidence+'/mobile.png'});
+    await page.setViewportSize({width:390,height:844});
+  }
+  await button(page,'查询原回执').click();
+  await expect(page.locator('.obs-targets')).toContainText('已确认回执 receipt-B');
+  expect(state.checks).toHaveLength(1);
+  expect(state.checks[0]).toMatchObject({attemptId:'B-4511',targetId:'B',version:'V3',ownerEpoch:'7',
+    runScope:'run-2',groupId:'GB20',bindingVersion:'7'});
+  confirmed=true;
+  await button(page,'刷新观测').click();
+  await expect(b).toContainText('489');
+  await expect(panel).toContainText('已确认 4,511 · 待发送 489 · 回执未知 0');
+  state.after=await panel.locator('p').innerText();
+  await a.click();
+  await expect(panel).toContainText('已确认 5,000 · 待发送 0 · 回执未知 0');
+  await expect(a).toContainText('无等待');
+  await expect(button(page,'查询原回执')).toHaveCount(0);
+  state.denied=true;
+  await button(page,'刷新观测').click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.obs-targets')).toHaveCount(0);
+  await expect(page.getByText('没有运行观测权限。').first()).toBeVisible();
+  expect(state.checks).toHaveLength(1);
+  expect(state.posts).toEqual([]);
+});
+
+test('backlog-expiry 主动停止后仍按原期限清除，服务到期、换修订和失权均撤下',async({page})=>{
+  await page.clock.install();
+  const run=stagedRun();
+  const node=run.nodes.find(n=>n.nodeId==='mean');
+  node.captureAvailable=true;
+  state.project=data=>{data.items[0]=run;};
+  let reason='ACTIVE';
+  state.capture=({windowId,stop})=>({windowId:windowId??'capture',reason:stop?'STOPPED':reason,
+    sample:windowId||reason!=='ACTIVE'?null:{position:'1',row:{sourceNodeId:'input',assetId:'P061',atMillis:16000,
+      values:{inlet:0.5,outlet:0.9}}}});
+  await login(page);
+  await rows(page).filter({hasText:'提交积压演练'}).click();
+  const proof=page.getByRole('region',{name:'节点证据'});
+  const trial=button(proof,'转隔离试算');
+  async function start() {
+    await button(proof,'限时取样').click();
+    await expect(proof).toContainText('取样中 · 1 条');
+  }
+  await start();
+  await button(proof,'停止取样').click();
+  await expect(trial).toBeVisible();
+  await page.clock.fastForward(15001);
+  await expect(proof).toContainText('样本已清除 · 0 条');
+  await expect(trial).toHaveCount(0);
+  await capture(page,'expired');
+  await start();
+  reason='EXPIRED';
+  await page.clock.fastForward(1100);
+  await expect(proof).toContainText('样本已清除 · 0 条');
+  reason='ACTIVE';
+  await start();
+  run.graphRevision=run.stageCurve.context.graphRevision='4';
+  await button(page,'刷新观测').click();
+  await expect(proof).toContainText('0 条');
+  await start();
+  node.captureAvailable=false;
+  await button(page,'刷新观测').click();
+  await expect(button(proof,'限时取样')).toBeDisabled();
+  await expect(trial).toHaveCount(0);
+  await expect(proof).not.toContainText('取样中');
+  await capture(page,'revoked');
   expect(state.posts).toEqual([]);
 });

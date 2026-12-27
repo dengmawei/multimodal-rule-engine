@@ -10,6 +10,15 @@
     SELECT state_body FROM managed_run_control
     WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}
   </select>
+  <!-- 仅从本次获准的精确运行键读取控制决定，不读取历史命令或锁定运行。 -->
+  <select id="controls" resultType="io.gewu.platform.control.persistence.RunTransferMapper$Control">
+    SELECT space_id AS space, rule_id AS rules, run_id AS run, state_body AS body
+    FROM managed_run_control
+    WHERE (space_id, run_id, rule_id) IN
+    <foreach collection="scopes" item="scope" open="(" separator="," close=")">
+      (#{scope.space.value}, #{scope.run.value}, #{scope.rules.value})
+    </foreach>
+  </select>
   <select id="lock" resultType="string">
     SELECT state_body FROM managed_run_control
     WHERE space_id=#{scope.space.value} AND rule_id=#{scope.rules.value} AND run_id=#{scope.run.value}

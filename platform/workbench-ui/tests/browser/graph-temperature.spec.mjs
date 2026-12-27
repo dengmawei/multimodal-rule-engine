@@ -3,6 +3,7 @@ import {createServer} from 'vite';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import guides from '../../src/catalog/group-temperature-guide.json' with {type:'json'};
 import {projection} from '../run-fixture.mjs';
+import {release,migrating,rollback} from '../fixtures/release.mjs';
 
 const plan=JSON.parse(await readFile(new URL('../../../workbench-service/src/test/resources/group-temperature-plan/v1/plan.json',import.meta.url)));
 const keys=['input','associate','mean','output'];
@@ -75,6 +76,10 @@ async function fixture(req,res,next){
     state.previews.push(graph);
     return send({graphId,revision:body.expectedRevision,saveId:body.saveId,inputFingerprint:digest,analysis:analysis(graph)});
   }
+  if(state.versions&&path.endsWith('/runs'))return send({spaceId:'plant-a',sequence:String(++state.sequence),
+    observedAt:new Date().toISOString(),fresh:true,items:[]});
+  if(state.versions&&path.endsWith('/point-rules/'+graphId)&&!state.controlDenied)return send(state.versions);
+  if(state.command&&path.includes('/commands'))return state.command(req.method,path,body,send);
   if(path.endsWith('/point-rules/'+graphId)){
     return state.controlDenied?send({code:'SCOPE_DENIED'},403):send({graphId,controlRevision:'0',ownerEpoch:'0',
       actions:[],instance:'IDLE',published:null,run:null,reason:null});
@@ -318,6 +323,181 @@ test('均温计划按保存修订重查成员、能力和资源',async({page})=>
   await expect(preview).toHaveCount(0);
   await expect.poll(()=>state.previews.at(-1)?.nodes[1].configJson).toContain('90000');
   expect(state.writes).toBe(0);
+});
+
+async function openVersions(page,row){
+  state.graph={nodes:keys.map((key,i)=>({nodeId:key,packageDigest:items[i].packageDigest,operatorType:items[i].operatorType,
+    catalogGeneration:'2',configJson:JSON.stringify(i<2?{...plan.nodes[key].config,snapshot:plan.snapshot}:plan.nodes[key].config)})),edges:plan.edges};
+  state.versions=row;
+  state.sequence=0;
+  await page.goto(origin);
+  await login(page);
+  await page.locator('.rule-row').click();
+  const panel=page.getByTestId('point-versions');
+  await panel.locator('summary').first().click();
+  await expect(panel).toContainText('版本差异与准入');
+  return panel;
+}
+
+async function recordRelease(panel,name,log){
+  if(!evidence)return;
+  await panel.screenshot({path:evidence+'/'+name+'.png',animations:'disabled'});
+  await writeFile(evidence+'/'+name+'.json',JSON.stringify(log,null,2));
+}
+
+function recordCommand(calls,respond){
+  state.command=(method,path,body,send)=>{
+    const call={method,path,body};
+    calls.push(call);
+    return respond(method,path,body,(result,status=200)=>{
+      Object.assign(call,{status,result});
+      return send(result,status);
+    });
+  };
+}
+
+test('候选偏好与报告绑定，发布未知查原命令，启动只用已发布计划',async({page})=>{
+  const row={graphId,controlRevision:'0',ownerEpoch:'0',actions:[],instance:'IDLE',published:null,run:null,
+    releaseReview:release(digest,'plant-a',graphId,'0')};
+  const calls=[];
+  let publish;
+  recordCommand(calls,(method,path,body,send)=>{
+    if(method==='POST'&&body.action==='PUBLISH'){
+      publish=body;
+      return send({code:'RESULT_UNKNOWN'},504);
+    }
+    if(method==='GET'){
+      row.controlRevision='1';
+      row.published={id:'pub',version:'V4',groupId:'G1',graphRevision:'0',snapshotRevision:'1',
+        planFingerprint:publish.planFingerprint,members:['P101','P102'],targets:['A R4'],changes:[],
+        preference:'HIGH_THROUGHPUT',calendar:row.releaseReview.choices[2].calendar};
+      return send({...publish,phase:'CONFIRMED',instance:'IDLE',revision:'1'});
+    }
+    Object.assign(row,{controlRevision:'2',ownerEpoch:'1',instance:'RUNNING',operationId:'running',
+      run:{...row.published,id:'running'}});
+    return send({...body,phase:'CONFIRMED',instance:'RUNNING',effectiveOperation:'running',revision:'2'});
+  });
+  const panel=await openVersions(page,row);
+  const select=panel.getByLabel('运行偏好');
+  await expect(select).toHaveValue('BALANCED');
+  await expect(panel).toContainText('允许复用原报告');
+  await expect(panel).toContainText('line V3');
+  await select.selectOption('LOW_LATENCY');
+  await expect(panel).toContainText('尚缺匹配的试算报告');
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  await select.selectOption('RESOURCE_SAVING');
+  await expect(panel).toContainText('无写权');
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  await select.selectOption('HIGH_THROUGHPUT');
+  await expect(panel).toContainText('保留原报告');
+  await recordRelease(panel,'review',row.releaseReview);
+  for(const name of ['发布此修订','核对并发布','确认提交'])await button(page,name).click();
+  await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await expect(select).toBeDisabled();
+  await button(page,'关闭').click();
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  await panel.getByRole('button',{name:/查看请求/}).click();
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('发布已确认，未自动启动');
+  await button(page,'关闭').click();
+  await button(page,'结束核对').click();
+  await expect(panel).toContainText('已发布 · V4');
+  await expect(panel).toContainText('运行实例 · 暂无');
+  expect(calls.map(c=>c.method)).toEqual(['POST','GET']);
+  expect(calls[1].path).toBe(calls[0].path+'/'+publish.requestId);
+  expect(publish.planFingerprint).toBe(row.releaseReview.choices[2].review.data.candidate.planFingerprint);
+  await select.selectOption('BALANCED');
+  state.verdict='STARTABLE';
+  for(const name of ['启动已发布版','核对并启动','确认提交'])await button(page,name).click();
+  await expect(page.getByRole('dialog')).toContainText('操作已确认');
+  await button(page,'关闭').click();
+  await expect(panel).toContainText('运行实例 · V4');
+  expect(calls[2].body).toMatchObject({action:'START',planFingerprint:publish.planFingerprint,controlRevision:'1'});
+  expect(calls[2].body.requestId).not.toBe(publish.requestId);
+  await recordRelease(panel,'publish-start',{calls,row});
+});
+
+test('候选属于旧修订时隐藏旧报告，重查失权后清空候选',async({page})=>{
+  const row={graphId,controlRevision:'0',ownerEpoch:'0',actions:[],instance:'IDLE',published:null,run:null,
+    releaseReview:release(digest,'plant-a',graphId,'8')};
+  const panel=await openVersions(page,row);
+  await expect(panel).toContainText('复核依据与保存稿不一致');
+  await expect(panel).not.toContainText('previous-report');
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  row.releaseReview=release(digest,'plant-a',graphId,'0');
+  row.releaseReview.actions=[];
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('当前无发布权限');
+  await expect(button(page,'发布此修订')).toHaveCount(0);
+  state.controlDenied=true;
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('没有运行控制权限');
+  await expect(panel.getByLabel('运行偏好')).toHaveCount(0);
+  expect(state.writes).toBe(0);
+});
+
+test('完整接续先定位旧责任，日历和告警阻止回退，确认后按各分区独立进度回读',async({page})=>{
+  const releaseVersion={graphRevision:'0',planFingerprint:digest,groupId:'G1',snapshotRevision:'1',
+    targets:['A R7'],members:['P101','P102'],changes:[],version:'V4'};
+  const version=confirmed=>({...migrating(confirmed),graphId,operationId:'running',
+    published:{...releaseVersion,id:'pub'},run:{...releaseVersion,id:'running'}});
+  const panel=await openVersions(page,version(false));
+  await expect(panel).toContainText('旧版未决交付 1 笔');
+  await expect(panel.getByText(/worker-1/)).toHaveCount(0);
+  await panel.getByRole('button',{name:/定位 V3/}).click();
+  await expect(panel.locator('[data-effect="effect-52"]')).toBeFocused();
+  await expect(panel.locator('[data-effect="effect-52"]')).toContainText('原尝试 original-52');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  await recordRelease(panel,'pending',state.versions);
+  const row=state.versions=version(true);
+  const decision=row.ROLLBACK.continuity;
+  const boundary=decision.calendar.commonBoundary;
+  decision.calendar.commonBoundary=null;
+  await button(page,'重查交接记录').click();
+  await expect(panel).toContainText('日历没有共同边界');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  decision.calendar.commonBoundary=boundary;
+  decision.pending=[{kind:'ALARM',nodeId:'trip',version:'V4',reference:'A1'}];
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('未恢复告警 A1');
+  await expect(panel).toContainText('不生成恢复事件');
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await recordRelease(panel.locator('.decision'),'alarm',row);
+  decision.pending=[];
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('worker-1 → worker-2');
+  expect(state.writes).toBe(0);
+  const calls=[];
+  recordCommand(calls,(method,path,body,send)=>{
+    const intent=calls[0].body;
+    if(method==='POST')return send({code:'RESULT_UNKNOWN'},504);
+    const partitions=row.transfer.partitions;
+    const partial=calls.length===2;
+    return send({...intent,phase:'CONFIRMED',effectiveVersion:'V3',effectiveOperation:'running',
+      instance:'RUNNING',revision:'5',partitions:partial?partitions.slice(0,1):partitions});
+  });
+  for(const name of ['回退版本','核对并回退版本','确认提交'])await button(page,name).click();
+  await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await button(page,'查证原请求').click();
+  await expect.poll(()=>calls.length).toBe(2);
+  await expect(page.getByRole('dialog')).toContainText('结果待核实');
+  await button(page,'查证原请求').click();
+  await expect(page.getByRole('dialog')).toContainText('已确认交接到 V3');
+  await button(page,'关闭').click();
+  await expect(panel).toContainText('等待各分区进度更新');
+  await button(page,'结束核对').click();
+  await expect(button(page,'回退版本')).toHaveCount(0);
+  state.versions=rollback(row);
+  state.versions.run.version='V3';
+  await button(page,'重查版本').click();
+  await expect(panel).toContainText('已交接 V4 → V3');
+  await button(page,'展开运维详情').click();
+  await expect(panel.locator('.line .next')).toHaveText(['54','38']);
+  expect(calls.map(c=>c.method)).toEqual(['POST','GET','GET']);
+  for(const call of calls.slice(1))expect(call.path).toBe(calls[0].path+'/'+calls[0].body.requestId);
+  await recordRelease(panel.locator('.progress'),'rollback',{calls,row:state.versions});
 });
 
 test('正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效',async({page})=>{

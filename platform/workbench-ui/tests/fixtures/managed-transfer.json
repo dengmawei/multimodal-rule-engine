@@ -1,0 +1,946 @@
+{
+  "alarm": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "OLD_VERSION_OWNS_ALARM",
+        "revision": "1",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "alarm",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "1",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "calendar": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "2",
+      "decision": {
+        "result": "NO_COMMON_BOUNDARY/meter/NATURAL_DAY",
+        "revision": "2",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "calendar",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "delivery": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "2",
+      "decision": {
+        "result": "PREDECESSOR_OUTSTANDING",
+        "revision": "2",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "delivery",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "denied": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "AUTHORIZATION_CHANGED",
+        "revision": "1",
+        "version": "v1"
+      },
+      "move": {
+        "partition": "p0",
+        "stage": "report"
+      },
+      "operation": "MOVE",
+      "request": "denied",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker2"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "1",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "history": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "OLD_VERSION_OWNS_ALARM",
+        "revision": "1",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "alarm",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "4",
+    "run": "run1",
+    "space": "plant",
+    "version": "v3"
+  },
+  "lost": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": null,
+      "move": {
+        "partition": "p0",
+        "stage": "report"
+      },
+      "operation": "MOVE",
+      "request": "move",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker2"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "merge": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "2",
+      "decision": {
+        "result": "SWITCH",
+        "revision": "3",
+        "version": "v2"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "merge",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "3",
+        "keys": 16,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "3",
+    "run": "run1",
+    "space": "plant",
+    "version": "v2"
+  },
+  "move": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "MOVE",
+        "revision": "2",
+        "version": "v1"
+      },
+      "move": {
+        "partition": "p0",
+        "stage": "report"
+      },
+      "operation": "MOVE",
+      "request": "move",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker2"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "rollback": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "3",
+      "decision": {
+        "result": "ROLLBACK",
+        "revision": "4",
+        "version": "v3"
+      },
+      "move": null,
+      "operation": "ROLLBACK",
+      "request": "rollback",
+      "switchMillis": "1768694400000",
+      "target": "v3",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "4",
+    "run": "run1",
+    "space": "plant",
+    "version": "v3"
+  },
+  "stale": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "CONTROL_REVISION_CHANGED",
+        "revision": "2",
+        "version": "v1"
+      },
+      "move": {
+        "partition": "p0",
+        "stage": "report"
+      },
+      "operation": "MOVE",
+      "request": "stale",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker2"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "start": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "0",
+      "decision": {
+        "result": "START",
+        "revision": "1",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "START",
+      "request": "start",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "1",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "stop": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "4",
+      "decision": {
+        "result": "INTERRUPTED",
+        "revision": "5",
+        "version": "v3"
+      },
+      "move": null,
+      "operation": "REVOKE",
+      "request": "stop",
+      "switchMillis": null,
+      "target": null,
+      "worker": null
+    },
+    "graph": "pump",
+    "interrupted": true,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "4",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "5",
+    "run": "run1",
+    "space": "plant",
+    "version": "v3"
+  },
+  "unknownCommit": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "1",
+      "decision": {
+        "result": "QUERY_ORIGINAL_COMMIT",
+        "revision": "1",
+        "version": "v1"
+      },
+      "move": {
+        "partition": "p0",
+        "stage": "report"
+      },
+      "operation": "MOVE",
+      "request": "unknownCommit",
+      "switchMillis": null,
+      "target": "v1",
+      "worker": "worker2"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p0",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "1",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  },
+  "window": {
+    "calendars": [
+      {
+        "id": "line",
+        "node": "meter",
+        "version": "3",
+        "views": [
+          "PRODUCTION_DAY",
+          "SHIFT"
+        ],
+        "zone": "Asia/Shanghai"
+      }
+    ],
+    "command": {
+      "base": "2",
+      "decision": {
+        "result": "OLD_VERSION_OWNS_WINDOW",
+        "revision": "2",
+        "version": "v1"
+      },
+      "move": null,
+      "operation": "SWITCH",
+      "request": "window",
+      "switchMillis": "1768694400000",
+      "target": "v2",
+      "worker": "worker1"
+    },
+    "graph": "pump",
+    "interrupted": false,
+    "partitions": [
+      {
+        "alarms": [
+          "A1"
+        ],
+        "epoch": "2",
+        "keys": 8,
+        "originCommit": "1",
+        "partition": "p0",
+        "pendingDelivery": true,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "10"
+        },
+        "stage": "report",
+        "windows": [
+          "W1"
+        ],
+        "worker": "worker2"
+      },
+      {
+        "alarms": [],
+        "epoch": "1",
+        "keys": 8,
+        "originCommit": "0",
+        "partition": "p1",
+        "pendingDelivery": false,
+        "pendingHandoff": false,
+        "positions": {
+          "in": "0"
+        },
+        "stage": "report",
+        "windows": [],
+        "worker": "worker1"
+      }
+    ],
+    "revision": "2",
+    "run": "run1",
+    "space": "plant",
+    "version": "v1"
+  }
+}

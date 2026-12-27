@@ -1,0 +1,115 @@
+import {expect,test} from '@playwright/test';
+import {windowFixture} from '../fixtures/window-panel.mjs';
+import {startPanel} from '../acceptance/window-panel.mjs';
+
+let host;
+const show=(page,panel)=>page.evaluate(value=>window.showPanel(value),panel);
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const output=page=>page.locator('output');
+const select=(page,name,label)=>page.getByRole('combobox',{name,exact:true}).selectOption({label});
+const evidence=process.env.WINDOW_PANEL_EVIDENCE;
+test.beforeAll(async()=>{host=await startPanel();});
+test.afterAll(async()=>{await host?.server.close();});
+test.beforeEach(async({page})=>{
+  await page.goto(host.origin);
+  await expect(output(page)).toHaveText('28 ℃');
+});
+
+for(const [theme,width] of [['light',1366],['dark',390]])test('样本、接管和两种截止对照 '+theme,async({page})=>{
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+  await expect(page.locator('article').first()).toContainText('5–9 秒 20 ℃');
+  await select(page,'每泵统计','按样本平均');
+  await expect(output(page)).toHaveText('30 ℃');
+  await expect(page.locator('article').first()).toContainText('3 条样本');
+  await select(page,'每泵统计','按时长加权');
+  await expect(output(page)).toHaveText('28 ℃');
+  await select(page,'采集样本','第 5 秒读数在第 12 秒接管');
+  await expect(output(page)).toHaveText('26 ℃');
+  await expect(page.locator('article').first()).toContainText('0–9 秒 10 ℃');
+  await page.locator('.sample summary').click();
+  await expect(page.locator('.sample details')).toContainText('在标记后接管');
+  await select(page,'对照分支','等可信进度');
+  await button(page,'12 秒').click();
+  await expect(output(page)).toHaveText('无均值');
+  await expect(page.locator('.sample')).toContainText('等待可信进度');
+  await button(page,'13 秒').click();
+  await expect(output(page)).toHaveText('28 ℃');
+  await expect(page.locator('.sample details')).toContainText('采样 5 秒 · 接管 12 秒');
+  await expect(button(page,'应用窗口参数')).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if(evidence)await page.screenshot({path:evidence+'/'+theme+'.png',fullPage:true});
+});
+
+test('单泵未满、部分参与、同一周期的过程版与最终版',async({page})=>{
+  const panel=windowFixture();
+  panel.binding.inputs[1].validityMillis=5000;
+  await show(page,panel);
+  await expect(output(page)).toHaveText('无均值');
+  await expect(page.locator('article').last()).toContainText('覆盖 5 / 10 秒');
+  await page.getByLabel('最低参与台数').fill('1');
+  await expect(output(page)).toHaveText('16 ℃');
+  await page.getByLabel('每泵最低覆盖').fill('50');
+  await expect(output(page)).toHaveText('28 ℃');
+  await expect(page.locator('.sample')).toContainText('参与 2 / 2 台');
+  await expect(page.locator('.sample')).toContainText('时间未满 1 台');
+  await page.getByLabel('过程刷新').fill('6000');
+  await button(page,'查看过程版').click();
+  await expect(page.locator('.sample')).toContainText('本窗第 1 版 · 截至 6 秒');
+  await button(page,'10 秒').click();
+  await expect(page.locator('.sample')).toContainText('本窗第 2 版 · 截至 10 秒');
+  await page.getByLabel('周期（毫秒）').fill('20000');
+  await expect(output(page)).toHaveCount(0);
+  await expect(page.getByText(/\[20, 40\) 秒/)).toBeVisible();
+});
+
+test('仅应用参数差量，回读和查看旧草稿互不污染',async({page})=>{
+  const summary=page.getByText('核对当前计划预览');
+  await summary.click();
+  await expect(page.getByText(/所需能力/)).toContainText('PREVIOUS_VALUE');
+  await select(page,'每泵统计','按样本平均');
+  await expect(summary).toHaveCount(0);
+  await button(page,'应用窗口参数').click();
+  await expect(page.getByText('暂无匹配当前修订的计划预览。')).toBeVisible();
+  await expect(button(page,'应用窗口参数')).toBeDisabled();
+  await expect(output(page)).toHaveText('30 ℃');
+  expect(await page.evaluate(()=>window.changes)).toEqual([{method:'SAMPLE_MEAN_THEN_EQUAL'}]);
+  const old=windowFixture();
+  old.base.revision=old.binding.base.revision='7';
+  old.writable=false;
+  await show(page,old);
+  await expect(output(page)).toHaveText('28 ℃');
+  await expect(page.getByLabel('每泵统计')).toBeDisabled();
+  await expect(button(page,'应用窗口参数')).toHaveCount(0);
+  old.base.revision='9';
+  await show(page,old);
+  await expect(page.getByRole('alert')).toContainText('当前修订尚未核实');
+  await expect(page.locator('body')).not.toContainText('D1');
+  const denied=windowFixture();
+  denied.binding.preview.response={kind:'error',data:{code:'ACCESS_DENIED'}};
+  await show(page,denied);
+  await expect(page.locator('body')).not.toContainText('U01');
+  await show(page,null);
+  await expect(page.locator('.window-panel')).toHaveCount(0);
+});
+
+test('等长错窗阻断并定位原端口，缺进度不可选，缺样本不伪造',async({page})=>{
+  const panel=windowFixture();
+  const {inputs,scripts,...definition}=panel.binding;
+  inputs[0].window=definition;
+  inputs[1].window={...definition,startMillis:1000,endMillis:11000,throughMillis:11000};
+  await show(page,panel);
+  await page.getByLabel('最低参与台数').fill('1');
+  await expect(page.getByRole('alert')).toContainText('不能同窗关联');
+  await expect(button(page,'应用窗口参数')).toBeDisabled();
+  await button(page,'定位输入 D2').click();
+  expect(await page.evaluate(()=>window.located)).toEqual({nodeId:'window',focusPort:'D2'});
+  for(const input of inputs)delete input.window;
+  panel.time.sources[0].trusted=false;
+  await show(page,panel);
+  await expect(page.locator('option[value=STRICT]')).toBeDisabled();
+  delete panel.binding.scripts;
+  await show(page,panel);
+  await expect(page.locator('.sample')).toContainText('无授权样本');
+  await expect(output(page)).toHaveCount(0);
+});

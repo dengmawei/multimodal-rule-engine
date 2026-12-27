@@ -1,0 +1,36 @@
+[maven]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.099 s -- in io.gewu.platform.control.api.StageObservationControllerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.439 s -- in io.gewu.platform.control.application.DiagnosticCaptureTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.545 s -- in io.gewu.platform.control.domain.StageProgressTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[pkg]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.332 s -- in io.gewu.platform.packages.admission.RunReferenceAuthorizationTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[unit]
+ℹ tests 254
+ℹ suites 0
+ℹ pass 254
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13544.6819
+[build]
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+✓ built in 5.37s
+[chrome]
+Running 50 tests using 1 worker
+  ok 38 tests\browser\run-monitor.spec.mjs:810:1 › backlog-archive 分钟定位和固定证据，精确截止与负载峰值分开 (2.4s)
+  ok 39 tests\browser\run-monitor.spec.mjs:843:1 › backlog-compute 定位计算、观测最老等待与业务等待，返回原版并处理采样失效 (2.5s)
+  ok 40 tests\browser\run-monitor.spec.mjs:883:1 › backlog-target 慢目标只查原尝试，归属不变且失权清空 (2.8s)
+  ok 41 tests\browser\run-monitor.spec.mjs:937:1 › backlog-expiry 主动停止后仍按原期限清除，服务到期、换修订和失权均撤下 (2.4s)
+  50 passed (2.8m)
+[legacy]
+Running 1 test using 1 worker
+  ok 1 tests\browser\window-evidence.spec.mjs:185:1 › 同窗多次观察仅追加原时刻，精确入口仍有歧义则撤下原窗 (4.5s)
+  1 passed (10.6s)
+[proxy]
+Chrome + nginx + stage observation passed

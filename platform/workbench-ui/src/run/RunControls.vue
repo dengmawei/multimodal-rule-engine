@@ -6,9 +6,9 @@ import TransferReport from './TransferReport.vue';
 import {actions,intentFor,permits,transfers,transferable,transferPrior} from './diagnostics.js';
 
 const props=defineProps({row:Object,monitor:{type:Object,required:true}});
-const {current,terminal,prepare:stage,clear,storageWarning}=useRuleCommands(
+const {current,terminal,prepare:stage,clear,storageWarning,caughtUp}=useRuleCommands(
   props.monitor.api,()=>props.row?.graphId,()=>props.row?.operationId);
-const live=computed(()=>props.row && props.monitor.phase==='LIVE');
+const live=computed(()=>props.row && props.monitor.phase==='LIVE'&&caughtUp(props.row));
 const allowed=computed(()=>live.value ? Object.keys(actions).filter(a=>props.row.actions.includes(a)&&
   (!Object.hasOwn(transfers,a)||transferable(props.row,a))) : []);
 const canSubmit=computed(()=>live.value && current.value?.intent.operationId &&
@@ -29,7 +29,8 @@ watch(canSubmit,ok=>{
 <template>
   <section v-if="row" class="obs-line obs-commands" aria-label="运维操作">
     <h3>运维操作</h3>
-    <TransferReport :row="row" :pending="current" :live="!!live" :refreshing="monitor.loading" @refresh="monitor.refresh"/>
+    <p v-if="!caughtUp(row)" role="status">交接已确认，等待各分区进度更新，请刷新观测。</p>
+    <TransferReport v-else :row="row" :pending="current" :live="!!live" :refreshing="monitor.loading" @refresh="monitor.refresh"/>
     <template v-if="!current">
       <button v-for="action in allowed" :key="action" class="secondary" @click="prepare(action)">{{actions[action]}}</button>
       <span class="muted">{{allowed.length?'操作影响该规则的全部机组，提交前请核对版本。':'当前仅可观察。'}}</span>

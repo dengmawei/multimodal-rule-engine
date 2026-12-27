@@ -1,0 +1,56 @@
+{
+  "nodeId": "calc",
+  "portId": "row",
+  "selections": [
+    {
+      "compare": [],
+      "fields": {
+        "dp": "dp"
+      },
+      "mode": "EVERY_RESULT",
+      "periodMillis": 0,
+      "repeat": false,
+      "revision": "4",
+      "stage": "FINAL_ONLY",
+      "target": "each"
+    },
+    {
+      "compare": [
+        "dp"
+      ],
+      "fields": {
+        "dp": "dp"
+      },
+      "mode": "ON_CHANGE",
+      "periodMillis": 0,
+      "repeat": false,
+      "revision": "3",
+      "stage": "FINAL_ONLY",
+      "target": "change"
+    },
+    {
+      "compare": [],
+      "fields": {
+        "dp": "dp"
+      },
+      "mode": "PERIODIC",
+      "periodMillis": 5000,
+      "repeat": true,
+      "revision": "3",
+      "stage": "UPDATES_AND_FINAL",
+      "target": "period"
+    },
+    {
+      "compare": [],
+      "fields": {
+        "dp": "dp"
+      },
+      "mode": "EVERY_RESULT",
+      "periodMillis": 0,
+      "repeat": false,
+      "revision": "3",
+      "stage": "FINAL_ONLY",
+      "target": "point"
+    }
+  ]
+}

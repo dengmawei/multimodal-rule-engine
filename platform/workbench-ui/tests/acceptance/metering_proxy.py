@@ -28,6 +28,8 @@ def serve_ui(env, session):
     (root / 'temp').mkdir()
     dist = UI / 'dist'
     check((dist / 'index.html').is_file(), 'run npm build first')
+    # 计量场景未部署图服务。画布目录同样经过隔离网关，单独记录不可用响应。
+    graph = f'location /api/workbench/ {{ proxy_pass {control}; }}' if env.tools.energy else ''
     config = write(root / 'nginx.conf', f"""
 daemon off;
 master_process off;
@@ -46,6 +48,7 @@ http {{
         proxy_set_header X-Gewu-Service-Authorization "";
         proxy_next_upstream off;
         location /api/control/ {{ proxy_pass {control}; }}
+        {graph}
         location /api/t05/ {{ proxy_pass http://{HOST}:{packages}; }}
         location /api/ {{ return 404; }}
     }}
@@ -72,7 +75,8 @@ def run(env, output):
                 raise RuntimeError('scenario failed before READY')
             origin = serve_ui(env, session)
             output.mkdir(parents=True, exist_ok=False)
-            with subprocess.Popen(['node', HERE / 'metering_proxy.mjs', origin, session, output],
+            script = 'energy_proxy.mjs' if env.tools.energy else 'metering_proxy.mjs'
+            with subprocess.Popen(['node', HERE / script, origin, session, output],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding='utf-8') as browser:
                 for line in browser.stdout:
                     if line.strip() == 'revoke':
@@ -88,6 +92,10 @@ def run(env, output):
             # 只保留接口相对路径与状态，排除登录令牌、临时路径及用户身份文件。
             audit = (env.root / 'logs/ui.log').read_text('utf-8').splitlines()
             api = [line for line in audit if ' /api/' in line]
+            if env.tools.energy:
+                for line in api:
+                    if ' /api/workbench/' in line:
+                        print('Graph endpoint', line.split()[1].split('/')[-1], *line.split()[-2:])
             check(all(line.split()[-1] == line.split()[-2] for line in api), 'proxy status changed')
             prefix = '/api/control/spaces/' + json.loads(session.read_bytes())['spaceId'] + '/assets'
             requests = [line.replace(prefix, '/assets') for line in api if prefix in line]
@@ -105,6 +113,7 @@ def run(env, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--energy', action='store_true', help='从编排画布核对已发布资源')
     for option in ('mysql', 'nginx', 'output'):
         parser.add_argument('--' + option, type=Path, required=True)
     args = parser.parse_args()

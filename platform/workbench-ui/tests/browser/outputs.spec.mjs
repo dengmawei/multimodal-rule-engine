@@ -50,6 +50,58 @@ test('逐目标切换、必填阻断与原时间',async ({page}) => {
   await expect(page.getByRole('alert')).toContainText('重复写入');
 });
 
+test('新能力逐目标配置，合批与保留策略不改变应发数',async({page})=>{
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto(url+'?pressure');
+  const nav=page.getByRole('navigation');
+  const retention=page.getByLabel('可靠性');
+  await expect(nav.getByRole('button')).toHaveText([/泵压差测点.*5 次/,/实时采集.*5 次/,/变化通知.*4 次/,/定时汇报.*2 次/]);
+  await retention.selectOption('UNTIL_EXPIRY');
+  await expect(page.locator('.editor')).toContainText('按授权保留 60000 ms');
+  await retention.selectOption('LATEST');
+  await page.getByLabel('发送方式').selectOption('BATCH');
+  await expect(page.locator('.editor')).toContainText('在途或回执未知时保留原责任');
+  await expect(page.locator('summary')).toHaveText([/计划 5 s .*原时间 4 s/,/计划 10 s .*原时间 8 s/]);
+  await capture(page,'pressure-counts');
+  await nav.getByText('实时采集 HTTP').click();
+  await expect(retention).toHaveValue('ALL');
+  await expect(page.getByLabel('发送方式')).toHaveValue('SINGLE');
+  await nav.getByText('泵压差测点').click();
+  await expect(retention).toHaveCount(0);
+  await expect(page.locator('aside')).toContainText('点投影修订');
+  await nav.getByText('定时汇报 HTTP').click();
+  await expect(retention).toHaveValue('LATEST');
+  await expect(page.getByLabel('发送方式')).toHaveValue('BATCH');
+});
+
+test('部分定稿保留状态与已确认量，完整量虚拟点无本期值，过程发布独立',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto(url+'?meter');
+  const nav=page.getByRole('navigation');
+  const period=page.locator('.period');
+  await expect(period).toContainText('shift-2 · R2 · 定稿 · 部分');
+  await expect(period).toContainText('完整量不可用');
+  await expect(period).toContainText('上次拟发布 · 原时间 10 s');
+  await expect(period).not.toContainText('100.00');
+  await expect(page.locator('aside pre:visible')).toHaveCount(0);
+  await expect(page.getByLabel('发布阶段').locator('option[value=SNAPSHOT_AND_FINAL]')).toBeDisabled();
+  await expect(page.getByLabel('映射 value').locator('option[value=confirmed]')).toBeDisabled();
+  await capture(page,'partial-point');
+  await nav.getByText('已确认量 HTTP').click();
+  await expect(period).toContainText('已确认量 · 80.00 kWh');
+  await expect(page.getByLabel('可靠性').locator('option[value=LATEST]')).toBeDisabled();
+  await expect(page.getByLabel('发布策略').locator('option[value=PERIODIC]')).toBeDisabled();
+  await expect(page.locator('aside')).toContainText('拟发送 2 次');
+  await page.getByLabel('发布阶段').selectOption('SNAPSHOT_AND_FINAL');
+  await expect(page.locator('aside')).toContainText('拟发送 3 次');
+  await capture(page,'partial-confirmed');
+  await nav.getByText('覆盖状态 HTTP').click();
+  await expect(period).toContainText('完整程度 · PARTIAL');
+  await expect(page.getByLabel('发布阶段')).toHaveValue('FINAL');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test('百泵草稿只记录意图，恢复直报对象触发冲突',async ({page}) => {
   const requests = [];
   page.on('request',r => {

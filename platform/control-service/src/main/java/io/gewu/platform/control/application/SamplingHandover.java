@@ -32,7 +32,10 @@ final class SamplingHandover {
   }
 
   static PointCompatibility compare(Material from, Material to) {
-    var before = ExecutionPlanCodec.read(from.frozen());
+    return compare(from, to, ExecutionPlanCodec.read(from.frozen()));
+  }
+
+  static PointCompatibility compare(Material from, Material to, ExecutionPlan before) {
     var after = ExecutionPlanCodec.read(to.frozen());
     var affected = new LinkedHashSet<String>();
     var differences = new ArrayList<String>();
@@ -40,10 +43,12 @@ final class SamplingHandover {
     after.nodes().forEach(node -> nodes.put(node.resolved().nodeId().value(), node));
     boolean changed = !new HashSet<>(evidence(from).snapshots()).equals(new HashSet<>(evidence(to).snapshots()));
     if (changed) differences.add("输入快照或测点绑定变化");
-    if (!outputs(from).equals(outputs(to))) {
+    var previous = outputs(from, before);
+    var nextOutputs = outputs(to, after);
+    if (!previous.equals(nextOutputs)) {
       differences.add("实际写点或依赖变化");
-      outputs(from).forEach(output -> affected.add(output.node().value()));
-      outputs(to).forEach(output -> affected.add(output.node().value()));
+      previous.forEach(output -> affected.add(output.node().value()));
+      nextOutputs.forEach(output -> affected.add(output.node().value()));
     }
 
     for (var old : before.nodes()) {

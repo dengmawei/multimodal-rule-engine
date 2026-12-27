@@ -1,0 +1,275 @@
+{
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/api/control/spaces/plant-a/point-rules/group-temperature/commands",
+      "body": {
+        "graphId": "group-temperature",
+        "graphRevision": "0",
+        "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "action": "PUBLISH",
+        "requestId": "4b4115f2-844f-4b0c-b811-29ace68e6512",
+        "controlRevision": "0"
+      },
+      "status": 504,
+      "result": {
+        "code": "RESULT_UNKNOWN"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/control/spaces/plant-a/point-rules/group-temperature/commands/4b4115f2-844f-4b0c-b811-29ace68e6512",
+      "body": null,
+      "status": 200,
+      "result": {
+        "graphId": "group-temperature",
+        "graphRevision": "0",
+        "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "action": "PUBLISH",
+        "requestId": "4b4115f2-844f-4b0c-b811-29ace68e6512",
+        "controlRevision": "0",
+        "phase": "CONFIRMED",
+        "instance": "IDLE",
+        "revision": "1"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/control/spaces/plant-a/point-rules/group-temperature/commands",
+      "body": {
+        "graphId": "group-temperature",
+        "graphRevision": "0",
+        "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "action": "START",
+        "requestId": "93e6c78b-2091-4afe-85e2-631de7d98ad3",
+        "controlRevision": "1"
+      },
+      "status": 200,
+      "result": {
+        "graphId": "group-temperature",
+        "graphRevision": "0",
+        "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "action": "START",
+        "requestId": "93e6c78b-2091-4afe-85e2-631de7d98ad3",
+        "controlRevision": "1",
+        "phase": "CONFIRMED",
+        "instance": "RUNNING",
+        "effectiveOperation": "running",
+        "revision": "2"
+      }
+    }
+  ],
+  "row": {
+    "graphId": "group-temperature",
+    "controlRevision": "2",
+    "ownerEpoch": "1",
+    "actions": [],
+    "instance": "RUNNING",
+    "published": {
+      "id": "pub",
+      "version": "V4",
+      "groupId": "G1",
+      "graphRevision": "0",
+      "snapshotRevision": "1",
+      "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "targets": [
+        "A R4"
+      ],
+      "changes": [],
+      "preference": "HIGH_THROUGHPUT",
+      "calendar": {
+        "resourceId": "line",
+        "version": "3",
+        "view": "SHIFT"
+      }
+    },
+    "run": {
+      "id": "running",
+      "version": "V4",
+      "groupId": "G1",
+      "graphRevision": "0",
+      "snapshotRevision": "1",
+      "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "members": [
+        "P101",
+        "P102"
+      ],
+      "targets": [
+        "A R4"
+      ],
+      "changes": [],
+      "preference": "HIGH_THROUGHPUT",
+      "calendar": {
+        "resourceId": "line",
+        "version": "3",
+        "view": "SHIFT"
+      }
+    },
+    "releaseReview": {
+      "baseFingerprint": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+      "actions": [
+        "PUBLISH",
+        "START"
+      ],
+      "choices": [
+        {
+          "preference": "BALANCED",
+          "review": {
+            "formatVersion": 2,
+            "kind": "review",
+            "data": {
+              "candidate": {
+                "graph": {
+                  "spaceId": "plant-a",
+                  "graphId": "group-temperature",
+                  "graphRevision": "0"
+                },
+                "planFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "resourceSnapshotId": "assets-3"
+              },
+              "previousReportId": "previous-report",
+              "changes": [
+                "TARGET"
+              ],
+              "target": {
+                "bindingRevision": "4",
+                "mappingValid": true,
+                "writeAllowed": true,
+                "pathChecked": true,
+                "capable": true
+              },
+              "decision": "REUSE",
+              "reason": "仅目标变更，服务端复核通过并明确允许复用。"
+            }
+          },
+          "calendar": {
+            "resourceId": "line",
+            "version": "3",
+            "view": "SHIFT"
+          },
+          "targets": [
+            "A R4"
+          ],
+          "reportId": "previous-report"
+        },
+        {
+          "preference": "LOW_LATENCY",
+          "review": {
+            "formatVersion": 2,
+            "kind": "review",
+            "data": {
+              "candidate": {
+                "graph": {
+                  "spaceId": "plant-a",
+                  "graphId": "group-temperature",
+                  "graphRevision": "0"
+                },
+                "planFingerprint": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "resourceSnapshotId": "assets-3"
+              },
+              "previousReportId": "previous-report",
+              "changes": [
+                "TIME_POLICY"
+              ],
+              "target": null,
+              "decision": "RETRIAL",
+              "reason": "需要匹配候选版本的新试算报告。"
+            }
+          },
+          "calendar": {
+            "resourceId": "line",
+            "version": "3",
+            "view": "SHIFT"
+          },
+          "targets": [
+            "A R4"
+          ],
+          "reportId": null
+        },
+        {
+          "preference": "HIGH_THROUGHPUT",
+          "review": {
+            "formatVersion": 2,
+            "kind": "review",
+            "data": {
+              "candidate": {
+                "graph": {
+                  "spaceId": "plant-a",
+                  "graphId": "group-temperature",
+                  "graphRevision": "0"
+                },
+                "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "resourceSnapshotId": "assets-3"
+              },
+              "previousReportId": "previous-report",
+              "changes": [
+                "LAYOUT"
+              ],
+              "target": null,
+              "decision": "KEEP",
+              "reason": "仅展示变更，保留原计算证据。"
+            }
+          },
+          "calendar": {
+            "resourceId": "line",
+            "version": "3",
+            "view": "SHIFT"
+          },
+          "targets": [
+            "A R4"
+          ],
+          "reportId": "previous-report"
+        },
+        {
+          "preference": "RESOURCE_SAVING",
+          "review": {
+            "formatVersion": 2,
+            "kind": "review",
+            "data": {
+              "candidate": {
+                "graph": {
+                  "spaceId": "plant-a",
+                  "graphId": "group-temperature",
+                  "graphRevision": "0"
+                },
+                "planFingerprint": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "resourceSnapshotId": "assets-3"
+              },
+              "previousReportId": "previous-report",
+              "changes": [
+                "TARGET"
+              ],
+              "target": {
+                "bindingRevision": "4",
+                "mappingValid": true,
+                "writeAllowed": false,
+                "pathChecked": true,
+                "capable": true
+              },
+              "decision": "RETRIAL",
+              "reason": "写权复核失败，阻止发布，重新授权后再评估。"
+            }
+          },
+          "calendar": {
+            "resourceId": "line",
+            "version": "3",
+            "view": "SHIFT"
+          },
+          "targets": [
+            "A R4"
+          ],
+          "reportId": null
+        }
+      ]
+    },
+    "operationId": "running"
+  }
+}

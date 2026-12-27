@@ -1,0 +1,11 @@
+{
+  "chrome": "159.0.8154.113",
+  "node": "v24.14.1",
+  "nginxSha256": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+  "configSha256": "00c605d2cf22ceab6d9357653e3b961321defb5dad2556049ab646c3f95fe298",
+  "lockSha256": "2aec655a4482ff2cd2421d462121b4b70a1f951ecc37fd90352350413ec68807",
+  "indexSha256": "00d9ec0d57d7e4e1ba95acb0c9c4974051820e2874d89b2e2fbc593333412b64",
+  "upstream": "fixed responses",
+  "proxy": 54487,
+  "fixture": 54488
+}
