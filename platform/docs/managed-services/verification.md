@@ -65,3 +65,11 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 ## 无进度授权时的告警与计量
 
 d247e99 执行 window_services.py --boundaries，使用已安装包、Kafka 注册流、两成员资产和真实 MySQL 权威目录。见 [拒绝收据](samples/event-boundaries.json)。告警在缺事件回调能力与可信进度时返回 BLOCKED。计量成功读取指定范围与继承日历的六个区间，另缺可靠截止。两个草稿分别保存原修订，正式编译都按预期拒绝 GRAPH_PLAN_NOT_VALID。此项仅覆盖拒绝，未签发运行。
+
+## 严格告警审计
+
+四服务首轮为 17492a481374a33b3d75be1aeb2bb3de2012a00a，Worker 6f01c9d，见 [五阶段原件](samples/alarm-channel.json)。图 ae6765c1-2556-4db6-86c3-2c624c6ddd93 原修订 1 未获许可时 403，按相同主体和原图摘要批准后 PUBLISH 和父 START 各自确认。run-1bb041b9-6734-41fa-b5c6-9990e1bd8451 的受管命令 prepare 另签五个 p0，版本 V1。四服务、MySQL、Kafka、Nacos 和 MinIO 均为本轮独占实例。来源为受控的本地双泵明细和独立部署授权清单，未使用生产身份。
+
+预期和实测一致。物理分区 0 的 15 条原报逐条回读，22 个逐设备前缀标记，阶段 37、11、11、11、11。有效期 40 秒，40 秒缺员中断，50 秒恢复高温证据，110 秒触发。恢复计时在 150 秒被中断，170 秒重新起算，200 秒同 episodeId 恢复。机组级转换数 2，触发、恢复各 1，无冲突或重复，缺对象时 groups 为空并保留 MISSING_OBJECT。复查签发、计算头和进度一致，撤权后仍能查询原决定。末端 DISCARD_AUDITED，未验证外发、备份或整机迁移。
+
+控制与 Worker 定向联测 33 项通过，另有 GroupTemperatureSnapshotTest、AlarmDispatchTest 的 4 项正反例通过。独立 Worker bbdd920 的 AlarmGraphKafkaIT 复跑及 c517419 的复算器验证 34 次交接，告警第 6 帧丢回执后只确认一次。该项签发为受控依赖，区别于上述真实服务签发。
