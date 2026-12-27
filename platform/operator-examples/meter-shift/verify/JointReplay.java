@@ -5,6 +5,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.ProductionCalendar.View;
 import io.gewu.platform.contracts.PublicValue.*;
 import io.gewu.platform.json.*;
+import io.gewu.platform.plan.OperatorPlanAdmission;
 import io.gewu.platform.plan.ResultDelivery;
 import io.gewu.platform.worker.host.ManagedTimeHost;
 import io.gewu.platform.worker.host.ManagedTimeHost.*;
@@ -21,13 +22,13 @@ import static io.gewu.examples.metershift.ReportArchiveTest.*;
 import static io.gewu.examples.metershift.ReportHost.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 同一候选的精确包联验。真实宿主执行每个节点，节点间原文转交和来源授权只在此夹具内实现。 */
+/** 同一候选的精确包联验。真实宿主执行每个节点，派生边由 Worker 接管，授权与持久层为本地夹具。 */
 public final class JointReplay {
   private static final Path REPORT = Path.of("verify/gewu-interval-report-1.0.0.zip");
   private static final String REPORT_SHA = "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af";
   private static final EventRecordJsonCodec RECORDS = new EventRecordJsonCodec();
-  private static final Limits LIMITS = new Limits(1, 64, 500000, 2 * DAY, 4, 100, 64);
-  private static final Set<String> TARGET = Set.of("KEYED_STATE_V1", "PORT_DISCOVERY_V1",
+  static final Limits LIMITS = new Limits(1, 64, 500000, 2 * DAY, 4, 100, 64);
+  static final Set<String> TARGET = Set.of("KEYED_STATE_V1", "PORT_DISCOVERY_V1",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE", "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE.MAP",
       "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP");
 
@@ -72,6 +73,7 @@ public final class JointReplay {
     final ReportIngress ingress;
     final Loaded loaded;
     final ManagedTimeHost primary;
+    ReportExchange producer;
     ManagedTimeHost recovered;
     Snapshot state;
     Snapshot restarted;
@@ -97,8 +99,9 @@ public final class JointReplay {
 
     void interrupt() {
       assertNull(recovered);
-      restarted = state;
       recovered = open();
+      restarted = producer.restoreProducer(recovered);
+      assertEquals(state, restarted);
     }
 
     Result apply(Event message, Decision expected) {
@@ -109,6 +112,7 @@ public final class JointReplay {
         assertEquals(next, replay);
         restarted = replay.state();
       }
+      if (producer != null) producer.commit(message, next);
       state = next.state();
       assertEquals("MANAGED_INGRESS_ORDER", assertThrows(IllegalArgumentException.class,
           () -> primary.apply(state, message)).getMessage());
@@ -160,119 +164,112 @@ public final class JointReplay {
     }
   }
 
-  /** 旧宿主按信封发布时间排队。受控交换保留原事件原文和双端来源，显式区分发布时间和接管位置。 */
-  private record Transfer(EventRecord original, long received) {
-    static Transfer create(Measurement before, Measurement current, int ordinal, long order) {
-      assertTrue(before.sequence() < current.sequence());
-      assertTrue(before.received() <= current.received());
-      var left = before.event();
-      var right = current.event();
-      var emission = current.outputs().get(ordinal);
-      var value = emission.value();
-      long publication = millis(value.eventTime());
-      assertEquals(millis(right.eventTime()) + 1, publication);
-      var identity = PlanningFingerprint.of("meter-report-exchange", List.of(emission.owner().nodeId(),
-          emission.trigger(), emission.port(), ordinal, left.eventId(), right.eventId()));
-      var trace = new TreeMap<>(right.trace());
-      trace.put("left", left.eventId());
-      trace.put("right", right.eventId());
-      trace.put("trigger", emission.trigger());
-      trace.put("publication", id(Long.toString(publication)));
-      trace.put("leftSequence", id(Long.toString(before.sequence())));
-      trace.put("rightSequence", id(Long.toString(current.sequence())));
-      trace.put("received", id(Long.toString(current.received())));
-      trace.put("order", id(Long.toString(order)));
-      var record = new EventRecord(id(identity.value()), value, trace);
-      RECORDS.requireContract(record, IntervalCoverageContract.contract());
-      var entry = IntervalCoverageContract.read(record);
-      if (entry instanceof IntervalCoverageContract.QuantityInterval interval) {
-        assertEquals(0, ordinal);
-        assertEquals(left.eventTime(), interval.start());
-        assertEquals(right.eventTime(), interval.end());
-      } else {
-        assertEquals(1, ordinal);
-        assertEquals(right.eventTime(), ((IntervalCoverageContract.CoverageBoundary) entry).closedThrough());
-      }
-      return new Transfer(record, Math.max(publication, current.received()));
+  /** 只读比对真实接管原件与两端测点。接管时刻取来源实收时刻与严格发布进度的较晚值。 */
+  private static void checkPair(Measurement before, Measurement right, List<EventRecord> pair) {
+    assertTrue(before.sequence() < right.sequence());
+    assertTrue(before.received() <= right.received());
+    for (var original : pair) {
+      assertEquals(millis(right.event().eventTime()) + 1, millis(original.eventTime()));
+      RECORDS.requireContract(original, IntervalCoverageContract.contract());
     }
-
-    EventRecord publish() {
-      if (millis(original.eventTime()) == received) return original;
-      var v = original.value();
-      var republished = new OutputRecord(v.recordKind(), v.entityKey(), time(received), v.payload(), v.quality(), v.change());
-      // 重发信封另有稳定身份，不能让同一个传输 ID 指向不同原文。原始业务区间 ID 保持不变。
-      var trace = new TreeMap<>(original.trace());
-      trace.put("original", original.eventId());
-      var event = new EventRecord(id("republished-" + original.eventId().value()), republished, trace);
-      RECORDS.requireContract(event, IntervalCoverageContract.contract());
-      return event;
-    }
+    var segment = (IntervalCoverageContract.QuantityInterval) IntervalCoverageContract.read(pair.get(0));
+    var boundary = (IntervalCoverageContract.CoverageBoundary) IntervalCoverageContract.read(pair.get(1));
+    assertEquals(before.event().eventTime(), segment.start());
+    assertEquals(right.event().eventTime(), segment.end());
+    assertEquals(segment.end(), boundary.closedThrough());
   }
 
-  static void shifts(String name, JsonNode sample, Source source, Loaded delta, Loaded shift, Loaded day)
-      throws Exception {
+  static void shifts(String name, JsonNode sample, Source source, Loaded delta, Loaded shift, Loaded day,
+                     OperatorPlanAdmission.Compiled admitted) throws Exception {
     var exchange = new Source("meter", 0, 0, source.subject(), source.subject());
     try (var upstream = new Stage(delta, source, true, DAY);
-         var byShift = new Stage(shift, exchange, false, DAY);
-         var direct = new Stage(day, exchange, false, DAY)) {
+         var raw = new Stage(shift, exchange, false, DAY);
+         var rawDay = new Stage(day, exchange, false, DAY);
+         var delivery = new ReportExchange(admitted, delta, shift, day)) {
+      upstream.producer = delivery;
+      var byShift = delivery.shift;
+      var direct = delivery.day;
       Measurement previous = null;
       int order = 0, late = 0;
       OutputRecord first = null;
+      String afterCutoff = null;
       for (var action : sample.get("actions")) {
         assertEquals(++order, action.get("order").asInt());
         long at = action.get("at").asLong() * 1000;
         if (action.has("sample")) {
           var right = upstream.measure(source, action, false);
-          var pair = right.outputs();
-          assertEquals(previous == null ? 0 : 2, pair.size());
-          for (int i = 0; i < pair.size(); i++) {
-            var transfer = Transfer.create(previous, right, i, order);
-            var event = transfer.publish();
-            if (event != transfer.original()) {
-              // 原样转发必须实测 LATE。保留原件，另验证按接管时刻显式再发布的受控试验。
-              assertEquals("shifts-late", name);
-              assertEquals(29160000, at);
-              assertEquals(28800001, millis(transfer.original().eventTime()));
-              byShift.send(transfer.original(), at, Decision.LATE);
-              assertEquals(transfer.original().eventId(), event.trace().get("original"));
-              assertEquals(transfer.original().payload(), event.payload());
-              if (i == 0) System.out.println("raw=LATE publication=28800001 cutoff=29100000 received=" + at
-                  + " from=" + event.trace().get("left").value() + " to=" + event.trace().get("right").value()
-                  + " takeover=" + previous.sequence() + "/" + right.sequence()
-                  + " trigger=" + event.trace().get("trigger").value());
-              late++;
+          assertEquals(previous == null ? 0 : 2, right.outputs().size());
+          if (previous != null) {
+            long published = millis(right.outputs().get(0).value().eventTime());
+            long taken = Math.max(published, right.received());
+            var originals = byShift.take(right.outputs(), taken);
+            assertEquals(originals, direct.take(right.outputs(), taken));
+            checkPair(previous, right, originals);
+            // 兼容路径仍以不同位置重送同一原件。原样迟到会打断班报连续前缀，不能跳过缺口继续结班。
+            for (var original : originals) {
+              for (int copy = 0; copy < 2; copy++) {
+                rawDay.send(original, taken, Decision.BUFFERED);
+                if (published == taken && late == 0) raw.send(original, taken, Decision.BUFFERED);
+              }
             }
-            byShift.send(event, transfer.received(), Decision.BUFFERED);
-            byShift.send(event, transfer.received(), Decision.BUFFERED);
-            direct.send(transfer.original(), transfer.received(), Decision.BUFFERED);
-            direct.send(transfer.original(), transfer.received(), Decision.BUFFERED);
+            if (published < taken) {
+              assertEquals("shifts-late", name);
+              assertEquals(29160000, taken);
+              assertEquals(28800001, published);
+              assertEquals(first, byShift.results.get(0));
+              assertEquals(1, byShift.results.size());
+              for (var original : originals) {
+                raw.send(original, taken, Decision.LATE);
+                late++;
+              }
+              afterCutoff = string(originals.get(0).payload(), "intervalId");
+              System.out.println("raw=LATE,LATE from=" + previous.event().eventId().value()
+                  + " to=" + right.event().eventId().value()
+                  + " upstream=" + previous.sequence() + "/" + right.sequence()
+                  + " originals=" + originals.stream().map(r -> r.eventId().value()).toList());
+            }
           }
           previous = right;
         } else {
           assertEquals("deadline", action.get("action").asString());
           long end = action.get("end").asLong() * 1000;
-          assertEquals(end + 5 * MINUTE, at);
-          byShift.apply(byShift.ingress.seal(at, at), Decision.CONTROL);
+          byShift.seal(end, at);
+          if (late == 0) {
+            raw.apply(raw.ingress.seal(at, at), Decision.CONTROL);
+            assertEquals(byShift.results, raw.results);
+          }
           if (end == SHIFT) {
             first = byShift.results.get(0);
             assertEquals(1, byShift.state.timers());
             assertTrue(direct.results.isEmpty());
             assertTrue(direct.state.items() > 0);
             upstream.interrupt();
-            byShift.interrupt();
-            direct.interrupt();
+            byShift.restart();
+            direct.restart();
           }
-          if (end == DAY) direct.apply(direct.ingress.seal(at, at), Decision.CONTROL);
+          if (end == DAY) {
+            direct.seal(end, at);
+            rawDay.apply(rawDay.ingress.seal(at, at), Decision.CONTROL);
+            assertEquals(direct.results, rawDay.results);
+          }
         }
       }
+      delivery.rejectMismatch();
       assertEquals(name.equals("shifts-late") ? 2 : 0, late);
+      if (afterCutoff != null) {
+        var evidence = byShift.rows("intervalEvidence");
+        assertEquals(1, evidence.size());
+        assertEquals(afterCutoff, string(evidence.get(0), "intervalId"));
+        assertEquals("FINALIZED", string(evidence.get(0), "reason"));
+      }
       assertEquals(first, byShift.results.get(0));
       assertEquals(0, byShift.state.items() + direct.state.items() + byShift.state.timers() + direct.state.timers());
       verify(name, source, byShift, direct);
     }
   }
 
-  private static void verify(String name, Source source, Stage shift, Stage day) throws Exception {
+  private static void verify(String name, Source source, ReportExchange.Lane shift, ReportExchange.Lane day)
+      throws Exception {
     var periods = shift.rows("periodFinal");
     var direct = day.rows("periodFinal");
     var evidence = shift.rows("intervalEvidence");
@@ -381,6 +378,7 @@ public final class JointReplay {
          var day = probe.plan(REPORT, View.NATURAL_DAY); var power = probe.power(900000);
          var shortPower = probe.power(600000)) {
       assertEquals(delta.node().outputContracts().get("out"), shift.input());
+      var admitted = new ReportAdmission().compile(delta, shift, day, points);
       assertEquals(shift.input(), day.input());
       assertEquals(power.node().outputContracts(), shortPower.node().outputContracts());
       probe.rejectPower(REPORT, power.node().outputContracts().get("out"));
@@ -391,9 +389,10 @@ public final class JointReplay {
         for (var origin : List.of("local", "external")) {
           var source = Source.bind(sources, origin, sample);
           if (name.equals("half-hour")) compare(sample, source, delta, power, shortPower);
-          else shifts(name, sample, source, delta, shift, day);
+          else shifts(name, sample, source, delta, shift, day, admitted);
         }
       }
+      System.out.println("rejected: wrong archive, producer, target, grant, owner, seal, cross-inbox frame, altered source");
     }
   }
 }

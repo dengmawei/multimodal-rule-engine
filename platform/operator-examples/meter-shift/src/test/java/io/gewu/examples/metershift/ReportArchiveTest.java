@@ -92,7 +92,8 @@ class ReportArchiveTest {
         .getMethod("input", boolean.class, String.class).invoke(null, true, "kWh");
     if (power) contract = (EventContract) loader.loadClass("io.gewu.examples.power.PowerPlanner")
         .getMethod("input").invoke(null);
-    var planned = run(manifest.backend(), jar, request.resolve(id(name + "-resolve"), ports.ports(), inputs(contract)));
+    var inbound = view == null ? inputs(contract) : reportInput(context.nodeId(), contract);
+    var planned = run(manifest.backend(), jar, request.resolve(id(name + "-resolve"), ports.ports(), inbound));
     assertEquals("OK", planned.code());
     var node = planned.resolved();
     assertEquals(digest, node.packageDigest());
@@ -110,6 +111,11 @@ class ReportArchiveTest {
     var factory = (OperatorFactory) loader.loadClass(manifest.backend().factoryClass()).getConstructor().newInstance();
     assertSame(loader, factory.getClass().getClassLoader());
     return new Loaded(loader, node, factory, contract, resources);
+  }
+
+  static InputContracts reportInput(Identity report, EventContract contract) {
+    return new InputContracts(Map.of("in", List.of(new InputContracts.Binding(
+        id("delta-" + report.value()), id("delta"), "out", contract))));
   }
 
   /** 按积分精确包实际输出尝试解析班报入口，证明不能通过改名将周期终值追加成原始量。 */
