@@ -107,6 +107,9 @@ public final class ScenarioForms {
   }
 
   /** 换组只继承原算子参数。丢弃成员、日历、布局、结果目标和原引用，按新范围重建。 */
+  static final Edge ALARM_EDGE = new Edge("condition.in", new Endpoint("source", "out"), new Endpoint("condition", "in"));
+  static String terminal(Kind kind) { return kind == Kind.ALARM ? "count" : "equal"; }
+
   static final Edge SOURCE_EDGE = new Edge("window.in", new Endpoint("source", "out"), new Endpoint("window", "in"));
 
   static Form build(String space, JsonNode request, PreparedGraphSnapshot template, ScenarioAssets assets,
@@ -148,8 +151,8 @@ public final class ScenarioForms {
       var binding = source.binding();
       nodes.add(Map.of("nodeId", "source", "operatorType", binding.operatorType(), "packageDigest", binding.digest(),
           "catalogGeneration", Long.toString(binding.generation()), "configJson", source.configJson()));
-      links.add(SOURCE_EDGE);
-      terminals.add(Map.of("nodeId", "equal", "portId", "out", "mode", "DISCARD_AUDITED"));
+      links.add(kind == Kind.ALARM ? ALARM_EDGE : SOURCE_EDGE);
+      terminals.add(Map.of("nodeId", terminal(kind), "portId", "out", "mode", "DISCARD_AUDITED"));
     }
     var scope = new Scope(selection, assets.groupRevision(), assets.bindingDigest(), assets.calendar(), 0, List.of());
     var input = input(string(request, "saveId"), string(request, "expectedRevision"), string(request, "title"),

@@ -18,6 +18,33 @@ final class SamplingProgress {
   static ManagedStageSession window(ManagedRunLifecycle runs, PartitionAuthority partitions,
       PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
       Scope scope, EventChannel.Start start, EventChannel.Result result) {
+    var config = ready.command().plan().nodes().get(1).resolved().canonicalConfig().value();
+    var definition = (PublicValue.ObjectValue) config.values().get("window");
+    long end = Long.parseLong(((PublicValue.TextValue) definition.values().get("endMillis")).value());
+    require(start.marks().stream().allMatch(mark -> mark.throughMillis() == end), "OBSERVATION_SCOPE_MISMATCH");
+    long cutoff = start.marks().stream().mapToLong(EventChannel.Mark::plannedMillis).max().orElseThrow();
+    return event(runs, partitions, observations, source, ready, scope, start.host(), start.writers(),
+        start.storage().sourcePartition(), result.nextOffset(), result.stages(), result.lanes(),
+        result.started(), result.observed(), cutoff, null, Map.of());
+  }
+
+  /** 严格统计按最慢成员的已核实进度展示。空读、单台超前和漏报都不能补出整组最终进度。 */
+  static ManagedStageSession alarm(ManagedRunLifecycle runs, PartitionAuthority partitions,
+      PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
+      Scope scope, AlarmChannel.Start start, AlarmChannel.Result result) {
+    var progress = new HashMap<Identity, Long>();
+    for (var mark : start.marks()) progress.put(new Identity(mark.member()), mark.throughMillis());
+    return event(runs, partitions, observations, source, ready, scope, start.host(), start.writers(),
+        start.storage().sourcePartition(), result.nextOffset(), result.stages(), result.lanes(),
+        result.started(), result.observed(), null, Collections.min(progress.values()), progress);
+  }
+
+  private static ManagedStageSession event(ManagedRunLifecycle runs, PartitionAuthority partitions,
+      PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
+      Scope scope, WorkerPreparation.IdentityProof host, List<SamplingChannel.Writer> writers,
+      int partition, long nextOffset, List<SamplingChannel.Stage> stages, List<SamplingChannel.Lane> sourceLanes,
+      long started, long finished, Long cutoff, Long through, Map<Identity, Long> progress) {
+    boolean strict = AlarmPlan.uses(ready.command().plan());
     var parent = ready.current().state();
     var tenant = parent.scope();
     var owner = new PointRunObservations.Scope(tenant.tenant(), tenant.org(), tenant.space(), tenant.service());
@@ -27,26 +54,25 @@ final class SamplingProgress {
     members.add(snapshot.ref().groupId());
     var stream = snapshot.stream().ref();
     var raw = source == null ? null : source.backup(tenant.space(), stream.sourceInstanceId().value());
-    var backup = raw == null || !raw.query().workerId().equals(start.host().workerId())
+    var backup = raw == null || !raw.query().workerId().equals(host.workerId())
         ? null : new StageProgress.Backup(raw, null);
-    var config = ready.command().plan().nodes().get(1).resolved().canonicalConfig().value();
+    var config = ready.command().plan().nodes().get(strict ? 4 : 1).resolved().canonicalConfig().value();
     var definition = (PublicValue.ObjectValue) config.values().get("window");
     long begin = Long.parseLong(((PublicValue.TextValue) definition.values().get("startMillis")).value());
     long end = Long.parseLong(((PublicValue.TextValue) definition.values().get("endMillis")).value());
     long observed = System.currentTimeMillis();
-    long cutoff = start.marks().stream().mapToLong(EventChannel.Mark::plannedMillis).max().orElseThrow();
-    require(start.marks().stream().allMatch(mark -> mark.throughMillis() == end)
-        && cutoff <= observed && result.observed() <= observed && result.started() <= result.observed(),
-        "OBSERVATION_SCOPE_MISMATCH");
+    require(finished <= observed && started <= finished && (strict
+        ? through != null && through >= end && progress.keySet().equals(Set.copyOf(snapshot.members()))
+        : cutoff != null && cutoff >= end && cutoff <= observed), "OBSERVATION_SCOPE_MISMATCH");
     var session = new ManagedStageSession(runs, partitions, observations, owner, scope, graph,
         new Identity(parent.run().version()), members, Set.of(stream.sourceInstanceId()), Set.of(), null, null);
     try {
       var codec = new RuntimeJsonCodec();
-      for (var stage : result.stages()) {
+      for (var stage : stages) {
         var head = stage.head();
         var frame = codec.read(stage.evidence().frame(), RuntimeCommit.class);
         require(codec.reference(frame).equals(head) && !frame.calculations().isEmpty(), "COMPUTE_HEAD_MISMATCH");
-        var writer = start.writers().stream().filter(w -> w.origin().partition().equals(head.partition()))
+        var writer = writers.stream().filter(w -> w.origin().partition().equals(head.partition()))
             .findFirst().orElseThrow();
         var authority = new RuntimeCommit.Authority(head, writer.epoch(), writer.permit(),
             Map.of(new Identity("input"), stage.next()), writer.format(), null);
@@ -59,24 +85,28 @@ final class SamplingProgress {
         if ("source".equals(compute.stageId())) {
           var devices = new HashSet<>(snapshot.members());
           var lanes = new ArrayList<StageProgress.Lane>();
-          for (var lane : result.lanes()) {
+          for (var lane : sourceLanes) {
             var member = new Identity(lane.branch());
             require(devices.remove(member) && snapshot.bindings().get(member).deviceId().value().equals(lane.device())
-                && lane.next() == result.nextOffset() && lane.partition() == start.storage().sourcePartition(),
+                && lane.next() == nextOffset && lane.partition() == partition,
                 "OBSERVATION_SCOPE_MISMATCH");
-            if (lane.branch().equals(context.objectId()))
+            if (strict) require(!lane.blocking() && Objects.equals(lane.progress(), progress.get(member)),
+                "MARKER_RECEIPT_MISMATCH");
+            if (strict || lane.branch().equals(context.objectId()))
               lanes.add(new StageProgress.Lane(lane.partition(), lane.device(), lane.next(), lane.firstReceivedAt(),
                   lane.progress(), lane.idle(), lane.blocking()));
           }
           require(devices.isEmpty(), "OBSERVATION_SCOPE_MISMATCH");
           input = new StageProgress.Source(stream.spaceId().value(), stream.sourceInstanceId().value(),
               stream.streamId().value(), stream.streamRevision().value(), stream.parserRevision().value(),
-              context.objectId(), context.objectId(), RuntimeWindow.Policy.TIMELY, lanes, null);
+              context.objectId(), context.objectId(), strict ? RuntimeWindow.Policy.STRICT : RuntimeWindow.Policy.TIMELY,
+              lanes, null);
         }
-        var window = new StageProgress.Window(context, Branch.TIMELY, State.FINAL, cutoff, null,
+        var window = new StageProgress.Window(context, strict ? Branch.COMPLETE : Branch.TIMELY,
+            State.FINAL, cutoff, through,
             Commit.COMMITTED, List.of());
-        var timers = StageProgress.Timers.from(frame.pendingActions(), null, result.observed());
-        session.record(start.host(), authority, new StageProgress(window, input, compute, timers,
+        var timers = StageProgress.Timers.from(frame.pendingActions(), null, finished);
+        session.record(host, authority, new StageProgress(window, input, compute, timers,
             null, List.of(), backup));
       }
       return session;

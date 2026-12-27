@@ -168,7 +168,8 @@ public final class ManagedRunCommands {
     Command command;
     if (prior != null) command = prior.command();
     else if (sampling != null && input.operation() == Operation.START
-        && ("stage-planner-v1".equals(scope.rules().value()) || EventPlan.RULE.equals(scope.rules())))
+        && ("stage-planner-v1".equals(scope.rules().value())
+            || EventPlan.RULE.equals(scope.rules()) || AlarmPlan.RULE.equals(scope.rules())))
       return receipt(sampling.start(bearer, scope, actor, request, input, authorized.expiresAt()));
     else if (input.operation() == Operation.REVOKE)
       command = new Command(scope, request, Long.parseLong(input.revision()), Operation.REVOKE, null, null,

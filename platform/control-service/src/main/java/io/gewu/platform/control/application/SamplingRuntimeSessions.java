@@ -7,7 +7,8 @@ import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.plan.WorkerPreparation;
 import io.gewu.platform.plan.EventChannel;
-import io.gewu.platform.plan.EventPlan;
+import io.gewu.platform.plan.AlarmPlan;
+import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.WorkerPreparationCodec;
@@ -37,6 +38,10 @@ public final class SamplingRuntimeSessions {
   private final Map<Scope, State> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Result> results = new ConcurrentHashMap<>();
+  private record AlarmRun(SamplingChannel.Storage route, AlarmDispatch.Approval approval, AlarmChannel.Start start) {}
+  private final Supplier<AlarmDispatch.Approval[]> markers;
+  private final Map<Scope, AlarmRun> alarms = new ConcurrentHashMap<>();
+  private final Map<Scope, AlarmChannel.Result> alarmResults = new ConcurrentHashMap<>();
   private final Supplier<EventDispatch.Approval[]> cutoffs;
   private record Dispatch(SamplingChannel.Storage route, EventDispatch.Approval approval, EventChannel.Start start) {}
   private final Map<Scope, Dispatch> events = new ConcurrentHashMap<>();
@@ -48,7 +53,9 @@ public final class SamplingRuntimeSessions {
                                  Supplier<SourceObservation> source,
                                  io.gewu.platform.control.domain.SampleResultPolicy fields,
                                  Supplier<SamplingChannel.Storage[]> channels,
-                                 Supplier<EventDispatch.Approval[]> cutoffs) {
+                                 Supplier<EventDispatch.Approval[]> cutoffs,
+                                 Supplier<AlarmDispatch.Approval[]> markers) {
+    this.markers = markers;
     this.cutoffs = cutoffs;
     this.observations = observations;
     this.source = source;
@@ -64,20 +71,25 @@ public final class SamplingRuntimeSessions {
   /** 先取固定 Worker 的实际编码声明，再被动预留，第二次独立回读持久原点。此阶段没有写权。 */
   private Prepared reserve(SamplingRuntimePlanner.Candidate candidate, Identity version) {
     var ready = candidate.ready();
-    if (EventPlan.uses(ready.command().plan())) {
+    if (SamplingProtection.auditOnly(ready.command().plan())) {
+      boolean alarm = AlarmPlan.uses(ready.command().plan());
       var key = new EventChannel.Key(ready.worker().identity(), ready.command());
       var format = worker.format(key);
       require(key.host().sdkDigest().equals(format.packageDigest().value()), "SDK_MISMATCH");
       var plan = candidate.compiled();
       var snapshot = (AssetBindingSnapshot) ready.inputs().binding();
-      var request = new EventChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
-          plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
-          snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
-          candidate.profile().capacity());
-      var prepared = worker.reserve(request);
+      var prepared = alarm
+          ? worker.reserve(new AlarmChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()))
+          : worker.reserve(new EventChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()));
       prepared.receipt().require(key.command());
       require(WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(prepared.receipt().state())
-          && key.host().equals(prepared.reservation().session()) && prepared.origins().size() == 3
+          && key.host().equals(prepared.reservation().session()) && prepared.origins().size() == (alarm ? 5 : 3)
           && prepared.origins().stream().allMatch(row -> format.equals(row.format()))
           && prepared.equals(worker.origins(key)), "PARTITION_RESTORE_MISMATCH");
       return Prepared.event(prepared);
@@ -103,6 +115,11 @@ public final class SamplingRuntimeSessions {
     if (active.stopped().get() || System.currentTimeMillis() >= active.until()) return false;
     var policy = host.policy(active.scope(), active.actor());
     var dispatch = dispatched.get(active.scope());
+    var alarm = alarms.get(active.scope());
+    if (alarm != null && (alarm.start().until() <= System.currentTimeMillis()
+        || !alarm.route().equals(storage(active.scope()))
+        || !alarm.approval().equals(AlarmDispatch.approved(markers.get(), active.scope(), alarm.route()))))
+      return false;
     var event = events.get(active.scope());
     if (event != null && (event.start().until() <= System.currentTimeMillis()
         || !event.route().equals(storage(active.scope()))
@@ -114,7 +131,7 @@ public final class SamplingRuntimeSessions {
   }
 
   private void release(SamplingLifecycle.Ready ready) {
-    if (EventPlan.uses(ready.command().plan()))
+    if (SamplingProtection.auditOnly(ready.command().plan()))
       worker.release(new EventChannel.Key(ready.worker().identity(), ready.command()));
     else worker.release(new Key(ready.worker().identity(), ready.command()));
   }
@@ -142,6 +159,8 @@ public final class SamplingRuntimeSessions {
           results.remove(active.scope());
           events.remove(active.scope());
           audited.remove(active.scope());
+          alarms.remove(active.scope());
+          alarmResults.remove(active.scope());
           var original = worker.query(ready.command());
           if (original != null && !WorkerPreparation.Receipt.CLOSED.equals(original.state())) {
             require(original.equals(active.prepared().receipt()), "WORKER_SESSION_CONFLICT");
@@ -239,7 +258,8 @@ public final class SamplingRuntimeSessions {
         "CHANNEL_APPROVAL_REQUIRED");
     synchronized (active) {
       require(live(active), "RUN_PREPARATION_EXPIRED");
-      if (EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
+      if (AlarmPlan.uses(fresh.compiled().graph())) return alarm(active, storage, execute);
+      if (io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
       var dispatch = dispatched.get(scope);
       if (dispatch != null) {
         require(dispatch.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
@@ -293,6 +313,20 @@ public final class SamplingRuntimeSessions {
     }
   }
 
+  private void verifyHeads(Scope scope, WorkerPreparation.IdentityProof host,
+                           List<SamplingChannel.Writer> writers, List<SamplingChannel.Stage> stages) {
+    for (var writer : writers) {
+      var stage = stages.stream().filter(row -> row.head().partition()
+          .equals(writer.origin().partition())).findFirst().orElseThrow();
+      var proof = partitions.latest(scope, host, writer.authority());
+      require(proof.isPresent() && proof.get().outcome() == RuntimeCommit.Outcome.COMMITTED
+          && proof.get().candidate().equals(stage.head())
+          && proof.get().afterPositions().equals(Map.of("input", stage.next()))
+          && proof.equals(partitions.original(scope, host, writer.authority(), stage.head())),
+          "CHANNEL_RECEIPT_MISMATCH");
+    }
+  }
+
   /** 截止和写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
   private EventChannel.Result window(Active active, SamplingChannel.Storage storage, boolean execute) {
     fields.requireField("mean");
@@ -317,16 +351,7 @@ public final class SamplingRuntimeSessions {
     require(live(active), "RUN_PREPARATION_EXPIRED");
     require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
         && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
-    for (var writer : start.writers()) {
-      var stage = result.stages().stream().filter(row -> row.head().partition()
-          .equals(writer.origin().partition())).findFirst().orElseThrow();
-      var proof = partitions.latest(scope, start.host(), writer.authority());
-      require(proof.isPresent() && proof.get().outcome() == RuntimeCommit.Outcome.COMMITTED
-          && proof.get().candidate().equals(stage.head())
-          && proof.get().afterPositions().equals(Map.of("input", stage.next()))
-          && proof.equals(partitions.original(scope, start.host(), writer.authority(), stage.head())),
-          "CHANNEL_RECEIPT_MISMATCH");
-    }
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
     var summary = new EventChannel.Result(result.request(), result.nextOffset(),
         result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
         List.of(), result.values().stream().map(fields::projectPayload).toList(),
@@ -341,6 +366,51 @@ public final class SamplingRuntimeSessions {
     var active = sessions.get(start.receipt().commandId());
     if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
     var dispatched = events.get(active.scope());
+    if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    return new Reply(digest, null);
+  }
+
+  /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
+  private AlarmChannel.Result alarm(Active active, SamplingChannel.Storage storage, boolean execute) {
+    fields.requireField("transition");
+    var scope = active.scope();
+    var ready = active.candidate().ready();
+    var prior = alarmResults.get(scope);
+    if (prior != null) return prior;
+    var event = alarms.get(scope);
+    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
+        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    if (event == null) {
+      var approval = AlarmDispatch.approved(markers.get(), scope, storage);
+      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope),
+          storage, approval, active.until());
+      for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      event = new AlarmRun(storage, approval, start);
+      alarms.put(scope, event);
+    }
+    var start = event.start();
+    checkAlarm(start, start.digest());
+    var result = worker.advance(start);
+    require(live(active), "RUN_PREPARATION_EXPIRED");
+    require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
+        && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
+    var summary = new AlarmChannel.Result(result.request(), result.nextOffset(),
+        result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
+        List.of(), result.alarms().stream().map(fields::projectPayload).toList(),
+        result.values().stream().map(fields::projectPayload).toList(),
+        result.late(), result.started(), result.observed());
+    active.attachments().add(SamplingProgress.alarm(runs, partitions, observations.get(), source.get(),
+        ready, scope, start, result));
+    alarmResults.put(scope, summary);
+    return summary;
+  }
+
+  public Reply checkAlarm(AlarmChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
+    var dispatched = alarms.get(active.scope());
     if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
     for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
     return new Reply(digest, null);

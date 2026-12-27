@@ -16,6 +16,12 @@ public interface ScenarioWindowSource {
   Optional<Approval> resolve(String bearer, Identity space, Identity group, Revision groupRevision,
                              PackageDigest bindingDigest) throws InterruptedException;
 
+  /** 窗口试算宿主不自动获得严格告警的来源权。 */
+  default Optional<Approval> alarm(String bearer, Identity space, Identity group, Revision groupRevision,
+                                   PackageDigest bindingDigest) throws InterruptedException {
+    return Optional.empty();
+  }
+
   record Approval(GraphPackageBinding binding, String configJson, Connector connector,
                   AssetBindingSnapshot.SnapshotRef snapshot) {
     public Approval {

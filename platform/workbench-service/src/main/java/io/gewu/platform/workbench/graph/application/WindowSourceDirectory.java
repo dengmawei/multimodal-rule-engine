@@ -11,8 +11,15 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
   public static final String TYPE = "gewu.industrial.window-reading";
   private final GraphSaveCoordinator permissions;
   private final Supplier<String> grants;
+  private final Supplier<String> alarmGrants;
 
   public WindowSourceDirectory(GraphSaveCoordinator permissions, Supplier<String> grants) {
+    this(permissions, grants, () -> "[]");
+  }
+
+  public WindowSourceDirectory(GraphSaveCoordinator permissions, Supplier<String> grants,
+                               Supplier<String> alarmGrants) {
+    this.alarmGrants = alarmGrants;
     this.permissions = permissions;
     this.grants = grants;
   }
@@ -21,23 +28,38 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
                       String groupId, String groupRevision, String bindingDigest,
                       String snapshotRevision, String snapshotDigest, String packageDigest,
                       long generation, String connectorDigest, long expiresAtMillis) {
-    Approval approval() {
+    Approval approval(boolean alarm) {
+      if (alarm && !Objects.equals(snapshotDigest, connectorDigest))
+        throw new IllegalArgumentException("ALARM_SOURCE_MISMATCH");
       var ref = new AssetBindingSnapshot.SnapshotRef(new Identity(spaceId), new Identity(groupId),
           new Revision(snapshotRevision), new PackageDigest(snapshotDigest));
-      var connector = new Connector(new Identity("window-readings"), new PackageDigest(connectorDigest));
-      return new Approval(new GraphPackageBinding(packageDigest, TYPE, generation), "{}", connector, ref);
+      var connector = new Connector(new Identity(
+          alarm ? "group-temperature-snapshot" : "window-readings"), new PackageDigest(connectorDigest));
+      return new Approval(new GraphPackageBinding(packageDigest,
+          alarm ? io.gewu.platform.plan.AlarmPlan.TYPES.get(0) : TYPE, generation), "{}", connector, ref);
     }
   }
 
   @Override
   public Optional<Approval> resolve(String bearer, Identity space, Identity group, Revision revision,
                                     PackageDigest digest) {
+    return resolve(bearer, space, group, revision, digest, false);
+  }
+
+  @Override public Optional<Approval> alarm(String bearer, Identity space, Identity group, Revision revision,
+                                             PackageDigest digest) {
+    return resolve(bearer, space, group, revision, digest, true);
+  }
+
+  private Optional<Approval> resolve(String bearer, Identity space, Identity group, Revision revision,
+                                     PackageDigest digest, boolean alarm) {
+    var invalid = alarm ? "ALARM_SOURCE_DIRECTORY_INVALID" : "WINDOW_SOURCE_DIRECTORY_INVALID";
     Grant[] rows;
     try {
-      rows = Objects.requireNonNull(GraphDocuments.decode(grants.get(), Grant[].class));
-      for (var row : rows) row.approval();
+      rows = Objects.requireNonNull(GraphDocuments.decode((alarm ? alarmGrants : grants).get(), Grant[].class));
+      for (var row : rows) row.approval(alarm);
     } catch (RuntimeException malformed) {
-      throw new GraphException("WINDOW_SOURCE_DIRECTORY_INVALID", 503);
+      throw new GraphException(invalid, 503);
     }
     var scoped = Arrays.stream(rows).filter(row -> space.value().equals(row.spaceId())
         && group.value().equals(row.groupId())).toList();
@@ -49,8 +71,8 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
         && revision.value().equals(row.groupRevision()) && digest.value().equals(row.bindingDigest())
         && row.expiresAtMillis() > System.currentTimeMillis()).toList();
     if (matches.isEmpty()) throw new GraphException("ACCESS_DENIED", 403);
-    if (matches.size() != 1) throw new GraphException("WINDOW_SOURCE_DIRECTORY_INVALID", 503);
+    if (matches.size() != 1) throw new GraphException(invalid, 503);
 
-    return Optional.of(matches.get(0).approval());
+    return Optional.of(matches.get(0).approval(alarm));
   }
 }
