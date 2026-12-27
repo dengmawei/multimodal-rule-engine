@@ -2,10 +2,25 @@ import {fields,label,millis,requireField,token} from './resource-fields.js';
 
 export const directions={IMPORT:'输入',EXPORT:'输出',NET:'净值'};
 export const owners={SOURCE:'来源已处理',RULE:'规则处理一次'};
+export function emptyPoint(){
+  return {pointId:'',direction:'IMPORT',unit:'',multiplierOwner:'SOURCE',multiplier:'1',
+    objects:[],includes:[],exhaustive:false};
+}
 
 function distinct(ids,path){
   requireField(Array.isArray(ids)&&new Set(ids).size===ids.length,path);
   ids.forEach(id=>token(id,path));
+}
+
+// Java BigDecimal 回写小倍率时可使用科学计数法。用无标度整数与标度核对，不经浮点转换。
+export function multiplierKey(value){
+  const match=typeof value==='string'&&/^(\d+)(?:\.(\d+))?(?:[Ee]([+-]?\d{1,10}))?$/.exec(value);
+  if(!match)return null;
+  const [,whole,fraction='',exponent='0']=match;
+  const digits=(whole+fraction).replace(/^0+/,'');
+  const scale=fraction.length-Number(exponent);
+  if(!digits||scale< -2147483648||scale>2147483647||Math.abs(Number(exponent))>2147483647)return null;
+  return digits+'@'+scale;
 }
 
 export function checkScope(scope){
@@ -23,8 +38,7 @@ export function checkScope(scope){
     requireField(Object.hasOwn(directions,point.direction),path+'/direction');
     label(point.unit,path+'/unit');
     requireField(Object.hasOwn(owners,point.multiplierOwner),path+'/multiplierOwner');
-    const m=point.multiplier;
-    requireField(typeof m==='string'&&/^\d+(\.\d+)?$/.test(m)&&/[1-9]/.test(m),path+'/multiplier','INVALID_MULTIPLIER');
+    requireField(multiplierKey(point.multiplier),path+'/multiplier','INVALID_MULTIPLIER');
     requireField(typeof point.exhaustive==='boolean',path+'/exhaustive');
     distinct(point.objects,path+'/objects');
     requireField(point.objects.length,path+'/objects','EMPTY_COVERAGE');

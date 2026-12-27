@@ -1,6 +1,6 @@
 import {revision} from '../preview/wire-values.js';
 import {checkCalendar} from './production-calendar.js';
-import {checkScope} from './metering-scope.js';
+import {checkScope,multiplierKey} from './metering-scope.js';
 import {fields,label,requireField,token} from './resource-fields.js';
 
 export const calendarKind='PRODUCTION_CALENDAR';
@@ -99,9 +99,10 @@ export function meteringResources(api,target,signal){
   };
 }
 
-// 明确比较写后回读正文。集合的顺序由服务端决定，班次顺序和十进制字符串必须原样一致。
+// 集合的顺序由服务端决定，班次顺序和倍率的数值、标度必须一致。
 export function sameBody(expected,actual){
   const ordered=(key,value)=>{
+    if(key==='multiplier')return multiplierKey(value);
     if(['objects','includes'].includes(key))return [...value].sort();
     if(!value||typeof value!=='object'||Array.isArray(value))return value;
     return Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]]));

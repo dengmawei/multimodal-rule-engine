@@ -86,4 +86,11 @@ test('回读允许集合换序，禁止正文漂移',()=>{
   actual.points[0].multiplier='100';
   assert.equal(sameBody(actual,scope),false);
   assert.equal(sameBody(before,after),false);
+  const small=structuredClone(scope);
+  small.points[0].multiplier='0.00000001230';
+  actual.points[0].multiplier='1.230E-8';
+  checkScope(actual);
+  assert.equal(sameBody(actual,small),true);
+  actual.points[0].multiplier='1.23E-8';
+  assert.equal(sameBody(actual,small),false);
 });
