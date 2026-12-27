@@ -6,7 +6,7 @@ import {once} from 'node:events';
 import {resolve} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 
-const [root,upstream,nginx]=process.argv.slice(2);
+const [root,upstream,nginx,windowMetric]=process.argv.slice(2);
 const sample=JSON.parse(await readFile(resolve(root,'request.json'),'utf8'));
 const {kind,groupId,scopeId,scopeVersion,snapshotDigest}=sample.selection;
 const alarmEvidence=kind==='ALARM' && process.env.ALARM_PROXY_EVIDENCE;
@@ -60,7 +60,7 @@ try{
     if(r.url().includes('/api/workbench/'))console.log(kind,r.status(),new URL(r.url()).pathname);
 
   });
-  try{
+  async function exercise(){
     page.setDefaultTimeout(10000);
     await page.goto(origin+'/?space=plant&view=graph&graph=graph&revision=1');
     await page.getByLabel('空间 ID').fill('plant');
@@ -103,6 +103,11 @@ try{
       const fields=page.locator('.graph-detail .field-list');
       const output=preview.analysis.nodes.find(n=>n.nodeId==='window').ports.find(p=>p.direction==='OUTPUT');
       await expect(fields.first()).toContainText(output.fields[0].path);
+      if(windowMetric){
+        const {verifyWindow}=await import('./window-scenario-proxy.mjs');
+        await verifyWindow({page,origin,g,section,success,button,metric:windowMetric});
+        return;
+      }
       await button('核对可信进度并应用完整策略').click();
       await expect(section).toContainText('编辑 2',{timeout:15000});
       await success();
@@ -155,6 +160,9 @@ try{
       await checkAlarm(page,params,graph,saved,alarmEvidence,browser.version());
     }
     console.log('PASS',kind,browser.version(),'PARTIAL R2 409 GRAPH_PLAN_NOT_VALID');
+  }
+  try{
+    await exercise();
   }catch(error){
     console.error((await page.locator('body').innerText()).slice(0,1200));
     throw error;

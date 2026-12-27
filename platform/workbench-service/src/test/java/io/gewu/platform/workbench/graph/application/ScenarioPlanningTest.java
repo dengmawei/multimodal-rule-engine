@@ -588,6 +588,21 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
     ScenarioPortsBrowserFixture.run(root, savedScenario(kind, original.bindings(), null), request, USER);
   }
 
+  // 只读身份只能取原稿。让预检与保存请求走控制器的授权拒绝路径，不由代理代答。
+  void windowPanel(String metric) throws Exception {
+    var request = request(Kind.WINDOW, "U01", "P1", "P2");
+    var original = draft(request);
+    grant(original);
+    var reader = "Bearer " + "r".repeat(32);
+    var readOnly = new GraphActor("tenant", "org", "plant", "reader", "service", Long.MAX_VALUE, false);
+    when(saves.authorize(reader, "plant", false)).thenReturn(readOnly);
+    when(saves.authorize(reader, "plant", true)).thenThrow(new GraphException("GRAPH_WRITE_FORBIDDEN", 403));
+    when(drafts.snapshot(actor, "graph", REV)).thenReturn(PreparedGraphSnapshot.empty("空白"));
+    when(drafts.snapshot(readOnly, "graph", REV)).thenReturn(PreparedGraphSnapshot.empty("空白"));
+    ScenarioPortsBrowserFixture.run(root, savedScenario(Kind.WINDOW, original.bindings(), null), request,
+        USER, metric, reader);
+  }
+
   private org.springframework.test.web.servlet.MockMvc savedScenario(
       Kind kind, List<GraphPackageBinding> bindings, String expectedId) throws Exception {
     when(saves.submit(eq(USER), eq(actor), expectedId == null ? anyString() : eq(expectedId),
