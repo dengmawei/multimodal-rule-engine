@@ -65,8 +65,13 @@ final class FixtureCatalog {
 
   void add(String name, Role role, Path file, String raw, ResourceSnapshot resource,
            Map<String, String> inputs, boolean replace) throws Exception {
+    addResources(name, role, file, raw, resource == null ? Map.of() : Map.of(resource.resourceId(), resource),
+        inputs, replace);
+  }
+
+  void addResources(String name, Role role, Path file, String raw, Map<Identity, ResourceSnapshot> resources,
+                    Map<String, String> inputs, boolean replace) throws Exception {
     var node = id(name);
-    var resources = resource == null ? Map.<Identity, ResourceSnapshot>of() : Map.of(resource.resourceId(), resource);
     var config = new ConfigurationJsonCodec().canonicalize(raw);
     var bytes = Files.readAllBytes(file);
     if (replace) bytes = AlternatePackage.build(bytes);
@@ -87,7 +92,12 @@ final class FixtureCatalog {
          var owner = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory(root, "planner"))) {
       var manifest = PassiveOperatorLoader.manifest(zip);
       var factory = PassiveOperatorLoader.factory(zip, manifest.backend(), owner);
-      var planner = (OperatorPlanner) factory;
+      // 计量包的规划器与运行工厂分离，按同一份包清单和隔离加载器取材。
+      var loader = factory.getClass().getClassLoader();
+      var typeOfPlanner = Class.forName(manifest.backend().plannerClass(), false, loader).asSubclass(OperatorPlanner.class);
+      assertSame(loader, typeOfPlanner.getClassLoader());
+      var planner = typeOfPlanner.isInstance(factory) ? (OperatorPlanner) factory
+          : typeOfPlanner.getConstructor().newInstance();
       var type = manifest.operatorType();
       var ctx = new ResolveContext(node, REV, resources, capabilities, new ResolveContext.Binding(digest, type, config.fingerprint()));
       var resolved = planner.resolve(ctx, new ConfigView(config.value()), contracts);
