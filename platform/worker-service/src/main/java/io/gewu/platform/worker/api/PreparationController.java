@@ -126,7 +126,16 @@ public final class PreparationController {
   public ResponseEntity<EventChannel.Result> advanceEvent(HttpServletRequest request) throws Exception {
     var start = readAsync(request, EventChannel.Start.class);
     var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
-    return reply(200, session().events().advance(start, local));
+    try {
+      return reply(200, session().events().advance(start, local));
+    } catch (Exception error) {
+      // 整机联验只保留错误类型和内部失败位置。输入、会话凭据和异常正文不得写入日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("EVENT_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
   }
 
   @PostMapping(path="/event/format", consumes="application/json")

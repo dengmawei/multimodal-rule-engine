@@ -59,6 +59,23 @@ def binding(snapshot, revision):
     return "sha256:" + digest("".join(f"{len(v)}:{v}" for v in parts).encode())
 
 
+def authorization(api, tokens, snapshot, space, source):
+    ref = snapshot["ref"]
+    directory = json.loads(request(api, "/api/control/spaces/" + space + "/assets",
+                                  headers={"Authorization": "Bearer " + tokens["reviewer"]}))
+    group, = [g for g in directory["groups"] if g["groupId"] == ref["groupId"]]
+    check(group["members"] == snapshot["members"], "membership changed after snapshot")
+    revision = group["revision"]
+    proof = binding(snapshot, revision)
+    grant = dict(tenantId="local", orgId="lab", spaceId=space, actorId="reviewer", groupId=ref["groupId"],
+                 groupRevision=revision, bindingDigest=proof, snapshotRevision=ref["revision"],
+                 snapshotDigest=ref["contentDigest"], packageDigest=source["packageDigest"],
+                 generation=int(source["catalogGeneration"]), connectorDigest="sha256:" + digest(encode(
+                     snapshot["stream"]["ref"]).encode()), expiresAtMillis=int(time.time()*1000) + 900000)
+    clock = dict(spaceId=space, bindingDigest=proof, progress="NONE", reliableCutoff=True, capabilities=CAPS)
+    return grant, clock
+
+
 def exercise(env):
     archives = list(packages())
     db, asset = mysql(env, acquisition=True)
@@ -76,20 +93,9 @@ def exercise(env):
     api = start_control(env, registry, db, space, endpoint, topic, tokens)
     snapshot = prepare_assets(env, api, space, tokens, topic, asset)
     ref = snapshot["ref"]
-    source = pins["window-reading"]
-    directory = json.loads(request(api, "/api/control/spaces/" + space + "/assets",
-                                  headers={"Authorization": "Bearer " + tokens["reviewer"]}))
-    group, = [g for g in directory["groups"] if g["groupId"] == ref["groupId"]]
-    check(group["members"] == snapshot["members"], "membership changed after snapshot")
-    revision = group["revision"]
-    proof = binding(snapshot, revision)
+    grant, clock = authorization(api, tokens, snapshot, space, pins["window-reading"])
+    proof, revision = grant["bindingDigest"], grant["groupRevision"]
     env.record("approvedSource", groupRevision=revision, snapshotRevision=ref["revision"], bindingDigest=proof)
-    grant = dict(tenantId="local", orgId="lab", spaceId=space, actorId="reviewer", groupId=ref["groupId"],
-                 groupRevision=revision, bindingDigest=proof, snapshotRevision=ref["revision"],
-                 snapshotDigest=ref["contentDigest"], packageDigest=source["packageDigest"],
-                 generation=int(source["catalogGeneration"]), connectorDigest="sha256:" + digest(encode(
-                     snapshot["stream"]["ref"]).encode()), expiresAtMillis=int(time.time()*1000) + 900000)
-    clock = dict(spaceId=space, bindingDigest=proof, progress="NONE", reliableCutoff=True, capabilities=CAPS)
     trial = env.root / "isolated"
     trial.mkdir()
     for key, _, data in archives:
@@ -161,8 +167,43 @@ gewu.isolated-trial.enabled=true
     env.record("trial", report=report["data"], script=digest(SAMPLE.read_bytes()), formal=False)
 
 
+def audit(env, control, api, space, tokens, operation, signed, view, marks):
+    from decimal import Decimal
+    env.record("cutoffs", marks=marks, through=10000, sourceOffsets=[0, 1, 2, 3])
+    try:
+        result = control("/channel", b"")
+    except Exception:
+        env.record("channelFailure", original=control("/commands/prepare")["result"], revision=control("")["revision"])
+        raise
+    env.record("channel", **result)
+    check(result == control("/channel") and signed == control("/commands/prepare"), "unknown original")
+    stages = result["stages"]
+    check(result["nextOffset"] == 4 and result["late"] == 1 and len(stages) == 3
+          and {s["head"]["partition"]["stageId"]["value"]: s["next"] for s in stages}
+          == {"source": 6, "window": 6, "equal": 2}, "incomplete window")
+    events = [json.loads(event) for event in result["values"]]
+    means = [event["value"]["payload"]["data"]["values"] for event in events]
+    check(len(means) == 1 and set(means[0]) == {"mean"}
+          and Decimal(means[0]["mean"]["data"]["value"]) == Decimal(26), "wrong timely mean or exposed fields")
+    path = "/api/control/spaces/" + space + "/runs/" + operation + "/progress"
+    progress = json.loads(request(api, path, headers={"Authorization": "Bearer " + tokens["reviewer"]}))
+    points = [item["progress"] for item in progress["items"]]
+    check(len(points) == 3 and not progress["truncated"] and not progress["hasMore"]
+          and {s["compute"]["stageId"]: int(s["compute"]["committed"]) for s in points}
+          == {s["head"]["partition"]["stageId"]["value"]: int(s["head"]["commitSeq"]) for s in stages}
+          and all(not s["targets"] and not s["compute"].get("unresolved") for s in points), "window progress")
+    env.record("progress", **progress)
+    path = "/commands/revoke"
+    stop = control(path, dict(revision=view["revision"], operation="REVOKE", version=None,
+                              fingerprint=None, confirmed=True))
+    check(control(path) == stop and stop["result"] == "INTERRUPTED" and control("")["interrupted"]
+          and control("/commands/prepare") == signed, "revoke changed original decision")
+    env.record("verified", mean=26, late=1, mode="DISCARD_AUDITED", deliveryVerified=False, revoked=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--boundaries", action="store_true", help="核对告警和计量的缺进度拒绝")
     for name in ("mysql", "nacos", "minio", "kafka", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
@@ -172,7 +213,11 @@ if __name__ == "__main__":
         env = Environment(Path(root), args)
         env.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
         try:
-            exercise(env)
+            if args.boundaries:
+                import event_boundaries
+                event_boundaries.exercise(env)
+            else:
+                exercise(env)
         except Exception:
             for log in env.root.glob("*.log"):
                 errors = re.findall(r"\b[\w.]+(?:Exception|Error)\b|\b[A-Z]+(?:_[A-Z]+){2,}\b",

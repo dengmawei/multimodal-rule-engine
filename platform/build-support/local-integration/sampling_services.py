@@ -155,7 +155,14 @@ def modes(tools):
 
 def exercise(env):
     managed, channel = modes(env.tools)
-    db, _ = mysql(env, acquisition=True)
+    window = SCENARIO == "WINDOW"
+    caps, limits = CAPS, PROFILE
+    if window:
+        import window_services as windows
+        caps = windows.CAPS
+        limits = PROFILE | dict(formats=[dict(kind="VALUE", codec="public-value-json", version="1")],
+                                capacity=PROFILE["capacity"] | dict(partitionTimers=256, memberTimers=64))
+    db, asset = mysql(env, acquisition=True)
     if channel and getattr(env.tools, "redis", None):
         from storage import cache
         cache(env)
@@ -167,7 +174,7 @@ def exercise(env):
     space = "space-" + digest(b"5:local3:lab")
     registry = Registry(env)
     identity, tokens = identities(env, acquisition=True, admission=True)
-    archives = list(packages())
+    archives = list(windows.packages() if window else packages())
     env.tools.trusted_archives = archives
     package, settings, files = start_package(env, registry, db, space, identity)
     installed = install_archives(package, tokens["editor"], space, archives)
@@ -175,7 +182,7 @@ def exercise(env):
     env.record("installed", packages=pins)
 
     worker_key, bridge = secret(), secret()
-    extra, creds = receivers(env, [("A", "7", 1 if channel else 0)])
+    extra, creds = ("", {}) if window else receivers(env, [("A", "7", 1 if channel else 0)])
     control_connections = {}
     archive = None
     backup = {}
@@ -188,12 +195,13 @@ def exercise(env):
     worker_connections = {}
     channel_config = ""
     if channel:
-        control_connections = {"worker.timeout-millis": 60000, "sample.result-fields": "payload.value"}
+        control_connections = {"worker.timeout-millis": 60000,
+                               "sample.result-fields": "payload.mean" if window else "payload.value"}
         journal = "journal-" + env.id
         admin.create_topics([NewTopic(journal, 16, 1, config={
             "cleanup.policy": "delete", "retention.ms": "-1", "retention.bytes": "-1"})])[journal].result(30)
         journal_id = topic_instance(env, journal)
-        peer = extra.split("gewu.run-start.point-targets=")[1].strip()
+        peer = "[]" if window else extra.split("gewu.run-start.point-targets=")[1].splitlines()[0].strip()
         worker_connections = creds | {"channel.kafka-file": properties(
             env.root / "runtime-broker.properties", {"security.protocol": "PLAINTEXT"}).as_posix()}
         channel_config = f"""gewu.worker-runtime.channel-enabled=true
@@ -216,23 +224,32 @@ gewu.worker-runtime.recovery-bytes=16777216
 """ if managed else ""
     _, worker = registry.service("worker", channel_config + worker_limits + """gewu.worker-preparation.enabled=true
 gewu.worker-preparation.package-service-id=package-service
-gewu.worker-preparation.point-capabilities=""" + ",".join(CAPS) + "\n",
+gewu.worker-preparation.point-capabilities=""" + ",".join(caps) + "\n",
                                  {"gewu.worker-preparation.runtime-file": runtime.as_posix()} | backup)
     identity = worker_host(worker, worker_key)
-    check(set(identity["capabilities"]) == set(CAPS) and identity["availableSlots"] == 1, "wrong host")
+    check(set(identity["capabilities"]) == set(caps) and identity["availableSlots"] == 1, "wrong host")
     api = start_control(env, registry, db, space, endpoint, topic, tokens,
                         extra + f"""gewu.run-start.worker-enabled=true
 gewu.run-start.point-lifecycle-enabled=true
 gewu.run-start.point-execution-owner=worker
-gewu.run-start.sampling-runtime-profile={encode(PROFILE)}
+gewu.run-start.sampling-runtime-profile={encode(limits)}
 gewu.run-start.point-worker-grant={space}/pressure-worker/{identity["identity"]["sdkDigest"]}
 """, {"workbench.token": bridge, "worker.token": worker_key, "worker.origin": f"http://{HOST}:{worker}",
       "request.timeout-millis": 60000} | creds | control_connections)
     control_process = env.children[-1]
-    directory, ref = assets(api, tokens, topic, space)
-    env.record("snapshot", directoryRevision=directory, ref=ref)
-    rows = targets(space)
-    write(Path(files["gewu.graph-workbench.profile-file"]), encode(profile(space, ref, pins, rows)))
+    if window:
+        rows = []
+        snapshot = windows.prepare_assets(env, api, space, tokens, topic, asset)
+        ref = snapshot["ref"]
+        source, clock = windows.authorization(api, tokens, snapshot, space, installed["window-reading"])
+        settings += "gewu.graph-workbench.window-source-grants=" + encode([source]) + "\n"
+        settings += "gewu.graph-workbench.scenario-time-grants=" + encode([clock]) + "\n"
+        env.record("snapshot", groupRevision=source["groupRevision"], ref=ref)
+    else:
+        directory, ref = assets(api, tokens, topic, space)
+        env.record("snapshot", directoryRevision=directory, ref=ref)
+        rows = targets(space)
+        write(Path(files["gewu.graph-workbench.profile-file"]), encode(profile(space, ref, pins, rows)))
     proxy = properties(env.root / "proxy.properties", {"service-bearer": tokens["proxy"]})
     process, wb = registry.service("workbench", settings + f"""gewu.t02.proxy-enabled=true
 gewu.t05.proxy-enabled=true
@@ -250,16 +267,20 @@ gewu.run-preparation.enabled=true
     path = "/graphs/" + graph
     selection = dict(kind=SCENARIO, groupId="G1", roles={r: r for r in ROLES}, scopeId=None, scopeVersion=None,
                      snapshotDigest=ref["contentDigest"])
+    if window:
+        selection.update(groupId=ref["groupId"], roles={"temperature": "de"}, snapshotDigest=None)
     form = work(path + "/scenario-forms", dict(selection=selection, saveId="save", expectedRevision="0",
-                title=SCENARIO, template=None, packages={k: v for k, v in pins.items() if k != "gewu.result.publish"}))
+                title=SCENARIO, template=None, packages={k: v for k, v in pins.items() if k not in
+                    ("gewu.result.publish", "gewu.industrial.window-reading")}))
     check(not form["diagnostics"], "form " + str([d["code"] for d in form["diagnostics"]]))
     edit = form["edit"]
     editor = json.loads(edit["editorStateJson"])
-    editor["scenarioPlan"].update(targets=[dict(id=row["id"], bindingRevision="7") for row in rows], editSequence=1)
-    editor["publicationPanel"] = dict(nodeId=OUTPUT, portId="row", selections=[
-        dict(target=row["id"], revision="7", mode="EVERY_RESULT", fields={"value": FIELD},
-             stage="FINAL_ONLY", compare=[], periodMillis=0, repeat=False) for row in rows])
-    edit["editorStateJson"] = encode(editor)
+    if not window:
+        editor["scenarioPlan"].update(targets=[dict(id=row["id"], bindingRevision="7") for row in rows], editSequence=1)
+        editor["publicationPanel"] = dict(nodeId=OUTPUT, portId="row", selections=[
+            dict(target=row["id"], revision="7", mode="EVERY_RESULT", fields={"value": FIELD},
+                 stage="FINAL_ONLY", compare=[], periodMillis=0, repeat=False) for row in rows])
+        edit["editorStateJson"] = encode(editor)
     preview = work(path + "/plan-preview", edit)
     check(preview["scenario"]["status"] == "PRECHECKED" and preview["analysis"]["status"] == "PARTIAL",
           "preview " + str([d["code"] for d in preview["analysis"]["diagnostics"]]))
@@ -268,17 +289,22 @@ gewu.run-preparation.enabled=true
           and work("/graph-save-requests/save") == saved, "original not preserved")
     before = work(path)
     release = path + "/revisions/1/scenario-publication"
-    check(work(release, status=403)["code"] == "SAMPLING_PUBLICATION_DENIED", "missing authorization")
+    approval = "window" if window else "sampling"
+    check(work(release, status=403)["code"] == approval.upper() + "_PUBLICATION_DENIED", "missing authorization")
     env.record("draft", graph=graph, revision="1", status="PARTIAL", unapproved=403)
     # 批准精确主体、快照与图修订。只在独占 Nacos 当前分组发布，重启原工作台读取。
     grant = dict(tenantId="local", orgId="lab", spaceId=space, actorId="reviewer", graphId=graph, graphRevision="1",
                  bindingDigest=editor["scenarioPlan"]["bindingDigest"], snapshotDigest=ref["contentDigest"],
-                 packageDigest=pins["gewu.result.publish"]["packageDigest"],
-                 generation=int(pins["gewu.result.publish"]["catalogGeneration"]), directoryRevision=directory,
-                 createAssets={}, expiresAtMillis=int(time.time()*1000) + 900000)
+                 expiresAtMillis=int(time.time()*1000) + 900000)
+    if window:
+        grant.update(graphDigest="sha256:" + digest(edit["graphJson"].encode()))
+    else:
+        grant.update(packageDigest=pins["gewu.result.publish"]["packageDigest"],
+                     generation=int(pins["gewu.result.publish"]["catalogGeneration"]), directoryRevision=directory,
+                     createAssets={})
     stop(process)
     params = dict(dataId="workbench-service.properties", group=registry.group)
-    content = registry.configs[params["dataId"]] + "gewu.graph-workbench.sampling-publications=" + encode([grant]) + "\n"
+    content = registry.configs[params["dataId"]] + f"gewu.graph-workbench.{approval}-publications=" + encode([grant]) + "\n"
     check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "grant")
     registry.wait_config(params, content)
     env.start("workbench-service", process.args, wb, cwd=env.root / "workbench-service")
@@ -304,7 +330,7 @@ gewu.run-preparation.enabled=true
     check(current["instance"] == "RUNNING" and current["run"]["planFingerprint"] == command["planFingerprint"]
           and current["operationId"] == result["effectiveOperation"], "current run mismatch")
     env.record("activation", scenario=SCENARIO, operationId=current["operationId"], version=current["run"]["version"],
-               dispatchConfirmed=True, deliveryVerified=False)
+               dispatchConfirmed=not window, deliveryVerified=False)
     plan = control("/runtime-plan")
     check(plan["operationId"] == current["operationId"] and plan["version"] == current["run"]["version"]
           and all(plan[k] == command[k] for k in command)
@@ -315,7 +341,7 @@ gewu.run-preparation.enabled=true
         return
 
     # 授权对象必须是刚刚在控制库落定的真实运行号，不能配置通配符。
-    rules = "stage-planner-v1"
+    rules = "managed-window-timely-v1" if window else "stage-planner-v1"
     operation = current["operationId"]
     policy = dict(tenantId="local", orgId="lab", spaceId=space, serviceActor="control",
                   actorId="reviewer", ruleId=rules, runId=operation, operations=["START", "REVOKE"],
@@ -330,9 +356,32 @@ gewu.managed-runs.grants={encode([policy])}
         storage = dict(spaceId=space, runId=operation, planFingerprint=plan["planFingerprint"],
                        clusterId=cluster, sourceTopic=topic, sourcePartition=0, startOffset=0,
                        journalTopic=journal, journalId=journal_id, validMillis=15000,
-                       subscriber=None if REALTIME else "observer-" + env.id,
-                       maxRecords=4 if REALTIME else 2, reserveBytes=16777216)
+                       subscriber=None if REALTIME or window else "observer-" + env.id,
+                       maxRecords=4 if REALTIME or window else 2, reserveBytes=16777216)
         content += "gewu.managed-runs.sampling-channels=" + encode([storage]) + "\n"
+        if window:
+            # 先核实 Kafka 的真实前缀，再按设备签发截止。第四笔在签发后写入，不能改写已定稿结果。
+            writer = Producer({"bootstrap.servers": endpoint})
+            offsets = []
+
+            def append(device, at, value):
+                # 目录声明了双端温度。必须发送完整原报，未绑定的非驱动端不应混入均值。
+                raw = encode(dict(deviceId=device, timestamp=at, properties=dict(de=value, nde=18.0)))
+                writer.produce(topic, raw.encode(), partition=0,
+                               on_delivery=lambda error, record: offsets.append(-1 if error else record.offset()))
+                check(writer.flush(10) == 0, "uncommitted reading")
+
+            append("D1", 0, 10.)
+            append("D2", 0, 40.)
+            append("D1", 9000, 30.)
+            check(offsets == [0, 1, 2], "unverified prefix")
+            issued = int(time.time()*1000)
+            marks = [dict(member=m, nextOffset=3, throughMillis=10000, plannedMillis=issued,
+                          proofId="cutoff-" + env.id + "-" + m) for m in snapshot["members"]]
+            cut = dict(spaceId=space, operationId=operation, fingerprint=plan["planFingerprint"],
+                       sourceTopicId=topic_instance(env, topic), nextOffset=4, marks=marks,
+                       expiresAtMillis=policy["expiresAtMillis"])
+            content += "gewu.managed-runs.event-cutoffs=" + encode([cut]) + "\n"
     check(registry.api("cs/configs", "POST", **params, content=content, type="properties") == b"true", "policy")
     registry.wait_config(params, content)
     env.start("control-service", control_process.args, api, cwd=env.root / "control-service")
@@ -342,7 +391,17 @@ gewu.managed-runs.grants={encode([policy])}
     intent = dict(revision="0", operation="START", confirmed=True, version=plan["version"],
                   fingerprint=plan["compiledFingerprint"])
     path = "/commands/prepare"
-    signed = control(path, intent)
+    try:
+        signed = control(path, intent)
+    except Exception:
+        try:
+            prior = control(path)
+            env.record("prepareFailure", original=prior["result"], revision=control("")["revision"])
+        except AssertionError:
+            missing = call(api, tokens["reviewer"], route + path, status=404)
+            check(missing["code"] == "COMMAND_NOT_OBSERVED", "unverified original")
+            env.record("prepareFailure", original=missing["code"])
+        raise
     check(signed == control(path) and signed["result"] == "START", "not signed")
     view = control("")
     check(view["revision"] == "1" and view["activeVersion"] == plan["version"] and not view["interrupted"]
@@ -352,6 +411,12 @@ gewu.managed-runs.grants={encode([policy])}
                   and int(row["epoch"]) > 0 for row in view["origins"]), "unexpected grant")
     env.record("signed", **signed)
     if not channel:
+        return
+
+    if window:
+        append("D1", 5000, 20.)
+        check(offsets == [0, 1, 2, 3], "unverified late position")
+        windows.audit(env, control, api, space, tokens, operation, signed, view, marks)
         return
 
     # 目标已持久化第一笔 PUT，但主动丢弃回复，允许按原尝试 GET 查证。
@@ -453,13 +518,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("mysql", "nacos", "minio", "kafka", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME"], default="PRESSURE")
+    parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME", "WINDOW"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
     parser.add_argument("--channel", action="store_true")
     parser.add_argument("--redis", type=Path)
     parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     args = parser.parse_args()
     SCENARIO = args.scenario
+    if SCENARIO == "WINDOW" and (not args.channel or args.clickhouse_port):
+        parser.error("WINDOW requires --channel without --clickhouse-port")
     REALTIME = SCENARIO == "REALTIME"
     MEMBERS = ["101", "102"] if REALTIME else ["101"]
     ROLES = ["temp"] if REALTIME else ["inlet", "outlet"]
@@ -477,7 +544,7 @@ if __name__ == "__main__":
             for log in env.root.glob("*.log"):
                 contents = log.read_text(encoding="utf-8", errors="ignore")
                 for stop_reason in re.findall(
-                        r"SAMPLING_CHANNEL_STOPPED [\w$]+ (?:io\.gewu\.platform\.[\w.$]+\([\w.:]+\)|transport)",
+                        r"(?:SAMPLING|EVENT)_CHANNEL_STOPPED [\w$]+ (?:io\.gewu\.platform\.[\w.$]+\([\w.:]+\)|transport)",
                         contents):
                     print(stop_reason, flush=True)
                 failures = re.findall(r"\b[\w.]+(?:Exception|Error)\b|\b[A-Z]+(?:_[A-Z]+){2,}\b",

@@ -51,3 +51,7 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 控制 0c3e59d 和 Worker fb0a3c2 本地联合制品在图 bcc965e5-f632-4ce0-bcd2-e823ad8da006 修订 1、运行 run-9cc1b0a1-66eb-4b92-8c90-53c8f85fc352 上确认 PUBLISH、父 START 和 2/2/1 键的三阶段计划。受管命令 prepare 期望 START，实际 409 RUN_PREPARATION_REQUIRED。原命令分发只识别 stage-planner-v1，未进入窗口预留，未取得任何事件提交证据。此轮父状态 RUNNING 不计作窗口通过。
 
 修复按 EventPlan.RULE 识别已发布窗口。ManagedStartDispatchTest 在控制命令入口分别检查两类 START、原决定查询与同号重试、同号异参冲突、不支持的规则和发布计划错配。EventDispatchTest 另核对过期、歧义、越界、倒退与重复截止证明。
+
+第二轮仍为首版 Worker，运行 run-d309aaf8-c55d-4c4c-b681-fa28388b2a83 的三分区原点已签发，首次 /channel 返回 400 WORKER_REQUEST_INVALID，原 prepare 再查为 START，修订 1。登记流要求 de、nde 两个字段，脚本只发 de，违反完整报文契约。更正为同时提供非驱动端 18 ℃，它不能参与所选 de 均值。第二轮未计成功。
+
+2cabda9 纳入 Worker 0b4049c 的正式实现与复算脚本。联验控制 9 项、Worker 27 项通过。独立 Kafka 对账得及时前缀完整时 28 ℃，及时分支迟到时 26 ℃ 且 late=1，两轮均为 6/6/2 帧，第 4 个窗口提交丢回执后查证通过。采样复算仍为 37 帧、16 个独立效果、7 个原点。此专项目标及控制签发受控，不能替代整机结果或 STRICT 验收。

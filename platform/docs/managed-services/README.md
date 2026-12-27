@@ -48,7 +48,7 @@ python -B -X utf8 $smoke @labArgs --clickhouse-port $env:RAW_TEST_PORT --report 
 python -B -X utf8 build-support/local-integration/window_services.py --mysql $env:MYSQLD --kafka $env:GEWU_JOURNAL_KAFKA_LIBS --minio $env:MINIO_EXE --nacos $env:NACOS_JAR --report target/window.json
 ~~~
 
-NACOS_JAR 指 Nacos 发行包 target/nacos-server.jar，保留同版 conf/application.properties。MinIO 使用独立可执行文件，每轮随机桶前缀。工作台保存的新窗口仍为 PARTIAL，只允许原修订隔离试算。任何步骤连接失败或未达到断言，脚本非零退出。执行前请为每次报告选择新路径，不能把旧文件当成本轮结果。
+NACOS_JAR 指 Nacos 发行包 target/nacos-server.jar，保留同版 conf/application.properties。MinIO 使用独立可执行文件，每轮随机桶前缀。工作台保存的新窗口仍为 PARTIAL，此命令只验证原修订隔离试算。任何步骤连接失败或未达到断言，脚本非零退出。执行前请为每次报告选择新路径，不能把旧文件当成本轮结果。
 
 ## 采样发布与固定会话
 
@@ -70,7 +70,7 @@ mvn.cmd -B -ntp -pl worker-service -am test "-Dtest=RuntimeSamplingGraphKafkaIT,
 
 Nacos 的 gewu.graph-workbench.sampling-publications 默认为空。每条 Grant 固定 tenantId、orgId、spaceId、actorId、graphId、graphRevision、bindingDigest、snapshotDigest、输出 packageDigest、generation、directoryRevision、createAssets 与 expiresAtMillis。createAssets 是目标至拟新增资产 ID 列表的映射，已有业务点使用空对象。精确目录与拟建选择不能免除实际写权、防环、RUN 引用和持有者核验。
 
-1. GET /api/workbench/spaces/{space}/graphs/{graph}/revisions/{revision}/scenario-publication 取得 graphId、graphRevision、planFingerprint。只支持已授权的压差或实时均温原修订。要求图主可写，原草稿仍为 PARTIAL，通用启动继续拒绝。
+1. GET /api/workbench/spaces/{space}/graphs/{graph}/revisions/{revision}/scenario-publication 取得 graphId、graphRevision、planFingerprint。采样支持已授权的压差或实时均温原修订，及时窗口另按下节签发。要求图主可写，原草稿仍为 PARTIAL，通用启动继续拒绝。
 2. POST /api/control/spaces/{space}/point-rules/{graph}/commands 使用上述三个字段，附 action、requestId、controlRevision。PUBLISH 使用当前修订，确认后再以新请求号和新控制修订 START。提交未知时仅 GET 同路径追加 /{requestId} 查原决定。GET /api/control/spaces/{space}/point-rules/{graph} 查看当前运行。RUNNING 证明固定会话激活，交付与订阅需分别核账。
 3. GET /api/control/spaces/{space}/point-rules/{graph}/runtime-plan 核对运行版、分区摘要、编译指纹与各阶段分区及键数。Nacos 的 gewu.run-start.sampling-runtime-profile 为空时拒绝。按 sampling_services.py 中 PROFILE 声明真实分区与单键预算、能力、资源类、编码格式和恢复能力。该接口不会发放写权或返回包回执。包服务必须启用 run-references、run-materials 和独立工作目录，固定 Worker 仅使用获授 RUN_MATERIAL_READ 的服务身份。
 
@@ -95,5 +95,20 @@ python -B -X utf8 worker-service/src/test/scenarios/runtime-sampling/reconcile_s
 5. GET /api/control/spaces/{space}/runs/{operationId}/progress 查询当前观察区间。各阶段取末次提交头和对应的交付尝试，累计确认数按目标另列。区间是本次接管的实测始末，没有生成业务聚合窗口。未接入或未测得的值保留空，不能解释为零积压。采样值与原文不从进度接口返回。
 
 如需同批原始备份，在 --channel 命令追加 --redis $env:GEWU_TEST_REDIS_SERVER --clickhouse-port $env:RAW_TEST_PORT。按上节提供专用回环 ClickHouse，脚本在独立临时库核对本批全部原始位置和内容、消费组位置以及固定 Worker 回执。Redis 只校验隔离实例、鉴权和键空间，恢复证据需另跑 RuntimeRecoveryIT。未选此项时不得把独立备份收据移植为本次运行的备份结论。
+
+## 及时窗口的独立签发与审计
+
+沿用上节四服务、独占依赖和正式归档。窗口使用 window-reading、window-statistics 和 same-window 三份 1.0.0 归档，运行无需读取试算脚本。固定会话必须同时支持新存储规则和事件接口。回退旧版前须先停领并保管原版本、原点和日志，旧读取器应拒绝新格式。
+
+~~~powershell
+python -B -X utf8 $sampling @deps --scenario WINDOW --channel --report target/window-channel.json
+python -B -X utf8 build-support/local-integration/window_services.py @deps --boundaries --report target/event-boundaries.json
+~~~
+
+1. 工作台 Nacos 同时提供 window-source-grants、scenario-time-grants 和 gewu.graph-workbench.window-publications。后者是 Grant 数组，须精确匹配 tenantId、orgId、spaceId、actorId、graphId、graphRevision、bindingDigest、snapshotDigest、graphDigest 及 expiresAtMillis。脚本先核对缺许可 403，再为原图签发。控制端按同一主体重读三份包回执、目录快照和换键关系。发布或包引用不能赋予分区写权。
+2. 沿用 point-rules 的 PUBLISH、START 与 runtime-plan。父状态 RUNNING 只证明原命令与预留。受管规则 ID 为 managed-window-timely-v1，按 operationId 和编译指纹新建授权。采样通道的 subscriber 为空，启用独立主题和固定 p0。控制端按原命令 runId 绑定存储，每个分区以 operationId 为 runScope。
+3. Nacos 的 gewu.managed-runs.event-cutoffs 是 Approval 数组。每项绑定 spaceId、operationId、fingerprint、sourceTopicId、nextOffset、marks 及 expiresAtMillis。每个成员一个不可重用的 proofId，指定 member、已确认的 nextOffset、窗口末端 throughMillis 和真实签发时刻 plannedMillis。Worker 按日志位置核对并向控制服务复验原请求。示例确认 Kafka 前三笔后签发双截止，第四笔才写入，避免用空轮询代替进度。没有可信事件标记时不启用 STRICT。
+4. 必须显式授权 SAMPLE_RESULT_READ 和 payload.mean。原路径 /channel 回读已遮蔽的审计值，/progress 回读真实末帧。输出为 DISCARD_AUDITED，不能计作目标交付。窗口用样本时间 [0,10000)，两泵按前值保持后等权。撤权后查原 START 决定，保留已提交的证据。
+5. 第二条命令复用独立 Nacos、MinIO、MySQL 和 Kafka，须先生成 condition-routing、sustained-alarm、event-count、measurement-change 和 meter-shift 的正式归档。使用历史班表发布本轮口径和日历，核对缺可信事件进度时的阻断。此轮不签发运行、不写目标。
 
 通道联验的最后一步撤回受管写权并再次回读初始命令，检查同通道请求被拒绝且无新增 PUT。已撤销的运行不能继续写入。固定宿主在事务外回收写者和子槽，失联等待原命令查证。只适用于隔离服务配置，未提供持续调度、控制端重启后自动恢复已激活的通道或跨宿主迁移。原日志与受管权威表须保留以便查证。
