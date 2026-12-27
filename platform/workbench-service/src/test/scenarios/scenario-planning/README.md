@@ -62,9 +62,37 @@ FE19 首份接口和快照已推送并回读 5f0067c22cca9d38f4ce822e625c2dacf51
 
 在追加实现上重跑上述 Maven verify，572 项通过，其中工作台 197、资产 27。定向联验重跑 33 项通过，含 18 项场景规划、5 项包规划客户端、6 项回放、2 项原件与隔离计划联验、2 项隔离试算。两轮失败、错误、跳过均为 0，重叠项目不累加。修正了压差受控样本生成时的字段顺序，按角色排序后，两轮归档的六个原始 JSON 逐字节一致。本目录更新了 PRESSURE 的点位快照摘要及依赖它的指纹，其他五份与首交一致。测试配置仍未接入真实来源宿主，应用界面无改动。
 
+### 新表单同修订受控正例
+
+在 b7e585c0baaefcf58d1683393a55d24f7cd13ac0 上追加测试实现 1b15848180cd49469c3f2cf59dd08f60d0188199。未修改生产代码、配置、表结构、准入状态或原六份 FE 样本。归档的 [窗口联验输出](window-trial/result.json) 来自本次同图联验，只有缩进变化。每轮的图 ID、安装与验证操作、计划指纹、隔离命名空间及报告号均可能变化，须在一轮内对照。
+
+从 platform 执行，Java 17、Maven 3.9.10，依赖已缓存。完整命令会在上游模块先执行 ArchiveTest 制作窗口包。单独选择 WindowFormTrialIT 前也必须先构建这两份包。该 IT 需显式选择，默认单元测试命令不包含它。
+
+```powershell
+mvn -o -B -ntp -pl workbench-service,asset-service -am verify "-Dscenario.archives=true" "-Dtest=*Test,WindowFormTrialIT,ScenarioTrialMaterialIT,TrialReplayIT" "-Dsurefire.failIfNoSpecifiedTests=false"
+mvn -o -B -ntp -pl workbench-service -am test "-Dtest=WindowFormTrialIT" "-Dsurefire.failIfNoSpecifiedTests=false"
+```
+
+1. [来源测试包](../../java/io/gewu/platform/workbench/preview/trial/WindowReadingSource.java)只声明无输入、单输出、温度保持法的 windowReading。按算子归档测试方式，将独立 SDK 实现打入 backend/operator.jar 再打入工作台 target/test-window-reading.zip。正式来源工厂若被调用就失败。统计与同窗使用 operator-examples/window-aggregation/target/packages 下的 window-statistics 和 same-window 1.0.0 原包。
+2. [测试目录](../../java/io/gewu/platform/workbench/preview/trial/WindowTrialPackages.java)逐个复核摘要。三个包由 ProcessSupervisor 在独立进程验证入口，以实际验证尝试建立测试目录。工作台 HttpPackagePlanningClient 经本机回环调用测试包服务，发现、解析均调用 PlanningProcess 子进程，保留本次请求及应答原文。图用途由真实 GraphSaveCoordinator 发起，内存目录核对当前图、主体、包和解析回执后取得引用。测试专用授权不对外开放。
+3. [联验入口](../../java/io/gewu/platform/workbench/preview/trial/WindowFormTrialIT.java)用 MockMvc 创建空白图，按创建回执修订 0 和 ScenarioPlanningTest 生成的两泵目录构建全新窗口表单。测试宿主按本次组和绑定摘要返回测试来源，使用与目录逐点一致的单角色快照。按原五字段预览、保存、查证、回读。MyBatisGraphDraftStore 和 MyBatisGraphSaveStore 实际执行，Mapper 和事务管理器为单图串行内存替身。
+4. 使用保存原件的实际拓扑 source → window → equal、原边 window.in 与 equal.in、唯一 DISCARD_AUDITED 终端、当前回执和资产换键关系冻结分区。Bundle 的文件名使用同一主体、图和已保存修订。复用 C98 的迟到样本脚本和内存报告存储，没有使用旧图、旧授权或旧回执。由 TrialCatalog 复核授权、连接器、图引用和包用途，OperatorPlanAdmission.compile 独立编译，再执行真实窗口回调。
+
+| 核对项 | 预期和实际结果 |
+| --- | --- |
+| 同图同主体 | 新建修订 0，保存 COMMITTED 到 1，标题、图和编辑状态原样回读。保存分析仍为 PARTIAL，三份已持有引用与本次验证尝试一致，独立隔离计划取得同图修订 1 |
+| 时间与均温 | TIMELY，9 秒重启，10 秒两泵分别截止。P101 前 9 秒为 10℃、末秒为 30℃，均值 12℃。P102 为 40℃，机组等权 26℃。12 秒才到的 5 秒样本标记 LATE，终值保持 26℃ |
+| 原号 | 输出为两个 windowMember 与一个 windowGroup，COMPLETED、passed 为真。原请求查询和重复提交均返回同份报告，报告存储只有一条 |
+| 拒绝 | 修订 0 查隔离计划为 409 GRAPH_REVISION_CONFLICT，撤回来源授权为 403，错版描述符与原分区不符为 409 TRIAL_LAYOUT_MISMATCH。原有无来源草稿仍为 409 GRAPH_PLAN_NOT_VALID |
+| 隔离 | 图、已提交保存意图、资产目录和图用途前后一致，命名空间为 trial- 前缀。正式运行准备仍拒绝 GRAPH_PLAN_NOT_VALID。没有正式来源启动、目标写入器或 Worker 提交路径 |
+
+联验原始输出在 workbench-service/target/window-form-trial.json。首次执行在测试清单摘要生成处报 WireException（unsupported DTO type），原因是验证器内部的 Jar 记录不属于公共规划编码器的 DTO 范围。测试改为对本次实际 JAR 清单序列化字节计算摘要，未扩大公共类型白名单。
+
+2026-12-27 19:52 完整命令在本机通过，共 581 项，含工作台 206、资产 27，失败、错误和跳过均为 0。工作台含 ScenarioPlanningTest 18 项、TrialReplayIT 6 项、ScenarioTrialMaterialIT 2 项及 WindowFormTrialIT 1 项。独立首轮正例和补强断言后的完整复跑均为 26℃。对归档图 4018d603-791e-4447-995c-a3c307983911 修订 1 另行核对了三份 ZIP 字节摘要与持有记录、保存节点的验证尝试和试算报告。测试来源摘要为 sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a。检查工作台可执行 JAR，未包含测试来源类、联验类或测试包。
+
 ### C103 实机复跑
 
-受信来源必须由来源宿主提供。当前候选未取得输出 windowReading 的获准来源、实际目录安装与逻辑分区、主体授权的 Bundle，因此尚未证明新表单的同修订正例。C98 夹具的 200 只作为独立回归。以下脚本在本机只检查了语法及缺来源、非法路径标识、引用模板三种拒绝，未连接服务。
+实机来源必须由来源宿主提供。上述受控正例未涉及在线授权、生产来源包、真实包服务安装和持有、MySQL 事务与恢复、浏览器、代理、Worker 或正式点位和提交位置的外部对账。C98 旧图的 200 只作为独立回归。以下脚本在本机只检查了语法及缺来源、非法路径标识、引用模板三种拒绝，未连接服务。
 
 1. 仅在获准的隔离实例上执行。按接口说明安装来源服务、资产、精确包、时间许可和 C98。准备用户有权写入的独立空白图。环境变量 WORKBENCH_TEST_PORT 为本机服务端口，WORKBENCH_TEST_TOKEN 为授权令牌原值，脚本固定访问 127.0.0.1。令牌和参数文件留在仓库外。
 2. 私有 JSON 包含 spaceId、graphId、request、requestId、sampleVersion、clockScriptId 和 expectationId，request 的结构见 WINDOW.json。代次、包、点位、期望修订、保存号和脚本身份必须换成实际授权材料，template 为 null。按顺序分别执行下列两步。
