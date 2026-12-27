@@ -1,0 +1,21 @@
+window-statistics sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c STATIC_OK
+same-window sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01 STATIC_OK
+unit-temperature-on-time local held timely s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading local held timely s1@0-9+t9@9-10 s2@0-10 U01=26.00 late=1
+unit-temperature-on-time external held timely s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading external held timely s1@0-9+t9@9-10 s2@0-10 U01=26.00 late=1
+unit-temperature-on-time local samples timely n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading local samples timely n=2 n=1 U01=30.00 late=1
+unit-temperature-on-time external samples timely n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading external samples timely n=2 n=1 U01=30.00 late=1
+unit-temperature-on-time local held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading local held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-on-time external held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-late-reading external held complete s1@0-5+t5@5-9+t9@9-10 s2@0-10 U01=28.00 late=0
+unit-temperature-on-time local samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading local samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-on-time external samples complete n=3 n=1 U01=30.00 late=0
+unit-temperature-late-reading external samples complete n=3 n=1 U01=30.00 late=0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T17:16:26+08:00

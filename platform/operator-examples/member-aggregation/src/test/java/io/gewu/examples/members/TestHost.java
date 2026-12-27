@@ -6,10 +6,11 @@ import io.gewu.platform.sdk.*;
 import java.util.*;
 
 /** 单键 SDK 单元测试替身，仅记录本地状态和诊断，不模拟 Worker 准入或持久化。 */
-final class TestHost implements OperatorContext, OperatorContext.CallbackView, StateAccess, StateAccess.MapState {
+final class TestHost implements OperatorContext, OperatorContext.CallbackView, StateAccess {
   final ResolvedNode node;
   final Map<Identity, ResourceSnapshot> resources;
   final Map<PublicValue, PublicValue> state = new HashMap<>();
+  final Map<String, MemoryMap> maps = new HashMap<>();
   final List<Diagnostic> diagnostics = new ArrayList<>();
   final String key;
 
@@ -36,14 +37,21 @@ final class TestHost implements OperatorContext, OperatorContext.CallbackView, S
   public ListState list(StateDescriptor descriptor) { throw new UnsupportedOperationException(); }
   public MapState map(StateDescriptor descriptor) {
     if (!node.stateDescriptors().contains(descriptor)) throw new AssertionError(descriptor);
-    return this;
+    return maps.computeIfAbsent(descriptor.stateName(), key ->
+        new MemoryMap(descriptor.equals(node.stateDescriptors().get(0)) ? state : new HashMap<>()));
   }
-  public FieldValue get(PublicValue key) { return state.containsKey(key) ? FieldValue.of(state.get(key)) : FieldValue.missing(); }
-  public void put(PublicValue key, PublicValue value) { state.put(key, value); }
-  public void remove(PublicValue key) { state.remove(key); }
-  public void clear() { state.clear(); }
-  public List<StateAccess.Entry> read(long offset, int limit) {
-    return state.entrySet().stream().skip(offset).limit(limit).map(e -> new StateAccess.Entry(e.getKey(), e.getValue())).toList();
+
+  record MemoryMap(Map<PublicValue, PublicValue> state) implements StateAccess.MapState {
+    public FieldValue get(PublicValue key) {
+      return state.containsKey(key) ? FieldValue.of(state.get(key)) : FieldValue.missing();
+    }
+    public void put(PublicValue key, PublicValue value) { state.put(key, value); }
+    public void remove(PublicValue key) { state.remove(key); }
+    public void clear() { state.clear(); }
+    public List<StateAccess.Entry> read(long offset, int limit) {
+      return state.entrySet().stream().skip(offset).limit(limit)
+          .map(e -> new StateAccess.Entry(e.getKey(), e.getValue())).toList();
+    }
+    public MapState inNamespace(PublicValue namespace) { throw new UnsupportedOperationException(); }
   }
-  public MapState inNamespace(PublicValue namespace) { throw new UnsupportedOperationException(); }
 }

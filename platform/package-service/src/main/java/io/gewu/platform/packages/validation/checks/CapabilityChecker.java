@@ -25,6 +25,7 @@ public final class CapabilityChecker {
     var out = new ArrayList<CheckResult>();
     // 回调入口与宿主调度是双向契约。可选能力不能替代任一方的必需声明。
     var required = m.requiredCapabilities();
+    ManagedDeclarations.check(m);
     if (required.contains(SAMPLING_GROUP_V1) != m.providedCapabilities().contains(SAMPLING_GROUP_V1))
       throw ValidationFailure.at("SAMPLING_CAPABILITY_MISMATCH", "manifest.json", "/providedCapabilities",
           "采样组需要工厂提供回调，同时要求宿主支持整组调度");
@@ -96,7 +97,9 @@ public final class CapabilityChecker {
                           + message
                           + (STAGES.containsKey(cap)
                               ? " (" + STAGES.get(cap) + ")"
-                              : " (unknown provided claim; cannot enable)")))));
+                              : ManagedDeclarations.recognized().contains(cap)
+                                  ? " (managed callback pending resolution)"
+                                  : " (unknown provided claim; cannot enable)")))));
   }
 
   private Diagnostic diagnostic(String code, String pointer, String message) {

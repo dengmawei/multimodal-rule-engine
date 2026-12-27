@@ -1,0 +1,13 @@
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.364 s -- in io.gewu.platform.control.application.ManagedRunLifecycleTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.95 s -- in io.gewu.platform.worker.commit.DeliveryJournalIT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.275 s -- in io.gewu.platform.worker.commit.DeliveryJournalTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 37.39 s -- in io.gewu.platform.worker.commit.HttpDeliveryIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.45 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.299 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.839 s -- in io.gewu.platform.worker.commit.TargetDeliveryTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.664 s -- in io.gewu.platform.worker.host.PartitionSchedulerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.339 s -- in io.gewu.platform.worker.ingress.PartitionExecutionTest
+[INFO] Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T19:27:50+08:00

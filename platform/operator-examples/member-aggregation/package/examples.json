@@ -22,6 +22,17 @@
       {"id":"count","method":"COUNT"}
     ]
   },
+  "mean-count": {
+    "relation": "membership",
+    "node": "join",
+    "port": "members",
+    "field": "temp",
+    "unit": "℃",
+    "metrics": [
+      {"id":"mean","method":"MEAN"},
+      {"id":"count","method":"COUNT"}
+    ]
+  },
   "dp-group": {
     "relation": "membership",
     "node": "calc",

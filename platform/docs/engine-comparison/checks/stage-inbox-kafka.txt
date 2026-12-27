@@ -1,0 +1,2 @@
+epoch=1 encoding=REUSE_CANONICAL input=[B1, A1, A2, B2] inboxNext=4 targetBefore=0 targetAfter=2 count=2
+epoch=2 encoding=STANDARD input=[B1, A1, A2, B2, A3] inboxNext=5 targetBefore=2 targetAfter=5 count=5

@@ -1,0 +1,111 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"sustained-alarm.in\",\"from\":{\"nodeId\":\"condition\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"sustained-alarm\",\"portId\":\"in\"}},{\"edgeId\":\"mapping.in\",\"from\":{\"nodeId\":\"sustained-alarm\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"mapping\",\"portId\":\"in\"}},{\"edgeId\":\"count.in\",\"from\":{\"nodeId\":\"mapping\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"count\",\"portId\":\"in\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"conditions\\\":[{\\\"all\\\":[{\\\"field\\\":\\\"meanTemperature\\\",\\\"op\\\":\\\"GT\\\",\\\"unit\\\":\\\"Cel\\\",\\\"value\\\":85}],\\\"id\\\":\\\"hot\\\",\\\"requires\\\":\\\"membersComplete\\\"},{\\\"all\\\":[{\\\"field\\\":\\\"meanTemperature\\\",\\\"op\\\":\\\"LE\\\",\\\"unit\\\":\\\"Cel\\\",\\\"value\\\":8E+1}],\\\"id\\\":\\\"cool\\\",\\\"requires\\\":\\\"membersComplete\\\"},{\\\"all\\\":[{\\\"field\\\":\\\"membersComplete\\\",\\\"op\\\":\\\"EQ\\\",\\\"value\\\":false}],\\\"id\\\":\\\"shortage\\\"}],\\\"exclusive\\\":[\\\"hot\\\",\\\"cool\\\"],\\\"fields\\\":[{\\\"id\\\":\\\"meanTemperature\\\",\\\"precision\\\":24,\\\"scale\\\":6,\\\"type\\\":\\\"DECIMAL\\\",\\\"unit\\\":\\\"Cel\\\"},{\\\"id\\\":\\\"membersComplete\\\",\\\"type\\\":\\\"AVAILABILITY\\\"}],\\\"kind\\\":\\\"group-temperature-snapshot\\\"}\",\"nodeId\":\"condition\",\"operatorType\":\"condition.evaluate\",\"packageDigest\":\"sha256:d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"definitionId\\\":\\\"high-temperature\\\",\\\"definitionVersion\\\":\\\"1\\\",\\\"evidence\\\":\\\"INTERVAL\\\",\\\"kind\\\":\\\"group-temperature-snapshot\\\",\\\"members\\\":\\\"STABLE\\\",\\\"policy\\\":\\\"STRICT\\\",\\\"recovery\\\":\\\"cool\\\",\\\"recoverySeconds\\\":3E+1,\\\"ruleVersion\\\":\\\"1\\\",\\\"trigger\\\":\\\"hot\\\",\\\"triggerSeconds\\\":6E+1}\",\"nodeId\":\"sustained-alarm\",\"operatorType\":\"alarm.sustained\",\"packageDigest\":\"sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"definitionId\\\":\\\"high-temperature\\\",\\\"definitionVersion\\\":\\\"1\\\",\\\"policy\\\":\\\"STRICT\\\",\\\"ruleVersion\\\":\\\"1\\\",\\\"sourceNodeId\\\":\\\"sustained-alarm\\\"}\",\"nodeId\":\"mapping\",\"operatorType\":\"statistics.alarm-event-mapping\",\"packageDigest\":\"sha256:1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"branch\\\":\\\"hourly\\\",\\\"items\\\":[{\\\"actions\\\":[\\\"TRIGGERED\\\"],\\\"field\\\":\\\"triggers\\\",\\\"method\\\":\\\"COUNT\\\"},{\\\"actions\\\":[\\\"RECOVERED\\\"],\\\"field\\\":\\\"recoveries\\\",\\\"method\\\":\\\"COUNT\\\"},{\\\"actions\\\":[\\\"TRIGGERED\\\"],\\\"field\\\":\\\"groups\\\",\\\"method\\\":\\\"DISTINCT\\\"},{\\\"actions\\\":[\\\"TRIGGERED\\\",\\\"RECOVERED\\\"],\\\"field\\\":\\\"transitions\\\",\\\"method\\\":\\\"COUNT\\\"}],\\\"maxEvents\\\":32,\\\"maxObjects\\\":8,\\\"policy\\\":\\\"STRICT\\\",\\\"retentionMillis\\\":3.6E+6,\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"1798340400000\\\",\\\"metric\\\":\\\"events\\\",\\\"startMillis\\\":\\\"1798336800000\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"count\\\"}}\",\"nodeId\":\"count\",\"operatorType\":\"statistics.event-count\",\"packageDigest\":\"sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:b074cdcca0a267092f5b48363eb704f7109d75bfbf549850da450891515c5721\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"ALARM\",\"roles\":{\"temperature\":\"temperature\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":null},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "alarm.sustained": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2"
+      },
+      "condition.evaluate": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75"
+      },
+      "statistics.alarm-event-mapping": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d"
+      },
+      "statistics.event-count": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "ALARM",
+      "groupId": "U01",
+      "roles": {
+        "temperature": "temperature"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": null
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "ALARM",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:b074cdcca0a267092f5b48363eb704f7109d75bfbf549850da450891515c5721",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "temperature",
+        "businessPointId": "P1.temperature",
+        "deviceId": "dP1",
+        "fieldPath": "properties.temperature",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.temperature"
+      },
+      {
+        "member": "P2",
+        "role": "temperature",
+        "businessPointId": "P2.temperature",
+        "deviceId": "dP2",
+        "fieldPath": "properties.temperature",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.temperature"
+      }
+    ],
+    "calendar": null,
+    "periods": [],
+    "capabilities": [
+      "KEYED_STATE_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP",
+      "PORT_DISCOVERY_V1",
+      "STAGE_EXCHANGE_TIME_V1"
+    ],
+    "clocks": {
+      "count": "EVENT_TIME",
+      "mapping": "EVENT_TIME",
+      "sustained-alarm": "EVENT_TIME"
+    },
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:70466e6a57836bc12ee475d88542a91193e4772a9d130560658bb075b1c29564"
+  }
+}

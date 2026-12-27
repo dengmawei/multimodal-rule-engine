@@ -1,0 +1,275 @@
+{
+  "actorId": "tester",
+  "bindingDigest": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08",
+  "form": {
+    "edit": {
+      "saveId": "save",
+      "expectedRevision": "0",
+      "title": "场景",
+      "graphJson": "{\"edges\":[{\"edgeId\":\"equal.in\",\"from\":{\"nodeId\":\"window\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"equal\",\"portId\":\"in\"}},{\"edgeId\":\"window.in\",\"from\":{\"nodeId\":\"source\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"window\",\"portId\":\"in\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"window\",\"operatorType\":\"gewu.industrial.window-statistics\",\"packageDigest\":\"sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"relation\\\":\\\"unit-members\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"equal\",\"operatorType\":\"gewu.industrial.same-window\",\"packageDigest\":\"sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{}\",\"nodeId\":\"source\",\"operatorType\":\"test.window-reading\",\"packageDigest\":\"sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a\"}],\"terminals\":[{\"mode\":\"DISCARD_AUDITED\",\"nodeId\":\"equal\",\"portId\":\"out\"}]}",
+      "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:f2ac52a2d45f30981da3f3f55f0865d7ec48714a36a98ed7a02f479075dc7d78\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"WINDOW\",\"roles\":{\"temperature\":\"temperature\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":null},\"targets\":[]}}"
+    },
+    "diagnostics": []
+  },
+  "held": {
+    "2a508faf-05b7-43e0-b681-e4bf94fa8b1c": {
+      "referenceId": "2a508faf-05b7-43e0-b681-e4bf94fa8b1c",
+      "spaceId": "plant",
+      "graphId": "4018d603-791e-4447-995c-a3c307983911",
+      "digest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+      "operatorType": "gewu.industrial.same-window",
+      "generation": 1,
+      "catalogOperationId": "33a24d2c-94d5-484d-b618-d8d3e2d2c6be",
+      "sourceOperationId": "e7950948-090d-4504-9a16-bcbbe7f9be8e",
+      "validationAttemptId": "019a67bc-f3aa-4332-8083-a0cefc663ef6",
+      "state": "ACTIVE"
+    },
+    "987ee807-ccdc-4f04-87c8-66ffebc1f826": {
+      "referenceId": "987ee807-ccdc-4f04-87c8-66ffebc1f826",
+      "spaceId": "plant",
+      "graphId": "4018d603-791e-4447-995c-a3c307983911",
+      "digest": "sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a",
+      "operatorType": "test.window-reading",
+      "generation": 1,
+      "catalogOperationId": "fa5d8fbb-eaf3-47dd-8169-ccc13ad57c49",
+      "sourceOperationId": "c046e3b6-a273-4b21-b198-9a0e63e8709a",
+      "validationAttemptId": "4fa0642e-62cf-4e91-be66-b7eea32ea886",
+      "state": "ACTIVE"
+    },
+    "d427cca6-b2b6-461d-90ec-334ff55d2232": {
+      "referenceId": "d427cca6-b2b6-461d-90ec-334ff55d2232",
+      "spaceId": "plant",
+      "graphId": "4018d603-791e-4447-995c-a3c307983911",
+      "digest": "sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c",
+      "operatorType": "gewu.industrial.window-statistics",
+      "generation": 1,
+      "catalogOperationId": "0eb383a7-dc1e-4303-9450-6e9f869f8658",
+      "sourceOperationId": "bc80b3dc-e19d-4ef7-85be-5c4efd7a6803",
+      "validationAttemptId": "27a49dd8-15b4-46f3-b90d-294a22d4e362",
+      "state": "ACTIVE"
+    }
+  },
+  "original": {
+    "graphId": "4018d603-791e-4447-995c-a3c307983911",
+    "revision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"equal.in\",\"from\":{\"nodeId\":\"window\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"equal\",\"portId\":\"in\"}},{\"edgeId\":\"window.in\",\"from\":{\"nodeId\":\"source\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"window\",\"portId\":\"in\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"window\",\"operatorType\":\"gewu.industrial.window-statistics\",\"packageDigest\":\"sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temperature\\\",\\\"observedFromMillis\\\":0,\\\"policy\\\":\\\"TIMELY\\\",\\\"relation\\\":\\\"unit-members\\\",\\\"window\\\":{\\\"alignment\\\":\\\"FIXED\\\",\\\"endMillis\\\":\\\"10000\\\",\\\"metric\\\":\\\"HELD\\\",\\\"startMillis\\\":\\\"0\\\",\\\"timeSource\\\":\\\"SAMPLE\\\",\\\"unit\\\":\\\"℃\\\"}}\",\"nodeId\":\"equal\",\"operatorType\":\"gewu.industrial.same-window\",\"packageDigest\":\"sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{}\",\"nodeId\":\"source\",\"operatorType\":\"test.window-reading\",\"packageDigest\":\"sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a\"}],\"terminals\":[{\"mode\":\"DISCARD_AUDITED\",\"nodeId\":\"equal\",\"portId\":\"out\"}]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:f2ac52a2d45f30981da3f3f55f0865d7ec48714a36a98ed7a02f479075dc7d78\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"WINDOW\",\"roles\":{\"temperature\":\"temperature\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":null},\"targets\":[]}}",
+    "analysis": {
+      "status": "PARTIAL",
+      "diagnostics": [
+        {
+          "code": "SCENARIO_TRIAL_PARTITIONS_REQUIRED",
+          "severity": "WARNING",
+          "nodeId": "equal",
+          "edgeId": null,
+          "portId": "in",
+          "fieldPath": "/trial/partitions"
+        }
+      ],
+      "nodes": [
+        {
+          "nodeId": "equal",
+          "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+          "catalogGeneration": "1",
+          "validationAttempt": "019a67bc-f3aa-4332-8083-a0cefc663ef6",
+          "normalizedConfigJson": "{\"field\":\"temperature\",\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"relation\":\"unit-members\",\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+          "ports": [
+            {
+              "portId": "in",
+              "direction": "INPUT"
+            },
+            {
+              "portId": "out",
+              "direction": "OUTPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "source",
+          "packageDigest": "sha256:7584f93b5a6a8580b6b3d3d6838c1cd14f60b6e88e743c3da7ece36bf675d36a",
+          "catalogGeneration": "1",
+          "validationAttempt": "4fa0642e-62cf-4e91-be66-b7eea32ea886",
+          "normalizedConfigJson": "{}",
+          "ports": [
+            {
+              "portId": "out",
+              "direction": "OUTPUT"
+            }
+          ]
+        },
+        {
+          "nodeId": "window",
+          "packageDigest": "sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c",
+          "catalogGeneration": "1",
+          "validationAttempt": "27a49dd8-15b4-46f3-b90d-294a22d4e362",
+          "normalizedConfigJson": "{\"field\":\"temperature\",\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+          "ports": [
+            {
+              "portId": "in",
+              "direction": "INPUT"
+            },
+            {
+              "portId": "out",
+              "direction": "OUTPUT"
+            }
+          ]
+        }
+      ],
+      "plan": null
+    }
+  },
+  "output": {
+    "namespace": "trial-d1e61995-7829-4372-a665-645f1b481995",
+    "status": "COMPLETED",
+    "trace": [
+      {
+        "kind": "DATA",
+        "atMillis": 0,
+        "source": "P101",
+        "receivedMillis": 0,
+        "sampledMillis": 0,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 1,
+        "nextDue": null
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 0,
+        "source": "P102",
+        "receivedMillis": 0,
+        "sampledMillis": 0,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 2,
+        "nextDue": null
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 9000,
+        "source": "P101",
+        "receivedMillis": 9000,
+        "sampledMillis": 9000,
+        "throughMillis": null,
+        "decision": "BUFFERED",
+        "pending": 3,
+        "nextDue": null
+      },
+      {
+        "kind": "RESTART",
+        "atMillis": 9000,
+        "source": null,
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": null,
+        "decision": "RESTART",
+        "pending": 3,
+        "nextDue": null
+      },
+      {
+        "kind": "CUTOFF",
+        "atMillis": 10000,
+        "source": "P101",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 10000,
+        "decision": "CUTOFF",
+        "pending": 1,
+        "nextDue": 20000
+      },
+      {
+        "kind": "CUTOFF",
+        "atMillis": 10000,
+        "source": "P102",
+        "receivedMillis": null,
+        "sampledMillis": null,
+        "throughMillis": 10000,
+        "decision": "CUTOFF",
+        "pending": 0,
+        "nextDue": 20000
+      },
+      {
+        "kind": "DATA",
+        "atMillis": 12000,
+        "source": "P101",
+        "receivedMillis": 12000,
+        "sampledMillis": 5000,
+        "throughMillis": null,
+        "decision": "LATE",
+        "pending": 0,
+        "nextDue": 20000
+      }
+    ],
+    "expected": [
+      {
+        "atMillis": 10000,
+        "value": "26"
+      }
+    ],
+    "actual": [
+      {
+        "atMillis": 10000,
+        "value": "26"
+      }
+    ],
+    "records": [
+      "{\"eventId\":\"out-1020\",\"trace\":{},\"value\":{\"change\":{\"mode\":\"UPSERT\",\"resultKey\":\"sha256:53651813d456ed0ad9c02e940a3657b775e1b67318cc78aab0c09fe36d5153dc\",\"revision\":\"1\"},\"entityKey\":{\"data\":{\"value\":\"P101\"},\"kind\":\"text\"},\"eventTime\":{\"data\":{\"epochSeconds\":\"10\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"payload\":{\"data\":{\"values\":{\"asOf\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"count\":{\"data\":{\"value\":\"2\"},\"kind\":\"int64\"},\"coveredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"definition\":{\"data\":{\"value\":\"fixed-v1|SAMPLE|temperature|1:℃|HELD|TIMELY|0|10000|0|0|100|1\"},\"kind\":\"text\"},\"denominator\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"max\":{\"data\":{\"value\":\"30.000000\"},\"kind\":\"decimal\"},\"mean\":{\"data\":{\"value\":\"12.000000000000000000\"},\"kind\":\"decimal\"},\"min\":{\"data\":{\"value\":\"10.000000\"},\"kind\":\"decimal\"},\"numerator\":{\"data\":{\"value\":\"120000.000000\"},\"kind\":\"decimal\"},\"object\":{\"data\":{\"value\":\"P101\"},\"kind\":\"text\"},\"reason\":{\"data\":{\"value\":\"OK\"},\"kind\":\"text\"},\"requiredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"resultId\":{\"data\":{\"value\":\"sha256:53651813d456ed0ad9c02e940a3657b775e1b67318cc78aab0c09fe36d5153dc\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"segments\":{\"data\":{\"values\":[{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"s1\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"9000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"10.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"},{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"9000\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"t9\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"30.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"}]},\"kind\":\"list\"},\"stage\":{\"data\":{\"value\":\"FINAL\"},\"kind\":\"text\"},\"start\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"}}},\"kind\":\"object\"},\"quality\":{\"flags\":[\"GOOD\"],\"origins\":[]},\"recordKind\":\"windowMember\"}}",
+      "{\"eventId\":\"out-1017\",\"trace\":{},\"value\":{\"change\":{\"mode\":\"UPSERT\",\"resultKey\":\"sha256:cd0379dabe298b6a4446f1f9bdba7c323278fa7377abc59714521adc42f897b9\",\"revision\":\"1\"},\"entityKey\":{\"data\":{\"value\":\"P102\"},\"kind\":\"text\"},\"eventTime\":{\"data\":{\"epochSeconds\":\"10\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"payload\":{\"data\":{\"values\":{\"asOf\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"count\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"coveredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"definition\":{\"data\":{\"value\":\"fixed-v1|SAMPLE|temperature|1:℃|HELD|TIMELY|0|10000|0|0|100|1\"},\"kind\":\"text\"},\"denominator\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"max\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"},\"mean\":{\"data\":{\"value\":\"40.000000000000000000\"},\"kind\":\"decimal\"},\"min\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"},\"numerator\":{\"data\":{\"value\":\"400000.000000\"},\"kind\":\"decimal\"},\"object\":{\"data\":{\"value\":\"P102\"},\"kind\":\"text\"},\"reason\":{\"data\":{\"value\":\"OK\"},\"kind\":\"text\"},\"requiredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"resultId\":{\"data\":{\"value\":\"sha256:cd0379dabe298b6a4446f1f9bdba7c323278fa7377abc59714521adc42f897b9\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"segments\":{\"data\":{\"values\":[{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"s2\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"}]},\"kind\":\"list\"},\"stage\":{\"data\":{\"value\":\"FINAL\"},\"kind\":\"text\"},\"start\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"}}},\"kind\":\"object\"},\"quality\":{\"flags\":[\"GOOD\"],\"origins\":[]},\"recordKind\":\"windowMember\"}}",
+      "{\"eventId\":\"out-1016\",\"trace\":{},\"value\":{\"change\":{\"mode\":\"UPSERT\",\"resultKey\":\"sha256:300d556fda5b493aa185ebbb28f45522ae9e1f405e4a6868e9c8efdfcfe051ba\",\"revision\":\"1\"},\"entityKey\":{\"data\":{\"value\":\"U01\"},\"kind\":\"text\"},\"eventTime\":{\"data\":{\"epochSeconds\":\"10\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"payload\":{\"data\":{\"values\":{\"asOf\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"definition\":{\"data\":{\"value\":\"fixed-v1|SAMPLE|temperature|1:℃|HELD|TIMELY|0|10000|0|0|100|1\"},\"kind\":\"text\"},\"end\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"expected\":{\"data\":{\"value\":\"2\"},\"kind\":\"int64\"},\"mean\":{\"data\":{\"value\":\"26.000000000000000000\"},\"kind\":\"decimal\"},\"members\":{\"data\":{\"values\":[{\"data\":{\"values\":{\"asOf\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"count\":{\"data\":{\"value\":\"2\"},\"kind\":\"int64\"},\"coveredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"definition\":{\"data\":{\"value\":\"fixed-v1|SAMPLE|temperature|1:℃|HELD|TIMELY|0|10000|0|0|100|1\"},\"kind\":\"text\"},\"denominator\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"max\":{\"data\":{\"value\":\"30.000000\"},\"kind\":\"decimal\"},\"mean\":{\"data\":{\"value\":\"12.000000000000000000\"},\"kind\":\"decimal\"},\"min\":{\"data\":{\"value\":\"10.000000\"},\"kind\":\"decimal\"},\"numerator\":{\"data\":{\"value\":\"120000.000000\"},\"kind\":\"decimal\"},\"object\":{\"data\":{\"value\":\"P101\"},\"kind\":\"text\"},\"reason\":{\"data\":{\"value\":\"OK\"},\"kind\":\"text\"},\"requiredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"resultId\":{\"data\":{\"value\":\"sha256:53651813d456ed0ad9c02e940a3657b775e1b67318cc78aab0c09fe36d5153dc\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"segments\":{\"data\":{\"values\":[{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"s1\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"9000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"10.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"},{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"9000\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"t9\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"30.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"}]},\"kind\":\"list\"},\"stage\":{\"data\":{\"value\":\"FINAL\"},\"kind\":\"text\"},\"start\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"}}},\"kind\":\"object\"},{\"data\":{\"values\":{\"asOf\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"count\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"coveredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"definition\":{\"data\":{\"value\":\"fixed-v1|SAMPLE|temperature|1:℃|HELD|TIMELY|0|10000|0|0|100|1\"},\"kind\":\"text\"},\"denominator\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"max\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"},\"mean\":{\"data\":{\"value\":\"40.000000000000000000\"},\"kind\":\"decimal\"},\"min\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"},\"numerator\":{\"data\":{\"value\":\"400000.000000\"},\"kind\":\"decimal\"},\"object\":{\"data\":{\"value\":\"P102\"},\"kind\":\"text\"},\"reason\":{\"data\":{\"value\":\"OK\"},\"kind\":\"text\"},\"requiredMillis\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"resultId\":{\"data\":{\"value\":\"sha256:cd0379dabe298b6a4446f1f9bdba7c323278fa7377abc59714521adc42f897b9\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"segments\":{\"data\":{\"values\":[{\"data\":{\"values\":{\"from\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"},\"id\":{\"data\":{\"value\":\"s2\"},\"kind\":\"text\"},\"to\":{\"data\":{\"value\":\"10000\"},\"kind\":\"int64\"},\"value\":{\"data\":{\"value\":\"40.000000\"},\"kind\":\"decimal\"}}},\"kind\":\"object\"}]},\"kind\":\"list\"},\"stage\":{\"data\":{\"value\":\"FINAL\"},\"kind\":\"text\"},\"start\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"}}},\"kind\":\"object\"}]},\"kind\":\"list\"},\"object\":{\"data\":{\"value\":\"U01\"},\"kind\":\"text\"},\"partialCoverage\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"},\"participating\":{\"data\":{\"value\":\"2\"},\"kind\":\"int64\"},\"reason\":{\"data\":{\"value\":\"OK\"},\"kind\":\"text\"},\"relationDigest\":{\"data\":{\"value\":\"sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08\"},\"kind\":\"text\"},\"resultId\":{\"data\":{\"value\":\"sha256:300d556fda5b493aa185ebbb28f45522ae9e1f405e4a6868e9c8efdfcfe051ba\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"stage\":{\"data\":{\"value\":\"FINAL\"},\"kind\":\"text\"},\"start\":{\"data\":{\"value\":\"0\"},\"kind\":\"int64\"}}},\"kind\":\"object\"},\"quality\":{\"flags\":[\"GOOD\"],\"origins\":[]},\"recordKind\":\"windowGroup\"}}"
+    ],
+    "diagnostics": []
+  },
+  "partitionDigest": "sha256:a0824b5377570c0336a620b984b8658c6accbba155cc90badc9072f730d7e866",
+  "plan": {
+    "graph": {
+      "spaceId": "plant",
+      "graphId": "4018d603-791e-4447-995c-a3c307983911",
+      "graphRevision": "1"
+    },
+    "planFingerprint": "sha256:f30bac3de3d9cb5be05e3908a35d5cbef85b0ff0d9f92d9bc556eb1c26e3c7f5",
+    "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+    "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+  },
+  "report": {
+    "trial": {
+      "request": {
+        "action": "TRIAL",
+        "base": {
+          "spaceId": "plant",
+          "graphId": "4018d603-791e-4447-995c-a3c307983911",
+          "graphRevision": "1"
+        },
+        "requestId": "same-window-trial"
+      },
+      "plan": {
+        "graph": {
+          "spaceId": "plant",
+          "graphId": "4018d603-791e-4447-995c-a3c307983911",
+          "graphRevision": "1"
+        },
+        "planFingerprint": "sha256:f30bac3de3d9cb5be05e3908a35d5cbef85b0ff0d9f92d9bc556eb1c26e3c7f5",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01",
+        "resourceSnapshotId": "sha256:9aaaa0722058ff60fc199036a0c7f29f7807844e2ddece407919e9ebd3de9f08"
+      },
+      "sampleVersion": "unit-temperature-late-reading",
+      "clockScriptId": "restart",
+      "expectationId": "handbook",
+      "outputMode": "ISOLATED"
+    },
+    "reportId": "24b84fb6-da8d-44bd-8248-d5e3c8771f30",
+    "actualOutputId": "sha256:e10492827540140c6d9dad32cc62fe59214b125365997bfaf10b9d9a9d474aa6",
+    "passed": true
+  },
+  "saved": {
+    "operationId": "036a8b4a-7fe4-42cf-9f53-df888f3527c3",
+    "saveId": "save",
+    "graphId": "4018d603-791e-4447-995c-a3c307983911",
+    "expectedRevision": "0",
+    "phase": "COMMITTED",
+    "reason": null,
+    "waitingCode": null,
+    "resultRevision": "1",
+    "analysisState": "PARTIAL"
+  }
+}

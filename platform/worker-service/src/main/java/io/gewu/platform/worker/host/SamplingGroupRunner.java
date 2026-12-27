@@ -104,20 +104,24 @@ final class SamplingGroupRunner {
         sampling, readings), clock, committed);
   }
 
+  /** 恢复和计算共用完整检查，未读的状态也不能跨键、跨包或超限。 */
+  void validate(Snapshot snapshot, Identity subject) {
+    if (!snapshot.run().equals(context.runScope()) || !snapshot.nodeId().equals(node.nodeId())
+        || !snapshot.digest().equals(node.packageDigest()) || !snapshot.subject().equals(subject))
+      throw new IllegalArgumentException("SAMPLING_SNAPSHOT_MISMATCH");
+    snapshot.values().forEach((name, value) -> {
+      var state = states.get(name);
+      if (state == null) throw new IllegalArgumentException("WORKER_STATE_UNDECLARED");
+      if (state.kind() == StateDescriptor.Kind.VALUE) SampleState.decode(state, value);
+      else new ManagedMapState(state, snapshot::values).read(0, 1);
+    });
+  }
+
   private Candidate evaluate(SamplingGroup group, PublicValue.TimestampValue clock, Optional<Snapshot> committed) {
     var subject = group.sampling().rule().subjectId();
     var working = new HashMap<String, String>();
     committed.ifPresent(snapshot -> {
-      // 恢复前逐项检查所有状态，防止未读的超限值、其他泵或旧包状态被原样带入候选。
-      if (!snapshot.run().equals(context.runScope()) || !snapshot.nodeId().equals(node.nodeId())
-          || !snapshot.digest().equals(node.packageDigest()) || !snapshot.subject().equals(subject))
-        throw new IllegalArgumentException("SAMPLING_SNAPSHOT_MISMATCH");
-      snapshot.values().forEach((name, value) -> {
-        var state = states.get(name);
-        if (state == null) throw new IllegalArgumentException("WORKER_STATE_UNDECLARED");
-        if (state.kind() == StateDescriptor.Kind.VALUE) SampleState.decode(state, value);
-        else new ManagedMapState(state, snapshot::values).read(0, 1);
-      });
+      validate(snapshot, subject);
       working.putAll(snapshot.values());
     });
     var outputs = new ArrayList<Emission>();

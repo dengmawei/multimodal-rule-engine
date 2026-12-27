@@ -79,6 +79,9 @@ public final class PointRunObservations {
   private final PointSessions sessions;
   private final SamplingLifecycle sampling;
   private final DiagnosticCapture captures;
+  private final StageObservations stages;
+
+  public StageObservations stages() { return stages; }
 
   public PointRunObservations(BiFunction<String, String, Viewer> authorize) {
     this(authorize, null);
@@ -96,6 +99,7 @@ public final class PointRunObservations {
   public PointRunObservations(BiFunction<String, String, Viewer> authorize, PointSessions sessions,
                               SamplingLifecycle sampling, DiagnosticCapture captures) {
     this.captures = captures;
+    this.stages = new StageObservations(authorize, captures);
     this.sampling = sampling;
     this.sessions = sessions;
     this.authorize = authorize;
@@ -167,7 +171,7 @@ public final class PointRunObservations {
     }
   }
 
-  private static Scope scope(Viewer viewer, String space) {
+  static Scope scope(Viewer viewer, String space) {
     if (!space.equals(viewer.spaceId()) || viewer.validUntilMillis() <= System.currentTimeMillis()) {
       throw new RunStartException("SCOPE_DENIED", 403);
     }
@@ -255,11 +259,24 @@ public final class PointRunObservations {
   }
 
   public DiagnosticCapture.Reply capture(String bearer, String space, DiagnosticCapture.Request request) {
-    var viewer = authorize.apply(bearer, space);
-    var scope = scope(viewer, space);
-    if (sampling == null || captures == null) throw missing();
+    Viewer viewer;
+    Scope scope;
+    try {
+      viewer = authorize.apply(bearer, space);
+      scope = scope(viewer, space);
+    } catch (RuntimeException denied) {
+      // 首次观测鉴权失败时尚未进入 poll。销毁同一凭据的旧窗口，恢复权限也不能续取。
+      if (captures != null) captures.revoke(bearer, space, request);
+      throw denied;
+    }
+    if (captures == null) throw missing();
+
     return captures.poll(bearer, viewer, scope, request, () -> {
-      var sample = sampling.capture(scope, request.target());
+      var sample = stages.capture(scope, request.target());
+      if (sample == null) {
+        if (sampling == null) throw missing();
+        sample = sampling.capture(scope, request.target());
+      }
       // 固定会话读取可能跨越撤权。返回前同时复核观测身份和样本字段权限。
       var current = authorize.apply(bearer, space);
       if (!scope.equals(scope(current, space)) || !viewer.actorId().equals(current.actorId()))

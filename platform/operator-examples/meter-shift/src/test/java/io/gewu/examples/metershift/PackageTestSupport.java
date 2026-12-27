@@ -1,0 +1,94 @@
+package io.gewu.examples.metershift;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.json.*;
+import java.io.*;
+import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.zip.*;
+import tools.jackson.databind.json.JsonMapper;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** 从本轮编译结果按白名单装包。固定条目顺序和时间，避免把另一个节点或宿主依赖塞入包内。 */
+final class PackageTestSupport {
+  static final JsonMapper JSON = new JsonMapper();
+  static final String TOKEN = "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP";
+  static final Path FRONTEND = Path.of("../group-temperature-alarm/frontend");
+  static final String PREFIX = "io.gewu.examples.metershift.";
+
+  static Path assemble() throws IOException {
+    String slug = "interval-report";
+    String title = "区间用量汇总";
+    String summary = "每个周期直接使用原始区间。跨界缺读数时保留一笔未分配量，定稿后只追加核对依据。";
+    String type = "gewu.industrial." + slug;
+    String manifest = """
+        {
+          "packageFormatVersion":"1.1-candidate","packageId":"gewu-%s","packageVersion":"1.0.0",
+          "operatorType":"%s","displayName":"%s","definition":"definition.json",
+          "configSchema":"schemas/config.schema.json",
+          "compatibility":{"backendSdkMajor":1,"frontendBridgeMajor":1,"javaRelease":17,
+                           "contractProfile":"wp01-candidate-1"},
+          "requiredCapabilities":["KEYED_STATE_V1"],"providedCapabilities":["PORT_DISCOVERY_V1","%s"],
+          "backend":{"mode":"java-plugin","entryJar":"backend/operator.jar",
+                     "plannerClass":"%sReportPlanner","factoryClass":"%sIntervalReport$Factory"},
+          "frontend":{"mode":"iframe","entry":"frontend/index.html","previewContextProfile":"PACKAGE_PREVIEW_V1",
+                      "requestedCapabilities":["config.validate"]}
+        }
+        """.formatted(slug, type, title, TOKEN, PREFIX, PREFIX);
+    String schema = Files.readString(Path.of("package", slug + ".schema.json")).replace("\r\n", "\n");
+    var form = new StringBuilder();
+    JSON.readTree(schema).get("properties").properties().forEach(property -> {
+      var spec = property.getValue();
+      form.append("""
+          <div class="field"><label for="%1$s">%2$s</label>
+          <input id="%1$s" name="%1$s" type="%3$s" value="%4$s" required disabled></div>
+          """.formatted(property.getKey(), spec.get("title").asString(),
+              "integer".equals(spec.get("type").asString()) ? "number" : "text", spec.get("default").asString()));
+    });
+    String page = frontend("index.html").replace("{title}", title).replace("{summary}", summary)
+        .replace("{fields}", form).replace("{apply}", "<button id=\"apply\" type=\"button\" disabled>应用到当前配置</button>");
+    var classes = new TreeMap<String, byte[]>();
+    classes.put("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\n\r\n".getBytes(UTF_8));
+    String folder = PREFIX.replace('.', '/');
+    try (var files = Files.list(Path.of("target/classes", folder))) {
+      var included = Set.of("ReportPlanner", "ReportCalendar", "ReportLedger", "IntervalReport", "MeterRecords");
+      for (var file : files.toList()) {
+        String name = file.getFileName().toString();
+        if (name.endsWith(".class") && included.contains(name.split("[.$]", 2)[0]))
+          classes.put(folder + name, Files.readAllBytes(file));
+      }
+    }
+
+    byte[] archive = zip(Map.of(
+        "manifest.json", manifest.getBytes(UTF_8),
+        "definition.json", JSON.writeValueAsBytes(new TreeMap<>(Map.of("operatorType", type, "displayName", title))),
+        "schemas/config.schema.json", schema.getBytes(UTF_8),
+        "backend/operator.jar", zip(classes),
+        "frontend/index.html", page.getBytes(UTF_8),
+        "frontend/bridge.js", frontend("bridge.js").getBytes(UTF_8),
+        "frontend/config.css", frontend("config.css").getBytes(UTF_8)));
+    var path = Files.createDirectories(Path.of("target/packages")).resolve("gewu-" + slug + "-1.0.0.zip");
+    Files.write(path, archive);
+    System.out.println(path + " " + PackageDigest.ofBytes(archive).value());
+    return path;
+  }
+
+  private static String frontend(String file) throws IOException {
+    return Files.readString(FRONTEND.resolve(file)).replace("\r\n", "\n");
+  }
+
+  private static byte[] zip(Map<String, byte[]> entries) throws IOException {
+    var bytes = new ByteArrayOutputStream();
+    try (var zip = new ZipOutputStream(bytes)) {
+      for (var entry : new TreeMap<>(entries).entrySet()) {
+        var item = new ZipEntry(entry.getKey());
+        item.setTimeLocal(LocalDateTime.of(2026, 1, 1, 0, 0));
+        zip.putNextEntry(item);
+        zip.write(entry.getValue());
+        zip.closeEntry();
+      }
+    }
+    return bytes.toByteArray();
+  }
+}
