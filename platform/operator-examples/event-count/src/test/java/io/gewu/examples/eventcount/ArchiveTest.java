@@ -1,5 +1,6 @@
 package io.gewu.examples.eventcount;
 
+import io.gewu.examples.alarmmapping.AlarmEventMapping;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.sdk.*;
@@ -76,7 +77,12 @@ class ArchiveTest {
   }
 
   @Test void planAndReplayExactPackage() throws Exception {
-    var material = archive();
+    var material = archive(new EventCount(), EventCount.PROFILE, "event-count", Samples.TYPE, "精确事件计数",
+        "按冻结分组与生效时间统计追加动作和不同对象。等待可信进度，只发布终版，超限停止。");
+    assertEquals("sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08", material.digest.value());
+    try (var loader = material.load(root)) {
+      assertThrows(ClassNotFoundException.class, () -> loader.loadClass(AlarmEventMapping.class.getName()));
+    }
     var config = material.manifest.annotations().get("gewu:example");
     for (int hours : List.of(1, 2)) {
       var json = hours == 1 ? config : Samples.twoHours(config);
@@ -91,17 +97,25 @@ class ArchiveTest {
     }
   }
 
-  private static Material archive() throws IOException {
-    var entry = new EventCount();
-    String id = "event-count", type = Samples.TYPE, name = "精确事件计数";
-    String summary = "按冻结分组与生效时间统计追加动作和不同对象。等待可信进度，只发布终版，超限停止。";
+  @Test void separateAlarmMappingPackage() throws Exception {
+    var mapping = archive(new AlarmEventMapping(), AlarmEventMapping.PROFILE, "alarm-event-mapping",
+        "statistics.alarm-event-mapping", "机组告警事件映射",
+        "核对持续告警的冻结来源与运行范围，保留机组、时间和事件身份。机组事件不提供泵标识。");
+    try (var loader = mapping.load(root)) {
+      assertThrows(ClassNotFoundException.class, () -> loader.loadClass(EventCount.class.getName()));
+      assertEquals(AlarmEventMapping.class.getName(), mapping.factory(loader).getClass().getName());
+    }
+  }
+
+  private static Material archive(PortDescriber entry, ManagedProfile profile, String id, String type,
+                                  String name, String summary) throws IOException {
     var manifest = JSON.createObjectNode().put("packageFormatVersion", "1.1-candidate")
         .put("packageId", id).put("packageVersion", "1.0.0").put("operatorType", type)
         .put("displayName", name).put("description", summary)
         .put("definition", "definition.json").put("configSchema", "schemas/config.schema.json");
     manifest.putObject("compatibility").put("backendSdkMajor", 1).put("frontendBridgeMajor", 1)
         .put("javaRelease", 17).put("contractProfile", "wp01-candidate-1");
-    manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1").add(EventCount.PROFILE.capability());
+    manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1").add(profile.capability());
     manifest.putArray("requiredCapabilities").add("KEYED_STATE_V1");
     manifest.putObject("backend").put("mode", "java-plugin").put("entryJar", "backend/operator.jar")
         .put("plannerClass", entry.getClass().getName()).put("factoryClass", entry.getClass().getName());
@@ -127,7 +141,8 @@ class ArchiveTest {
 
     var classes = Path.of("target/classes");
     var jar = new TreeMap<String, byte[]>();
-    try (var paths = Files.walk(classes)) {
+    var packageDir = classes.resolve(entry.getClass().getPackageName().replace('.', '/'));
+    try (var paths = Files.list(packageDir)) {
       for (var path : paths.filter(Files::isRegularFile).toList()) {
         var fileName = path.getFileName().toString();
         if (fileName.endsWith(".class"))

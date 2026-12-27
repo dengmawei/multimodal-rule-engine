@@ -18,6 +18,8 @@ import java.io.ByteArrayInputStream;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.UnaryOperator;
+import io.gewu.examples.eventcount.AdmissionCheck;
 import tools.jackson.databind.json.JsonMapper;
 import static io.gewu.examples.eventcount.Samples.GROUP;
 import static io.gewu.examples.eventcount.Samples.HOUR;
@@ -25,11 +27,13 @@ import static io.gewu.platform.worker.ingress.ManagedTimeSamples.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 两段真实受管回调。中间只在测试中交接已核对的告警原文，不能代表生产图已支持自动换约。 */
+/** 三段受管回调。边只交接原始输出，端口转换由独立映射包完成。 */
 public final class AlarmHandoffProbe {
   private static final Path ROOT = Path.of("target/probes").toAbsolutePath();
   private static final EventRecordJsonCodec CODEC = new EventRecordJsonCodec();
   private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final Set<String> MAPPING_CAPS = Set.of("PORT_DISCOVERY_V1", "KEYED_STATE_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME");
   private static final Set<String> COUNT_CAPS = Set.of("PORT_DISCOVERY_V1", "KEYED_STATE_V1",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP");
 
@@ -80,6 +84,8 @@ public final class AlarmHandoffProbe {
         "d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75");
     var alarm = ExactPackage.read("sustained-alarm", "sustained-alarm",
         "736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2");
+    var bridge = ExactPackage.read("event-count", "alarm-event-mapping",
+        "1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d");
     var counter = ExactPackage.read("event-count", "event-count",
         "3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08");
     var upstream = condition.resolve(id("temperature"), Samples.snapshot(), Samples.CONDITIONS);
@@ -91,10 +97,23 @@ public final class AlarmHandoffProbe {
     assertEquals("INPUT_EVENT_INCOMPATIBLE", direct.code());
     assertNull(direct.resolved());
     System.out.println("alarm-event -> business-event direct=" + direct.code());
-    var target = io.gewu.examples.eventcount.Samples.input();
-    var mapped = new EventContract(target.contractId(), target.recordKinds(), target.fields(), original.keySemantics(),
-        original.timeSemantics(), original.changeSemantics(), original.qualityCodes());
-    var consumer = counter.resolve(id("test-handoff"), mapped, COUNT_CAPS);
+    var wrong = bridge.plan(bridge.example(), id("another-alarm"), original, MAPPING_CAPS);
+    assertNull(wrong.resolved());
+    assertEquals("NODE_REJECTED", wrong.code(), wrong::toString);
+    assertTrue(wrong.diagnostics().stream().anyMatch(d -> "/sourceNodeId".equals(d.location().jsonPointer())), wrong::toString);
+    System.out.println("wrong upstream=" + wrong.code() + " /sourceNodeId");
+    var mapper = bridge.resolve(producer.nodeId(), original, MAPPING_CAPS);
+    var raw = (tools.jackson.databind.node.ObjectNode) JSON.readTree(counter.example());
+    ((tools.jackson.databind.node.ObjectNode) raw.get("window")).put("startMillis", "0").put("endMillis", Long.toString(HOUR));
+    var config = new ConfigurationJsonCodec().canonicalize(raw.toString()).json();
+    var counted = counter.plan(config, mapper.nodeId(), mapper.outputContracts().get("out"), COUNT_CAPS);
+    assertEquals("OK", counted.code(), counted::toString);
+    var consumer = counted.resolved();
+    assertEquals(counter.material.digest(), consumer.packageDigest());
+    assertEquals(COUNT_CAPS, consumer.requiredCapabilities());
+    AdmissionCheck.verifyChain(Samples.snapshot(), List.of(upstream, producer, mapper, consumer),
+        List.of(condition.example(), alarm.example(), bridge.example(), config));
+    System.out.println("admission=OK named-condition -> sustained-alarm -> alarm-event-mapping -> event-count");
 
     List<Emission> events;
     try (var first = condition.material.load(ROOT); var second = alarm.material.load(ROOT)) {
@@ -109,8 +128,18 @@ public final class AlarmHandoffProbe {
       }
     }
     verifyPair(events);
-    count(counter.material, consumer, original, mapped, events, 1);
-    count(counter.material, consumer, original, mapped, events, 2);
+    assertEquals("HANDOFF_OWNER", assertThrows(IllegalArgumentException.class,
+        () -> relay(events.get(0), mapper, id("wrong"))).getMessage());
+    rejectInvalid(bridge.material, mapper, producer, events.get(0));
+    for (int copies : List.of(1, 2)) {
+      var sent = new ArrayList<Emission>();
+      for (var event : events) sent.addAll(Collections.nCopies(copies, event));
+      var mapped = deliver(bridge.material, mapper, producer, sent, UnaryOperator.identity());
+      verifyMapping(sent, mapped, producer);
+      var results = deliver(counter.material, consumer, mapper, mapped, UnaryOperator.identity());
+      assertEquals(1, results.size());
+      verifyCount(consumer, results.get(0).value(), copies);
+    }
   }
 
   private static Route ordered(ResolvedNode node, String name) {
@@ -184,81 +213,133 @@ public final class AlarmHandoffProbe {
     assertNotEquals(first.get("eventId"), last.get("eventId"));
   }
 
-  /** 传输位置随重投变化。生产者和范围来自冻结节点及运行，告警业务编号原样传递。 */
-  private static InputEvent handoff(Emission emission, Identity transport, EventContract original, EventContract mapped) {
-    assertEquals("out", emission.port());
+  /** 只按冻结边检查并传输原文，来源取自实际输出所有者，禁止沿用外来 trace。 */
+  private static InputEvent relay(Emission emission, ResolvedNode upstream, Identity transport) {
     var owner = emission.owner();
-    assertEquals(PARTITION.spaceId(), owner.spaceId());
-    assertEquals(PARTITION.runScope(), owner.runScope());
-    assertEquals(id("sustained-alarm"), owner.nodeId());
-    assertEquals(id("groups"), owner.key().domain());
-    assertEquals(GROUP, owner.key().value());
-    var event = CODEC.decode(CODEC.encode(new EventRecord(emission.trigger(), emission.value(), Map.of())));
-    CODEC.requireContract(event, original);
-    var values = event.payload().values();
-    assertEquals(new TextValue(GROUP.value()), event.entityKey());
-    assertEquals(new TextValue(owner.runScope().value()), values.get("runScope"));
-    assertFalse(values.containsKey("objectId"));
+    if (!PARTITION.spaceId().equals(owner.spaceId()) || !PARTITION.runScope().equals(owner.runScope())
+        || !PARTITION.stageId().equals(owner.stageId()) || !upstream.nodeId().equals(owner.nodeId())
+        || !upstream.requirements().partition().keyDomain().equals(owner.key().domain())
+        || !GROUP.equals(owner.key().value()) || !"out".equals(emission.port())
+        || !new TextValue(owner.key().value().value()).equals(emission.value().entityKey()))
+      throw new IllegalArgumentException("HANDOFF_OWNER");
 
-    // 机组平均温度只能证明机组发生动作，不能把参与泵或机组键作为触发泵。
-    var payload = new ObjectValue(Map.of("producerId", new TextValue(owner.nodeId().value()),
-        "scopeId", values.get("runScope"), "groupId", event.entityKey(), "objectId", NullValue.INSTANCE,
-        "episodeId", values.get("episodeId"), "eventId", values.get("eventId"),
-        "transition", values.get("transition"), "effectiveTime", values.get("effectiveTime")));
-    var row = new OutputRecord("business-event", event.entityKey(), event.eventTime(), payload, event.quality(), event.change());
-    var input = new EventRecord(transport, row, Map.of("alarmTrigger", event.eventId()));
-    CODEC.requireContract(input, mapped);
-    return new InputEvent("in", input);
+    var trace = Map.of("sourceNodeId", owner.nodeId(), "sourcePortId", id(emission.port()));
+    var event = CODEC.decode(CODEC.encode(new EventRecord(transport, emission.value(), trace)));
+    CODEC.requireContract(event, upstream.outputContracts().get(emission.port()));
+    return new InputEvent("in", event);
   }
 
-  private static void count(Archives.Material material, ResolvedNode node, EventContract original,
-                            EventContract mapped, List<Emission> events, int copies) throws Exception {
+  /** 位置按次分配。每组同刻输入后重建宿主和包加载器，用提交候选快照续算下一组。 */
+  private static List<Emission> deliver(Archives.Material material, ResolvedNode node, ResolvedNode upstream,
+                                        List<Emission> events, UnaryOperator<InputEvent> fault) throws Exception {
     var route = ordered(node, "hourly");
-    try (var source = new Source(route); var loader = material.load(ROOT)) {
-      var binding = new Binding(node, material.factory(loader), Map.of(), Map.of("in", mapped), frame -> {
-        int index = number(decode(frame).get(0).event().value());
-        var position = frame.reading().report().position();
-        return List.of(handoff(events.get(index), id("delivery-" + position.position()), original, mapped));
-      }, action -> Phase.CLOSE_INTERVAL, d -> fail(d.message()));
-      try (var host = new ManagedTimeHost(PARTITION, LIMITS, COUNT_CAPS, List.of(binding), List.of(route))) {
-        var state = host.empty();
-        for (int i = 0; i < events.size(); i++) {
-          long at = events.get(i).value().eventTime().instant().toEpochMilli();
-          for (int n = 0; n < copies; n++) {
-            var applied = host.apply(state, source.sample(A, at + n, at, i));
-            assertEquals(Decision.BUFFERED, applied.decision());
-            state = applied.state();
+    var results = new ArrayList<Emission>();
+    Snapshot state = null;
+    try (var source = new Source(route)) {
+      for (int i = 0; i < events.size();) {
+        try (var loader = material.load(ROOT)) {
+          var input = Map.of("in", upstream.outputContracts().get("out"));
+          var binding = new Binding(node, material.factory(loader), Map.of(), input, frame -> {
+            int index = number(decode(frame).get(0).event().value());
+            var position = frame.reading().report().position();
+            return List.of(fault.apply(relay(events.get(index), upstream, id("delivery-" + position.position()))));
+          }, action -> Phase.CLOSE_INTERVAL, d -> fail(d.message()));
+          try (var host = new ManagedTimeHost(PARTITION, LIMITS, node.requiredCapabilities(),
+              List.of(binding), List.of(route))) {
+            if (state == null) state = host.empty();
+            long at = events.get(i).value().eventTime().instant().toEpochMilli();
+            long arrival = at;
+            while (i < events.size() && at == events.get(i).value().eventTime().instant().toEpochMilli()) {
+              var applied = host.apply(state, source.sample(A, arrival++, at, i++));
+              assertEquals(Decision.BUFFERED, applied.decision());
+              assertTrue(applied.outputs().isEmpty());
+              state = applied.state();
+            }
+            var progress = host.apply(state, source.progress(at + 1));
+            state = progress.state();
+            if (node.requiredCapabilities().equals(COUNT_CAPS)) assertTrue(progress.outputs().isEmpty());
+            results.addAll(progress.outputs());
+            if (i == events.size()) {
+              var end = host.apply(state, source.progress(HOUR));
+              assertEquals(HOUR, end.state().branches().get(route.branch().branchId()).closedThrough());
+              results.addAll(end.outputs());
+            }
           }
-          var progress = host.apply(state, source.progress(at + 1));
-          assertTrue(progress.outputs().isEmpty());
-          state = progress.state();
         }
-        var result = host.apply(state, source.progress(HOUR));
-        assertEquals(1, result.outputs().size());
-        var row = result.outputs().get(0).value();
-        var values = row.payload().values();
-        assertEquals(new TextValue("U01"), row.entityKey());
-        assertEquals(new TextValue("FINAL"), values.get("phase"));
-        assertEquals(new Int64Value(0), values.get("startMillis"));
-        assertEquals(new Int64Value(HOUR), values.get("endMillis"));
-        assertEquals(new Int64Value(2L * copies), values.get("inputs"));
-        assertEquals(new Int64Value(2L * (copies - 1)), values.get("duplicates"));
-        assertEquals(new Int64Value(0), values.get("conflicts"));
-        assertEquals(new Int64Value(2), values.get("unique"));
-        assertEquals(new Int64Value(2), values.get("transitions"));
-        for (String key : List.of("triggers", "recoveries")) {
-          assertEquals(new Int64Value(1), values.get(key));
-          assertEquals(new TextValue("COMPLETE"), values.get(key + "Status"));
-        }
-        assertEquals(NullValue.INSTANCE, values.get("pumps"));
-        assertEquals(new TextValue("MISSING_OBJECT"), values.get("pumpsStatus"));
-        assertEquals(Set.of("UNKNOWN"), row.quality().flags());
-        var fields = new TreeMap<String, ValueType.FieldSpec>();
-        node.outputContracts().get("out").fields().forEach((name, field) ->
-            fields.put(name, new ValueType.FieldSpec(field.type(), field.required())));
-        var json = new PublicValueJsonCodec().encodeCanonical(row.payload(), new ValueType.ObjectType(fields));
-        System.out.println("copies=" + copies + " quality=" + row.quality().flags() + " " + json);
       }
     }
+    return results;
+  }
+
+  private static void verifyMapping(List<Emission> alarms, List<Emission> mapped, ResolvedNode producer) {
+    assertEquals(alarms.size(), mapped.size());
+    for (int i = 0; i < alarms.size(); i++) {
+      var before = alarms.get(i).value();
+      var after = mapped.get(i).value();
+      var values = after.payload().values();
+      assertEquals("business-event", after.recordKind());
+      assertEquals(before.entityKey(), after.entityKey());
+      assertEquals(before.eventTime(), after.eventTime());
+      assertEquals(before.change(), after.change());
+      assertEquals(before.quality(), after.quality());
+      before.payload().values().forEach((k, v) -> assertEquals(v, values.get(k), k));
+      assertEquals(before.entityKey(), values.get("groupId"));
+      assertEquals(new TextValue(producer.nodeId().value()), values.get("producerId"));
+      assertEquals(new TextValue(PARTITION.runScope().value()), values.get("scopeId"));
+      assertEquals(NullValue.INSTANCE, values.get("objectId"));
+    }
+    System.out.println("mapped=" + mapped.size() + " all alarm fields preserved, time=110/200, DERIVED, group=U01, objectId=null");
+  }
+
+  private static void rejectInvalid(Archives.Material material, ResolvedNode mapper, ResolvedNode producer,
+                                    Emission original) throws Exception {
+    for (var trace : List.of(Map.<String, Identity>of(),
+        Map.of("sourceNodeId", id("other"), "sourcePortId", id("out")),
+        Map.of("sourceNodeId", producer.nodeId(), "sourcePortId", id("other")))) {
+      var failure = assertThrows(IllegalArgumentException.class, () ->
+          deliver(material, mapper, producer, List.of(original), in -> new InputEvent(in.inputPortId(),
+              new EventRecord(in.event().eventId(), in.event().value(), trace))));
+      assertEquals("ALARM_MAPPING_SOURCE", failure.getMessage());
+    }
+    System.out.println("wrong owner=HANDOFF_OWNER, absent source/wrong node/wrong port=ALARM_MAPPING_SOURCE");
+    var record = original.value();
+    var cases = Map.of("transition", "TRANSITION", "runScope", "SCOPE", "definitionVersion", "DEFINITION/definitionVersion",
+        "eventId", "EVENT", "evidenceId", "QUALITY", "effectiveTime", "TIME", "evidenceTime", "TIME");
+    for (var name : new TreeSet<>(cases.keySet())) {
+      var values = new TreeMap<>(record.payload().values());
+      values.put(name, values.get(name) instanceof TimestampValue ? new TimestampValue(111, 0) : new TextValue("wrong"));
+      var corrupt = new OutputRecord(record.recordKind(), record.entityKey(), record.eventTime(),
+          new ObjectValue(values), record.quality(), record.change());
+      var invalid = new Emission(original.owner(), original.trigger(), original.port(), corrupt);
+      var error = assertThrows(IllegalArgumentException.class,
+          () -> deliver(material, mapper, producer, List.of(invalid), UnaryOperator.identity()));
+      assertEquals("ALARM_MAPPING_" + cases.get(name), error.getMessage());
+      System.out.println(name + "=" + error.getMessage());
+    }
+  }
+
+  private static void verifyCount(ResolvedNode node, OutputRecord row, int copies) {
+    var values = row.payload().values();
+    assertEquals(new TextValue("U01"), row.entityKey());
+    assertEquals(new TextValue("FINAL"), values.get("phase"));
+    assertEquals(new Int64Value(0), values.get("startMillis"));
+    assertEquals(new Int64Value(HOUR), values.get("endMillis"));
+    assertEquals(new Int64Value(2L * copies), values.get("inputs"));
+    assertEquals(new Int64Value(2L * (copies - 1)), values.get("duplicates"));
+    assertEquals(new Int64Value(0), values.get("conflicts"));
+    assertEquals(new Int64Value(2), values.get("unique"));
+    assertEquals(new Int64Value(2), values.get("transitions"));
+    for (String key : List.of("triggers", "recoveries")) {
+      assertEquals(new Int64Value(1), values.get(key));
+      assertEquals(new TextValue("COMPLETE"), values.get(key + "Status"));
+    }
+    assertEquals(NullValue.INSTANCE, values.get("pumps"));
+    assertEquals(new TextValue("MISSING_OBJECT"), values.get("pumpsStatus"));
+    assertEquals(Set.of("UNKNOWN"), row.quality().flags());
+    var fields = new TreeMap<String, ValueType.FieldSpec>();
+    node.outputContracts().get("out").fields().forEach((name, field) ->
+        fields.put(name, new ValueType.FieldSpec(field.type(), field.required())));
+    var json = new PublicValueJsonCodec().encodeCanonical(row.payload(), new ValueType.ObjectType(fields));
+    System.out.println("copies=" + copies + " quality=" + row.quality().flags() + " " + json);
   }
 }
