@@ -438,24 +438,7 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var draft = draft(request(Kind.WINDOW, "U01", "P1", "P2"));
     grant(draft);
     assertEquals("PRECHECKED", preview(draft).scenario().status());
-    when(saves.submit(eq(USER), eq(actor), eq("save"), eq("graph"), eq(REV), any(), anyList())).thenAnswer(call -> {
-      PreparedGraphSnapshot row = call.getArgument(5);
-      assertEquals("PARTIAL", row.analysisState());
-      assertNull(GraphPlanStorage.plan(row.analysisJson()));
-      assertEquals(2, call.<List<GraphPackageBinding>>getArgument(6).size());
-      when(drafts.snapshot(actor, "graph", new Revision("2"))).thenReturn(row);
-      when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "2", row));
-      var intent = new GraphSaveIntent("op", "tenant", "org", "plant", "alice", "service", "save", "graph",
-          "1", row.fingerprint().value(), "COMMITTED", null, row.title(), row.graphJson(), row.editorStateJson(),
-          row.analysisJson(), row.analysisState(), Long.MAX_VALUE);
-      return new GraphSaveCoordinator.Progress(intent, null);
-    });
-    var permissions = mock(HttpPackageGraphClient.class);
-    when(permissions.authorizeDebug(USER, "plant", true)).thenReturn(actor);
-    var catalog = new TrialCatalog(root, mock(GraphRunPreparation.class), drafts);
-    var trials = new IsolatedTrials(permissions, catalog, mock(IsolatedTrials.Store.class), Clock.systemUTC());
-    var mvc = MockMvcBuilders.standaloneSetup(new GraphWorkbenchController(service, null, null, Optional.empty()),
-        new IsolatedTrialController(trials)).build();
+    var mvc = savedScenario(draft.bindings(), "save");
     var graph = "/api/workbench/spaces/plant/graphs/graph";
     var edit = new Edit("save", "1", draft.title(), draft.graphJson(), draft.editorStateJson());
     mvc.perform(post(graph + "/saves").header("Authorization", USER).contentType("application/json").content(write(edit)))
@@ -465,5 +448,36 @@ class ScenarioPlanningTest implements GraphPointBindings.Reader {
         .andExpect(jsonPath("$.editorStateJson").value(draft.editorStateJson()));
     mvc.perform(get(graph + "/revisions/2/isolated-trial-plan").header("Authorization", USER))
         .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GRAPH_PLAN_NOT_VALID"));
+  }
+
+  // 仅联验夹具在启动时预置授权。浏览器表单不能提交能力或可信进度。
+  void browser(Kind kind) throws Exception {
+    var request = request(kind, "U01", "P1", "P2");
+    var original = draft(request);
+    grant(original);
+    ScenarioPortsBrowserFixture.run(root, savedScenario(original.bindings(), null), request, USER);
+  }
+
+  private org.springframework.test.web.servlet.MockMvc savedScenario(
+      List<GraphPackageBinding> bindings, String expectedId) throws Exception {
+    when(saves.submit(eq(USER), eq(actor), expectedId == null ? anyString() : eq(expectedId),
+        eq("graph"), eq(REV), any(), anyList())).thenAnswer(call -> {
+      PreparedGraphSnapshot row = call.getArgument(5);
+      assertEquals("PARTIAL", row.analysisState());
+      assertNull(GraphPlanStorage.plan(row.analysisJson()));
+      assertEquals(bindings, call.<List<GraphPackageBinding>>getArgument(6));
+      when(drafts.snapshot(actor, "graph", new Revision("2"))).thenReturn(row);
+      when(drafts.get(actor, "graph")).thenReturn(new GraphDraft("graph", "tenant", "org", "plant", "2", row));
+      var intent = new GraphSaveIntent("op", "tenant", "org", "plant", "alice", "service", call.getArgument(2), "graph",
+          "1", row.fingerprint().value(), "COMMITTED", null, row.title(), row.graphJson(), row.editorStateJson(),
+          row.analysisJson(), row.analysisState(), Long.MAX_VALUE);
+      return new GraphSaveCoordinator.Progress(intent, null);
+    });
+    var permissions = mock(HttpPackageGraphClient.class);
+    when(permissions.authorizeDebug(USER, "plant", true)).thenReturn(actor);
+    var catalog = new TrialCatalog(root, mock(GraphRunPreparation.class), drafts);
+    var trials = new IsolatedTrials(permissions, catalog, mock(IsolatedTrials.Store.class), Clock.systemUTC());
+    return MockMvcBuilders.standaloneSetup(new GraphWorkbenchController(service, null, null, Optional.empty()),
+        new IsolatedTrialController(trials)).build();
   }
 }

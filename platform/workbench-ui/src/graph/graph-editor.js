@@ -1,4 +1,5 @@
 import {identity} from '../preview/wire-values.js';
+import {numberedChange,scenarioWire} from './scenario-plan.js';
 import {changedNodes} from './graph-review.js';
 
 // 字段来源属于编辑器。业务配置继续传算子声明的标量，断线或上游删除不改写下游引用。
@@ -28,8 +29,13 @@ export function withReferences(draft,node,choices){
 }
 
 const blank=()=>({draft:null,templateSource:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
-  pending:false,analyzing:false,error:null,review:new Set()});
+  pending:false,analyzing:false,error:null,scenario:null,review:new Set()});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
+function sameDocument(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameDocument(a[k],b[k]));
+}
 const rejected=new Set(['INVALID_GRAPH_REQUEST','GRAPH_REQUEST_LIMIT','GRAPH_SNAPSHOT_LIMIT','UNAUTHENTICATED',
   'FORBIDDEN','GRAPH_WRITE_FORBIDDEN','GRAPH_NOT_FOUND','GRAPH_IDENTITY_EXPIRED','GRAPH_SAVE_REQUEST_CONFLICT',
   'GRAPH_REQUEST_CONFLICT']);
@@ -57,12 +63,13 @@ export class GraphEditor {
     this.sequence++;
     this.publish({...blank(),draft:{graphId:value.graphId,revision:value.revision,title:value.title,graph:value.graph,editor:value.editor},
       // 实例来源只由授权回读提供，不进入可编辑内容、撤销栈或保存请求。
-      templateSource:value.templateSource??null,analysis:value.analysis,analysisCurrent:true});
+      templateSource:value.templateSource??null,analysis:value.analysis,analysisCurrent:!value.editor.scenarioPlan});
   }
   edit(change){
     if(!this.state.draft||this.state.creating)return;
     // 改布局不改变业务契约。保留当前端口，已提交保存仍用独立编辑序列核对。
-    const layoutOnly=!change.graph&&this.state.analysis!=null;
+    change=numberedChange(this.state.draft,change);
+    const layoutOnly=!change.graph&&!change.editor?.scenarioPlan&&this.state.analysis!=null;
     this.discardPreview();
     this.sequence++;
     const draft={...this.state.draft,...change};
@@ -76,7 +83,7 @@ export class GraphEditor {
     }
     const review=new Set(this.state.analysisCurrent?[]:this.state.review);
     if(change.graph)for(const id of changedNodes(this.state.draft.graph,change.graph))review.add(id);
-    this.publish({localRevision:this.state.localRevision+1,draft,dirty:true,review,
+    this.publish({localRevision:this.state.localRevision+1,draft,dirty:true,review,scenario:null,
       analysisCurrent:layoutOnly&&this.state.analysisCurrent,analyzing:false,error:null});
   }
   // 仅在服务端重读成功后展示本地内容。不同基准只允许比对，不能把本地内容套到新修订提交。
@@ -157,7 +164,7 @@ export class GraphEditor {
   input(draft){
     const raw=this.wire?.graphId===draft.graphId?this.wire:null;
     const keep=(value,original,text)=>text&&(value===original||JSON.stringify(value)===JSON.stringify(original))
-      ?text:JSON.stringify(value);
+      ?text:draft.editor.scenarioPlan?scenarioWire(value):JSON.stringify(value);
     return Object.freeze({saveId:this.id(),expectedRevision:draft.revision,title:draft.title,
       graphJson:keep(draft.graph,raw?.graph,raw?.graphJson),
       editorStateJson:keep(draft.editor,raw?.editor,raw?.editorStateJson)});
@@ -167,18 +174,19 @@ export class GraphEditor {
     if(!draft||this.state.pending||this.state.saving||this.state.conflict)return;
     this.discardPreview();
     const ticket=new AbortController(),sequence=this.sequence;this.analysisAbort=ticket;
-    this.publish({analyzing:true,error:null});
+    this.publish({analyzing:true,error:null,...(draft.editor.scenarioPlan?{scenario:null,analysisCurrent:false}:{})});
     try{
       const result=await this.api.preview(draft.graphId,this.input(draft),ticket.signal);
       if(this.analysisAbort===ticket&&this.sequence===sequence){
         if(result.analysis.status==='FAILED'&&this.state.analysisCurrent&&this.state.analysis?.status==='VALID'){
           this.publish({error:'PREVIEW_UNAVAILABLE'});
         }else{
-          this.publish({analysis:result.analysis,analysisCurrent:true});
+          this.publish({analysis:result.analysis,analysisCurrent:true,scenario:result.scenario??null});
           return result.analysis;
         }
       }
-    }catch(error){if(this.analysisAbort===ticket)this.publish({error:failed(error)});}
+    }catch(error){if(this.analysisAbort===ticket)this.publish({error:failed(error),
+      conflict:error.status===409&&['CAS_CONFLICT','GRAPH_REVISION_CONFLICT'].includes(error.code)});}
     finally{if(this.analysisAbort===ticket){this.analysisAbort=null;this.publish({analyzing:false});}}
   }
   async save(){
@@ -208,12 +216,23 @@ export class GraphEditor {
         const latest=this.state.comparison;
         const conflict=latest&&BigInt(latest.revision)>BigInt(record.resultRevision);
         this.publish({saving:null,receipt:record,conflict:!!conflict,comparison:conflict?latest:null,draft:{...this.state.draft,revision:record.resultRevision},
-          dirty:!includesAllEdits,analysisCurrent:false,analyzing:false});
+          dirty:!includesAllEdits,analysisCurrent:false,analyzing:false,scenario:null});
         if(includesAllEdits){
           try{
-            const found=await this.api.get(operation.graphId);
-            if(this.sequence===operation.sequence&&found.revision===record.resultRevision)
-              this.publish({analysis:found.analysis,analysisCurrent:true});
+            const scenario=!!this.state.draft.editor.scenarioPlan;
+            const found=await this.api.get(operation.graphId,scenario?record.resultRevision:null);
+            if(this.sequence===operation.sequence&&found.revision===record.resultRevision){
+              if(scenario){
+                // 原修订回读确认内容，实时授权和字段必须重新预检。
+                const local=this.state.draft;
+                if(found.title!==local.title||!sameDocument(found.graph,local.graph)||!sameDocument(found.editor,local.editor)){
+                  this.publish({error:'GRAPH_READBACK_MISMATCH',conflict:true,comparison:found});
+                  return;
+                }
+                this.rememberWire(found);
+              }
+              this.publish({analysis:found.analysis,analysisCurrent:!scenario});
+            }
           }catch(error){this.publish({error:failed(error)});}
         }
       }else if(record.phase==='ABORTED'){

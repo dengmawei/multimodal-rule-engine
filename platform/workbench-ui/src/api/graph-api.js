@@ -1,3 +1,4 @@
+import {checkForms,checkGenerated,checkScenarioPreview,checkScope} from '../graph/scenario-plan.js';
 import {checkGuidance} from '../graph/port-contract.js';
 import {checkBranchTime} from '../graph/branch-time.js';
 import {checkPointOptions} from '../graph/graph-review.js';
@@ -235,8 +236,17 @@ export class GraphApi {
       return result;
     });
   }
-  get(graph){
-    return this.client.checked(this.client.call(graphPath(this.space,graph)),value=>{
+  scenarioForms(){
+    return this.client.checked(this.client.call('/api/workbench/spaces/'+this.space+'/scenario-forms'),checkForms);
+  }
+  generate(graph,input){
+    return this.client.checked(this.client.call(graphPath(this.space,graph)+'/scenario-forms','POST',input,
+      undefined,{timeoutMillis:previewTimeout}),result=>checkGenerated(result,input,graphDocument));
+  }
+  get(graph,savedRevision=null){
+    if(savedRevision!==null)revision(savedRevision);
+    const path=graphPath(this.space,graph)+(savedRevision===null?'':'/revisions/'+savedRevision);
+    return this.client.checked(this.client.call(path),value=>{
       exactFields(value,['graphId','revision','title','graphJson','editorStateJson','analysis'],['templateSource']);
       if(value.templateSource!=null)templateSource(value.templateSource);
       if(value.graphId!==graph||typeof value.title!=='string'||typeof value.graphJson!=='string'||typeof value.editorStateJson!=='string')
@@ -244,16 +254,18 @@ export class GraphApi {
       revision(value.revision);
       const editor=JSON.parse(value.editorStateJson);
       if(editor===null||typeof editor!=='object'||Array.isArray(editor))throw new Error('RESPONSE_INVALID');
+      if(savedRevision!==null&&savedRevision!==value.revision)throw new Error('RESPONSE_INVALID');
+      if(Object.hasOwn(editor,'scenarioPlan'))checkScope(editor.scenarioPlan);
       return {...value,graph:graphDocument(JSON.parse(value.graphJson)),editor,analysis:parseAnalysis(value.analysis)};
     });
   }
   preview(graph,input,signal){
     return this.client.checked(this.client.call(graphPath(this.space,graph)+'/plan-preview','POST',input,signal,
       {timeoutMillis:previewTimeout}),value=>{
-      exactFields(value,['graphId','saveId','revision','inputFingerprint','analysis']);
+      exactFields(value,['graphId','saveId','revision','inputFingerprint','analysis'],['scenario']);
       if(value.graphId!==graph||value.saveId!==input.saveId||value.revision!==input.expectedRevision||!digest.test(value.inputFingerprint))
         throw new Error('RESPONSE_INVALID');
-      parseAnalysis(value.analysis);return value;
+      parseAnalysis(value.analysis);return checkScenarioPreview(graph,input,value);
     });
   }
   receipt(work,id,expected=null){

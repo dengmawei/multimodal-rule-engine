@@ -7,6 +7,8 @@ import PointPreflight from '../graph/outputs/PointPreflight.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
+import ScenarioForm from '../graph/ScenarioForm.vue';
+import {numberedChange,patchConfigs,strictNodes,checkStrict} from '../graph/scenario-plan.js';
 import RuleForm from '../graph/RuleForm.vue';
 import BranchTimeForm from '../graph/BranchTimeForm.vue';
 import PointPorts from '../graph/PointPorts.vue';
@@ -187,8 +189,62 @@ function schedulePreview(delay=650){
 function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
 }
-function edit(change,preview=true){
+const scenarioBusy=ref(false);
+const canPlan=computed(()=>writable.value&&props.active&&!state.value.pending&&!state.value.conflict&&!state.value.saving);
+
+// 生成表单和切换完整策略都先校验候选原文。只有当前草稿、目录和授权仍匹配，才进入同一条撤销历史。
+async function scenarioChange(request=null,changes=null){
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty)return;
+  const snapshot=draft.value,page=navigation,analysis=currentAnalysis.value;
+  const current=()=>canPlan.value&&draft.value===snapshot&&navigation===page&&analysis===currentAnalysis.value;
+  scenarioBusy.value=true;localError.value='';
+  try{
+    let change;
+    if(request){
+      const items=Object.entries(request.packages).map(([operatorType,pin])=>
+        packages.value.find(item=>sameBinding({...pin,operatorType},item)));
+      if(items.some(item=>!item))throw new Error('未找到可用的精确算子包');
+      if(!await confirmPackages(items)||!current())return;
+      const result=await api.generate(snapshot.graphId,request);
+      if(!result.change)throw new Error(result.diagnostics.map(d=>[d.code,d.nodeId,d.fieldPath].join(' ')).join('、'));
+      change=result.change;
+    }else{
+      change={graph:patchConfigs(snapshot.graph,changes)};
+    }
+    if(!current())return;
+    if(strictNodes(change.graph).length){
+      const candidate={...snapshot,...numberedChange(snapshot,change)};
+      const result=await api.preview(snapshot.graphId,editor.input(candidate));
+      if(!current())return;
+      if(!checkStrict(change.graph,result.scenario)){
+        const issue=result.analysis.diagnostics.find(row=>row.severity==='ERROR');
+        throw new Error(['完整策略未获准，请核对可信进度',issue?.code,issue?.nodeId,issue?.fieldPath].join(' '));
+      }
+    }
+    if(!current()||change.graph.nodes.some(n=>!exactPackage(n)))throw new Error('STALE_NODE_CONFIG');
+    if(edit(change,true,true)){
+      if(request){selected.value='';config.value?.close();pendingPort.value=null;}
+      explicitPreview();
+    }
+  }catch(error){
+    if(!current())return;
+    localError.value=error.code??error.message;
+    if(error.status===409)editor.publish({conflict:true,scenario:null,analysisCurrent:false});
+  }finally{scenarioBusy.value=false;}
+}
+function windowPolicy(policy){
+  void scenarioChange(null,{window:{policy},equal:{policy}});
+}
+function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
+  if(change.graph&&draft.value.editor.scenarioPlan&&!checked){
+    for(const node of change.graph.nodes){
+      const old=graph.value.nodes.find(n=>n.nodeId===node.nodeId);
+      if(old!==node&&pageConfig(node)?.policy==='STRICT'&&(!sameBinding(node,old)||pageConfig(old)?.policy!=='STRICT')){
+        localError.value='请从场景表单核对可信进度后再应用完整策略。';return;
+      }
+    }
+  }
   const reason=change.graph&&strictChangeError(graph.value,change.graph,review.value.contexts);
   if(reason){localError.value=reason;return;}
   history.push(draft.value);
@@ -275,6 +331,7 @@ const findings=computed(()=>[...currentAnalysis.value?.diagnostics??[],...review
 const diagnostics=computed(()=>graph.value?graphDiagnostics(findings.value,graph.value,diagnosticLabels,titleOf):[]);
 const firstIssue=computed(()=>graph.value&&firstProblem(diagnostics.value,graph.value));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
+  GRAPH_READBACK_MISMATCH:'保存修订与提交的场景内容不符，请重新打开原件核对。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
@@ -461,6 +518,13 @@ const editable=computed(()=>writable.value&&props.active&&!state.value.pending&&
 const panel=computed(()=>{
   const node=selectedNode.value,base=draftRevision(props.space,state.value),analysis=currentAnalysis.value;
   const snapshot=draft.value;
+  function applyBatch(changes){
+    if(!editable.value||snapshot!==draft.value||node!==selectedNode.value||analysis!==currentAnalysis.value||
+       base.space!==props.space||!snapshot.editor.scenarioPlan){
+      localError.value='STALE_NODE_CONFIG';return;
+    }
+    return scenarioChange(null,changes);
+  }
   function apply(change){
     if(!editable.value||snapshot!==draft.value||node!==selectedNode.value||analysis!==currentAnalysis.value||
        base.space!==props.space||!selectedConfig.value){
@@ -473,7 +537,8 @@ const panel=computed(()=>{
       localError.value='';
     }catch{localError.value='无法应用当前参数，请核对时间能力、配置格式与大小。';}
   }
-  return {node,base,proof:selectedProof.value,sources:sources.value,time:selectedTime.value,
+  return {node,base,graph:graph.value,analysis,scenario:analysis?state.value.scenario:null,
+    scope:snapshot?.editor.scenarioPlan,applyBatch,proof:selectedProof.value,sources:sources.value,time:selectedTime.value,
     writable:editable.value,apply,locate};
 });
 function applyPoints(ids){
@@ -603,7 +668,13 @@ function bindOutput(event){
 function titleChange(event){edit({title:event.target.value},false);}
 function configChange(event){
   const node=selectedNode.value;
-  if(node&&!updateNode(node,{configJson:event.target.value}))event.target.value=node.configJson;
+  if(!node)return;
+  let configJson=event.target.value;
+  if(draft.value.editor.scenarioPlan){
+    try{configJson=canonicalWireValue(configForPage(configJson));}
+    catch{event.target.value=node.configJson;localError.value='请使用可无损编辑的场景配置。';return;}
+  }
+  if(!updateNode(node,{configJson}))event.target.value=node.configJson;
 }
 async function replace(node){
   const picked=packages.value.find(item=>packageKey(item)===replacement.value);
@@ -709,6 +780,11 @@ watch(()=>props.active,active=>{
   if(!active){clearTimeout(previewTimer);config.value?.close();outputsOpen.value=false;}
   else if(props.access)void listRules();
 },{immediate:true});
+// GET 没有本次主体的能力证明。保存回读完成或重新打开原件后，再按原修订预检。
+watch(()=>[draft.value,props.active,state.value.pending,writable.value],()=>{
+  if(draft.value?.editor.scenarioPlan&&canPlan.value&&!state.value.dirty&&!state.value.error
+    &&!state.value.analyzing&&!state.value.analysisCurrent)schedulePreview(0);
+});
 watch(()=>draft.value?.revision,()=>{hint.value='';if(props.active&&props.access)void listRules();});
 // 链接只提供定位意图。先按当前授权读取原规则，核实修订与节点后才能安装到画布。
 let restoring=false;
@@ -774,7 +850,8 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="secondary" :disabled="!canUndo" @click="restore(true)">撤销</button>
         <button class="secondary" :disabled="!canRedo" @click="restore(false)">重做</button>
         <button class="secondary" :disabled="!writable||state.conflict||!!state.saving||state.analyzing||state.pending" @click="explicitPreview">{{state.analyzing?'分析中…':'预览计划'}}</button>
-        <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)" @click="save">保存草稿</button>
+        <button class="primary" :disabled="!writable||state.conflict||!state.dirty||state.pending||Boolean(state.saving)
+          ||(!!draft.editor.scenarioPlan&&(!currentAnalysis||currentAnalysis.status==='FAILED'||scenarioBusy))" @click="save">保存草稿</button>
         <PressureBatch v-if="access.graphWrite" :client="client" :space="space" :active="active" :draft="draft"
           :ready="batchReady" @binding="invalidateInput" @apply="applyBatch"/>
         <TemplateDraft v-if="access.graphWrite" :active="active" :draft="draft" :ready="canSwitch && !state.analyzing"
@@ -883,6 +960,9 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" aria-label="放大画布" :disabled="zoom>=1.5" @click="zoom=(Math.round(zoom*10)+1)/10">＋</button>
       </div>
     </div>
+    <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
+      :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
+      @generate="scenarioChange" @policy="windowPolicy" @locate="locate"/>
     <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected" :view="view"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>
@@ -1059,7 +1139,8 @@ onBeforeUnmount(()=>editor.discardPreview());
       <section v-if="state.analysis" id="plan-diagnostics"><h2>执行计划与诊断</h2>
         <p v-if="!state.analysisCurrent" class="muted">上次分析对应较早的草稿，请重新预览。</p>
         <p v-else class="graph-pill" :class="{warning:review.issues.length}" data-testid="graph-analysis-status">{{ review.issues.length?'需修复':statusLabels[state.analysis.status] }}</p>
-        <slot v-if="view==='trial'" name="trial" :base="draftRevision(space,state)" :analysis="currentAnalysis" :saved="Boolean(hasPlan)"
+        <slot v-if="view==='trial'&&(!draft.editor.scenarioPlan||hasPlan)" name="trial"
+          :graph="graph" :scope="draft.editor.scenarioPlan" :scenario="state.scenario" :base="draftRevision(space,state)" :analysis="currentAnalysis" :saved="Boolean(hasPlan)"
           :selected="selected" :locate="locate"/>
         <PointPreflight v-if="needsPointCheck" :draft="draft" :active="active" :api="api"
           :fingerprint="hasPlan?.planFingerprint" @decision="pointDecision=$event" @locate="canvas.locate($event)"/>
