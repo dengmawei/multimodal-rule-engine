@@ -43,6 +43,10 @@ public final class GraphPlanningProfile {
 
   private final Map<Key,StagePlanner.NodeEvidence> approvals;
   private final Map<Key, AssetBindingSnapshot.SnapshotRef> sampling;
+
+  public Collection<AssetBindingSnapshot.SnapshotRef> samplingReferences() {
+    return sampling.values();
+  }
   private final StagePlanner.Capabilities capabilities;
   private final Revision contextRevision;
   private final Map<Identity,Context> contexts;

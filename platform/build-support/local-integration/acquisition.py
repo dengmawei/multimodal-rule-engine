@@ -102,6 +102,12 @@ def start_package(env, registry, db, space, identity, preview=None):
     if env.tools.graph_minio:
         from graph_points import configure
         storage, package_settings, graph_settings, graph_files, package_files = configure(env, db, space, runtime)
+    if getattr(env.tools, "run_materials", False):
+        # 固定 Worker 从独立受保护目录读取已持有的原包。普通编辑和试算不启用运行取材。
+        scratch = env.root / "runtime-materials"
+        scratch.mkdir()
+        package_settings += "gewu.run-materials.enabled=true\n"
+        package_files["gewu.run-materials.workspace"] = scratch.as_posix()
     if preview:
         origins = {"management.origin": f"http://{HOST}:{preview[0]}", "plugin.origin": f"http://localhost:{preview[1]}"}
         key = env.root / "resource.key"

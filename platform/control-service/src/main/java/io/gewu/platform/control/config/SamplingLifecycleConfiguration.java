@@ -19,6 +19,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ConditionalOnProperty(name="gewu.run-start.point-lifecycle-enabled", havingValue="true")
 public class SamplingLifecycleConfiguration {
   @Bean
+  SamplingRuntimePlanner samplingRuntimePlanner(SamplingLifecycle lifecycle, Environment env) {
+    return new SamplingRuntimePlanner(lifecycle, () -> {
+      var profile = env.getProperty("gewu.run-start.sampling-runtime-profile", "");
+      return profile.isBlank() ? null : io.gewu.platform.control.client.ControlJson.read(
+          profile.getBytes(java.nio.charset.StandardCharsets.UTF_8), SamplingRuntimePlanner.Profile.class);
+    });
+  }
+
+  @Bean
   SamplingLifecycle samplingLifecycle(SqlSessionTemplate sql, DataSource source, Environment env,
       HttpRunPreparationAuthority authority, AssetCatalog catalog, AssetManagement assets,
       PointDependencyGuard guard, RunStartCoordinator coordinator) {

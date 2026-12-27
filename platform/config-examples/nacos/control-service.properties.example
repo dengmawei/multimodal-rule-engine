@@ -67,6 +67,8 @@ gewu.run-start.diagnostic-capture-enabled=false
 gewu.run-start.point-execution-owner=worker
 # 正式采样每阶段逻辑分区数。Nacos 可选，默认 1，范围 1～128，仅新启动时固定，须配齐每一分区日志。
 gewu.run-start.sampling-partitions=1
+# 正式采样分区编译必须提供经审批的容量、状态格式和资源类，Nacos 默认留空拒绝，见 docs/managed-services。
+gewu.run-start.sampling-runtime-profile=
 # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
 gewu.run-start.point-batch-size=16
 # Nacos 可选，启用均温生命周期时全空间并发交付键上限（含在途请求），1～32，默认 4。

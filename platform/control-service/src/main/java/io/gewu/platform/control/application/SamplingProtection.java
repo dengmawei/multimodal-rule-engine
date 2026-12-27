@@ -149,11 +149,28 @@ public final class SamplingProtection {
 
   void check(String bearer, Actor actor, Access access, Material material, boolean publish, boolean reserve) {
     var export = authority.sampling(bearer, actor, material.command(), !publish);
+    verify(actor, access, material, reserve, export);
+  }
+
+  record Inputs(MultiRoleSnapshot snapshot, SamplingAdmission admission) {}
+
+  /** 只为有持有者的正式运行取回完整包证明，重新核实已绑定写者。 */
+  Inputs admission(String bearer, Actor actor, Access access, Material material) {
+    var export = authority.admission(bearer, actor, material.command());
+    var held = verify(actor, access, material, false, export);
+    if (held.size() != 1 || !(held.get(0) instanceof MultiRoleSnapshot multi) || export.admission() == null)
+      throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
+    return new Inputs(multi, export.admission());
+  }
+
+  private List<BindingSnapshot> verify(Actor actor, Access access, Material material, boolean reserve,
+                                       HttpRunPreparationAuthority.SamplingExport export) {
     var evidence = evidence(material);
     if (!material.frozen().equals(export.frozen()) || !evidence.snapshots().equals(export.resources().snapshots()))
       throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
 
-    for (var ref : evidence.snapshots()) catalog.heldAny(access.scope(ref), ref, holder(ref, material));
+    var held = new ArrayList<BindingSnapshot>();
+    for (var ref : evidence.snapshots()) held.add(catalog.heldAny(access.scope(ref), ref, holder(ref, material)));
     var row = material.row(Scope.of(actor));
     for (var reference : material.references()) {
       if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);
@@ -168,6 +185,7 @@ public final class SamplingProtection {
       }
     }
     access.check(owner != null);
+    return held;
   }
 
   void host(String space, Material material, PointAdmission.Host host, boolean capacity) {
