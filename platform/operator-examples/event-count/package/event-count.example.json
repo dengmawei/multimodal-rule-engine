@@ -1,0 +1,18 @@
+{
+  "branch":"hourly",
+  "policy":"STRICT",
+  "window":{
+    "timeSource":"SAMPLE","alignment":"FIXED",
+    "startMillis":"1798336800000","endMillis":"1798340400000",
+    "metric":"events","unit":"count"
+  },
+  "retentionMillis":3600000,
+  "maxEvents":32,
+  "maxObjects":8,
+  "items":[
+    {"field":"triggers","actions":["TRIGGERED"],"method":"COUNT"},
+    {"field":"recoveries","actions":["RECOVERED"],"method":"COUNT"},
+    {"field":"pumps","actions":["TRIGGERED"],"method":"DISTINCT"},
+    {"field":"transitions","actions":["TRIGGERED","RECOVERED"],"method":"COUNT"}
+  ]
+}
