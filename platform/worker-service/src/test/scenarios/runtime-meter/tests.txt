@@ -1,0 +1,133 @@
+#175 Worker
+Code c065c261bfc41aef4cef2142851aec1373867f91
+
+meter-packages
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.43 s -- in io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.520 s -- in io.gewu.examples.change.CounterSourceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.85 s -- in io.gewu.examples.metershift.ReportArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:47:58+08:00
+
+meter-it1
+meter-rejected METER_SOURCE_MISMATCH
+meter-rejected MARKER_DEVICE_MISMATCH
+meter-rejected METER_CUTOFF_MISMATCH
+meter-rejected METER_CONTROL_REQUIRED
+meter-rejected LOST_AFTER_KAFKA_COMMIT
+meter-rejected QUERY_ORIGINAL_COMMIT
+meter late shifts=[80, 114, 60] day=260
+meter normal shifts=[86, 114, 60] day=260
+meter missing shifts=[80, 100, 60] day=260
+meter replacement shifts=[80, 100, 60] day=240
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 87.03 s <<< FAILURE! -- in io.gewu.platform.worker.commit.MeterGraphKafkaIT
+[ERROR]   MeterGraphKafkaIT.reportsAndRecovery:153->run:286->verify:299 expected: <true> but was: <false>
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[INFO] Finished at: 2026-12-27T23:57:46+08:00
+{"started": 1798387057884, "observed": 1798387064193, "pending": [{"stage": "shift", "member": "P1", "entries": 10, "firstTakenAtMillis": 1798387050636}, {"stage": "day", "member": "P1", "entries": 10, "firstTakenAtMillis": 1798387051099}]}
+
+meter-it2
+meter-rejected METER_SOURCE_MISMATCH
+meter-rejected MARKER_DEVICE_MISMATCH
+meter-rejected METER_CUTOFF_MISMATCH
+meter-rejected METER_CONTROL_REQUIRED
+meter-rejected LOST_AFTER_KAFKA_COMMIT
+meter-rejected QUERY_ORIGINAL_COMMIT
+meter-rejected METER_CONTROL_REQUIRED
+meter-rejected METER_CONTROL_REQUIRED
+meter-readback source frames=12 handoffs=12
+meter-readback delta frames=12 handoffs=20
+meter-readback shift frames=13 handoffs=0
+meter-readback day frames=11 handoffs=0
+meter late shifts=[80, 114, 60] day=260
+meter-rejected METER_CONTROL_REQUIRED
+meter-readback source frames=12 handoffs=12
+meter-readback delta frames=12 handoffs=20
+meter-readback shift frames=13 handoffs=0
+meter-readback day frames=11 handoffs=0
+meter normal shifts=[86, 114, 60] day=260
+meter-rejected METER_CONTROL_REQUIRED
+meter-readback source frames=10 handoffs=10
+meter-readback delta frames=10 handoffs=16
+meter-readback shift frames=11 handoffs=0
+meter-readback day frames=9 handoffs=0
+meter missing shifts=[80, 100, 60] day=260
+meter-rejected METER_CONTROL_REQUIRED
+meter-readback source frames=10 handoffs=10
+meter-readback delta frames=10 handoffs=16
+meter-readback shift frames=11 handoffs=0
+meter-readback day frames=9 handoffs=0
+meter replacement shifts=[80, 100, 60] day=240
+meter-rejected METER_CONTROL_REQUIRED
+meter-rejected METER_CONTROL_REQUIRED
+meter-readback source frames=12 handoffs=12
+meter-readback delta frames=12 handoffs=20
+meter-readback shift frames=13 handoffs=0
+meter-readback day frames=11 handoffs=0
+meter historical pending=10/10
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 89.86 s -- in io.gewu.platform.worker.commit.MeterGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.696 s -- in io.gewu.platform.worker.host.MeterSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-28T00:03:11+08:00
+
+meter-regression
+alarm-readback source frames=37 handoffs=15
+alarm-readback condition frames=11 handoffs=15
+alarm-readback sustained-alarm frames=11 handoffs=2
+alarm-readback mapping frames=11 handoffs=2
+alarm-readback count frames=11 handoffs=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 40.62 s -- in io.gewu.platform.worker.commit.AlarmGraphKafkaIT
+event-http missing-nde status=400 admitted=true pointer=/properties/nde registered=0
+event-http dual-point status=200 admitted=true next=4 registered=14 stages=6/6/2 late=1 mean=26
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 36.10 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.665 s -- in io.gewu.platform.worker.commit.RuntimeAccessIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.174 s -- in io.gewu.platform.worker.commit.RuntimeRecoveryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 73.58 s -- in io.gewu.platform.worker.commit.RuntimeSamplingGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 47.56 s -- in io.gewu.platform.worker.commit.SamplingGraphKafkaIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.161 s -- in io.gewu.platform.worker.host.EventSessionIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in io.gewu.platform.worker.host.ManagedTimerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.377 s -- in io.gewu.platform.worker.host.RuntimeSessionIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.234 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in io.gewu.platform.worker.ingress.DerivedInboxTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.343 s -- in io.gewu.platform.worker.ingress.ManagedTimeHostTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.267 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in io.gewu.platform.worker.InitialUnitPreparationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in io.gewu.platform.worker.PreparationLedgerTest
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-28T00:07:04+08:00
+
+meter-verify
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-28T00:09:13+08:00
+
+runtime-meter/reconcile.py
+normal 48 frames, shifts 86.000000 114.000000 60.000000 day 260.000000
+missing 40 frames, shifts 80.000000 100.000000 60.000000 day 260.000000
+late 48 frames, shifts 80.000000 114.000000 60.000000 day 260.000000
+replacement 40 frames, shifts 80.000000 100.000000 60.000000 day None
+historical 48 frames, pending 10/10
+
+runtime-alarm/reconcile.py
+frames {'source': 37, 'condition': 11, 'sustained-alarm': 11, 'mapping': 11, 'count': 11} markers 22 handoffs 34
+sustained-alarm commit 6 confirmed once after lost reply
+same episode TRIGGERED +110s RECOVERED +200s, counts 1/1/2, distinct MISSING_OBJECT
+
+runtime-event/reconcile.py
+timely frames {'source': 6, 'window': 6, 'equal': 2} accepted means 16 40 mean 28 late 0
+late frames {'source': 6, 'window': 6, 'equal': 2} accepted means 12 40 mean 26 late 1
+window commit 4 verified after lost confirmation
+
+runtime-sampling/reconcile_session.py
+37 frames, 16 effects, 12 HTTP requests, {'each': 5, 'change': 4, 'period': 2, 'point': 5}
+7 origins, 5992 recovery bytes, both original outcomes verified
