@@ -1,5 +1,7 @@
 # 告警样本配置及跨小时回读 · [#157](https://github.com/dengmawei/multimodal-rule-engine/issues/157)
 
+后续接线与复测见[场景草稿、代理与四包交接记录](scenario/README.md)。下文保留独立样本阶段的结论。
+
 2026-12-27 北京时间。第 3 批可复跑部分。第 5 批真实联调、主线回归与签收待办，沿用本议题。
 
 ## 来源和范围
