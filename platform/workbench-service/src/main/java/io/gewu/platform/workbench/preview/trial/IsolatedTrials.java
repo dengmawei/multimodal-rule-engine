@@ -75,7 +75,7 @@ public final class IsolatedTrials {
 
     if (!slots.tryAcquire()) throw new GraphException("TRIAL_BUSY", 429);
     try {
-      var candidate = catalog.current(actor, ref);
+      var candidate = catalog.current(bearer, actor, ref);
       require(candidate.plan().ref().equals(trial.plan()), "TRIAL_PLAN_MISMATCH");
       var script = candidate.script(trial);
       var output = catalog.execute(candidate.plan(), script);
@@ -108,7 +108,7 @@ public final class IsolatedTrials {
 
   public Plan plan(String bearer, String space, GraphRef graph) throws IOException {
     var actor = authorize(bearer, space);
-    var plan = catalog.current(actor, graph).plan();
+    var plan = catalog.current(bearer, actor, graph).plan();
     valid(actor);
     return plan.compiled().preview(graph, "trial", 0, plan.chain().get(2).resolved().nodeId(), plan.ref().resourceSnapshotId());
   }
@@ -116,7 +116,7 @@ public final class IsolatedTrials {
   public Review review(String bearer, String space, String graph, PlanRef candidate, String reportId) throws IOException {
     var actor = authorize(bearer, space);
     require(candidate.graph().graphId().equals(graph) && candidate.graph().spaceId().equals(space), "TRIAL_GRAPH_MISMATCH");
-    var now = catalog.current(actor, candidate.graph());
+    var now = catalog.current(bearer, actor, candidate.graph());
     require(candidate.equals(now.plan().ref()), "TRIAL_PLAN_MISMATCH");
     var prior = reportId == null ? null : store.report(actor, new Identity(reportId).value());
     if (reportId != null && (prior == null || !prior.report().trial().plan().graph().graphId().equals(graph)))

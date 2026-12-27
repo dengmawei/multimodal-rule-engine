@@ -1,0 +1,101 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"join.member\",\"from\":{\"nodeId\":\"source\",\"portId\":\"temp\"},\"to\":{\"nodeId\":\"join\",\"portId\":\"member\"}},{\"edgeId\":\"stats.members\",\"from\":{\"nodeId\":\"join\",\"portId\":\"members\"},\"to\":{\"nodeId\":\"stats\",\"portId\":\"members\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"roles\\\":[{\\\"id\\\":\\\"temp\\\",\\\"unit\\\":\\\"℃\\\"}],\\\"snapshot\\\":\\\"U01\\\"}\",\"nodeId\":\"source\",\"operatorType\":\"asset.input\",\"packageDigest\":\"sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"ageMs\\\":1.5E+4,\\\"fields\\\":[{\\\"id\\\":\\\"temp\\\",\\\"unit\\\":\\\"℃\\\"}],\\\"kind\\\":\\\"INPUT\\\",\\\"node\\\":\\\"source\\\",\\\"port\\\":\\\"temp\\\",\\\"relation\\\":\\\"membership\\\"}\",\"nodeId\":\"join\",\"operatorType\":\"relation.group\",\"packageDigest\":\"sha256:c624956941ff33e3e75ccea1af0ab8a925acad10da9f75c094c967c232811764\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"field\\\":\\\"temp\\\",\\\"metrics\\\":[{\\\"id\\\":\\\"mean\\\",\\\"method\\\":\\\"MEAN\\\"},{\\\"id\\\":\\\"count\\\",\\\"method\\\":\\\"COUNT\\\"}],\\\"node\\\":\\\"join\\\",\\\"port\\\":\\\"members\\\",\\\"relation\\\":\\\"membership\\\",\\\"unit\\\":\\\"℃\\\"}\",\"nodeId\":\"stats\",\"operatorType\":\"collection.statistics\",\"packageDigest\":\"sha256:2ad6a16954d77e1fd264ea1cd642dbe596714830c29d1752caf54374be04e91b\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:8fa28b4921f600f2eaddb0c93d1f68d7b471b45c9911b7647ced7623ef485968\",\"calendar\":null,\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"REALTIME\",\"roles\":{\"temp\":\"temp\"},\"scopeId\":null,\"scopeVersion\":null,\"snapshotDigest\":\"sha256:ffb316d9cbc73cd0c5121926853e522153a85199dc04f1cf8b4823a1c43b3209\"},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "asset.input": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57"
+      },
+      "collection.statistics": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:2ad6a16954d77e1fd264ea1cd642dbe596714830c29d1752caf54374be04e91b"
+      },
+      "relation.group": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:c624956941ff33e3e75ccea1af0ab8a925acad10da9f75c094c967c232811764"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "REALTIME",
+      "groupId": "U01",
+      "roles": {
+        "temp": "temp"
+      },
+      "scopeId": null,
+      "scopeVersion": null,
+      "snapshotDigest": "sha256:ffb316d9cbc73cd0c5121926853e522153a85199dc04f1cf8b4823a1c43b3209"
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "REALTIME",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:8fa28b4921f600f2eaddb0c93d1f68d7b471b45c9911b7647ced7623ef485968",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "temp",
+        "businessPointId": "P1.temp",
+        "deviceId": "dP1",
+        "fieldPath": "properties.temp",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.temp"
+      },
+      {
+        "member": "P2",
+        "role": "temp",
+        "businessPointId": "P2.temp",
+        "deviceId": "dP2",
+        "fieldPath": "properties.temp",
+        "type": "FLOAT64",
+        "unit": "℃",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.temp"
+      }
+    ],
+    "calendar": null,
+    "periods": [],
+    "capabilities": [
+      "BOUNDED_MAP_STATE_V1",
+      "KEYED_STATE_V1",
+      "PORT_DISCOVERY_V1",
+      "SAMPLING_GROUP_V1"
+    ],
+    "clocks": {},
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:f1323135b4cf1b9d18ac7744fe699c1a1b58f7fa2172fd95711d6f75692852f7"
+  }
+}
