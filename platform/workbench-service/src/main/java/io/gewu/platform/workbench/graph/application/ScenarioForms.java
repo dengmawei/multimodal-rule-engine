@@ -107,7 +107,10 @@ public final class ScenarioForms {
   }
 
   /** 换组只继承原算子参数。丢弃成员、日历、布局、结果目标和原引用，按新范围重建。 */
-  static Form build(String space, JsonNode request, PreparedGraphSnapshot template, ScenarioAssets assets) {
+  static final Edge SOURCE_EDGE = new Edge("window.in", new Endpoint("source", "out"), new Endpoint("window", "in"));
+
+  static Form build(String space, JsonNode request, PreparedGraphSnapshot template, ScenarioAssets assets,
+                    ScenarioWindowSource.Approval source) {
     var selection = assets.selection();
     var kind = selection.kind();
     var configs = new TreeMap<String, JsonNode>();
@@ -139,9 +142,18 @@ public final class ScenarioForms {
       nodes.add(Map.of("nodeId", id, "operatorType", type, "packageDigest", string(pin, "packageDigest"),
           "catalogGeneration", string(pin, "catalogGeneration"), "configJson", write(config)));
     }
+    var links = edges(kind);
+    var terminals = new ArrayList<Map<String, String>>();
+    if (source != null) {
+      var binding = source.binding();
+      nodes.add(Map.of("nodeId", "source", "operatorType", binding.operatorType(), "packageDigest", binding.digest(),
+          "catalogGeneration", Long.toString(binding.generation()), "configJson", source.configJson()));
+      links.add(SOURCE_EDGE);
+      terminals.add(Map.of("nodeId", "equal", "portId", "out", "mode", "DISCARD_AUDITED"));
+    }
     var scope = new Scope(selection, assets.groupRevision(), assets.bindingDigest(), assets.calendar(), 0, List.of());
     var input = input(string(request, "saveId"), string(request, "expectedRevision"), string(request, "title"),
-        write(Map.of("nodes", nodes, "edges", edges(kind))), write(Map.of("scenarioPlan", scope)));
+        write(Map.of("nodes", nodes, "edges", links, "terminals", terminals)), write(Map.of("scenarioPlan", scope)));
     return new Form(new Edit(input.saveId(), input.expected().value(), input.title(),
         input.graphJson(), input.editorStateJson()), assets.issues());
   }

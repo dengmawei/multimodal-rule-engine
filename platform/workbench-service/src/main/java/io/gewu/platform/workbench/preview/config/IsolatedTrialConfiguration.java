@@ -1,6 +1,7 @@
 package io.gewu.platform.workbench.preview.config;
 
 import io.gewu.platform.workbench.graph.application.GraphRunPreparation;
+import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.workbench.graph.client.HttpPackageGraphClient;
 import io.gewu.platform.workbench.graph.domain.GraphDraftStore;
 import io.gewu.platform.workbench.graph.persistence.GraphDraftMapper;
@@ -25,9 +26,9 @@ public class IsolatedTrialConfiguration {
   IsolatedTrials isolatedTrials(HttpPackageGraphClient permissions, GraphDraftStore drafts,
       GraphRunPreparation preparation, SqlSessionTemplate graphSaveSessions,
       @Qualifier("graphSaveDataSource") DataSource dataSource, Environment env,
-      Optional<IsolatedTrials.TargetChecks> checks) {
+      Optional<IsolatedTrials.TargetChecks> checks, Optional<GraphWorkbenchService> workbench) {
     var catalog = new TrialCatalog(Path.of(env.getRequiredProperty("gewu.isolated-trial.directory")),
-        preparation, drafts);
+        preparation, drafts, workbench);
     var clock = Clock.systemUTC();
     var store = new MyBatisTrialStore(graphSaveSessions.getMapper(GraphDraftMapper.class),
         graphSaveSessions.getMapper(GraphIsolatedTrialMapper.class),
