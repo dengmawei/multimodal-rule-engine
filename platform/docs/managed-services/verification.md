@@ -28,9 +28,9 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 | --- | --- | --- |
 | 压差 | 正式同次运行验证了两笔计算、两个目标、原尝试与独立订阅，受控长样本另验证 5 笔 | 双设备穿插、拆报及五笔长样本的正式整机回放仍待复测 |
 | 实时均温 | 首次发布返回 409 SCENARIO_PUBLICATION_MISMATCH，按同一原快照、不同来源与成员投影核验后，[正式四笔](samples/realtime-channel.json) 回读 25、30、35 ℃ | 该运行未覆盖成员变更、超时或重启，也未启用原始备份 |
-| 窗口均温 | window.json 正式工作台隔离试算通过，controlled-window.json 对照 12 与 40 的均值 26，排除迟到输入 | 正式事件时间接管、运行签发与结果交付尚未验证 |
-| 告警 | 空草稿与无预留均拒绝 | 实际来源、阈值和动作授权下的原修订计划发布 |
-| 计量 | 空草稿与无预留均拒绝 | 原始量、周期与日历绑定下的原修订计划发布 |
+| 窗口均温 | 正式 TIMELY 原修订签发，4 条输入与双截止，迟到 1 条，均值 26。独立试算另验 | HELD 的 STRICT 与 SAMPLES 未走正式通道，末端仅审计，无交付授权 |
+| 告警 | 正式 STRICT 双设备，110 秒触发、200 秒同一实例恢复，泵数缺失 | 末端仅审计，未验证外部动作授权与交付 |
+| 计量 | 正式历史三班输入，差值 260，班、日各 10 件未结 | 三班按期、迟到、换表与功率积分仅受控回放，未核外发 |
 
 早期重跑修正过未预置信任、来源 schema 缺失、冻结后使用旧机组修订及未启用包取材。窗口复跑曾遇 Nacos 绑定失败、重打包时服务 503，另一次 Maven verify 遇在用 JAR，均未计为通过。采样发布中途新建点导致旧机组审批失效，已在冻结前声明无绑定的输出点。首次通道测试因超出既有超时上限未启动控制服务，改为 60 秒后复跑。Worker 专项发现分区对象不能直接编码为原点摘要、周期未到期时不能查未登记绑定，分别按分区五元组和实际扫描头修正复验。未通过网关或浏览器验证，未访问外部生产目标。五图全链验收尚未通过。
 
@@ -101,3 +101,16 @@ af5cca2 的计量新增测试与既有采样、窗口和告警回归共 33 项�
 755fe4b 已合入 Worker bdca329 的测试及[原始收据](../../worker-service/src/test/scenarios/runtime-meter/README.md)。从 platform 运行 `python -B -X utf8 worker-service/src/test/scenarios/runtime-meter/reconcile.py`，独立复核 48、40、48、40、48 帧共 224 帧。前四组受控时钟逐班及独立日报与上表一致。第五组为 Worker 系统时钟接管 1970 年历史样本，重开后每支仍有 10 件未结。Worker 侧控制授权与包下载为受控依赖，未计作四服务实测。
 
 重复验证命令 `mvn -pl control-service -am test '-Dtest=MeterCalendarDispatchTest,MeterDispatchTest,ManagedRunLifecycleTest' '-Dsurefire.failIfNoSpecifiedTests=false'`。共 13 项通过，未跳过。MeterCalendarDispatchTest 以受控四节点拓扑和已发布的 line/3 日历直接调用 MeterDispatch.calendars，要求恰好 shift 对应单一 SHIFT、day 对应单一 NATURAL_DAY，逐份核对原资源引用、日历全文和资源摘要。此项独立于 Plan.freeze 的节点与摘要检查。
+
+## 计量四服务历史接管
+
+5ac1f00 的四服务候选，Worker c065c26 含 bdca329 的专项证据。控制服务重新打包，另三份服务沿用 374dd83 构建，生产源码相同。[制品与配置摘要](samples/meter-build.json)含四个 JAR、四份 application.properties、四份 Nacos 模板及 V047 迁移。制品中未见测试来源或试算测试类。版本差异可用 `git diff 374dd83 5ac1f00 -- platform/worker-service/src/main platform/workbench-service/src/main platform/package-service/src/main platform/execution-plan/src/main` 核对。
+
+[第四轮原件](samples/meter-history.json)为图 fa7ca2c7-344b-488a-8ecd-b8c72a49d017 修订 1，运行 run-603b1d08-e032-4fda-9e3f-05a88f307a07，版本 V1。MySQL 8.0.46、Nacos、MinIO、Kafka 与四个 JAR 均实际启动。PUBLISH 和 START 确认后才签发 prepare。按原号和 GET /channel 查证结果一致，GET /progress 与 source、delta、shift、day 末帧 9、9、13、11 一致。撤权返回 INTERRUPTED，原 prepare 仍返回 START。未连接外部生产目标。
+
+按原三班六笔样本核对 Kafka 位置 0 至 5，严格进度分别绑定右端 3、5、6。表底差值为 80、6、14、100、60，共 260 kWh。首班与中班计划截止为 1768637100000、1768665900000。下表为末班与自然日，所有时刻均为 Unix 毫秒。两支各保留五个原区间与五个覆盖边界，阶段观察均为 WAITING。不能用已经确认的分区头替代已结业务量。
+
+| 支路 | 计划截止 | 首次接管 | 最后接管 | 最后封闭 | 定稿数 | 未结件数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 班报 | 1768694700000 | 1798388795280 | 1798388809305 | 1798388810521 | 0 | 10 |
+| 日报 | 1768694700000 | 1798388797445 | 1798388810028 | 1798388811085 | 0 | 10 |
