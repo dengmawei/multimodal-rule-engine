@@ -39,6 +39,31 @@ Get-Content platform/worker-service/target/delivery-replay.txt
 
 - 08:38:55 在同一代码提交单独复跑 Worker 专项（candidate.log）。RuntimeCommitVectorTest 5 项、Worker 47 项全部通过，0 跳过。Worker 包含新增 DeliveryJournalTest 9 项、DeliveryJournalIT 1 项及旧路径 37 项。下方中断记录来自该轮。
 
+### 工作台试算联验补测
+
+2026-12-27 在原分支 `c2e41b9bcc5da9184320a71061f3d09126f51fb3` 上追加夹具修订 `dcbab08c0745be44f05c4311c05a677fde6043a1`。上述 08:36 的编译失败保留在 [joint.log 摘录](build-summary.txt)。未启用备份的试算夹具给诊断控制器显式传入 `Optional.empty()`，只补第五参，生产代码、配置、测试断言与超时均未改。复用本工作区前轮产出的六个算子 ZIP 和 Kafka 4.1.2 依赖。沿用上文环境变量，分别在独立临时目录中执行以下命令，每次执行 Maven 前重新调用临时目录设置函数。
+
+```powershell
+function Set-TrialTempDirectory {
+  $tmp = New-Item -ItemType Directory -Path (Join-Path "$PWD/platform/worker-service/target" ("trial-" + [guid]::NewGuid().ToString("N")))
+  $env:TEMP = $tmp.FullName
+  $env:TMP = $tmp.FullName
+}
+Set-TrialTempDirectory
+mvn -B -ntp -o -f platform/pom.xml -pl workbench-service -am test '-Dsampling.trial.joint' '-Dtest=DeliveryJournalIT,DeliveryJournalTest,RuntimeCommitVectorTest,SamplingTrialsTest,SamplingTrialJointIT' '-Dsurefire.failIfNoSpecifiedTests=false'
+Set-TrialTempDirectory
+mvn -B -ntp -o -f platform/pom.xml -pl workbench-service,worker-service -am test '-Dtest=SamplingCompilationTest,NodeSamplePlanningTest,PointTrialsTest,PreparationLedgerTest,InitialUnitPreparationTest,KafkaRawBackupTest,PointSubscriptionTest,PartitionJournalTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+```
+
+[本轮测试摘录](consumer-retest.txt) 中两轮均无失败、错误或跳过，原构造器兼容问题已解决。
+
+| 时间 | 验证范围 | 实得 |
+|---|---|---|
+| 08:42:46 | 原 `sampling.trial.joint` 命令 | 21 项通过。契约 5 项，Worker 交付日志 10 项（含 Kafka 进程中断），工作台 6 项（含 SamplingTrialJointIT 3 项）。实际加载 ZIP 并经回环调用，诊断读取、激活后取样、会话关闭后拒绝订阅、坏包返回 503 均符合预期 |
+| 08:43:36 | 相关消费方默认配置 | 39 项通过。工作台编译、取样规划和点试算 17 项，Worker 原分区日志、点订阅、原文备份、单元与会话准备 22 项 |
+
+回读 `platform/workbench-service/target/trial-result.json`，基准四项次数为 5、4、2、5，状态 PASSED。故意改变候选输出后状态 FAILED，比对为 DIFFERENT。截断样本 `trial-short.json` 为 INCONCLUSIVE。`trial-isolation.json` 的试算前后提交号与下一位置均为 1，原帧摘要均为 `sha256:1a53adc968d6c10338ba0809495f4c87b462c40fd28edb8c254240fe1d84d2c1`，其他回环调用为 0。该试算的原批交付清单为空，证明试算隔离。双目标责任和原尝试仍由独立交付日志联验核对。本次未启用真实备份服务、浏览器或代理，未重跑全量构建。
+
 ## 验收对照
 
 [受控样本](../../worker-service/src/test/java/io/gewu/platform/worker/commit/DeliverySamples.java) 提供只读计算帧、权威答复和目标回执。[单元测试](../../worker-service/src/test/java/io/gewu/platform/worker/commit/DeliveryJournalTest.java) 使用内存日志注入失败。[中断联验](../../worker-service/src/test/java/io/gewu/platform/worker/commit/DeliveryJournalIT.java) 使用真实 Kafka 事务与独立子进程。详见[本轮重放记录](delivery-replay.txt)。
