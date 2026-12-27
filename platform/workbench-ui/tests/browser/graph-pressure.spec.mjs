@@ -25,7 +25,7 @@ function output(portId,kind,path,type,unit,match){
       fieldPath:match.includes(id)?null:id==='rows'?'members':'pressure'}))}};
 }
 // 独立设计的双输入样本。服务回执固定，不调用前端判定生成预期。
-function analysis(graph){
+function analysis(graph,profiles){
   const ports={
     in:[output('reading','INPUT','pressure','DECIMAL','MPa',['inlet','outlet'])],
     out:[output('reading','INPUT','pressure','DECIMAL','MPa',['inlet','outlet'])],
@@ -34,6 +34,12 @@ function analysis(graph){
     group:[input('rows','COLLECTION','members','OBJECT[]')]
   };
   ports.pair[2].fields[0].outputSpec={type:'DECIMAL:8:2'};
+  if(profiles){
+    ports.pair[2].publicationProfiles=profiles;
+    ports.pair[2].guidance.max=3;
+    for(const row of graph.nodes.filter(n=>n.operatorType==='gewu.result.publish'))
+      ports[row.nodeId]=[input('result','ROW','delta','DECIMAL(8,2)','MPa')];
+  }
   ports.publish=[input('result','ROW','delta','DECIMAL(8,2)','MPa')];
   // 空配置尚无输入契约，上游仍可用于首次映射。
   const resolved=graph.nodes.filter(n=>n.nodeId!=='publish'||JSON.parse(n.configJson).target);
@@ -75,9 +81,9 @@ async function setup(page){
     if(path.endsWith('/plant/output-targets'))return state.refused?send({code:'FORBIDDEN'},403):send(state.targets??[]);
     if(path.endsWith('/graph-directory'))return send({items:[{graphId,title,revision:state.revision,analysisState:'PARTIAL'}],nextAfter:null});
     if(path.endsWith('/graphs/pressure'))return send({graphId,title,revision:state.revision,
-      graphJson:JSON.stringify(state.graph),editorStateJson:JSON.stringify(state.editor),analysis:state.savedAnalysis??analysis(state.graph)});
+      graphJson:JSON.stringify(state.graph),editorStateJson:JSON.stringify(state.editor),analysis:state.savedAnalysis??analysis(state.graph,state.profiles)});
     if(path.endsWith('/plan-preview'))return send({graphId,revision:body.expectedRevision,saveId:body.saveId,
-      inputFingerprint:items[0].packageDigest,analysis:state.savedAnalysis??analysis(JSON.parse(body.graphJson))});
+      inputFingerprint:items[0].packageDigest,analysis:state.savedAnalysis??analysis(JSON.parse(body.graphJson),state.profiles)});
     if(path.endsWith('/saves')){
       state.editor=JSON.parse(body.editorStateJson);
       state.graph=JSON.parse(body.graphJson);
@@ -114,14 +120,14 @@ async function setup(page){
   });
   return state;
 }
-async function open(page){
+async function open(page,nodeCount=4){
   await page.goto(origin);
   await page.getByLabel('空间 ID').fill('plant');
   await page.getByLabel('测试访问凭据').fill('T'.repeat(40));
   await button(page,'连接工作台').click();
   await button(page,'规则编排').click();
   await page.locator('.rule-row').click();
-  await expect(page.getByTestId('graph-node')).toHaveCount(4);
+  await expect(page.getByTestId('graph-node')).toHaveCount(nodeCount);
 }
 
 test('随发布建点清单在保存、重开与目录改版时复核',async({page})=>{
@@ -206,6 +212,7 @@ async function savedPressure(page){
     const body=route.request().postDataJSON();
     expect(body.writes).toMatchObject([{point,create:true,nodeId:'publish',inputs:[{point:input,kind:'TRIGGER'}]}]);
     if(scenario==='offline')return route.fulfill({status:503,json:{code:'RESULT_UNKNOWN'}});
+    if(scenario==='denied')return route.fulfill({status:403,json:{code:'FORBIDDEN'}});
     const edge={from:input,to:point,kind:'TRIGGER',role:'inlet',graphId:'pressure',graphRevision:'7',
       nodeId:'publish',field:'dp',bindingRevision:'2',phase:'CANDIDATE'};
     const loop=[edge,{...edge,from:point,to:input,kind:'VALUE',phase:'BOUND',graphId:'supply'}];
@@ -240,6 +247,32 @@ test('冻结修订复核实际点、触发回路、未决与独立分支',async(
   await expect(panel).toContainText('状态未知');
   await expect(run).toBeDisabled();
   await expect(panel).not.toContainText('P001.inlet');
+});
+
+test('虚拟点回路与撤权定位当前输出，修复后以本次预检为准',async({page})=>{
+  const {setScenario}=await savedPressure(page);
+  await open(page);
+  const panel=page.getByRole('region',{name:'虚拟点预检'});
+  const check=button(panel,'核对写权与依赖');
+  const run=button(page,'运行此修订');
+  await check.click();
+  await expect(panel).toContainText('触发回路');
+  await button(panel,'定位 publish / dp').click();
+  await expect(node(page,'publish')).toHaveClass(/graph-node-selected/);
+  await expect(run).toBeDisabled();
+  setScenario('denied');
+  await check.click();
+  await expect(panel).toContainText('没有测点预检权限');
+  await expect(panel).not.toContainText('P001.inlet');
+  await expect(run).toBeDisabled();
+  if(evidence)await panel.screenshot({path:evidence+'/point-denied.png'});
+  await button(panel,'定位输出 publish').click();
+  await expect(node(page,'publish')).toHaveClass(/graph-node-selected/);
+  setScenario('clear');
+  await check.click();
+  await expect(panel).toContainText('预检通过');
+  await expect(run).toBeEnabled();
+  if(evidence)await panel.screenshot({path:evidence+'/point-rechecked.png'});
 });
 
 test('压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动',async({page})=>{
@@ -491,6 +524,98 @@ test('正式画布从空结果节点连线、映射、保存再读，并处理�
   state.targets=[];
   await button(panel,'刷新目标').click();
   await expect(panel).toContainText('当前空间暂无授权目标');
+  await expect(apply).toBeDisabled();
+  await button(panel,'取消').click();
+  expect(state.revision).toBe('8');
+});
+
+test('多目标从旧修订显式启用，同源添加、撤回、统一撤销、保存重开及异版阻断',async({page})=>{
+  await page.setViewportSize({width:1366,height:1080});
+  const state=await setup(page);
+  const spec={type:'DECIMAL:8:2',unit:'MPa'};
+  const prior={sourceNode:'pair',sourcePort:'difference',structure:'ROW',ruleVersion:'v1',
+    target:'ledger',bindingRevision:'9',kind:'HTTP',fields:[{name:'dp',source:'delta',spec}],publish:'EVERY_RESULT'};
+  state.graph.nodes[3]=binding('publish',3,prior);
+  state.editor.positions.publish=state.editor.positions.group;
+  delete state.editor.positions.group;
+  state.graph.edges=[{edgeId:'pipe',from:{nodeId:'pair',portId:'difference'},to:{nodeId:'publish',portId:'result'}}];
+  state.targets=['ledger','screen'].map((id,i)=>({id,objectId:'P001',spaceId:'plant',kind:'HTTP',
+    bindingRevision:i?'12':'9',fields:{dp:spec}}));
+  state.profiles=state.targets.map(({id,bindingRevision})=>({
+    target:id,bindingRevision,packageDigest:items[3].packageDigest,catalogGeneration:'7',
+    roles:{delta:'VALUE'},usage:id==='ledger'?'GENERAL':'DISPLAY',periodicResult:false,
+    confirmation:'ATTEMPT',allowLatest:id==='screen',allowBatch:true
+  }));
+  await open(page);
+  const panel=page.getByRole('dialog',{name:'配置结果输出'});
+  const apply=button(panel,'应用到草稿');
+  const add=button(panel,'添加同源目标');
+  const nav=panel.getByRole('navigation');
+  await button(node(page,'publish'),'配置').click();
+  await expect(panel).toContainText('旧修订尚未确认发布口径');
+  await button(panel,'启用发布口径').click();
+  await expect(panel.getByLabel('可靠性').locator('option[value=LATEST]')).toBeDisabled();
+  await add.click();
+  await expect(nav.getByRole('button')).toHaveCount(2);
+  await expect(apply).toBeDisabled();
+  await button(panel,'撤回新增').click();
+  await expect(nav.getByRole('button')).toHaveCount(1);
+  await add.click();
+  await expect(panel.getByLabel('授权目标')).toHaveValue('');
+  await panel.getByLabel('授权目标').selectOption('screen');
+  await panel.getByLabel('映射 dp').selectOption('delta');
+  await panel.getByLabel('可靠性').selectOption('LATEST');
+  await panel.getByLabel('发送方式').selectOption('BATCH');
+  await panel.getByLabel('发布策略').selectOption('PERIODIC');
+  await panel.getByLabel('周期（毫秒）').fill('7000');
+  await panel.getByLabel('周期（毫秒）').blur();
+  await expect(apply).toBeEnabled();
+  expect(state.graph.nodes[3]).toEqual(binding('publish',3,prior));
+  await apply.click();
+  await expect(page.getByTestId('graph-node')).toHaveCount(5);
+  await button(page,'撤销').click();
+  await expect(page.getByTestId('graph-node')).toHaveCount(4);
+  await button(page,'重做').click();
+  await button(page,'保存草稿').click();
+  await expect(page.getByTestId('graph-revision')).toHaveText('修订 8');
+  const [ledger,screen]=state.graph.nodes.slice(3);
+  expect(screen.nodeId).not.toEqual(ledger.nodeId);
+  const fields=[{...prior.fields[0],role:'VALUE'}];
+  expect(JSON.parse(ledger.configJson)).toEqual({...prior,fields,
+    publication:{stage:'UPDATE',mode:'SINGLE',retention:'ALL',confirmation:'ATTEMPT'}});
+  expect(JSON.parse(screen.configJson)).toEqual({...prior,fields,target:'screen',bindingRevision:'12',
+    publish:'PERIODIC',periodMillis:7000,repeat:true,
+    publication:{stage:'UPDATE',mode:'BATCH',retention:'LATEST',confirmation:'ATTEMPT'}});
+  expect(state.graph.edges[1]).toMatchObject({from:state.graph.edges[0].from,to:{nodeId:screen.nodeId,portId:'result'}});
+  expect(state.editor.fieldReferences.map(r=>r.target)).toEqual(['publish',screen.nodeId]);
+
+  await open(page,5);
+  await button(node(page,screen.nodeId),'配置').click();
+  await expect(panel.getByLabel('周期（毫秒）')).toHaveValue('7000');
+  await expect(panel.getByLabel('可靠性')).toHaveValue('LATEST');
+  await expect(panel.getByLabel('发送方式')).toHaveValue('BATCH');
+  await expect(panel).toContainText('待正式预检');
+  if(evidence)await panel.screenshot({path:evidence+'/binding-readback.png'});
+  await panel.getByLabel('可靠性').selectOption('ALL');
+  await expect(apply).toBeEnabled();
+  state.targets[0].bindingRevision='10';
+  await button(panel,'刷新目标').click();
+  await expect(apply).toBeDisabled();
+  await nav.getByRole('button',{name:/ledger/}).click();
+  await expect(panel.getByRole('alert')).toContainText('版本或目标绑定已变');
+  if(evidence)await panel.screenshot({path:evidence+'/binding-changed.png'});
+  state.profiles[0].bindingRevision='10';
+  await button(panel,'重新解析').click();
+  await button(panel,'按当前目标重置映射和策略').click();
+  await panel.getByLabel('映射 dp').selectOption('delta');
+  await expect(apply).toBeEnabled();
+  await expect(nav.getByRole('button',{name:/ledger/})).toContainText('绑定 R10');
+  if(evidence)await panel.screenshot({path:evidence+'/binding-repaired.png'});
+  state.refused=true;
+  await button(panel,'刷新目标').click();
+  await expect(panel).toContainText('无权查看当前空间目标');
+  await expect(nav).toHaveCount(0);
+  await expect(panel).not.toContainText('ledger');
   await expect(apply).toBeDisabled();
   await button(panel,'取消').click();
   expect(state.revision).toBe('8');

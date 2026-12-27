@@ -62,6 +62,16 @@ test('保存的场景不代表当前授权，图读不触发重建、预检或�
   expect(requests).toEqual([]);
 });
 
+test('只读场景结果页在目录拒绝时禁用应用，不发预检与保存',async({page})=>{
+  const requests=await open(page,false);
+  await button(page,'结果输出视图').click();
+  const panel=page.getByRole('region',{name:'场景发布目标'});
+  await expect(panel.getByRole('alert')).toContainText('FORBIDDEN');
+  await expect(button(page,'应用目标并预检')).toBeDisabled();
+  await expect(button(page,'添加目标')).toBeDisabled();
+  expect(requests).toEqual([]);
+});
+
 test('及时策略获准不推定可信进度，完整策略拒绝后保留原编辑序号和两节点参数',async({page})=>{
   const requests=await open(page,true);
   await expect(section(page)).toContainText('PRECHECKED');

@@ -1,0 +1,79 @@
+首次类型检查
+src/graph/energy/EnergyNode.vue(12,42): error TS2345: Argument of type 'Record<string, any>' is not assignable to parameter of type '{ base: any; scope: any; scenario: any; graph: any; analysis: any; }'.
+
+最终构建和单测
+> vue-tsc --noEmit
+dist/assets/index-BTXfMwUB.js             573.76 kB │ gzip: 190.86 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 4.57s
+ℹ tests 278
+ℹ suites 0
+ℹ pass 278
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29453.9901
+
+archives
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 197, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  4.695 s]
+[INFO] contracts .......................................... SUCCESS [  9.795 s]
+[INFO] operator-sdk ....................................... SUCCESS [  4.623 s]
+[INFO] contract-json ...................................... SUCCESS [ 11.923 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 51.161 s]
+[INFO] execution-plan ..................................... SUCCESS [ 18.109 s]
+[INFO] service-http ....................................... SUCCESS [  4.594 s]
+[INFO] window-aggregation-operators ....................... SUCCESS [ 13.695 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  4.329 s]
+[INFO] condition-routing-operators ........................ SUCCESS [ 12.855 s]
+[INFO] sustained-alarm-operator ........................... SUCCESS [ 13.117 s]
+[INFO] event-count-operator ............................... SUCCESS [ 13.509 s]
+[INFO] measurement-change-operators ....................... SUCCESS [ 17.428 s]
+[INFO] power-integral-operators ........................... SUCCESS [ 18.209 s]
+[INFO] meter-shift-operators .............................. SUCCESS [ 24.267 s]
+[INFO] field-calculation-operators ........................ SUCCESS [  6.040 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [ 10.436 s]
+[INFO] result-output-operator ............................. SUCCESS [  4.487 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  5.689 s]
+[INFO] workbench-service .................................. SUCCESS [01:23 min]
+[INFO] asset-service ...................................... SUCCESS [  2.939 s]
+[INFO] BUILD SUCCESS
+
+derived
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  2.463 s]
+[INFO] contracts .......................................... SUCCESS [  1.128 s]
+[INFO] operator-sdk ....................................... SUCCESS [  0.217 s]
+[INFO] contract-json ...................................... SUCCESS [  0.432 s]
+[INFO] plugin-verifier .................................... SUCCESS [  0.142 s]
+[INFO] execution-plan ..................................... SUCCESS [  0.169 s]
+[INFO] service-http ....................................... SUCCESS [  0.660 s]
+[INFO] measurement-change-operators ....................... SUCCESS [ 33.849 s]
+[INFO] power-integral-operators ........................... SUCCESS [ 48.986 s]
+[INFO] meter-shift-operators .............................. SUCCESS [01:03 min]
+[INFO] period-aggregate-operator .......................... SUCCESS [  3.838 s]
+[INFO] worker-service ..................................... SUCCESS [01:07 min]
+[INFO] BUILD SUCCESS

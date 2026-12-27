@@ -15,6 +15,9 @@ import PointPorts from '../graph/PointPorts.vue';
 import {downstream,inheritedUnits,pageConfig,pointConfig,portLabel,portUnit,reviewGraph,strictChangeError} from '../graph/graph-review.js';
 import {timeError} from '../graph/branch-time.js';
 import TemperatureSample from '../graph/TemperatureSample.vue';
+import {validStudy} from '../graph/alarm/study.js';
+import {changeChainIssues} from '../graph/alarm/change-chain.js';
+import {alarmRepair} from '../graph/alarm/scenario.js';
 import PointPicker from '../graph/PointPicker.vue';
 import {configForPage} from '../graph/configuration-wire.js';
 import {kindLabel,portDecision,resolvedNode,sameEnd} from '../graph/port-contract.js';
@@ -34,9 +37,14 @@ import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
 const CanvasTrial=defineAsyncComponent(()=>import('../preview/CanvasTrial.vue'));
+const AlarmPanel=defineAsyncComponent(()=>import('../graph/alarm/AlarmPanel.vue'));
+const ScenarioOutputs=defineAsyncComponent(()=>import('../graph/outputs/ScenarioOutputs.vue'));
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
 const TemplateUpgrade=defineAsyncComponent(()=>import('../graph/batch/TemplateUpgrade.vue'));
 const outputsOpen=ref(false);
+const EnergyReview=defineAsyncComponent(()=>import('../graph/energy/EnergyReview.vue'));
+const EnergyNode=defineAsyncComponent(()=>import('../graph/energy/EnergyNode.vue'));
+const energyOpen=ref(false);
 import SavedContractReport from './SavedContractReport.vue';
 import ObjectList from '../shared/ObjectList.vue';
 import {readFailure} from '../shared/interaction.js';
@@ -51,6 +59,10 @@ const emit=defineEmits(['run-saved','debug-saved','catalog','import','more','ref
 const api=new GraphApi(props.client,props.space);
 const editor=new GraphEditor(api,value=>state.value=value);
 const state=shallowRef(editor.state),draft=computed(()=>state.value.draft),graph=computed(()=>draft.value?.graph);
+// 核对沿用当前画布定位，离开或切换修订时不保留资源与试算。
+watch([()=>props.active,()=>props.target,()=>draft.value?.graphId,()=>draft.value?.revision],()=>{
+  energyOpen.value=false;
+});
 const packages=computed(()=>props.catalog.filter(item=>!restriction(item)));
 const checking=ref(false);
 let navigation=0;
@@ -238,6 +250,14 @@ async function scenarioChange(request=null,changes=null){
 function windowPolicy(policy){
   void scenarioChange(null,{window:{policy},equal:{policy}});
 }
+// 目标编辑仅更新本次原稿的编辑意图，沿用公共撤销、序号和服务端重检。
+function applyTargets({snapshot,analysis,editor}){
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||!analysis||
+      snapshot!==draft.value||analysis!==currentAnalysis.value){
+    localError.value='STALE_NODE_CONFIG';return;
+  }
+  if(edit({editor}))explicitPreview();
+}
 function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
   if(change.graph&&draft.value.editor.scenarioPlan&&!checked){
@@ -305,6 +325,7 @@ function save(){
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
   SCENARIO_TRIAL_SOURCE_REQUIRED:'窗口缺少受信来源包，请核对来源授权后重建。',
+  WINDOW_MISMATCH:'窗口统计与关联的定义不同，请核对两端参数。',
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
   SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
   SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',
@@ -511,6 +532,37 @@ watch([writable,graph,()=>props.active],()=>{
   draggingPort.value=false;
 });
 const currentAnalysis=computed(()=>state.value.analysisCurrent?state.value.analysis:null);
+const alarmLoaded=ref(false);
+function toggleAlarm(event){
+  if(event.currentTarget.open)alarmLoaded.value=true;
+}
+watch(()=>draft.value?.graphId,()=>{alarmLoaded.value=false;});
+const alarmWritable=computed(()=>props.active&&writable.value&&!state.value.pending&&!state.value.saving
+  &&!state.value.conflict&&!state.value.creating&&localError.value!=='GRAPH_TARGET_STALE'
+  &&state.value.error!=='GRAPH_TARGET_STALE');
+const chainIssues=computed(()=>graph.value
+  ?changeChainIssues(graph.value,currentAnalysis.value,node=>!restriction(exactPackage(node))):[]);
+const missingAlarmEdge=computed(()=>draft.value?.editor.scenarioPlan?.selection.kind==='ALARM'
+  ?alarmRepair(graph.value,currentAnalysis.value):null);
+function restoreAlarmEdge(issue){
+  if(!issue||issue!==missingAlarmEdge.value||!alarmWritable.value||scenarioBusy.value||state.value.analyzing
+    ||graph.value.nodes.some(n=>restriction(exactPackage(n))))return;
+  pendingPort.value=null;
+  if(changeGraph({edges:issue.edges}))explicitPreview();
+}
+
+// 样本随编辑器快照保存，不改变正式节点参数。实际换线必须使用当前分析，走画布撤销和重新预览。
+function applyStudy(base,study){
+  if(!alarmWritable.value||base!==draft.value||!validStudy(study))return;
+  edit({editor:{...base.editor,alarmStudy:study}},false);
+}
+function repairChain(base,issue){
+  if(!alarmWritable.value||base!==draft.value||!chainIssues.value.includes(issue)||!issue.edges)return;
+  pendingPort.value=null;
+  changeGraph({edges:issue.edges});
+  selection(issue.target);
+  void nextTick(()=>locate(issue.target));
+}
 const affected=computed(()=>{
   if(!selectedNode.value)return [];
   const ids=downstream(graph.value,[selected.value]);
@@ -875,7 +927,12 @@ onBeforeUnmount(()=>editor.discardPreview());
           :disabled="!pointReady" @click="run">运行此修订</button>
       </div>
       <button v-else class="secondary" @click="emit('catalog')"><SignalIcon name="box"/>浏览算子</button>
+      <button class="secondary" :disabled="state.pending||state.conflict||!!state.saving||!!recovery||
+        state.error==='GRAPH_TARGET_STALE'||localError==='GRAPH_TARGET_STALE'"
+        @click="energyOpen=true">电量核对</button>
     </div>
+    <EnergyReview v-if="active&&energyOpen" :client="client" :space="space" :draft="draft"
+      :node="selected" @close="energyOpen=false"/>
     <p v-if="draft?.editor.pressureScope?.members" class="notice">
       压差方案 · {{draft.editor.pressureScope.members.length}} 台 · {{draft.editor.pressureScope.plans?.length}} 份。
       范围与周期仅供草稿复核，运行仍按原图快照和参数执行。
@@ -979,9 +1036,18 @@ onBeforeUnmount(()=>editor.discardPreview());
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
     <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
+    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
+      :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"
+      :draft="draft" :api="api" :analysis="currentAnalysis" :scenario="state.scenario"
+      :writable="canPlan&&!scenarioBusy&&!state.analyzing" @apply="applyTargets" @locate="locate"/>
     <RuleForm v-if="draft" ref="ruleForm" :space="space" :state="state" :selected="selected" :view="view"
       :writable="writable" :title-of="titleOf" :exact-package="exactPackage"
       @configure="openConfig" @locate="locate" @field-change="applyField"/>
+    <details v-if="draft" :key="draft.graphId" @toggle="toggleAlarm">
+      <summary>告警与事件统计 · 样本配置<span v-if="chainIssues.length"> · 检查 {{chainIssues.length}} 条分流连线</span></summary>
+      <AlarmPanel v-if="alarmLoaded" :draft="draft" :writable="alarmWritable" :issues="chainIssues"
+        @apply="applyStudy" @locate="locate" @repair="repairChain"/>
+    </details>
     <div v-if="draft" class="graph-layout">
       <aside class="graph-palette">
         <div class="section-heading"><h2>可用算子</h2><button class="text-button" @click="emit('import')">导入</button></div>
@@ -1067,8 +1133,12 @@ onBeforeUnmount(()=>editor.discardPreview());
             <p v-else-if="selectedConfig.branchTime" class="approval-hint">保留原分支时间，待当前修订确认能力。</p>
             <template v-if="!view||view==='business'||view==='canvas'">
               <slot name="window" v-bind="panel"/>
-              <slot name="alarm" v-bind="panel"/>
-              <slot name="energy" v-bind="panel"/>
+              <slot name="alarm" v-bind="panel" :repair="missingAlarmEdge" :restore-edge="restoreAlarmEdge"
+                :ready="alarmWritable&&!scenarioBusy&&!state.analyzing"/>
+              <slot name="energy" v-bind="panel">
+                <EnergyNode v-if="active&&['METER','POWER'].includes(panel.scope?.selection.kind)"
+                  :panel="panel" :client="client"/>
+              </slot>
             </template>
             <slot v-if="view==='output'" name="outputs" v-bind="panel"/>
           </template>

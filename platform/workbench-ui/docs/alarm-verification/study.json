@@ -1,0 +1,28 @@
+{
+  "chrome": "159.0.8154.113",
+  "original": [
+    "10:00 – 11:00\t6\t5\t3\t2\t2 D1、D2\t2 A2、A3",
+    "11:00 – 12:00\t4\t4\t1\t3\t1 D1\t0",
+    "10:00 – 12:00\t10\t9\t4\t5\t2 D1、D2\t0"
+  ],
+  "replayed": [
+    "10:00 – 11:00\t12\t5\t3\t2\t2 D1、D2\t2 A2、A3",
+    "11:00 – 12:00\t8\t4\t1\t3\t1 D1\t0",
+    "10:00 – 12:00\t20\t9\t4\t5\t2 D1、D2\t0"
+  ],
+  "revision": "8",
+  "sample": {
+    "version": 1,
+    "triggerSeconds": 0,
+    "recoverySeconds": 0,
+    "recovery": "false",
+    "scope": "D2",
+    "identity": "device",
+    "distinct": "group"
+  },
+  "rows": [
+    "10:00 – 11:00\t1\t1\t1\t0\t1 U01\t1 A3",
+    "11:00 – 12:00\t1\t1\t0\t1\t0\t0",
+    "10:00 – 12:00\t2\t2\t1\t1\t1 U01\t0"
+  ]
+}
