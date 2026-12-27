@@ -183,6 +183,22 @@ def reviewed_graph(draft, edit, graph):
     return "sha256:" + digest(draft["graphJson"].encode())
 
 
+def interrupted_parent(page, space, plan, revision):
+    # 撤权关联只读父摘要。父生命周期和受管计算分属两个决定，禁止套用其他版本或沿用旧帧。
+    check(page["fresh"] and page["spaceId"] == space, "parent outside observation scope")
+    rows = [r for r in page["items"] if r["operationId"] == plan["operationId"]]
+    check(len(rows) == 1, "wrong parent count")
+    row = rows[0]
+    check(all(row[k] == plan[k] for k in ("graphId", "graphRevision", "version", "planFingerprint"))
+          and row["runScope"] == plan["operationId"] and row["instance"] == "RUNNING"
+          and row["controlRevision"] == "2", "parent revision changed")
+    check(row["calculation"] == "INTERRUPTED" and row["cause"] == "MANAGED_INTERRUPTED"
+          and row["managedRevision"] == revision == "2" and row["actions"] == ["STOP"]
+          and not row.get("stageCurve") and not row.get("eventExpired") and not row["frames"]
+          and not row["history"], "interrupted parent retains stale data")
+    return row
+
+
 def modes(tools):
     # FE26 等既有调用只传 managed。启用数据通道必须明确选择，不能由签发模式推断。
     channel = getattr(tools, "channel", False) is True
@@ -483,16 +499,25 @@ gewu.managed-runs.grants={encode([policy])}
     if not channel:
         return
 
-    if meter:
-        meters.audit(env, control, api, space, tokens, operation, signed, view)
-        return
-    if alarm:
-        alarms.audit(env, control, api, space, tokens, operation, signed, view)
-        return
+    def read_parent():
+        if getattr(env.tools, "parent_summary", False) is not True:
+            return
+        current = control("")
+        check(current["interrupted"] and control(path) == signed, "revocation changed original")
+        page = call(api, tokens["reviewer"], "/api/control/spaces/" + space + "/runs")
+        parent = interrupted_parent(page, space, plan, current["revision"])
+        env.record("parent", **parent)
+
     if event:
-        append("D1", 5000, 20.)
-        check(offsets == [0, 1, 2, 3], "unverified late position")
-        windows.audit(env, control, api, space, tokens, operation, signed, view, marks)
+        if meter:
+            meters.audit(env, control, api, space, tokens, operation, signed, view)
+        elif alarm:
+            alarms.audit(env, control, api, space, tokens, operation, signed, view)
+        else:
+            append("D1", 5000, 20.)
+            check(offsets == [0, 1, 2, 3], "unverified late position")
+            windows.audit(env, control, api, space, tokens, operation, signed, view, marks)
+        read_parent()
         return
 
     # 目标已持久化第一笔 PUT，但主动丢弃回复，允许按原尝试 GET 查证。
@@ -588,6 +613,7 @@ gewu.managed-runs.grants={encode([policy])}
     check(refused["code"] in ("RUN_PREPARATION_REQUIRED", "RUN_PREPARATION_EXPIRED")
           and (folder / "put-requests.log").read_text().splitlines() == put, "revoked channel wrote again")
     env.record("revoked", result=decision["result"], blocked=refused["code"], original=signed["result"])
+    read_parent()
 
 
 if __name__ == "__main__":
@@ -597,11 +623,14 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
     parser.add_argument("--channel", action="store_true")
+    parser.add_argument("--parent-summary", action="store_true", help="撤权后核对同图、同版、同运行的父摘要")
     parser.add_argument("--timely-meter", action="store_true", help="单独核对新建全天班的实际到期结算")
     parser.add_argument("--redis", type=Path)
     parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     args = parser.parse_args()
     SCENARIO = args.scenario
+    if args.parent_summary and not args.channel:
+        parser.error("--parent-summary requires --channel")
     if args.timely_meter and SCENARIO != "METER":
         parser.error("--timely-meter requires --scenario METER")
     if SCENARIO in ("WINDOW", "ALARM", "METER") and (not args.channel or args.clickhouse_port):

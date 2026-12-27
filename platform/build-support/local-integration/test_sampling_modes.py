@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 import unittest
 
-from sampling_services import modes, reviewed_graph
+from sampling_services import modes, reviewed_graph, interrupted_parent
 
 
 class SamplingModes(unittest.TestCase):
@@ -20,6 +20,17 @@ class SamplingModes(unittest.TestCase):
                         dict(graphJson=json.dumps(dict(nodes=[dict(configJson='{"a":2,"b":3}')])))]:
             with self.assertRaises(AssertionError):
                 reviewed_graph(saved | changed, edit, "graph")
+
+    def test_interrupted_parent_requires_the_original_revision_without_old_curves(self):
+        plan = dict(operationId="op", graphId="graph", graphRevision="1", version="V1", planFingerprint="p")
+        row = dict(plan, runScope="op", instance="RUNNING", controlRevision="2", calculation="INTERRUPTED",
+                   cause="MANAGED_INTERRUPTED", managedRevision="2", actions=["STOP"], frames=[], history=[])
+        page = dict(spaceId="s", fresh=True, items=[row])
+        self.assertEqual(row, interrupted_parent(page, "s", plan, "2"))
+        for change in (dict(planFingerprint="other"), dict(managedRevision="1"), dict(actions=["RESUME"]),
+                       dict(frames=[1]), dict(stageCurve={"old": True}), dict(calculation="WAITING")):
+            with self.assertRaises(AssertionError):
+                interrupted_parent(dict(page, items=[row | change]), "s", plan, "2")
 
     def test_existing_callers(self):
         self.assertEqual((False, False), modes(SimpleNamespace()))
