@@ -147,6 +147,34 @@ def profile(space, ref, pins, targets):
                 stateFormats=[dict(kind="MAP", codecId="public-value-json", version="1")])
 
 
+def reviewed_graph(draft, edit, graph):
+    # 许可绑定服务保存的规范字节。先核对原图、参数和编辑意图，不能对未经复核的新修订签发。
+    from decimal import Decimal
+
+    def decode(raw):
+        return json.loads(raw, parse_float=Decimal, parse_int=Decimal)
+
+    def decoded(raw):
+        value = decode(raw)
+        for node in value["nodes"]:
+            node["configJson"] = decode(node["configJson"])
+        return value
+
+    def same(a, b):
+        if type(a) is not type(b):
+            return False
+        if isinstance(a, dict):
+            return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+        if isinstance(a, list):
+            return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        return a == b
+
+    check(draft["graphId"] == graph and draft["revision"] == "1" and draft["title"] == edit["title"]
+          and same(decoded(draft["graphJson"]), decoded(edit["graphJson"]))
+          and same(decode(draft["editorStateJson"]), decode(edit["editorStateJson"])), "unreviewed revision")
+    return "sha256:" + digest(draft["graphJson"].encode())
+
+
 def modes(tools):
     # FE26 等既有调用只传 managed。启用数据通道必须明确选择，不能由签发模式推断。
     channel = getattr(tools, "channel", False) is True
@@ -320,7 +348,7 @@ gewu.run-preparation.enabled=true
                  bindingDigest=editor["scenarioPlan"]["bindingDigest"], snapshotDigest=ref["contentDigest"],
                  expiresAtMillis=int(time.time()*1000) + 900000)
     if event:
-        grant.update(graphDigest="sha256:" + digest(edit["graphJson"].encode()))
+        grant.update(graphDigest=reviewed_graph(before, edit, graph))
     else:
         grant.update(packageDigest=pins["gewu.result.publish"]["packageDigest"],
                      generation=int(pins["gewu.result.publish"]["catalogGeneration"]), directoryRevision=directory,

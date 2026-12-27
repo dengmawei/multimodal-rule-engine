@@ -133,8 +133,8 @@ def audit(env, control, api, space, tokens, operation, signed, view):
         # 保留固定会话 HTTP 的等待预算。到期前开始接管，Worker 自行复验许可并等待真实截止。
         remaining = BASE + 24 * HOUR + DELAY - int(time.time() * 1000)
         check(remaining > 0, "deadline already passed before activation")
-        if remaining > 33000:
-            time.sleep((remaining - 33000) / 1000)
+        if remaining > 45000:
+            time.sleep((remaining - 45000) / 1000)
     try:
         result = control("/channel", b"")
     except Exception:
