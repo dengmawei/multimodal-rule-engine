@@ -39,6 +39,7 @@ public final class DeliveryJournal implements AutoCloseable {
                                Identity outputId, Target target, Identity effectId) {}
   public record Attempt(RuntimeDelivery delivery, Identity exclusionProof) {}
   public record Item(Responsibility responsibility, List<Attempt> attempts) {}
+  public record Preview(Boundary candidate, List<Responsibility> additions) {}
 
   /** firstOpen 之前均结清，releaseThrough 只返回可整体结清的计算批，不能用最大回执位置替代。 */
   public record Progress(Boundary scanned, Boundary unresolved, Boundary releaseThrough,
@@ -158,6 +159,22 @@ public final class DeliveryJournal implements AutoCloseable {
   public synchronized Boundary unresolved() {
     requireLive();
     return unresolved;
+  }
+
+  /** 登记和外发之间可能已经换权，外发或查证前须独立复核当前交付代次。 */
+  public synchronized void requireWriter() {
+    requireLive();
+    access.requireWriter(writer);
+  }
+
+  /** 提交前只估算新增责任。与重放共用去重和内容冲突裁决，不能据此领取或推进扫描位置。 */
+  public synchronized Preview preview(RuntimeCommit frame) {
+    requireLive();
+    if (unresolved != null || !scanned.equals(frame.predecessor()))
+      throw new IllegalStateException("DELIVERY_SCAN_NOT_CAUGHT_UP");
+
+    var candidate = codec.reference(frame);
+    return new Preview(candidate, index.additions(frame, candidate));
   }
 
   public synchronized Progress progress(Binding binding) {

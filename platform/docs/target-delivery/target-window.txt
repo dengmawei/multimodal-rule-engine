@@ -1,0 +1,9 @@
+batch=42 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=20] B=Status[backlog=Usage[items=20, bytes=240], inFlight=Usage[items=20, bytes=240], active=0, unknown=20, confirmed=0]
+batch=43 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=40] B=Status[backlog=Usage[items=40, bytes=480], inFlight=Usage[items=40, bytes=480], active=0, unknown=40, confirmed=0]
+batch=44 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=60] B=Status[backlog=Usage[items=60, bytes=720], inFlight=Usage[items=60, bytes=720], active=0, unknown=60, confirmed=0]
+batch=45 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=80] B=Status[backlog=Usage[items=80, bytes=960], inFlight=Usage[items=80, bytes=960], active=0, unknown=80, confirmed=0]
+batch=46 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=100] B=Status[backlog=Usage[items=100, bytes=1200], inFlight=Usage[items=100, bytes=1200], active=0, unknown=100, confirmed=0]
+batch=47 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=120] B=Status[backlog=Usage[items=120, bytes=1440], inFlight=Usage[items=100, bytes=1200], active=0, unknown=100, confirmed=0]
+paused before 48 at 47
+batch=48 A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=140] B=Status[backlog=Usage[items=100, bytes=1200], inFlight=Usage[items=80, bytes=960], active=0, unknown=80, confirmed=40]
+drained A=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=140] B=Status[backlog=Usage[items=0, bytes=0], inFlight=Usage[items=0, bytes=0], active=0, unknown=0, confirmed=140]

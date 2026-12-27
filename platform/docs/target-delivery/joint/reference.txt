@@ -1,0 +1,29 @@
+alarm-interruption local 8 OK
+alarm-interruption external 8 OK
+half-hour local 9 OK
+half-hour external 9 OK
+hourly-events local 31 OK
+hourly-events external 31 OK
+pressure local 7 OK
+pressure external 7 OK
+pressure-targets local 12 OK
+pressure-targets external 12 OK
+shifts-late local 15 OK
+shifts-late external 15 OK
+shifts-missing local 14 OK
+shifts-missing external 14 OK
+shifts-normal local 14 OK
+shifts-normal external 14 OK
+shifts-replacement local 13 OK
+shifts-replacement external 13 OK
+two-minutes local 116 OK
+two-minutes external 116 OK
+unit-temperature-late-reading local 22 OK
+unit-temperature-late-reading external 22 OK
+unit-temperature-on-time local 17 OK
+unit-temperature-on-time external 17 OK
+Ran 16 tests in 2.116s
+OK
+预期拒绝 FAIL pressure/P101/pressure/business 第 2 笔 s3 at='1' -> '0', result='s3' -> 's2', value='0.70' -> '0.90', reason='s3-s1' -> 's2-s1'
+预期拒绝 FAIL two-minutes/P101/pressure/business 第 2 笔 s3 at='5' -> '0', result='s3' -> 's1', reason='s3-s3' -> 's1-s1'
+预期拒绝 FAIL hourly-events/P101/event/business 第 5 笔 E5 start='3600' -> '0', end='7200' -> '3600'
