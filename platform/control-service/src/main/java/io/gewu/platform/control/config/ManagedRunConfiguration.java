@@ -59,7 +59,9 @@ public class ManagedRunConfiguration {
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
             .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.event-cutoffs", "[]")
-            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.EventDispatch.Approval[].class));
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.EventDispatch.Approval[].class),
+        () -> ControlJson.read(env.getProperty("gewu.managed-runs.alarm-markers", "[]")
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.AlarmDispatch.Approval[].class));
   }
 
   @Bean

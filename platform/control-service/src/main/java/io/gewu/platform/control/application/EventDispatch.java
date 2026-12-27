@@ -40,19 +40,34 @@ public final class EventDispatch {
           "EVENT_CUTOFF_INVALID");
     require(members.isEmpty(), "EVENT_MEMBER_MISSING");
 
+    return new EventChannel.Start(ready.worker().identity(), receipt, storage(command, route), writers(ready, state),
+        Math.min(until, approval.expiresAtMillis()), approval.sourceTopicId(), approval.nextOffset(), approval.marks());
+  }
+
+  static SamplingChannel.Storage storage(WorkerPreparation.Command command, SamplingChannel.Storage route) {
     // 权限以 operation 为范围，固定槽存储绑定原命令 runId。分区的 runScope 保持不变。
-    var storage = new SamplingChannel.Storage(route.spaceId(), command.runId(), route.planFingerprint(),
+    return new SamplingChannel.Storage(route.spaceId(), command.runId(), route.planFingerprint(),
         route.clusterId(), route.sourceTopic(), route.sourcePartition(), route.startOffset(), route.journalTopic(),
         route.journalId(), route.validMillis(), route.subscriber(), route.maxRecords(), route.reserveBytes());
+  }
+
+  static List<SamplingChannel.Writer> writers(SamplingLifecycle.Ready ready, State state) {
+    var command = ready.command();
     var writers = new ArrayList<SamplingChannel.Writer>();
     for (var stage : command.plan().stages()) {
       var grant = state.grants().stream().filter(g -> g.slot().stage().equals(stage.stageId())
           && g.slot().partition().value().equals("p0")).findFirst().orElseThrow();
+      var partition = grant.origin().head().partition();
+      require(partition.spaceId().value().equals(command.spaceId())
+          && partition.runScope().value().equals(command.runScope())
+          && partition.stageId().equals(stage.stageId()) && partition.partitionId().equals(grant.slot().partition())
+          && grant.worker().equals(ready.worker().identity()) && grant.permit() != null
+          && (writers.isEmpty() || grant.origin().format().equals(writers.get(0).format())),
+          "INVALID_EVENT_WRITER");
       writers.add(new SamplingChannel.Writer(grant.origin().head(), grant.epoch(), grant.permit(),
           grant.origin().format(), writers.size(), 0));
     }
     require(writers.size() == state.grants().size(), "UNSUPPORTED_CHANNEL_LAYOUT");
-    return new EventChannel.Start(ready.worker().identity(), receipt, storage, writers,
-        Math.min(until, approval.expiresAtMillis()), approval.sourceTopicId(), approval.nextOffset(), approval.marks());
+    return List.copyOf(writers);
   }
 }

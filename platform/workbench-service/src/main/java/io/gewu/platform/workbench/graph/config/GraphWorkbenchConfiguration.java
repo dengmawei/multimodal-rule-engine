@@ -127,7 +127,8 @@ public class GraphWorkbenchConfiguration {
   @ConditionalOnProperty(name = "gewu.graph-workbench.enabled", havingValue = "true")
   ScenarioWindowSource windowSources(GraphSaveCoordinator permissions, Environment env) {
     return new WindowSourceDirectory(permissions,
-        () -> env.getProperty("gewu.graph-workbench.window-source-grants", "[]"));
+        () -> env.getProperty("gewu.graph-workbench.window-source-grants", "[]"),
+        () -> env.getProperty("gewu.graph-workbench.alarm-source-grants", "[]"));
   }
 
   @Bean
@@ -158,6 +159,7 @@ public class GraphWorkbenchConfiguration {
         new SamplingPublication(() -> env.getProperty("gewu.graph-workbench.sampling-publications", "[]"),
             preparation),
         new WindowPublication(() -> env.getProperty("gewu.graph-workbench.window-publications", "[]"),
+            () -> env.getProperty("gewu.graph-workbench.alarm-publications", "[]"),
             preparation));
   }
 

@@ -20,6 +20,14 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
   }
 
   public interface Control {
+    /** 只认控制端核实的整份接管计划，只有分区许可不能推进截止。 */
+    default void event(io.gewu.platform.plan.EventChannel.Start start) {
+      throw new SecurityException("EVENT_CONTROL_REQUIRED");
+    }
+
+    default void alarm(io.gewu.platform.plan.AlarmChannel.Start start) {
+      throw new SecurityException("ALARM_CONTROL_REQUIRED");
+    }
     void check(Receipt receipt, Authority owner);
     void register(Receipt receipt, Authority owner, RuntimeCommit frame);
     void settle(Receipt receipt, Authority owner, Lookup proof);
@@ -32,8 +40,14 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
   private final Authority grant;
   private final Control control;
   private final Identity channel;
+  private final Runnable guard;
 
   public RuntimeAccess(Receipt receipt, Authority grant, Control control) {
+    this(receipt, grant, control, () -> {});
+  }
+
+  public RuntimeAccess(Receipt receipt, Authority grant, Control control, Runnable guard) {
+    this.guard = Objects.requireNonNull(guard);
     if (!Receipt.OPERATORS_PREPARED.equals(receipt.state()) || grant.permitId() == null
         || grant.unresolved() != null || grant.nextPositions().size() != 1)
       throw new SecurityException("FENCED_WRITER");
@@ -44,6 +58,7 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
   }
 
   private void requireGrant(Authority owner) {
+    guard.run();
     if (!grant.head().partition().equals(owner.head().partition()) || grant.ownerEpoch() != owner.ownerEpoch()
         || !grant.permitId().equals(owner.permitId()) || !grant.stateFormat().equals(owner.stateFormat())
         || owner.unresolved() != null || !owner.nextPositions().keySet().equals(grant.nextPositions().keySet())

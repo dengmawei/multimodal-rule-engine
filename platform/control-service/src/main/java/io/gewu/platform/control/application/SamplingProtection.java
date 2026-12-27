@@ -59,26 +59,35 @@ public final class SamplingProtection {
         w.bindingRevision(), w.inputs());
   }
 
+  static boolean auditOnly(ExecutionPlan plan) {
+    return EventPlan.uses(plan) || AlarmPlan.uses(plan);
+  }
+
   Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
     var plan = ExecutionPlanCodec.read(export.frozen());
-    // 窗口只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
-    if (EventPlan.uses(plan)) {
+    // 窗口和告警只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
+    if (auditOnly(plan)) {
       var refs = export.resources().snapshots();
-      if (before.published() != null && !EventPlan.uses(ExecutionPlanCodec.read(before.published().frozen()))
+      if (before.published() != null && !plan.rules().equals(ExecutionPlanCodec.read(before.published().frozen()).rules())
           || before.run() != null || refs.size() != 1 || !export.resources().outputs().isEmpty())
         throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
       var ref = refs.get(0);
       access.scope(ref);
-      var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
-      if (!ref.contentDigest().equals(relation.contentDigest()) || !relation.permittedActions().contains("readMembers"))
-        throw new RunStartException("WINDOW_RELATION_MISMATCH", 409);
+      if (AlarmPlan.uses(plan)) {
+        if (!ref.contentDigest().equals(plan.nodes().get(0).connector().descriptorDigest()))
+          throw new RunStartException("ALARM_SOURCE_MISMATCH", 409);
+      } else {
+        var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
+        if (!ref.contentDigest().equals(relation.contentDigest()) || !relation.permittedActions().contains("readMembers"))
+          throw new RunStartException("WINDOW_RELATION_MISMATCH", 409);
+      }
       return new Material("release-" + UUID.randomUUID(), actor.actorId(), command.graphId(),
           command.graphRevision(), command.planFingerprint(), export.frozen().digest().value(),
           export.frozen().payload(), write(new Evidence(refs, null)), "V" + command.graphRevision());
     }
-    if (before.published() != null && EventPlan.uses(ExecutionPlanCodec.read(before.published().frozen())))
+    if (before.published() != null && auditOnly(ExecutionPlanCodec.read(before.published().frozen())))
       throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
     var nodes = SamplingPlan.compile(plan).nodes();
     if (nodes.stream().noneMatch(n -> !n.writes().isEmpty())) throw new RunStartException("POINT_TARGET_REQUIRED", 409);
@@ -180,7 +189,7 @@ public final class SamplingProtection {
   Inputs admission(String bearer, Actor actor, Access access, Material material) {
     var export = authority.admission(bearer, actor, material.command());
     var held = verify(actor, access, material, false, export);
-    boolean event = EventPlan.uses(ExecutionPlanCodec.read(material.frozen()));
+    boolean event = auditOnly(ExecutionPlanCodec.read(material.frozen()));
     if (held.size() != 1 || export.admission() == null
         || !(event ? held.get(0) instanceof AssetBindingSnapshot : held.get(0) instanceof MultiRoleSnapshot))
       throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
@@ -255,7 +264,7 @@ public final class SamplingProtection {
       var group = (PublicValue.ObjectValue) relation.description().values().get("members");
       members.addAll(group.values().keySet());
     }
-    var targets = EventPlan.uses(plan) ? List.<String>of()
+    var targets = auditOnly(plan) ? List.<String>of()
         : SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
         .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
     return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),

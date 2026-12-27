@@ -39,7 +39,10 @@ public final class SamplingRuntimePlanner {
     boolean event = EventPlan.uses(plan);
     var target = new Target(ready.worker().capabilities(), formats, resources, Map.of(),
         event ? Set.of(new Identity("window"), new Identity("equal")) : Set.of(), approval.atomicRecovery());
-    var compiled = event
+    var compiled = AlarmPlan.uses(plan)
+        ? new AlarmAdmission(inputs.admission().receipts()).compile(plan,
+            (AssetBindingSnapshot) inputs.binding(), AlarmChannel.strict(target), approval.capacity())
+        : event
         ? new EventAdmission(inputs.admission().receipts()).compile(plan,
             (AssetBindingSnapshot) inputs.binding(), target, approval.capacity())
         : inputs.admission().compile(plan, inputs.snapshot(), target, approval.capacity());

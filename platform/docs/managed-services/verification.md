@@ -43,3 +43,25 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 ## 同次实时均温
 
 沿用上述四服务制品，脚本改用 `--scenario REALTIME --channel`。运行 `run-2ee658bf-cce0-4d3c-8aba-db0024a211b2` 的 15 秒成员有效期内，0 秒 D101 为 10，等待 D102 的 40，5 秒和 9 秒 D101 分别为 20 和 30。Kafka 位置 0 至 3，四阶段末帧与控制进度一致，回环目标按序核对三次 PUT 及丢回执原尝试的一次 GET，撤权后拒绝再执行，原意向仍为 START。
+
+## 窗口首轮反例
+
+工作台专项首次冻结因公共编码不接受整条计划节点记录失败。3535db4 改用公共值、上下文与来源描述后，WindowFormTrialIT 的正式归档、原修订冻结、还原、包证明、分区和拒绝断言通过，通用 forRun 保持拒绝。
+
+控制 0c3e59d 和 Worker fb0a3c2 本地联合制品在图 bcc965e5-f632-4ce0-bcd2-e823ad8da006 修订 1、运行 run-9cc1b0a1-66eb-4b92-8c90-53c8f85fc352 上确认 PUBLISH、父 START 和 2/2/1 键的三阶段计划。受管命令 prepare 期望 START，实际 409 RUN_PREPARATION_REQUIRED。原命令分发只识别 stage-planner-v1，未进入窗口预留，未取得任何事件提交证据。此轮父状态 RUNNING 不计作窗口通过。
+
+修复按 EventPlan.RULE 识别已发布窗口。ManagedStartDispatchTest 在控制命令入口分别检查两类 START、原决定查询与同号重试、同号异参冲突、不支持的规则和发布计划错配。EventDispatchTest 另核对过期、歧义、越界、倒退与重复截止证明。
+
+第二轮仍为首版 Worker，运行 run-d309aaf8-c55d-4c4c-b681-fa28388b2a83 的三分区原点已签发，首次 /channel 返回 400 WORKER_REQUEST_INVALID，原 prepare 再查为 START，修订 1。登记流要求 de、nde 两个字段，脚本只发 de，违反完整报文契约。更正为同时提供非驱动端 18 ℃，它不能参与所选 de 均值。第二轮未计成功。
+
+2cabda9 纳入 Worker 0b4049c 的正式实现与复算脚本。联验控制 9 项、Worker 27 项通过。独立 Kafka 对账得及时前缀完整时 28 ℃，及时分支迟到时 26 ℃ 且 late=1，两轮均为 6/6/2 帧，第 4 个窗口提交丢回执后查证通过。采样复算仍为 37 帧、16 个独立效果、7 个原点。此专项目标及控制签发受控，不能替代整机结果或 STRICT 验收。
+
+## 窗口及时截止整机收据
+
+按 README 的 WINDOW 通道命令运行 d247e991e43da810d8105081693fbf8ae3b4f2fb 四服务制品，含 Worker 0b4049c。见 [原始脱敏结果](samples/window-channel.json)。图 d159f8c1-fd22-4a5b-a840-3b53a71e991c 修订 1 以 V1 发布，父运行 run-656b3a1a-9100-43d1-a52d-22409aca2c22 确认 RUNNING。独立的受管命令 prepare 获 START，三阶段各 p0。
+
+同一 Kafka 主题首三条原报后，两个成员分别获 [0,10000) 截止，第四条原报在截止后抵达。预期与实测均为 source、window、equal 各提交 6、6、2 帧，末端同窗 26 ℃，迟到 1 笔。原意向、通道重读和进度查询一致，撤权后拒绝重启通道。该运行仅覆盖 TIMELY 与 DISCARD_AUDITED，不计作 STRICT、外部交付、点订阅或原始备份验收。
+
+## 无进度授权时的告警与计量
+
+d247e99 执行 window_services.py --boundaries，使用已安装包、Kafka 注册流、两成员资产和真实 MySQL 权威目录。见 [拒绝收据](samples/event-boundaries.json)。告警在缺事件回调能力与可信进度时返回 BLOCKED。计量成功读取指定范围与继承日历的六个区间，另缺可靠截止。两个草稿分别保存原修订，正式编译都按预期拒绝 GRAPH_PLAN_NOT_VALID。此项仅覆盖拒绝，未签发运行。

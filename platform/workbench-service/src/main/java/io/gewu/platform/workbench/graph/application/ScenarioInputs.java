@@ -24,17 +24,7 @@ final class ScenarioInputs {
   }
 
   private static EventContract alarm() {
-    var kind = "group-temperature-snapshot";
-    return new EventContract(new Identity(kind), Set.of(kind), Map.of(
-        "groupId", field(STRING), "effectiveTime", field(TIMESTAMP), "membersComplete", field(BOOLEAN),
-        "membersVersion", field(STRING), "validUntil", field(TIMESTAMP),
-        "meanTemperature", new EventContract.Field(
-            new ValueType.NullableType(new ValueType.DecimalType(24, 6)), true, "Cel", null)),
-        new EventContract.KeySemantics("group", List.of("entityKey"), new Identity("group-key")),
-        new EventContract.TimeSemantics(EventContract.TimeDomain.EVENT_TIME, "eventTime", 1_000_000,
-            Map.of("effective", "effectiveTime")),
-        new EventContract.ChangeSemantics(Set.of(EventContract.ChangeMode.UPSERT), List.of("groupId"), true),
-        Set.of("GOOD", "UNKNOWN"));
+    return io.gewu.platform.plan.GroupTemperatureSnapshot.contract();
   }
 
   private static EventContract window(JsonNode config) {

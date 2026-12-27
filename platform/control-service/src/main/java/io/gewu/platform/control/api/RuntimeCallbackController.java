@@ -44,6 +44,8 @@ public final class RuntimeCallbackController {
     var digest = PackageDigest.ofBytes(bytes);
     var reply = "event".equals(operation)
         ? sessions.checkEvent(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.EventChannel.Start.class), digest)
+        : "alarm".equals(operation)
+        ? sessions.checkAlarm(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.AlarmChannel.Start.class), digest)
         : sessions.callback(operation, WorkerPreparationCodec.read(bytes, Call.class), digest);
     return ResponseEntity.ok().header("Cache-Control", "no-store").header("Content-Type", "application/json")
         .body(WorkerPreparationCodec.write(reply).getBytes(UTF_8));

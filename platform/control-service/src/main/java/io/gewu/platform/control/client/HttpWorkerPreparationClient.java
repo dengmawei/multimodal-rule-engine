@@ -1,6 +1,7 @@
 package io.gewu.platform.control.client;
 
 import io.gewu.platform.plan.EventChannel;
+import io.gewu.platform.plan.AlarmChannel;
 
 import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
@@ -57,8 +58,23 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
   }
 
+  private String eventPath(EventChannel.Key key, String action) {
+    return (io.gewu.platform.plan.AlarmPlan.uses(key.command().plan())
+        ? "/internal/worker/alarm/" : "/internal/worker/event/") + action;
+  }
+
+  @Override public EventChannel.Prepared reserve(AlarmChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/alarm/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public AlarmChannel.Result advance(AlarmChannel.Start start) {
+    return exchange("POST", "/internal/worker/alarm/advance", WorkerPreparationCodec.write(start),
+        AlarmChannel.Result.class);
+  }
+
   @Override public CodecRef format(EventChannel.Key key) {
-    return exchange("POST", "/internal/worker/event/format", WorkerPreparationCodec.write(key), CodecRef.class);
+    return exchange("POST", eventPath(key, "format"), WorkerPreparationCodec.write(key), CodecRef.class);
   }
 
   @Override public EventChannel.Prepared reserve(EventChannel.Reserve request) {
@@ -67,12 +83,12 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
   }
 
   @Override public EventChannel.Prepared origins(EventChannel.Key key) {
-    return exchange("POST", "/internal/worker/event/origins", WorkerPreparationCodec.write(key),
+    return exchange("POST", eventPath(key, "origins"), WorkerPreparationCodec.write(key),
         EventChannel.Prepared.class);
   }
 
   @Override public Receipt release(EventChannel.Key key) {
-    return proof(exchange("POST", "/internal/worker/event/release", WorkerPreparationCodec.write(key),
+    return proof(exchange("POST", eventPath(key, "release"), WorkerPreparationCodec.write(key),
         Receipt.class), key.command());
   }
 

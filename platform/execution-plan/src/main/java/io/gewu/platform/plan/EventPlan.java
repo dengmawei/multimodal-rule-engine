@@ -10,7 +10,7 @@ import java.util.*;
 public final class EventPlan {
   private EventPlan() {}
 
-  private static final Identity RULE = new Identity("managed-window-timely-v1");
+  public static final Identity RULE = new Identity("managed-window-timely-v1");
   private static final List<String> IDS = List.of("source", "window", "equal");
   private static final List<String> TYPES = List.of("gewu.industrial.window-reading",
       "gewu.industrial.window-statistics", "gewu.industrial.same-window");

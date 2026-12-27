@@ -94,9 +94,13 @@ public final class SharedKafkaReader implements AutoCloseable {
 
   /** 同组任选仍获授权的请求。空轮询可越过事务控制记录，但不产生业务确认。 */
   public Optional<Read> poll(Request request, Duration timeout) {
-    var cursor = request.cursor();
+    return poll(request.cursor(), request::check, timeout);
+  }
+
+  /** v2 来源由已签发分区实时核权，旧入口仍执行原请求的会话校验。 */
+  Optional<Read> poll(Cursor cursor, Runnable check, Duration timeout) {
     if (!key.equals(cursor.key())) throw new SecurityException("INGRESS_SCOPE_MISMATCH");
-    request.check();
+    check.run();
 
     var partition = new TopicPartition(topic, cursor.partition());
     try {
@@ -108,7 +112,7 @@ public final class SharedKafkaReader implements AutoCloseable {
       var records = consumer.poll(timeout);
       fetched = Math.addExact(fetched, records.count());
       requireOrigin();
-      request.check();
+      check.run();
       if (records.isEmpty()) return Optional.empty();
 
       // 交接完成前允许用原请求重读。读取成功或失败都不能沿用本地预拉位置跳过未确认项。

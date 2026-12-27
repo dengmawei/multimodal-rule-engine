@@ -1,0 +1,28 @@
+Worker HTTP regression #175
+Base d247e991e43da810d8105081693fbf8ae3b4f2fb
+
+window-http-first
+23:16:05.260 [main] WARN io.gewu.platform.worker.api.PreparationController -- EVENT_CHANNEL_STOPPED WireException io.gewu.platform.json.DataStreamJsonCodec.parse(DataStreamJsonCodec.java:58)
+event-http missing-nde status=400 admitted=true pointer=/properties/nde registered=0
+event-http dual-point status=200 admitted=true next=4 registered=14 stages=6/6/2 late=1 mean=26
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.77 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:16:10+08:00
+
+window-http-final
+23:17:56.158 [main] WARN io.gewu.platform.worker.api.PreparationController -- EVENT_CHANNEL_STOPPED WireException io.gewu.platform.json.DataStreamJsonCodec.parse(DataStreamJsonCodec.java:58)
+event-http missing-nde status=400 admitted=true pointer=/properties/nde registered=0
+event-http dual-point status=200 admitted=true next=4 registered=14 stages=6/6/2 late=1 mean=26
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 49.29 s -- in io.gewu.platform.worker.commit.EventGraphKafkaIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.682 s -- in io.gewu.platform.worker.host.EventSessionIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.376 s -- in io.gewu.platform.worker.ingress.BranchTimelineTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.338 s -- in io.gewu.platform.worker.ingress.SharedIngressTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-27T23:18:04+08:00
+
+Native journal readback
+timely frames {'source': 6, 'window': 6, 'equal': 2} accepted means 16 40 mean 28 late 0
+late frames {'source': 6, 'window': 6, 'equal': 2} accepted means 12 40 mean 26 late 1
+window commit 4 verified after lost confirmation
