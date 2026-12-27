@@ -1,0 +1,231 @@
+{
+  "scenario": "steady",
+  "seconds": 60,
+  "planned": 300000,
+  "received": 300000,
+  "sentBytes": 23366700,
+  "lastSendUs": 59993906,
+  "brokerP99FloorMs": 36,
+  "committed": 300000,
+  "uncommitted": 0,
+  "targets": {
+    "A": {
+      "confirmed": 300000,
+      "pending": 0,
+      "held": 0,
+      "effects": 300000,
+      "unknown": 0,
+      "gap": 0,
+      "deadlineAck": 299800,
+      "sendToCommitP99Us": 1964230,
+      "commitToAckP99Us": 274454,
+      "sendToAckP99Us": 2157836,
+      "lastAckUs": 60026609
+    },
+    "B": {
+      "confirmed": 300000,
+      "pending": 0,
+      "held": 0,
+      "effects": 300000,
+      "unknown": 0,
+      "gap": 0,
+      "deadlineAck": 299800,
+      "sendToCommitP99Us": 1964230,
+      "commitToAckP99Us": 178190,
+      "sendToAckP99Us": 2118131,
+      "lastAckUs": 60031206
+    }
+  },
+  "cpuMeanPct": 27.91,
+  "peakProbeMiB": 1274,
+  "peakBrokerMiB": 505,
+  "overlapSamples": 0,
+  "hourEligible": false,
+  "capacityPassed": false,
+  "peakBrokerMinusCommit": 9550,
+  "deadline": {
+    "timeUs": "60009185",
+    "phase": "deadline",
+    "issued": "300000",
+    "broker": "300000",
+    "committed": "299900",
+    "A": "299800",
+    "B": "299800",
+    "heapBytes": "753662672"
+  },
+  "maxHeapBytes": 865154560,
+  "batches": 3000,
+  "stages": {
+    "computeUs": {
+      "sum": 25190663,
+      "p99": 38360
+    },
+    "commitUs": {
+      "sum": 50882956,
+      "p99": 49465
+    },
+    "extraUs": {
+      "sum": 0,
+      "p99": 0
+    },
+    "deliveryUs": {
+      "sum": 0,
+      "p99": 0
+    }
+  },
+  "limitingStage": null,
+  "profile": {
+    "firstLagNs": {
+      "sum": 17762034600,
+      "p99": 30953400,
+      "max": 54682600
+    },
+    "lastLagNs": {
+      "sum": 17534422800,
+      "p99": 30190600,
+      "max": 48849300
+    },
+    "lastBrokerNs": {
+      "sum": 31296677300,
+      "p99": 36856700,
+      "max": 60572600
+    },
+    "firstToFetchNs": {
+      "sum": 2453791273600,
+      "p99": 1923713200,
+      "max": 1964101700
+    },
+    "lastToFetchNs": {
+      "sum": 2424018885400,
+      "p99": 1911264600,
+      "max": 1958353700
+    },
+    "firstToCommitNs": {
+      "sum": 2558808275700,
+      "p99": 1968660900,
+      "max": 2008623600
+    },
+    "prepareNs": {
+      "sum": 27193208500,
+      "p99": 38393400,
+      "max": 67161900
+    },
+    "pollNs": {
+      "sum": 9634673900,
+      "p99": 30633200,
+      "max": 58060200
+    },
+    "capacityNs": {
+      "sum": 1424453200,
+      "p99": 20869800,
+      "max": 33237200
+    },
+    "candidateNs": {
+      "sum": 22252540900,
+      "p99": 37094500,
+      "max": 67744700
+    },
+    "previousNs": {
+      "sum": 26538931700,
+      "p99": 32629100,
+      "max": 499306300
+    },
+    "executorNs": {
+      "sum": 150523600,
+      "p99": 99800,
+      "max": 1116800
+    },
+    "rotationNs": {
+      "sum": 823629200,
+      "p99": 0,
+      "max": 482026900
+    },
+    "drainNs": {
+      "sum": 132319500,
+      "p99": 0,
+      "max": 118770500
+    },
+    "assembleNs": {
+      "sum": 2939477100,
+      "p99": 1607900,
+      "max": 38645200
+    },
+    "referenceNs": {
+      "sum": 3450944300,
+      "p99": 1887900,
+      "max": 35645300
+    },
+    "entryNs": {
+      "sum": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "codecNs": {
+      "sum": 23742264200,
+      "p99": 36716100,
+      "max": 65378400
+    },
+    "lockNs": {
+      "sum": 9626991200,
+      "p99": 13407600,
+      "max": 39547600
+    },
+    "validateNs": {
+      "sum": 750142000,
+      "p99": 471000,
+      "max": 29867200
+    },
+    "writeNs": {
+      "sum": 10010982900,
+      "p99": 6706400,
+      "max": 38629200
+    },
+    "kafkaNs": {
+      "sum": 9743208500,
+      "p99": 6544700,
+      "max": 38494800
+    },
+    "recheckNs": {
+      "sum": 253744100,
+      "p99": 150700,
+      "max": 4284700
+    },
+    "installNs": {
+      "sum": 3259096800,
+      "p99": 1806900,
+      "max": 31696500
+    }
+  },
+  "deadlineBoth": 299800,
+  "deadlinePerSecond": 4996.67,
+  "deadlineGap": 200,
+  "finalGap": 0,
+  "drainAfterLastSendUs": 37300,
+  "deadlineReceived": 300000,
+  "deadlineCommitted": 299900,
+  "costs": {
+    "backpressureNs": 1424453200,
+    "combinedNs": 19698808000,
+    "computeBytes": 511079752,
+    "computeCodecNs": 23729743400,
+    "computeKafkaNs": 9743208500,
+    "computeRecheckNs": 253744100,
+    "computeRecords": 3000,
+    "computeTransactions": 3000,
+    "deliveryBytes": 316080506,
+    "deliveryCodecNs": 9397166900,
+    "deliveryKafkaNs": 25916099100,
+    "deliveryRecheckNs": 70950300,
+    "deliveryRecords": 1200000,
+    "deliveryTransactions": 8166,
+    "joinedA": 1887,
+    "joinedB": 1947,
+    "pollANs": 49940833600,
+    "pollBNs": 50696210000,
+    "reserveNs": 7852629800,
+    "rotateNs": 823629200,
+    "settleNs": 7840798900
+  },
+  "receiptsBytes": 78903651,
+  "receiptsSha256": "1fff2d6286df44e51d5be7a99b4fb7cf5d49f5452f8f5f8e298cabe2cfb45ae3"
+}

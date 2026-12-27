@@ -55,6 +55,14 @@ public class KafkaBatchLogIT {
   }
 
   @Test void recoverOriginalAndFenceInFlightWriter() throws Exception {
+    recover(KafkaBatchLog.BatchEncoding.STANDARD, "journal-evidence.txt");
+  }
+
+  @Test void reusedFramesSurviveFencingAndStandardRecovery() throws Exception {
+    recover(KafkaBatchLog.BatchEncoding.REUSE_CANONICAL, "journal-reuse-evidence.txt");
+  }
+
+  private void recover(KafkaBatchLog.BatchEncoding mode, String evidence) throws Exception {
     try (var broker = new JournalBroker()) {
       broker.start();
       var settings = settings(broker.port);
@@ -79,7 +87,7 @@ public class KafkaBatchLogIT {
       assertEquals(73, code);
       trace.add("after-send before-commit process exit=" + code);
       lostAcknowledgement(settings, binding);
-      takeoverDuringCommit(settings, binding);
+      takeoverDuringCommit(settings, binding, mode);
 
       try (var last = KafkaBatchLog.open(settings, binding, START, VERSION, permit(5), new JournalSamples.Access())) {
         assertEquals(THIRD.reference().result(), last.head());
@@ -90,7 +98,7 @@ public class KafkaBatchLogIT {
       assertEquals(List.of(FIRST, INTERRUPTED, SECOND, OLD, THIRD),
           read(settings, binding.log(), "read_uncommitted"));
       assertEquals(List.of(FIRST, SECOND, THIRD), read(settings, binding.log(), "read_committed"));
-      Files.write(Path.of("target", "journal-evidence.txt"), trace);
+      Files.write(Path.of("target", evidence), trace);
     }
   }
 
@@ -124,18 +132,20 @@ public class KafkaBatchLogIT {
     }
   }
 
-  private void takeoverDuringCommit(Map<String, Object> settings, Binding binding) {
+  private void takeoverDuringCommit(Map<String, Object> settings, Binding binding, KafkaBatchLog.BatchEncoding mode) {
     var winner = new AtomicReference<PartitionJournal>();
     var access = new JournalSamples.Access() {
       int checks;
       @Override public void requireAccepted(PartitionBatch batch) {
         // 旧生产者已收到 send 确认。让新持有者先完成接管，再放行旧生产者实际调用提交。
         if (++checks == 2) {
-          winner.set(KafkaBatchLog.open(settings, binding, START, VERSION, permit(4), new JournalSamples.Access()));
+          winner.set(KafkaBatchLog.open(settings, binding, START, VERSION, permit(4), new JournalSamples.Access(),
+              KafkaBatchLog.DeliveryEncoding.INDIVIDUAL, mode));
         }
       }
     };
-    try (var third = KafkaBatchLog.open(settings, binding, START, VERSION, permit(3), access)) {
+    try (var third = KafkaBatchLog.open(settings, binding, START, VERSION, permit(3), access,
+        KafkaBatchLog.DeliveryEncoding.INDIVIDUAL, mode)) {
       var confirmed = third.lookup(SECOND.reference());
       assertEquals(Outcome.COMMITTED, confirmed.outcome());
       trace.add("epoch=3 lookup=" + confirmed);
