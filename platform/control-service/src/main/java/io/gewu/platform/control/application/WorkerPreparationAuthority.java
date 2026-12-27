@@ -11,6 +11,18 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default io.gewu.platform.contracts.CodecRef format(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default SamplingRuntimeWire.Prepared reserve(SamplingRuntimeWire.Reserve request) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default SamplingRuntimeWire.Prepared origins(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default Receipt release(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
   IdentityProof identity();
   default PointAdmission.Host pointHost() {
     throw new io.gewu.platform.control.domain.RunStartException("WORKER_EVIDENCE_UNAVAILABLE", 503);

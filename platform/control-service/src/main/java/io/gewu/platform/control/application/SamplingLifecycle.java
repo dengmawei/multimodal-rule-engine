@@ -57,6 +57,20 @@ public final class SamplingLifecycle {
   record Ready(Head current, WorkerPreparation.Command command, PointAdmission.Host worker,
                SamplingProtection.Inputs inputs, long expiresAtMillis) {}
 
+  String graph(String bearer, String requested, String operation) {
+    var actor = authorize(bearer, requested);
+    return head(Scope.of(actor), null, operation).state().graph();
+  }
+
+  /** 仅本库查证。控制决定不再指向当前运行、父槽被撤回或授权过期后禁止继续写入。 */
+  boolean current(Ready ready) {
+    if (ready.expiresAtMillis() <= System.currentTimeMillis()) return false;
+    var frozen = ready.current();
+    var state = frozen.state();
+    var current = head(state.scope(), state.graph(), null);
+    return frozen.gate().equals(current.gate()) && state.run().equals(current.state().run());
+  }
+
   /** 整图签发前再核一次当前决定、固定会话、原命令与整组准备。此处不发放旧版分区许可。 */
   Ready ready(String bearer, String requested, String graph) {
     var actor = authorize(bearer, requested);
