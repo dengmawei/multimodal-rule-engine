@@ -119,7 +119,7 @@ final class SamplingFrame {
   }
 
   /** 逐报追加的结果键取 SDK 事件身份，含原触发、节点、端口及端口内序号。修订型窗口走受管窗口宿主。 */
-  private Result result(ExecutionPlan.PortRef port, EventRecord event, long clock, List<Target> targets) {
+  static Result result(ExecutionPlan.PortRef port, EventRecord event, long clock, List<Target> targets) {
     if (!(event.change() instanceof RecordChange.Append)) throw new IllegalArgumentException("GRAPH_APPEND_REQUIRED");
     return new Result(port.nodeId(), port.portId(), event.eventId(), new Revision("1"),
         event.eventTime().instant().toEpochMilli(), clock, targets);

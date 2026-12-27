@@ -174,6 +174,14 @@ public final class TargetDelivery {
     stopped = false;
   }
 
+  /** 正式采样宿主装配时绑定唯一责任日志。点更新不得交给外部传输端点，内部写点权仍由 Access 逐次核实。 */
+  public synchronized void requireSession(DeliveryJournal expected, Binding binding, boolean point) {
+    requireLive();
+    var endpoint = queue(binding).route.endpoint();
+    if (journal != expected || point && (endpoint instanceof Http || endpoint instanceof KafkaTarget))
+      throw new IllegalArgumentException("DELIVERY_BINDING_MISMATCH");
+  }
+
   public synchronized Status status(Binding binding) {
     requireLive();
     return queue(binding).status();

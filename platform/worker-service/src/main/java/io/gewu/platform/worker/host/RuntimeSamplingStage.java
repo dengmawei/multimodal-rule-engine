@@ -68,7 +68,10 @@ public final class RuntimeSamplingStage {
     frames = new SamplingFrame(kernel, partition, base, routes.plan(PartitionRoutes.Scope.of(kernel.id)),
         binding.archive());
     image = frames.restore(installed, binding.journal());
-    if (binding.delivery() != null) catchUp();
+    if (binding.delivery() != null) {
+      kernel.topology.requireSink(binding, partition);
+      catchUp();
+    }
     current();
   }
 
@@ -153,7 +156,8 @@ public final class RuntimeSamplingStage {
     Accepted next = null;
     for (var entry : upstream.entrySet()) {
       var candidate = read(entry.getValue(), image.cursors().get(entry.getKey()), position);
-      if (candidate != null && (next == null || kernel.topology.clock(candidate.event()) < kernel.topology.clock(next.event())))
+      if (candidate != null && (next == null
+          || kernel.topology.clock(candidate.event()) < kernel.topology.clock(next.event())))
         next = candidate;
     }
     return next;
@@ -178,7 +182,8 @@ public final class RuntimeSamplingStage {
       }
       if (found != null) {
         var bytes = input.archive().read(found.route().payloadDigest());
-        var event = kernel.topology.transferred(position, found, bytes);
+        var calculation = frame.calculations().get(found.route().calculationIndex());
+        var event = kernel.topology.transferred(position, found, calculation, bytes);
         return new Accepted(event, found, input);
       }
     }
