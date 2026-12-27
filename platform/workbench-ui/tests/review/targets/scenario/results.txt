@@ -1,0 +1,30 @@
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.66 s -- in io.gewu.platform.workbench.graph.application.ScenarioPlanningTest
+PRESSURE 200 /api/workbench/spaces/plant/graph-directory
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph
+PRESSURE 200 /api/workbench/spaces/plant/graph-directory
+PRESSURE 200 /api/workbench/spaces/plant/scenario-forms
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/scenario-forms
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PRESSURE 200 /api/workbench/spaces/plant/output-targets
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PRESSURE 200 /api/workbench/spaces/plant/output-targets
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+PRESSURE 200 /api/workbench/spaces/plant/output-targets
+TARGET_SCOPE_DENIED /targets/each R3 -> R4 [{"id":"each","bindingRevision":"4"},{"id":"change","bindingRevision":"3"},{"id":"period","bindingRevision":"3"},{"id":"point","bindingRevision":"3"}]
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/saves
+PRESSURE 200 /api/workbench/spaces/plant/graph-directory
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/revisions/2
+PRESSURE 200 /api/workbench/spaces/plant/output-targets
+PRESSURE 200 /api/workbench/spaces/plant/graphs/graph/plan-preview
+outside BLOCKED /targets/outside, revoked preview/save 403 ACCESS_DENIED, unchanged R2
+PASS PRESSURE 159.0.8154.113 PARTIAL R2 409 GRAPH_PLAN_NOT_VALID
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.057 s -- in io.gewu.platform.workbench.graph.application.ScenarioTargetsBrowserFixture
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.286 s -- in io.gewu.platform.worker.commit.ManagedPublicationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.531 s -- in io.gewu.platform.worker.commit.PointSubscriptionTest
+Replay sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e {change=[0.65, 0.8, 0.75, 0.85], each=[0.65, 0.8, 0.75, 0.75, 0.85], period=[0.75, 0.85], point=[0.65, 0.8, 0.75, 0.75, 0.85]} planned/original=[5000/4, 10000/8] INVALIDATED empty@15000 OUTPUT_FORBIDDEN POINT_DEPENDENCY_CYCLE
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.258 s -- in io.gewu.platform.worker.commit.ScenarioTargetsReplayFixture
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
