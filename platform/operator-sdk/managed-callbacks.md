@@ -4,7 +4,7 @@
 
 ## 包和计划
 
-旧包继续使用 `OperatorContext.timers()` 和 `TimerAware`，只按事件时间触发。原 `TimerEvent`、`WatermarkAware`、规划记录及其线格式均不变。新方法 `time()` 默认拒绝。旧包原文摘要与宿主 SDK 指纹分别核验，切换 SDK 后需对原包重新核验，禁止替换旧包或绕过指纹检查。
+旧包继续使用 `OperatorContext.timers()` 和 `TimerAware`，只按事件时间触发。原 `TimerEvent`、`WatermarkAware`、规划记录及其线格式均不变。新方法 `managedTime()` 默认拒绝。旧包原文摘要与宿主 SDK 指纹分别核验，切换 SDK 后需对原包重新核验，禁止替换旧包或绕过指纹检查。
 
 新包工厂的 `create` 返回包内具体算子类，类同时实现 `Operator` 和 `TimerAwareV2`，采样组入口使用 `SamplingGroupOperator` 和原 `@SamplingEntry`。一个实例只接受一种输入入口和一种到期接口。规划子进程通过类型检查，无需调用工厂。参考[测试包](../plugin-verifier/src/test/java/plannerfixture/ManagedPlanner.java)。
 
@@ -28,6 +28,6 @@ var required = Set.of("KEYED_STATE_V1", profile.capability());
 1. 按稳定空间、运行、阶段、节点及 `RuntimeCommit.BusinessKey` 取 `ManagedFrame.Owner`，单键串行。新起点使用 `empty`。恢复前由宿主核验原包、工作集编码、摘要、输入位置、可信进度和权属。不能把缺失的恢复材料当作新起点。物理分区与写权代次不进入状态地址。
 2. 构造 `ManagedCallbacks`，只将 `context()` 传给工厂。宿主实现 `Host.encodedBytes`，按 schema 校验并返回规范 UTF-8 字节数，空 schema 仅指带类型的动作载荷。参考[受控宿主](../plugin-verifier/src/test/java/io/gewu/platform/verifier/ManagedCallbacksTest.java)中的 `PublicValueJsonCodec`。窗口解析按冻结分支和业务毫秒返回原 `RuntimeWindow`，同一分支只能绑定一套窗口规则。
 3. 按选定入口调用 `onEvent` 或 `onSamplingGroup`。传入原工作集和本轮固定的 `Observation`。已发布 W、候选 W 和运行时钟分别保留。按键重分区时，宿主选择实际业务键，不能直接用原事件的实体键替换它。
-4. 算子可在 `open` 缓存声明的状态句柄。窗口 VALUE 声明 `ManagedTime.WINDOW_NAMESPACE`，用 `value.inNamespace(ManagedTime.namespace(context.time().windowFor(eventMillis, branch)))` 取当前窗口视图。分支、起点和终点确定窗口，进度或定稿不改变地址。缺失、显式空值和数值零分开。当前视图、时间句柄、窗口句柄、分页和输出收集器仅对原线程原回调有效。
+4. 算子可在 `open` 缓存声明的状态句柄。窗口 VALUE 声明 `ManagedTime.WINDOW_NAMESPACE`，用 `value.inNamespace(ManagedTime.namespace(context.managedTime().windowFor(eventMillis, branch)))` 取当前窗口视图。分支、起点和终点确定窗口，进度或定稿不改变地址。缺失、显式空值和数值零分开。当前视图、时间句柄、窗口句柄、分页和输出收集器仅对原线程原回调有效。
 5. 以 `(slot, domain)` 替换或重复取消。用途跨窗口时槽名应包括稳定窗口身份。登记使用单键单节点递增代次，取消或消费后保留高水位。宿主按运行契约的时序交错投递，在对应位置调用 `onTimer`，适配器核对原动作和到期条件。事件时间使用当轮正在结算的候选进度或已发布进度，运行时钟使用固定观测。单次登记的 occurrence 为 1，下一次周期应按原计划重新登记。等待全部同刻读数仍须 W 严格大于该时刻，不能从窗尾到期推定业务覆盖。
 6. 回调结果只是不可变候选。后续同键回调以它为输入，整批提交前不得对外发布。回调失败丢弃候选与本批输出。结果未知时冻结原批并查证，不能把内存回调成功当作已提交。生产持久化还需保存载荷和代次高水位，不能单靠 pendingActions 重建。SDK 不负责调度、存储或授予写权。

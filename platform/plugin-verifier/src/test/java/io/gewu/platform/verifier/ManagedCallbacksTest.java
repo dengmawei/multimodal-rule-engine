@@ -80,7 +80,7 @@ class ManagedCallbacksTest {
     }
 
     StateAccess.ValueState window(long millis) {
-      return sum.inNamespace(ManagedTime.namespace(context.time().windowFor(millis, id("complete"))));
+      return sum.inNamespace(ManagedTime.namespace(context.managedTime().windowFor(millis, id("complete"))));
     }
   }
 
@@ -128,7 +128,7 @@ class ManagedCallbacksTest {
     var probe = new Probe("mean", "dual");
     var stale = new ArrayList<Runnable>();
     var next = probe.event(probe.callbacks.empty(KEY), output -> {
-      var time = probe.context.time();
+      var time = probe.context.managedTime();
       var view = probe.context.current();
       var page = probe.latest.read(0, 1);
       var window = probe.window(10000);
@@ -143,7 +143,7 @@ class ManagedCallbacksTest {
       }).join();
     });
     assertThrows(IllegalStateException.class, probe.count::read);
-    assertThrows(IllegalStateException.class, probe.context::time);
+    assertThrows(IllegalStateException.class, probe.context::managedTime);
     stale.forEach(use -> assertThrows(IllegalStateException.class, use::run));
     probe.event(next, output -> stale.forEach(use -> assertThrows(IllegalStateException.class, use::run)));
   }
@@ -216,14 +216,14 @@ class ManagedCallbacksTest {
     var frame = p.event(p.callbacks.empty(KEY), out -> {
       assertNull(p.context.current().watermark());
       assertThrows(UnsupportedOperationException.class, p.context::timers);
-      p.context.time().register(name, EVENT_TIME, 5000, null);
-      p.context.time().register(name, RUNTIME_CLOCK, 5000, null);
+      p.context.managedTime().register(name, EVENT_TIME, 5000, null);
+      p.context.managedTime().register(name, RUNTIME_CLOCK, 5000, null);
       p.latest.put(A, ONE);
     });
     var old = frame.timers().get(new Slot(name, RUNTIME_CLOCK)).action();
     var replaced = p.event(frame, out -> {
-      for (int i = 0; i < 2; i++) p.context.time().cancel(name, RUNTIME_CLOCK);
-      p.context.time().register(name, RUNTIME_CLOCK, 5000, NullValue.INSTANCE);
+      for (int i = 0; i < 2; i++) p.context.managedTime().cancel(name, RUNTIME_CLOCK);
+      p.context.managedTime().register(name, RUNTIME_CLOCK, 5000, NullValue.INSTANCE);
     });
     var time = new Observation(5000, 3000L, null);
     assertSame(replaced, p.callbacks.onTimer(replaced, time, (t, o) -> fail(), old, NONE));
@@ -244,7 +244,7 @@ class ManagedCallbacksTest {
 
     var clockOnly = new Probe("clock", "clock");
     assertThrows(UnsupportedOperationException.class, () -> clockOnly.event(clockOnly.callbacks.empty(KEY),
-        out -> clockOnly.context.time().register(name, EVENT_TIME, 0, null)));
+        out -> clockOnly.context.managedTime().register(name, EVENT_TIME, 0, null)));
   }
 
   @Test void groupedInputAndTimerShareStateAcrossHostRebinding() throws Exception {
@@ -258,7 +258,7 @@ class ManagedCallbacksTest {
       public void onSamplingGroup(SamplingGroup input, OutputCollector output) {
         assertEquals(input.businessKey(), p.context.current().businessKey());
         p.latest.put(A, ONE);
-        p.context.time().register(id("period"), EVENT_TIME, 5000, null);
+        p.context.managedTime().register(id("period"), EVENT_TIME, 5000, null);
       }
     };
     var frame = p.callbacks.onSamplingGroup(p.callbacks.empty(key), START, operator, group, NONE);
@@ -268,7 +268,7 @@ class ManagedCallbacksTest {
     var after = replacement.callbacks.onTimer(frame, new Observation(8000, 5000L, null), (t, o) -> {
       assertEquals(ONE, replacement.latest.get(A).value());
       replacement.latest.remove(A);
-      replacement.context.time().register(id("period"), EVENT_TIME, 10000, null);
+      replacement.context.managedTime().register(id("period"), EVENT_TIME, 10000, null);
     }, action, NONE);
     assertTrue(after.states().isEmpty());
     assertEquals(2, after.lastGeneration());

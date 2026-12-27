@@ -122,7 +122,7 @@ public final class ManagedCallbacks {
     @Override public Map<Identity,ResourceSnapshot> resources() { return resources; }
     @Override public void diagnose(Diagnostic diagnostic) { host.diagnose(diagnostic); }
     @Override public CallbackView current() { return ManagedCallbacks.this.current(); }
-    @Override public ManagedTime time() { return ManagedCallbacks.this.current(); }
+    @Override public ManagedTime managedTime() { return ManagedCallbacks.this.current(); }
   }
 
   private static TimestampValue stamp(Long millis) {

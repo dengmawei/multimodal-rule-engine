@@ -29,7 +29,7 @@ public interface OperatorContext {
   }
 
   /** 只有通过组合准入的新包可以使用。旧宿主不可将运行时钟回退为事件时间。 */
-  default ManagedTime time() {
+  default ManagedTime managedTime() {
     throw new UnsupportedOperationException("OPERATOR_MANAGED_TIME_UNAVAILABLE");
   }
 
