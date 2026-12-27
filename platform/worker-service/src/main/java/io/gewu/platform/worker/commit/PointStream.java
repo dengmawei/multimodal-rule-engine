@@ -70,6 +70,7 @@ public final class PointStream {
     this.owner = owner;
     this.access = Objects.requireNonNull(access);
     if (definitions.isEmpty()) throw new IllegalArgumentException("POINT_BINDING_REQUIRED");
+    requireAcyclic(definitions);
     var slots = new HashSet<List<Identity>>();
     for (var binding : definitions) {
       var key = binding.point();
@@ -79,6 +80,32 @@ public final class PointStream {
           || bindings.put(key, binding) != null) throw new IllegalArgumentException("POINT_BINDING_CONFLICT");
       history.put(key, new ArrayList<>());
     }
+  }
+
+  /** 宿主可传入控制面已决定的跨规则依赖闭包。打开点流时另核本地边，不能替代目录并发写权检查。 */
+  public static void requireAcyclic(Collection<Binding> definitions) {
+    var incoming = new HashMap<BusinessPointKey, Integer>();
+    var children = new HashMap<BusinessPointKey, List<BusinessPointKey>>();
+    for (var binding : definitions) {
+      if (incoming.put(binding.point(), 0) != null) throw new IllegalArgumentException("POINT_BINDING_CONFLICT");
+    }
+    for (var binding : definitions) {
+      for (var source : binding.upstream()) {
+        if (!incoming.containsKey(source)) continue;
+        children.computeIfAbsent(source, ignored -> new ArrayList<>()).add(binding.point());
+        incoming.merge(binding.point(), 1, Integer::sum);
+      }
+    }
+
+    var ready = new ArrayDeque<BusinessPointKey>();
+    incoming.forEach((point, count) -> { if (count == 0) ready.add(point); });
+    int remaining = incoming.size();
+    while (!ready.isEmpty()) {
+      remaining--;
+      for (var child : children.getOrDefault(ready.remove(), List.of()))
+        if (incoming.merge(child, -1, Integer::sum) == 0) ready.add(child);
+    }
+    if (remaining != 0) throw new IllegalArgumentException("POINT_DEPENDENCY_CYCLE");
   }
 
   private Binding route(Step step, PointUpdate update) {
