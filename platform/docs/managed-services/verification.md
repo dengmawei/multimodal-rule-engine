@@ -9,6 +9,14 @@
 | #172 0060fc7 | 场景表单、受信来源、冻结快照及图预检 |
 | #173 bf1d90c | 运行移交、被动准备、提交与收据独立授权 |
 
+## 前后端共同候选
+
+本分支合并前的服务证据为 6bcd53c。固定前端提交 256058135e9a310ca0451043ecdb71cb2e4546a1 含 52455eb、FE20、FE25、FE26。远端核实后无冲突合入，候选 6b093d63c92e3c35dfe74c1a7ae79778196d0a4e 的双亲与 [构建清单](samples/joint/build.json) 相同，预合树与提交树均为 c4583a0692d50d1d765a2eabf0523ab40a06e059。没有改写主线。
+
+合并前已启动的 verify 因需切换到共同候选中止，不计通过。合并后从 platform 串行 `mvn.cmd -o -B -ntp verify`，29 模块 1281 项，失败、错误、跳过均为 0，耗时 5 分 5 秒。清单中的 priorTargetedRuns 是此前各候选的定向回归，数字有重叠，不纳入上述总数。
+
+脚本 f2c1031 只增加可选父摘要复核和测试说明，未变更服务制品。依次使用 [复跑入口](README.md) 的 WINDOW、ALARM、METER、METER --timely-meter、PRESSURE、REALTIME，各传 --channel --parent-summary，分别指定独立报告路径。仅 PRESSURE 另传隔离 Redis 和 ClickHouse 选项，最后独立执行 window_services.py 试算。每次启动前复核四份 JAR 字节及 SHA-256。均为本机隔离资源与临时身份，不能据此认定浏览器或外部生产目标已通过。
+
 ## 环境与改动范围
 
 Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2 KRaft、Redis 5.0.14.1、Nacos 2.5.2、独立 MinIO 与 ClickHouse 25.3.6.56。控制库单独应用至 V047。按各个探针实际需要启动，未做全链并发计时。ClickHouse 在临时 QEMU 虚机内用新身份、随机端口与新库运行，未连接现有目标。JAR 由对应提交的 Maven package 生成，配置模板摘要见 samples/build.json。未提交制品、授权值或临时目录。
