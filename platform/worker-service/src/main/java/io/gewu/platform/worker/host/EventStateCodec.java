@@ -74,7 +74,10 @@ public final class EventStateCodec implements PublicValueCodec {
           .map(Timer::action).toList();
     }
 
-    Snapshot restore(ResolvedNode node) {
+    Snapshot restore(ResolvedNode node) { return restore(node, null); }
+
+    // 窗口沿用成员分支键，机组另由签发的冻结快照绑定业务键，不能把周期分支当作机组。
+    Snapshot restore(ResolvedNode node, Identity group) {
       var restored = new HashMap<Identity, BranchState>();
       long bytes = 0;
       int items = 0;
@@ -86,7 +89,7 @@ public final class EventStateCodec implements PublicValueCodec {
           items++;
         }
         var states = new HashMap<Identity, ManagedFrame>();
-        for (var entry : branch.nodes()) states.put(node.nodeId(), entry.restore(node, partition, branch.id()));
+        for (var entry : branch.nodes()) states.put(node.nodeId(), entry.restore(node, partition, group == null ? branch.id() : group));
         restored.put(branch.id(), new BranchState(branch.sequence(), branch.through(), branch.transition(),
             pending, states, branch.clock()));
       }

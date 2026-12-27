@@ -164,6 +164,40 @@ public final class ManagedTimeHost implements AutoCloseable {
     return work.finish(Decision.CONTROL);
   }
 
+  /** 机组派生边只接收已确认的有序前缀。沿用原证明的时刻和全部设备位置，不为事件伪造采样报。 */
+  synchronized Result confirmed(Snapshot previous, AlarmBatch batch) {
+    if (closed || !partition.equals(previous.partition())) throw new IllegalStateException("MANAGED_PARTITION_MISMATCH");
+    var marker = batch.marker();
+    var work = new Work(previous, marker.branchId(), marker.recordedAtMillis());
+    var branch = work.route.branch();
+    if (!work.route.strict() || branch.progress() != ProgressSource.VERIFIED_MARKER
+        || marker.action() != BranchTimeline.Action.PROGRESS || marker.marker() == null
+        || work.route.nodes().size() != 1 || !work.pending.isEmpty())
+      throw new SecurityException("TRUSTED_PROGRESS_REQUIRED");
+    ManagedIngressChecks.require(work.route, work.before, new Trigger(branch.stream().sourceInstanceId(),
+        branch.inputs().get(0).lane().partition(), marker.takeoverSeq(), AlarmBatch.trigger(marker), branch.subject()), marker);
+
+    work.sequence = marker.takeoverSeq();
+    work.target = marker.closedThrough();
+    var id = work.route.nodes().get(0);
+    var node = nodes.get(id);
+    for (var item : batch.items()) {
+      long time = item.event().eventTime().instant().toEpochMilli();
+      if (time > work.target || work.through != null && time < work.through
+          || work.lastTransition != null && time < work.lastTransition)
+        throw new IllegalArgumentException("MANAGED_INGRESS_ORDER");
+      work.drainTimers(work.events, time);
+      var state = work.frames.computeIfAbsent(id, ignored -> node.empty(branch.subject()));
+      if (++work.calls > limits.callbacks()) throw new IllegalStateException("MANAGED_CALLBACK_LIMIT");
+      var observation = new Observation(work.clock, work.through, work.target);
+      var next = node.transfer(work.route, state, observation, item, work.outputs, limits.outputs());
+      work.replace(state, next, null);
+      work.lastTransition = time;
+    }
+    work.advance(marker.closedThrough());
+    return work.finish(Decision.CONTROL);
+  }
+
   private Phase phase(Action action) { return nodes.get(action.nodeId()).phase(action); }
 
   private Trigger trigger(Action action) {
@@ -328,6 +362,10 @@ public final class ManagedTimeHost implements AutoCloseable {
       if (++calls > limits.callbacks()) throw new IllegalStateException("MANAGED_CALLBACK_LIMIT");
       var observation = new Observation(clock, route.strict() ? through : null, target);
       var next = node.invoke(route, state, observation, trigger, frame, sample, action, outputs, limits.outputs());
+      replace(state, next, action);
+    }
+
+    void replace(ManagedFrame state, ManagedFrame next, Action action) {
       if (state == next) throw new IllegalStateException("MANAGED_TIMER_NOT_DUE");
 
       // 同槽重设必须清除原代次。禁止回调重新登记已处理的同域边界，避免无限唤醒。

@@ -61,6 +61,11 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     send("event", WorkerPreparationCodec.write(start));
   }
 
+  @Override public void alarm(io.gewu.platform.plan.AlarmChannel.Start start) {
+    if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    send("alarm", WorkerPreparationCodec.write(start));
+  }
+
   private Optional<Attempt> send(String operation, String body) {
     var bytes = body.getBytes(UTF_8);
     if (bytes.length > WorkerPreparationCodec.MAX_BYTES) throw new IllegalArgumentException("WORKER_REQUEST_LIMIT");

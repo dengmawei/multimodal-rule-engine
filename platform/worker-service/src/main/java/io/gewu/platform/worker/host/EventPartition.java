@@ -33,6 +33,7 @@ final class EventPartition implements AutoCloseable {
   private int offered;
   private final List<String> outputs = new ArrayList<>();
   private final Identity destination;
+  private final Identity group;
   private final PartitionPlanner.Usage budget;
   final Partition part;
   final ResolvedNode node;
@@ -41,6 +42,12 @@ final class EventPartition implements AutoCloseable {
 
   EventPartition(RuntimeJournal journal, RuntimeArchive archive, LogicalPartitionPlan layout, PackageDigest graph,
                  ResolvedNode node, Identity destination) {
+    this(journal, archive, layout, graph, node, destination, null);
+  }
+
+  EventPartition(RuntimeJournal journal, RuntimeArchive archive, LogicalPartitionPlan layout, PackageDigest graph,
+                 ResolvedNode node, Identity destination, Identity group) {
+    this.group = group;
     this.journal = journal;
     this.archive = archive;
     this.layout = layout;
@@ -63,7 +70,7 @@ final class EventPartition implements AutoCloseable {
         throw new IllegalStateException("EVENT_STATE_CONFLICT");
       archive.read(frame.inputs().get(0).inputDigest());
       frame.handoffs().forEach(h -> archive.read(h.payloadDigest()));
-      install(frame, image, image.restore(node));
+      install(frame, image, image.restore(node, group));
     }
     if (owner.nextPositions().get(INPUT) != (long) history.size()) throw new IllegalStateException("EVENT_INPUT_GAP");
   }
@@ -105,6 +112,47 @@ final class EventPartition implements AutoCloseable {
     scanned = prior.history.size();
     offered = offset;
     return result;
+  }
+
+  /** 派生阶段必须从本分区的已确认原批查证。外部请求不能提供查证结论或替换归档字节。 */
+  AlarmBatch confirmed(int index, AlarmChannel.Reserve request, Partition receiver, BranchTimeline.Frame marker) {
+    var frame = history.get(index);
+    var proof = journal.lookup(CODEC.reference(frame));
+    return AlarmBatch.read(request, receiver, marker, frame, proof, archive::read);
+  }
+
+  /** 机组链的跨阶段负载是原始事件编码，控制前缀与整批交接引用由下游输入原件持有。 */
+  void alarm(byte[] input, Snapshot snapshot, long count, long clock, Calculation cause, List<AlarmBatch.Output> outputs) {
+    if (group == null || !cause.key().value().equals(group)) throw new SecurityException("PARTITION_DENIED");
+    var calculations = new ArrayList<Calculation>();
+    var routes = new ArrayList<Handoff>();
+    var values = new ArrayList<String>();
+    calculations.add(cause);
+    for (var output : outputs) {
+      var event = output.event();
+      var text = EVENTS.encode(event);
+      var port = new Identity("out");
+      EVENTS.requireContract(event, node.outputContracts().get(port.value()));
+      if (!new PublicValue.TextValue(group.value()).equals(event.entityKey()))
+        throw new SecurityException("PARTITION_DENIED");
+      var result = event.change() instanceof RecordChange.Upsert update
+          ? new RuntimeCommit.Result(node.nodeId(), port, update.resultKey(), update.revision(),
+              event.eventTime().instant().toEpochMilli(), null, List.of())
+          : SamplingFrame.result(new ExecutionPlan.PortRef(node.nodeId(), port), event, clock, List.of());
+      int index = calculations.size() - 1;
+      if (!output.trigger().equals(calculations.get(index).triggerId())) {
+        calculations.add(new Calculation(cause.key(), output.sample(), output.trigger(), List.of()));
+        index++;
+      }
+      var current = calculations.get(index);
+      var results = new ArrayList<>(current.results());
+      results.add(result);
+      calculations.set(index, new Calculation(current.key(), current.sampleGroupId(), current.triggerId(), results));
+      values.add(text);
+      if (destination != null)
+        routes.add(layout.handoff(part, calculations, index, destination, retain(text.getBytes(UTF_8))));
+    }
+    commit(input, snapshot, count, values, calculations, routes);
   }
 
   private PackageDigest retain(byte[] raw) {
@@ -189,7 +237,7 @@ final class EventPartition implements AutoCloseable {
     if (encoded.length > budget.stateBytes() || encoded.length > WorkerPreparationCodec.MAX_BYTES
         || image.actions().size() > budget.timers()) throw new IllegalStateException("EVENT_STATE_LIMIT");
     // 持久化前按实际恢复路径校验嵌套上限和状态描述符，拒绝不可回读的原件。
-    if (!read(encoded).restore(node).equals(snapshot)) throw new IllegalStateException("EVENT_STATE_CONFLICT");
+    if (!read(encoded).restore(node, group).equals(snapshot)) throw new IllegalStateException("EVENT_STATE_CONFLICT");
     var frame = new RuntimeCommit(2, before.head(), before.ownerEpoch(), before.permitId(), before.head().commitSeq() + 1,
         List.of(new Input(INPUT, position, position + 1, retain(raw))), before.stateFormat(),
         PackageDigest.ofBytes(encoded), image.actions(), calculations, routes);
