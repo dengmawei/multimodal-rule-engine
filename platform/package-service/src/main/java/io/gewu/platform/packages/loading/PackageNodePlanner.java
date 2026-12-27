@@ -67,6 +67,12 @@ public final class PackageNodePlanner {
       if (!normalized.valid()) throw new ConfigurationRejected(normalized.issues());
       List<ArchiveIndex.Entry> jars = new ArrayList<>();
       for (String name : new StructureChecker().check(archive,manifest)) jars.add(archive.requireFile(name));
+      // 只给规划进程展示本包声明且当前规划器认识的整组能力，旧包持有原有能力视图。
+      var available = new HashSet<>(resolveContext.availableCapabilities());
+      available.removeIf(cap -> cap.startsWith(ManagedProfile.PREFIX)
+          && !manifest.providedCapabilities().contains(cap));
+      resolveContext = new ResolveContext(resolveContext.nodeId(), resolveContext.contextRevision(),
+          resolveContext.resources(), available, resolveContext.binding());
       var request = PlanningWire.Request.discover(attempt(),material.digest(),manifest.operatorType(),
           normalized.configuration(),resolveContext,definition.fixedPorts());
       var binding = PackageDigest.ofBytes(("node-planning-v1|" + profile.description() + "|"
@@ -203,7 +209,8 @@ public final class PackageNodePlanner {
 
     private PlanningWire.Response bindingFailure(PlanningWire.Response response, String code) {
       return new PlanningWire.Response(response.requestDigest(), response.phase(), code, null, null,
-          List.of(diagnostic(new PackagePath("manifest.json"), "/backend", code,
+          List.of(diagnostic(new PackagePath("manifest.json"),
+              code.startsWith("MANAGED_") ? "/providedCapabilities" : "/backend", code,
               "节点所需的扩展与原包入口或格式不一致")));
     }
 

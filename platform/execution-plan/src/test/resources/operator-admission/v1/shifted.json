@@ -1,0 +1,8 @@
+{
+  "policy": "STRICT",
+  "window": {
+    "timeSource": "SAMPLE", "alignment": "shift",
+    "startMillis": "1768608060000", "endMillis": "1768651260000",
+    "metric": "consumption", "unit": "kWh"
+  }
+}
