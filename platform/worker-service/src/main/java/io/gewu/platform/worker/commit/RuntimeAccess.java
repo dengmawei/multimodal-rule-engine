@@ -65,6 +65,10 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
 
   @Override public void settle(Authority owner, Lookup proof) {
     requireGrant(owner);
+    var candidate = proof.requested();
+    if (proof.outcome() == Outcome.UNKNOWN || !candidate.partition().equals(owner.head().partition())
+        || candidate.ownerEpoch() != owner.ownerEpoch() || candidate.commitSeq() - 1 != owner.head().commitSeq())
+      throw new IllegalArgumentException("ATTEMPT_MISMATCH");
     control.settle(receipt, owner, proof);
   }
 
@@ -84,7 +88,8 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
     var prior = at(attempt.before(), attempt.beforePositions());
     var after = new HashMap<>(attempt.beforePositions());
     frame.inputs().forEach(input -> after.put(input.channelId().value(), input.nextPosition()));
-    if (!codec.reference(frame).equals(ref) || !after.equals(attempt.afterPositions())
+    if (!codec.reference(frame).equals(ref) || !Arrays.equals(bytes, codec.write(frame).getBytes(UTF_8))
+        || !after.equals(attempt.afterPositions())
         || !ref.partition().equals(grant.head().partition()) || ref.ownerEpoch() > grant.ownerEpoch()
         || ref.ownerEpoch() == grant.ownerEpoch() && !grant.permitId().equals(frame.permitId())
         || attempt.outcome() == Outcome.UNKNOWN && ref.ownerEpoch() != grant.ownerEpoch())
