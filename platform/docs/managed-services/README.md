@@ -145,3 +145,5 @@ python -B -X utf8 $sampling @deps --scenario METER --channel --timely-meter --re
 ## 收据复算
 
 执行 `python -B -X utf8 docs/managed-services/reconcile.py` 可复查归档的分区与目标，或追加一个或多个报告路径复核新一轮。校验同图同版、原 START、分区授权代次、提交头和阶段读数，每个实际目标还核对效果、原尝试与剩余积压。targetElapsedNanos 为该目标所有 SEND 和 LOOKUP 的本次调用时长之和，不能当作端到端延迟。没有目标时只核对审计与撤权，不产生目标计时。
+
+运行 `python -B -X utf8 docs/managed-services/test_reconcile.py` 在已归档原件的内存副本中复核拒绝路径。换图修订、错写者代次、混入其他运行的计算或阶段读数、错原尝试、缺计时、重复发送、隐藏未结与改写截止均须被发现。不连接服务，不改写原文件。
