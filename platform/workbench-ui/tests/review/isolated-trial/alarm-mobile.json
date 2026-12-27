@@ -1,0 +1,171 @@
+{
+  "environment": "Chrome 固定响应，仅记录页面和拦截的接口请求，未连接正式服务",
+  "calls": [
+    {
+      "path": "/api/workbench/spaces/demo/graphs/alarm/isolated-trials",
+      "method": "POST",
+      "body": {
+        "formatVersion": 2,
+        "kind": "trial",
+        "data": {
+          "clockScriptId": "alarm-restart-105",
+          "expectationId": "alarm-interruption.v2.csv",
+          "outputMode": "ISOLATED",
+          "plan": {
+            "graph": {
+              "graphId": "alarm",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "packageDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "resourceSnapshotId": "assets-3"
+          },
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "graphId": "alarm",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "requestId": "be3d63a5-17d7-45a3-bdbb-0251a86d3c49"
+          },
+          "sampleVersion": "alarm-interruption.v2"
+        }
+      }
+    },
+    {
+      "path": "/api/workbench/spaces/demo/graphs/alarm/isolated-trials",
+      "method": "POST",
+      "body": {
+        "formatVersion": 2,
+        "kind": "trial",
+        "data": {
+          "clockScriptId": "alarm-restart-105",
+          "expectationId": "alarm-interruption.v2.csv",
+          "outputMode": "ISOLATED",
+          "plan": {
+            "graph": {
+              "graphId": "alarm",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "packageDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "planFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "resourceSnapshotId": "assets-3"
+          },
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "graphId": "alarm",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "requestId": "f98f1747-dfdc-4ee5-9e8e-38aff50ea6be"
+          },
+          "sampleVersion": "alarm-interruption.v2"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "clock": "0 秒",
+      "action": "U01.temperature　90 ℃ 采样 0 秒"
+    },
+    {
+      "order": 2,
+      "clock": "40 秒",
+      "action": "U01.temperature　缺测 采样 40 秒"
+    },
+    {
+      "order": 3,
+      "clock": "50 秒",
+      "action": "U01.temperature　89 ℃ 采样 50 秒"
+    },
+    {
+      "order": 4,
+      "clock": "100 秒",
+      "action": "U01.temperature　92 ℃ 采样 100 秒"
+    },
+    {
+      "order": 5,
+      "clock": "105 秒",
+      "action": "模拟重启"
+    },
+    {
+      "order": 6,
+      "clock": "110 秒",
+      "action": "推进时钟"
+    },
+    {
+      "order": 7,
+      "clock": "120 秒",
+      "action": "U01.temperature　83 ℃ 采样 120 秒"
+    },
+    {
+      "order": 8,
+      "clock": "130 秒",
+      "action": "U01.temperature　79 ℃ 采样 130 秒"
+    },
+    {
+      "order": 9,
+      "clock": "150 秒",
+      "action": "U01.temperature　缺测 采样 150 秒"
+    },
+    {
+      "order": 10,
+      "clock": "170 秒",
+      "action": "U01.temperature　79 ℃ 采样 170 秒"
+    },
+    {
+      "order": 11,
+      "clock": "200 秒",
+      "action": "推进时钟"
+    }
+  ],
+  "report": "报告 report-2　实际输出 actual-2",
+  "comparison": [
+    [
+      "0 秒\ntrigger-0",
+      "90 ℃ · 开始计时",
+      "90 ℃ · 开始计时"
+    ],
+    [
+      "40 秒\ntrigger-0",
+      "计时中断",
+      "计时中断"
+    ],
+    [
+      "50 秒\ntrigger-50",
+      "89 ℃ · 开始计时",
+      "89 ℃ · 开始计时"
+    ],
+    [
+      "110 秒\nE1",
+      "触发 · 定稿",
+      "触发 · 定稿"
+    ],
+    [
+      "130 秒\nrecover-130",
+      "79 ℃ · 开始计时",
+      "79 ℃ · 开始计时"
+    ],
+    [
+      "150 秒\nrecover-130",
+      "计时中断",
+      "计时中断"
+    ],
+    [
+      "170 秒\nrecover-170",
+      "79 ℃ · 开始计时",
+      "79 ℃ · 开始计时"
+    ],
+    [
+      "200 秒\nE2",
+      "恢复 · 定稿",
+      "恢复 · 定稿"
+    ]
+  ]
+}
