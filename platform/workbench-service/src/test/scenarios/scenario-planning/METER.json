@@ -1,0 +1,112 @@
+{
+  "analysisState": "PARTIAL",
+  "edit": {
+    "saveId": "save",
+    "expectedRevision": "1",
+    "title": "场景",
+    "graphJson": "{\"edges\":[{\"edgeId\":\"shift.in\",\"from\":{\"nodeId\":\"delta\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"shift\",\"portId\":\"in\"}},{\"edgeId\":\"day.in\",\"from\":{\"nodeId\":\"delta\",\"portId\":\"out\"},\"to\":{\"nodeId\":\"day\",\"portId\":\"in\"}}],\"nodes\":[{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"continuity\\\":\\\"SOURCE_PAIR\\\",\\\"direction\\\":\\\"IMPORT\\\",\\\"field\\\":\\\"reading\\\",\\\"maxGapMillis\\\":1.8E+6,\\\"modulus\\\":\\\"NONE\\\",\\\"multiplierOwner\\\":\\\"SOURCE\\\",\\\"scopeId\\\":\\\"meters\\\",\\\"scopeVersion\\\":\\\"1\\\",\\\"spaceId\\\":\\\"plant\\\",\\\"unit\\\":\\\"kWh\\\"}\",\"nodeId\":\"delta\",\"operatorType\":\"gewu.industrial.meter-delta\",\"packageDigest\":\"sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"calendarId\\\":\\\"line\\\",\\\"calendarVersion\\\":\\\"1\\\",\\\"delayMillis\\\":0,\\\"direction\\\":\\\"IMPORT\\\",\\\"field\\\":\\\"reading\\\",\\\"policy\\\":\\\"TIMELY\\\",\\\"scopeId\\\":\\\"meters\\\",\\\"scopeVersion\\\":\\\"1\\\",\\\"spaceId\\\":\\\"plant\\\",\\\"unit\\\":\\\"kWh\\\",\\\"view\\\":\\\"SHIFT\\\"}\",\"nodeId\":\"shift\",\"operatorType\":\"gewu.industrial.interval-report\",\"packageDigest\":\"sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af\"},{\"catalogGeneration\":\"1\",\"configJson\":\"{\\\"calendarId\\\":\\\"line\\\",\\\"calendarVersion\\\":\\\"1\\\",\\\"delayMillis\\\":0,\\\"direction\\\":\\\"IMPORT\\\",\\\"field\\\":\\\"reading\\\",\\\"policy\\\":\\\"TIMELY\\\",\\\"scopeId\\\":\\\"meters\\\",\\\"scopeVersion\\\":\\\"1\\\",\\\"spaceId\\\":\\\"plant\\\",\\\"unit\\\":\\\"kWh\\\",\\\"view\\\":\\\"NATURAL_DAY\\\"}\",\"nodeId\":\"day\",\"operatorType\":\"gewu.industrial.interval-report\",\"packageDigest\":\"sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af\"}],\"terminals\":[]}",
+    "editorStateJson": "{\"scenarioPlan\":{\"bindingDigest\":\"sha256:14f635e0e1f60392bd69398196f5bba3ae8fa03bb44924113c576cec327c4b3b\",\"calendar\":{\"origin\":\"ASSET_INHERITED\",\"publishedVersion\":\"1\",\"resourceId\":\"line\",\"spaceId\":\"plant\"},\"editSequence\":0,\"groupRevision\":\"1\",\"selection\":{\"groupId\":\"U01\",\"kind\":\"METER\",\"roles\":{\"reading\":\"reading\"},\"scopeId\":\"meters\",\"scopeVersion\":\"1\",\"snapshotDigest\":null},\"targets\":[]}}"
+  },
+  "request": {
+    "expectedRevision": "1",
+    "packages": {
+      "gewu.industrial.interval-report": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af"
+      },
+      "gewu.industrial.meter-delta": {
+        "catalogGeneration": "1",
+        "packageDigest": "sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27"
+      }
+    },
+    "saveId": "save",
+    "selection": {
+      "kind": "METER",
+      "groupId": "U01",
+      "roles": {
+        "reading": "reading"
+      },
+      "scopeId": "meters",
+      "scopeVersion": "1",
+      "snapshotDigest": null
+    },
+    "title": "场景",
+    "template": null
+  },
+  "scenario": {
+    "kind": "METER",
+    "editSequence": 0,
+    "groupId": "U01",
+    "groupRevision": "1",
+    "bindingDigest": "sha256:14f635e0e1f60392bd69398196f5bba3ae8fa03bb44924113c576cec327c4b3b",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "points": [
+      {
+        "member": "P1",
+        "role": "reading",
+        "businessPointId": "P1.reading",
+        "deviceId": "dP1",
+        "fieldPath": "properties.reading",
+        "type": "FLOAT64",
+        "unit": "kWh",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P1.reading"
+      },
+      {
+        "member": "P2",
+        "role": "reading",
+        "businessPointId": "P2.reading",
+        "deviceId": "dP2",
+        "fieldPath": "properties.reading",
+        "type": "FLOAT64",
+        "unit": "kWh",
+        "bindingRevision": "1",
+        "stream": {
+          "spaceId": "plant",
+          "sourceInstanceId": "sensors",
+          "streamId": "pumps",
+          "streamRevision": "1",
+          "parserRevision": "1"
+        },
+        "acquisitionPointId": "raw.P2.reading"
+      }
+    ],
+    "calendar": {
+      "spaceId": "plant",
+      "resourceId": "line",
+      "publishedVersion": "1",
+      "origin": "ASSET_INHERITED"
+    },
+    "periods": [
+      {
+        "periodId": "1970-01-01.0",
+        "startMillis": 0,
+        "endMillis": 86400000
+      }
+    ],
+    "capabilities": [
+      "KEYED_STATE_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE.MAP",
+      "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP",
+      "PORT_DISCOVERY_V1"
+    ],
+    "clocks": {
+      "day": "RUNTIME_CLOCK",
+      "delta": "EVENT_TIME",
+      "shift": "RUNTIME_CLOCK"
+    },
+    "targets": [],
+    "status": "PRECHECKED",
+    "fingerprint": "sha256:8449205200436fe906a0859ff01b8ffcd297d43a23e22341f4c358b7bb9a7360"
+  }
+}
