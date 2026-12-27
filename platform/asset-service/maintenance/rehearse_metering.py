@@ -74,6 +74,9 @@ def rehearse(env):
 
         version = scalar("SELECT VERSION()")
         check(version.startswith("8.0."), version)
+        # 与旧目录演练一致，仅为本轮临时实例的独立 JVM 首次 TLS 握手留出时间。
+        cur.execute("SET GLOBAL connect_timeout = 60")
+        check(scalar("SELECT @@GLOBAL.connect_timeout") == 60, "local handshake timeout")
         print("MySQL", version, "base", BASE, flush=True)
         cur.execute(f"CREATE DATABASE {schema} CHARACTER SET utf8mb4")
         cur.execute(f"USE {schema}")
