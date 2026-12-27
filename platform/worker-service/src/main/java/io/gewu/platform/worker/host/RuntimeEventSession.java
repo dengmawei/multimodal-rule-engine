@@ -87,7 +87,8 @@ public final class RuntimeEventSession {
     final PassiveOperatorLoader.OwnedPreparation resources;
     final SamplingReservation.Reservation budget;
     volatile boolean closed;
-    Object dispatched;
+    Start dispatched;
+    AlarmChannel.Start alarmDispatched;
     EventChannel.Result result;
     AlarmChannel.Result alarmResult;
 
@@ -256,15 +257,16 @@ public final class RuntimeEventSession {
       };
       live.run();
       control.alarm(start);
-      if (item.dispatched != null) {
-        if (!item.dispatched.equals(start) || item.alarmResult == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+      if (item.alarmDispatched != null) {
+        if (!item.alarmDispatched.equals(start) || item.alarmResult == null)
+          throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
         for (var writer : start.writers()) control.check(item.receipt, writer.authority());
         live.run();
         return item.alarmResult;
       }
       var pump = new AlarmPump(workspace, item.request.alarm(), item.layout, item.packages, item.read(), start, local,
           control, live);
-      item.dispatched = start;
+      item.alarmDispatched = start;
       item.alarmResult = pump.run();
       return item.alarmResult;
     }
