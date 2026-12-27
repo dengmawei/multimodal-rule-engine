@@ -1,0 +1,37 @@
+named-condition sha256:d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75
+sustained-alarm sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2
+alarm-event-mapping sha256:1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d
+event-count sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08
+alarm-event -> business-event direct=INPUT_EVENT_INCOMPATIBLE
+wrong upstream=NODE_REJECTED /sourceNodeId
+admission=OK named-condition -> sustained-alarm -> alarm-event-mapping -> event-count
+edge=edge2 admission=sha256:147e763cda4f073908dae1ef8b6c9a75d169be89137ea968484a6092a9a05ebe ORIGINAL wrong edge=DERIVED_GRANT_MISMATCH
+edge=edge3 admission=sha256:147e763cda4f073908dae1ef8b6c9a75d169be89137ea968484a6092a9a05ebe ORIGINAL wrong edge=DERIVED_GRANT_MISMATCH
+producer=sustained-alarm batch=9 digest=sha256:0ba6b787edfc822168a986d9fdb6e41836c515c0b1bdf67e94a9038734bc60a9 receipt=5 event=sha256:22736e453b1b33662dc20cee22932261a6384d4989f6bd0bda22bd8b4974208e trace={sourceNodeId=Identity[value=sustained-alarm], sourcePortId=Identity[value=out]}
+producer=sustained-alarm batch=18 digest=sha256:36319dd5abfb33cad765391c9ed07f0ede50e013316774d34331a19a7232a6ac receipt=11 event=sha256:c7323ee7b5077e4ddc4f8f64a987add5e05c62eab8c7da34a0be96aab0a6f18e trace={sourceNodeId=Identity[value=sustained-alarm], sourcePortId=Identity[value=out]}
+U01 TRIGGERED,50,110,110,s4,100,sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866,sha256:24471b186bcfcca2fbc26193086f30a62319255d945d07a012a349beffbae6d9
+U01 RECOVERED,170,110,200,s8,170,sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866,sha256:04ae83a7b714cb2464f40654fb6c2012519e3d7e544da9abc8dbe8635e197289
+restored=edge2 epoch=2 head=13 cursor=5 lookup=COMMITTED
+producer=alarm-event-mapping batch=7 digest=sha256:6929e4022e657d780a47b5ec04a736b30511044663959ba77fc5c9a2c8e0421f receipt=6 event=sha256:1f007b132f7332316bf337f89d0cc824971d2a1b675da695f3df1303aaecf2a8 trace={sourceNodeId=Identity[value=alarm-event-mapping], sourcePortId=Identity[value=out]}
+restored=edge2 epoch=3 head=13 cursor=11 lookup=COMMITTED
+producer=alarm-event-mapping batch=13 digest=sha256:0f83e225609c22323c67ceddaa50a5f02c5f6402bf50c8d2d052ce1b9b362d8d receipt=12 event=sha256:f25daee3322df8a8139b1858e6e7a5995c3335309a71f5a0bcaebf90e0e6c2d9 trace={sourceNodeId=Identity[value=alarm-event-mapping], sourcePortId=Identity[value=out]}
+mapped=2 all alarm fields preserved, time=110/200, DERIVED, group=U01, objectId=null
+restored=edge3 epoch=2 head=13 cursor=6 lookup=COMMITTED
+restored=edge3 epoch=3 head=13 cursor=12 lookup=COMMITTED
+copies=1 quality=[UNKNOWN] {"branch":"hourly","conflicts":"0","duplicates":"0","endMillis":"3600000","groupId":"U01","inputs":"2","nodeId":"event-count","phase":"FINAL","pumps":null,"pumpsStatus":"MISSING_OBJECT","recoveries":"1","recoveriesStatus":"COMPLETE","revision":"1","runScope":"run","startMillis":"0","transitions":"2","transitionsStatus":"COMPLETE","triggers":"1","triggersStatus":"COMPLETE","unique":"2"}
+ORIGINAL confirmed chain completed
+U01 TRIGGERED,50,110,110,s4,100,sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866,sha256:24471b186bcfcca2fbc26193086f30a62319255d945d07a012a349beffbae6d9
+U01 RECOVERED,170,110,200,s8,170,sha256:54e9f147b64ea6ff9e0f6371f9b656717d1aab089c913ce94c6dcef23667d866,sha256:04ae83a7b714cb2464f40654fb6c2012519e3d7e544da9abc8dbe8635e197289
+wrong owner=HANDOFF_OWNER, absent source/wrong node/wrong port=ALARM_MAPPING_SOURCE
+definitionVersion=ALARM_MAPPING_DEFINITION/definitionVersion
+effectiveTime=ALARM_MAPPING_TIME
+eventId=ALARM_MAPPING_EVENT
+evidenceId=ALARM_MAPPING_QUALITY
+evidenceTime=ALARM_MAPPING_TIME
+runScope=ALARM_MAPPING_SCOPE
+transition=ALARM_MAPPING_TRANSITION
+external exact trace=MANAGED_UNTRUSTED_SOURCE
+mapped=2 all alarm fields preserved, time=110/200, DERIVED, group=U01, objectId=null
+copies=1 quality=[UNKNOWN] {"branch":"hourly","conflicts":"0","duplicates":"0","endMillis":"3600000","groupId":"U01","inputs":"2","nodeId":"event-count","phase":"FINAL","pumps":null,"pumpsStatus":"MISSING_OBJECT","recoveries":"1","recoveriesStatus":"COMPLETE","revision":"1","runScope":"run","startMillis":"0","transitions":"2","transitionsStatus":"COMPLETE","triggers":"1","triggersStatus":"COMPLETE","unique":"2"}
+mapped=4 all alarm fields preserved, time=110/200, DERIVED, group=U01, objectId=null
+copies=2 quality=[UNKNOWN] {"branch":"hourly","conflicts":"0","duplicates":"2","endMillis":"3600000","groupId":"U01","inputs":"4","nodeId":"event-count","phase":"FINAL","pumps":null,"pumpsStatus":"MISSING_OBJECT","recoveries":"1","recoveriesStatus":"COMPLETE","revision":"1","runScope":"run","startMillis":"0","transitions":"2","transitionsStatus":"COMPLETE","triggers":"1","triggersStatus":"COMPLETE","unique":"2"}

@@ -1,0 +1,7 @@
+{
+  "sourceNodeId": "sustained-alarm",
+  "definitionId": "high-temperature",
+  "definitionVersion": "1",
+  "ruleVersion": "1",
+  "policy": "STRICT"
+}

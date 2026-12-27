@@ -85,6 +85,21 @@ public final class PointSubscription {
     return Optional.ofNullable(journal.subscription(owner, route));
   }
 
+  /** 收据只证明该订阅已接管到 confirmed。读取要复核实时读权，不能用历史授权展示首次切点的值。 */
+  public record Receipt(Boundary consumer, Progress progress) {}
+
+  public Receipt receipt(PointStream stream) {
+    // 先在生产者锁内验证原切点，释放后再读消费者边界，禁止反向嵌套日志锁。
+    var prior = progress().orElseThrow(() -> new IllegalStateException("POINT_SUBSCRIPTION_NOT_ATTACHED"));
+    stream.cut(route, reader, prior);
+    synchronized (journal) {
+      var head = journal.recoveryHead(owner);
+      if (!prior.equals(journal.subscription(owner, route))) throw new IllegalStateException("POINT_CURSOR_CHANGED");
+      stream.requireRead(route, reader);
+      return new Receipt(head, prior);
+    }
+  }
+
   /** 首次只登记最近状态，不生成输入。恢复显式要求原游标，绝不能在历史丢失时静默改为首次。 */
   public synchronized Progress start(PointStream stream, Instant now) {
     return attach(stream, Objects.requireNonNull(now), false);
