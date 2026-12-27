@@ -68,6 +68,13 @@ final class NodePlanningPass {
     require(node.canonicalConfig().equals(config) && node.configFingerprint().equals(request.configFingerprint()),
         "RESOLVED_CONFIG_MISMATCH");
     require(ordered(node.portShape()).equals(ports),"PORT_SHAPE_UNSTABLE");
+    if (ManagedProfile.requested(node)) {
+      try {
+        ManagedProfile.require(node, request.context().availableCapabilities());
+      } catch (IllegalArgumentException invalid) {
+        throw new Rejected(invalid.getMessage());
+      }
+    }
     require(request.context().availableCapabilities().containsAll(node.requiredCapabilities()),"PLANNING_CAPABILITY_MISSING");
     for (var port : ports.ports()) {
       if (port.direction() != PortContract.Direction.OUTPUT) continue;
