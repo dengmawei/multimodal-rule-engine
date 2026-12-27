@@ -20,7 +20,8 @@ public final class PointEndpoint implements DeliveryEndpoint {
   private final PartitionCommit.Permit writer;
   private final PointStream stream;
   private final RuntimeJsonCodec codec = new RuntimeJsonCodec();
-  private final Map<Identity, RuntimeDelivery> accepted = new HashMap<>();
+  private record Applied(RuntimeDelivery attempt, Identity update) {}
+  private final Map<Identity, Applied> accepted = new HashMap<>();
   private long scanned;
 
   public PointEndpoint(DeliveryJournal receipts, DeliveryJournal.Binding source, PartitionJournal journal,
@@ -58,12 +59,18 @@ public final class PointEndpoint implements DeliveryEndpoint {
       for (var step : batch.steps()) {
         if (step.kind() == Kind.TIMER) continue;
         var attempt = codec.read(new String(PartitionUpdate.decode(step.source()), UTF_8), RuntimeDelivery.class);
+        if (step.points().size() != 1) throw new IllegalStateException("POINT_HISTORY_MISMATCH");
+        var bytes = PartitionUpdate.decode(step.points().get(0).payload());
+        var body = WorkerPreparationCodec.read(bytes, tools.jackson.databind.JsonNode.class);
+        // 回执是点流已验证的业务更新号。原尝试号只用于查证同一笔，不能充当目标回执。
+        var update = new Identity(body.path("updateId").asString());
         if (!source.partition().equals(attempt.committed().partition())
+            || !attempt.target().payloadDigest().equals(PackageDigest.ofBytes(bytes))
             || !source.targetId().equals(attempt.target().targetId())
             || !source.bindingVersion().equals(attempt.target().bindingVersion())
             || !batch.attemptId().equals(attempt.attemptId()) || batch.steps().size() != 1
             || !step.trigger().itemId().equals(attempt.effectId())
-            || accepted.putIfAbsent(attempt.effectId(), attempt) != null)
+            || accepted.putIfAbsent(attempt.effectId(), new Applied(attempt, update)) != null)
           throw new IllegalStateException("POINT_HISTORY_MISMATCH");
       }
       scanned++;
@@ -85,7 +92,7 @@ public final class PointEndpoint implements DeliveryEndpoint {
   private Evidence evidence(RuntimeDelivery attempt) {
     var prior = accepted.get(attempt.effectId());
     if (prior == null) return new Evidence(Finding.UNKNOWN, null);
-    return prior.equals(attempt) ? new Evidence(Finding.CONFIRMED, prior.attemptId())
+    return prior.attempt().equals(attempt) ? new Evidence(Finding.CONFIRMED, prior.update())
         : new Evidence(Finding.CONFLICT, null);
   }
 
