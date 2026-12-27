@@ -36,6 +36,7 @@ final class GraphPlanStorage {
     var document = GraphDocuments.read(json);
     if (document instanceof ObjectNode object) {
       object.remove(EXECUTION);
+      object.remove("scenarioTrialFingerprint");
       object.remove("templateSource");
     }
     return document;

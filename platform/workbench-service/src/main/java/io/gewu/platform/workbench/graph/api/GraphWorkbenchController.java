@@ -87,6 +87,23 @@ public final class GraphWorkbenchController {
     return scenarios.directory(bearer, space);
   }
 
+  @GetMapping("/scenario-forms")
+  public Object forms(@PathVariable String space, HttpServletRequest request, HttpServletResponse response) {
+    return workbench.scenarioForms(caller(space, request, response), space);
+  }
+
+  @PostMapping(path="/graphs/{graph}/scenario-forms", consumes="application/json")
+  public Object applyForm(@PathVariable String space, @PathVariable String graph,
+      HttpServletRequest request, HttpServletResponse response) throws IOException, InterruptedException {
+    return workbench.applyForm(caller(space, request, response), space, graph, body(request));
+  }
+
+  @GetMapping("/graphs/{graph}/revisions/{revision}")
+  public DraftView revision(@PathVariable String space, @PathVariable String graph, @PathVariable String revision,
+      HttpServletRequest request, HttpServletResponse response) {
+    return workbench.revision(caller(space, request, response), space, graph, new Revision(revision));
+  }
+
   @GetMapping("/scenario-templates/{templateId}/revisions/{revision}")
   public Object scenarioRevision(@PathVariable String space, @PathVariable String templateId,
       @PathVariable String revision, HttpServletRequest request, HttpServletResponse response) {

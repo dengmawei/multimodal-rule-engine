@@ -1,0 +1,457 @@
+{
+  "PRESSURE": [
+    {
+      "nodeId": "source",
+      "operatorType": "asset.input",
+      "config": {
+        "roles": [
+          {
+            "id": "inlet",
+            "unit": "MPa"
+          },
+          {
+            "id": "outlet",
+            "unit": "MPa"
+          }
+        ]
+      },
+      "inputs": []
+    },
+    {
+      "nodeId": "join",
+      "operatorType": "asset.associate",
+      "config": {
+        "roles": [
+          {
+            "id": "inlet",
+            "unit": "MPa",
+            "point": "inlet",
+            "field": "inlet",
+            "kind": "INPUT",
+            "node": "source",
+            "port": "inlet",
+            "ageMs": 15000
+          },
+          {
+            "id": "outlet",
+            "unit": "MPa",
+            "point": "outlet",
+            "field": "outlet",
+            "kind": "INPUT",
+            "node": "source",
+            "port": "outlet",
+            "ageMs": 15000
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "source",
+            "portId": "inlet"
+          },
+          "input": "inlet"
+        },
+        {
+          "from": {
+            "nodeId": "source",
+            "portId": "outlet"
+          },
+          "input": "outlet"
+        }
+      ]
+    },
+    {
+      "nodeId": "calc",
+      "operatorType": "field.arithmetic",
+      "config": {
+        "node": "join",
+        "port": "row",
+        "kind": "ROW",
+        "inputs": [
+          {
+            "id": "inlet",
+            "unit": "MPa"
+          },
+          {
+            "id": "outlet",
+            "unit": "MPa"
+          }
+        ],
+        "formulas": [
+          {
+            "id": "dp",
+            "expression": "outlet - inlet"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "join",
+            "portId": "row"
+          },
+          "input": "input"
+        }
+      ]
+    }
+  ],
+  "REALTIME": [
+    {
+      "nodeId": "source",
+      "operatorType": "asset.input",
+      "config": {
+        "roles": [
+          {
+            "id": "temp",
+            "unit": "℃"
+          }
+        ]
+      },
+      "inputs": []
+    },
+    {
+      "nodeId": "join",
+      "operatorType": "relation.group",
+      "config": {
+        "relation": "membership",
+        "node": "source",
+        "port": "temp",
+        "kind": "INPUT",
+        "ageMs": 15000,
+        "fields": [
+          {
+            "id": "temp",
+            "unit": "℃"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "source",
+            "portId": "temp"
+          },
+          "input": "member"
+        }
+      ]
+    },
+    {
+      "nodeId": "stats",
+      "operatorType": "collection.statistics",
+      "config": {
+        "relation": "membership",
+        "node": "join",
+        "port": "members",
+        "field": "temp",
+        "unit": "℃",
+        "metrics": [
+          {
+            "id": "mean",
+            "method": "MEAN"
+          },
+          {
+            "id": "count",
+            "method": "COUNT"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "join",
+            "portId": "members"
+          },
+          "input": "members"
+        }
+      ]
+    }
+  ],
+  "WINDOW": [
+    {
+      "nodeId": "window",
+      "operatorType": "gewu.industrial.window-statistics",
+      "config": {
+        "field": "temperature",
+        "window": {
+          "timeSource": "SAMPLE",
+          "alignment": "FIXED",
+          "startMillis": "0",
+          "endMillis": "10000",
+          "metric": "HELD",
+          "unit": "℃"
+        },
+        "observedFromMillis": 0,
+        "policy": "TIMELY"
+      },
+      "inputs": []
+    },
+    {
+      "nodeId": "equal",
+      "operatorType": "gewu.industrial.same-window",
+      "config": {
+        "field": "temperature",
+        "window": {
+          "timeSource": "SAMPLE",
+          "alignment": "FIXED",
+          "startMillis": "0",
+          "endMillis": "10000",
+          "metric": "HELD",
+          "unit": "℃"
+        },
+        "observedFromMillis": 0,
+        "policy": "TIMELY",
+        "relation": "unit-members"
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "window",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    }
+  ],
+  "ALARM": [
+    {
+      "nodeId": "condition",
+      "operatorType": "condition.evaluate",
+      "config": {
+        "kind": "group-temperature-snapshot",
+        "fields": [
+          {
+            "id": "meanTemperature",
+            "type": "DECIMAL",
+            "precision": 24,
+            "scale": 6,
+            "unit": "Cel"
+          },
+          {
+            "id": "membersComplete",
+            "type": "AVAILABILITY"
+          }
+        ],
+        "conditions": [
+          {
+            "id": "hot",
+            "requires": "membersComplete",
+            "all": [
+              {
+                "field": "meanTemperature",
+                "op": "GT",
+                "value": 85,
+                "unit": "Cel"
+              }
+            ]
+          },
+          {
+            "id": "cool",
+            "requires": "membersComplete",
+            "all": [
+              {
+                "field": "meanTemperature",
+                "op": "LE",
+                "value": 80,
+                "unit": "Cel"
+              }
+            ]
+          },
+          {
+            "id": "shortage",
+            "all": [
+              {
+                "field": "membersComplete",
+                "op": "EQ",
+                "value": false
+              }
+            ]
+          }
+        ],
+        "exclusive": [
+          "hot",
+          "cool"
+        ]
+      },
+      "inputs": []
+    },
+    {
+      "nodeId": "sustained-alarm",
+      "operatorType": "alarm.sustained",
+      "config": {
+        "kind": "group-temperature-snapshot",
+        "definitionId": "high-temperature",
+        "definitionVersion": "1",
+        "ruleVersion": "1",
+        "policy": "STRICT",
+        "evidence": "INTERVAL",
+        "members": "STABLE",
+        "trigger": "hot",
+        "triggerSeconds": 60,
+        "recovery": "cool",
+        "recoverySeconds": 30
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "condition",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    },
+    {
+      "nodeId": "mapping",
+      "operatorType": "statistics.alarm-event-mapping",
+      "config": {
+        "sourceNodeId": "sustained-alarm",
+        "definitionId": "high-temperature",
+        "definitionVersion": "1",
+        "ruleVersion": "1",
+        "policy": "STRICT"
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "sustained-alarm",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    },
+    {
+      "nodeId": "count",
+      "operatorType": "statistics.event-count",
+      "config": {
+        "branch": "hourly",
+        "policy": "STRICT",
+        "window": {
+          "timeSource": "SAMPLE",
+          "alignment": "FIXED",
+          "startMillis": "1798336800000",
+          "endMillis": "1798340400000",
+          "metric": "events",
+          "unit": "count"
+        },
+        "retentionMillis": 3600000,
+        "maxEvents": 32,
+        "maxObjects": 8,
+        "items": [
+          {
+            "field": "triggers",
+            "actions": [
+              "TRIGGERED"
+            ],
+            "method": "COUNT"
+          },
+          {
+            "field": "recoveries",
+            "actions": [
+              "RECOVERED"
+            ],
+            "method": "COUNT"
+          },
+          {
+            "field": "groups",
+            "actions": [
+              "TRIGGERED"
+            ],
+            "method": "DISTINCT"
+          },
+          {
+            "field": "transitions",
+            "actions": [
+              "TRIGGERED",
+              "RECOVERED"
+            ],
+            "method": "COUNT"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "mapping",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    }
+  ],
+  "METER": [
+    {
+      "nodeId": "delta",
+      "operatorType": "gewu.industrial.meter-delta",
+      "config": {
+        "field": "reading",
+        "unit": "kWh",
+        "direction": "IMPORT",
+        "maxGapMillis": 1800000,
+        "multiplierOwner": "SOURCE",
+        "continuity": "SOURCE_PAIR",
+        "modulus": "NONE"
+      },
+      "inputs": []
+    },
+    {
+      "nodeId": "shift",
+      "operatorType": "gewu.industrial.interval-report",
+      "config": {
+        "field": "reading",
+        "unit": "kWh",
+        "direction": "IMPORT",
+        "policy": "TIMELY",
+        "delayMillis": 0,
+        "view": "SHIFT"
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "delta",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    },
+    {
+      "nodeId": "day",
+      "operatorType": "gewu.industrial.interval-report",
+      "config": {
+        "field": "reading",
+        "unit": "kWh",
+        "direction": "IMPORT",
+        "policy": "TIMELY",
+        "delayMillis": 0,
+        "view": "NATURAL_DAY"
+      },
+      "inputs": [
+        {
+          "from": {
+            "nodeId": "delta",
+            "portId": "out"
+          },
+          "input": "in"
+        }
+      ]
+    }
+  ],
+  "POWER": [
+    {
+      "nodeId": "integral",
+      "operatorType": "gewu.industrial.power-integral",
+      "config": {
+        "field": "power",
+        "direction": "IMPORT",
+        "periodMillis": 1800000,
+        "offsetMillis": 0,
+        "validForMillis": 900000
+      },
+      "inputs": []
+    }
+  ]
+}

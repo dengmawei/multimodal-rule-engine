@@ -29,6 +29,9 @@ gewu:
     # Nacos 通用结果目标授权，配置 gewu.result.publish 时必需。默认空数组，禁止所有写点和 HTTP 目标。格式见配置说明。
     # Nacos 目标目录默认空。多对象逐项输出需显式声明 memberIds，省略时仅限 objectId。
     output-targets: "[]"
+    # Nacos 按空间及输入绑定摘要提供已核验的时间与宿主能力。默认无许可，受管场景预检必须配置。
+    # 每项含 spaceId、bindingDigest、progress、reliableCutoff、capabilities，详见工作台场景表单说明。
+    scenario-time-grants: "[]"
     enabled: true
     # 整图总预算 500–75000 ms。调高时同时核对代理和客户端读超时。
     planning-budget-millis: 30000

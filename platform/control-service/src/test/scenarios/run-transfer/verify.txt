@@ -1,0 +1,91 @@
+[INFO] Building gewu-platform 0.1.0-SNAPSHOT                             [1/29]
+[INFO] Building contracts 0.1.0-SNAPSHOT                                 [2/29]
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building operator-sdk 0.1.0-SNAPSHOT                              [3/29]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building contract-json 0.1.0-SNAPSHOT                             [4/29]
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building plugin-verifier 0.1.0-SNAPSHOT                           [5/29]
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building execution-plan 0.1.0-SNAPSHOT                            [6/29]
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building service-http 0.1.0-SNAPSHOT                              [7/29]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building package-service 0.1.0-SNAPSHOT                           [8/29]
+[INFO] Tests run: 221, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building field-calculation-operators 0.1.0-SNAPSHOT               [9/29]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building member-aggregation-operators 0.1.0-SNAPSHOT             [10/29]
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building result-output-operator 0.1.0-SNAPSHOT                   [11/29]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-operators 0.1.0-SNAPSHOT              [12/29]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building workbench-service 0.1.0-SNAPSHOT                        [13/29]
+[INFO] Tests run: 177, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building asset-service 0.1.0-SNAPSHOT                            [14/29]
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building control-service 0.1.0-SNAPSHOT                          [15/29]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.255 s -- in io.gewu.platform.control.application.ManagedRunLifecycleTest
+[INFO] Tests run: 208, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building period-aggregate-operator 0.1.0-SNAPSHOT                [16/29]
+[INFO] Building worker-service 0.1.0-SNAPSHOT                           [17/29]
+[INFO] Tests run: 171, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building window-aggregation-operators 0.1.0-SNAPSHOT             [18/29]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building group-temperature-alarm-operators 0.1.0-SNAPSHOT        [19/29]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building condition-routing-operators 0.1.0-SNAPSHOT              [20/29]
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building sustained-alarm-operator 0.1.0-SNAPSHOT                 [21/29]
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building event-count-operator 0.1.0-SNAPSHOT                     [22/29]
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building grid-alignment-operators 0.1.0-SNAPSHOT                 [23/29]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building meter-shift-operators 0.1.0-SNAPSHOT                    [24/29]
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building measurement-change-operators 0.1.0-SNAPSHOT             [25/29]
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building power-integral-operators 0.1.0-SNAPSHOT                 [26/29]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building mode-duration-operators 0.1.0-SNAPSHOT                  [27/29]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building device-area-lookup-operator 0.1.0-SNAPSHOT              [28/29]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building build-verification 0.1.0-SNAPSHOT                       [29/29]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.47 s -- in io.gewu.platform.verification.EngineeringGuardsTest
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] gewu-platform ...................................... SUCCESS [  2.176 s]
+[INFO] contracts .......................................... SUCCESS [  3.805 s]
+[INFO] operator-sdk ....................................... SUCCESS [  2.000 s]
+[INFO] contract-json ...................................... SUCCESS [  4.289 s]
+[INFO] plugin-verifier .................................... SUCCESS [ 40.172 s]
+[INFO] execution-plan ..................................... SUCCESS [  4.658 s]
+[INFO] service-http ....................................... SUCCESS [  4.702 s]
+[INFO] package-service .................................... SUCCESS [01:58 min]
+[INFO] field-calculation-operators ........................ SUCCESS [  2.353 s]
+[INFO] member-aggregation-operators ....................... SUCCESS [  4.020 s]
+[INFO] result-output-operator ............................. SUCCESS [  1.750 s]
+[INFO] group-temperature-operators ........................ SUCCESS [  1.726 s]
+[INFO] workbench-service .................................. SUCCESS [ 23.589 s]
+[INFO] asset-service ...................................... SUCCESS [  2.486 s]
+[INFO] control-service .................................... SUCCESS [ 26.839 s]
+[INFO] period-aggregate-operator .......................... SUCCESS [  0.072 s]
+[INFO] worker-service ..................................... SUCCESS [ 27.373 s]
+[INFO] window-aggregation-operators ....................... SUCCESS [ 12.481 s]
+[INFO] group-temperature-alarm-operators .................. SUCCESS [  2.187 s]
+[INFO] condition-routing-operators ........................ SUCCESS [  6.362 s]
+[INFO] sustained-alarm-operator ........................... SUCCESS [  8.699 s]
+[INFO] event-count-operator ............................... SUCCESS [ 10.323 s]
+[INFO] grid-alignment-operators ........................... SUCCESS [  3.691 s]
+[INFO] meter-shift-operators .............................. SUCCESS [ 13.797 s]
+[INFO] measurement-change-operators ....................... SUCCESS [ 10.883 s]
+[INFO] power-integral-operators ........................... SUCCESS [  8.665 s]
+[INFO] mode-duration-operators ............................ SUCCESS [  1.555 s]
+[INFO] device-area-lookup-operator ........................ SUCCESS [  1.340 s]
+[INFO] build-verification ................................. SUCCESS [01:00 min]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  06:51 min
+[INFO] Finished at: 2026-12-27T19:13:11+08:00

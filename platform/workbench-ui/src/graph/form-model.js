@@ -1,5 +1,6 @@
 import {configForPage} from './configuration-wire.js';
 import {canonicalWireValue} from '../preview/wire-values.js';
+import {modeNames,timeMode,timeNames} from './branch-time.js';
 
 // 本地序号属于当前编辑器，不能作为服务端修订提交。表单和画布共享同一条编辑历史。
 export function draftRevision(space,state){
@@ -40,6 +41,14 @@ export function ruleFields(graph,analysis){
     try{
       const raw=configForPage(node.configJson);
       const config=proof?configForPage(proof.normalizedConfigJson):raw;
+      const time=raw.branchTime;
+      if(time&&Object.hasOwn(timeNames,time.timeSource)&&['TIMELY','STRICT'].includes(time.policy)&&typeof time.waitMillis==='string'){
+        info.push(timeNames[time.timeSource],modeNames[timeMode(time)]);
+        if(time.waitMillis!=='0')info.push(time.waitMillis+' 毫秒');
+      }
+      if(node.operatorType==='asset.input'&&Array.isArray(raw.roles)){
+        for(const role of raw.roles)info.push(role.id+' · '+role.unit);
+      }
       if(node.operatorType==='gewu.member.association'){
         if(Number.isSafeInteger(raw.validForMillis))seconds=raw.validForMillis/1000;
         if(Array.isArray(config.members))info.push(config.groupId+' · 分母 '+config.members.length);

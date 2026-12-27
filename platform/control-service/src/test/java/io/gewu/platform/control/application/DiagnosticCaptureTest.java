@@ -1,6 +1,7 @@
 package io.gewu.platform.control.application;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import io.gewu.platform.control.application.DiagnosticCapture.*;
 import io.gewu.platform.control.application.PointRunObservations.Scope;
@@ -54,6 +55,40 @@ class DiagnosticCaptureTest {
     assertEquals("REVOKED", denied.reason());
     assertNull(denied.sample());
     assertEquals("REVOKED", service.poll("token", viewer, scope, request, () -> fail("read denied")).reason());
+  }
+
+  @Test void lostObservationPermissionEndsSessionEvenIfLaterRestored() {
+    var sampling = mock(SamplingLifecycle.class);
+    when(sampling.capture(scope, target)).thenReturn(sample(1), sample(2));
+    var denied = new AtomicBoolean();
+    var runs = new PointRunObservations((bearer, space) -> {
+      if (denied.get()) throw new RunStartException("SCOPE_DENIED", 403);
+      return viewer;
+    }, null, sampling, service);
+    var first = runs.capture("token", "plant", new Request(target, null, false));
+    assertEquals(sample(1), first.sample());
+    var next = new Request(target, first.windowId(), false);
+    assertEquals(404, assertThrows(RunStartException.class, () -> runs.capture("other", "plant", next)).status());
+
+    denied.set(true);
+    assertEquals(403, assertThrows(RunStartException.class, () -> runs.capture("token", "plant", next)).status());
+    denied.set(false);
+    var expired = runs.capture("token", "plant", next);
+    assertEquals("EXPIRED", expired.reason());
+    assertNull(expired.sample());
+    verify(sampling, times(1)).capture(scope, target);
+  }
+
+  @Test void expiryAndRevocationStopBeforeAnotherReadAndNeverResume() {
+    var request = new Request(target, poll(null, 1).windowId(), false);
+    time.set(15_000_000_000L);
+    assertEquals("EXPIRED", service.poll("token", viewer, scope, request, () -> fail("expired read")).reason());
+
+    var next = new Request(target, poll(null, 1).windowId(), false);
+    revoked.set(true);
+    assertEquals("REVOKED", service.poll("token", viewer, scope, next, () -> fail("revoked read")).reason());
+    revoked.set(false);
+    assertEquals("EXPIRED", service.poll("token", viewer, scope, next, () -> fail("resumed read")).reason());
   }
 
   @Test void stopDuringReadDropsLateResultAndReleasesSlot() {
