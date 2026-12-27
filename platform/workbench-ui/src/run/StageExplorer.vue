@@ -56,6 +56,12 @@ function label(curve) {
     w.branch==='COMPLETE'?'完整分支':'及时分支',compute.stageId+' / '+compute.partitionId,
     '运行版 '+compute.version,'代次 '+compute.ownerEpoch].join(' · ');
 }
+function backupLabel(backup) {
+  if(!backup)return '未观测';
+  const {state,committedAt}=backup.observation;
+  const label=({ENABLED:'已启用',DISABLED:'未启用',RETRYING:'重试中',CONFLICT:'冲突'})[state]??'状态未知';
+  return label+' · 最近提交 '+(committedAt==null?'未提供':new Date(committedAt).toISOString());
+}
 onBeforeUnmount(clear);
 </script>
 <template>
@@ -89,6 +95,13 @@ onBeforeUnmount(clear);
             </span>
           </div>
           <p>事件 {{point.entry.progress.window.context.eventId}} · {{point.reasons.join('、')||'未报告异常'}}</p>
+          <p v-for="lane in point.entry.progress.source?.lanes" :key="JSON.stringify([lane.deviceId,lane.partition])">
+            设备 {{lane.deviceId}} · 来源分区 {{lane.partition}} · 下一位置 {{lane.next}}
+          </p>
+          <p v-for="a in point.entry.progress.window.attempts" :key="a.original.attemptId">
+            目标 {{a.original.targetId}} · 原尝试 {{a.original.attemptId}} · 已发送 {{a.sendCount}} 次 ·
+            {{a.receipt==='CONFIRMED'?'回执已确认':'回执未知'}}
+          </p>
         </template>
         <template #default="{point,latest}">
           <div class="obs-line positions">
@@ -98,8 +111,9 @@ onBeforeUnmount(clear);
             <span>检查点 {{point.entry.progress.projection?.checkpoint??'未知'}}</span>
             <span>交付已扫描至 {{point.entry.progress.projection?.scanned??'未知'}}</span>
             <span>登记动作 {{point.entry.progress.timers?.pending??'未知'}} 项</span>
-            <span>备份 {{point.entry.progress.backup?.observation.state??'未观测'}}</span>
+            <span>备份 {{backupLabel(point.entry.progress.backup)}}</span>
           </div>
+          <p v-if="point.entry.progress.backup" class="muted">原始备份独立记录，正式接收和目标确认需分别核对。</p>
           <StageOriginal v-if="original===point.entry" :key="point.entry.sequence" :entry="point.entry"
             :monitor="monitor" :latest="latest&&!result.more" @denied="deny" @close="original=null"/>
         </template>

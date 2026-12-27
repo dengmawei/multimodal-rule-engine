@@ -81,6 +81,7 @@ http {{
         # 目标和订阅核账完成后同步查证，避免后续撤权覆盖运行中的授权视图。
         if name == "verified" and self.tools.channel:
             check(not (out / "approved.json").exists(), "duplicate running snapshot")
+            self.before_stop = (self.root / "A/put-requests.log").read_bytes()
             save("services.json", dict(self.facts, script=self.calls, receipts=self.receipts))
             self.browser("approved")
 
@@ -88,14 +89,16 @@ http {{
         # 同一轮的临时身份只经管道传给浏览器，结果与凭据分开。
         evidence = dict(phase=phase, space=self.space, graph=self.graph, revision=self.revision,
                         plan=self.facts.get("runtimePlan"), receipts=self.receipts, signed=self.facts.get("signed"),
-                        progress=self.facts.get("progress"), channel=self.tools.channel)
+                        progress=self.facts.get("progress"), channel=self.tools.channel,
+                        attempts=self.facts.get("attempts"))
         subprocess.run(["node", "tests/acceptance/sampling/pressure.mjs", str(out), str(self.ports["nginx"])],
                        cwd=ui, input=json.dumps(dict(evidence, bearer=self.bearer)).encode(), check=True, timeout=360)
 
     def routed(self, number, token, path, data=None, status=200):
         plan = path.endswith("/scenario-publication")
         managed = "/managed-runs/" in path
-        if not plan and "/point-rules/" not in path and not managed:
+        attempt = "/attempts/" in path and "/targets/" in path
+        if not plan and "/point-rules/" not in path and not managed and not attempt:
             return original(number, token, path, data, status)
         check(number == self.ports["workbench-service" if plan else "control-service"], "wrong service")
         if not self.bearer:
@@ -104,20 +107,35 @@ http {{
             self.space, self.graph, self.revision = path.split("/")[4:9:2]
             self.gateway()
         check(token == self.bearer, "reviewer changed")
+        if attempt:
+            # 仅转发原脚本依据末帧回执发出的 GET。已确认的记录没有前端查证操作许可。
+            allowed = {("/api/control/spaces/{spaceId}/runs/{runId}/targets/{targetId}/bindings/"
+                        "{bindingRevision}/effects/{effectId}/attempts/{attemptId}").format(**row["original"])
+                       for item in self.facts["progress"]["items"] for row in item["progress"]["window"]["attempts"]}
+            check(self.tools.channel and data is None and path in allowed, "wrong original attempt")
         if managed:
             # 只允许宿主用本轮已确认的父运行号和编译指纹签发。页面只能 GET 原请求和现状。
             runtime = self.facts["runtimePlan"]
             base = f'/api/control/spaces/{self.space}/rules/stage-planner-v1/managed-runs/{runtime["operationId"]}'
             if self.tools.channel and path == base + "/channel":
                 check(data is None or data == b"", "unexpected channel payload")
+                if status == 409:
+                    check(data == b"" and self.receipts["revoke"]["result"] == "INTERRUPTED", "not revoked")
+            elif self.tools.channel and path == base + "/commands/revoke":
+                check("verified" in self.facts and (out / "approved.json").is_file(), "missing active observation")
+                if data is not None:
+                    check(data == dict(operation="REVOKE", revision="1", confirmed=True, version=None,
+                                       fingerprint=None), "wrong revoke command")
             else:
                 check(self.tools.managed and path in (base, base + "/commands/prepare"), "wrong parent")
-            if data is not None and path != base + "/channel":
+            if data is not None and path not in (base + "/channel", base + "/commands/revoke"):
                 check(path.endswith("/commands/prepare") and data["operation"] == "START"
                       and data["fingerprint"] == runtime["compiledFingerprint"]
                       and data["version"] == runtime["version"], "wrong prepared command")
         if data is not None:
             key = path.rsplit("/", 1)[1] if managed else data["requestId"]
+            if managed and key == "channel" and status == 409:
+                key = "blocked"
             check(key not in self.receipts, "duplicate write")
         result = original(self.ports["nginx"], token, path, data, status)
         self.calls.append(["GET" if data is None else "POST", path, status])
@@ -138,7 +156,7 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--managed", action="store_true", default=False)
 mode.add_argument("--channel", action="store_true")
 args = parser.parse_args()
-prefix = "sampling-channel-" if args.channel else "sampling-signed-" if args.managed else "sampling-live-"
+prefix = "sampling-revoke-" if args.channel else "sampling-signed-" if args.managed else "sampling-live-"
 out = ui / "node_modules" / (prefix + os.urandom(5).hex())
 out.mkdir()
 print(out.name, flush=True)
@@ -155,10 +173,17 @@ with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") 
         sampling.exercise(env)
         expected = ["publish", "start", "prepare"] if tools.managed else ["publish", "start"]
         if tools.channel:
-            expected.append("channel")
+            expected.extend(["channel", "revoke", "blocked"])
         check(list(env.receipts) == expected, "missing original")
         if tools.channel:
             check("verified" in env.facts and (out / "approved.json").is_file(), "missing running snapshot")
+            check(env.facts["revoked"] == dict(result="INTERRUPTED", original="START",
+                                              blocked=env.receipts["blocked"]["code"]), "revoked state")
+            env.browser("revoked")
+            puts = (env.root / "A/put-requests.log").read_bytes()
+            check(puts == env.before_stop and len(puts.splitlines()) == 2, "new PUT after revoke")
+            save("stopped.json", dict(revoked=env.facts["revoked"], decision=env.receipts["revoke"],
+                                      script=env.calls, unchangedPuts=len(puts.splitlines())))
         else:
             save("services.json", dict(env.facts, script=env.calls, receipts=env.receipts))
             env.browser("approved")
@@ -184,5 +209,8 @@ with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") 
         check(writes[2].endswith("/commands/prepare 200 200") and "/managed-runs/" in writes[2], "signing")
         if tools.channel:
             check(writes[3].endswith("/channel 200 200") and "/managed-runs/" in writes[3], "channel")
+            check(writes[4].endswith("/commands/revoke 200 200")
+                  and writes[5] == writes[3].removesuffix("200 200") + "409 409", "missing refusal")
+            check(len([call for call in env.calls if "/attempts/" in call[1]]) == 2, "original receipts")
     else:
         check("managed-runs" not in audit, "unexpected managed route")

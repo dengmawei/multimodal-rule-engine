@@ -8,6 +8,7 @@ import {archiveFixture,stagedRun} from '../fixtures/backlog.mjs';
 import {managedRun} from '../fixtures/managed-run.mjs';
 import managedStart from '../fixtures/managed-start.json' with {type:'json'};
 import stageSample from '../../../docs/stage-observation/stage-progress.json' with {type:'json'};
+import backupSample from '../../../docs/managed-services/samples/pressure-backup.json' with {type:'json'};
 import {trialFrames} from '../acceptance/diagnosis-trial.mjs';
 
 let server,origin,state;
@@ -938,6 +939,47 @@ test('采样查证 分段头与目标累计按时刻读取，缺测保留空值�
   await expect(summary).toHaveCount(0);
   expect(calls).toEqual(['GET','GET']);
   expect(state.posts).toEqual([]);
+});
+
+test('采样查证 回放独立备份原件，保留原空间、设备位置和目标身份',async({page},info)=>{
+  const {progress,raw}=backupSample;
+  const {spaceId,runId}=progress.items[0].progress.compute;
+  expect(raw.reception).toBe(false);
+  const base='/api/control/spaces/'+spaceId+'/runs';
+  const calls=[];
+  // 空摘要只提供查询入口。分段观测来自同一份留存原件，绝不拼入其他真实运行。
+  await page.route(origin+'/api/**',route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    calls.push(req.method());
+    if(path.endsWith('/operator-access')){
+      return route.fulfill({json:{spaceId,actorId:'observer',graphWrite:false,upload:false,manage:false}});
+    }
+    if(path===base)return route.fulfill({json:{...projection(++state.seq),spaceId,items:[]}});
+    if(path===base+'/'+runId+'/progress')return route.fulfill({json:progress});
+    return route.fulfill({status:404,json:{code:'NOT_FOUND'}});
+  });
+  await page.goto(origin+'/?space='+spaceId+'&view=run');
+  await page.locator('#credential').fill('M'.repeat(40));
+  await button(page,'连接工作台').click();
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill(runId);
+  await button(panel,'查询分段进度').click();
+  const select=panel.getByLabel('选择分区与分支');
+  await expect(select.locator('option')).toHaveCount(5);
+  for(const {progress:p} of progress.items){
+    const node=p.window.context.nodeId;
+    const option=select.locator('option').filter({hasText:p.compute.stageId+' / p0'});
+    await select.selectOption(await option.getAttribute('value'));
+    await expect(panel).toContainText(node+' / p0');
+    await expect(panel).toContainText('备份 已启用 · 最近提交 '+new Date(Number(raw.backup.committedAtMillis)).toISOString());
+    await expect(panel).toContainText('正式接收和目标确认需分别核对');
+    if(node==='source'){
+      await expect(panel).toContainText('设备 D101 · 来源分区 0 · 下一位置 2');
+      await panel.screenshot({path:info.outputPath('backup-replay.png')});
+    }
+    for(const a of p.window.attempts)await expect(panel).toContainText('原尝试 '+a.original.attemptId);
+  }
+  expect(calls.every(method=>method==='GET')).toBe(true);
 });
 
 test('managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空',async({page})=>{

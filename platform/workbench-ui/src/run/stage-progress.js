@@ -60,8 +60,9 @@ function sample(group,entry) {
       {confirmed:count(t.confirmed),pending:total-flight,inFlight:flight,unknown});
   }
   if (backup) {
-    const {query,observedAt}=backup.observation;
+    const {query,observedAt,committedAt}=backup.observation;
     check(query.spaceId===c.graph.spaceId&&query.sourceInstanceId===c.sourceId&&count(observedAt)<=c.observedAtMillis);
+    if(committedAt!=null)check(count(committedAt)<=observedAt);
   }
   add('backup','原始备份',backup?.lag,'条',({RETRYING:'重试中',CONFLICT:'冲突',DISABLED:'未启用'})[backup?.observation.state]);
   const reasons=entry.signals.map(code=>{

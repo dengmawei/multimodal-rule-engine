@@ -3,9 +3,11 @@ import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 
 const [out,port]=process.argv.slice(2);
-const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,progress:recorded}=JSON.parse(readFileSync(0,'utf8'));
+const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,progress:recorded,
+  attempts:probed}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+port;
 const approved=phase==='approved';
+const revoked=phase==='revoked';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report={chrome:browser.version(),node:process.version,phase,calls:[],errors:[]};
 
@@ -36,6 +38,13 @@ async function checkProgress(stages,data){
     await select.selectOption(await option.getAttribute('value'));
     await expect(summary).toContainText(node+' / p0');
     await expect(summary).toContainText('计算头 2');
+    if(node==='source'){
+      assert.deepEqual(p.source.lanes.map(l=>[l.deviceId,l.partition,l.next]),[['D101',0,2]]);
+      await expect(stages).toContainText('设备 D101 · 来源分区 0 · 下一位置 2');
+    }else{
+      assert.equal(p.source,null);
+      await expect(stages).not.toContainText('设备 D101');
+    }
     for(const text of ['计算耗时 未提供','提交耗时 未提供','备份 未观测','检查点 未知']){
       await expect(stages).toContainText(text);
     }
@@ -47,6 +56,9 @@ async function checkProgress(stages,data){
     assert.equal(attempts.length,target?1:0);
     if(target){
       const [t]=targets,[a]=attempts;
+      assert.deepEqual(probed.receipts.find(r=>r.original.targetId===target),a);
+      await expect(stages).toContainText('原尝试 '+a.original.attemptId+' · 已发送 1 次 · 回执已确认');
+      await expect(stages.getByRole('button',{name:/查证原尝试/})).toHaveCount(0);
       assert.deepEqual([t.targetId,t.bindingRevision,t.confirmed,t.backlog.items,t.backlog.oldestMillis,
         t.inFlight,t.unknown,p.projection.scanned],[target,'7',2,0,null,0,0,2]);
       assert.deepEqual([a.original.targetId,a.receipt,a.sendCount,a.allowedAction],[target,'CONFIRMED',1,'NONE']);
@@ -60,7 +72,7 @@ async function checkProgress(stages,data){
       await expect(stages).toContainText('已确认 2 · 待发送 0 · 在途 0，其中回执未知 0');
       await expect(stages).toContainText('交付已扫描至 2');
     }
-    report.progress.stages.push({node,compute:c,targets,attempts});
+    report.progress.stages.push({node,source:p.source,compute:c,targets,attempts});
     await stages.screenshot({path:out+'/'+node+'.png'});
   }
 }
@@ -86,7 +98,65 @@ try{
   await panel.getByLabel('采样规则标识').fill(graph);
   await panel.getByLabel('保存修订').fill(revision);
   const query=button(panel,'核对采样修订');
-  if(!approved){
+  if(revoked){
+    // 从新连接重读原 START 与撤权决定。历史决定、当前受管状态和父运行摘要各自保留。
+    const rule='stage-planner-v1',id=plan.operationId;
+    const path=control+'/rules/'+rule+'/managed-runs/'+id;
+    const parent=(await snapshot.json()).items.filter(r=>r.operationId===id);
+    assert.equal(parent.length,1);
+    assert.equal(parent[0].version,plan.version);
+    report.parent={id,version:parent[0].version,instance:parent[0].instance,cause:parent[0].cause};
+    await page.getByText('受管运行与原命令查证',{exact:true}).click();
+    const managed=page.getByRole('region',{name:'受管运行查证'});
+    await managed.getByLabel('规则标识').fill(rule);
+    await managed.getByLabel('运行标识').fill(id);
+    for(const key of ['prepare','revoke']){
+      await managed.getByLabel('原请求号').fill(key);
+      const [lookup,now]=await Promise.all([read(path+'/commands/'+key),read(path),
+        button(managed,'查证原意向').click()]);
+      assert.equal(lookup.status(),200);
+      assert.equal(now.status(),200);
+      const original=await lookup.json(),current=await now.json();
+      assert.deepEqual(original,receipts[key]);
+      assert.deepEqual(current,receipts.revoke.atDecision);
+      assert.deepEqual([current.activeVersion,current.revision,current.interrupted,current.allowedOperations],
+        ['V1','2',true,[]]);
+      if(key==='prepare'){
+        assert.deepEqual(original,signed);
+        assert.equal(original.result,'START');
+        await expect(managed).toContainText('原请求 prepare · 启动 · 已确认');
+        await expect(managed).toContainText('决定时修订 1');
+      }else{
+        assert.deepEqual([original.operation,original.result],['REVOKE','INTERRUPTED']);
+        await expect(managed).toContainText('原请求 revoke · 紧急撤权 · 已确认');
+      }
+      await expect(managed).toContainText('当前版本 V1 · 控制修订 2');
+      await expect(managed).toContainText('计算已中断');
+      await expect(managed).toContainText('授权范围 无操作');
+      await expect(button(managed,'确认受管命令')).toBeDisabled();
+      report[key]=original;
+      report.current=current;
+      await managed.screenshot({path:out+'/after-'+key+'.png'});
+    }
+    const stages=page.getByRole('region',{name:'运行阶段查询'});
+    await stages.getByLabel('分段观测运行 ID').fill(id);
+    const [res]=await Promise.all([read(control+'/runs/'+id+'/progress?after=0&limit=16'),
+      button(stages,'查询分段进度').click()]);
+    const after=await res.json();
+    report.progress={status:res.status(),code:after.code};
+    // 观察登记在撤权事务外回收。回收前只允许同一旧快照，回收后必须明确不可用。
+    if(res.status()===404){
+      assert.equal(after.code,'POINT_OBSERVATION_NOT_FOUND');
+      await expect(stages).toContainText('未找到可见的运行或异常');
+      await expect(stages.getByRole('slider')).toHaveCount(0);
+    }else{
+      assert.equal(res.status(),200);
+      assert.deepEqual(after,recorded);
+      await expect(stages).toContainText('独立分段快照');
+      report.progress.unchanged=true;
+    }
+    await stages.screenshot({path:out+'/after-progress.png'});
+  }else if(!approved){
     const [response]=await Promise.all([read(release),query.click()]);
     report.denial=(await response.json()).code;
     assert.equal(response.status(),403);
@@ -208,7 +278,8 @@ try{
   assert.deepEqual(report.errors,[]);
   assert.ok(report.calls.every(([method])=>method==='GET'));
   const managedCalls=report.calls.filter(([,path])=>path.includes('/managed-runs/'));
-  assert.equal(managedCalls.length,signed?2:0);
+  assert.equal(managedCalls.length,revoked?4:signed?2:0);
+  assert.ok(report.calls.every(([,path])=>!path.includes('/attempts/')));
   assert.ok(report.calls.every(([,path])=>!path.endsWith('/channel')));
   report.passed=true;
 }finally{
