@@ -125,3 +125,23 @@ python -B -X utf8 $sampling @deps --scenario ALARM --channel --report target/ala
 工作台从 Nacos 的 gewu.graph-workbench.alarm-source-grants 读取独立清单，字段沿用窗口来源，connectorDigest 必须与冻结快照摘要一致。scenario-time-grants 需要 VERIFIED_MARKER 与实际安装的回调能力。alarm-publications 仅批准原图、主体、快照、修订和未过期期限。四节点旧草稿和窗口试算授权不能用于签发。
 
 控制服务按 managed-group-alarm-v1 登记 START 与 REVOKE。gewu.managed-runs.alarm-markers 每项指定 spaceId、operationId、fingerprint、snapshotDigest、sourceTopicId、nextOffset、deviceIssuers、marks、expiresAtMillis。只允许受信来源管理方发布到隔离 Nacos，同一设备按分区登记物理右端和已确认的 throughMillis。脚本掌握有限输入的完整计划，逐笔核对 Kafka 后才登记进度。不可把空轮询或其他设备的进度当作证明。没有点写者、外部目标和交付租约。审计字段清单见 alarm_services.py，复跑应核同一原命令、末帧、进度与撤权。
+
+## 表底差值与独立班日结算
+
+先在 platform 生成来源、差值和区间报告归档。以下两个命令各建一套身份、图、日历、主题、日志、运行与截止授权，须串行执行。第二条使用新建的独立全天班，不移用第一条历史原报。
+
+~~~powershell
+mvn -pl operator-examples/measurement-change,operator-examples/meter-shift -am test
+python -B -X utf8 build-support/local-integration/test_sampling_modes.py
+python -B -X utf8 $sampling @deps --scenario METER --channel --report target/meter-history.json
+python -B -X utf8 $sampling @deps --scenario METER --channel --timely-meter --report target/meter-timely.json
+~~~
+
+* 采集目录登记 reading、sampleId、meter、previousSample 和 rollovers 五个同报字段，计量口径只绑定 reading。独立签发 gewu.graph-workbench.meter-source-grants、scenario-time-grants 和 meter-publications。预检后保存草稿，按原修订逐项复核已存图、节点参数与编辑意图，graphDigest 取服务已保存的规范字节。草稿保留 PARTIAL。
+* 控制规则为 managed-meter-reports-v1。按 MeterDispatch.Approval 配置 gewu.managed-runs.meter-progress。除告警同名的运行、主体范围、指纹、源主题 UUID、快照、右端、设备签发者和 marks 外，另需 cutoffIssuers、cutoffs 与到期时间。限受信来源与日历管理方写入。每次截止的 stage、member、nextOffset、throughMillis、plannedMillis、issuer、proofId 均须与支路、进度、冻结日历和延迟相符。每个设备已回读的严格前缀须包括周期末表底，throughMillis 至少为周期末加 1 毫秒。不得用接管时刻替换业务时刻。
+* source、delta、shift、day 各一分区。两条支路分别消费同一已提交差值的原区间和覆盖边界，各自确认接管与截止。首次接管和封闭时刻取已确认原件。GET /channel 返回受 SAMPLE_RESULT_READ 与 meter_services.FIELDS 限制的末端审计，GET /progress 逐阶段核对提交头。此图没有外发目标。
+* 历史三班延迟五分钟，检查未结队列，不追认为按时。另一次使用上一完整 UTC 日及单一全天班，原修订保存前规划约六分钟后的实际截止，输入为专用新样本。截止前约 45 秒启动通道，等待时仍复核写权。实际延迟必须在一天以内，截止须早于授权失效。接近 UTC 换日、启动过慢或超过固定会话 60 秒上限时，本轮无法认定成功。保留原号和查证结果，禁止修改原批或调整已冻结的截止。
+
+## 收据复算
+
+执行 `python -B -X utf8 docs/managed-services/reconcile.py` 可复查归档的分区与目标，或追加一个或多个报告路径复核新一轮。校验同图同版、原 START、分区授权代次、提交头和阶段读数，每个实际目标还核对效果、原尝试与剩余积压。targetElapsedNanos 为该目标所有 SEND 和 LOOKUP 的本次调用时长之和，不能当作端到端延迟。没有目标时只核对审计与撤权，不产生目标计时。
