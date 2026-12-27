@@ -4,6 +4,7 @@ import static io.gewu.platform.worker.host.SamplingGraphFixture.id;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
@@ -12,6 +13,8 @@ import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.EventChannel.*;
 import io.gewu.platform.plan.WorkerPreparation.Receipt;
 import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.api.PreparationController;
+import io.gewu.platform.worker.config.PreparationConfiguration.Local;
 import io.gewu.platform.worker.commit.RuntimeAccess.Attempt;
 import io.gewu.platform.worker.host.*;
 import io.gewu.platform.worker.ingress.KafkaPointReader;
@@ -24,6 +27,11 @@ import org.apache.kafka.common.*;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.core.JacksonException;
 
 /** 真实回环 Kafka、精确包和独立日志回读。控制权限与已签发截止为测试边界。 */
 class EventGraphKafkaIT {
@@ -41,9 +49,11 @@ class EventGraphKafkaIT {
     private boolean missing;
     private int registrations;
     private int queries;
+    private int admissions;
 
     @Override public void event(Start start) {
       if (revoked || !accepted.equals(start)) throw new SecurityException("EVENT_CONTROL_REQUIRED");
+      admissions++;
     }
 
     @Override public void check(Receipt receipt, Authority owner) {
@@ -103,6 +113,118 @@ class EventGraphKafkaIT {
     }
   }
 
+  /** 与正式入口一样使用固定会话头和 WorkerPreparationCodec，不在测试日志打印请求或令牌。 */
+  private static MvcResult invoke(MockMvc mvc, String token, String path, String raw, int expected) throws Exception {
+    var call = post("/internal/worker/event/" + path).contentType("application/json").content(raw.getBytes(UTF_8));
+    if (token != null) call.header("X-Gewu-Worker-Control-Authorization", "Bearer " + token);
+    var result = mvc.perform(call).andReturn();
+    assertEquals(expected, result.getResponse().getStatus());
+    if (expected == 400) assertEquals(Map.of("code", "WORKER_REQUEST_INVALID"),
+        WorkerPreparationCodec.read(result.getResponse().getContentAsByteArray(), Map.class));
+    return result;
+  }
+
+  @Test void httpDualPointContract(@TempDir Path root) throws Exception {
+    try (var kafka = new SchedulerKafka()) {
+      kafka.start();
+      try (var admin = Admin.create(kafka.settings())) {
+        for (boolean complete : List.of(false, true)) httpCase(root, kafka, admin, complete);
+      }
+    }
+  }
+
+  private static CreateTopicsResult createTopics(Admin admin, String input, String log) throws Exception {
+    var topics = admin.createTopics(List.of(new NewTopic(input, 1, (short) 1)
+        .configs(Map.of("message.timestamp.type", "LogAppendTime")),
+        new NewTopic(log, 6, (short) 1)
+            .configs(Map.of("retention.ms", "-1", "retention.bytes", "-1", "cleanup.policy", "delete"))));
+    topics.all().get(30, SECONDS);
+    return topics;
+  }
+
+  private void httpCase(Path root, SchedulerKafka kafka, Admin admin, boolean complete) throws Exception {
+    String input = "source-" + UUID.randomUUID(), log = "journal-" + UUID.randomUUID();
+    var topics = createTopics(admin, input, log);
+    String run = "run-" + UUID.randomUUID();
+    try (var graph = new EventGraphFixture(root, KafkaPointReader.sourceIdentity(admin, input), run, true);
+         var ledger = new PreparationLedger(graph.request.host(), 1);
+         var producer = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
+      var control = new Control();
+      var runtime = graph.runtime(ledger, control);
+      var token = UUID.randomUUID().toString();
+      var local = new Local(root, graph.request.host().sdkDigest(), token);
+      var channel = new SamplingPump.Local(kafka.settings(), "", name -> fail("禁止外发"));
+      var mvc = MockMvcBuilders.standaloneSetup(new PreparationController(ledger, null, local,
+          new MockEnvironment(), Optional.empty(), Optional.of(runtime), Optional.of(channel))).build();
+      var response = invoke(mvc, token, "reserve", WorkerPreparationCodec.write(graph.request), 200);
+      var prepared = WorkerPreparationCodec.read(response.getResponse().getContentAsByteArray(), Prepared.class);
+      assertEquals(3, prepared.origins().size());
+      var storage = new SamplingChannel.Storage("plant", run, graph.request.command().plan().planFingerprint().value(),
+          admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
+          topics.topicId(log).get(15, SECONDS).toString(), 15000, null, 4, 16777216);
+
+      // 先获前三条 Kafka 追加确认，再按成员签发同窗截止。两组只改变整报是否携带非驱动端。
+      var rows = new int[][]{{1, 0, 10}, {2, 0, 40}, {1, 9000, 30}, {1, 5000, 20}};
+      var marks = new ArrayList<Mark>();
+      for (int i = 0; i < rows.length; i++) {
+        if (i == 3) {
+          long issued = System.currentTimeMillis();
+          for (var member : graph.request.assets().members()) marks.add(new Mark(member.value(), i, 10000,
+              issued, "cutoff-" + member.value()));
+        }
+        var row = rows[i];
+        var values = new LinkedHashMap<String, Double>();
+        values.put("de", (double) row[2]);
+        if (complete) values.put("nde", 18.0);
+        var raw = WorkerPreparationCodec.write(Map.of("deviceId", "D" + row[0], "timestamp", row[1], "properties", values));
+        assertEquals(i, producer.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS).offset());
+      }
+      var start = start(prepared, storage, topics.topicId(input).get(15, SECONDS).toString(), 1, marks);
+      control.accepted = start;
+      var body = WorkerPreparationCodec.write(start);
+      assertTrue(start.equals(WorkerPreparationCodec.read(body.getBytes(UTF_8), Start.class)));
+      invoke(mvc, null, "advance", body, 403);
+      var malformed = invoke(mvc, token, "advance", "{", 400);
+      assertInstanceOf(JacksonException.class, malformed.getResolvedException());
+      var invalid = invoke(mvc, token, "advance", body.replace("\"nextOffset\":4", "\"nextOffset\":0"), 400);
+      var cause = invalid.getResolvedException();
+      assertInstanceOf(JacksonException.class, cause);
+      assertInstanceOf(IllegalArgumentException.class, cause.getCause());
+      assertEquals("INVALID_EVENT_CHANNEL", cause.getCause().getMessage());
+      assertEquals(0, control.admissions);
+
+      var executed = invoke(mvc, token, "advance", body, complete ? 200 : 400);
+      assertTrue(control.admissions > 0);
+      if (!complete) {
+        var error = assertInstanceOf(WireException.class, executed.getResolvedException());
+        assertEquals("/properties/nde", error.diagnostic().location().jsonPointer());
+        assertEquals(DataStreamJsonCodec.class.getName(), error.getStackTrace()[0].getClassName());
+        assertEquals("parse", error.getStackTrace()[0].getMethodName());
+        assertEquals(0, control.registrations);
+        assertTrue(control.latest.isEmpty());
+        for (var writer : start.writers()) {
+          var binding = new KafkaBatchLog.Binding(storage.clusterId(), Uuid.fromString(storage.journalId()),
+              new TopicPartition(log, writer.index() * 2));
+          try (var reader = new KafkaBatchLog(kafka.settings(), binding)) {
+            reader.readCommitted(bytes -> fail("整报解析失败不得产生任何计算帧"));
+          }
+        }
+        System.out.println("event-http missing-nde status=400 admitted=true pointer=/properties/nde registered=0");
+        return;
+      }
+      var result = WorkerPreparationCodec.read(executed.getResponse().getContentAsByteArray(), EventChannel.Result.class);
+      assertEquals(start.digest(), result.request());
+      assertEquals(4, result.nextOffset());
+      assertEquals(1, result.late());
+      assertEquals(List.of(6L, 6L, 2L), result.stages().stream().map(SamplingChannel.Stage::next).toList());
+      assertEquals(14, control.registrations);
+      assertEquals(1, result.values().size());
+      var value = new EventRecordJsonCodec().decode(result.values().get(0));
+      assertEquals(26, ((PublicValue.DecimalValue) value.payload().values().get("mean")).value().intValueExact());
+      System.out.println("event-http dual-point status=200 admitted=true next=4 registered=14 stages=6/6/2 late=1 mean=26");
+    }
+  }
+
   @Test void nativeJournalAndTakeover(@TempDir Path root) throws Exception {
     Files.createDirectories(output);
     try (var kafka = new SchedulerKafka()) {
@@ -128,11 +250,7 @@ class EventGraphKafkaIT {
   private void run(SchedulerKafka kafka, Admin admin, Path root, boolean delayed) throws Exception {
     String input = "source-" + UUID.randomUUID(), log = "journal-" + UUID.randomUUID();
     String run = delayed ? "late" : "timely";
-    var topics = admin.createTopics(List.of(new NewTopic(input, 1, (short) 1)
-        .configs(Map.of("message.timestamp.type", "LogAppendTime")),
-        new NewTopic(log, 6, (short) 1)
-            .configs(Map.of("retention.ms", "-1", "retention.bytes", "-1", "cleanup.policy", "delete"))));
-    topics.all().get(30, SECONDS);
+    var topics = createTopics(admin, input, log);
     var topicId = topics.topicId(input).get(15, SECONDS).toString();
     var control = new Control();
     try (var graph = new EventGraphFixture(root, KafkaPointReader.sourceIdentity(admin, input), run)) {

@@ -30,10 +30,17 @@ public final class EventGraphFixture implements AutoCloseable {
   public final Reserve request;
 
   public EventGraphFixture(Path root, Identity origin, String run) throws Exception {
+    this(root, origin, run, false);
+  }
+
+  /** 双端温度流同时声明 de、nde，窗口资产仍只绑定驱动端。旧用例保留原单点契约。 */
+  public EventGraphFixture(Path root, Identity origin, String run, boolean dual) throws Exception {
     this.root = root;
     catalog = new FixtureCatalog(root, AVAILABLE, "event");
-    var point = new PointField("properties.de", id("temperature"), ValueType.Primitive.FLOAT64, "℃");
-    var stream = new DataStreamContract(1, new StreamRef(SPACE, origin, id("pumps"), REV, REV), List.of(point));
+    var point = new PointField("properties.de", id(dual ? "de" : "temperature"), ValueType.Primitive.FLOAT64, "℃");
+    var fields = dual ? List.of(point, new PointField("properties.nde", id("nde"), ValueType.Primitive.FLOAT64, "℃"))
+        : List.of(point);
+    var stream = new DataStreamContract(1, new StreamRef(SPACE, origin, id("pumps"), REV, REV), fields);
     var template = new AssetBindingSnapshot.TemplatePoint(id("pump.temp"), point.pointCode(), point.type(), point.unit());
     var keys = List.of(id("P101"), id("P102"));
     var links = new HashMap<Identity, AssetBindingSnapshot.Binding>();
@@ -78,7 +85,7 @@ public final class EventGraphFixture implements AutoCloseable {
     return runtime(ledger, control).events();
   }
 
-  RuntimeSamplingSession runtime(PreparationLedger ledger, RuntimeAccess.Control control) throws Exception {
+  public RuntimeSamplingSession runtime(PreparationLedger ledger, RuntimeAccess.Control control) throws Exception {
     var command = request.command();
     var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
         UUID.randomUUID().toString(), Duration.ofSeconds(10));
