@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {locateSampling,readSampling,samplingReceipt} from '../../src/run/sampling-publication.js';
-import {runAssessment} from '../../src/home/run-summary.js';
+import {emptyFilters,filterRuns,focusCounts,runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
+import {checkProjection} from '../../src/run/diagnostics.js';
+import {projection} from '../run-fixture.mjs';
 
 const plan={graphId:'pump',graphRevision:'1',planFingerprint:'sha256:'+'c'.repeat(64)};
 const receipt={...plan,action:'START',requestId:'launch',instance:'RUNNING',effectiveOperation:'run-1',
@@ -11,6 +13,23 @@ const version={graphRevision:'1',planFingerprint:plan.planFingerprint,id:'releas
 const current={graphId:'pump',published:version,run:{...version,id:'instance'},operationId:'run-1',
   instance:'RUNNING',controlRevision:'2',ownerEpoch:'1',actions:[]};
 const row={...plan,operationId:'run-1',groupId:'G1',version:'V1',controlRevision:'2',ownerEpoch:'1',instance:'RUNNING'};
+test('受管中断单列，不能混入运行中计数，缺少受管决定或带旧曲线的响应不可信',()=>{
+  const data=projection();
+  const stopped={...data.items[0],cause:'MANAGED_INTERRUPTED',calculation:'INTERRUPTED',
+    managedRevision:'2',actions:['STOP'],history:[],frames:[]};
+  data.items=[stopped];
+  checkProjection('plant',data);
+  const summary=summarizeRuns(data.items,true,20);
+  assert.equal(summary.counts.issue,1);
+  assert.equal(focusCounts(summary.rows).running,0);
+  for(const instance of ['RUNNING','INTERRUPTED']){
+    assert.equal(filterRuns(summary.rows,{...emptyFilters(),instance},'','').length,Number(instance==='INTERRUPTED'));
+  }
+  assert.equal(runAssessment(stopped,false).expired,true);
+  for(const invalid of [{actions:['RESUME']},{managedRevision:null},{stageCurve:{}},{calculation:'WAITING'}]){
+    assert.throws(()=>checkProjection('plant',{...data,items:[{...stopped,...invalid}]}));
+  }
+});
 function api(responses,calls=[]){
   return {space:'plant',client:{
     checked:async(work,check)=>check(await work),

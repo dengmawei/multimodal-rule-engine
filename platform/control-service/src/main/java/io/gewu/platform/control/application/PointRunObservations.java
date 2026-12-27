@@ -78,6 +78,7 @@ public final class PointRunObservations {
 
   private final PointSessions sessions;
   private final SamplingLifecycle sampling;
+  private final ManagedSamplingObservations managed;
   private final DiagnosticCapture captures;
   private final StageObservations stages;
 
@@ -98,6 +99,13 @@ public final class PointRunObservations {
 
   public PointRunObservations(BiFunction<String, String, Viewer> authorize, PointSessions sessions,
                               SamplingLifecycle sampling, DiagnosticCapture captures) {
+    this(authorize, sessions, sampling, captures, null);
+  }
+
+  public PointRunObservations(BiFunction<String, String, Viewer> authorize, PointSessions sessions,
+                              SamplingLifecycle sampling, DiagnosticCapture captures,
+                              ManagedSamplingObservations managed) {
+    this.managed = managed;
     this.captures = captures;
     this.stages = new StageObservations(authorize, captures);
     this.sampling = sampling;
@@ -195,7 +203,8 @@ public final class PointRunObservations {
     }
     if (sessions != null) rows.addAll(sessions.observations(bearer, scope));
     if (sampling != null) rows.addAll(sampling.observations(bearer, scope,
-        captures != null && captures.allowed(bearer, viewer)));
+        captures != null && captures.allowed(bearer, viewer),
+        managed == null ? null : managed.batch(viewer)));
     if (rows.size() > 128) throw new RunStartException("OBSERVATION_LIMIT", 503);
     rows.sort(Comparator.comparing((Map<String, Object> item) -> item.get("operationId").toString())
         .thenComparing(item -> item.get("groupId").toString()));

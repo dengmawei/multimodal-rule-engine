@@ -1,5 +1,5 @@
 <script setup>
-import {computed,onBeforeUnmount,ref,shallowRef} from 'vue';
+import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {readFailure} from '../shared/interaction.js';
 import {readStages} from './stage-progress.js';
 import {formatCount} from './backlog.js';
@@ -62,6 +62,20 @@ function backupLabel(backup) {
   const label=({ENABLED:'已启用',DISABLED:'未启用',RETRYING:'重试中',CONFLICT:'冲突'})[state]??'状态未知';
   return label+' · 最近提交 '+(committedAt==null?'未提供':new Date(committedAt).toISOString());
 }
+// 撤权后旧分段可能尚未回收。只在同一运行、图修订与版本已明确中断时撤下该快照。
+watch([result,()=>props.monitor.data],([data,snapshot])=>{
+  if(!data)return;
+  const stopped=snapshot?.items.some(row=>row.cause==='MANAGED_INTERRUPTED'&&row.operationId===data.id&&
+    data.curves.some(c=>{
+      const {window,compute}=c.samples[0].entry.progress;
+      return compute.version===row.version&&window.context.graph.graphId===row.graphId&&
+        window.context.graph.graphRevision===row.graphRevision;
+    }));
+  if(stopped){
+    clear();
+    error.value='受管计算已中断，已撤下中断前的分段快照。';
+  }
+});
 onBeforeUnmount(clear);
 </script>
 <template>

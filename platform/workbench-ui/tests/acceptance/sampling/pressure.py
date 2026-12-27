@@ -34,6 +34,8 @@ class Review(Environment):
 
     def start(self, name, command, listen=None, extra=None, cwd=None):
         child = super().start(name, command, listen, extra, cwd)
+        if name == "control-service":
+            self.control = child
         if listen:
             if name in self.ports:
                 check(self.ports[name] == listen, "service address changed")
@@ -156,7 +158,7 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--managed", action="store_true", default=False)
 mode.add_argument("--channel", action="store_true")
 args = parser.parse_args()
-prefix = "sampling-revoke-" if args.channel else "sampling-signed-" if args.managed else "sampling-live-"
+prefix = "sampling-parent-" if args.channel else "sampling-signed-" if args.managed else "sampling-live-"
 out = ui / "node_modules" / (prefix + os.urandom(5).hex())
 out.mkdir()
 print(out.name, flush=True)
@@ -180,10 +182,17 @@ with tempfile.TemporaryDirectory(dir=Path(os.environ["LOCALAPPDATA"]) / "Temp") 
             check(env.facts["revoked"] == dict(result="INTERRUPTED", original="START",
                                               blocked=env.receipts["blocked"]["code"]), "revoked state")
             env.browser("revoked")
+            # 同一隔离数据库和授权配置，重启本轮控制服务。不得重新签发或重建分段观测。
+            previous = env.control
+            sampling.stop(previous)
+            env.start("control-service", previous.args, env.ports["control-service"],
+                      cwd=env.root / "control-service")
+            check(previous.poll() is not None and env.control is not previous, "restart failed")
+            env.browser("restarted")
             puts = (env.root / "A/put-requests.log").read_bytes()
             check(puts == env.before_stop and len(puts.splitlines()) == 2, "new PUT after revoke")
             save("stopped.json", dict(revoked=env.facts["revoked"], decision=env.receipts["revoke"],
-                                      script=env.calls, unchangedPuts=len(puts.splitlines())))
+                                      script=env.calls, unchangedPuts=len(puts.splitlines()), controlRestarted=True))
         else:
             save("services.json", dict(env.facts, script=env.calls, receipts=env.receipts))
             env.browser("approved")

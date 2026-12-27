@@ -907,6 +907,45 @@ test('采样查证 只读原计划，失权、错修订与旧实例均不能复�
   expect(state.posts).toEqual([]);
 });
 
+test('受管中断 刷新撤下同版本旧曲线，保留父级停止，未授权时不补操作',async({page})=>{
+  const data=structuredClone(stageSample);
+  for(const {progress:p} of data.items){
+    p.window.context.graph.spaceId=p.compute.spaceId='plant';
+    for(const a of p.window.attempts)a.original.spaceId='plant';
+    p.source=p.backup=null;
+  }
+  let interrupted=false,writable=true;
+  state.project=payload=>{
+    const item=payload.items[0];
+    payload.items=[{...item,operationId:'replay',runScope:'replay',graphId:'temperature',graphRevision:'8',
+      version:'v1',latestVersion:'v1',eventId:null,nodeId:null,waitMillis:null,actions:writable?['STOP']:[],
+      history:[],frames:[],queues:[],deliveries:[],recovery:[],sources:[],members:[],nodes:[],edges:[],
+      cause:'WAITING_INPUT',calculation:'WAITING',delivery:'NONE',commit:'NONE',
+      ...(interrupted?{calculation:'INTERRUPTED',cause:'MANAGED_INTERRUPTED',managedRevision:'2'}:{})}];
+  };
+  await page.route('**/runs/replay/progress?**',route=>route.fulfill({json:data}));
+  await login(page);
+  const panel=page.getByRole('region',{name:'运行阶段查询'});
+  await panel.getByLabel('分段观测运行 ID').fill('replay');
+  await button(panel,'查询分段进度').click();
+  await expect(panel.getByRole('slider')).toHaveCount(1);
+  await expect(rows(page)).toContainText('等待输入');
+  interrupted=true;
+  await button(page,'刷新观测').click();
+  await expect(rows(page)).toContainText('受管计算已中断');
+  await expect(panel.getByRole('slider')).toHaveCount(0);
+  await button(panel,'查询分段进度').click();
+  await expect(panel).toContainText('已撤下中断前的分段快照');
+  await expect(panel.getByRole('slider')).toHaveCount(0);
+  await rows(page).click();
+  await expect(button(page,'停止规则')).toBeEnabled();
+  await expect(page.getByRole('region',{name:'运行诊断',exact:true})).toContainText('受管计算已中断');
+  writable=false;
+  await button(page,'刷新观测').click();
+  await expect(button(page,'停止规则')).toHaveCount(0);
+  expect(state.posts).toEqual([]);
+});
+
 test('采样查证 分段头与目标累计按时刻读取，缺测保留空值，失权清空',async({page})=>{
   const data=structuredClone(stageSample);
   for(const {progress:p} of data.items){

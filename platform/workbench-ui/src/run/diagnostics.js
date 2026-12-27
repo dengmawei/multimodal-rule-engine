@@ -2,6 +2,7 @@ import {identity,revision} from '../preview/wire-values.js';
 import {checkContinuity,continuityLimit} from './continuity.js';
 
 export const causes = {
+  MANAGED_INTERRUPTED:'受管计算已中断',
   MISSING:'缺少成员', PENDING:'等待发布', UNKNOWN:'回执待确认', FAILED:'执行失败',
   REJECTED:'目标拒绝', CONFLICT:'回执冲突',
   BACKPRESSURE:'阶段积压', UNCONFIRMED:'提交待核实', GAP:'恢复材料不足'
@@ -239,6 +240,12 @@ export function checkProjection(space,data,previous) {
     revision(row.ownerEpoch);
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
+    if(row.cause==='MANAGED_INTERRUPTED'||row.managedRevision!=null){
+      // 受管修订与父级命令修订独立。中断行不得携带旧帧、旧曲线或继续计算的动作。
+      requireValid(row.cause==='MANAGED_INTERRUPTED'&&row.calculation==='INTERRUPTED'&&
+        revision(row.managedRevision)>0n&&row.actions.every(a=>a==='STOP')&&
+        !row.eventExpired&&!row.history.length&&!row.frames.length&&!row.stageCurve);
+    }
     const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
     if(old?.runScope===row.runScope&&Object.hasOwn(old,'managedTransfer'))
       requireValid(Object.hasOwn(row,'managedTransfer'));

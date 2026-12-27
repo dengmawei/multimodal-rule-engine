@@ -114,6 +114,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
     </p>
     <p v-else-if="notice" role="alert" class="obs-warning">{{notice}}</p>
     <template v-if="replaced">
+      <p v-if="assessment.interrupted" class="obs-warning">{{assessment.title}} · {{assessment.reason}}</p>
       <button v-if="m.phase==='LIVE'&&!assessment.expired" class="text-button"
         @click="navigate('run',runTarget(current))">查看该运行最新观测</button>
     </template>
@@ -134,7 +135,8 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       </div>
       <div v-if="assessment.expired" class="obs-states">当前状态未知，以下仅供核对快照。</div>
       <div v-else class="obs-line obs-states">
-        <span>实例 <b>{{label(row.instance)}}</b></span><span>计算 <b>{{label(row.calculation)}}</b></span>
+        <span>{{assessment.interrupted?'父实例':'实例'}} <b>{{label(row.instance)}}</b></span>
+        <span>{{assessment.interrupted?'受管':'计算'}} <b>{{label(row.calculation)}}</b></span>
         <span>提交 <b>{{label(row.commit)}}</b></span><span>交付 <b>{{deliveryLabel(row.delivery)}}</b></span>
       </div>
       <div v-if="!assessment.expired" class="obs-line">
@@ -147,6 +149,7 @@ watch([canvas,selected],()=>canvas.value?.locate(selected.value),{flush:'post'})
       <small v-if="row.eventId" class="mono">事件 {{row.eventId}}</small>
       <p v-if="curve?.invalid" class="obs-warning">分段数据无法核对，请刷新观测。</p>
       <StageProgress v-else-if="curve" :key="curve.key" :curve="curve" :selected="selected" @locate="locateStage"/>
+      <small v-else-if="assessment.interrupted">中断前的分段读数不能代表当前进度。</small>
       <small v-else-if="!assessment.expired">
         {{row.cause==='MISSING'?'缺少依据。':row.nodes.some(n=>n.state==='WAITING_PERIOD')?'业务等待，尚未到周期。':''}}
         当前摘要未提供分段曲线，可返回总览按运行 ID 单独查询阶段进度。

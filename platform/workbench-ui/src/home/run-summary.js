@@ -30,6 +30,11 @@ function corroborated(row,node) {
 export function runAssessment(row,fresh) {
   if (!fresh || row.eventExpired) return {kind:'unknown',title:'状态未知',expired:true};
   if (row.cause==='NONE') return {kind:'none',title:causeLabel(row)};
+  // 已获准的控制决定独立于节点和分段观测，不能从阶段缺失反推撤权。
+  if(row.cause==='MANAGED_INTERRUPTED'&&row.calculation==='INTERRUPTED'&&row.managedRevision){
+    return {kind:'issue',title:causeLabel(row),interrupted:true,
+      reason:'受管修订 '+row.managedRevision+' · 写权已撤回，原责任仍保留'};
+  }
   // Worker 已确认接管但还没有分区帧。等待输入不证明已有计算、交付或阶段读数。
   if(row.cause==='WAITING_INPUT'&&row.instance==='RUNNING'&&row.calculation==='WAITING'&&
     row.commit==='NONE'&&row.delivery==='NONE'&&!row.frames.length&&!row.deliveries.length){
@@ -63,7 +68,7 @@ export const focusRanges={
 export function inRange({row,assessment},range) {
   switch(range) {
     case 'all': return true;
-    case 'running': return !assessment.expired && row.instance==='RUNNING';
+    case 'running': return !assessment.expired && !assessment.interrupted && row.instance==='RUNNING';
     case 'missing': return assessment.kind==='issue' && row.cause==='MISSING';
     case 'receipt': return assessment.kind==='issue' && row.cause==='UNKNOWN';
     default: return assessment.kind===range;
@@ -104,7 +109,7 @@ export function filterRuns(rows,{range,instance,target,from,until},query,cause) 
     const {row,assessment}=entry;
     if (!inRange(entry,range)) return false;
     if (cause && (assessment.kind!=='issue'||row.cause!==cause)) return false;
-    if (instance && (assessment.expired||row.instance!==instance)) return false;
+    if (instance && (assessment.expired||(assessment.interrupted?'INTERRUPTED':row.instance)!==instance)) return false;
     // 目标与交付首因须落在同一条责任上，不能把 A 的未知回执算给已确认的 B。
     if (target) {
       const requireCause=(cause||range==='receipt'||range==='issue') && deliveryCauses.has(row.cause);

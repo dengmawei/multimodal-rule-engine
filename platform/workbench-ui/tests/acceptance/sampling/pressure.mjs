@@ -7,7 +7,7 @@ const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,progress:r
   attempts:probed}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+port;
 const approved=phase==='approved';
-const revoked=phase==='revoked';
+const revoked=phase==='revoked'||phase==='restarted';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report={chrome:browser.version(),node:process.version,phase,calls:[],errors:[]};
 
@@ -102,10 +102,26 @@ try{
     // 从新连接重读原 START 与撤权决定。历史决定、当前受管状态和父运行摘要各自保留。
     const rule='stage-planner-v1',id=plan.operationId;
     const path=control+'/rules/'+rule+'/managed-runs/'+id;
-    const parent=(await snapshot.json()).items.filter(r=>r.operationId===id);
-    assert.equal(parent.length,1);
-    assert.equal(parent[0].version,plan.version);
-    report.parent={id,version:parent[0].version,instance:parent[0].instance,cause:parent[0].cause};
+    async function interrupted(response){
+      assert.equal(response.status(),200);
+      const parent=(await response.json()).items.filter(r=>r.operationId===id);
+      assert.equal(parent.length,1);
+      const [row]=parent;
+      assert.deepEqual([row.graphId,row.graphRevision,row.planFingerprint,row.version,row.instance,row.controlRevision],
+        [graph,revision,plan.planFingerprint,plan.version,'RUNNING','2']);
+      assert.deepEqual([row.calculation,row.cause,row.managedRevision,row.actions],
+        ['INTERRUPTED','MANAGED_INTERRUPTED','2',['STOP']]);
+      assert.ok(!row.stageCurve&&!row.eventExpired&&!row.frames.length&&!row.history.length);
+      return row;
+    }
+    report.parent=await interrupted(snapshot);
+    const item=page.locator('button.obs-row').filter({hasText:id});
+    await expect(item).toContainText('受管计算已中断');
+    await expect(item).toContainText('父实例 · 运行中');
+    await expect(item).not.toContainText('等待输入');
+    const [refresh]=await Promise.all([read(control+'/runs'),button(page,'刷新观测').click()]);
+    report.refreshed=await interrupted(refresh);
+    await item.screenshot({path:out+'/'+phase+'-summary.png'});
     await page.getByText('受管运行与原命令查证',{exact:true}).click();
     const managed=page.getByRole('region',{name:'受管运行查证'});
     await managed.getByLabel('规则标识').fill(rule);
@@ -136,7 +152,7 @@ try{
       await expect(button(managed,'确认受管命令')).toBeDisabled();
       report[key]=original;
       report.current=current;
-      await managed.screenshot({path:out+'/after-'+key+'.png'});
+      await managed.screenshot({path:out+'/'+phase+'-'+key+'.png'});
     }
     const stages=page.getByRole('region',{name:'运行阶段查询'});
     await stages.getByLabel('分段观测运行 ID').fill(id);
@@ -144,7 +160,7 @@ try{
       button(stages,'查询分段进度').click()]);
     const after=await res.json();
     report.progress={status:res.status(),code:after.code};
-    // 观察登记在撤权事务外回收。回收前只允许同一旧快照，回收后必须明确不可用。
+    // 观察登记在撤权事务外回收。即使旧快照仍可读取，也不能覆盖已确认的中断。
     if(res.status()===404){
       assert.equal(after.code,'POINT_OBSERVATION_NOT_FOUND');
       await expect(stages).toContainText('未找到可见的运行或异常');
@@ -152,10 +168,23 @@ try{
     }else{
       assert.equal(res.status(),200);
       assert.deepEqual(after,recorded);
-      await expect(stages).toContainText('独立分段快照');
+      await expect(stages).toContainText('已撤下中断前的分段快照');
       report.progress.unchanged=true;
     }
-    await stages.screenshot({path:out+'/after-progress.png'});
+    await expect(stages.getByRole('slider')).toHaveCount(0);
+    await stages.screenshot({path:out+'/'+phase+'-progress.png'});
+    await item.click();
+    const detail=page.getByRole('region',{name:'运行诊断',exact:true});
+    await expect(detail).toContainText('受管计算已中断');
+    await expect(detail).toContainText('受管修订 2');
+    await expect(detail).not.toContainText('等待输入');
+    await expect(detail.getByRole('slider')).toHaveCount(0);
+    await expect(button(page,'停止规则')).toBeEnabled();
+    await expect(page.getByRole('button',{name:/暂停规则|恢复规则|切换版本|回退版本/})).toHaveCount(0);
+    await detail.screenshot({path:out+'/'+phase+'-detail.png'});
+    await button(detail,'返回运行总览').click();
+    await expect(item).toBeFocused();
+    await expect(item).toContainText('受管计算已中断');
   }else if(!approved){
     const [response]=await Promise.all([read(release),query.click()]);
     report.denial=(await response.json()).code;
@@ -175,6 +204,10 @@ try{
     report.observation=Object.fromEntries(fields.map(k=>[k,row[k]]));
     assert.equal(row.version,version);
     assert.equal(row.instance,'RUNNING');
+    assert.equal(row.cause,'WAITING_INPUT');
+    assert.equal(row.calculation,'WAITING');
+    assert.equal(row.managedRevision,undefined);
+    assert.ok(row.actions.includes('STOP'));
     assert.equal(row.graphRevision,revision);
     assert.equal(row.planFingerprint,planFingerprint);
     assert.equal(row.commit,'NONE');

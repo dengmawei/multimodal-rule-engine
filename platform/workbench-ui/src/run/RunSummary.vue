@@ -24,7 +24,7 @@ const filters=ref(emptyFilters()),pins=ref(false),visitOrigin=ref('');
 const visits=runVisits(m);
 const list=ref(null),links=ref(null);
 const showingStages=ref(false);
-const instances=['RUNNING','PAUSED','STOPPED','FAILED'];
+const instances=['RUNNING','INTERRUPTED','PAUSED','STOPPED','FAILED'];
 const targets=computed(()=>[...new Set([filters.value.target,
   ...(m.data?.items??[]).flatMap(row=>row.deliveries.map(d=>d.targetId))].filter(Boolean))].sort());
 
@@ -187,7 +187,7 @@ function threshold(event) {
             <small v-else>最新发布版 {{row.latestVersion??'未知'}}</small>
             <small v-if="!assessment.expired&&row.stageCurve">{{progress(row)}}</small></span>
           <template v-if="!assessment.expired">
-            <span data-label="实例">{{label(row.instance)}}</span>
+            <span data-label="实例">{{assessment.interrupted?'父实例 · ':''}}{{label(row.instance)}}</span>
             <span data-label="计算进度">{{label(row.calculation)}}
               <small v-if="assessment.kind==='issue'&&row.cause==='MISSING'">{{memberFacts(row.members)}}</small>
             </span>

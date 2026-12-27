@@ -191,6 +191,11 @@ public final class SamplingLifecycle {
   }
 
   List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer, boolean allowed) {
+    return observations(bearer, viewer, allowed, null);
+  }
+
+  List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer, boolean allowed,
+                                         ManagedSamplingObservations.Batch managed) {
     if (!space.equals(viewer.space())) return List.of();
     var scope = new Scope(viewer.tenant(), viewer.org(), space, viewer.service());
     boolean writable;
@@ -231,7 +236,10 @@ public final class SamplingLifecycle {
       row.put("delivery", "NONE");
       for (var field : List.of("changes", "history", "nodes", "edges", "members", "queues", "sources",
           "deliveries", "frames", "recovery")) row.put(field, List.of());
-      if (head.gate == null || expired || EventPlan.uses(ExecutionPlanCodec.read(run.frozen()))) {
+      var plan = ExecutionPlanCodec.read(run.frozen());
+      // 只取父运行冻结的规则，不使用业务图名或当前发布版。保留尚未混入旧帧的父级摘要。
+      if (managed != null) managed.include(plan.rules(), row, run.revision(), run.fingerprint());
+      if (head.gate == null || expired || EventPlan.uses(plan)) {
         if (expired) row.put("eventExpired", true);
         rows.add(row);
         continue;
@@ -257,6 +265,7 @@ public final class SamplingLifecycle {
     }
     // 所有远端读取完成后批量复核，避免在每一条运行记录上单独回查控制库。
     if (!observed.isEmpty() && !new HashSet<>(db.runs(space)).containsAll(observed)) throw conflict();
+    if (managed != null) managed.apply(rows);
     return rows;
   }
 
