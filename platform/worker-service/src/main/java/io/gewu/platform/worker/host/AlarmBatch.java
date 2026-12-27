@@ -27,13 +27,16 @@ record AlarmBatch(Boundary upstream, Frame marker, List<Item> items) {
     var group = new BusinessKey(new Identity("groups"), request.ref().groupId());
     int index = AlarmPlan.IDS.indexOf(receiver.stageId().value());
     if (index < 1 || !ref.equals(proof.requested()) || proof.outcome() != Outcome.COMMITTED
+        || !origin.spaceId().equals(request.ref().spaceId()) || !origin.version().equals(request.version())
+        || !origin.runScope().value().equals(request.command().runScope())
         || !origin.stageId().value().equals(AlarmPlan.IDS.get(index - 1))
         || !origin.partitionId().value().equals("p0")
         || !receiver.equals(new Partition(origin.spaceId(), origin.runScope(), origin.version(),
             receiver.stageId(), origin.partitionId()))
         || !marker.subject().equals(group.value()) || marker.marker() == null
+        || frame.calculations().isEmpty()
         || !frame.calculations().get(0).key().equals(group)
-        || !frame.calculations().get(0).triggerId().equals(trigger(marker))
+        || !trigger(marker).equals(frame.calculations().get(0).triggerId())
         || frame.handoffs().size() != frame.calculations().stream().mapToInt(c -> c.results().size()).sum())
       throw new SecurityException("ALARM_TRANSFER_MISMATCH");
 

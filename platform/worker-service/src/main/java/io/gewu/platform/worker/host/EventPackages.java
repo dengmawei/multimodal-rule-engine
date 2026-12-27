@@ -128,14 +128,15 @@ public final class EventPackages implements AutoCloseable {
 
   EventRecord connect(EventRecord record) {
     new EventRecordJsonCodec().requireContract(record, node(0).outputContracts().get("out"));
+    String invalid = AlarmPlan.uses(plan) ? "ALARM_SOURCE_INVALID" : "WINDOW_SOURCE_INVALID";
     var outputs = new ArrayList<OutputRecord>();
     try (var scope = new PluginInvocationScope(connector.getClass().getClassLoader())) {
       connector.onEvent(new InputEvent("connector", record), (port, value) -> {
-        if (!"out".equals(port) || !outputs.isEmpty()) throw new IllegalArgumentException("WINDOW_SOURCE_INVALID");
+        if (!"out".equals(port) || !outputs.isEmpty()) throw new IllegalArgumentException(invalid);
         outputs.add(value);
       });
     }
-    if (!outputs.equals(List.of(record.value()))) throw new IllegalArgumentException("WINDOW_SOURCE_INVALID");
+    if (!outputs.equals(List.of(record.value()))) throw new IllegalArgumentException(invalid);
     return record;
   }
 
