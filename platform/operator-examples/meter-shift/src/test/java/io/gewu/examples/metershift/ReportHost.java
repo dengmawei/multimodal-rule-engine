@@ -89,8 +89,13 @@ final class ReportHost implements ManagedCallbacks.Host, AutoCloseable {
   static Map<Identity, ResourceSnapshot> resources(ProductionCalendar calendar, CalendarSegment... parts) {
     var point = new MeteringScope.Point(id("M01"), MeteringScope.Direction.IMPORT, "kWh",
         MeteringScope.MultiplierOwner.SOURCE, BigDecimal.TEN, Set.of(id("plant")), true, Set.of());
+    return resources(List.of(point), calendar, parts);
+  }
+
+  static Map<Identity, ResourceSnapshot> resources(List<MeteringScope.Point> points, ProductionCalendar calendar,
+                                                    CalendarSegment... parts) {
     var ref = new AssetResourceRef(id("plant"), AssetResourceRef.Kind.METERING_SCOPE, SCOPE, new Revision("1"));
-    var body = CODEC.writeScope(new MeteringScope(ref, 0, 2_000_000_000_000L, List.of(point)));
+    var body = CODEC.writeScope(new MeteringScope(ref, 0, 2_000_000_000_000L, points));
     var scope = new ResourceSnapshot(SCOPE, ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
         PackageDigest.ofBytes(body.getBytes(UTF_8)), CONFIG.canonicalize(body).value(), Set.of("read"));
 
