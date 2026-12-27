@@ -1,0 +1,458 @@
+package io.gewu.platform.worker.commit;
+
+import static io.gewu.platform.worker.delivery.TargetDelivery.Operation.*;
+import static io.gewu.platform.worker.host.SamplingGraphFixture.id;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sun.net.httpserver.*;
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.RuntimeCommit.*;
+import io.gewu.platform.json.*;
+import io.gewu.platform.plan.*;
+import io.gewu.platform.worker.delivery.*;
+import io.gewu.platform.worker.host.*;
+import io.gewu.platform.worker.host.RuntimeSamplingStage.Binding;
+import io.gewu.platform.worker.ingress.*;
+import io.gewu.platform.worker.ingress.SharedIngress.*;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.producer.*;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 独占回环 Kafka 和 HTTP。控制头、会话权限、安装目录与接管时钟受控，计算、归档、重放及外发走真实实现。 */
+class RuntimeSamplingGraphKafkaIT {
+  private static final RuntimeJsonCodec CODEC = new RuntimeJsonCodec();
+  private static final JsonMapper JSON = new JsonMapper();
+  private static final Identity CHANNEL = id("accepted");
+  private static final TargetDelivery.Limits CAPACITY = new TargetDelivery.Limits(16, 65536);
+  private static final List<Long> TIMES = List.of(1000L, 3000L, 4000L, 6000L, 8000L);
+  private static final Map<String, List<Double>> EXPECTED = Map.of(
+      "point", List.of(.70, .80, .75, .75, .85), "each", List.of(.70, .80, .75, .75, .85), "change", List.of(.70, .80, .75, .85), "period", List.of(.75, .85));
+  private final List<String> evidence = new ArrayList<>();
+  private final Map<String, Lane> lanes = new LinkedHashMap<>();
+  private final List<Request> requests = new CopyOnWriteArrayList<>();
+  private final Map<Identity, String> points = new LinkedHashMap<>();
+  private final Set<Identity> effects = new HashSet<>();
+  private final List<PartitionBatch> ingressAttempts = new ArrayList<>();
+  private SchedulerKafka broker;
+  private HttpServer peer;
+  private SamplingGraphFixture fixture;
+  private RuntimeDelivery lost;
+  private long now;
+
+  private record Request(String method, String target, String effect, String attempt, String digest, String body) {}
+
+  private void receive(HttpExchange exchange) throws IOException {
+    try (exchange) {
+      var headers = exchange.getRequestHeaders();
+      var row = new Request(exchange.getRequestMethod(), headers.getFirst("X-Gewu-Target-Id"),
+          exchange.getRequestURI().getPath().substring("/effects/".length()), headers.getFirst("X-Gewu-Attempt-Id"),
+          headers.getFirst("X-Gewu-Effect-Digest"), new String(exchange.getRequestBody().readAllBytes(), UTF_8));
+      requests.add(row);
+      if (row.target().equals("change") && requests.stream().filter(r -> r.target().equals("change")).count() == 1) {
+        exchange.sendResponseHeaders(204, -1);
+        return;
+      }
+      if (row.method().equals("GET") && requests.stream().noneMatch(prior -> prior.method().equals("PUT")
+          && prior.target().equals(row.target()) && prior.effect().equals(row.effect())
+          && prior.attempt().equals(row.attempt()) && prior.digest().equals(row.digest()))) {
+        exchange.sendResponseHeaders(404, -1);
+        return;
+      }
+
+      var bytes = WorkerPreparationCodec.write(Map.of("targetId", row.target(), "effectId", row.effect(),
+          "payloadDigest", row.digest(), "receiptId", "receipt-" + requests.size())).getBytes(UTF_8);
+      exchange.getResponseHeaders().set("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, bytes.length);
+      exchange.getResponseBody().write(bytes);
+    }
+  }
+
+  /** 点接收器只验证真实包的点正文和原尝试。正式点库与依赖授权由联验宿主提供。 */
+  private final class PointReceiver implements DeliveryEndpoint {
+    @Override public ResultDelivery.Target target() { return new ResultDelivery.Target(id("point"), new Revision("7")); }
+
+    @Override public Evidence write(DeliveryJournal.Responsibility item, RuntimeDelivery attempt,
+                                    byte[] payload, Runnable authorize) {
+      authorize.run();
+      assertEquals(target().targetId(), item.target().targetId());
+      var body = JSON.readTree(payload);
+      assertEquals("VALUE", body.path("kind").stringValue());
+      assertEquals("P101", body.path("objectId").stringValue());
+      assertEquals("point", body.path("nodeId").stringValue());
+      assertEquals(item.outputId().value(), body.path("outputId").stringValue());
+      assertNull(points.putIfAbsent(attempt.effectId(), new String(payload, UTF_8)));
+      return new Evidence(Finding.CONFIRMED, id(body.path("updateId").stringValue()));
+    }
+
+    @Override public Evidence lookup(DeliveryJournal.Responsibility item, RuntimeDelivery attempt, Runnable authorize) {
+      return fail("没有未决点请求");
+    }
+  }
+
+  private final class Lane implements RuntimeJournal.Access, DeliveryJournal.Access, TargetDelivery.Access {
+    final String name;
+    final KafkaBatchLog.Binding computation;
+    final KafkaBatchLog.Binding receipts;
+    final RuntimeArchive archive;
+    final Authority origin;
+    final DeliveryJournal.Binding target;
+    Authority owner;
+    RuntimeCommit intent;
+    boolean revoked;
+    boolean fault;
+    long deliveryEpoch;
+    RuntimeJournal journal;
+    Binding binding;
+
+    Lane(PartitionCommit.Partition p, Path root) throws Exception {
+      name = p.stageId().value();
+      var id = new Partition(p.spaceId(), p.runScope(), p.version(), p.stageId(), p.partitionId());
+      var digest = fixture.digest(name);
+      // 夹具只控制状态格式声明。每次重新装配仍要复核计划、SDK、精确包和实际状态。
+      var format = new CodecRef(digest, new Manifest.Codec("sampling", "PUBLIC_VALUE_CODEC_V1",
+          WorkerPreparationCodec.class.getName(), "2", new PackagePath("sampling.json")), digest);
+      var start = new Boundary(id, 0, 0, PackageDigest.ofBytes(WorkerPreparationCodec.write(id).getBytes(UTF_8)));
+      origin = new Authority(start, 1, id(name + "-one"), Map.of(CHANNEL, 0L), format, null);
+      owner = origin;
+      archive = new RuntimeArchive(Files.createDirectory(root.resolve(name)), WorkerPreparationCodec.MAX_BYTES);
+      computation = broker.newLog();
+      receipts = EXPECTED.containsKey(name) ? broker.newLog() : null;
+      target = receipts == null ? null : new DeliveryJournal.Binding(id, id("calc"), id("row"), id(name), new Revision("7"));
+      fault = name.equals("period");
+      evidence.add(name + " compute=" + computation + " delivery=" + receipts);
+    }
+
+    @Override public void check(Authority actual) {
+      if (revoked || !owner.equals(actual)) throw new SecurityException("FENCED_WRITER");
+    }
+
+    @Override public void reserve(Authority before, RuntimeCommit frame) {
+      check(before);
+      assertNull(intent);
+      frame.requireAppend(before);
+      intent = frame;
+    }
+
+    @Override public void settle(Authority before, Lookup proof) {
+      check(before);
+      assertEquals(CODEC.reference(intent), proof.requested());
+      assertEquals(Outcome.COMMITTED, proof.outcome());
+      if (fault && intent.inputs().isEmpty()) {
+        fault = false;
+        throw new IllegalStateException("INJECTED_AFTER_KAFKA");
+      }
+      var positions = new HashMap<>(before.nextPositions());
+      intent.inputs().forEach(input -> positions.put(input.channelId(), input.nextPosition()));
+      owner = new Authority(proof.requested(), before.ownerEpoch(), before.permitId(), positions, before.stateFormat(), null);
+      intent = null;
+    }
+
+    @Override public void requireWriter(long epoch) {
+      if (revoked || epoch != deliveryEpoch) throw new SecurityException("DELIVERY_LEASE_DENIED");
+    }
+    @Override public Lookup lookup(Boundary ref) { return journal.lookup(ref); }
+    @Override public RuntimeCommit committed(Boundary ref) { return journal.committed(ref); }
+    @Override public byte[] read(Target target) { return archive.read(target.payloadDigest()); }
+    @Override public int size(Target target) { return read(target).length; }
+    @Override public void requireStorage(RuntimeCommit frame, TargetDelivery.Usage usage) {
+      assertEquals(owner.head(), frame.predecessor());
+      assertTrue(usage.items() <= 1 && usage.bytes() <= CAPACITY.bytes());
+    }
+    @Override public void requireDelivery(DeliveryJournal.Binding route, DeliveryEndpoint endpoint,
+                                           TargetDelivery.Operation operation) {
+      assertEquals(target, route);
+      assertEquals(target.targetId(), endpoint.target().targetId());
+      assertEquals(target.bindingVersion(), endpoint.target().bindingVersion());
+    }
+
+    void open() {
+      assertNull(intent);
+      journal = new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, null);
+      if (receipts == null) {
+        binding = new Binding(journal, archive, null, null);
+        return;
+      }
+      var log = DeliveryJournal.open(broker.settings(), receipts, origin.head(), ++deliveryEpoch, this);
+      var client = new HttpTarget(new ResultDelivery.Target(target.targetId(), target.bindingVersion()),
+          "http://127.0.0.1:" + peer.getAddress().getPort(), UUID.randomUUID().toString(),
+          Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
+      var http = new DeliveryEndpoint.Http(client);
+      if (name.equals("point")) {
+        var wrong = new TargetDelivery(log, this, CAPACITY, Map.of(target,
+            new TargetDelivery.Route(http, CAPACITY, CAPACITY)));
+        assertThrows(IllegalArgumentException.class, () -> wrong.requireSession(log, target, true));
+      }
+      var route = new TargetDelivery.Route(name.equals("point") ? new PointReceiver() : http, CAPACITY, CAPACITY);
+      var delivery = new TargetDelivery(log, this, CAPACITY, Map.of(target, route));
+      binding = new Binding(journal, archive, log, delivery);
+    }
+
+    void close() {
+      if (binding != null && binding.receipts() != null) binding.receipts().close();
+      if (journal != null) journal.close();
+    }
+
+    void rotate() {
+      if (intent != null) {
+        var original = CODEC.reference(intent);
+        try (var recovery = new RuntimeJournal(broker.settings(), computation, archive, this, origin, owner, original)) {
+          var proof = recovery.lookup(original);
+          assertEquals(Decision.RESTORE_COMMITTED, proof.decide(original));
+          assertEquals(original, owner.head());
+          assertNull(intent);
+          assertEquals(10000, recovery.committed(original).pendingActions().get(0).dueMillis());
+          evidence.add(name + " original=" + CODEC.write(proof));
+        }
+      }
+      var stale = owner;
+      owner = new Authority(owner.head(), 2, id(name + "-two"), owner.nextPositions(), owner.stateFormat(), null);
+      assertThrows(SecurityException.class, () -> check(stale));
+      if (receipts != null) assertThrows(SecurityException.class, () -> requireWriter(deliveryEpoch - 1));
+    }
+
+    void send(boolean first) {
+      var delivery = binding.delivery();
+      if (delivery == null) return;
+      if (name.equals("change")) {
+        if (first) {
+          lost = delivery.poll(target, SEND).orElseThrow().attempt();
+          assertEquals(1, delivery.status(target).unknown());
+          assertTrue(delivery.poll(target, SEND).isEmpty());
+          return;
+        }
+        assertTrue(delivery.poll(target, SEND).isEmpty());
+        assertEquals(lost, delivery.poll(target, LOOKUP).orElseThrow().attempt());
+      }
+      while (delivery.poll(target, SEND).isPresent()) assertEquals(0, delivery.status(target).unknown());
+      assertEquals(0, delivery.backlog().items());
+      assertEquals(owner.head(), binding.receipts().releaseThrough());
+      if (!first) assertEquals(EXPECTED.get(name).size(), delivery.status(target).confirmed());
+    }
+
+    void verify() {
+      // 独立 read_committed 消费者从物理日志零位读到高水位，不以 Worker 本地索引代替。
+      var frames = new ArrayList<RuntimeCommit>();
+      try (var reader = new KafkaBatchLog(broker.settings(), computation)) {
+        reader.readCommitted(bytes -> {
+          var frame = CODEC.read(new String(bytes, UTF_8), RuntimeCommit.class);
+          assertArrayEquals(bytes, CODEC.write(frame).getBytes(UTF_8));
+          frames.add(frame);
+          evidence.add(name + " frame=" + CODEC.write(frame));
+        });
+      }
+      assertEquals(name.equals("period") ? 7 : 5, frames.size());
+      var prior = origin.head();
+      long position = 0;
+      var values = new ArrayList<Double>();
+      for (var frame : frames) {
+        var ref = CODEC.reference(frame);
+        assertEquals(prior, frame.predecessor());
+        assertEquals(prior.commitSeq() + 1, frame.commitSeq());
+        assertEquals(frame, journal.committed(ref));
+        assertEquals(frame.commitSeq() <= (name.equals("period") ? 4 : 3) ? 1 : 2, frame.ownerEpoch());
+        assertEquals(frame.ownerEpoch() == 1 ? origin.permitId() : owner.permitId(), frame.permitId());
+        var state = archive.read(frame.stateDigest());
+        var snapshot = JSON.readTree(state);
+        evidence.add(name + " state=" + new String(state, UTF_8));
+        if (name.equals("join") || receipts != null) assertEquals(1, snapshot.get("cells").size());
+        assertEquals(1, frame.calculations().size());
+        var calc = frame.calculations().get(0);
+        assertEquals(id("P101"), calc.key().value());
+        assertEquals(name.equals("source") ? 2 : 1, calc.results().size());
+        assertEquals(receipts != null ? 0 : name.equals("calc") ? 4 : 1, frame.handoffs().size());
+        if (frame.inputs().isEmpty()) {
+          assertEquals("period", name);
+          assertNull(calc.sampleGroupId());
+          var action = journal.committed(prior).pendingActions().get(0);
+          assertEquals(RuntimeIdentities.actionId(ref.partition(), action), calc.triggerId());
+        } else {
+          assertEquals(1, frame.inputs().size());
+          var item = frame.inputs().get(0);
+          assertEquals(CHANNEL, item.channelId());
+          assertEquals(position, item.position());
+          assertEquals(++position, item.nextPosition());
+          var bytes = archive.read(item.inputDigest());
+          evidence.add(name + " input=" + new String(bytes, UTF_8));
+          if (name.equals("source")) {
+            var sample = new SamplingEventJsonCodec().readEvent(new String(bytes, UTF_8));
+            CODEC.requireSample(frame, 0, 0, sample);
+            assertEquals(position - 1, sample.reports().get(0).offset().position());
+          } else {
+            var transfer = CODEC.read(new String(bytes, UTF_8), Transfer.class);
+            var up = transfer.upstream();
+            var log = lanes.get(up.partition().stageId().value()).journal;
+            transfer.requireReplay(CODEC.transfer(log.committed(up), log.lookup(up), transfer.ordinal()));
+            assertEquals(ref.partition().stageId(), transfer.route().destinationStage());
+            assertEquals(ref.partition().partitionId(), transfer.route().destinationPartition());
+            assertEquals(transfer.triggerId(), calc.triggerId());
+          }
+        }
+        for (var handoff : frame.handoffs())
+          evidence.add(name + " handoff=" + new String(archive.read(handoff.payloadDigest()), UTF_8));
+
+        for (var row : calc.results()) for (var dest : row.targets()) {
+          var output = RuntimeIdentities.outputId(ref.partition(), calc.key(), row);
+          var effect = RuntimeIdentities.effectId(output, dest);
+          assertTrue(effects.add(effect));
+          var attempts = binding.receipts().item(effect).attempts();
+          assertEquals(1, attempts.size());
+          var attempt = attempts.get(0).delivery();
+          CODEC.requireDelivery(frame, journal.lookup(ref), attempt);
+          assertNotNull(attempt.confirmation());
+          var body = new String(read(dest), UTF_8);
+          var data = JSON.readTree(body);
+          assertEquals("MPa", data.at("/units/value").stringValue());
+          if (name.equals("period")) assertEquals(row.effectiveAtMillis(), data.path("plannedAt").longValue());
+          else assertEquals(output.value(), data.path("outputId").stringValue());
+          values.add(data.at("/fields/value").doubleValue());
+          if (name.equals("point")) {
+            assertEquals(body, points.get(effect));
+            evidence.add("point original=" + body);
+          } else {
+            assertTrue(requests.contains(new Request("PUT", name, effect.value(), attempt.attemptId().value(),
+                dest.payloadDigest().value(), body)));
+          }
+          evidence.add(name + " target=" + CODEC.write(attempt));
+        }
+        prior = ref;
+      }
+      if (receipts != null) assertEquals(EXPECTED.get(name), values);
+      assertEquals(5, position);
+      assertEquals(owner.head(), prior);
+      assertEquals(Map.of(CHANNEL, position), owner.nextPositions());
+      if (name.equals("period")) assertEquals(15000, journal.committed(prior).pendingActions().get(0).dueMillis());
+      evidence.add(name + " next=" + position + " frames=" + frames.size() + " values=" + values);
+    }
+  }
+
+  private void session(IngressRun ingress, boolean first) throws Exception {
+    try {
+      lanes.values().forEach(Lane::open);
+      var local = lanes.values().stream().map(l -> l.binding).toList();
+      try (var graph = fixture.openRuntime(local)) {
+        assertEquals(lanes.size(), graph.runtimeStages().size());
+        assertTrue(graph.stages().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> fixture.openRuntime(List.of(local.get(0), local.get(0))));
+        for (var stage : graph.runtimeStages()) {
+          var name = stage.partition().stageId().value();
+          var lane = lanes.get(name);
+          if (stage.role() == ExecutionPlan.Role.SOURCE) {
+            stage.connect(ingress, fixture.assets);
+          } else {
+            assertThrows(IllegalArgumentException.class, () -> stage.connect(List.of(lane.binding)));
+            var sources = fixture.routes.sources(fixture.partition(name));
+            stage.connect(sources.stream().map(p -> lanes.get(p.stageId().value()).binding).toList());
+          }
+          var through = first ? 5000 : 10000;
+          var live = lane.owner;
+          lane.owner = new Authority(live.head(), live.ownerEpoch() + 1, id("other-writer"),
+              live.nextPositions(), live.stateFormat(), null);
+          assertThrows(SecurityException.class, () -> stage.advance(through));
+          lane.owner = live;
+          if (first && name.equals("period")) {
+            for (int i = 0; i < 3; i++) assertTrue(stage.advance(through).isPresent());
+            var failure = assertThrows(IllegalStateException.class, () -> stage.advance(through));
+            assertEquals("INJECTED_AFTER_KAFKA", failure.getMessage());
+            assertEquals(3, lane.owner.head().commitSeq());
+            assertEquals(CODEC.reference(lane.intent), lane.binding.delivery().reserved().original());
+            assertThrows(IllegalStateException.class, () -> stage.advance(through));
+            assertTrue(lane.binding.delivery().poll(lane.target, SEND).isEmpty());
+            evidence.add("period UNKNOWN head=3 no dispatch intent=" + CODEC.write(lane.intent));
+            continue;
+          }
+          for (int count = 0; stage.advance(through).isPresent(); count++) assertTrue(count < 8);
+          assertEquals(first ? 3L : 5L, stage.current().nextPositions().get(CHANNEL));
+          lane.revoked = true;
+          assertThrows(SecurityException.class, () -> stage.advance(through));
+          if (lane.receipts != null)
+            assertThrows(SecurityException.class, () -> lane.binding.delivery().poll(lane.target, SEND));
+          lane.revoked = false;
+          lane.send(first);
+        }
+        if (!first) lanes.values().forEach(Lane::verify);
+      }
+    } finally {
+      lanes.values().forEach(Lane::close);
+    }
+  }
+
+  @Test void pressure(@TempDir Path root) throws Exception {
+    peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    peer.createContext("/effects/", this::receive);
+    peer.start();
+    try (var kafka = new SchedulerKafka()) {
+      broker = kafka;
+      kafka.start();
+      var input = kafka.newLog().log().topic();
+      Identity source;
+      try (var admin = Admin.create(kafka.settings())) { source = KafkaPointReader.sourceIdentity(admin, input); }
+      try (var graph = new SamplingGraphFixture(root, source, "native", false, false, true)) {
+        fixture = graph;
+        evidence.addAll(graph.trace);
+        for (var p : graph.partitions) lanes.put(p.stageId().value(), new Lane(p, root));
+
+        var stream = graph.assets.content().streams().iterator().next();
+        var branch = new IngressBranch(stream.ref(), id("pump"), id("P101"), RuntimeWindow.Policy.TIMELY,
+            RuntimeWindow.ProgressSource.NONE, 0, 15000, List.of(new IngressBranch.Input(
+                new IngressBranch.Lane(0, id("device.P101")), List.of(id("inlet"), id("outlet")))));
+        var subscription = Subscription.timed(new Key(stream, graph.assets.ref().contentDigest(), id("live")),
+            graph.partition("ingress"), Map.of(0, 0L), id("source"), List.of(branch));
+        var permit = new PartitionCommit.Permit(subscription.ingress(), 1, id("ingress"));
+        var clock = new Clock() {
+          @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+          @Override public Clock withZone(ZoneId zone) { return this; }
+          @Override public Instant instant() { return Instant.ofEpochMilli(now); }
+        };
+        try (var writer = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer());
+             var reader = new SharedKafkaReader(kafka.settings(), input, subscription.key(), 8192,
+                 (offset, digest, type, time) -> now);
+             var log = kafka.open(kafka.newLog(), subscription.start(), subscription.version(), permit)) {
+          var ingress = new IngressRun(subscription, graph.routes, (s, p) -> assertEquals(permit, p), permit,
+              log, (s, p, c) -> fail(), clock);
+          var inlet = List.of(.5, .55, .6, .6, .65);
+          var outlet = List.of(1.2, 1.35, 1.35, 1.35, 1.5);
+          for (int i = 0; i < TIMES.size(); i++) {
+            now = TIMES.get(i);
+            var raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101", "timestamp", now,
+                "properties", Map.of("inlet", inlet.get(i), "outlet", outlet.get(i))));
+            var offset = writer.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS).offset();
+            evidence.add("source@" + offset + "=" + raw);
+            assertEquals(i, offset);
+            var request = ingress.request(0);
+            var read = reader.poll(request, Duration.ofSeconds(15)).orElseThrow();
+            assertTrue(request.commit(read, ingressAttempts::add));
+            assertFalse(request.commit(read, ignored -> fail()));
+            if (i == 2) {
+              session(ingress, true);
+              assertEquals(4, requests.size());
+              lanes.values().forEach(Lane::rotate);
+            }
+          }
+          session(ingress, false);
+          assertEquals(5, ingressAttempts.size());
+          assertEquals(16, effects.size());
+          assertEquals(5, points.size());
+          assertEquals(12, requests.size());
+          assertTrue(requests.contains(new Request("GET", "change", lost.effectId().value(), lost.attemptId().value(),
+              lost.target().payloadDigest().value(), "")));
+          evidence.add("verified effects=" + effects.size() + " POINT=" + points.size() + " HTTP=" + requests.size() + " unknown=0");
+        }
+      }
+    } finally {
+      peer.stop(0);
+      requests.forEach(request -> evidence.add(WorkerPreparationCodec.write(request)));
+      Files.write(Path.of("target/runtime-sampling-graph.txt"), evidence);
+    }
+  }
+}

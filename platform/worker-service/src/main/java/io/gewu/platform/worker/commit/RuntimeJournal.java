@@ -132,6 +132,14 @@ public final class RuntimeJournal implements AutoCloseable {
     return new Lookup(2, ref, ref.equals(index.get(ref.commitSeq())) ? Outcome.COMMITTED : Outcome.UNKNOWN);
   }
 
+  /** 仅暴露已回读或已安装的精确引用。下游仍须按引用查证，不能拿序号代替权限或原批证明。 */
+  public synchronized Boundary reference(long sequence) {
+    current();
+    var ref = index.get(sequence);
+    if (ref == null) throw new IllegalStateException("JOURNAL_COMMIT_MISSING");
+    return ref;
+  }
+
   public synchronized RuntimeCommit committed(Boundary ref) {
     if (lookup(ref).outcome() != Outcome.COMMITTED) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
     var frame = codec.read(new String(archive.read(ref.frameDigest()), UTF_8), RuntimeCommit.class);

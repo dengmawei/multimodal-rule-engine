@@ -10,6 +10,7 @@ import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.plan.PartitionCommit.Partition;
 import io.gewu.platform.plan.ResultDelivery.*;
 import io.gewu.platform.sdk.*;
+import io.gewu.platform.worker.commit.DeliveryJournal;
 import io.gewu.platform.worker.commit.PartitionBatch.*;
 import io.gewu.platform.worker.host.PartitionScheduler.Event;
 import io.gewu.platform.worker.ingress.BranchTimeline;
@@ -44,6 +45,62 @@ final class SamplingTopology {
     }
     if (incoming.stream().anyMatch(e -> !e.edge().to().nodeId().equals(stage.nodeIds().get(0))))
       throw new IllegalArgumentException("GRAPH_NON_ENTRY_EDGE");
+  }
+
+  Identity domain() { return stage.demands().partition().keyDomain(); }
+
+  void requireSink(RuntimeSamplingStage.Binding session, RuntimeCommit.Partition partition) {
+    if (stage.nodeIds().size() != 1 || incoming.size() != 1)
+      throw new IllegalArgumentException("GRAPH_SINGLE_RESULT_REQUIRED");
+    var node = nodes.get(stage.nodeIds().get(0));
+    var from = incoming.get(0).edge().from();
+    var config = node.resolved().canonicalConfig().value();
+    var target = new Identity(((TextValue) config.field("target").value()).value());
+    var revision = new Revision(((TextValue) config.field("bindingRevision").value()).value());
+    var binding = new DeliveryJournal.Binding(partition, from.nodeId(), from.portId(), target, revision);
+    var point = new TextValue("POINT").equals(config.field("kind").value());
+    session.delivery().requireSession(session.receipts(), binding, point);
+  }
+
+  /** 下游必须从已确认原批派生 Transfer。原报随业务键换组，不能把接管序号用作业务触发。 */
+  Event transferred(long position, RuntimeCommit.Transfer transfer, RuntimeCommit.Calculation calculation,
+                    byte[] bytes) {
+    var route = transfer.route();
+    var m = WorkerPreparationCodec.read(bytes, Message.class);
+    var sample = samples.readEvent(m.sampling());
+    var original = RuntimeIdentities.sampling(sample, transfer.originalKey().domain(), List.of());
+    if (!m.stage().equals(transfer.upstream().partition().stageId())
+        || !route.destinationStage().equals(id.stageId()) || !route.destinationPartition().equals(id.partitionId())
+        || !route.payloadDigest().equals(PackageDigest.ofBytes(bytes))
+        || !original.key().equals(transfer.originalKey()) || !original.triggerId().equals(transfer.triggerId())
+        || !m.original().triggerId().equals(transfer.triggerId()))
+      throw new IllegalArgumentException("GRAPH_HANDOFF_CONFLICT");
+
+    var expected = calculation.results().stream().filter(item -> incoming.stream().anyMatch(edge ->
+        edge.fromStage().equals(m.stage()) && edge.edge().from().equals(new PortRef(item.nodeId(), item.portId()))))
+        .collect(java.util.stream.Collectors.toSet());
+    for (var row : m.rows()) {
+      var event = records.decode(row.event());
+      var result = SamplingFrame.result(row.port(), event, m.clock(), List.of());
+      if (!expected.remove(result)) throw new IllegalArgumentException("GRAPH_HANDOFF_RESULT");
+    }
+    if (!expected.isEmpty()) throw new IllegalArgumentException("GRAPH_HANDOFF_RESULT");
+
+    var subject = route.destinationKey().value();
+    if (!subject.equals(original.key().value())) {
+      if (stage.role() == Role.SINK) throw new IllegalArgumentException("GRAPH_SINK_KEY_CHANGED");
+      var rule = sample.rule();
+      sample = new SamplingEvent(1, new SamplingEvent.Rule(rule.device(), subject, rule.policy(),
+          rule.requiredPoints()), sample.reports());
+    }
+    return event(position, sample, bytes);
+  }
+
+  static Event event(long position, SamplingEvent sample, byte[] bytes) {
+    var offset = sample.reports().get(0).offset();
+    var trigger = new Trigger(offset.source().sourceInstanceId(), offset.partition(), offset.position(),
+        SamplingEventJsonCodec.sampleGroupId(sample), sample.rule().subjectId());
+    return new Event(position, Kind.INPUT, trigger, PartitionUpdate.encode(bytes));
   }
 
   Map<String, EventContract> contracts(Identity node) {

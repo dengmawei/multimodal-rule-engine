@@ -49,6 +49,11 @@ public final class SamplingGraphFixture implements AutoCloseable {
 
   public SamplingGraphFixture(Path root, Identity origin, String run, boolean temperature, boolean replace)
       throws Exception {
+    this(root, origin, run, temperature, replace, false);
+  }
+
+  public SamplingGraphFixture(Path root, Identity origin, String run, boolean temperature, boolean replace,
+                              boolean includePoint) throws Exception {
     this.root = root;
     scope = new PartitionRoutes.Scope(SPACE, id(run), id("v1"));
     assets = assets(origin, temperature);
@@ -89,6 +94,7 @@ public final class SamplingGraphFixture implements AutoCloseable {
       sink("change", false, "\"publish\":\"ON_CHANGE\",\"compare\":[\"value\"]");
       sink("period", false, "\"publish\":\"PERIODIC\",\"periodMillis\":5000");
     }
+    if (includePoint) sink("point", false, "\"publish\":\"EVERY_RESULT\"");
     compiled = compile();
     var frozen = ExecutionPlanCodec.freeze(compiled.graph());
     var digest = frozen.digest().value();
@@ -124,6 +130,14 @@ public final class SamplingGraphFixture implements AutoCloseable {
   public Partition partition(String stage) {
     return new Partition(scope.space(), scope.run(), scope.version(), id(stage), id("p0"));
   }
+
+  public SamplingGraph openRuntime(Collection<RuntimeSamplingStage.Binding> local) throws Exception {
+    var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
+        UUID.randomUUID().toString(), Duration.ofSeconds(10));
+    return SamplingGraph.openRuntime(root, client, command, compiled, routes, local);
+  }
+
+  public PackageDigest digest(String stage) { return nodes.get(stage).resolved().packageDigest(); }
 
   public SamplingGraph open(int epoch) throws Exception {
     var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
@@ -165,15 +179,16 @@ public final class SamplingGraphFixture implements AutoCloseable {
   private void sink(String name, boolean temperature, String policy) throws Exception {
     String from = temperature ? "stats" : "calc";
     String spec = "{\"type\":\"FLOAT64\",\"unit\":\"" + (temperature ? "℃" : "MPa") + "\"}";
+    String kind = name.equals("point") ? "POINT" : "HTTP";
     var target = new ConfigurationJsonCodec().canonicalize("""
-        {"spaceId":"plant","objectId":"%s","bindingRevision":"7","kind":"HTTP","fields":{"value":%s}}
-        """.formatted(temperature ? "G1" : "P101", spec));
+        {"spaceId":"plant","objectId":"%s","bindingRevision":"7","kind":"%s","fields":{"value":%s}}
+        """.formatted(temperature ? "G1" : "P101", kind, spec));
     var resource = new ResourceSnapshot(id(name), ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
-        target.fingerprint(), target.value(), Set.of("result.publish"));
+        target.fingerprint(), target.value(), Set.of(name.equals("point") ? "point.write" : "result.publish"));
     add(name, Role.SINK, EXAMPLES.resolve("result-output/target/result-output.zip"), """
-        {"sourceNode":"%s","sourcePort":"row","structure":"ROW","ruleVersion":"v1","target":"%s","kind":"HTTP",
+        {"sourceNode":"%s","sourcePort":"row","structure":"ROW","ruleVersion":"v1","target":"%s","kind":"%s",
          "bindingRevision":"7",%s,"fields":[{"source":"%s","name":"value","spec":%s}]}
-        """.formatted(from, name, policy, temperature ? "mean" : "dp", spec), resource, Map.of("result", from + ".row"), false);
+        """.formatted(from, name, kind, policy, temperature ? "mean" : "dp", spec), resource, Map.of("result", from + ".row"), false);
   }
 
   private void add(String name, Role role, Path file, String raw, ResourceSnapshot resource,

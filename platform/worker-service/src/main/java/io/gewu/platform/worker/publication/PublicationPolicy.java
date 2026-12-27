@@ -86,18 +86,31 @@ public final class PublicationPolicy {
   /** 输入身份由分区日志先查重，保留最近一次引用额外识别同身份异内容。时钟是冻结的处理时刻。 */
   public Decision accept(State before, Result result, EventRecord event, long clock,
       Supplier<ReceiptOutput.Intent> callback) {
+    return accept(before, result, event, clock, callback, null, null);
+  }
+
+  /** 回调核对原有 SDK 事件身份。v2 正文和周期缓存使用带业务键与修订的结果身份，交付时不改写字节。 */
+  public Decision accept(State before, Result result, EventRecord event, long clock,
+      Supplier<ReceiptOutput.Intent> callback, RuntimeCommit.Partition partition, Identity domain) {
     plan.verifyInput(result, event);
+    var output = event.eventId();
+    if (partition != null) {
+      var key = new RuntimeCommit.BusinessKey(domain, result.trigger().groupId());
+      var row = new RuntimeCommit.Result(result.nodeId(), result.portId(), output, new Revision("1"),
+          event.eventTime().instant().toEpochMilli(), null, List.of());
+      output = RuntimeIdentities.outputId(partition, key, row);
+    }
     var digest = PlanningFingerprint.of("publication-input-v1", event);
-    if (event.eventId().equals(before.lastInput())) return duplicate(before, digest);
+    if (output.equals(before.lastInput())) return duplicate(before, digest);
     check(before, clock);
 
     // 授权对象、源边、原事件与状态归属全部匹配后，才允许包接触输入。
     var fields = plan.verifyIntent(event, callback.get());
     if (fields.values().containsValue(NullValue.INSTANCE))
-      return unavailable(before, event.eventId(), digest, event.eventTime(), clock, Status.INVALIDATED);
+      return unavailable(before, output, digest, event.eventTime(), clock, Status.INVALIDATED);
     for (var value : fields.values().values()) {
       if (value instanceof ListValue list && list.values().size() > plan.maxMembers)
-        return unavailable(before, event.eventId(), digest, event.eventTime(), clock, Status.MEMBER_LIMIT);
+        return unavailable(before, output, digest, event.eventTime(), clock, Status.MEMBER_LIMIT);
     }
 
     PackageDigest compared = null;
@@ -106,17 +119,17 @@ public final class PublicationPolicy {
       for (var name : plan.compare) selected.put(name, fields.field(name).value());
       compared = PlanningFingerprint.of("publication-compare-v1", new ObjectValue(selected));
       if (compared.equals(before.compared()))
-        return decide(new State(plan.scope, clock, before.lastTick(), before.lastSent(), event.eventId(), digest,
+        return decide(new State(plan.scope, clock, before.lastTick(), before.lastSent(), output, digest,
             compared, null, true, false, Status.UNCHANGED), null, null);
     }
 
-    var sample = new Sample(event.eventId(), event.eventTime(),
+    var sample = new Sample(output, event.eventTime(),
         new PublicValueJsonCodec().encodeCanonical(fields, plan.fields), plan.originalTimes(event));
     if (plan.mode == Mode.PERIODIC) {
       // 完整报文在计划时刻再校验，过大的字段不能替换为部分成员或回落到上一个样本。
       if (sample.fields().getBytes(UTF_8).length > plan.maxBytes)
-        return unavailable(before, event.eventId(), digest, event.eventTime(), clock, Status.BYTE_LIMIT);
-      return decide(new State(plan.scope, clock, before.lastTick(), before.lastSent(), event.eventId(), digest,
+        return unavailable(before, output, digest, event.eventTime(), clock, Status.BYTE_LIMIT);
+      return decide(new State(plan.scope, clock, before.lastTick(), before.lastSent(), output, digest,
           null, sample, true, true, Status.BUFFERED), null, null);
     }
 
