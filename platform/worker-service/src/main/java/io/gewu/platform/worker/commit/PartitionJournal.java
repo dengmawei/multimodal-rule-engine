@@ -95,6 +95,7 @@ public final class PartitionJournal implements AutoCloseable {
   private Boundary head;
   private Permit current;
   private boolean stopped;
+  private volatile boolean closed;
   private AtomicBoolean barrier;
   private Boundary segmentStart;
   private final Set<Boundary> cuts = new HashSet<>();
@@ -254,6 +255,12 @@ public final class PartitionJournal implements AutoCloseable {
 
   public Decision submit(PartitionBatch batch) {
     return submit(batch, null);
+  }
+
+  /** 交接在独立接管日志写入。事务内同时复核来源读权，不向普通输入开放点订阅专用槽。 */
+  public Decision submitHandoff(PartitionBatch batch, Runnable authorize) {
+    PointSubscription.rejectReserved(batch);
+    return submit(batch, Objects.requireNonNull(authorize));
   }
 
   synchronized PointSubscription.Progress subscription(Permit owner, PointSubscription.Route route) {
@@ -434,7 +441,10 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   public Boundary start() { return start; }
-  Identity stateVersion() { return stateVersion; }
+  public Identity stateVersion() { return stateVersion; }
+
+  /** 关闭成功才允许调度器遗忘旧许可。事务失联导致的停写仍须查证。 */
+  public boolean closed() { return closed; }
 
   public synchronized PartitionBatch committed(long sequence) {
     requireLive();
@@ -448,7 +458,9 @@ public final class PartitionJournal implements AutoCloseable {
   }
 
   @Override public synchronized void close() {
+    if (closed) return;
     stopped = true;
     log.close();
+    closed = true;
   }
 }

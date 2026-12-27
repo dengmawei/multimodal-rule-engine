@@ -61,10 +61,29 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     }
   }
 
+  /** 正式共享宿主显式给出。最低权重运行共享保留的输入额度，其他运行仍按权重轮转。 */
+  public record Reserves(int controlThreads, int recoveryThreads, Capacity recovery,
+                         Capacity minimumWeight, int maxBurst) {
+    public Reserves {
+      List.of(recovery, minimumWeight);
+      if (controlThreads < 1 || recoveryThreads < 1 || maxBurst < 1)
+        throw new IllegalArgumentException("WORKER_RESERVES_INVALID");
+    }
+  }
+
+  public record QueueStats(int partitions, int calculating, int commitSlots, int items, long bytes,
+                           int recovering, long recoveryBytes) {}
+
+  public record ServiceStats(long rounds, long readyNanos, long maxWaitNanos,
+                             long computeNanos, long commitNanos, long full) {}
+
   /** 由冻结的阶段分区函数给出唯一归属，线程数和运行时代次不参与映射。 */
   @FunctionalInterface
   public interface Routing {
     Identity partition(Identity space, Identity run, Identity version, Identity stage, Identity key);
+
+    /** 冻结逻辑计划在保管原尝试前核对所有输出目的。旧计划沿用各自的算子校验。 */
+    default void requireRoutes(PartitionBatch batch) {}
   }
 
   public record Event(long position, Kind kind, Trigger trigger, String source) {
@@ -125,6 +144,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     Attempt pending;
     S candidate;
     int count;
+    long readyAt, claimedAt, stagedAt;
+    long rounds, readyNanos, maxWaitNanos, computeNanos, commitNanos, full;
 
     Lane(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
          Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal,
@@ -148,6 +169,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         phase = Phase.IDLE;
       } else {
         phase = Phase.READY;
+        readyAt = System.nanoTime();
         run.enqueue(this);
       }
     }
@@ -160,6 +182,10 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         bytes -= released;
         totalBytes -= released;
         totalItems--;
+        if (!run.minimumWeight()) {
+          preferredItems--;
+          preferredBytes -= released;
+        }
       }
     }
 
@@ -183,7 +209,15 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   private final Limits limits;
   private final Routing routing;
   private final Map<Partition, Lane> lanes = new HashMap<>();
-  private final PartitionRotation<Lane> rotation = new PartitionRotation<>();
+  private final PartitionRotation<Lane> rotation;
+  private final Capacity preferred;
+  private final Capacity recoveryLimit;
+  private final ThreadPoolExecutor control;
+  private final ThreadPoolExecutor recovery;
+  private int preferredItems;
+  private long preferredBytes;
+  private int recovering;
+  private long recoveryBytes;
   private final ThreadPoolExecutor compute;
   private final ThreadPoolExecutor io;
   private int calculating;
@@ -193,17 +227,66 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   private boolean closed;
 
   public PartitionScheduler(Limits limits, Routing routing) {
-    this.limits = Objects.requireNonNull(limits);
-    this.routing = Objects.requireNonNull(routing);
-    compute = pool("worker-compute-", limits.computeThreads(), limits.computeThreads());
-    io = pool("worker-commit-", limits.ioThreads(), limits.ioThreads() + limits.ioQueue());
+    this(limits, routing, null);
   }
 
-  private static ThreadPoolExecutor pool(String name, int threads, int slots) {
+  public PartitionScheduler(Limits limits, Routing routing, Reserves reserves) {
+    this.limits = Objects.requireNonNull(limits);
+    this.routing = Objects.requireNonNull(routing);
+    rotation = new PartitionRotation<>(reserves == null ? Integer.MAX_VALUE : reserves.maxBurst());
+    var worker = limits.worker();
+    preferred = reserves == null ? worker : new Capacity(worker.items() - reserves.minimumWeight().items(),
+        worker.bytes() - reserves.minimumWeight().bytes());
+    recoveryLimit = reserves == null ? worker : reserves.recovery();
+    control = pool("worker-control-", reserves == null ? 1 : reserves.controlThreads(),
+        new LinkedBlockingQueue<>(limits.partitions()));
+    recovery = pool("worker-recovery-", reserves == null ? 1 : reserves.recoveryThreads(),
+        new LinkedBlockingQueue<>(recoveryLimit.items()));
+    compute = pool("worker-compute-", limits.computeThreads(), new ArrayBlockingQueue<>(limits.computeThreads()));
+    io = pool("worker-commit-", limits.ioThreads(), new ArrayBlockingQueue<>(limits.ioThreads() + limits.ioQueue()));
+  }
+
+  /** 独立控制通道仅供短控制操作。满载显式拒绝，不在调用线程代跑。 */
+  public <T> CompletionStage<T> control(Callable<T> command) {
+    Objects.requireNonNull(command);
+    return CompletableFuture.supplyAsync(() -> invoke(command), control).minimalCompletionStage();
+  }
+
+  /** 宿主按已验证材料大小申请。排队中也占用额度，调用方放弃等待不能提前释放。 */
+  public synchronized <T> CompletionStage<T> recover(long bytes, Callable<T> restore) {
+    Objects.requireNonNull(restore);
+    if (bytes < 1 || bytes > recoveryLimit.bytes()) throw new IllegalArgumentException("WORKER_RECOVERY_SIZE");
+    if (closed || recovering >= recoveryLimit.items() || bytes > recoveryLimit.bytes() - recoveryBytes)
+      throw new RejectedExecutionException("WORKER_RECOVERY_FULL");
+
+    recovering++;
+    recoveryBytes += bytes;
+    try {
+      return CompletableFuture.supplyAsync(() -> {
+        try { return invoke(restore); }
+        finally { releaseRecovery(bytes); }
+      }, recovery).minimalCompletionStage();
+    } catch (RuntimeException | Error rejected) {
+      releaseRecovery(bytes);
+      throw rejected;
+    }
+  }
+
+  private synchronized void releaseRecovery(long bytes) {
+    recovering--;
+    recoveryBytes -= bytes;
+  }
+
+  private static <T> T invoke(Callable<T> action) {
+    try { return action.call(); }
+    catch (Exception failure) { throw new CompletionException(failure); }
+  }
+
+  private static ThreadPoolExecutor pool(String name, int threads, BlockingQueue<Runnable> queue) {
     var sequence = new AtomicInteger();
     // 首次领取可能来自带插件上下文的线程。共享池不继承其加载器或本地状态。
     return new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
-        new ArrayBlockingQueue<>(slots), task -> {
+        queue, task -> {
           var thread = new Thread(null, task, name + sequence.incrementAndGet(), 0, false);
           thread.setContextClassLoader(PartitionScheduler.class.getClassLoader());
           return thread;
@@ -213,6 +296,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   /** retain 在提交池中先持久保留原输入与原尝试，失败不得发送。会话由宿主独占并在停稳后关闭。 */
   public void register(Permit permit, Boundary head, Identity stateVersion, S state, Quota quota,
                        Processor<S> processor, Consumer<PartitionBatch> retain, PartitionJournal journal) {
+    if (!head.equals(journal.recoveryHead(permit)) || !stateVersion.equals(journal.stateVersion()))
+      throw new IllegalStateException("WORKER_HEAD_CHANGED");
     register(permit, head, stateVersion, state, quota, processor, retain, journal, null);
   }
 
@@ -221,7 +306,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
                                 Quota quota, Processor<S> processor, Consumer<PartitionBatch> retain) {
     var base = projection.restored();
     var state = decode.apply(base);
-    if (!base.at().equals(projection.journal().head())) throw new IllegalStateException("WORKER_HEAD_CHANGED");
+    if (!base.at().equals(projection.journal().recoveryHead(projection.owner())))
+      throw new IllegalStateException("WORKER_HEAD_CHANGED");
 
     register(projection.owner(), base.at(), base.stateVersion(), state, quota, processor, retain,
         projection.journal(), projection);
@@ -245,6 +331,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     }
 
     var lane = new Lane(permit, head, stateVersion, state, quota, processor, retain, journal, projection);
+    if (previous != null) rotation.unregister(permit.partition());
     lanes.put(permit.partition(), lane);
     lane.ready();
   }
@@ -283,10 +370,15 @@ public final class PartitionScheduler<S> implements AutoCloseable {
           || lane.phase == Phase.UNKNOWN || lane.phase == Phase.RETIRED) return Admission.STOPPED;
       if (lane.phase == Phase.PAUSED || lane.phase == Phase.THROTTLED) return Admission.FULL;
       if (event.position() != lane.tail) return Admission.GAP;
-      if (bytes > limits.batch().bytes() || bytes > limits.worker().bytes()
+      boolean weighted = !lane.run.minimumWeight();
+      if ((weighted && bytes > preferred.bytes()) || bytes > limits.batch().bytes() || bytes > limits.worker().bytes()
           || bytes > limits.partition().bytes()) return Admission.TOO_LARGE;
       if (limits.worker().full(totalItems, totalBytes, bytes)
-          || limits.partition().full(lane.inputs.size(), lane.bytes, bytes)) return Admission.FULL;
+          || (weighted && preferred.full(preferredItems, preferredBytes, bytes))
+          || limits.partition().full(lane.inputs.size(), lane.bytes, bytes)) {
+        lane.full++;
+        return Admission.FULL;
+      }
 
       lane.inputs.addLast(new Queued(event, bytes, System.nanoTime()));
       if (expiry) lane.expiry = event;
@@ -294,6 +386,10 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       lane.bytes += bytes;
       totalBytes += bytes;
       totalItems++;
+      if (weighted) {
+        preferredItems++;
+        preferredBytes += bytes;
+      }
       if (lane.phase == Phase.IDLE) {
         lane.ready();
         dispatch();
@@ -352,6 +448,11 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         continue;
       }
       lane.phase = Phase.COMPUTING;
+      lane.rounds++;
+      lane.claimedAt = System.nanoTime();
+      long wait = lane.claimedAt - lane.readyAt;
+      lane.readyNanos += wait;
+      lane.maxWaitNanos = Math.max(lane.maxWaitNanos, wait);
       calculating++;
       reserved++;
       compute.execute(() -> calculate(lane));
@@ -413,6 +514,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       }
       batch = lane.journal.preparePoints(new PartitionBatch(lane.permit, lane.head,
           new Identity(UUID.randomUUID().toString()), lane.stateVersion, steps));
+      routing.requireRoutes(batch);
       // 输入可以很小，算子输出却可能膨胀。拒绝无法回放的超限候选，避免占用提交队列。
       if (WorkerPreparationCodec.write(batch).getBytes(UTF_8).length > WorkerPreparationCodec.MAX_BYTES) {
         throw new IllegalArgumentException("WORKER_BATCH_TOO_LARGE");
@@ -431,6 +533,8 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       }
 
       lane.phase = Phase.STAGING;
+      lane.stagedAt = System.nanoTime();
+      lane.computeNanos += lane.stagedAt - lane.claimedAt;
       lane.pending = attempt;
       lane.candidate = state;
       lane.count = batch.steps().size();
@@ -442,12 +546,14 @@ public final class PartitionScheduler<S> implements AutoCloseable {
   }
 
   private synchronized void finishCalculation(Lane lane, Throwable failure) {
+    lane.computeNanos += System.nanoTime() - lane.claimedAt;
     calculating--;
     finish(lane, Outcome.NOT_COMMITTED, failure);
   }
 
   /** 定时动作独占队首，未形成尝试且不推进输入位置。只归还本地排队和线程额度。 */
   private synchronized void discardReplacedTimer(Lane lane) {
+    lane.computeNanos += System.nanoTime() - lane.claimedAt;
     lane.discard(1);
     calculating--;
     reserved--;
@@ -474,6 +580,10 @@ public final class PartitionScheduler<S> implements AutoCloseable {
       outcome = Outcome.UNKNOWN;
       var decision = lane.journal.submit(batch);
       if (!lane.pending.equals(decision.attempt())) throw new IllegalStateException("WORKER_ATTEMPT_MISMATCH");
+      // 确认返回时可能已经换权。旧会话不能安装迟到候选，交新会话查证原批。
+      if (decision.outcome() == Outcome.COMMITTED
+          && !lane.pending.result().equals(lane.journal.recoveryHead(lane.permit)))
+        throw new IllegalStateException("WORKER_HEAD_CHANGED");
       outcome = Objects.requireNonNull(decision.outcome());
       if (outcome == Outcome.COMMITTED && lane.projection != null) {
         lane.projection.committed(() -> projected(lane));
@@ -488,6 +598,7 @@ public final class PartitionScheduler<S> implements AutoCloseable {
 
   /** 唯一完成入口。未决仅释放线程和调度配额，原批次及快照留在本分区，禁止重投。 */
   private synchronized void finish(Lane lane, Outcome outcome, Throwable failure) {
+    if (lane.phase != Phase.COMPUTING) lane.commitNanos += System.nanoTime() - lane.stagedAt;
     reserved--;
     lane.run.release();
     lane.failure = failure;
@@ -545,6 +656,28 @@ public final class PartitionScheduler<S> implements AutoCloseable {
         lane.bytes, first == null ? 0 : System.nanoTime() - first.admitted(), lane.pending, lane.failure);
   }
 
+  public synchronized QueueStats queues() {
+    return new QueueStats(lanes.size(), calculating, reserved, totalItems, totalBytes, recovering, recoveryBytes);
+  }
+
+  public synchronized ServiceStats service(Permit permit) {
+    var lane = require(permit);
+    long waiting = lane.phase == Phase.READY ? System.nanoTime() - lane.readyAt : 0;
+    return new ServiceStats(lane.rounds, lane.readyNanos + waiting, Math.max(lane.maxWaitNanos, waiting),
+        lane.computeNanos, lane.commitNanos, lane.full);
+  }
+
+  /** 宿主在锁外关闭旧日志后释放注册槽。未知事务必须先查清，后续注册须重新取得日志许可。 */
+  public synchronized Boundary unregister(Permit permit) {
+    var lane = require(permit);
+    if (lane.phase != Phase.RETIRED && lane.phase != Phase.CANCELLED)
+      throw new IllegalStateException("WORKER_PARTITION_BUSY");
+    if (!lane.journal.closed()) throw new IllegalStateException("WORKER_SESSION_OPEN");
+    rotation.unregister(permit.partition());
+    lanes.remove(permit.partition());
+    return lane.head;
+  }
+
   /** 关闭准入，协作式取消。已接管但未提交的输入仍由上游可靠存储持有。 */
   public synchronized Phase cancel(Permit permit) {
     var lane = require(permit);
@@ -560,12 +693,16 @@ public final class PartitionScheduler<S> implements AutoCloseable {
     closed = true;
     lanes.values().forEach(lane -> cancel(lane.permit));
     compute.shutdown();
+    control.shutdown();
+    recovery.shutdown();
     if (reserved == 0) io.shutdown();
   }
 
   public boolean awaitTermination(Duration timeout) throws InterruptedException {
     long start = System.nanoTime();
     return compute.awaitTermination(timeout.toNanos(), TimeUnit.NANOSECONDS)
+        && control.awaitTermination(timeout.toNanos() - (System.nanoTime() - start), TimeUnit.NANOSECONDS)
+        && recovery.awaitTermination(timeout.toNanos() - (System.nanoTime() - start), TimeUnit.NANOSECONDS)
         && io.awaitTermination(timeout.toNanos() - (System.nanoTime() - start), TimeUnit.NANOSECONDS);
   }
 }
