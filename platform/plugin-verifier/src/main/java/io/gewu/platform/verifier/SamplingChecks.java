@@ -16,6 +16,10 @@ public final class SamplingChecks {
     var entry = factory.getDeclaredAnnotation(SamplingEntry.class);
     var create = factory.getMethod("create", ResolvedNode.class, OperatorContext.class);
     var result = create.getReturnType();
+    if (TimerAwareV2.class.isAssignableFrom(result)) {
+      var mismatch = managedFactoryMismatch(factory, binding != null);
+      if (mismatch != null) return mismatch;
+    }
     boolean grouped = SamplingGroupOperator.class.isAssignableFrom(result);
     if (binding == null) return entry == null && !grouped ? null : "SAMPLING_DECLARATION_REQUIRED";
     if (entry == null || !grouped || !OperatorFactory.class.isAssignableFrom(factory)
@@ -32,6 +36,19 @@ public final class SamplingChecks {
     return null;
   }
 
+  /** 规划子进程核对新组合对应的实际入口，禁止同时绑定两个到期接口。 */
+  static String managedFactoryMismatch(Class<?> factory, boolean grouped) throws ReflectiveOperationException {
+    var result = factory.getMethod("create", ResolvedNode.class, OperatorContext.class).getReturnType();
+    if (!OperatorFactory.class.isAssignableFrom(factory) || !Operator.class.isAssignableFrom(result)
+        || result.getClassLoader() != factory.getClassLoader() || Modifier.isAbstract(result.getModifiers())
+        || grouped != SamplingGroupOperator.class.isAssignableFrom(result)
+        || !TimerAwareV2.class.isAssignableFrom(result) || TimerAware.class.isAssignableFrom(result))
+      return "MANAGED_CALLBACK_REQUIRED";
+    var callback = result.getMethod("onTimerV2", TimerEventV2.class, OutputCollector.class);
+    return Modifier.isAbstract(callback.getModifiers()) || Modifier.isStatic(callback.getModifiers())
+        || callback.getReturnType() != void.class ? "MANAGED_CALLBACK_REQUIRED" : null;
+  }
+
   public static String portMismatch(Identity nodeId, PortShape shape) {
     try {
       if (shape.ports().isEmpty()) return "SAMPLING_PORT_REQUIRED";
@@ -46,6 +63,20 @@ public final class SamplingChecks {
   public static String nodeMismatch(Manifest manifest, ResolvedNode node, Set<String> available) {
     var declared = deploymentRequirements(manifest);
     var requested = node.requiredCapabilities();
+    if (ManagedProfile.requested(node)
+        || manifest.providedCapabilities().stream().anyMatch(cap -> cap.startsWith(ManagedProfile.PREFIX))) {
+      try {
+        var profile = ManagedProfile.require(node, available);
+        if (!manifest.providedCapabilities().contains(profile.capability())
+            || !declared.contains("KEYED_STATE_V1")
+            || declared.contains(SAMPLING_GROUP_V1) != requested.contains(SAMPLING_GROUP_V1)
+            || !requested.containsAll(declared))
+          return "MANAGED_DECLARATION_MISMATCH";
+        return null;
+      } catch (IllegalArgumentException invalid) {
+        return invalid.getMessage();
+      }
+    }
     if (!declared.contains(SAMPLING_GROUP_V1)) {
       return Collections.disjoint(requested, Set.of(SAMPLING_GROUP_V1, MANAGED_VALUE_STATE_V1, BOUNDED_MAP_STATE_V1))
           ? null : "SAMPLING_DECLARATION_REQUIRED";

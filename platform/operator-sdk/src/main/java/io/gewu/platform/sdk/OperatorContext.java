@@ -23,8 +23,14 @@ public interface OperatorContext {
     throw new UnsupportedOperationException("OPERATOR_STRICT_ASYNC_UNAVAILABLE");
   }
 
+  /** 原有登记和取消始终只操作事件时间。 */
   default TimerAccess timers() {
     throw new UnsupportedOperationException("OPERATOR_EVENT_TIME_TIMER_UNAVAILABLE");
+  }
+
+  /** 只有通过组合准入的新包可以使用。旧宿主不可将运行时钟回退为事件时间。 */
+  default ManagedTime time() {
+    throw new UnsupportedOperationException("OPERATOR_MANAGED_TIME_UNAVAILABLE");
   }
 
   Map<Identity, ResourceSnapshot> resources();
