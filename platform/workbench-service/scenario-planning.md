@@ -32,4 +32,25 @@
 
 [隔离计划接口](isolated-trials.md)独立校验原图。已保存且获准的三节点窗口或告警图，经 GET G/revisions/{revision} 可回读原图，按同一修订调用 GET G/revisions/{revision}/isolated-trial-plan 才能取得试算信封。场景预检摘要不能填入试算请求。
 
-新表单只推导输入要求，未持有受信来源包时，窗口是两个算子，告警计数是四个算子。此类 PARTIAL 稿进入隔离计划接口会得到 409 GRAPH_PLAN_NOT_VALID。接线时需由来源方提供按实际输入绑定的获准来源包及描述符，按原图逐边保存精确包和 DISCARD_AUDITED 终端，核实目录安装回执、图用途持有者、换键资产快照和分区。以同一主体及保存修订另行预置试算材料，再重跑试算、报告查证及修订失效。计数、压差、实时均温、功率和班报须分别确认可执行宿主范围。不能把源头缺失改标成旧宿主路由差异，也不能用测试来源代替正式接入。
+默认未装配来源服务。窗口是两个算子，告警计数是四个算子，此类 PARTIAL 草稿进入隔离计划接口会得到 409 GRAPH_PLAN_NOT_VALID。完整告警计数需要独立宿主支持，绝不移除事件映射和计数去适配三节点试算。压差、实时均温、功率和班报须分别确认可执行宿主范围。
+
+### 受信窗口来源接入
+
+1. C103 在工作台服务内提供一个 [ScenarioWindowSource](src/main/java/io/gewu/platform/workbench/graph/application/ScenarioWindowSource.java) Bean。resolve 按当前 Bearer、空间、机组、机组修订及全量点位 bindingDigest 核准，返回已安装来源的精确 GraphPackageBinding、规范公开配置、受信 Connector 和单角色资产 SnapshotRef。无适配器返回 Optional.empty()，拒绝授权抛 403，服务故障抛 503。禁止从前端、配置示例、旧试算夹具或预检推断回执。来源的 out 必须真实输出当前窗口配置要求的 windowReading，来源无输入，不得携带凭据。
+2. 按现有 POST G/scenario-forms 建图或从旧稿换组，不增加客户端字段。工作台以当前授权回读对应快照，逐个核对流修订、解析修订、成员、类型、单位和绑定。若存在获准来源，表单自动加入 source.out → window.in，并为 equal.out 设置 DISCARD_AUDITED。前端应保留全部节点和终端。预览和保存仍需重新选源、核权、按原边实际解析，不再向 window 注入假定输入。同名旧修订不会自动升级，须显式保存新修订。
+3. 保存仍是 PARTIAL。仅对含受信来源且通过预检的窗口图，在服务端分析文档中附加 scenarioTrialFingerprint，读取投影隐藏它。该值绑定来源批准、连接器描述符、资产和时间证明，只能用于检查漂移。保存请求不能提交它。旧宿主回退时保留原件，按只读 PARTIAL 处理。
+4. C103 按[隔离目录协议](isolated-trials.md)为实际主体、图和已提交修订预置 Bundle。用三节点规范配置和原边生成包服务双阶段原文，context.revision 为机组修订，source、window 的 resources 为空，equal 使用 unit-members RELATION。正文包含 group 和各成员值为 Int32(1) 的 members，动作 readMembers，摘要为所授权 SnapshotRef 的 contentDigest。bindingJson 是该版本完整正文。使用来源批准的 Connector，按 source、window、equal 顺序提供分区预算、原边、换键和脚本。目录只放批准的精确 ZIP，使用实际安装操作和验证尝试。
+5. GET 隔离计划、首次 POST 试算及差异审查均通过当前调试身份和图读身份复核同一修订。工作台重新检查输入及原预检指纹，逐节点比对当前解析、资源上下文、验证尝试和连接器，随后沿用 GraphRunPreparation.verifyTrial、持有者查证和 OperatorPlanAdmission.compile。任一步失败均不能签发试算信封。原号重放仍按原协议查证，正式运行入口继续拒绝 PARTIAL。
+
+| 诊断 | 定位和处理 |
+| --- | --- |
+| SCENARIO_TRIAL_SOURCE_REQUIRED | window.in，/nodes/source。编辑预检可完成，另需来源宿主 |
+| SCENARIO_TRIAL_SOURCE_MISMATCH | source，/nodes/source。来源已撤下或包、代次、配置不符 |
+| SCENARIO_TRIAL_BINDING_CHANGED | 来源快照和当前组绑定或隔离目录正文不符，409，重新核准绑定 |
+| SCENARIO_TERMINAL_INVALID | outputs，/terminals。恢复唯一的 equal.out 审计终端 |
+| SCENARIO_TRIAL_PARTITIONS_REQUIRED | equal.in，/trial/partitions。预检提示后续独立分区准入，不代表已读取隔离目录 |
+| SCENARIO_TRIAL_CHAIN_UNSUPPORTED | mapping，/nodes/mapping。保留四节点告警计数链 |
+| SCENARIO_TRIAL_PLAN_CHANGED | 409，本次复核与保存指纹或目录原件不一致 |
+| TRIAL_MATERIAL_MISSING、TRIAL_LAYOUT_MISMATCH | 409，检查主体和修订对应的目录文件、原图与逻辑分区 |
+
+新表单的同修订联验工具及尚缺的环境见[复跑记录](src/test/scenarios/scenario-planning/README.md)。
