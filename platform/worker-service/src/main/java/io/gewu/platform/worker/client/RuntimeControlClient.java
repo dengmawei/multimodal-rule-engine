@@ -66,6 +66,11 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     send("alarm", WorkerPreparationCodec.write(start));
   }
 
+  @Override public void meter(io.gewu.platform.plan.MeterChannel.Start start) {
+    if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    send("meter", WorkerPreparationCodec.write(start));
+  }
+
   private Optional<Attempt> send(String operation, String body) {
     var bytes = body.getBytes(UTF_8);
     if (bytes.length > WorkerPreparationCodec.MAX_BYTES) throw new IllegalArgumentException("WORKER_REQUEST_LIMIT");
