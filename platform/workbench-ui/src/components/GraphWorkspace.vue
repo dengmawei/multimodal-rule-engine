@@ -304,6 +304,7 @@ function save(){
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
   SCENARIO_TRIAL_SOURCE_REQUIRED:'窗口缺少受信来源包，请核对来源授权后重建。',
+  WINDOW_MISMATCH:'窗口统计与关联的定义不同，请核对两端参数。',
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
   SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
   SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',

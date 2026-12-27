@@ -18,6 +18,7 @@ import PackageDeclaration from './components/PackageDeclaration.vue';
 import CatalogReferences from './components/CatalogReferences.vue';
 import {checkDescriptor,mismatch,restriction,sameBinding,selectionLabels,stateLabels} from './catalog/package-reference.js';
 import GraphWorkspace from './components/GraphWorkspace.vue';
+import ScenarioWindow from './graph/window/ScenarioWindow.vue';
 import ScenarioTemplates from './components/ScenarioTemplates.vue';
 import TimeRunWorkspace from './components/TimeRunWorkspace.vue';
 import {useObservation} from './run/observation.js';
@@ -414,7 +415,12 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
     :view="ruleTab"
     @scenarios="openSection('scenarios',$event)"
     :target="route" @locate="locate('graph',$event)" :access="access" :more-available="!!nextAfter" @more="more" @references="showReferences" @catalog="openSection('catalog')" @import="showImport" v-show="section==='graph'" :active="section==='graph'" :client="api" :space="space"
-    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput"/>
+    :catalog="catalog" :plugin-origin="pluginOrigin" @run-saved="openSavedRun" @debug-saved="openSavedDebug" @repair="repairInput">
+    <template #window="panel">
+      <ScenarioWindow v-if="panel.scope?.selection.kind==='WINDOW'&&['window','equal'].includes(panel.node.nodeId)"
+        :panel="panel"/>
+    </template>
+  </GraphWorkspace>
   <DebugWorkspace v-show="section==='debug'" :active="section==='debug'" :client="api" :space="space"
     :binding="debugGraph" :editor="graphView" @run-saved="openSavedRun"/>
   <TimeRunWorkspace :target="route" @locate="locate('run',$event)" v-show="section==='run'" :active="section==='run'" :client="api" :space="space"

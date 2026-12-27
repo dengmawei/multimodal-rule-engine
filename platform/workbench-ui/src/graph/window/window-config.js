@@ -5,7 +5,7 @@ import {unpack} from '../../shared/window-evidence.js';
 export const weighted='TIME_WEIGHTED_THEN_EQUAL';
 export const sampled='SAMPLE_MEAN_THEN_EQUAL';
 export const positive=value=>Number.isSafeInteger(value)&&value>0;
-const parameters=['method','windowMillis','minimumCoveragePercent','minimumSamples','minimumMembers','refreshMillis'];
+const parameters=['method','windowMillis','minimumCoveragePercent','minimumSamples','minimumMembers','memberPercent','refreshMillis'];
 const same=(a,b,keys)=>keys.every(k=>a?.[k]!=null&&a[k]===b?.[k]);
 const revisions=['space','graphId','revision','localRevision'];
 
@@ -62,22 +62,29 @@ export function sameWindow(left,right){
     &&(left.stage==='PROCESS'||(left.stage==='FINAL'&&left.throughMillis===left.endMillis));
 }
 
-export function checkPanel(form,branch,binding,sources,time){
-  const {inputs,startMillis,anchorMillis}=binding;
-  const fail=(message,input=null)=>({message,input});
+const fail=(message,input=null)=>({message,input});
+
+export function checkForm(form,inputs,startMillis,anchorMillis){
   if(!Array.isArray(inputs)||!inputs.length)return fail('缺少冻结成员清单，请重新预览。');
   if(![sampled,weighted].includes(form.method))return fail('请选择统计方法。');
-  if(!positive(form.windowMillis)||!Number.isSafeInteger(startMillis)||!Number.isSafeInteger(anchorMillis)
+  if(!positive(form.windowMillis)||form.windowMillis>86400000||!Number.isSafeInteger(startMillis)||!Number.isSafeInteger(anchorMillis)
       ||!Number.isSafeInteger(startMillis+3*form.windowMillis)
       ||(startMillis-anchorMillis)%form.windowMillis!==0)return fail('请核对固定周期和对齐起点。');
   if(form.refreshMillis!==0&&(!positive(form.refreshMillis)||form.refreshMillis>=form.windowMillis))
     return fail('过程刷新须短于固定周期，填 0 表示仅最终版。');
-  if(!positive(form.minimumMembers)||form.minimumMembers>inputs.length)return fail('最低参与台数须在冻结成员范围内。');
+  if(!(form.minimumMembers===0&&positive(form.memberPercent)&&form.memberPercent<=100)
+      &&(!positive(form.minimumMembers)||form.minimumMembers>inputs.length))return fail('最低参与门槛须在冻结成员范围内。');
   if(form.method===weighted&&(!Number.isInteger(form.minimumCoveragePercent)
       ||form.minimumCoveragePercent<0||form.minimumCoveragePercent>100))
     return fail('每泵最低覆盖须为 0 到 100 的整数。');
   if(form.method===sampled&&!positive(form.minimumSamples))return fail('每泵最低样本数须为正整数。');
+  return null;
+}
 
+export function checkPanel(form,branch,binding,sources,time){
+  const {inputs,startMillis,anchorMillis}=binding;
+  const issue=checkForm(form,inputs,startMillis,anchorMillis);
+  if(issue)return issue;
   const clock=time?.sources?.find(row=>row.timeSource===branch?.timeSource);
   if(!clock||!['TIMELY','STRICT'].includes(branch?.policy))return fail('请在公共时间表单核对取时和截止策略。');
   if(branch.policy==='STRICT'&&!clock.trusted)return fail('缺少可信进度，请核对所有上游。');

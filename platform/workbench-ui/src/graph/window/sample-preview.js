@@ -79,7 +79,9 @@ export function previewSample(binding,form,script,policy,observedAtMillis,proces
     return {...input,segments,readings,count,covered,eligible,mean:divisor?total/divisor:null};
   });
   const participating=members.filter(row=>row.eligible);
-  const enough=participating.length>=form.minimumMembers;
+  // 比例用实际参与数与冻结应到数交叉相乘，不用四舍五入后的展示百分比。
+  const enough=participating.length>0&&(form.minimumMembers>0?participating.length>=form.minimumMembers:
+    participating.length*100>=members.length*form.memberPercent);
   const value=enough&&(process||settled)?
     participating.reduce((sum,row)=>sum+row.mean,0)/participating.length:null;
   if(members.some(m=>m.mean!==null&&!Number.isFinite(m.mean))||(value!==null&&!Number.isFinite(value)))
