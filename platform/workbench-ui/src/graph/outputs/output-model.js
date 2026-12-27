@@ -2,6 +2,7 @@ import {configForPage} from '../configuration-wire.js';
 import {sourceKey, upstreamFields} from '../form-model.js';
 import {canonicalWireValue, exactFields, identity, revision} from '../../preview/wire-values.js';
 import {pointScope,verifyPointChoices} from './point-scope.js';
+import {checkPublication,publicationProfile} from './publication.js';
 
 export const operatorType = 'gewu.result.publish';
 export const policies = {EVERY_RESULT:'每次', ON_CHANGE:'按变化', PERIODIC:'按周期'};
@@ -59,7 +60,7 @@ export function changePolicy(config, publish) {
 
 function checkConfig(config, source, target, ctx, issues) {
   exactFields(config, ['sourceNode','sourcePort','ruleVersion','structure','target','bindingRevision',
-    'kind','fields','publish'], ['compare','periodMillis','repeat']);
+    'kind','fields','publish'], ['compare','periodMillis','repeat','publication']);
   identity(config.ruleVersion);
   if (config.ruleVersion !== ctx.ruleVersion || config.bindingRevision !== target.bindingRevision ||
       config.kind !== target.kind) issues.push('版本或目标绑定已变，请重新选择目标。');
@@ -75,7 +76,7 @@ function checkConfig(config, source, target, ctx, issues) {
   const used = new Set();
   let arrays = 0;
   for (const field of fields) {
-    exactFields(field, ['name','source','spec']);
+    exactFields(field, ['name','source','spec'],config.publication ? ['role'] : []);
     const {name, spec} = field;
     identity(name);
     if (!field.source) {
@@ -129,25 +130,34 @@ function inspect(ctx, node, targets) {
   const port = analysis?.nodes?.find(n => n.nodeId === edge?.from.nodeId)?.ports
     .find(p => p.portId === edge.from.portId && p.direction === 'OUTPUT');
   const kinds = port?.guidance?.kinds ?? [];
-  const source = {nodeId:edge?.from.nodeId, portId:edge?.from.portId,
+  const source = {nodeId:edge?.from.nodeId, portId:edge?.from.portId,publicationProfiles:port?.publicationProfiles,
     structure:kinds.length === 1 ? kinds[0] : null, fields};
   if (!fields.length || !['INPUT','ROW','COLLECTION'].includes(source.structure))
     issues.push('请连接一条已解析的结果流，核对端口和字段。');
 
-  let config, target, scope, staleSource = false;
+  let config, target, scope, profile, staleSource = false;
   const intent = Object.hasOwn(ctx.intents??{},node.nodeId) ? ctx.intents[node.nodeId] : null;
   try {
     config = configForPage(node.configJson);
     target = targets.find(t => t.id === config.target);
-    if (!target) issues.push('请选择当前对象的已授权目标。');
+    if (!target) issues.push(config.target ? '原目标不可用或授权已撤回，请核对业务对象并重新选择。'
+      : '请选择当前对象的已授权目标。');
     else {
       if (target.kind === 'POINT' && target.candidates) {
         scope = pointScope(target,intent);
         issues.push(...scope.issues);
       }
       checkConfig(config,source,target,ctx,issues);
+      try {
+        profile = publicationProfile(source,node,target);
+      } catch {
+        issues.push('目标发布能力缺失、修订不符或字段已变，请重新解析。');
+      }
+      checkPublication(config,profile,issues);
       const references = ctx.references?.[node.nodeId];
       staleSource = references?.some(ref => !fields.some(f => f.path === ref.path && sourceKey(f) === ref.key)) ?? false;
+      if (profile && config.publication && config.fields.some(f => f.source && f.role !== profile.roles[f.source]))
+        staleSource = true;
       if (staleSource)
         issues.push('上游包、代次或字段声明已变，请重新核对映射。');
     }
@@ -155,7 +165,9 @@ function inspect(ctx, node, targets) {
     config = null;
     issues.push('配置格式无效，请核对节点 JSON 或重新选择目标。');
   }
-  return {node, source, config, target, intent, scope, issues, staleSource};
+  const {spaceId,graphId,revision:graphRevision} = ctx;
+  return {node, source, config, target, intent, scope, profile, issues, staleSource,
+    graph:{spaceId,graphId,graphRevision}};
 }
 
 // 规则级阻断与逐目标问题共用一次检查。同一上游不能对同一目标重复登记，实际点也不能跨分支多写。
@@ -188,7 +200,12 @@ export function reviewOutputs(ctx) {
 // 宿主持有草稿及撤销历史。快捷建点属于草稿意图，不能混入精确包配置。
 export function draftPatch(ctx, row, config, intent) {
   const binding = {...row.node, graphId:ctx.graphId, revision:ctx.revision};
+  const profile = config.publication && row.profile;
+  // 角色属于目标映射。保持画布公共引用键不变，防止相同单位的完整量与已确认量互换。
+  const fields = profile ? config.fields.map(({role,...field}) => ({
+    ...field,...(Object.hasOwn(profile.roles,field.source) && {role:profile.roles[field.source]})
+  })) : config.fields;
   const sources = config.fields.flatMap(field => row.source.fields.filter(s => s.path === field.source)
     .map(s => ({name:field.name,path:s.path,key:sourceKey(s)})));
-  return {binding, configJson:canonicalWireValue(config), intent, sources};
+  return {binding, configJson:canonicalWireValue({...config,fields}), intent, sources};
 }

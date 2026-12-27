@@ -2,6 +2,7 @@
 import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {frozenPointInputs,verifyPointWrites} from '../frozen-point-inputs.js';
 import {preflightPlan,reasons} from './point-dependencies.js';
+import {operatorType} from './output-model.js';
 import {readFailure} from '../../shared/interaction.js';
 import ImpactPath from './ImpactPath.vue';
 
@@ -9,6 +10,8 @@ const props=defineProps({api:Object,draft:Object,active:Boolean,fingerprint:Stri
 const emit=defineEmits(['locate','decision']);
 const pending=ref(false),notice=ref(''),report=shallowRef(null),plan=shallowRef(null);
 const creates=computed(()=>plan.value?.writes.filter(w=>w.create).length);
+// 加载失败时没有可信影响边。只定位当前草稿中可见的结果节点，不保留上轮写入点或其他图的路径。
+const outputs=computed(()=>props.draft.graph.nodes.filter(node=>node.operatorType===operatorType));
 let current;
 function reset(){
   current?.abort();
@@ -52,7 +55,11 @@ async function recheck(){
       <button :disabled="pending||!fingerprint||!active" @click="recheck">{{pending?'核对中…':'核对写权与依赖'}}</button>
     </header>
     <p v-if="!fingerprint">请先保存并取得有效计划。草稿与试算不会建点。</p>
-    <p v-else-if="notice" role="alert" class="blocked">状态未知 · 暂停运行。{{notice}}</p>
+    <div v-else-if="notice" role="alert" class="blocked">
+      状态未知 · 暂停运行。{{notice}}
+      <button v-for="node in outputs" :key="node.nodeId" type="button" class="text-button"
+        @click="emit('locate',node.nodeId)">定位输出 {{node.nodeId}}</button>
+    </div>
     <template v-else-if="report">
       <p v-if="report.issues.length" class="blocked" role="alert">阻止发布 · {{report.issues.map(code=>reasons[code]).join(' ')}}</p>
       <p v-else class="verified" role="status">预检通过 · 目录 R{{report.directoryRevision}} · 复用 {{plan.writes.length-creates}}，拟新建 {{creates}}。发布时重新检查并预留来源。</p>

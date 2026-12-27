@@ -45,20 +45,21 @@ export function checkReport(result,plan){
   checkEdges(result.cycle);
   check(Array.isArray(result.issues)&&result.issues.every(code=>Object.hasOwn(reasons,code)));
   check(result.issues.includes('DEPENDENCY_CYCLE')===!!result.cycle.length);
+  // 回路中的候选定位必须来自本次实际写入清单。不能用另一修订的同名节点打开当前画布。
+  const candidateKey=e=>JSON.stringify([e.graphId,e.graphRevision,e.nodeId,e.field,e.bindingRevision,
+    e.from.assetId,e.from.businessPointId,e.to.assetId,e.to.businessPointId,e.kind,e.role]);
+  const actual=result.edges.filter(e=>e.phase==='CANDIDATE');
+  const expected=new Set(plan.writes.flatMap(w=>w.inputs.map(i=>candidateKey({
+    graphId:plan.graphId,graphRevision:plan.graphRevision,nodeId:w.nodeId,field:w.field,
+    bindingRevision:w.bindingRevision,from:i.point,to:w.point,kind:i.kind,role:i.role
+  }))));
   for(const [i,edge] of result.cycle.entries()){
     const next=result.cycle[(i+1)%result.cycle.length];
+    if(edge.phase==='CANDIDATE')check(expected.has(candidateKey(edge)));
     check(edge.to.assetId===next.from.assetId && edge.to.businessPointId===next.from.businessPointId);
   }
   check(result.directoryRevision===plan.directoryRevision||result.issues.includes('STALE_DIRECTORY'));
-  const actual=result.edges.filter(e=>e.phase==='CANDIDATE');
-  const signature=(p,q,kind,role,node,field,binding)=>JSON.stringify([p.assetId,p.businessPointId,
-    q.assetId,q.businessPointId,kind,role,node,field,binding]);
-  const expected=new Set(plan.writes.flatMap(w=>w.inputs.map(i=>signature(i.point,w.point,i.kind,i.role,
-    w.nodeId,w.field,w.bindingRevision))));
-  for(const e of actual){
-    check(e.graphId===plan.graphId&&e.graphRevision===plan.graphRevision);
-    check(expected.delete(signature(e.from,e.to,e.kind,e.role,e.nodeId,e.field,e.bindingRevision)));
-  }
+  for(const e of actual)check(expected.delete(candidateKey(e)));
   check(!expected.size);
   return result;
 }
