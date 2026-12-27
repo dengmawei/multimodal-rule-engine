@@ -113,9 +113,11 @@ public final class AlarmIngress implements AutoCloseable {
 
   public List<SamplingChannel.Lane> lanes() {
     var status = status();
+    // 同步到同一签发终点即无阻塞。设备进度有差距时仍须标出阻挡下一次推进的成员。
+    var aligned = complete() && status.positions().stream().map(Position::progressMillis).distinct().count() == 1;
     return status.positions().stream().map(p -> new SamplingChannel.Lane(members.get(p.lane().device()), partition,
         p.lane().device().value(), p.next(), p.firstReceivedAtMillis(), p.progressMillis(), p.idle(),
-        !complete() && status.blocking().contains(p.lane()))).toList();
+        !aligned && status.blocking().contains(p.lane()))).toList();
   }
 
   @Override public void close() { reader.close(); }

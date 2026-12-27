@@ -29,3 +29,7 @@ gewu.graph-workbench.window-publications=[]
 # connectorDigest 必须为冻结单角色快照摘要。发布清单另核同一原图、修订、快照和期限。
 gewu.graph-workbench.alarm-source-grants=[]
 gewu.graph-workbench.alarm-publications=[]
+# Nacos 表底来源与原修订发布各自授权，计量正式启动必需，默认空即拒绝。
+# 固定业务点快照、计量范围及已发布日历，班报与日报只允许独立审计终点。
+gewu.graph-workbench.meter-source-grants=[]
+gewu.graph-workbench.meter-publications=[]

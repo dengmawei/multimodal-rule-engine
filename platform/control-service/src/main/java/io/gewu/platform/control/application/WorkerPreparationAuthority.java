@@ -3,6 +3,7 @@ package io.gewu.platform.control.application;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
@@ -13,6 +14,13 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default EventChannel.Prepared reserve(MeterChannel.Reserve request) {
+    throw new UnsupportedOperationException("METER_RUNTIME_DISABLED");
+  }
+  default MeterChannel.Result advance(MeterChannel.Start start) {
+    throw new UnsupportedOperationException("METER_RUNTIME_DISABLED");
+  }
+
   default EventChannel.Prepared reserve(AlarmChannel.Reserve request) {
     throw new UnsupportedOperationException("ALARM_RUNTIME_DISABLED");
   }

@@ -26,6 +26,7 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
     this.binding = binding;
     var node = binding.node();
     if (binding.decode() instanceof DerivedInbox inbox) inbox.requireConsumer(partition, node);
+    if (binding.decode() instanceof MeterInbox inbox) inbox.requireConsumer(partition, node);
     profile = ManagedProfile.require(node, available);
     callbacks = new ManagedCallbacks(partition, node, available, binding.resources(), this);
 
@@ -124,7 +125,7 @@ final class ManagedNode implements ManagedCallbacks.Host, AutoCloseable {
     for (var input : inputs) {
       // 保留来源字段只由已确认派生边生成，普通事件或外部解码器不能自报生产者。
       var trace = input.event().trace();
-      if (!(binding.decode() instanceof DerivedInbox)
+      if (!(binding.decode() instanceof DerivedInbox) && !(binding.decode() instanceof MeterInbox)
           && (trace.containsKey("sourceNodeId") || trace.containsKey("sourcePortId")))
         throw new IllegalArgumentException("MANAGED_UNTRUSTED_SOURCE");
       var contract = binding.inputs().get(input.inputPortId());

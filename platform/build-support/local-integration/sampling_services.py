@@ -147,6 +147,34 @@ def profile(space, ref, pins, targets):
                 stateFormats=[dict(kind="MAP", codecId="public-value-json", version="1")])
 
 
+def reviewed_graph(draft, edit, graph):
+    # 许可绑定服务保存的规范字节。先核对原图、参数和编辑意图，不能对未经复核的新修订签发。
+    from decimal import Decimal
+
+    def decode(raw):
+        return json.loads(raw, parse_float=Decimal, parse_int=Decimal)
+
+    def decoded(raw):
+        value = decode(raw)
+        for node in value["nodes"]:
+            node["configJson"] = decode(node["configJson"])
+        return value
+
+    def same(a, b):
+        if type(a) is not type(b):
+            return False
+        if isinstance(a, dict):
+            return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+        if isinstance(a, list):
+            return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        return a == b
+
+    check(draft["graphId"] == graph and draft["revision"] == "1" and draft["title"] == edit["title"]
+          and same(decoded(draft["graphJson"]), decoded(edit["graphJson"]))
+          and same(decode(draft["editorStateJson"]), decode(edit["editorStateJson"])), "unreviewed revision")
+    return "sha256:" + digest(draft["graphJson"].encode())
+
+
 def modes(tools):
     # FE26 等既有调用只传 managed。启用数据通道必须明确选择，不能由签发模式推断。
     channel = getattr(tools, "channel", False) is True
@@ -156,7 +184,8 @@ def modes(tools):
 def exercise(env):
     managed, channel = modes(env.tools)
     alarm = SCENARIO == "ALARM"
-    event = alarm or SCENARIO == "WINDOW"
+    meter = SCENARIO == "METER"
+    event = alarm or meter or SCENARIO == "WINDOW"
     caps, limits = CAPS, PROFILE
     if event:
         import window_services as windows
@@ -166,6 +195,11 @@ def exercise(env):
     if alarm:
         import alarm_services as alarms
         caps = alarms.CAPS
+        limits = limits | dict(formats=limits["formats"] + PROFILE["formats"])
+    if meter:
+        import meter_services as meters
+        meters.initialize(getattr(env.tools, "timely_meter", False))
+        caps = meters.CAPS
         limits = limits | dict(formats=limits["formats"] + PROFILE["formats"])
     db, asset = mysql(env, acquisition=True)
     if channel and getattr(env.tools, "redis", None):
@@ -179,7 +213,7 @@ def exercise(env):
     space = "space-" + digest(b"5:local3:lab")
     registry = Registry(env)
     identity, tokens = identities(env, acquisition=True, admission=True)
-    archives = list(alarms.packages() if alarm else windows.packages() if event else packages())
+    archives = list(meters.packages() if meter else alarms.packages() if alarm else windows.packages() if event else packages())
     env.tools.trusted_archives = archives
     package, settings, files = start_package(env, registry, db, space, identity)
     installed = install_archives(package, tokens["editor"], space, archives)
@@ -201,7 +235,8 @@ def exercise(env):
     channel_config = ""
     if channel:
         control_connections = {"worker.timeout-millis": 60000,
-                               "sample.result-fields": alarms.FIELDS if alarm else "payload.mean" if event else "payload.value"}
+                               "sample.result-fields": meters.FIELDS if meter else alarms.FIELDS if alarm
+                               else "payload.mean" if event else "payload.value"}
         journal = "journal-" + env.id
         admin.create_topics([NewTopic(journal, 16, 1, config={
             "cleanup.policy": "delete", "retention.ms": "-1", "retention.bytes": "-1"})])[journal].result(30)
@@ -244,13 +279,15 @@ gewu.run-start.point-worker-grant={space}/pressure-worker/{identity["identity"][
     control_process = env.children[-1]
     if event:
         rows = []
-        snapshot = windows.prepare_assets(env, api, space, tokens, topic, asset)
+        snapshot = meters.register(api, tokens, space, topic, True) if meter else windows.prepare_assets(
+            env, api, space, tokens, topic, asset)
         ref = snapshot["ref"]
-        source, clock = windows.authorization(api, tokens, snapshot, space,
-            installed["group-temperature-snapshot" if alarm else "window-reading"])
-        if alarm:
+        name = "gewu-counter-source" if meter else "group-temperature-snapshot" if alarm else "window-reading"
+        source, clock = windows.authorization(api, tokens, snapshot, space, installed[name],
+                                              "reading" if meter else "temperature")
+        if alarm or meter:
             source["connectorDigest"] = ref["contentDigest"]
-            clock.update(progress="VERIFIED_MARKER", reliableCutoff=False, capabilities=caps)
+            clock.update(progress="VERIFIED_MARKER", reliableCutoff=meter, capabilities=caps)
         settings += f"gewu.graph-workbench.{SCENARIO.lower()}-source-grants=" + encode([source]) + "\n"
         settings += "gewu.graph-workbench.scenario-time-grants=" + encode([clock]) + "\n"
         env.record("snapshot", groupRevision=source["groupRevision"], ref=ref)
@@ -278,12 +315,16 @@ gewu.run-preparation.enabled=true
                      snapshotDigest=ref["contentDigest"])
     if event:
         selection.update(groupId=ref["groupId"], roles={"temperature": "de"}, snapshotDigest=None)
+    if meter:
+        selection.update(roles={"reading": "reading"}, scopeId="workshop", scopeVersion="1")
     form = work(path + "/scenario-forms", dict(selection=selection, saveId="save", expectedRevision="0",
                 title=SCENARIO, template=None, packages={k: v for k, v in pins.items() if k not in
                     ("gewu.result.publish", "gewu.industrial.window-reading",
-                     "gewu.industrial.group-temperature-snapshot")}))
+                     "gewu.industrial.group-temperature-snapshot", "gewu.industrial.counter-source")}))
     check(not form["diagnostics"], "form " + str([d["code"] for d in form["diagnostics"]]))
     edit = form["edit"]
+    if meter:
+        meters.configure(edit)
     editor = json.loads(edit["editorStateJson"])
     if not event:
         editor["scenarioPlan"].update(targets=[dict(id=row["id"], bindingRevision="7") for row in rows], editSequence=1)
@@ -307,7 +348,7 @@ gewu.run-preparation.enabled=true
                  bindingDigest=editor["scenarioPlan"]["bindingDigest"], snapshotDigest=ref["contentDigest"],
                  expiresAtMillis=int(time.time()*1000) + 900000)
     if event:
-        grant.update(graphDigest="sha256:" + digest(edit["graphJson"].encode()))
+        grant.update(graphDigest=reviewed_graph(before, edit, graph))
     else:
         grant.update(packageDigest=pins["gewu.result.publish"]["packageDigest"],
                      generation=int(pins["gewu.result.publish"]["catalogGeneration"]), directoryRevision=directory,
@@ -344,14 +385,15 @@ gewu.run-preparation.enabled=true
     plan = control("/runtime-plan")
     check(plan["operationId"] == current["operationId"] and plan["version"] == current["run"]["version"]
           and all(plan[k] == command[k] for k in command)
-          and len(plan["stages"]) == (5 if alarm else 3 + len(rows))
+          and len(plan["stages"]) == (4 if meter else 5 if alarm else 3 + len(rows))
           and all(s["partitions"] == 1 and s["keys"] >= 1 for s in plan["stages"]), "admission drift")
     env.record("runtimePlan", **plan)
     if not managed:
         return
 
     # 授权对象必须是刚刚在控制库落定的真实运行号，不能配置通配符。
-    rules = "managed-group-alarm-v1" if alarm else "managed-window-timely-v1" if event else "stage-planner-v1"
+    rules = ("managed-meter-reports-v1" if meter else "managed-group-alarm-v1" if alarm
+             else "managed-window-timely-v1" if event else "stage-planner-v1")
     operation = current["operationId"]
     policy = dict(tenantId="local", orgId="lab", spaceId=space, serviceActor="control",
                   actorId="reviewer", ruleId=rules, runId=operation, operations=["START", "REVOKE"],
@@ -367,9 +409,12 @@ gewu.managed-runs.grants={encode([policy])}
                        clusterId=cluster, sourceTopic=topic, sourcePartition=0, startOffset=0,
                        journalTopic=journal, journalId=journal_id, validMillis=40000 if alarm else 15000,
                        subscriber=None if REALTIME or event else "observer-" + env.id,
-                       maxRecords=15 if alarm else 4 if REALTIME or event else 2, reserveBytes=16777216)
+                       maxRecords=meters.record_count() if meter else 15 if alarm else 4 if REALTIME or event else 2, reserveBytes=16777216)
         content += "gewu.managed-runs.sampling-channels=" + encode([storage]) + "\n"
-        if alarm:
+        if meter:
+            approval = meters.markers(env, endpoint, storage, topic_instance(env, topic), snapshot, policy)
+            content += "gewu.managed-runs.meter-progress=" + encode([approval]) + "\n"
+        elif alarm:
             approval = alarms.markers(env, endpoint, storage, topic_instance(env, topic), snapshot, policy)
             content += "gewu.managed-runs.alarm-markers=" + encode([approval]) + "\n"
         elif event:
@@ -426,6 +471,9 @@ gewu.managed-runs.grants={encode([policy])}
     if not channel:
         return
 
+    if meter:
+        meters.audit(env, control, api, space, tokens, operation, signed, view)
+        return
     if alarm:
         alarms.audit(env, control, api, space, tokens, operation, signed, view)
         return
@@ -534,14 +582,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("mysql", "nacos", "minio", "kafka", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME", "WINDOW", "ALARM"], default="PRESSURE")
+    parser.add_argument("--scenario", choices=["PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER"], default="PRESSURE")
     parser.add_argument("--managed", action="store_true")
     parser.add_argument("--channel", action="store_true")
+    parser.add_argument("--timely-meter", action="store_true", help="单独核对新建全天班的实际到期结算")
     parser.add_argument("--redis", type=Path)
     parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     args = parser.parse_args()
     SCENARIO = args.scenario
-    if SCENARIO in ("WINDOW", "ALARM") and (not args.channel or args.clickhouse_port):
+    if args.timely_meter and SCENARIO != "METER":
+        parser.error("--timely-meter requires --scenario METER")
+    if SCENARIO in ("WINDOW", "ALARM", "METER") and (not args.channel or args.clickhouse_port):
         parser.error(f"{SCENARIO} requires --channel without --clickhouse-port")
     REALTIME = SCENARIO == "REALTIME"
     MEMBERS = ["101", "102"] if REALTIME else ["101"]

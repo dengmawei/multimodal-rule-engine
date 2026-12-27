@@ -22,6 +22,11 @@ public interface ScenarioWindowSource {
     return Optional.empty();
   }
 
+  default Optional<Approval> meter(String bearer, Identity space, Identity group, Revision groupRevision,
+                                   PackageDigest bindingDigest) throws InterruptedException {
+    return Optional.empty();
+  }
+
   record Approval(GraphPackageBinding binding, String configJson, Connector connector,
                   AssetBindingSnapshot.SnapshotRef snapshot) {
     public Approval {

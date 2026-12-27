@@ -5,12 +5,10 @@ import static io.gewu.platform.worker.host.EventStateCodec.*;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.PublicValue.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
-import io.gewu.platform.json.*;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.AlarmChannel.*;
 import io.gewu.platform.plan.EventChannel.Origin;
 import io.gewu.platform.plan.EventChannel.Prepared;
-import io.gewu.platform.sdk.*;
 import io.gewu.platform.worker.commit.*;
 import io.gewu.platform.worker.ingress.*;
 import io.gewu.platform.worker.ingress.AlarmIngress.Taken;
@@ -134,16 +132,21 @@ final class AlarmPump {
       var hosts = List.of(lifecycle, mapper, counter);
       var parser = new AlarmSource(assets, packages, source, group);
       int steps = 0;
-      int restored = source.size();
+      var markers = new ArrayList<BranchTimeline.Frame>();
       // 恢复时重核每个签发位置及原批交接，已完成的阶段只核对输入，不重复调用包。
-      for (int i = 0; i < restored; i++) {
+      for (int i = 0; i < source.size(); i++) {
         var taken = WorkerPreparationCodec.read(source.input(i), Taken.class);
         ingress.restore(taken, i + 1L);
         parser.take(taken, true);
-        if (taken.frame().marker() != null) forward(partitions, hosts, taken.frame(), steps++);
+        if (taken.frame().marker() != null) markers.add(taken.frame());
       }
-      for (var partition : partitions.subList(1, partitions.size()))
-        if (partition.size() != steps) throw new IllegalStateException("EVENT_INPUT_GAP");
+      // 先核完整来源前缀和拓扑顺序，防止后续证明冲突时先补写了一个派生阶段。
+      int available = markers.size();
+      for (var partition : partitions.subList(1, partitions.size())) {
+        if (partition.size() > available) throw new IllegalStateException("EVENT_INPUT_GAP");
+        available = partition.size();
+      }
+      for (var marker : markers) forward(partitions, hosts, marker, steps++);
 
       while (!ingress.complete()) {
         var step = ingress.take(source.size() + 1L);

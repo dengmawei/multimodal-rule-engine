@@ -30,18 +30,24 @@ def packages(selection=None):
         yield key, manifest, raw
 
 
-def register(api, tokens, space, topic):
+def register(api, tokens, space, topic, meter=False):
     base = "/api/control/spaces/" + space
     acq = base + "/acquisition"
     source = call(api, tokens["writer"], acq + "/source?topic=" + topic)
-    units = {"temperature": "℃", "reading": "kWh"}
+    units = {"reading": "kWh"} if meter else {"temperature": "℃", "reading": "kWh"}
+    ids = "1" if meter else "12"
     ref = dict(spaceId=space, sourceInstanceId=source["sourceInstanceId"], streamId="line",
                streamRevision="1", parserRevision="1")
     stream = dict(formatVersion=1, ref=ref, fields=[
         dict(fieldPath="properties." + k, pointCode=k, type=dict(kind="primitive", data="FLOAT64"), unit=u)
         for k, u in units.items()])
+    if meter:
+        stream["fields"].extend(dict(fieldPath="properties." + name, pointCode=name, unit="1",
+            type=dict(kind="primitive", data="INT64" if name == "rollovers" else "STRING"))
+            for name in ("sampleId", "meter", "previousSample", "rollovers"))
     devices = [dict(deviceId="D" + m, points=[
-        dict(fieldPath="properties." + k, acquisitionPointId="D" + m + "." + k) for k in units]) for m in "12"]
+        dict(fieldPath=row["fieldPath"], acquisitionPointId="D" + m + "." + row["pointCode"])
+        for row in stream["fields"]]) for m in ids]
     call(api, tokens["writer"], acq + "/registrations", dict(topic=topic, stream=stream, devices=devices))
 
     def model(path, data=None):
@@ -49,7 +55,7 @@ def register(api, tokens, space, topic):
 
     model("/templates", dict(id="line", name="Line", expectedRevision="0", points=[
         dict(name=k, templatePointId="line." + k, pointCode=k, type="FLOAT64", unit=u) for k, u in units.items()]))
-    for m in "12":
+    for m in ids:
         member = "P" + m
         model("/assets", dict(id=member, name=member, expectedRevision="0", templateId="line",
                               templateRevision="1", points=[dict(templatePointId="line." + k,
@@ -58,7 +64,12 @@ def register(api, tokens, space, topic):
             model("/bindings", dict(id=member, expectedRevision=str(index + 1), businessPointId=member + "." + k,
                                     stream=ref, acquisitionPointId="D" + m + "." + k, deviceId="D" + m,
                                     fieldPath="properties." + k))
-    model("/groups", dict(id="G1", expectedRevision="0", members=["P1", "P2"]))
+    members = ["P" + i for i in ids]
+    model("/groups", dict(id="G1", expectedRevision="0", members=members))
+    if meter:
+        model("/snapshots", dict(id="G1", expectedRevision="1", templatePointId="line.reading", revision="1"))
+        pin, = model("")["groups"][0]["snapshots"]
+        snapshot = model("/groups/G1/snapshot?revision=1&contentDigest=" + pin["contentDigest"])
 
     # 使用既有测试日历的完整历史有效期，构造与两个实际绑定点一一对应且无重叠的口径。
     base_path = "/metering/GROUP/G1"
@@ -66,7 +77,11 @@ def register(api, tokens, space, topic):
     calendar = json.loads((fixtures / "calendar-v3.json").read_bytes())
     scope = json.loads((fixtures / "scope.json").read_bytes())
     scope["points"] = [dict(pointId=m + ".reading", direction="IMPORT", unit="kWh", multiplierOwner="SOURCE",
-                            multiplier="1", objects=[m], exhaustive=True, includes=[]) for m in ("P1", "P2")]
+                            multiplier="1", objects=[m], exhaustive=True, includes=[]) for m in members]
+    if meter:
+        from meter_services import calendar_days, BASE
+        scope.update(startMillis=str(BASE), endMillis=str(BASE + 3 * 86400000))
+        calendar.update(zoneId="UTC", cutover="00:00", days=calendar_days(int(scope["startMillis"])), maintenance=[])
     for resource in (calendar, scope):
         pin = resource["ref"]
         pin["spaceId"] = space
@@ -76,7 +91,7 @@ def register(api, tokens, space, topic):
     inherited = dict(spaceId=space, resourceId="line", publishedVersion="3", origin="ASSET_INHERITED")
     model(base_path + "/default", dict(expectedRevision=model(base_path)["directoryRevision"], calendar=inherited))
     check(model(base_path)["calendar"] == inherited, "group calendar mismatch")
-    return dict(stream=ref, scope=scope["ref"], calendar=inherited, objects=["P1", "P2"])
+    return snapshot if meter else dict(stream=ref, scope=scope["ref"], calendar=inherited, objects=members)
 
 
 def exercise(env):

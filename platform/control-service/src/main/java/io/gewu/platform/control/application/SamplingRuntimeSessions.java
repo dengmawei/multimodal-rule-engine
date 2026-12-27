@@ -8,6 +8,8 @@ import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
 import io.gewu.platform.plan.WorkerPreparation;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmPlan;
+import io.gewu.platform.plan.MeterPlan;
+import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingPlan;
@@ -42,6 +44,10 @@ public final class SamplingRuntimeSessions {
   private final Supplier<AlarmDispatch.Approval[]> markers;
   private final Map<Scope, AlarmRun> alarms = new ConcurrentHashMap<>();
   private final Map<Scope, AlarmChannel.Result> alarmResults = new ConcurrentHashMap<>();
+  private record MeterRun(SamplingChannel.Storage route, MeterDispatch.Approval approval, MeterChannel.Start start) {}
+  private final Supplier<MeterDispatch.Approval[]> meterProofs;
+  private final Map<Scope, MeterRun> meters = new ConcurrentHashMap<>();
+  private final Map<Scope, MeterChannel.Result> meterResults = new ConcurrentHashMap<>();
   private final Supplier<EventDispatch.Approval[]> cutoffs;
   private record Dispatch(SamplingChannel.Storage route, EventDispatch.Approval approval, EventChannel.Start start) {}
   private final Map<Scope, Dispatch> events = new ConcurrentHashMap<>();
@@ -54,7 +60,9 @@ public final class SamplingRuntimeSessions {
                                  io.gewu.platform.control.domain.SampleResultPolicy fields,
                                  Supplier<SamplingChannel.Storage[]> channels,
                                  Supplier<EventDispatch.Approval[]> cutoffs,
-                                 Supplier<AlarmDispatch.Approval[]> markers) {
+                                 Supplier<AlarmDispatch.Approval[]> markers,
+                                 Supplier<MeterDispatch.Approval[]> meterProofs) {
+    this.meterProofs = meterProofs;
     this.markers = markers;
     this.cutoffs = cutoffs;
     this.observations = observations;
@@ -73,12 +81,18 @@ public final class SamplingRuntimeSessions {
     var ready = candidate.ready();
     if (SamplingProtection.auditOnly(ready.command().plan())) {
       boolean alarm = AlarmPlan.uses(ready.command().plan());
+      boolean meter = MeterPlan.uses(ready.command().plan());
       var key = new EventChannel.Key(ready.worker().identity(), ready.command());
       var format = worker.format(key);
       require(key.host().sdkDigest().equals(format.packageDigest().value()), "SDK_MISMATCH");
       var plan = candidate.compiled();
       var snapshot = (AssetBindingSnapshot) ready.inputs().binding();
-      var prepared = alarm
+      var prepared = meter
+          ? worker.reserve(new MeterChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()))
+          : alarm
           ? worker.reserve(new AlarmChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
               plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
               snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
@@ -89,7 +103,7 @@ public final class SamplingRuntimeSessions {
               candidate.profile().capacity()));
       prepared.receipt().require(key.command());
       require(WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(prepared.receipt().state())
-          && key.host().equals(prepared.reservation().session()) && prepared.origins().size() == (alarm ? 5 : 3)
+          && key.host().equals(prepared.reservation().session()) && prepared.origins().size() == (meter ? 4 : alarm ? 5 : 3)
           && prepared.origins().stream().allMatch(row -> format.equals(row.format()))
           && prepared.equals(worker.origins(key)), "PARTITION_RESTORE_MISMATCH");
       return Prepared.event(prepared);
@@ -119,6 +133,11 @@ public final class SamplingRuntimeSessions {
     if (alarm != null && (alarm.start().until() <= System.currentTimeMillis()
         || !alarm.route().equals(storage(active.scope()))
         || !alarm.approval().equals(AlarmDispatch.approved(markers.get(), active.scope(), alarm.route()))))
+      return false;
+    var meter = meters.get(active.scope());
+    if (meter != null && (meter.start().until() <= System.currentTimeMillis()
+        || !meter.route().equals(storage(active.scope()))
+        || !meter.approval().equals(MeterDispatch.approved(meterProofs.get(), active.scope(), meter.route()))))
       return false;
     var event = events.get(active.scope());
     if (event != null && (event.start().until() <= System.currentTimeMillis()
@@ -161,6 +180,8 @@ public final class SamplingRuntimeSessions {
           audited.remove(active.scope());
           alarms.remove(active.scope());
           alarmResults.remove(active.scope());
+          meters.remove(active.scope());
+          meterResults.remove(active.scope());
           var original = worker.query(ready.command());
           if (original != null && !WorkerPreparation.Receipt.CLOSED.equals(original.state())) {
             require(original.equals(active.prepared().receipt()), "WORKER_SESSION_CONFLICT");
@@ -258,6 +279,7 @@ public final class SamplingRuntimeSessions {
         "CHANNEL_APPROVAL_REQUIRED");
     synchronized (active) {
       require(live(active), "RUN_PREPARATION_EXPIRED");
+      if (MeterPlan.uses(fresh.compiled().graph())) return meter(active, storage, execute);
       if (AlarmPlan.uses(fresh.compiled().graph())) return alarm(active, storage, execute);
       if (io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
       var dispatch = dispatched.get(scope);
@@ -411,6 +433,52 @@ public final class SamplingRuntimeSessions {
     var active = sessions.get(start.receipt().commandId());
     if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
     var dispatched = alarms.get(active.scope());
+    if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    return new Reply(digest, null);
+  }
+
+  /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
+  private MeterChannel.Result meter(Active active, SamplingChannel.Storage storage, boolean execute) {
+    fields.requireField("knownQuantity");
+    var scope = active.scope();
+    var ready = active.candidate().ready();
+    var prior = meterResults.get(scope);
+    if (prior != null) return prior;
+    var event = meters.get(scope);
+    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
+        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    if (event == null) {
+      var approval = MeterDispatch.approved(meterProofs.get(), scope, storage);
+      var start = MeterDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope),
+          storage, approval, active.until());
+      for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      event = new MeterRun(storage, approval, start);
+      meters.put(scope, event);
+    }
+    var start = event.start();
+    checkMeter(start, start.digest());
+    var result = worker.advance(start);
+    require(live(active), "RUN_PREPARATION_EXPIRED");
+    require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
+        && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
+    var summary = new MeterChannel.Result(result.request(), result.nextOffset(),
+        result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
+        List.of(), result.intervals().stream().map(fields::projectPayload).toList(),
+        result.shifts().stream().map(fields::projectPayload).toList(),
+        result.days().stream().map(fields::projectPayload).toList(), List.copyOf(result.pending()),
+        result.late(), result.started(), result.observed());
+    active.attachments().add(SamplingProgress.meter(runs, partitions, observations.get(), source.get(),
+        ready, scope, start, result));
+    meterResults.put(scope, summary);
+    return summary;
+  }
+
+  public Reply checkMeter(MeterChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
+    var dispatched = meters.get(active.scope());
     if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
     for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
     return new Reply(digest, null);

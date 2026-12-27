@@ -200,7 +200,7 @@ public final class GraphWorkbenchService {
     var original = drafts.snapshot(actor, graph, revision);
     var scope = ScenarioForms.scope(original.editorStateJson());
     if (windows != null && scope != null
-        && Set.of(ScenarioForms.Kind.WINDOW, ScenarioForms.Kind.ALARM).contains(scope.selection().kind())) {
+        && Set.of(ScenarioForms.Kind.WINDOW, ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER).contains(scope.selection().kind())) {
       var checked = recheckEvent(bearer, actor, graph, revision, original, scope.selection().kind());
       var result = windows.prepare(actor, graph, revision, original, scope, checked);
       current(actor, graph, revision);
@@ -601,7 +601,7 @@ public final class GraphWorkbenchService {
     try {
       var document = GraphPlanStorage.store(analysis.view(),analysis.plan());
       if (analysis.scenario() != null && Set.of(ScenarioForms.Kind.WINDOW,
-          ScenarioForms.Kind.ALARM).contains(analysis.scenario().kind())
+          ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER).contains(analysis.scenario().kind())
           && "PRECHECKED".equals(analysis.scenario().status())
           && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
         document.put(eventFingerprint(analysis.scenario().kind()), analysis.scenario().fingerprint());
@@ -675,6 +675,7 @@ public final class GraphWorkbenchService {
   }
 
   private static String eventFingerprint(ScenarioForms.Kind kind) {
+    if (kind == ScenarioForms.Kind.METER) return "meterPublicationFingerprint";
     return kind == ScenarioForms.Kind.ALARM ? "alarmPublicationFingerprint" : "scenarioTrialFingerprint";
   }
 

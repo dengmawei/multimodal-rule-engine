@@ -39,6 +39,121 @@ final class SamplingProgress {
         result.started(), result.observed(), null, Collections.min(progress.values()), progress);
   }
 
+  /** 表底入口只报告受信进度。班日分支仅在有同一分区已提交的定稿原件时展示最终状态。 */
+  static ManagedStageSession meter(ManagedRunLifecycle runs, PartitionAuthority partitions,
+      PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
+      Scope scope, MeterChannel.Start start, MeterChannel.Result result) {
+    var progress = new HashMap<Identity, Long>();
+    for (var mark : start.marks()) progress.put(new Identity(mark.member()), mark.throughMillis());
+    var calendar = MeterAdmission.calendar(ready.command().plan());
+    var host = start.host();
+    var writers = start.writers();
+    var stages = result.stages();
+    var sourceLanes = result.lanes();
+    long nextOffset = result.nextOffset();
+    int partition = start.storage().sourcePartition();
+    long finished = result.observed();
+    var parent = ready.current().state();
+    var tenant = parent.scope();
+    var owner = new PointRunObservations.Scope(tenant.tenant(), tenant.org(), tenant.space(), tenant.service());
+    var graph = new GraphRef(scope.space().value(), parent.graph(), parent.run().revision());
+    var snapshot = (AssetBindingSnapshot) ready.inputs().binding();
+    var members = new HashSet<>(snapshot.members());
+    var owners = new HashMap<Identity, Identity>();
+    snapshot.bindings().forEach((member, binding) -> owners.put(binding.businessPointId(), member));
+    members.addAll(owners.keySet());
+    var pending = new HashSet<List<String>>();
+    for (var row : result.pending()) {
+      require(snapshot.members().contains(new Identity(row.member()))
+          && pending.add(List.of(row.stage(), row.member()))
+          && (row.firstTakenAtMillis() == null || row.firstTakenAtMillis() <= finished),
+          "METER_QUEUE_MISMATCH");
+    }
+    require(pending.size() == 2 * snapshot.members().size(), "METER_QUEUE_MISMATCH");
+    var stream = snapshot.stream().ref();
+    var raw = source == null ? null : source.backup(tenant.space(), stream.sourceInstanceId().value());
+    var backup = raw == null || !raw.query().workerId().equals(host.workerId())
+        ? null : new StageProgress.Backup(raw, null);
+    long observed = System.currentTimeMillis();
+    require(finished <= observed && result.started() <= finished
+        && progress.keySet().equals(Set.copyOf(snapshot.members())), "OBSERVATION_SCOPE_MISMATCH");
+    var session = new ManagedStageSession(runs, partitions, observations, owner, scope, graph,
+        new Identity(parent.run().version()), members, Set.of(stream.sourceInstanceId()), Set.of(), null, null);
+    try {
+      var codec = new RuntimeJsonCodec();
+      for (var stage : stages) {
+        var head = stage.head();
+        var frame = codec.read(stage.evidence().frame(), RuntimeCommit.class);
+        require(codec.reference(frame).equals(head) && !frame.calculations().isEmpty(), "COMPUTE_HEAD_MISMATCH");
+        var writer = writers.stream().filter(w -> w.origin().partition().equals(head.partition()))
+            .findFirst().orElseThrow();
+        var authority = new RuntimeCommit.Authority(head, writer.epoch(), writer.permit(),
+            Map.of(new Identity("input"), stage.next()), writer.format(), null);
+        var compute = StageProgress.Compute.from(authority, null, null, null, null);
+        var calc = frame.calculations().get(0);
+        var event = calc.triggerId() == null ? calc.sampleGroupId() : calc.triggerId();
+        var point = calc.key().value();
+        var ownerId = owners.get(point);
+        require(ownerId != null, "METER_KEY_OUT_OF_SCOPE");
+        boolean shift = compute.stageId().equals("shift");
+        boolean strict = !shift && !compute.stageId().equals("day");
+        Long through = strict ? progress.get(ownerId) : null;
+        Long cutoff = null;
+        long begin = calendar.startMillis();
+        long end = strict ? Math.min(through, calendar.expiresAtMillis()) : 0L;
+        boolean done = strict;
+        if (!strict) {
+          var cut = start.cutoffs().stream().filter(c -> c.stage().equals(compute.stageId())
+              && c.member().equals(ownerId.value())).reduce((left, right) -> right).orElseThrow();
+          var view = shift ? ProductionCalendar.View.SHIFT : ProductionCalendar.View.NATURAL_DAY;
+          end = cut.throughMillis();
+          begin = calendar.at(view, end - 1).orElseThrow().period().startMillis();
+          cutoff = cut.plannedMillis();
+          require(cutoff <= finished, "METER_CUTOFF_MISMATCH");
+          var codecEvent = new io.gewu.platform.json.EventRecordJsonCodec();
+          for (var item : shift ? result.shifts() : result.days()) {
+            var eventRecord = codecEvent.decode(item);
+            if (eventRecord.entityKey().equals(new PublicValue.TextValue(point.value()))
+                && eventRecord.recordKind().equals("periodFinal")
+                && new PublicValue.Int64Value(end).equals(eventRecord.payload().values().get("end"))) done = true;
+          }
+        }
+        var context = new Context(graph, scope.run().value(), calc.key().value().value(),
+            stream.sourceInstanceId().value(), compute.stageId(), event.value(), begin, end, observed);
+        StageProgress.Source input = null;
+        if ("source".equals(compute.stageId())) {
+          var devices = new HashSet<>(snapshot.members());
+          var lanes = new ArrayList<StageProgress.Lane>();
+          for (var lane : sourceLanes) {
+            var member = new Identity(lane.branch());
+            require(devices.remove(member) && snapshot.bindings().get(member).deviceId().value().equals(lane.device())
+                && lane.next() == nextOffset && lane.partition() == partition,
+                "OBSERVATION_SCOPE_MISMATCH");
+            require(!lane.blocking() && Objects.equals(lane.progress(), progress.get(member)),
+                "MARKER_RECEIPT_MISMATCH");
+            lanes.add(new StageProgress.Lane(lane.partition(), lane.device(), lane.next(), lane.firstReceivedAt(),
+                  lane.progress(), lane.idle(), lane.blocking()));
+          }
+          require(devices.isEmpty(), "OBSERVATION_SCOPE_MISMATCH");
+          input = new StageProgress.Source(stream.spaceId().value(), stream.sourceInstanceId().value(),
+              stream.streamId().value(), stream.streamRevision().value(), stream.parserRevision().value(),
+              context.objectId(), context.objectId(), RuntimeWindow.Policy.STRICT,
+              lanes, null);
+        }
+        var window = new StageProgress.Window(context, strict ? Branch.COMPLETE : Branch.TIMELY,
+            done ? State.FINAL : State.WAITING, cutoff, through,
+            done ? Commit.COMMITTED : Commit.NOT_COMMITTED, List.of());
+        var timers = StageProgress.Timers.from(frame.pendingActions(), null, finished);
+        session.record(host, authority, new StageProgress(window, input, compute, timers,
+            null, List.of(), backup));
+      }
+      return session;
+    } catch (RuntimeException failure) {
+      session.close();
+      throw failure;
+    }
+  }
+
   private static ManagedStageSession event(ManagedRunLifecycle runs, PartitionAuthority partitions,
       PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
       Scope scope, WorkerPreparation.IdentityProof host, List<SamplingChannel.Writer> writers,
