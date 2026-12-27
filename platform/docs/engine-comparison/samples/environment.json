@@ -1,0 +1,23 @@
+{
+  "commit": "94ce8894b7f0720638b18ffe376f9552399cf90d",
+  "classes": {
+    "contracts": "802aa5f03d699349f3cb7aa20e0c0cffe62caef2ce2e75639958ee1c2d795b8b",
+    "contract-json": "1e10c7a81a4053131ad5e90e4dfba9d63ee5f7d4379344cee7a084db22ee5e9b",
+    "execution-plan": "c551288455a6895f63c62ebde7ded46def87cf1fb692bc21656a8dc21c521264",
+    "worker-service": "6fb830c177cb3e4361e637de641ad0691e40ff3859e07b53128822d79dd4f3ae"
+  },
+  "inputs": {
+    "temperature_comparison.py": "b4ff130ecca7cebaa41b03e18737da8c2f74b734c70b36abfdaf81e0844f415b",
+    "TemperaturePartitions.java": "fa3ed7d4ce63817d772fcb5058f2b320dacecb3cb1ac13bc3ef25d62a704a7a1",
+    "TemperatureLoad.java": "063847de7c76099c18aa1131d6e2a3179917556028210538eb99c53a3f4af76a",
+    "TemperatureCapacity.java": "9304f2646d2a26de08afd9aa182d8dec8ceda80707e127ce0530c92682549486",
+    "snapshot-1.json": "a6f2b1e6d28859e06f66f6de0812142ba6918ce366de80503aa61ade1cfae241"
+  },
+  "flags": [
+    "-Xmx2048m",
+    "-XX:ActiveProcessorCount=4",
+    "-Dfile.encoding=UTF-8",
+    "-XX:TieredStopAtLevel=1"
+  ],
+  "check": false
+}
