@@ -23,3 +23,5 @@ gewu.graph-workbench.scenario-time-grants=[]
 gewu.graph-workbench.window-source-grants=[]
 # Nacos 正式采样发布许可，默认为空。按 SamplingPublication.Grant 固定同主体、原图、目录、快照及输出包，详见 docs/managed-services。
 gewu.graph-workbench.sampling-publications=[]
+# Nacos 原修订窗口审计发布许可。默认空，须同时核对主体、图摘要、成员绑定、快照、来源与有效期。
+gewu.graph-workbench.window-publications=[]

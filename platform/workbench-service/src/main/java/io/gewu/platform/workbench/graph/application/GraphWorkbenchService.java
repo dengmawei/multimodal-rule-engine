@@ -114,6 +114,7 @@ public final class GraphWorkbenchService {
   private final ScenarioService scenarios;
   private final ScenarioPlanning forms;
   private final SamplingPublication publications;
+  private final WindowPublication windows;
 
   public GraphWorkbenchService(GraphDraftStore drafts,GraphSaveStore intents,GraphSaveCoordinator saves,
       HttpPackagePlanningClient packages,GraphSemanticAnalyzer semantic,StagePlanner planner,
@@ -141,6 +142,16 @@ public final class GraphWorkbenchService {
       GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
       java.util.function.Supplier<String> timeGrants, Optional<ScenarioWindowSource> sources,
       SamplingPublication publications) {
+    this(drafts, intents, saves, packages, semantic, planner, profile, budget, points, scenarios,
+        timeGrants, sources, publications, null);
+  }
+
+  public GraphWorkbenchService(GraphDraftStore drafts, GraphSaveStore intents, GraphSaveCoordinator saves,
+      HttpPackagePlanningClient packages, GraphSemanticAnalyzer semantic, StagePlanner planner,
+      GraphPlanningProfile profile, Duration budget, GraphPointBindings points, ScenarioService scenarios,
+      java.util.function.Supplier<String> timeGrants, Optional<ScenarioWindowSource> sources,
+      SamplingPublication publications, WindowPublication windows) {
+    this.windows = windows;
     this.publications = publications;
     this.forms = new ScenarioPlanning(points, packages, semantic, budget, timeGrants, sources);
     this.scenarios = scenarios;
@@ -186,10 +197,16 @@ public final class GraphWorkbenchService {
   /** 只编译已保存的原修订。此处产生待签发的计划，控制端仍须保管原意向并核实写者、目标和闭环。 */
   public SamplingPublication.Prepared publication(String bearer, GraphActor actor, String graph,
                                                    Revision revision, boolean pinned) {
-    if (publications == null) throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
     var original = drafts.snapshot(actor, graph, revision);
     var scope = ScenarioForms.scope(original.editorStateJson());
-    if (!"PARTIAL".equals(original.analysisState()) || scope == null || !Set.of(ScenarioForms.Kind.PRESSURE,
+    if (windows != null && scope != null && scope.selection().kind() == ScenarioForms.Kind.WINDOW) {
+      var checked = recheckWindow(bearer, actor, graph, revision, original);
+      var result = windows.prepare(actor, graph, revision, original, scope, checked);
+      current(actor, graph, revision);
+      return result;
+    }
+    if (publications == null || !"PARTIAL".equals(original.analysisState()) || scope == null
+        || !Set.of(ScenarioForms.Kind.PRESSURE,
         ScenarioForms.Kind.REALTIME).contains(scope.selection().kind()))
       throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
     if (!pinned) current(actor, graph, revision);
@@ -651,6 +668,11 @@ public final class GraphWorkbenchService {
 
   /** 隔离宿主已取得调试权限。这里重新读取同一主体的图、资产、精确包和时间许可，不发放运行许可。 */
   public ScenarioWindowSource.Checked recheckScenarioTrial(String bearer, GraphActor actor, String graph,
+      Revision revision, PreparedGraphSnapshot original) {
+    return recheckWindow(bearer, actor, graph, revision, original);
+  }
+
+  private ScenarioWindowSource.Checked recheckWindow(String bearer, GraphActor actor, String graph,
       Revision revision, PreparedGraphSnapshot original) {
     var reader = saves.authorize(bearer, actor.spaceId(), false);
     if (!reader.tenantId().equals(actor.tenantId()) || !reader.orgId().equals(actor.orgId())
