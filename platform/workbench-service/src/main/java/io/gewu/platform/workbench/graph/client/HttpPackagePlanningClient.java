@@ -53,7 +53,7 @@ public final class HttpPackagePlanningClient {
     }
   }
 
-  private NodePlanner bound(String userBearer, Identity spaceId, Map<Identity, Context> frozenContexts, Long deadline) {
+  private Bound bound(String userBearer, Identity spaceId, Map<Identity, Context> frozenContexts, Long deadline) {
     if (userBearer == null || !userBearer.matches("Bearer [A-Za-z0-9_-]{32,256}"))
       throw new IllegalArgumentException("explicit planning user credential required");
     return new Bound(userBearer, Objects.requireNonNull(spaceId), Map.copyOf(frozenContexts),deadline);
@@ -65,7 +65,8 @@ public final class HttpPackagePlanningClient {
   /** 试算仅接收本轮已通过出处、请求和内容核对的两阶段原文。普通预览不保留原文。 */
   public NodePlanner capture(String bearer, Identity space, Map<Identity, Context> contexts,
                              Duration budget, Map<String, Receipt> receipts) {
-    var planner = (Bound) bind(bearer, space, contexts, budget);
+    requireGraphBudget(budget);
+    var planner = bound(bearer, space, contexts, System.nanoTime() + budget.toNanos());
     planner.receipts = Objects.requireNonNull(receipts);
     return planner;
   }

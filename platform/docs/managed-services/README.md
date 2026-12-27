@@ -28,3 +28,24 @@ mvn.cmd -B -ntp -pl workbench-service -am test "-Dtest=ArchiveTest,WindowFormTri
 ~~~
 
 第一项生成四个服务 target 下的 0.1.0-SNAPSHOT.jar。MySQL 探针输出 control-service/target/managed-start.json、managed-progress.json 和 worker-transfer/joint.txt，含受控提交、回复丢失后查原意向及交付租约。先运行 PartitionExecutionTest 和 ManagedRunLifecycleTest 保留测试类路径。受控回执不代表生产目标授权。五图启动、持续运行、独立订阅和原始备份另行验收。
+
+## 服务制品与接口联调
+
+先安装 build-support/local-integration/requirements.txt。以下脚本仅适用于 Windows 隔离验收，使用本轮新建随机目录、端口、库、账号和主题。使用者负责提供独立的可执行文件和依赖包，不能指向共享的运行实例。退出时自动释放。只保留结构化收据，不发布工作目录和日志。
+
+~~~powershell
+$smoke = 'build-support/local-integration/managed_services.py'
+$labArgs = @('--mysql', $env:MYSQLD, '--kafka', $env:GEWU_JOURNAL_KAFKA_LIBS, '--redis', $env:GEWU_TEST_REDIS_SERVER)
+python -B -X utf8 $smoke @labArgs --report target/disabled.json
+python -B -X utf8 $smoke @labArgs --clickhouse-port $env:RAW_TEST_PORT --report target/live.json
+~~~
+
+第二行测试命令需要按 [原始备份验证](../raw-backup/verification.md) 新建专用回环 ClickHouse，用 RAW_TEST_USER 与 RAW_TEST_PASSWORD 注入仅本轮有效的身份。脚本会建随机临时库，整个实例验毕销毁。不能使用生产用户或共用端口。若没有专用服务，只运行停用分支，并将真实归档核对记为未覆盖。两次均启动包、工作台、控制与 Worker 的正式 JAR，走固定回环地址和隔离身份。它们检查了缺准备、空图、跨主体、无运行和无原意向的拒绝路径，均不能签发成功收据。
+
+窗口联验另用独占 Nacos、MinIO、MySQL 和 Kafka，读取本次 WindowFormTrialIT 输出的事件与时钟脚本。工作台只加载三个 ZIP 内的正式工厂。安装、信任、机组快照、分区与主体证明必须在本轮重新产生。
+
+~~~powershell
+python -B -X utf8 build-support/local-integration/window_services.py --mysql $env:MYSQLD --kafka $env:GEWU_JOURNAL_KAFKA_LIBS --minio $env:MINIO_EXE --nacos $env:NACOS_JAR --report target/window.json
+~~~
+
+NACOS_JAR 指 Nacos 发行包 target/nacos-server.jar，保留同版 conf/application.properties。MinIO 使用独立可执行文件，每轮随机桶前缀。工作台保存的新窗口仍为 PARTIAL，只允许原修订隔离试算。任何步骤连接失败或未达到断言，脚本非零退出。执行前请为每次报告选择新路径，不能把旧文件当成本轮结果。

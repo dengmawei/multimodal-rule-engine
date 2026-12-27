@@ -46,6 +46,7 @@ public final class WorkerTransferProbe extends ManagedRunSample {
   private static final TargetDelivery.Limits LIMITS = new TargetDelivery.Limits(8, 8192);
   private final List<String> trace = new ArrayList<>();
   private final List<TargetDelivery.Timing> timings = new ArrayList<>();
+  private final String targetToken = UUID.randomUUID().toString();
   private final List<Request> requests = new CopyOnWriteArrayList<>();
   private final Map<Identity, String> bodies = new HashMap<>();
   private RuntimeArchive content;
@@ -93,6 +94,11 @@ public final class WorkerTransferProbe extends ManagedRunSample {
   private void receive(HttpExchange exchange) throws IOException {
     try (exchange) {
       var headers = exchange.getRequestHeaders();
+      if (!List.of("Bearer " + targetToken).equals(headers.get("Authorization"))
+          || !List.of(binding.targetId().value()).equals(headers.get("X-Gewu-Target-Id"))) {
+        exchange.sendResponseHeaders(403, -1);
+        return;
+      }
       var request = new Request(exchange.getRequestMethod(),
           exchange.getRequestURI().getPath().substring("/effects/".length()),
           headers.getFirst("X-Gewu-Attempt-Id"), headers.getFirst("X-Gewu-Effect-Digest"),
@@ -271,8 +277,15 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     var start = old.owner.head();
     binding = new Binding(start.partition(), node, id("out"), id("test-target"), new Revision("1"));
     endpoint = new DeliveryEndpoint.Http(new HttpTarget(new ResultDelivery.Target(binding.targetId(),
-        binding.bindingVersion()), "http://127.0.0.1:" + peer.getAddress().getPort(), UUID.randomUUID().toString(),
+        binding.bindingVersion()), "http://127.0.0.1:" + peer.getAddress().getPort(), targetToken,
         Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1));
+    var probe = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+        "http://127.0.0.1:" + peer.getAddress().getPort() + "/effects/unapproved"))
+        .timeout(Duration.ofSeconds(5)).header("X-Gewu-Target-Id", binding.targetId().value()).GET().build();
+    var local = java.net.http.HttpClient.newBuilder().proxy(java.net.http.HttpClient.Builder.NO_PROXY).build();
+    assertEquals(403, local.send(probe, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+    assertTrue(requests.isEmpty());
+    trace.add("target=loopback noBearer=403 effects=0");
     var events = Files.readAllLines(Path.of("../operator-examples/sustained-alarm/target/events.csv"));
     assertEquals(Files.readAllLines(Path.of("../operator-examples/sustained-alarm/package/events.csv")), events);
     assertEquals(3, events.size());

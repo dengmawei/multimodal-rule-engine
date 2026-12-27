@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.gewu.platform.control.api.ManagedRunController;
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.domain.RunStart;
+import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.SampleObservation;
 import io.gewu.platform.control.domain.StageProgress;
 import io.gewu.platform.json.WorkbenchMessages;
@@ -73,6 +74,14 @@ class ManagedRunMysqlProbe extends ManagedRunSample {
       var path = base + "/commands/missing";
       var body = ControlJson.write(new ManagedRunCommands.Confirmation("0", START, "v1",
           command.fingerprint().value(), true));
+      // 同图编辑意向未形成有效计划时，不能从回放或前端确认反向构造正式准入。
+      var graphRequest = new RunStart.Command("missing", "task", "pump", "1", digest("plan").value());
+      when(auth.plan(eq(token), any(), eq(graphRequest)))
+          .thenThrow(new RunStartException("GRAPH_PLAN_NOT_VALID", 409));
+      assertEquals("GRAPH_PLAN_NOT_VALID", assertThrows(RunStartException.class,
+          () -> service.publish(token, command, graphRequest, null, null, () -> true)).code());
+      assertThrows(Refused.class, () -> service.publish(token, command,
+          new RunStart.Command("another", "task", "pump", "1", digest("plan").value()), null, null, () -> true));
       mvc.perform(get(base)).andExpect(status().isUnauthorized());
       mvc.perform(post(path).header("Authorization", token).contentType("application/json").content(body))
           .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RUN_PREPARATION_REQUIRED"));

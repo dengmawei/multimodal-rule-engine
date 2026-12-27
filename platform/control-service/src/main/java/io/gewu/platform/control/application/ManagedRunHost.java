@@ -56,7 +56,7 @@ public final class ManagedRunHost implements ManagedRunLifecycle.AuthoritySource
   }
 
   /** 注册必须发生在控制事务外。valid 仅检查本地持有者、冻结头和停领标记，不能发起远程调用。 */
-  public AutoCloseable prepare(Identity actor, Command command, Evidence proof, BooleanSupplier valid) {
+  AutoCloseable prepare(Identity actor, Command command, Evidence proof, BooleanSupplier valid) {
     authorize(actor, command);
     var key = new Key(command.scope(), command.request());
     var value = new Prepared(actor, command, Objects.requireNonNull(proof), Objects.requireNonNull(valid));

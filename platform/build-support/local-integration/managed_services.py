@@ -1,5 +1,6 @@
 """隔离主机上的正式服务拒绝路径。仅校验接线和失效保护，不产生五图成功收据。"""
 import argparse
+import base64
 import json
 import os
 import re
@@ -8,12 +9,14 @@ import tempfile
 import time
 from types import SimpleNamespace
 
+from confluent_kafka import Consumer, Producer, TopicPartition, OFFSET_INVALID
 from confluent_kafka.admin import AdminClient, NewTopic
 
 from acquisition import start_control, start_package
 from fixture import Environment, HOST, PLATFORM, check, digest, port, properties, request, secret, write
 from messaging import start_broker, topic_instance
 from proxy import identities
+from raw_backup import DDL, SAMPLES, await_true
 from storage import cache, mysql
 
 
@@ -50,7 +53,67 @@ def origin(number):
     return f"http://{HOST}:{number}"
 
 
-def exercise(env):
+class RawProbe:
+    """仅连接本轮专用回环库。实际存储、消费组和固定宿主读数三处核账。"""
+
+    def __init__(self, env, number, space, source, endpoint, topic):
+        self.number = number
+        self.space = space
+        self.source = source
+        self.topic = topic
+        self.endpoint = endpoint
+        self.database = "gewu_raw_test_" + env.id
+        self.user = os.environ["RAW_TEST_USER"]
+        self.password = os.environ["RAW_TEST_PASSWORD"]
+        version = self.sql("SELECT version()", "/").strip()
+        self.sql("CREATE DATABASE " + self.database, "/")
+        self.sql(DDL.read_bytes())
+        env.record("clickhouse", version=version, database=self.database, ddl=digest(DDL.read_bytes()))
+        credentials = properties(env.root / "backup.properties", {
+            "clickhouse.user": self.user, "clickhouse.password": self.password})
+        prefix = "gewu.raw-backup.sources[0]."
+        self.config = {"gewu.raw-backup.enabled": "true", "gewu.raw-backup.origin": origin(number),
+                       "gewu.raw-backup.database": self.database, prefix + "enabled": "true",
+                       prefix + "space-id": space, prefix + "source-instance-id": source,
+                       prefix + "bootstrap-servers": endpoint, prefix + "topic": topic,
+                       prefix + "credentials-file": credentials.as_posix()}
+
+    def sql(self, body, route=None):
+        return request(self.number, route or "/?database=" + self.database, "POST", body,
+                       {"X-ClickHouse-User": self.user, "X-ClickHouse-Key": self.password}).decode()
+
+    def check(self, env, observe):
+        sample = (SAMPLES / "local/records.jsonl").read_text(encoding="utf-8").splitlines()[0]
+        payload = json.loads(sample)["payload"].encode()
+        config = {"bootstrap.servers": self.endpoint}
+        sent = []
+        producer = Producer(config)
+        producer.produce(self.topic, value=payload, partition=0,
+                         on_delivery=lambda error, m: sent.append((error, m.partition(), m.offset())))
+        check(producer.flush(15) == 0 and sent == [(None, 0, 0)], "unexpected source position")
+        group = f"gewu-raw-{len(self.space)}-{self.space}-{self.source}"
+        reader = Consumer(config | {"group.id": group, "enable.auto.commit": False})
+        try:
+            def committed():
+                offsets = reader.committed([TopicPartition(self.topic, p) for p in (0, 1)], timeout=15)
+                return all(o.error is None for o in offsets) and [o.offset for o in offsets] == [1, OFFSET_INVALID]
+
+            await_true(committed, "archive offset not observed")
+            stored = self.sql("SELECT space_id, source_instance_id, kafka_partition, kafka_offset, "
+                              "payload_base64 FROM raw_kafka_message FORMAT TabSeparated")
+            check(stored.splitlines() == ["\t".join([self.space, self.source, "0", "0",
+                  base64.b64encode(payload).decode()])], "archive differs from Kafka")
+            status = observe()["observation"]
+            backup = status["backup"]
+            check(backup["state"] == "ENABLED" and 0 < int(backup["committedAtMillis"])
+                  <= int(backup["observedAtMillis"]), "missing backup confirmation")
+            check("reception" not in status, "backup alone claimed formal reception")
+            env.record("raw", offsets=[1, None], payloadDigest=digest(payload), backup=backup, reception=False)
+        finally:
+            reader.close()
+
+
+def exercise(env, clickhouse_port):
     db, _ = mysql(env, acquisition=True)
     cache(env)
     endpoint, cluster = start_broker(env)
@@ -93,8 +156,10 @@ gewu.isolated-trial.enabled=true
         "packages.origin": origin(package), "packages.token": tokens["worker"],
         "workspace.directory": directory.as_posix(),
         "sample.profile-file": (PLATFORM / "config-examples/control-sample-admission.json.example").as_posix()})
+    raw = RawProbe(env, clickhouse_port, space, source, endpoint, topic) if clickhouse_port else None
     _, worker = registry.service("worker", "gewu.worker-preparation.enabled=true\n",
-                                 {"gewu.worker-preparation.runtime-file": runtime.as_posix()})
+                                 {"gewu.worker-preparation.runtime-file": runtime.as_posix(),
+                                  **(raw.config if raw else {})})
 
     cases = ["PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER"]
     grants = [{"tenantId": "local", "orgId": "lab", "spaceId": space, "serviceActor": "control",
@@ -114,12 +179,18 @@ gewu.managed-runs.grants=""" + json.dumps(grants) + "\n",
     graph_api = "/api/workbench/spaces/" + space
     forms = json.loads(request(workbench, graph_api + "/scenario-forms", headers=headers))
     check(set(forms) == set(cases + ["POWER"]), "unexpected form catalog")
-    actual = json.loads(request(control, api + "/acquisition/source?topic=" + topic, headers=headers))
-    check(actual["sourceInstanceId"] == source and actual["partitions"] == [0, 1], "incorrect Kafka binding")
-    backup = actual["observation"]["backup"]
-    check(backup["state"] == "DISABLED" and "committedAtMillis" not in backup, "backup must remain unproved")
+    def observe():
+        actual = json.loads(request(control, api + "/acquisition/source?topic=" + topic, headers=headers))
+        check(actual["sourceInstanceId"] == source and actual["partitions"] == [0, 1], "incorrect Kafka binding")
+        return actual
+
+    backup = observe()["observation"]["backup"]
+    if raw:
+        raw.check(env, observe)
+    else:
+        check(backup["state"] == "DISABLED" and "committedAtMillis" not in backup, "backup must remain unproved")
     env.record("connections", artifacts=registry.artifacts, forms=sorted(forms), source=source,
-               backup="DISABLED", rawArchiveVerified=False)
+               backup=backup["state"], rawArchiveVerified=raw is not None)
 
     rejected = []
     for case in cases:
@@ -151,6 +222,7 @@ gewu.managed-runs.grants=""" + json.dumps(grants) + "\n",
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--clickhouse-port", type=int, choices=range(1024, 65536), metavar="PRIVATE_PORT")
     for option in ("mysql", "redis", "kafka", "report"):
         parser.add_argument("--" + option, type=Path, required=True)
     args = parser.parse_args()
@@ -159,7 +231,7 @@ if __name__ == "__main__":
                           redis=args.redis.resolve(strict=True), kafka=args.kafka.resolve(strict=True),
                           graph_minio=None, case="trial"))
         try:
-            exercise(env)
+            exercise(env, args.clickhouse_port)
         except Exception as error:
             # 只回显异常类型与标准业务码，服务日志和临时身份随本轮目录释放。
             for log in env.root.glob("*.log"):

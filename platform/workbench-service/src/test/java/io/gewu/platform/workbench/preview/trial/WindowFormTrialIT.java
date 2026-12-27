@@ -146,6 +146,7 @@ class WindowFormTrialIT {
       var plan = ((Plan) CODEC.read(send(get(endpoint), 200)).data()).plan();
       var graphDigest = PackageDigest.ofBytes(intent.prepared().graphJson().getBytes(UTF_8)).value();
       var inputs = new WindowTrialBundle.Inputs(graphDigest, "1", 65536, 128, 16384, 64, List.of(script));
+      if (installed) Files.writeString(Path.of("target/window-replay-script.json"), write(script));
       Files.writeString(file, write(inputs).replace(graphDigest, packages.source().digest()));
       assertEquals("TRIAL_LAYOUT_MISMATCH", read(send(get(endpoint), 409)).path("code").asString());
       Files.writeString(file, write(inputs));
