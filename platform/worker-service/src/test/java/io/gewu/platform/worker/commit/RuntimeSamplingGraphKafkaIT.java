@@ -281,7 +281,11 @@ class RuntimeSamplingGraphKafkaIT {
       assertEquals(target.bindingVersion(), endpoint.target().bindingVersion());
     }
 
-    PackageDigest bindings() { return PackageDigest.ofBytes(WorkerPreparationCodec.write(target).getBytes(UTF_8)); }
+    PackageDigest channelBindings;
+    PackageDigest bindings() {
+      if (channelBindings != null) return channelBindings;
+      return PackageDigest.ofBytes(WorkerPreparationCodec.write(target).getBytes(UTF_8));
+    }
 
     RuntimeAccess access() { return new RuntimeAccess(prepared.receipt(), owner, runtime.control()); }
 
@@ -524,6 +528,76 @@ class RuntimeSamplingGraphKafkaIT {
       lanes.values().forEach(Lane::close);
       if (producer != null) producer.close();
       if (consumer != null) consumer.close();
+    }
+  }
+
+  /** 真实通道对接独占主题，使用平台追加时钟。重复派发只能回读同一份接管结果。 */
+  @Test void serviceChannel(@TempDir Path root) throws Exception {
+    peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    peer.createContext("/effects/", this::receive);
+    peer.start();
+    String input = "input-" + UUID.randomUUID(), log = "channel-" + UUID.randomUUID();
+    try (var kafka = new SchedulerKafka()) {
+      broker = kafka;
+      kafka.start();
+      try (var admin = Admin.create(kafka.settings())) {
+        var topics = admin.createTopics(List.of(
+            new org.apache.kafka.clients.admin.NewTopic(input, 1, (short) 1)
+                .configs(Map.of("message.timestamp.type", "LogAppendTime")),
+            new org.apache.kafka.clients.admin.NewTopic(log, 17, (short) 1)
+                .configs(Map.of("retention.ms", "-1", "retention.bytes", "-1", "cleanup.policy", "delete"))));
+        topics.all().get(30, SECONDS);
+        try (var graph = new SamplingGraphFixture(root, KafkaPointReader.sourceIdentity(admin, input),
+            "channel", false, false, true)) {
+          fixture = graph;
+          reserve();
+          var request = graph.request();
+          var writers = new ArrayList<SamplingChannel.Writer>();
+          for (var part : graph.partitions) {
+            var lane = new Lane(part, root);
+            lane.fault = false;
+            lane.deliveryEpoch = lane.target == null ? 0 : 1;
+            lanes.put(lane.name, lane);
+            writers.add(new SamplingChannel.Writer(lane.owner.head(), lane.owner.ownerEpoch(),
+                lane.owner.permitId(), lane.owner.stateFormat(), writers.size(), lane.deliveryEpoch));
+          }
+          var storage = new SamplingChannel.Storage("plant", "channel", request.command().plan().planFingerprint().value(),
+              admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
+              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216);
+          var point = new SamplingActivation.Output(id("point"), id("point"), id("point"), new Revision("7"),
+              new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.dp")), "value",
+              List.of(new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.inlet")),
+                  new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.outlet"))));
+          var dispatch = new SamplingChannel.Start(request.host(), prepared.receipt(), storage, writers,
+              List.of(point), System.currentTimeMillis() + 180000);
+          for (var writer : writers)
+            lanes.get(writer.origin().partition().stageId().value()).channelBindings = dispatch.binding(writer);
+          String address = "/7/http://127.0.0.1:" + peer.getAddress().getPort();
+          var local = new SamplingPump.Local(kafka.settings(), "each" + address + ",change" + address
+              + ",period" + address, key -> UUID.randomUUID().toString());
+          try (var out = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
+            for (double value : List.of(1.2, 1.3)) {
+              String raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101",
+                  "timestamp", System.currentTimeMillis(), "properties", Map.of("inlet", .5, "outlet", value)));
+              out.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS);
+            }
+          }
+          var result = runtime.advance(dispatch, local);
+          assertEquals(2L, result.nextOffset());
+          assertEquals(2L, result.subscribed());
+          assertEquals(List.of("0.7", "0.8"), result.values());
+          assertEquals(0, result.unresolved());
+          assertEquals(7, result.stages().size());
+          assertEquals(1, result.effects().stream().filter(row -> row.operation().equals("LOOKUP")).count());
+          int count = requests.size();
+          assertEquals(result, runtime.advance(dispatch, local));
+          assertEquals(count, requests.size());
+        } finally {
+          if (ledger != null) ledger.close();
+        }
+      }
+    } finally {
+      peer.stop(0);
     }
   }
 

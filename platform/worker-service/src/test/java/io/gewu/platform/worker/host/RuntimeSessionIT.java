@@ -48,7 +48,7 @@ class RuntimeSessionIT {
         var session = graph.prepare(ledger, remote, new Limits(7, 114688, 7, 100000));
         var local = new Local(root, host.sdkDigest(), token);
         var controller = new PreparationController(ledger, null, local, new MockEnvironment(),
-            Optional.empty(), Optional.of(session));
+            Optional.empty(), Optional.of(session), Optional.empty());
         http = MockMvcBuilders.standaloneSetup(controller).build();
         assertEquals(0, ledger.availableSlots());
         var foreign = new Key(new IdentityProof(host.workerId(), "other", host.sdkDigest()), key.command());

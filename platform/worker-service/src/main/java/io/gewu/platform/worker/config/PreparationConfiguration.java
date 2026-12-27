@@ -81,6 +81,21 @@ public class PreparationConfiguration {
   @ConditionalOnProperty(name="gewu.worker-runtime.enabled", havingValue="true")
   RuntimeAccess.Control runtimeControl(RuntimeSamplingSession session) { return session.control(); }
 
+  @Bean
+  @ConditionalOnProperty(name="gewu.worker-runtime.channel-enabled", havingValue="true")
+  SamplingPump.Local samplingChannel(Environment env, RuntimeSamplingSession session) throws IOException {
+    var kafka = new Properties();
+    try (var reader = new InputStreamReader(new ByteArrayInputStream(read(required("channel.kafka-file"))),
+        StandardCharsets.UTF_8)) {
+      kafka.load(reader);
+    }
+    var connection = new HashMap<String, Object>();
+    kafka.stringPropertyNames().forEach(k -> connection.put(k, kafka.getProperty(k)));
+    connection.put("bootstrap.servers", env.getRequiredProperty("gewu.worker-runtime.bootstrap-servers"));
+    return new SamplingPump.Local(Map.copyOf(connection), env.getRequiredProperty("gewu.worker-runtime.http-targets"),
+        key -> required("point.target." + key + ".token"));
+  }
+
   @Bean PassiveOperatorLoader passiveOperatorLoader(Local local, Environment env,
       PackageMaterialClient client) throws IOException {
     var profile = WorkerPreparationCodec.read(read(required("sample.profile-file")),SamplePlanAdmission.Profile.class);

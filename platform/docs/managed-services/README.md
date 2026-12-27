@@ -75,3 +75,23 @@ Nacos 的 gewu.graph-workbench.sampling-publications 默认为空。每条 Grant
 3. GET /api/control/spaces/{space}/point-rules/{graph}/runtime-plan 核对运行版、分区摘要、编译指纹与各阶段分区及键数。Nacos 的 gewu.run-start.sampling-runtime-profile 为空时拒绝。按 sampling_services.py 中 PROFILE 声明真实分区与单键预算、能力、资源类、编码格式和恢复能力。该接口不会发放写权或返回包回执。包服务必须启用 run-references、run-materials 和独立工作目录，固定 Worker 仅使用获授 RUN_MATERIAL_READ 的服务身份。
 
 回归样本见 [联验记录](verification.md)。受控 Kafka 写点用独立主题、独立写者、下游订阅运行及历史读权查证。点目标只接受已登记交付责任，不能把 HTTP 确认或上游计算进度投影为订阅确认。
+
+## 受管分区与有界数据通道
+
+按上节生成依赖与四个 JAR，以下用例各自创建独占环境。--managed 只到控制签发，--channel 包含签发与一次有界接管。读数、包与授权全部在本轮建立，不沿用旧报告的操作号。
+
+~~~powershell
+python -B -X utf8 $sampling @deps --managed --report target/pressure-signed.json
+python -B -X utf8 $sampling @deps --channel --report target/pressure-channel.json
+python -B -X utf8 $sampling @deps --scenario REALTIME --channel --report target/realtime-channel.json
+mvn.cmd -B -ntp -pl worker-service -am test "-Dtest=RuntimeSessionIT,RuntimeAccessIT,RuntimeSamplingGraphKafkaIT,PointSubscriptionTest,TargetDeliveryTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+python -B -X utf8 worker-service/src/test/scenarios/runtime-sampling/reconcile_session.py worker-service/target/runtime-session-graph.txt worker-service/target/runtime-session-attempt.txt
+~~~
+
+1. Worker 端按[固定会话](../../worker-service/src/test/scenarios/runtime-sampling/session.md)配置独立额度、身份和控制服务发现。仅启用 gewu.worker-runtime.channel-enabled 时读取 gewu.worker-runtime.bootstrap-servers 与 http-targets。后者按目标 ID/绑定修订/地址组成逗号列表。主机私有准备文件的 channel.kafka-file 指向 Kafka 客户端 Properties 文件，point.target.<目标>.<修订>.token 为逐目标秘密。均由宿主直接读取，不能使用 Spring 占位符。
+2. 父运行签收后取 operationId。使用 gewu.managed-runs.enabled 和 sampling-enabled，grants 实配该主体、该运行、stage-planner-v1 和授权操作。规则值是冻结计划的 rules，业务图仍须从原运行号重新核对。POST /api/control/spaces/{space}/rules/stage-planner-v1/managed-runs/{operationId}/commands/prepare 使用 revision 为 0 的字符串、operation 为 START、version 与 compiledFingerprint 对应的 fingerprint 及 confirmed 为 true。先查询原 prepare，再查当前态核对版号及分区原点。未知不得另起请求号。
+3. 另由部署方在 gewu.managed-runs.sampling-channels 绑定 SamplingChannel.Storage。必须指定同运行、同空间、同 planFingerprint 和 Kafka 集群实例，独占的来源分区和起始位置，专属 journalTopic 与 journalId，validMillis、订阅运行、接管上限和剩余磁盘预留。来源要求平台 LogAppendTime，计算日志要求无限保留、delete 策略且预分配至少两倍逻辑分区数加三个物理分区。不可共用日志、复用旧主题名推测身份或自动重置起点。
+4. 同一 managed-runs/{operationId} 后接 /channel。POST 空请求体启动本次有界接管，GET 只读当前会话回执。需要 RUN_START、RUN_VIEW、SAMPLE_RESULT_READ 和明确的 payload.value 白名单。仅支持单源物理分区、逐阶段一个 p0、最多一个点目标及独立订阅，最多 32 条输入。原调度返回未知时先核实原记录，禁止重建日志或另发新命令。未取得控制意向与原帧一致证明时不提供成功读数。
+5. GET /api/control/spaces/{space}/runs/{operationId}/progress 查询当前观察区间。各阶段取末次提交头和对应的交付尝试，累计确认数按目标另列。区间是本次接管的实测始末，没有生成业务聚合窗口。未接入或未测得的值保留空，不能解释为零积压。采样值与原文不从进度接口返回。
+
+只适用于隔离服务配置，未提供持续调度、控制端重启后自动恢复已激活的通道或跨宿主迁移。原日志与受管权威表须保留以便查证。

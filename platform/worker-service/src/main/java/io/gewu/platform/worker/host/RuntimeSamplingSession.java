@@ -60,6 +60,8 @@ public final class RuntimeSamplingSession {
     AutoCloseable resource;
     volatile boolean ready;
     volatile boolean active;
+    SamplingChannel.Start dispatched;
+    SamplingChannel.Result result;
 
     Held(Receipt receipt, Reserve request, PartitionRoutes routes, Reservation budget) {
       this.receipt = receipt;
@@ -260,6 +262,27 @@ public final class RuntimeSamplingSession {
       if (permit(receipt, owner).graph.closed()) throw new SecurityException("GRAPH_NOT_ACTIVE");
     }
   };
+
+  /** 接管只锁本次运行，父槽撤销经实时回调生效。未知结果只保留原派发，不重新开写者。 */
+  public SamplingChannel.Result advance(SamplingChannel.Start start, SamplingPump.Local local) throws Exception {
+    var item = require(start.receipt());
+    synchronized (item) {
+      require(start.receipt());
+      if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
+          || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
+        throw new SecurityException("WORKER_SESSION_DENIED");
+      if (item.dispatched != null) {
+        if (!item.dispatched.equals(start) || item.result == null)
+          throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        return item.result;
+      }
+      item.dispatched = start;
+      try (var pump = new SamplingPump(this, workspace, local, item.request, item.routes, start)) {
+        item.result = pump.run();
+      }
+      return item.result;
+    }
+  }
 
   public RuntimeAccess.Control control() { return control; }
 }

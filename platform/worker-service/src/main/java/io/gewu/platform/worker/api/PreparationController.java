@@ -44,9 +44,12 @@ public final class PreparationController {
   private final Environment environment;
   private final Optional<BackupWorkers> backups;
   private final Optional<RuntimeSamplingSession> runtime;
+  private final Optional<io.gewu.platform.worker.host.SamplingPump.Local> channel;
 
   public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local,
-      Environment environment, Optional<BackupWorkers> backups, Optional<RuntimeSamplingSession> runtime) {
+      Environment environment, Optional<BackupWorkers> backups, Optional<RuntimeSamplingSession> runtime,
+      Optional<io.gewu.platform.worker.host.SamplingPump.Local> channel) {
+    this.channel = channel;
     this.runtime = runtime;
     this.backups = backups;
     this.environment = environment;
@@ -116,6 +119,22 @@ public final class PreparationController {
 
   private RuntimeSamplingSession session() {
     return runtime.orElseThrow(() -> new ProtocolFailure("WORKER_RUNTIME_DISABLED", 409));
+  }
+
+  @PostMapping(path="/runtime/advance", consumes="application/json")
+  public ResponseEntity<?> advance(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().advance(start, local));
+    } catch (Exception error) {
+      // 仅记录内部失败位置，来源原文、包信息、授权与客户端异常消息不得进入运行日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("SAMPLING_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
   }
 
   @PostMapping(path="/runtime/format", consumes="application/json")
