@@ -2,6 +2,7 @@ package io.gewu.platform.workbench.graph.api;
 
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.EventPlan;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
@@ -117,7 +118,7 @@ public final class RunPreparationController {
         value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
             : preparation.forRun(actor,graph,revision,fingerprint);
       } catch (GraphException missing) {
-        // 仅采样发布专用通道允许独立编译原场景。普通启动、调试和非场景草稿保持原拒绝结果。
+        // 仅场景发布专用通道允许独立编译原修订。普通启动、调试和非场景草稿保持原拒绝结果。
         if (!withResources || !"GRAPH_PLAN_NOT_VALID".equals(missing.code())) throw missing;
         var planner = workbench.getIfAvailable();
         if (planner == null) throw missing;
@@ -129,8 +130,10 @@ public final class RunPreparationController {
       }
       if (mode == Mode.ADMISSION && admission == null) throw new GraphException("PACKAGE_PROOF_REQUIRED", 409);
       boolean sampling = SamplingPlan.uses(value.plan());
-      if (withResources && !sampling) throw new GraphException("POINT_PLAN_REQUIRED", 409);
-      if (published && !PointAdmission.uses(value.plan()) && !sampling) throw new GraphException("PLAN_MISMATCH",409);
+      boolean window = withResources && resources != null && EventPlan.uses(value.plan());
+      if (withResources && !sampling && !window) throw new GraphException("POINT_PLAN_REQUIRED", 409);
+      if (published && !PointAdmission.uses(value.plan()) && !sampling && !window)
+        throw new GraphException("PLAN_MISMATCH",409);
       if (resources == null && (PointAdmission.uses(value.plan()) || sampling)) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);

@@ -156,6 +156,8 @@ public class GraphWorkbenchConfiguration {
             () -> env.getProperty("gewu.graph-workbench.output-targets", "[]"), profile.samplingReferences()), scenarios,
         () -> env.getProperty("gewu.graph-workbench.scenario-time-grants", "[]"), sources,
         new SamplingPublication(() -> env.getProperty("gewu.graph-workbench.sampling-publications", "[]"),
+            preparation),
+        new WindowPublication(() -> env.getProperty("gewu.graph-workbench.window-publications", "[]"),
             preparation));
   }
 

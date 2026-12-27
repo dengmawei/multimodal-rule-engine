@@ -27,7 +27,7 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 | 场景 | 期望与实际 | 首个待验边界 |
 | --- | --- | --- |
 | 压差 | 正式同次运行验证了两笔计算、两个目标、原尝试与独立订阅，受控长样本另验证 5 笔 | 双设备穿插、拆报及五笔长样本的正式整机回放仍待复测 |
-| 实时均温 | 真实素材预检查通过，首次发布返回 409 SCENARIO_PUBLICATION_MISMATCH | 同一快照的来源与成员投影需分别核对，重跑发布 |
+| 实时均温 | 首次发布返回 409 SCENARIO_PUBLICATION_MISMATCH，按同一原快照、不同来源与成员投影核验后，[正式四笔](samples/realtime-channel.json) 回读 25、30、35 ℃ | 该运行未覆盖成员变更、超时或重启，也未启用原始备份 |
 | 窗口均温 | window.json 正式工作台隔离试算通过，controlled-window.json 对照 12 与 40 的均值 26，排除迟到输入 | 正式事件时间接管、运行签发与结果交付尚未验证 |
 | 告警 | 空草稿与无预留均拒绝 | 实际来源、阈值和动作授权下的原修订计划发布 |
 | 计量 | 空草稿与无预留均拒绝 | 原始量、周期与日历绑定下的原修订计划发布 |
@@ -39,3 +39,7 @@ Windows，Java 17.0.19，Maven 3.9.10，Python 3.11，MySQL 8.0.46、Kafka 4.1.2
 `573d7548590173fe8ac71d3a24854c8cff0aa44a` 的 [pressure-backup.json](samples/pressure-backup.json) 对应 `run-9ea27353-0542-4b98-ac3d-022c2674ed8d`。沿用采样命令，加 `--scenario PRESSURE --channel --redis <独占服务器程序> --clickhouse-port <临时回环端口>`，按 README 在进程外注入临时身份。两个独立 Redis 实例核对同名键隔离与交叉鉴权，未把该检查解释成运行镜像恢复。新建 ClickHouse 25.3.6.56 库逐条校验 Kafka 0、1 的二进制原文和摘要，组位置为 [2, null]，独立备份自身不构成正式接管。
 
 原意向 START、五阶段进度及各目标末笔原尝试均按原身份回读。设备读取位置为 2，阶段可见 ENABLED 及已提交时间，授权回环 HTTP 2 PUT、首笔丢响应原尝试 1 GET，另有独立订阅的两次点效果，均依次为 0.7 和 0.8 MPa。撤权原决定为 INTERRUPTED，再次接管返回 409 RUN_PREPARATION_REQUIRED，原 START 未被覆盖且目标未多写。此轮没有向平台外部生产目标投送。
+
+## 同次实时均温
+
+沿用上述四服务制品，脚本改用 `--scenario REALTIME --channel`。运行 `run-2ee658bf-cce0-4d3c-8aba-db0024a211b2` 的 15 秒成员有效期内，0 秒 D101 为 10，等待 D102 的 40，5 秒和 9 秒 D101 分别为 20 和 30。Kafka 位置 0 至 3，四阶段末帧与控制进度一致，回环目标按序核对三次 PUT 及丢回执原尝试的一次 GET，撤权后拒绝再执行，原意向仍为 START。

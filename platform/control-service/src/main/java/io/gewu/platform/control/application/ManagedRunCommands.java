@@ -117,7 +117,7 @@ public final class ManagedRunCommands {
         () -> authorized.expiresAt() > clock.millis() && held.getAsBoolean());
   }
 
-  public io.gewu.platform.plan.SamplingChannel.Result channel(String bearer, Scope scope, boolean execute) {
+  public Object channel(String bearer, Scope scope, boolean execute) {
     var policy = authorize(bearer, scope, execute).policy();
     require(sampling != null && policy.operations().contains(Operation.START), "CHANNEL_APPROVAL_REQUIRED");
     var reader = auth.authorizeSampleResults(bearer, scope.space().value());
@@ -128,7 +128,8 @@ public final class ManagedRunCommands {
     var result = sampling.advance(bearer, scope, new Identity(policy.actorId()), execute);
     if (reader.validUntilMillis() <= clock.millis()) throw new SecurityException();
     authorize(bearer, scope, false);
-    return result.summary();
+    return result instanceof io.gewu.platform.plan.SamplingChannel.Result samplingResult
+        ? samplingResult.summary() : result;
   }
 
   public Status current(String bearer, Scope scope) {

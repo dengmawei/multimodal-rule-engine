@@ -50,7 +50,9 @@ public class ManagedRunConfiguration {
         observations::getObject, source::getIfAvailable,
         io.gewu.platform.control.domain.SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
-            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class));
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class),
+        () -> ControlJson.read(env.getProperty("gewu.managed-runs.event-cutoffs", "[]")
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.EventDispatch.Approval[].class));
   }
 
   @Bean
