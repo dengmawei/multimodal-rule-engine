@@ -22,6 +22,7 @@ import io.gewu.platform.worker.config.PreparationConfiguration.Local;
 import io.gewu.platform.worker.host.PassiveOperatorLoader;
 import io.gewu.platform.worker.host.PackageMaterialClient;
 import io.gewu.platform.worker.host.RuntimeSamplingSession;
+import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.worker.host.SamplingReservation.*;
@@ -193,6 +194,42 @@ public final class PreparationController {
   @PostMapping(path="/alarm/release", consumes="application/json")
   public ResponseEntity<Receipt> releaseAlarm(HttpServletRequest request) throws Exception {
     return reply(200, session().events().releaseAlarm(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/advance", consumes="application/json")
+  public ResponseEntity<MeterChannel.Result> advanceMeter(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, MeterChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().events().advance(start, local));
+    } catch (Exception error) {
+      // 整机联验只保留错误类型和内部失败位置。输入、会话凭据和异常正文不得写入日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("METER_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
+  }
+
+  @PostMapping(path="/meter/format", consumes="application/json")
+  public ResponseEntity<CodecRef> meterFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().meterFormat(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reserveMeter(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, MeterChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/meter/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> meterOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().meterOrigins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/release", consumes="application/json")
+  public ResponseEntity<Receipt> releaseMeter(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().releaseMeter(readAsync(request, EventChannel.Key.class)));
   }
 
   @PostMapping(path="/runtime/advance", consumes="application/json")

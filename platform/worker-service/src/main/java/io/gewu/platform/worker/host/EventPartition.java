@@ -85,6 +85,7 @@ final class EventPartition implements AutoCloseable {
   List<String> outputs() { return List.copyOf(outputs); }
   void check() { journal.current(); }
   int size() { return history.size(); }
+  Boundary reference(long sequence) { return journal.reference(sequence); }
   byte[] input(int index) { return archive.read(history.get(index).inputs().get(0).inputDigest()); }
 
   /** 除物理顺序外，还要匹配每条已消耗交接的原批、序号和原件。 */
@@ -155,6 +156,43 @@ final class EventPartition implements AutoCloseable {
     commit(input, snapshot, count, values, calculations, routes);
   }
 
+  /** 按日志中的上游原批查证，授权方不能替消费者构造交接或提供载荷。 */
+  record Original(Boundary head, List<Transfer> routes) {}
+
+  Original original(int index) {
+    var frame = history.get(index);
+    var head = CODEC.reference(frame);
+    var proof = journal.lookup(head);
+    if (proof.outcome() != Outcome.COMMITTED) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+    var routes = new ArrayList<Transfer>();
+    for (int i = 0; i < frame.handoffs().size(); i++) routes.add(CODEC.transfer(frame, proof, i));
+    return new Original(head, List.copyOf(routes));
+  }
+
+  EventRecord interval(Transfer transfer) {
+    var ref = transfer.upstream();
+    var frame = journal.committed(ref);
+    CODEC.transfer(frame, journal.lookup(ref), transfer.ordinal()).requireReplay(transfer);
+    var raw = archive.read(transfer.route().payloadDigest());
+    var event = EVENTS.decode(new String(raw, UTF_8));
+    var calc = frame.calculations().get(transfer.route().calculationIndex());
+    if (!Arrays.equals(raw, EVENTS.encode(event).getBytes(UTF_8)) || !event.trace().isEmpty()
+        || !(event.change() instanceof RecordChange.Append)
+        || calc.results().stream().filter(r -> r.nodeId().equals(node.nodeId()) && r.portId().value().equals("out")
+            && r.resultKey().equals(event.eventId())
+            && r.effectiveAtMillis() == event.eventTime().instant().toEpochMilli()).count() != 1)
+      throw new SecurityException("DERIVED_OUTPUT_CONFLICT");
+    EVENTS.requireContract(event, node.outputContracts().get("out"));
+    return event;
+  }
+
+  void meterSource(byte[] raw, Calculation cause, EventRecord event) {
+    var encoded = event == null ? null : EVENTS.encode(event);
+    var payload = encoded == null ? raw : encoded.getBytes(UTF_8);
+    var handoff = layout.handoff(part, List.of(cause), 0, destination, retain(payload));
+    commit(raw, state, late, encoded == null ? List.of() : List.of(encoded), List.of(cause), List.of(handoff));
+  }
+
   private PackageDigest retain(byte[] raw) {
     var digest = PackageDigest.ofBytes(raw);
     archive.retain(digest, raw);
@@ -190,6 +228,10 @@ final class EventPartition implements AutoCloseable {
 
   /** 同一回调允许多个输出；动作触发独立于推进截止的输入。末端只有审计原件，没有外发责任。 */
   void managed(byte[] input, Calculation cause, ManagedTimeHost.Result result, long clock) {
+    managed(input, cause, result, clock, List.of());
+  }
+
+  void managed(byte[] input, Calculation cause, ManagedTimeHost.Result result, long clock, List<Identity> reports) {
     var calculations = new ArrayList<Calculation>();
     var routes = new ArrayList<Handoff>();
     var values = new ArrayList<String>();
@@ -219,8 +261,13 @@ final class EventPartition implements AutoCloseable {
       calculations.set(index, new Calculation(key, original.sampleGroupId(), trigger, results));
       var encoded = EVENTS.encode(record);
       values.add(encoded);
-      if (destination != null) routes.add(layout.handoff(part, calculations, index, destination,
-          retain(bytes(new Payload(null, encoded, clock)))));
+      if (!reports.isEmpty()) {
+        // 两条报告边各有交接序号，引用同一已编码输出，原件只保存一次。
+        var digest = retain(encoded.getBytes(UTF_8));
+        for (var report : reports) routes.add(layout.handoff(part, calculations, index, report, digest));
+      } else if (destination != null) {
+        routes.add(layout.handoff(part, calculations, index, destination, retain(bytes(new Payload(null, encoded, clock)))));
+      }
     }
 
     long count = result.decision() == ManagedTimeHost.Decision.LATE ? Math.incrementExact(late) : late;

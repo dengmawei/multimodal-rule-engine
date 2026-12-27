@@ -41,7 +41,8 @@ public final class EventPackages implements AutoCloseable {
                             Command command, ExecutionPlan plan) throws Exception {
     if (command.selectedStageId() != null || command.recoveryPoint() != null)
       throw new IllegalArgumentException("EVENT_CHAIN_REQUIRED");
-    if (AlarmPlan.uses(plan)) AlarmPlan.verify(plan);
+    if (MeterPlan.uses(plan)) MeterPlan.verify(plan);
+    else if (AlarmPlan.uses(plan)) AlarmPlan.verify(plan);
     else if (!plan.equals(EventPlan.window(plan.graphFingerprint(), plan.nodes())))
       throw new IllegalArgumentException("WINDOW_CHAIN_REQUIRED");
     var resources = new OwnedPreparation(Files.createTempDirectory(workspace, "event-run-"));
@@ -52,15 +53,18 @@ public final class EventPackages implements AutoCloseable {
         material.fetch(command, binding, sdk, path);
         try (var zip = new ZipFile(path.toFile())) {
           var manifest = manifest(zip);
-          var node = plan.nodes().stream().map(ExecutionPlan.NodeSpec::resolved)
-              .filter(n -> n.packageDigest().value().equals(binding.packageDigest())).findFirst().orElseThrow();
-          if (!node.operatorType().equals(manifest.operatorType())) throw new IOException("WORKER_PACKAGE_TYPE_MISMATCH");
-          var declared = new HashSet<>(manifest.providedCapabilities());
-          declared.addAll(manifest.requiredCapabilities());
-          if (!declared.containsAll(node.requiredCapabilities())
-              || !node.requiredCapabilities().containsAll(manifest.requiredCapabilities()))
-            throw new IllegalStateException("WORKER_PACKAGE_CAPABILITY_UNSUPPORTED");
-          packages.factories.put(node.nodeId(), factory(zip, manifest.backend(), resources));
+          // 同一个报告包可同时服务班、日两节点。逐节点核验，分别创建工厂和宿主实例。
+          for (var spec : plan.nodes()) {
+            var node = spec.resolved();
+            if (!node.packageDigest().value().equals(binding.packageDigest())) continue;
+            if (!node.operatorType().equals(manifest.operatorType())) throw new IOException("WORKER_PACKAGE_TYPE_MISMATCH");
+            var declared = new HashSet<>(manifest.providedCapabilities());
+            declared.addAll(manifest.requiredCapabilities());
+            if (!declared.containsAll(node.requiredCapabilities())
+                || !node.requiredCapabilities().containsAll(manifest.requiredCapabilities()))
+              throw new IllegalStateException("WORKER_PACKAGE_CAPABILITY_UNSUPPORTED");
+            packages.factories.put(node.nodeId(), factory(zip, manifest.backend(), resources));
+          }
         }
       }
       if (packages.factories.size() != plan.nodes().size()) throw new IOException("EVENT_NODE_MISSING");
@@ -128,7 +132,7 @@ public final class EventPackages implements AutoCloseable {
 
   EventRecord connect(EventRecord record) {
     new EventRecordJsonCodec().requireContract(record, node(0).outputContracts().get("out"));
-    String invalid = AlarmPlan.uses(plan) ? "ALARM_SOURCE_INVALID" : "WINDOW_SOURCE_INVALID";
+    String invalid = MeterPlan.uses(plan) ? "METER_SOURCE_INVALID" : AlarmPlan.uses(plan) ? "ALARM_SOURCE_INVALID" : "WINDOW_SOURCE_INVALID";
     var outputs = new ArrayList<OutputRecord>();
     try (var scope = new PluginInvocationScope(connector.getClass().getClassLoader())) {
       connector.onEvent(new InputEvent("connector", record), (port, value) -> {
@@ -159,6 +163,27 @@ public final class EventPackages implements AutoCloseable {
     var id = EventStateCodec.digest(List.of(node(1).packageDigest(), event.eventId()));
     var record = new EventRecord(new Identity(id.value()), outputs.get(0), Map.of());
     new EventRecordJsonCodec().requireContract(record, node(1).outputContracts().get("out"));
+    return record;
+  }
+
+  ManagedTimeHost.Binding meter(int index, AssetBindingSnapshot assets, MeterInbox inbox) {
+    var node = node(index);
+    if (!MeterPlan.uses(plan) || (index == 1) != (inbox == null)) throw new SecurityException("METER_CHAIN_REQUIRED");
+    return new ManagedTimeHost.Binding(node, factories.get(node.nodeId()), plan.nodes().get(index).resourceSnapshots(),
+        Map.of("in", plan.exchanges().get(index - 1).edge().contract()),
+        inbox == null ? frame -> List.of(new InputEvent("in", meterReading(assets, frame))) : inbox,
+        action -> RuntimeWindow.Phase.CLOSE_INTERVAL, diagnostic -> {
+          throw new IllegalStateException("METER_OPERATOR_DIAGNOSTIC");
+        });
+  }
+
+  EventRecord meterReading(AssetBindingSnapshot assets, Frame frame) {
+    var position = frame.reading().report().position();
+    var packet = new DataStreamJsonCodec().parse(assets.stream(), position.partition(), position.position(),
+        new String(PartitionUpdate.decode(frame.source()), UTF_8));
+    var record = MeterSource.capture(assets, packet);
+    if (!record.entityKey().equals(new TextValue(frame.subject().value())))
+      throw new SecurityException("METER_SOURCE_MISMATCH");
     return record;
   }
 

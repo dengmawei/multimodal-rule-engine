@@ -37,13 +37,19 @@ public final class RuntimeSamplingSession {
 
   public RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
                                 Limits limits, Set<String> capabilities, RuntimeAccess.Control remote) {
+    this(ledger, workspace, materials, limits, capabilities, remote, java.time.Clock.systemUTC());
+  }
+
+  RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
+                         Limits limits, Set<String> capabilities, RuntimeAccess.Control remote,
+                         java.time.Clock meterClock) {
     this.ledger = ledger;
     this.workspace = workspace;
     this.materials = materials;
     this.limits = limits;
     this.capabilities = Set.copyOf(capabilities);
     this.remote = Objects.requireNonNull(remote);
-    this.events = new RuntimeEventSession(ledger, workspace, this.capabilities, remote, this::capacity);
+    this.events = new RuntimeEventSession(ledger, workspace, this.capabilities, remote, this::capacity, meterClock);
   }
 
   public CodecRef format(Key key) throws IOException {

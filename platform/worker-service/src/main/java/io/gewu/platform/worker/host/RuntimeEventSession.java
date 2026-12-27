@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 /** 事件分区与采样分区共用机器预算和原命令槽。预留只保存零态，不签发也不打开任何写者。 */
 public final class RuntimeEventSession {
   private final PreparationLedger ledger;
+  private final java.time.Clock meterClock;
   private final Path workspace;
   private final Set<String> capabilities;
   private final RuntimeAccess.Control control;
@@ -25,7 +26,8 @@ public final class RuntimeEventSession {
   private final Set<String> released = new HashSet<>();
 
   RuntimeEventSession(PreparationLedger ledger, Path workspace, Set<String> capabilities, RuntimeAccess.Control control,
-                      Consumer<SamplingReservation.Reservation> capacity) {
+                      Consumer<SamplingReservation.Reservation> capacity, java.time.Clock meterClock) {
+    this.meterClock = Objects.requireNonNull(meterClock);
     this.ledger = ledger;
     this.workspace = workspace;
     this.capabilities = capabilities;
@@ -37,14 +39,14 @@ public final class RuntimeEventSession {
     return held.values().stream().map(item -> item.budget).toList();
   }
 
-  private static Key requirePlan(Key key, boolean alarm) {
-    var plan = key.command().plan();
-    if (!(alarm ? AlarmPlan.uses(plan) : EventPlan.uses(plan))) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+  private static Key requirePlan(Key key, Identity rule) {
+    if (!key.command().plan().rules().equals(rule)) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
     return key;
   }
 
-  public CodecRef alarmFormat(Key key) throws IOException { return formatOf(requirePlan(key, true)); }
-  public CodecRef format(Key key) throws IOException { return formatOf(requirePlan(key, false)); }
+  public CodecRef alarmFormat(Key key) throws IOException { return formatOf(requirePlan(key, AlarmPlan.RULE)); }
+  public CodecRef meterFormat(Key key) throws IOException { return formatOf(requirePlan(key, MeterPlan.RULE)); }
+  public CodecRef format(Key key) throws IOException { return formatOf(requirePlan(key, EventPlan.RULE)); }
 
   private CodecRef formatOf(Key key) throws IOException {
     ledger.event(key.host(), key.command());
@@ -72,8 +74,9 @@ public final class RuntimeEventSession {
     }
   }
 
-  /** 两种计划共享同一命令、预算和恢复组。原请求仍完整保留用于幂等比较。 */
-  private record Plan(Key key, Identity version, CodecRef format, Reserve window, AlarmChannel.Reserve alarm) {
+  /** 事件计划共享同一命令、预算和恢复组。原请求仍完整保留用于幂等比较。 */
+  private record Plan(Key key, Identity version, CodecRef format, Reserve window, AlarmChannel.Reserve alarm,
+                      MeterChannel.Reserve meter) {
     WorkerPreparation.IdentityProof host() { return key.host(); }
     WorkerPreparation.Command command() { return key.command(); }
   }
@@ -83,6 +86,7 @@ public final class RuntimeEventSession {
     final Receipt receipt;
     final EventPackages packages;
     final LogicalPartitionPlan layout;
+    final OperatorPlanAdmission.Compiled compiled;
     final List<FileProof> files = new ArrayList<>();
     final PassiveOperatorLoader.OwnedPreparation resources;
     final SamplingReservation.Reservation budget;
@@ -91,6 +95,8 @@ public final class RuntimeEventSession {
     AlarmChannel.Start alarmDispatched;
     EventChannel.Result result;
     AlarmChannel.Result alarmResult;
+    MeterChannel.Start meterDispatched;
+    MeterChannel.Result meterResult;
 
     Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
@@ -98,6 +104,7 @@ public final class RuntimeEventSession {
       this.receipt = receipt;
       this.packages = packages;
       this.budget = budget;
+      compiled = admission;
       layout = admission.partitions();
       resources = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory(workspace, "event-origins-"));
     }
@@ -125,13 +132,19 @@ public final class RuntimeEventSession {
   public Prepared reserve(Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!format(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), request, null), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), request, null, null), request.compile(capabilities));
   }
 
   public Prepared reserve(AlarmChannel.Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!alarmFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), null, request), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), null, request, null), request.compile(capabilities));
+  }
+
+  public Prepared reserve(MeterChannel.Reserve request) throws Exception {
+    var key = new Key(request.host(), request.command());
+    if (!meterFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    return reserve(new Plan(key, request.version(), request.format(), null, null, request), request.compile(capabilities));
   }
 
   private Prepared reserve(Plan request, OperatorPlanAdmission.Compiled admitted) throws Exception {
@@ -194,8 +207,9 @@ public final class RuntimeEventSession {
     return item;
   }
 
-  public Prepared origins(Key key) throws IOException { return readOrigins(requirePlan(key, false)); }
-  public Prepared alarmOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, true)); }
+  public Prepared origins(Key key) throws IOException { return readOrigins(requirePlan(key, EventPlan.RULE)); }
+  public Prepared alarmOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, AlarmPlan.RULE)); }
+  public Prepared meterOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, MeterPlan.RULE)); }
 
   private Prepared readOrigins(Key key) throws IOException {
     synchronized (ledger) {
@@ -203,8 +217,9 @@ public final class RuntimeEventSession {
     }
   }
 
-  public Receipt release(Key key) throws Exception { return releasePlan(requirePlan(key, false)); }
-  public Receipt releaseAlarm(Key key) throws Exception { return releasePlan(requirePlan(key, true)); }
+  public Receipt release(Key key) throws Exception { return releasePlan(requirePlan(key, EventPlan.RULE)); }
+  public Receipt releaseAlarm(Key key) throws Exception { return releasePlan(requirePlan(key, AlarmPlan.RULE)); }
+  public Receipt releaseMeter(Key key) throws Exception { return releasePlan(requirePlan(key, MeterPlan.RULE)); }
 
   private Receipt releasePlan(Key key) throws Exception {
     synchronized (ledger) {
@@ -269,6 +284,35 @@ public final class RuntimeEventSession {
       item.alarmDispatched = start;
       item.alarmResult = pump.run();
       return item.alarmResult;
+    }
+  }
+
+  public MeterChannel.Result advance(MeterChannel.Start start, SamplingPump.Local local) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      if (item.request.meter() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until())
+          throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      control.meter(start);
+      if (item.meterDispatched != null) {
+        if (!item.meterDispatched.equals(start) || item.meterResult == null)
+          throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        for (var writer : start.writers()) control.check(item.receipt, writer.authority());
+        live.run();
+        return item.meterResult;
+      }
+      var pump = new MeterPump(workspace, item.request.meter(), item.compiled, item.packages, item.read(), start, local,
+          control, live, meterClock);
+      item.meterDispatched = start;
+      item.meterResult = pump.run();
+      return item.meterResult;
     }
   }
 }
