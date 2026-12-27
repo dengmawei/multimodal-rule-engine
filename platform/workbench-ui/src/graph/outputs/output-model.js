@@ -29,7 +29,7 @@ function validSpec(spec) {
 }
 
 // 投影只接收当前空间、对象已核权的目标。配置仅持有身份与映射，不保存连接信息。
-function available(ctx, target) {
+export function available(ctx, target) {
   if (target.spaceId !== ctx.spaceId || target.objectId !== ctx.objectId || target.authorized !== true)
     return false;
   try {

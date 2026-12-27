@@ -1,5 +1,6 @@
 import {chromium,expect} from '@playwright/test';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -8,6 +9,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 
 const [root,upstream,nginx]=process.argv.slice(2);
 const sample=JSON.parse(await readFile(resolve(root,'request.json'),'utf8'));
+const targets=existsSync(resolve(root,'targets'))?await import('./scenario-targets-proxy.mjs'):null;
 const {kind,groupId,scopeId,scopeVersion,snapshotDigest}=sample.selection;
 const catalog=Object.entries(sample.packages).map(([operatorType,pin],i)=>({
   ...pin,operatorType,operationId:'op'+i,packageId:operatorType,packageVersion:'1.0.0',state:'AVAILABLE'
@@ -112,6 +114,7 @@ try{
       await success();
       await expect(duration).toHaveValue('12000');
     }
+    if(targets)await targets.edit(page,root,origin+g);
     const committed=page.waitForResponse(r=>r.url()===origin+g+'/saves',{timeout:20000});
     await button('保存草稿').click();
     const response=await committed;
@@ -127,7 +130,7 @@ try{
     expect(saved.analysis.status).toBe('PARTIAL');
     const scope=JSON.parse(saved.editorStateJson).scenarioPlan;
     expect(scope.selection).toEqual(sample.selection);
-    expect(scope.editSequence).toBe(kind==='ALARM'?1:2);
+    expect(scope.editSequence).toBe(targets?4:kind==='ALARM'?1:2);
     const graph=JSON.parse(saved.graphJson);
     const params=Object.fromEntries(graph.nodes.map(n=>[n.nodeId,JSON.parse(n.configJson)]));
     expect(saved.analysis).not.toHaveProperty('scenarioTrialFingerprint');
@@ -145,6 +148,7 @@ try{
     const trial=await page.request.get(origin+g+'/revisions/2/isolated-trial-plan',auth);
     expect(trial.status()).toBe(409);
     expect((await trial.json()).code).toBe('GRAPH_PLAN_NOT_VALID');
+    if(targets)await targets.readback(page,root,origin+g,auth,saved,submitted);
     console.log('PASS',kind,browser.version(),'PARTIAL R2 409 GRAPH_PLAN_NOT_VALID');
   }catch(error){
     console.error((await page.locator('body').innerText()).slice(0,1200));
