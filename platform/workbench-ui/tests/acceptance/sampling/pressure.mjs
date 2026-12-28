@@ -1,15 +1,19 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
+import {checkMeter} from './meter.mjs';
 
 const [out,port]=process.argv.slice(2);
-const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,progress:recorded,
+const {space,graph,revision,phase,bearer,plan,receipts,signed,channel,meter,progress:recorded,
   attempts:probed}=JSON.parse(readFileSync(0,'utf8'));
 const origin='http://127.0.0.1:'+port;
 const approved=phase==='approved';
 const revoked=phase==='revoked'||phase==='restarted';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report={chrome:browser.version(),node:process.version,phase,calls:[],errors:[]};
+const rule=meter?'managed-meter-reports-v1':'stage-planner-v1';
+const stageCount=meter?4:5;
+if(meter)report.meter=meter;
 
 // 同轮脚本已核账原始尝试和订阅值。浏览器只比较实际获准的分段投影，不读通道或目标原文。
 async function checkProgress(stages,data){
@@ -78,6 +82,10 @@ async function checkProgress(stages,data){
 }
 try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  report.writes=[];
+  page.on('request',req=>{
+    if(new URL(req.url()).pathname.startsWith('/api/')&&req.method()!=='GET')report.writes.push(req.method());
+  });
   page.setDefaultTimeout(20000);
   page.on('pageerror',e=>report.errors.push(e.name));
   page.on('response',res=>{
@@ -100,7 +108,7 @@ try{
   const query=button(panel,'核对采样修订');
   if(revoked){
     // 从新连接重读原 START 与撤权决定。历史决定、当前受管状态和父运行摘要各自保留。
-    const rule='stage-planner-v1',id=plan.operationId;
+    const id=plan.operationId;
     const path=control+'/rules/'+rule+'/managed-runs/'+id;
     async function interrupted(response){
       assert.equal(response.status(),200);
@@ -189,8 +197,9 @@ try{
     const [response]=await Promise.all([read(release),query.click()]);
     report.denial=(await response.json()).code;
     assert.equal(response.status(),403);
-    assert.equal(report.denial,'SAMPLING_PUBLICATION_DENIED');
+    assert.equal(report.denial,meter?'METER_PUBLICATION_DENIED':'SAMPLING_PUBLICATION_DENIED');
     await expect(panel).toContainText('缺少发布许可');
+    if(meter)await expect(panel).toContainText('该计量修订缺少发布许可');
     await expect(panel).not.toContainText('已取得获准计划');
     await expect(button(panel,'查看对应运行')).toHaveCount(0);
     await panel.screenshot({path:out+'/denied.png'});
@@ -203,20 +212,27 @@ try{
       'groupId','runScope','calculation','cause','commit','delivery','ownerEpoch','latestVersion'];
     report.observation=Object.fromEntries(fields.map(k=>[k,row[k]]));
     assert.equal(row.version,version);
+    assert.equal(row.runScope,operationId);
+    assert.equal(row.controlRevision,'2');
     assert.equal(row.instance,'RUNNING');
     assert.equal(row.cause,'WAITING_INPUT');
     assert.equal(row.calculation,'WAITING');
     assert.equal(row.managedRevision,undefined);
     assert.ok(row.actions.includes('STOP'));
-    assert.equal(row.graphRevision,revision);
-    assert.equal(row.planFingerprint,planFingerprint);
+    // 审计型父摘要在运行中没有普通采样帧，缺失图修订时不从原命令补入定位依据。
+    if(meter){
+      assert.equal(row.graphRevision,undefined);
+      assert.equal(row.planFingerprint,undefined);
+    }else{
+      assert.equal(row.graphRevision,revision);
+      assert.equal(row.planFingerprint,planFingerprint);
+    }
     assert.equal(row.commit,'NONE');
     assert.equal(row.delivery,'NONE');
     assert.equal(row.deliveries.length,0);
     assert.equal(row.frames.length,0);
     if(signed){
       // 独立查询签发时的决定及当前状态，不能用采样父运行的控制修订推算受管修订。
-      const rule='stage-planner-v1';
       const path=control+'/rules/'+rule+'/managed-runs/'+operationId;
       await page.getByText('受管运行与原命令查证',{exact:true}).click();
       const managed=page.getByRole('region',{name:'受管运行查证'});
@@ -239,13 +255,13 @@ try{
       assert.equal(current.interrupted,false);
       assert.equal(current.revision,'1');
       assert.deepEqual(current.origins,original.atDecision.origins);
-      assert.equal(current.origins.length,5);
+      assert.equal(current.origins.length,stageCount);
       const stages=new Set(plan.stages.map(stage=>stage.stageId));
-      assert.equal(stages.size,5);
+      assert.equal(stages.size,stageCount);
       await expect(managed).toContainText('原请求 prepare · 启动 · 已确认');
       await expect(managed).toContainText('规则 '+rule+' · 运行 '+operationId);
       await expect(managed).toContainText('当前版本 V1 · 控制修订 1');
-      await expect(managed.getByRole('article')).toHaveCount(5);
+      await expect(managed.getByRole('article')).toHaveCount(stageCount);
       for(const p of current.origins){
         assert.ok(stages.delete(p.stage));
         assert.equal(p.partition,'p0');
@@ -269,6 +285,17 @@ try{
       assert.equal(current.operationId,operationId);
       assert.equal(current.run.version,version);
       assert.equal(current.run.planFingerprint,planFingerprint);
+      if(meter){
+        assert.equal(current.run.graphRevision,revision);
+        assert.equal(current.run.groupId,row.groupId);
+        assert.equal(current.ownerEpoch,row.ownerEpoch);
+        assert.equal(current.controlRevision,row.controlRevision);
+        assert.deepEqual(current.run.targets,[]);
+        assert.deepEqual(current.published.targets,[]);
+        report.commands??={};
+        report.commands[id]=receipts[id];
+        report.run=current.run;
+      }
       await expect(panel).toContainText(id==='publish'?'发布已确认':'启动已确认');
       await expect(panel).toContainText('实例版本 '+version);
       await panel.screenshot({path:out+'/'+id+'.png'});
@@ -284,7 +311,8 @@ try{
     report.progress={status:progress.status(),code:data.code,count:data.items?.length};
     if(channel){
       assert.equal(progress.status(),200);
-      await checkProgress(stages,data);
+      if(meter)await checkMeter(stages,data,{meter,space,graph,revision,plan,signed,recorded,report,out});
+      else await checkProgress(stages,data);
     }else{
       if(progress.status()===404){
         await expect(stages).toContainText('未找到可见的运行或异常');
@@ -296,7 +324,12 @@ try{
       await expect(stages.getByRole('slider')).toHaveCount(0);
     }
     await page.getByRole('region',{name:'运行摘要'}).screenshot({path:out+'/summary.png'});
-    await button(panel,'查看对应运行').click();
+    if(meter){
+      await expect(button(panel,'查看对应运行')).toHaveCount(0);
+      await expect(panel).toContainText('当前列表没有可核对的原运行');
+      report.navigation='list';
+      await item.click();
+    }else await button(panel,'查看对应运行').click();
     const detail=page.getByRole('region',{name:'运行诊断',exact:true});
     await expect(detail).toContainText('正式运行版 '+version);
     await expect(detail).toContainText(operationId);
@@ -309,6 +342,7 @@ try{
     report.returned={operationId,version,focused:true};
   }
   assert.deepEqual(report.errors,[]);
+  assert.deepEqual(report.writes,[]);
   assert.ok(report.calls.every(([method])=>method==='GET'));
   const managedCalls=report.calls.filter(([,path])=>path.includes('/managed-runs/'));
   assert.equal(managedCalls.length,revoked?4:signed?2:0);

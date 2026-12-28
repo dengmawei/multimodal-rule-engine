@@ -30,6 +30,7 @@ async function query(){
   }catch(e){
     if(signal.aborted)return;
     if(e.status===403&&e.code==='SAMPLING_PUBLICATION_DENIED')error.value='该采样修订缺少发布许可。';
+    else if(e.status===403&&e.code==='METER_PUBLICATION_DENIED')error.value='该计量修订缺少发布许可。';
     else if(e.status===401||e.status===403)error.value='无权核对该采样修订或命令。';
     else if(e.status===409)error.value='未取得可用的原修订计划，请核对保存版本和审批。';
     else error.value='无法核对采样记录，请核对标识和原请求号。未查到结果不能重发命令。';

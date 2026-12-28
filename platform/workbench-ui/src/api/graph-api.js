@@ -199,6 +199,13 @@ export class GraphApi {
     });
   }
   pointVersions(graph,signal){
+    return this.#versions(graph,signal,false);
+  }
+  // 只读查证也可能读到纯审计版本。空目标不授予任何发布或启动能力。
+  samplingVersions(graph,signal){
+    return this.#versions(graph,signal,true);
+  }
+  #versions(graph,signal,allowEmptyTargets){
     const path='/api/control/spaces/'+this.space+'/point-rules/'+identity(graph);
     return this.client.checked(this.client.call(path,'GET',null,signal),row=>{
       if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
@@ -212,7 +219,7 @@ export class GraphApi {
         if(value===null)continue;
         identity(value.id);identity(value.version);identity(value.groupId);
         revision(value.graphRevision);revision(value.snapshotRevision);
-        if(!digest.test(value.planFingerprint)||!Array.isArray(value.targets)||!value.targets.length
+        if(!digest.test(value.planFingerprint)||!Array.isArray(value.targets)||(!allowEmptyTargets&&!value.targets.length)
           ||!value.targets.every(t=>typeof t==='string'))throw new Error('RESPONSE_INVALID');
         array(value.members,10000).forEach(identity);
         array(value.changes,1).forEach(change=>{
