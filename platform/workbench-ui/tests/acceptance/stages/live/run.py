@@ -1,0 +1,214 @@
+"""单次独占联验。原探针负责控制命令与逐笔核账，浏览器仅使用本轮授权。
+
+在 platform/workbench-ui 下，错峰后逐轮执行，先检查上轮退出码和证据。
+    python -B -X utf8 tests/acceptance/stages/live/run.py target
+    python -B -X utf8 tests/acceptance/stages/live/run.py compute
+
+预备同候选的四个服务 JAR、field-calculation 与 member-aggregation 的 2.0.0 归档、
+result-output.zip、生产 dist 和 Playwright Chrome，以及本机隔离脚本的 Python 依赖。
+MYSQLD、NACOS_JAR、MINIO_EXE、GEWU_JOURNAL_KAFKA_LIBS、NGINX 只指向本机工具。
+每轮输出到打印的独立临时目录，审阅 browser.json、proxy.txt、settled.json 和截图。
+0 表示本入口各项均有证据，2 表示观测缺项（详见 gaps）或参数错误，其他失败保留现场记录。
+目标用落盘后挂起的原回执。计算用有限双成员输入，不保证制造积压，不以已提交帧数推算。
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+UI = HERE.parents[3]
+sys.path.insert(0, str(UI.parent / "build-support/local-integration"))
+import sampling_services as sampling
+from acquisition import gateway as start_gateway
+from fixture import Environment, check, digest, write
+
+
+def save(path, value):
+    write(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+class Diagnosis(Environment):
+    def __init__(self, root, tools):
+        super().__init__(root, tools)
+        self.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
+        self.ports = {}
+        self.out = tools.report.parent
+        self.browser = None
+        self.original = sampling.call
+
+    def start(self, name, command, listen=None, extra=None, cwd=None):
+        if name == "A" and self.tools.mode == "target":
+            # 使用原目标进程支持的首笔落盘后挂起，解除后返回 502。保留原令牌、存储和效果去重。
+            config = Path(command[-1])
+            check(config == self.root / "A.properties", "unexpected target")
+            lines = config.read_text(encoding="utf8").splitlines()
+            lines.remove("lose-on-delivery=1")
+            local = write(self.root / "held.properties", "\n".join(lines) + "\n")
+            command = [*command[:-1], local]
+            (self.root / "A/hold-first-receipt").touch(exist_ok=False)
+        child = super().start(name, command, listen, extra, cwd)
+        if listen:
+            check(self.ports.setdefault(name, listen) == listen, "changed endpoint")
+        return child
+
+    def gateway(self):
+        start_gateway(self, self.ports["control-service"], self.ports["workbench-service"])
+        config = self.root / "gateway/nginx.conf"
+        artifacts = {s: digest((UI.parent / s / "target" / (s + "-0.1.0-SNAPSHOT.jar")).read_bytes())
+                     for s in self.ports if s.endswith("-service")}
+        save(self.out / "environment.json", dict(
+            mode=self.tools.mode, round=self.id, ports=self.ports, jars=artifacts,
+            head=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=UI, text=True).strip(),
+            nginx=digest(self.tools.nginx.read_bytes()), config=digest(config.read_bytes()),
+            index=digest((UI / "dist/index.html").read_bytes()),
+            exercise=digest(Path(sampling.__file__).read_bytes())))
+
+    def wait_browser(self, marker):
+        deadline = time.monotonic() + 100
+        while not (self.out / marker).exists():
+            check(self.browser.poll() is None, "browser stopped before " + marker)
+            check(time.monotonic() < deadline, "browser timeout at " + marker)
+            time.sleep(.05)
+
+    def connect(self, token, space):
+        self.gateway()
+        self.browser = subprocess.Popen(["node", HERE / "observe.mjs", self.out], cwd=UI,
+                                        stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
+        self.children.append(self.browser)
+        message = dict(port=self.ports["nginx"], space=space, bearer=token, mode=self.tools.mode,
+                       plan=self.facts["runtimePlan"])
+        self.browser.stdin.write(json.dumps(message).encode())
+        self.browser.stdin.close()
+        self.wait_browser("ready")
+
+    def observe_delivery(self):
+        folder = self.root / "A"
+        hold = folder / "hold-first-receipt"
+        try:
+            deadline = time.monotonic() + 45
+            while not (folder / "first-receipt-held").exists():
+                check(time.monotonic() < deadline, "no actual delivery")
+                time.sleep(.02)
+            start = time.monotonic()
+            held_at = time.time_ns() // 1_000_000
+            effect, attempt = (folder / "put-requests.log").read_text().splitlines()[0].split()
+            check((folder / (effect + ".effect")).is_file(), "missing durable effect")
+            (self.out / "observe").touch()
+            time.sleep(1.5)
+            check((folder / "first-receipt-held").exists(), "receipt released early")
+            save(self.out / "held.json", dict(effect=effect, attempt=attempt, start=held_at,
+                                              end=time.time_ns() // 1_000_000,
+                                              heldMillis=int((time.monotonic() - start) * 1000)))
+        finally:
+            hold.unlink(missing_ok=True)
+
+    def routed(self, number, token, path, data=None, status=200):
+        # 只在当前进程转送同一套探针的控制请求，授权和预期状态码全部沿用。
+        if number != self.ports.get("control-service") or not path.startswith("/api/control/spaces/"):
+            return self.original(number, token, path, data, status)
+        if path.endswith("/commands/prepare") and data is not None:
+            check(self.browser is None, "duplicate preparation")
+            self.connect(token, path.split("/")[4])
+        if self.browser is None:
+            return self.original(number, token, path, data, status)
+        proxy = self.ports["nginx"]
+        if path.endswith("/channel") and data == b"" and status == 200:
+            if self.tools.mode == "target":
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    held = executor.submit(self.observe_delivery)
+                    result = self.original(proxy, token, path, data, status)
+                    held.result()
+                    return result
+            (self.out / "observe").touch()
+        return self.original(proxy, token, path, data, status)
+
+    def record(self, name, **facts):
+        self.facts[name] = facts
+        print(name, flush=True)
+        if name == "verified":
+            # 保持同一个页面打开，等待其完成精确读取与有权时的取样，再由共享探针撤权。
+            self.puts = (self.root / "A/put-requests.log").read_bytes()
+            if self.tools.mode == "target":
+                held = json.loads((self.out / "held.json").read_bytes())
+                lookup, = [e for e in self.facts["channel"]["effects"] if e["operation"] == "LOOKUP"]
+                check(lookup["effect"] == held["effect"] and lookup["attempt"] == held["attempt"],
+                      "lookup did not match held attempt")
+            save(self.out / "settled.json", {k: self.facts[k] for k in
+                 ("runtimePlan", "progress", "attempts", "verified")})
+            (self.out / "verified").touch()
+            self.wait_browser("can-revoke")
+        if name == "revoked":
+            (self.out / "revoked").touch()
+
+    def run(self):
+        sampling.call = self.routed
+        try:
+            sampling.exercise(self)
+            check(self.browser.wait(timeout=80) == 0, "browser failed")
+            check(self.puts == (self.root / "A/put-requests.log").read_bytes(), "unexpected extra delivery")
+            save(self.tools.report, {k: self.facts[k] for k in ("verified", "revoked", "parent")})
+        except Exception as error:
+            # 仅保留失败位置和类型，不复制可能含凭据的启动命令和配置。
+            save(self.out / "failure.json", dict(error=type(error).__name__, completed=list(self.facts)))
+            raise
+        finally:
+            sampling.call = self.original
+            self.close()
+            log = self.root / "gateway/logs/routes.log"
+            if log.is_file():
+                write(self.out / "proxy.txt", log.read_text(encoding="utf8"))
+        audit = (self.out / "proxy.txt").read_text(encoding="utf8").splitlines()
+        check(not any(line.split()[3].startswith("5") for line in audit), "proxy failure")
+        posts = [line.split()[2:] for line in audit if " POST " in line and "/captures " not in line]
+        check([(path.rsplit("/", 1)[1], code, upstream) for path, code, upstream in posts] ==
+              [(key, code, code) for key, code in
+               (("prepare", "200"), ("channel", "200"), ("revoke", "200"), ("channel", "409"))],
+              "unexpected control writes")
+        browser = json.loads((self.out / "browser.json").read_bytes())
+        check(browser["finished"] and browser["managedCleared"] and browser["runReturn"], "incomplete review")
+        progress = "/runs/" + browser["id"] + "/progress"
+        check(any(line.endswith(progress + " 200 200") for line in audit), "missing proxy progress")
+        gaps = browser["gaps"]
+        if gaps:
+            print("INCOMPLETE", gaps, flush=True)
+            return 2
+        return 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["target", "compute"])
+    mode = parser.parse_args().mode
+    realtime = mode == "compute"
+    sampling.SCENARIO = "REALTIME" if realtime else "PRESSURE"
+    sampling.REALTIME = realtime
+    sampling.MEMBERS = ["101", "102"] if realtime else ["101"]
+    sampling.ROLES = ["temp"] if realtime else ["inlet", "outlet"]
+    sampling.SPEC = dict(type="FLOAT64", unit="℃" if realtime else "MPa")
+    sampling.OUTPUT, sampling.FIELD = ("stats", "mean") if realtime else ("calc", "dp")
+
+    def binary(name):
+        return Path(os.environ[name]).resolve(strict=True)
+
+    check((UI / "dist/index.html").is_file(), "build workbench first")
+    base = Path(os.environ["LOCALAPPDATA"]) / "Temp"
+    out = Path(tempfile.mkdtemp(prefix="stage-" + mode + "-", dir=base))
+    print(out, flush=True)
+    tools = SimpleNamespace(mysql=binary("MYSQLD"), nacos=binary("NACOS_JAR"), minio=binary("MINIO_EXE"),
+                            kafka=binary("GEWU_JOURNAL_KAFKA_LIBS"), nginx=binary("NGINX"),
+                            case="commission", run_materials=True, channel=True, managed=True,
+                            parent_summary=True, audit_proxy=True, report=out / "service.json", mode=mode)
+    tools.graph_minio = tools.minio
+    with tempfile.TemporaryDirectory(dir=base) as root:
+        return Diagnosis(Path(root), tools).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
