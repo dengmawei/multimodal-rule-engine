@@ -46,8 +46,14 @@ public final class RuntimeSamplingStage {
   private Authority installed;
   private SamplingFrame.Image image;
   private Source source;
+  private SamplingProbe probe;
   private boolean connected;
   private boolean stopped;
+
+  void observe(SamplingProbe probe) {
+    this.probe = probe;
+    probe.attach(installed);
+  }
 
   static PartitionCommit.Partition address(Partition p) {
     return new PartitionCommit.Partition(p.spaceId(), p.runScope(), p.version(), p.stageId(), p.partitionId());
@@ -204,6 +210,7 @@ public final class RuntimeSamplingStage {
 
     var event = timer ? kernel.timer(position, next) : accepted.event();
     current();
+    if (probe != null && !timer && accepted.transfer() != null) probe.dequeue(accepted.transfer());
     var work = kernel.evaluate(image.state(), event, partition);
     var inputs = new ArrayList<Input>();
     var cursors = new HashMap<>(image.cursors());
@@ -245,6 +252,10 @@ public final class RuntimeSamplingStage {
     installed = after;
     image = candidate;
     stopped = false;
+    if (probe != null) {
+      var sourceFrame = role() == Role.SOURCE ? BranchTimeline.Frame.decode(event.source()) : null;
+      probe.committed(after, frame, work, sourceFrame, role());
+    }
     return Optional.of(after.head());
   }
 

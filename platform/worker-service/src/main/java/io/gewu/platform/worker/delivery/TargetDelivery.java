@@ -182,6 +182,15 @@ public final class TargetDelivery {
       throw new IllegalArgumentException("DELIVERY_BINDING_MISMATCH");
   }
 
+  public record Observation(Status status, Position oldest, long oldestMillis) {}
+
+  /** 只读本地调度索引，不访问日志、不领取责任、不等待外部端点。 */
+  public synchronized Observation observe(Binding binding) {
+    if (stopped) throw new IllegalStateException("DELIVERY_REPLAY_REQUIRED");
+    var lane = queue(binding);
+    return new Observation(lane.status(), lane.oldest(), lane.oldestMillis());
+  }
+
   public synchronized Status status(Binding binding) {
     requireLive();
     return queue(binding).status();

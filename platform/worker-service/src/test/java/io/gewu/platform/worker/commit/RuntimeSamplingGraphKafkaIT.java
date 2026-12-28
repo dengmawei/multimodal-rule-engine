@@ -44,6 +44,8 @@ class RuntimeSamplingGraphKafkaIT {
   private final List<String> evidence = new ArrayList<>();
   private final Map<String, Lane> lanes = new LinkedHashMap<>();
   private final List<Request> requests = new CopyOnWriteArrayList<>();
+  private volatile SamplingChannel.Start observing;
+  private final List<SamplingChannel.Snapshot> during = new CopyOnWriteArrayList<>();
   private final Map<Identity, String> points = new LinkedHashMap<>();
   private KafkaBatchLog.Binding producerTopic;
   private KafkaBatchLog.Binding consumerTopic;
@@ -124,6 +126,8 @@ class RuntimeSamplingGraphKafkaIT {
           exchange.getRequestURI().getPath().substring("/effects/".length()), headers.getFirst("X-Gewu-Attempt-Id"),
           headers.getFirst("X-Gewu-Effect-Digest"), new String(exchange.getRequestBody().readAllBytes(), UTF_8));
       requests.add(row);
+      // 在独立接收线程读原槽，响应尚未发出，不能等整轮结束再重建积压。
+      if (observing != null) during.add(runtime.observe(observing));
       if (row.target().equals("change") && requests.stream().filter(r -> r.target().equals("change")).count() == 1) {
         exchange.sendResponseHeaders(204, -1);
         return;
@@ -582,7 +586,20 @@ class RuntimeSamplingGraphKafkaIT {
               out.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS);
             }
           }
+          observing = dispatch;
           var result = runtime.advance(dispatch, local);
+          assertTrue(during.stream().allMatch(view -> dispatch.digest().equals(view.request())
+              && view.started() == result.started() && view.observed() <= result.observed()));
+          assertTrue(during.stream().flatMap(view -> view.pending().stream()).anyMatch(row ->
+              "each".equals(row.target()) && "7".equals(row.revision()) && row.items() == 2 && row.inFlight() == 1));
+          assertTrue(runtime.observe(dispatch).pending().isEmpty());
+          assertThrows(SecurityException.class, () -> runtime.observe(new SamplingChannel.Start(
+              dispatch.host(), dispatch.receipt(), storage, writers, dispatch.outputs(), dispatch.until() + 1)));
+          var detail = result.stages().stream().map(SamplingChannel.Stage::evidence)
+              .filter(e -> e != null && "each".equals(e.target())).findFirst().orElseThrow().detail();
+          assertEquals(Map.of("inlet", .5, "outlet", 1.3), detail.trigger().roles());
+          assertEquals(.8, detail.value(), 1e-10);
+          assertTrue(result.summary().stages().stream().allMatch(s -> s.evidence() == null));
           assertEquals(2L, result.nextOffset());
           assertEquals(2L, result.subscribed());
           assertEquals(List.of("0.7", "0.8"), result.values());

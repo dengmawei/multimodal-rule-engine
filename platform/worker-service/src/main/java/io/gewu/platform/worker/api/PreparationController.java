@@ -232,6 +232,12 @@ public final class PreparationController {
     return reply(200, session().events().releaseMeter(readAsync(request, EventChannel.Key.class)));
   }
 
+  @PostMapping(path="/runtime/observe", consumes="application/json")
+  public ResponseEntity<?> observe(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    return reply(200, session().observe(start));
+  }
+
   @PostMapping(path="/runtime/advance", consumes="application/json")
   public ResponseEntity<?> advance(HttpServletRequest request) throws Exception {
     var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);

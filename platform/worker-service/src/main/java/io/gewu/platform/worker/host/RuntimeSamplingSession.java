@@ -70,7 +70,8 @@ public final class RuntimeSamplingSession {
     AutoCloseable resource;
     volatile boolean ready;
     volatile boolean active;
-    SamplingChannel.Start dispatched;
+    volatile SamplingChannel.Start dispatched;
+    volatile SamplingPump running;
     SamplingChannel.Result result;
 
     Held(Receipt receipt, Reserve request, PartitionRoutes routes, Reservation budget) {
@@ -289,10 +290,37 @@ public final class RuntimeSamplingSession {
       }
       item.dispatched = start;
       try (var pump = new SamplingPump(this, workspace, local, item.request, item.routes, start)) {
-        item.result = pump.run();
+        item.running = pump;
+        try {
+          item.result = pump.run();
+        } finally {
+          item.running = null;
+        }
       }
       return item.result;
     }
+  }
+
+  /** 不等 advance 的整轮锁。仅固定父槽、原派发和仍然有效的子槽可读取临时索引。 */
+  public SamplingChannel.Snapshot observe(SamplingChannel.Start start) {
+    var item = require(start.receipt());
+    if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
+        || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
+      throw new SecurityException("WORKER_SESSION_DENIED");
+
+    var pump = item.running;
+    if (item.dispatched != null && !item.dispatched.equals(start))
+      throw new SecurityException("WORKER_SESSION_DENIED");
+    if (pump == null || !item.active) return empty(start);
+    var snapshot = pump.observe();
+
+    if (item != require(start.receipt()) || !item.active || item.running != pump
+        || start.until() <= System.currentTimeMillis()) return empty(start);
+    return snapshot;
+  }
+
+  private SamplingChannel.Snapshot empty(SamplingChannel.Start start) {
+    return new SamplingChannel.Snapshot(start.digest(), 0, System.currentTimeMillis(), List.of());
   }
 
   public RuntimeAccess.Control control() { return control; }

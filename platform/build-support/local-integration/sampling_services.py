@@ -261,6 +261,11 @@ def exercise(env):
         control_connections = {"worker.timeout-millis": 60000,
                                "sample.result-fields": meters.FIELDS if meter else alarms.FIELDS if alarm
                                else "payload.mean" if event else "payload.value"}
+        # 仅隔离验收显式批准整报角色和结果字段，仍需独立样本权限。
+        if not event and getattr(env.tools, "stage_capture", False) is True:
+            control_connections["sample.result-fields"] = ",".join(
+                ["entityKey", "eventTime", "payload.value", "payload." + FIELD]
+                + ["payload." + role for role in ROLES])
         journal = "journal-" + env.id
         admin.create_topics([NewTopic(journal, 16, 1, config={
             "cleanup.policy": "delete", "retention.ms": "-1", "retention.bytes": "-1"})])[journal].result(30)

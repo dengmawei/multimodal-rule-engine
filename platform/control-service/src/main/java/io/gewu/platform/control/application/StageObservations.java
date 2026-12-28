@@ -83,6 +83,12 @@ public final class StageObservations {
     private final Sampler sampler;
     private final Deque<Entry> history = new ArrayDeque<>();
     private long droppedThrough;
+    private volatile java.util.function.Supplier<List<StageProgress>> pending;
+    private volatile java.util.function.BooleanSupplier current = () -> true;
+
+    void guard(java.util.function.BooleanSupplier current) { this.current = Objects.requireNonNull(current); }
+
+    void pending(java.util.function.Supplier<List<StageProgress>> read) { pending = read; }
 
     private Registration(Key key, GraphRef graph, String version, Set<String> roles, Archive archive, Sampler sampler) {
       this.key = key;
@@ -116,7 +122,38 @@ public final class StageObservations {
       if (history.size() > 128) droppedThrough = Long.parseLong(history.removeFirst().sequence());
     }
 
-    private synchronized Page page(long after, int limit) {
+    private Page page(long after, int limit) {
+      // 轮询只返回当前截面，不向已结清历史追加瞬态条目。远程读取不能占用注销锁。
+      var read = pending;
+      if (read == null) return settled(after, limit);
+      synchronized (this) {
+        if (after != 0 && !history.isEmpty() && Long.parseLong(history.getLast().sequence()) > after)
+          return settled(after, limit);
+      }
+      var points = read.get();
+      for (var point : points) {
+        var context = point.window().context();
+        if (!graph.equals(context.graph()) || !key.runId().equals(context.runId())
+            || !version.equals(point.compute().version()) || context.observedAtMillis() > System.currentTimeMillis())
+          throw missing();
+        if (WorkerPreparationCodec.write(point).getBytes(StandardCharsets.UTF_8).length > 32_768)
+          throw new RunStartException("OBSERVATION_LIMIT", 503);
+      }
+
+      // 同一批分页复用序号。下一次首屏只保留新截面，绝不把已领取的责任累计到新读数。
+      synchronized (this) {
+        if (runs.get(key) != this) throw missing();
+        history.clear();
+        if (points.isEmpty()) throw missing();
+        for (var point : points) {
+          history.addLast(new Entry(Long.toString(sequence.incrementAndGet()), point,
+              Collections.unmodifiableSet(point.signals())));
+        }
+        return settled(after, limit);
+      }
+    }
+
+    private synchronized Page settled(long after, int limit) {
       var entries = history.stream().filter(e -> Long.parseLong(e.sequence()) > after).limit(limit + 1L).toList();
       var items = entries.subList(0, Math.min(limit, entries.size()));
       var next = items.isEmpty() ? Long.toString(after) : items.get(items.size() - 1).sequence();
@@ -138,6 +175,11 @@ public final class StageObservations {
     }
 
     private void requireCurrent() {
+      if (runs.get(key) != this) throw missing();
+      if (!current.getAsBoolean()) {
+        close();
+        throw missing();
+      }
       if (runs.get(key) != this) throw missing();
     }
 
@@ -251,6 +293,7 @@ public final class StageObservations {
     var viewer = authorize.apply(bearer, space);
     var registration = runs.get(new Key(scope(viewer, space), run));
     if (registration == null) throw missing();
+    registration.requireCurrent();
     if (sensitive) requireFields(bearer, viewer, registration);
 
     var result = action.apply(registration);

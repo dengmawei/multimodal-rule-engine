@@ -45,6 +45,9 @@ public final class SamplingPump implements AutoCloseable {
   private final Identity run;
   private final Identity version;
   private int auxiliary;
+  private final SamplingProbe probe = new SamplingProbe(System::nanoTime);
+
+  SamplingChannel.Snapshot observe() { return probe.snapshot(digest()); }
 
   SamplingPump(RuntimeSamplingSession session, Path workspace, Local local, SamplingReservation.Reserve prepared,
                PartitionRoutes routes, Start start) throws Exception {
@@ -90,6 +93,7 @@ public final class SamplingPump implements AutoCloseable {
   }
 
   @Override public void close() throws Exception {
+    probe.clear();
     Exception first = null;
     while (!resources.isEmpty()) {
       try { resources.pop().close(); }
@@ -341,7 +345,7 @@ public final class SamplingPump implements AutoCloseable {
     var frame = codec.write(lane.journal().committed(head));
     var target = sinks.get(key);
     if (target == null) return new Stage(head, next,
-        new Evidence(frame, null, null, 0, 0, 0, 0, 0, List.of()));
+        new Evidence(frame, null, null, 0, 0, 0, 0, 0, List.of(), probe.detail(head)));
     var receipts = lane.receipts();
     // 周期节点尚未到期时可能已扫描多帧但没有产生交付责任，不可按未出现的绑定查逐笔索引。
     var scanned = receipts.scanned();
@@ -353,20 +357,23 @@ public final class SamplingPump implements AutoCloseable {
         .flatMap(item -> item.attempts().stream()).map(item -> codec.write(item.delivery())).toList();
     return new Stage(head, next, new Evidence(frame, target.targetId().value(), target.bindingVersion().value(),
         scanned.commitSeq(), status.backlog().items(), status.inFlight().items(),
-        status.unknown(), status.confirmed(), attempts));
+        status.unknown(), status.confirmed(), attempts, probe.detail(head)));
   }
 
   Result run() throws Exception {
-    long started = System.currentTimeMillis();
+    long started = probe.begin();
     for (var writer : start.writers()) bind(writer);
     var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
     long nextOffset = -1;
+    int quantum = storage.maxRecords();
     for (var stage : stages) {
+      stage.observe(probe);
       if (stage.role() == ExecutionPlan.Role.SOURCE) {
         if (nextOffset >= 0) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
         nextOffset = consume(stage);
       } else {
         var sources = routes.sources(RuntimeSamplingStage.address(stage.partition()));
+        if (sources.size() != 1) quantum = 1;
         stage.connect(sources.stream().map(lanes::get).toList());
       }
     }
@@ -376,11 +383,18 @@ public final class SamplingPump implements AutoCloseable {
     int budget = 128 * stages.size();
     do {
       advanced = false;
-      for (var stage : stages) if (stage.advance(through).isPresent()) {
-        if (--budget < 0) throw new IllegalStateException("CHANNEL_BUDGET_REACHED");
-        advanced = true;
+      // 单前驱链可在本轮原报上限内批量交接，每帧仍独立核权、提交和领取。
+      // 多路归并和带发布定时器的目标保持逐帧轮转，不能按批量重排同一键的回调。
+      for (var stage : stages) {
+        int limit = stage.role() == ExecutionPlan.Role.SINK ? 1 : quantum;
+        for (int i = 0; i < limit && stage.advance(through).isPresent(); i++) {
+          if (--budget < 0) throw new IllegalStateException("CHANNEL_BUDGET_REACHED");
+          advanced = true;
+        }
       }
     } while (advanced);
+    // 计算停稳后按本次绑定开放交付索引，不能把已交接条数充作目标积压。
+    sinks.forEach((id, target) -> probe.delivery(target, lanes.get(id).delivery()));
     int unresolved = deliver();
     var values = subscriber == null ? List.<String>of() : subscribed();
     var heads = stages.stream().map(this::measure).toList();

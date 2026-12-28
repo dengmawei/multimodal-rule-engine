@@ -42,6 +42,9 @@ public interface WorkerPreparationAuthority {
   default EventChannel.Result advance(EventChannel.Start start) {
     throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
   }
+  default io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
+  }
   default io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
     throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
   }

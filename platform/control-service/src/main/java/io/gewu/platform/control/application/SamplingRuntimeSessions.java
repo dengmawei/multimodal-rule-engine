@@ -312,7 +312,13 @@ public final class SamplingRuntimeSessions {
         }
         dispatched.put(scope, dispatch);
       }
-      var result = worker.advance(dispatch);
+      SamplingChannel.Result result;
+      var request = dispatch;
+      // advance 同步等待固定 Worker，观测走同一槽的只读入口，不等待 active 的命令锁。
+      try (var pending = SamplingLive.track(observations.get(), fresh.ready(), scope, request,
+          partitions, worker, () -> live(active))) {
+        result = worker.advance(request);
+      }
       require(live(active), "RUN_PREPARATION_EXPIRED");
       require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
           && result.stages().size() == dispatch.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
@@ -329,9 +335,10 @@ public final class SamplingRuntimeSessions {
             "CHANNEL_RECEIPT_MISMATCH");
       }
       var registration = SamplingProgress.record(runs, partitions, observations.get(), source.get(), fresh.ready(), scope,
-          dispatch, result);
+          dispatch, result, () -> live(active));
       active.attachments().add(registration);
-      results.put(scope, result);
+      // 受保护的原件仅由当前登记持有，普通通道重查只保留脱敏收据。
+      results.put(scope, result.summary());
       return result;
     }
   }

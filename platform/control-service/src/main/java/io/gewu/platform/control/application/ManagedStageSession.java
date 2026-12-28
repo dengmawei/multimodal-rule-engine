@@ -59,5 +59,7 @@ public final class ManagedStageSession implements AutoCloseable {
     registration.record(point);
   }
 
+  void guard(java.util.function.BooleanSupplier current) { registration.guard(current); }
+
   @Override public void close() { registration.close(); }
 }

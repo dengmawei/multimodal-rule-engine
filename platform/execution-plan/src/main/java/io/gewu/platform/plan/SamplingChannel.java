@@ -43,6 +43,10 @@ public final class SamplingChannel {
           || (storage.subscriber() == null) != outputs.isEmpty())
         throw new IllegalArgumentException("UNSUPPORTED_CHANNEL_LAYOUT");
     }
+    public PackageDigest digest() {
+      return PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(UTF_8));
+    }
+
     /** 附着到本次完整计划、分区、交付代次、物理日志和已核准的点发布。 */
     public PackageDigest binding(Writer writer) {
       return PackageDigest.ofBytes(WorkerPreparationCodec.write(
@@ -52,9 +56,28 @@ public final class SamplingChannel {
 
   /** 原帧及交付原件仅供控制端核账，不得从面向用户的状态接口外发。 */
   public record Evidence(String frame, String target, String revision, long scanned, long backlog,
-                         long inFlight, long unknown, long confirmed, List<String> attempts) {}
+                         long inFlight, long unknown, long confirmed, List<String> attempts, Detail detail) {
+    public Evidence(String frame, String target, String revision, long scanned, long backlog,
+                    long inFlight, long unknown, long confirmed, List<String> attempts) {
+      this(frame, target, revision, scanned, backlog, inFlight, unknown, confirmed, attempts, null);
+    }
+  }
   public record Lane(String branch, int partition, String device, long next, Long firstReceivedAt,
                      Long progress, boolean idle, boolean blocking) {}
+  /** 临时队列只传归属和计量，不传原报。请求摘要覆盖固定会话和分区租约。 */
+  public record Pending(Boundary head, long next, String object, String trigger, long items, long oldestMillis,
+                        String target, String revision, long inFlight, long unknown, long confirmed) {}
+  public record Snapshot(PackageDigest request, long started, long observed, List<Pending> pending) {
+    public Snapshot { pending = List.copyOf(pending); }
+  }
+
+  /** 控制端仅核验已提交结果，保留原报角色和实际参与成员，不读取旁路最新值。 */
+  public record Input(String reading, String member, String event, Map<String, Double> roles) {
+    public Input { roles = Map.copyOf(roles); }
+  }
+  public record Detail(Input trigger, String field, double value, String resultKey, List<Input> participants) {
+    public Detail { participants = List.copyOf(participants); }
+  }
   public record Stage(Boundary head, long next, Evidence evidence) {}
   public record Effect(String target, String operation, String effect, String attempt,
                        String payloadDigest, long elapsedNanos, int confirmed) {}

@@ -10,7 +10,7 @@ import io.gewu.platform.plan.*;
 import java.util.*;
 import static io.gewu.platform.control.domain.RunTransfer.require;
 
-/** 记录有界实时采样这一轮的真实观察区间。没有窗口聚合原件，不开放窗口取数和转试算。 */
+/** 记录有界接管的真实截面。实时采样只开放具有完整来源和结果凭证的原时点。 */
 final class SamplingProgress {
   private SamplingProgress() {}
 
@@ -234,7 +234,7 @@ final class SamplingProgress {
   static ManagedStageSession record(ManagedRunLifecycle runs, PartitionAuthority partitions,
       PointRunObservations observations, SourceObservation source, SamplingLifecycle.Ready ready,
       Scope scope, SamplingChannel.Start start,
-      SamplingChannel.Result result) {
+      SamplingChannel.Result result, java.util.function.BooleanSupplier current) {
     var parent = ready.current().state();
     var tenant = parent.scope();
     var owner = new PointRunObservations.Scope(tenant.tenant(), tenant.org(), tenant.space(), tenant.service());
@@ -248,12 +248,13 @@ final class SamplingProgress {
     var raw = source == null ? null : source.backup(tenant.space(), stream.sourceInstanceId().value());
     var backup = raw == null || !raw.query().workerId().equals(start.host().workerId())
         ? null : new StageProgress.Backup(raw, null);
-    long observed = System.currentTimeMillis();
     var version = new Identity(parent.run().version());
+    var plan = SamplingPlan.compile(ready.command().plan());
+    var archive = new SamplingArchive(asset, plan, start.storage(), result.nextOffset());
     var session = new ManagedStageSession(runs, partitions, observations, owner, scope, graph, version, members,
-        Set.of(stream.sourceInstanceId()), Set.of(), null, null);
+        Set.of(stream.sourceInstanceId()), archive.roles(), archive, archive);
+    session.guard(current);
     try {
-      var plan = SamplingPlan.compile(ready.command().plan());
       var codec = new RuntimeJsonCodec();
       for (var stage : result.stages()) {
         var head = stage.head();
@@ -273,7 +274,7 @@ final class SamplingProgress {
         var event = calc.triggerId() == null ? calc.sampleGroupId() : calc.triggerId();
         var context = new Context(graph, scope.run().value(), calc.key().value().value(),
             stream.sourceInstanceId().value(), node.nodeId(), event.value(),
-            result.started(), result.observed(), observed);
+            result.started(), result.observed(), System.currentTimeMillis());
         var targets = new ArrayList<StageProgress.Destination>();
         var attempts = new ArrayList<Target>();
         Long scanned = null;
@@ -309,8 +310,10 @@ final class SamplingProgress {
               context.objectId(), context.objectId(), RuntimeWindow.Policy.TIMELY, lanes, null);
         }
         // 没有独立取证的积压、持久检查点和耗时留空，不能用帧数换算。
-        var window = new StageProgress.Window(context, Branch.TIMELY, State.FINAL, result.observed(), null,
-            Commit.COMMITTED, attempts);
+        var window = archive.pin(context, calc, evidence.detail(), attempts,
+            () -> runs.requireCurrent(scope, start.host(), authority));
+        if (window == null) window = new StageProgress.Window(context, Branch.TIMELY, State.FINAL,
+            result.observed(), null, Commit.COMMITTED, attempts);
         var projection = scanned == null ? null : new StageProgress.Projection(null, null, scanned);
         var timers = StageProgress.Timers.from(frame.pendingActions(), null, result.observed());
         session.record(start.host(), authority, new StageProgress(window, input, compute, timers,
