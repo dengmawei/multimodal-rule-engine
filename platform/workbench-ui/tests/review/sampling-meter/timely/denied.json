@@ -1,0 +1,42 @@
+{
+  "chrome": "159.0.8154.113",
+  "node": "v24.14.1",
+  "phase": "denied",
+  "calls": [
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/232d683c-3892-4f0c-8b26-65b63266c112/revisions/1/scenario-publication",
+      403
+    ],
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      200
+    ]
+  ],
+  "errors": [],
+  "meter": "timely",
+  "writes": [],
+  "denial": "METER_PUBLICATION_DENIED",
+  "passed": true
+}

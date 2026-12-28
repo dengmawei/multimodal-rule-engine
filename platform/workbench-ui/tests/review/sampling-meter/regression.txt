@@ -1,0 +1,355 @@
+[maven]
+[INFO] Running io.gewu.examples.window.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.eventcount.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.power.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.metershift.ReportArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.output.OutputMappingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.temperature.PackageArchivesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Running io.gewu.platform.workbench.graph.application.SamplingPublicationTest
+[INFO] Running io.gewu.platform.workbench.graph.application.SamplingTrialsTest
+[INFO] Running io.gewu.platform.workbench.graph.temperature.PointTrialsTest
+[INFO] Running io.gewu.platform.workbench.preview.trial.IsolatedTrialTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.platform.control.api.StageObservationControllerTest
+[INFO] Running io.gewu.platform.control.application.AlarmDispatchTest
+[INFO] Running io.gewu.platform.control.application.EventDispatchTest
+[INFO] Running io.gewu.platform.control.application.ManagedRunLifecycleTest
+[INFO] Running io.gewu.platform.control.application.ManagedSamplingObservationsTest
+[INFO] Running io.gewu.platform.control.application.ManagedStartDispatchTest
+[INFO] Running io.gewu.platform.control.application.MeterCalendarDispatchTest
+[INFO] Running io.gewu.platform.control.application.MeterDispatchTest
+[INFO] Running io.gewu.platform.control.application.PointRunObservationsTest
+[INFO] Running io.gewu.platform.control.application.SamplingAuditSummaryTest
+[INFO] Running io.gewu.platform.control.application.SamplingGateTest
+[INFO] Running io.gewu.platform.control.application.SamplingObservationTest
+[INFO] Tests run: 49, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:01 min
+[INFO] Finished at: 2026-12-28T22:49:13+08:00
+
+[counter]
+[INFO] Running io.gewu.examples.change.CounterSourceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  9.095 s
+[INFO] Finished at: 2026-12-28T22:59:19+08:00
+
+[modes]
+Ran 4 tests in 0.001s
+OK
+
+[empty-target-before]
+✖ 计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标 (1.8581ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 284.9771
+✖ 计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标 (1.8581ms)
+  Error: RESPONSE_INVALID
+
+[build2]
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+dist/assets/index-BkcVaSeI.css                     81.75 kB │ gzip:  16.52 kB
+dist/assets/index-D4Ny3FWh.js                     685.63 kB │ gzip: 230.69 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 1.73s
+
+[unit2]
+✔ 计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标 (1.7384ms)
+✔ 采样计划仅按原修订读取，403、错版和非法输入不继续查询原命令 (1.2894ms)
+✔ 只读查原请求，不能用新实例、旧控制修订或同名其他机组替代 (0.5299ms)
+ℹ tests 363
+ℹ suites 0
+ℹ pass 363
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19540.0517
+
+[meter-fixed]
+Running 2 tests using 1 worker
+  ok 1 tests\browser\meter-stages.spec.mjs:18:3 › 计量四阶段回放 history 保留两个分支与签发时原点 (5.1s)
+  ok 2 tests\browser\meter-stages.spec.mjs:18:3 › 计量四阶段回放 timely 保留两个分支与签发时原点 (2.2s)
+  2 passed (11.1s)
+
+[chrome2]
+Running 252 tests using 1 worker
+  ok   1 tests\browser\acquisition.spec.mjs:100:3 › 独立与混合压力试解析、停更和原文备份独立显示 1440 (4.1s)
+  ok   2 tests\browser\acquisition.spec.mjs:100:3 › 独立与混合压力试解析、停更和原文备份独立显示 390 (2.0s)
+  ok   3 tests\browser\acquisition.spec.mjs:165:1 › 备份重试与原文冲突保留已确认时间，失联时不得继续报告已启用 (1.3s)
+  ok   4 tests\browser\acquisition.spec.mjs:190:1 › 授权列表移除原主题后，新来源连接失败不得显示原实例及观测 (1.0s)
+  ok   5 tests\browser\acquisition.spec.mjs:209:3 › 单点和多点原文就地核对，不上传本地输入 1440 (1.4s)
+  ok   6 tests\browser\acquisition.spec.mjs:209:3 › 单点和多点原文就地核对，不上传本地输入 390 (1.4s)
+  ok   7 tests\browser\acquisition.spec.mjs:250:1 › 异常采样只保留同实例、同分区、同声明的上次成功读数 (1.2s)
+  ok   8 tests\browser\acquisition.spec.mjs:267:1 › 授权来源、同名重建、读取迟到与声明变化均隔离旧预览 (1.5s)
+  ok   9 tests\browser\acquisition.spec.mjs:296:1 › 异常定位到 nde，拒绝无权写入，结果未知按原目录查证 (1.6s)
+  ok  10 tests\browser\acquisition.spec.mjs:318:1 › 单批登记、重入、冲突与过时目标拒绝 (1.7s)
+  ok  11 tests\browser\acquisition.spec.mjs:341:1 › 同名主题重建后按原修订查历史，绑定地址刷新后重新授权定位 (2.3s)
+  ok  12 tests\browser\acquisition.spec.mjs:367:3 › 采集点预选与原位返回 1920×1080 (1.5s)
+  ok  13 tests\browser\acquisition.spec.mjs:367:3 › 采集点预选与原位返回 1440×900 (1.6s)
+  ok  14 tests\browser\acquisition.spec.mjs:367:3 › 采集点预选与原位返回 1366×768 (1.5s)
+  ok  15 tests\browser\acquisition.spec.mjs:367:3 › 采集点预选与原位返回 1038×617 (1.5s)
+  ok  16 tests\browser\acquisition.spec.mjs:367:3 › 采集点预选与原位返回 390×844 (1.5s)
+  ok  17 tests\browser\alarm.spec.mjs:93:1 › 中断与恢复回读，显式零秒，重放去重及跨小时明细 (5.1s)
+  ok  18 tests\browser\alarm.spec.mjs:147:1 › 定位不完整旁路，主路重新预览、撤销、返回 (3.1s)
+  ok  19 tests\browser\alarm.spec.mjs:164:1 › 旧链接、只读和未知编辑器版本不写入 (2.6s)
+  ok  20 tests\browser\alarm.spec.mjs:184:1 › 真实场景原文以只读身份打开，未取得预检授权不改图或试算 (1.9s)
+  ok  21 tests\browser\assets.spec.mjs:110:32 › 实际点失效、订阅恢复与观测撤回 1440 (3.6s)
+  ok  22 tests\browser\assets.spec.mjs:110:32 › 实际点失效、订阅恢复与观测撤回 390 (1.5s)
+  ok  23 tests\browser\assets.spec.mjs:153:1 › Worker 已提交点序列经资产观测展示到期、同值恢复和实际失效来源 (823ms)
+  ok  24 tests\browser\assets.spec.mjs:207:32 › 五项配对与资产树预演 1440 (2.6s)
+  ok  25 tests\browser\assets.spec.mjs:207:32 › 五项配对与资产树预演 390 (2.3s)
+  ok  26 tests\browser\assets.spec.mjs:239:1 › 选择器按字段定位、缺绑禁选、取消保留原实例 (1.3s)
+  ok  27 tests\browser\assets.spec.mjs:257:32 › 选择升级保留旧版，U01 独立变更 1440 (1.8s)
+  ok  28 tests\browser\assets.spec.mjs:257:32 › 选择升级保留旧版，U01 独立变更 390 (1.9s)
+  ok  29 tests\browser\assets.spec.mjs:298:1 › 单点首绑回读修订跳号，禁止返回成功或重发 (1.3s)
+  ok  30 tests\browser\assets.spec.mjs:312:1 › 公式、隐藏行和数字修订阻断整表，换回文本表恢复预检 (1.6s)
+  ok  31 tests\browser\assets.spec.mjs:335:1 › 批量绑定中断后刷新，已成功行不再可选，撤权清空 (1.8s)
+  ok  32 tests\browser\assets.spec.mjs:360:1 › 百泵初始清单按资产返回，缺出口和直报使用各自的模板 (1.3s)
+  ok  33 tests\browser\assets.spec.mjs:398:1 › 资产筛选按历史页恢复，切换分类后不保留上个对象 (1.4s)
+  ok  34 tests\browser\assets.spec.mjs:423:1 › 模板继承、受控扩展、两泵绑定、冻结、增加成员与重查原修订 (5.7s)
+  ok  35 tests\browser\assets.spec.mjs:439:3 › 目录预选、确认、返回与缺绑定位 1920×1080 (2.6s)
+  ok  36 tests\browser\assets.spec.mjs:439:3 › 目录预选、确认、返回与缺绑定位 1440×900 (2.2s)
+  ok  37 tests\browser\assets.spec.mjs:439:3 › 目录预选、确认、返回与缺绑定位 1366×768 (2.3s)
+  ok  38 tests\browser\assets.spec.mjs:439:3 › 目录预选、确认、返回与缺绑定位 1038×617 (2.7s)
+  ok  39 tests\browser\assets.spec.mjs:439:3 › 目录预选、确认、返回与缺绑定位 390×844 (2.8s)
+  ok  40 tests\browser\assets.spec.mjs:456:1 › 同型异义、过时差异与撤权不展示原清单 (2.2s)
+  ok  41 tests\browser\assets.spec.mjs:475:44 › 写入未确认时清空待写基准且不自动重试 unknown (1.5s)
+  ok  42 tests\browser\assets.spec.mjs:475:44 › 写入未确认时清空待写基准且不自动重试 stale (1.4s)
+  ok  43 tests\browser\assets.spec.mjs:489:1 › 输入节点取消保留阻断，补绑重查全员和原稿计划，不改写 R1 (1.7s)
+  ok  44 tests\browser\assets.spec.mjs:514:1 › 补绑提交未返回时切换规则，迟到的回执不能更新新草稿 (1.6s)
+  ok  45 tests\browser\debug-workspace.spec.mjs:27:1 › an incomplete source revision selects registered ports from another revision, and only certifies the node (4.5s)
+  ok  46 tests\browser\debug-workspace.spec.mjs:73:1 › fixed revision, ordered steps, original commands, stale reads and restricted reports (2.9s)
+  ok  47 tests\browser\energy-node.spec.mjs:68:1 › 只读打开原修订不沿用上次预检，不查资源或编辑参数 (4.0s)
+  ok  48 tests\browser\energy-node.spec.mjs:76:1 › 同一预检只读原机组精确版本，拒绝错版和撤权并清空已读日历 (1.5s)
+  ok  49 tests\browser\energy-review.spec.mjs:65:1 › 只读画布共用一笔跨期依据、迟到与缺终值，返回原修订和节点 (4.2s)
+  ok  50 tests\browser\energy-review.spec.mjs:99:1 › 重复总分表拦截，选择积分不累计，窄屏验证 (1.7s)
+  ok  51 tests\browser\energy-review.spec.mjs:121:1 › 旧画布修订禁止借当前版本核对 (1.1s)
+  ok  52 tests\browser\energy-review.spec.mjs:127:1 › 只读精确回读，错版、缺版及撤权不得留下旧依据或回退样本 (1.7s)
+  ok  53 tests\browser\graph-ports.spec.mjs:69:1 › 双输入取时、延迟和完整策略与画布共用修订，保存回读与旧链接核对 (6.6s)
+  ok  54 tests\browser\graph-ports.spec.mjs:115:1 › 去掉一台泵立即标记所有下游，保留断线与完整设置，定位原端口并撤销 (3.1s)
+  ok  55 tests\browser\graph-ports.spec.mjs:151:1 › 只读用户无法编辑，单路无可信进度不能选完整策略，来源定位可返回 (1.2s)
+  ok  56 tests\browser\graph-ports.spec.mjs:170:1 › 编辑者缺第二路证明时不能选完整策略，手写配置也不能绕过 (1.4s)
+  ok  57 tests\browser\graph-pressure.spec.mjs:133:1 › 随发布建点清单在保存、重开与目录改版时复核 (4.7s)
+  ok  58 tests\browser\graph-pressure.spec.mjs:226:1 › 冻结修订复核实际点、触发回路、未决与独立分支 (1.6s)
+  ok  59 tests\browser\graph-pressure.spec.mjs:252:1 › 虚拟点回路与撤权定位当前输出，修复后以本次预检为准 (1.8s)
+  ok  60 tests\browser\graph-pressure.spec.mjs:278:1 › 压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动 (3.4s)
+  ok  61 tests\browser\graph-pressure.spec.mjs:380:1 › 双端口拖连与点击等价，集合误接定位，重开草稿后只恢复精确的原字段 (8.6s)
+  ok  62 tests\browser\graph-pressure.spec.mjs:452:1 › 窄屏键盘误接滚动到目标，切换节点后取消连线 (1.4s)
+  ok  63 tests\browser\graph-pressure.spec.mjs:472:1 › 正式画布从空结果节点连线、映射、保存再读，并处理授权撤回 (3.2s)
+  ok  64 tests\browser\graph-pressure.spec.mjs:532:1 › 多目标从旧修订显式启用，同源添加、撤回、统一撤销、保存重开及异版阻断 (3.6s)
+  ok  65 tests\browser\graph-pressure.spec.mjs:624:1 › 结果节点只能接一条流，虚拟测点保持逐次且取消不会写入草稿 (2.3s)
+  ok  66 tests\browser\graph-temperature.spec.mjs:143:1 › 空白画布三种连线、误连拒绝、键盘撤销和缺绑恢复 (7.9s)
+  ok  67 tests\browser\graph-temperature.spec.mjs:204:1 › 确认前限制原包时整组拒绝 (1.4s)
+  ok  68 tests\browser\graph-temperature.spec.mjs:211:1 › 不完整草稿、本地恢复、超时后再刷新只查询原保存 (3.0s)
+  ok  69 tests\browser\graph-temperature.spec.mjs:233:1 › 断网时保留编辑和保存身份，重连后只读查证 (1.4s)
+  ok  70 tests\browser\graph-temperature.spec.mjs:248:1 › 冲突显示差异且不可覆盖，切换主体与拒读不恢复本地内容 (2.3s)
+  ok  71 tests\browser\graph-temperature.spec.mjs:266:3 › 四节点查询、定位与返回 1920×1080 (1.4s)
+  ok  72 tests\browser\graph-temperature.spec.mjs:266:3 › 四节点查询、定位与返回 1440×900 (1.4s)
+  ok  73 tests\browser\graph-temperature.spec.mjs:266:3 › 四节点查询、定位与返回 1366×768 (1.4s)
+  ok  74 tests\browser\graph-temperature.spec.mjs:266:3 › 四节点查询、定位与返回 1038×617 (1.6s)
+  ok  75 tests\browser\graph-temperature.spec.mjs:266:3 › 四节点查询、定位与返回 390×844 (1.6s)
+  ok  76 tests\browser\graph-temperature.spec.mjs:285:1 › 均温计划按保存修订重查成员、能力和资源 (3.0s)
+  ok  77 tests\browser\graph-temperature.spec.mjs:359:1 › 候选偏好与报告绑定，发布未知查原命令，启动只用已发布计划 (2.0s)
+  ok  78 tests\browser\graph-temperature.spec.mjs:420:1 › 候选属于旧修订时隐藏旧报告，重查失权后清空候选 (1.5s)
+  ok  79 tests\browser\graph-temperature.spec.mjs:439:1 › 完整接续先定位旧责任，日历和告警阻止回退，确认后按各分区独立进度回读 (2.3s)
+  ok  80 tests\browser\graph-temperature.spec.mjs:503:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (2.1s)
+  ok  81 tests\browser\graph-temperature.spec.mjs:529:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (2.1s)
+  ok  82 tests\browser\graph-temperature.spec.mjs:567:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (2.2s)
+  ok  83 tests\browser\home.spec.mjs:65:1 › 未提供窗口接口时由用户主动查询，失败不切换评审数据 (3.3s)
+  ok  84 tests\browser\home.spec.mjs:76:33 › 首次进入只提供有权入口 编辑 (1.1s)
+  ok  85 tests\browser\home.spec.mjs:76:33 › 首次进入只提供有权入口 只读 (1.1s)
+  ok  86 tests\browser\home.spec.mjs:92:3 › 首页搜索、精确修订节点与返回 1920×1080 (1.5s)
+  ok  87 tests\browser\home.spec.mjs:92:3 › 首页搜索、精确修订节点与返回 1440×900 (1.4s)
+  ok  88 tests\browser\home.spec.mjs:92:3 › 首页搜索、精确修订节点与返回 1366×768 (1.5s)
+  ok  89 tests\browser\home.spec.mjs:92:3 › 首页搜索、精确修订节点与返回 1038×617 (1.4s)
+  ok  90 tests\browser\home.spec.mjs:92:3 › 首页搜索、精确修订节点与返回 390×844 (1.3s)
+  ok  91 tests\browser\home.spec.mjs:118:1 › 点击时修订已变，保留未保存输入并先对比 (1.4s)
+  ok  92 tests\browser\home.spec.mjs:136:1 › 切换空间和主体隔离收藏，服务拒读撤下引用与旧画布 (2.8s)
+  ok  93 tests\browser\home.spec.mjs:162:1 › 空间切换后同操作、同机组和同版本仍拒收原空间迟到的观测 (1.7s)
+  ok  94 tests\browser\home.spec.mjs:195:1 › 空快照后读取失败只报未知，不再断言没有运行 (1.2s)
+  ok  95 tests\browser\home.spec.mjs:206:1 › 返回同一运行后刷新结果，断流标时，原事件失效与撤权 (1.8s)
+  ok  96 tests\browser\isolated-trial.spec.mjs:79:1 › 逐步接管 26 / 28 ℃，原修订复跑、定位返回、样本失效、旧序号拒绝 (4.2s)
+  ok  97 tests\browser\isolated-trial.spec.mjs:138:1 › 告警缺测中断、重启、原修订复跑与窄屏观察 (1.3s)
+  ok  98 tests\browser\isolated-trial.spec.mjs:162:1 › 未知后只读原请求，零值与预期不符，禁止伪成功 (1.1s)
+  ok  99 tests\browser\isolated-trial.spec.mjs:181:1 › 403 清除受限数据，不能继续查证 (820ms)
+  ok 100 tests\browser\isolated-trial.spec.mjs:192:1 › 即使输出相符，服务报告失败仍显示失败 (918ms)
+  ok 101 tests\browser\isolated-trial.spec.mjs:209:3 › 未保存不能发起试算 (724ms)
+  ok 102 tests\browser\isolated-trial.spec.mjs:209:3 › 无权不能发起试算 (671ms)
+  ok 103 tests\browser\isolated-trial.spec.mjs:209:3 › 旧修订不能发起试算 (724ms)
+  ok 104 tests\browser\isolated-trial.spec.mjs:209:3 › 错误计划不能发起试算 (659ms)
+  ok 105 tests\browser\meter-stages.spec.mjs:18:3 › 计量四阶段回放 history 保留两个分支与签发时原点 (4.5s)
+  ok 106 tests\browser\meter-stages.spec.mjs:18:3 › 计量四阶段回放 timely 保留两个分支与签发时原点 (1.9s)
+  ok 107 tests\browser\metering.spec.mjs:88:3 › 计量资源固定响应 › 跨午夜、调班差异、共同边界、默认保存和旧版精确回读 (4.1s)
+  ok 108 tests\browser\metering.spec.mjs:115:3 › 计量资源固定响应 › 缺班、重叠定位到对应输入，修复后发布新日历 (1.6s)
+  ok 109 tests\browser\metering.spec.mjs:139:3 › 计量资源固定响应 › 总分表覆盖、精确倍率发布、结果未知查证和缺绑定位 (2.3s)
+  ok 110 tests\browser\metering.spec.mjs:166:3 › 计量资源固定响应 › 空目录创建独立日历和计量范围，先显式声明实际归属 (2.1s)
+  ok 111 tests\browser\metering.spec.mjs:193:3 › 计量资源固定响应 › 窄屏只读、返回错版、缺版不回退、撤权清空定位 (1.7s)
+  ok 112 tests\browser\metering.spec.mjs:214:3 › 计量资源固定响应 › 同层继承冲突不给猜测默认值 (1.4s)
+  ok 113 tests\browser\metering.spec.mjs:220:3 › 计量资源固定响应 › 目录修订冲突后重读原目录，不重发默认写入 (1.6s)
+  ok 114 tests\browser\metering.spec.mjs:230:3 › 计量资源固定响应 › 写后读回错误版本不能确认，原版本查证成功前不可再写 (1.5s)
+  ok 115 tests\browser\metering.spec.mjs:245:3 › 计量资源固定响应 › 写时撤权撤下版本和旧来源 (1.4s)
+  ok 116 tests\browser\origin-policy.spec.mjs:74:1 › V04: real Chrome separates management credentials, DOM and undeclared network activity (795ms)
+  ok 117 tests\browser\outputs.spec.mjs:20:1 › 逐目标切换、必填阻断与原时间 (2.6s)
+  ok 118 tests\browser\outputs.spec.mjs:53:1 › 新能力逐目标配置，合批与保留策略不改变应发数 (873ms)
+  ok 119 tests\browser\outputs.spec.mjs:77:1 › 部分定稿保留状态与已确认量，完整量虚拟点无本期值，过程发布独立 (1.2s)
+  ok 120 tests\browser\outputs.spec.mjs:105:1 › 百泵草稿只记录意图，恢复直报对象触发冲突 (886ms)
+  ok 121 tests\browser\outputs.spec.mjs:124:1 › 窄屏只读可切换查看，编辑禁用 (639ms)
+  ok 122 tests\browser\package-catalog.spec.mjs:160:1 › 五份构建材料按精确摘要展示声明，端口与独立规划基线逐项对照 (4.3s)
+  ok 123 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1920 (3.4s)
+  ok 124 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1440 (3.2s)
+  ok 125 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1366 (3.2s)
+  ok 126 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 1024 (3.3s)
+  ok 127 tests\browser\package-catalog.spec.mjs:185:3 › 目录声明、精确引用、节点定位与返回 390 (3.5s)
+  ok 128 tests\browser\package-catalog.spec.mjs:254:1 › 推荐版改变和禁用新引用不替换原节点，确认时重查，摘要失配可定位 (3.3s)
+  ok 129 tests\browser\package-catalog.spec.mjs:298:1 › 空间授权不可用时禁止进入目录、读取包或发起管理操作 (1.0s)
+  ok 130 tests\browser\package-catalog.spec.mjs:315:3 › 验证拒绝与管理权限 · reader (1.2s)
+  ok 131 tests\browser\package-catalog.spec.mjs:315:3 › 验证拒绝与管理权限 · manager (1.3s)
+  ok 132 tests\browser\package-catalog.spec.mjs:341:1 › 授权管理员按原代次审核上架、推荐和限制新引用 (1.5s)
+  ok 133 tests\browser\package-catalog.spec.mjs:358:1 › 清单身份失配不创建会话，隔离插件不携带管理身份 (1.4s)
+  ok 134 tests\browser\period-aggregate.spec.mjs:18:1 › 随包页面通过专用来源编辑原点并交回宿主暂存 (796ms)
+  ok 135 tests\browser\pump-journey.spec.mjs:100:40 › local 百泵补绑、三条运行与原回执查证 (6.0s)
+  ok 136 tests\browser\pump-journey.spec.mjs:100:40 › hybrid 百泵补绑、三条运行与原回执查证 (3.8s)
+  ok 137 tests\browser\pump-journey.spec.mjs:267:1 › 压差独立时序，读取 Kafka 接管后逐点核对的资产观测 (1.2s)
+  ok 138 tests\browser\pump-journey.spec.mjs:280:1 › 压差独立时序，缺口与超保留仅影响跨越缺失位置的订阅，补齐后原游标续读 (1.3s)
+  ok 139 tests\browser\rule-trial.spec.mjs:122:1 › 同一修订双向编辑、计划与报告过期，试算不发送正式命令 (5.5s)
+  ok 140 tests\browser\rule-trial.spec.mjs:193:1 › 隔离调试对截断回执收紧结论，重新查证后只交接当前整图摘要 (1.5s)
+  ok 141 tests\browser\rule-trial.spec.mjs:213:1 › 窄屏可核对成员与表单，未设预期、缺少步骤和改样本都不能沿用结论 (1.6s)
+  ok 142 tests\browser\rule-trial.spec.mjs:252:1 › 百泵补绑与扩围分开确认，按组失败后仅提交未确认组，回执丢失只查证 (3.1s)
+  ok 143 tests\browser\rule-trial.spec.mjs:302:1 › 手机预检回读不符不能扩围，失权清空目录 (1.8s)
+  ok 144 tests\browser\rule-trial.spec.mjs:317:1 › 重新确认前成员已变，不写入旧范围 (1.8s)
+  ok 145 tests\browser\rule-trial.spec.mjs:328:1 › 三方冲突保留现场字段，应用新版更新同一表单并支持撤销，停用后拒绝套用 (3.5s)
+  ok 146 tests\browser\run-monitor.spec.mjs:119:3 › 1920 查询、节点定位、样本冻结和返回 (4.2s)
+  ok 147 tests\browser\run-monitor.spec.mjs:119:3 › 1440 查询、节点定位、样本冻结和返回 (1.5s)
+  ok 148 tests\browser\run-monitor.spec.mjs:119:3 › 1366 查询、节点定位、样本冻结和返回 (1.4s)
+  ok 149 tests\browser\run-monitor.spec.mjs:119:3 › 1038 查询、节点定位、样本冻结和返回 (1.4s)
+  ok 150 tests\browser\run-monitor.spec.mjs:119:3 › 390 查询、节点定位、样本冻结和返回 (1.4s)
+  ok 151 tests\browser\run-monitor.spec.mjs:164:1 › pressure 读图核对缺员、恢复、等待周期和原请求，冻结不借实时交付 (1.6s)
+  ok 152 tests\browser\run-monitor.spec.mjs:213:1 › sampling 仅授权节点跟随已有轮询，限时退出，缺口和撤权不能保留通过结论 (1.6s)
+  ok 153 tests\browser\run-monitor.spec.mjs:254:3 › 隔离报告 point 样本断言通过，限时观察只跟随现有读取 (1.5s)
+  ok 154 tests\browser\run-monitor.spec.mjs:254:3 › 隔离报告 http 预期不符，限时观察只跟随现有读取 (1.5s)
+  ok 155 tests\browser\run-monitor.spec.mjs:254:3 › 隔离报告 http 证据不足，限时观察只跟随现有读取 (1.2s)
+  ok 156 tests\browser\run-monitor.spec.mjs:282:1 › 首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件 (1.6s)
+  ok 157 tests\browser\run-monitor.spec.mjs:344:1 › 运行换版不接管旧地址，快照失效时不保留异常数和操作 (1.4s)
+  ok 158 tests\browser\run-monitor.spec.mjs:364:1 › 样例启动查询迟到，不能把正式运行切换到旧操作 (1.5s)
+  ok 159 tests\browser\run-monitor.spec.mjs:390:1 › 同一运行总览多次进入，前进后退分别恢复筛选与正式版本 (1.2s)
+  ok 160 tests\browser\run-monitor.spec.mjs:415:1 › causes 四类首因独立筛选，原帧与回执查证不追加发送，换代丢弃迟到响应 (1.8s)
+  ok 161 tests\browser\run-monitor.spec.mjs:456:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (2.3s)
+  ok 162 tests\browser\run-monitor.spec.mjs:492:1 › 双分区交接保留旧责任，查证后按独立进度评估且不触发写入 (1.2s)
+  ok 163 tests\browser\run-monitor.spec.mjs:533:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (1.4s)
+  ok 164 tests\browser\run-monitor.spec.mjs:557:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (2.1s)
+  ok 165 tests\browser\run-monitor.spec.mjs:591:1 › reconnect 阈值、首页共用摘要、停更、失联和重连、拒读清除 (1.5s)
+  ok 166 tests\browser\run-monitor.spec.mjs:625:1 › 运行图可定位，拖动和投放均不修改图或请求草稿写入 (1.2s)
+  ok 167 tests\browser\run-monitor.spec.mjs:664:1 › 摘要直达保留机组与回执范围，组合筛选按历史项恢复，失联不再确认状态 (1.5s)
+  ok 168 tests\browser\run-monitor.spec.mjs:723:1 › 运行收藏锁定节点与事件，失联不得通过历史恢复实时状态，失效和撤权停止定位 (2.0s)
+  ok 169 tests\browser\run-monitor.spec.mjs:778:1 › capture 服务限时取样按原节点停止，撤权清除，冻结不发运行命令 (2.9s)
+  ok 170 tests\browser\run-monitor.spec.mjs:824:1 › backlog-archive 分钟定位和固定证据，精确截止与负载峰值分开 (1.5s)
+  ok 171 tests\browser\run-monitor.spec.mjs:865:1 › 采样查证 只读原计划，失权、错修订与旧实例均不能复用定位 (1.5s)
+  ok 172 tests\browser\run-monitor.spec.mjs:910:1 › 受管中断 刷新撤下同版本旧曲线，保留父级停止，未授权时不补操作 (1.5s)
+  ok 173 tests\browser\run-monitor.spec.mjs:949:1 › 采样查证 分段头与目标累计按时刻读取，缺测保留空值，失权清空 (1.3s)
+  ok 174 tests\browser\run-monitor.spec.mjs:983:1 › 采样查证 回放独立备份原件，保留原空间、设备位置和目标身份 (1.5s)
+  ok 175 tests\browser\run-monitor.spec.mjs:1024:1 › managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空 (1.6s)
+  ok 176 tests\browser\run-monitor.spec.mjs:1065:1 › managed-move 运行与交接往返、未知只认原请求、保留旧责任且无写命令 (1.6s)
+  ok 177 tests\browser\run-monitor.spec.mjs:1102:1 › managed-refusal 旧责任、计算未知与日历拒绝分开，改版后旧位置失效 (1.6s)
+  ok 178 tests\browser\run-monitor.spec.mjs:1126:1 › managed-reverse 回退新版本核对原点、历史拒绝、撤权与缺失记录 (1.6s)
+  ok 179 tests\browser\run-monitor.spec.mjs:1156:1 › backlog-compute 定位计算、观测最老等待与业务等待，返回原版并处理采样失效 (1.7s)
+  ok 180 tests\browser\run-monitor.spec.mjs:1196:1 › backlog-target 慢目标只查原尝试，归属不变且失权清空 (1.8s)
+  ok 181 tests\browser\run-monitor.spec.mjs:1250:1 › backlog-expiry 主动停止后仍按原期限清除，服务到期、换修订和失权均撤下 (1.8s)
+  ok 182 tests\browser\scenario-ports.spec.mjs:54:1 › 保存的场景不代表当前授权，图读不触发重建、预检或策略申请 (3.9s)
+  ok 183 tests\browser\scenario-ports.spec.mjs:65:1 › 只读场景结果页在目录拒绝时禁用应用，不发预检与保存 (1.6s)
+  ok 184 tests\browser\scenario-ports.spec.mjs:75:1 › 及时策略获准不推定可信进度，完整策略拒绝后保留原编辑序号和两节点参数 (1.4s)
+  ok 185 tests\browser\scenarios.spec.mjs:33:1 › 历史修订生成独立图，另存只带已保存的来源，编辑不改原规则和模板 (5.2s)
+  ok 186 tests\browser\scenarios.spec.mjs:75:1 › 套用瞬间停用，刷新历史仍可读，不按同名模板替换 (1.5s)
+  ok 187 tests\browser\scenarios.spec.mjs:95:1 › 丢回执跨页查证，错版回执和错源图不能打开，恢复仅一次写入 (1.9s)
+  ok 188 tests\browser\scenarios.spec.mjs:116:1 › 窄屏只读、断流重试和撤权清屏 (1.5s)
+  ok 189 tests\browser\scenarios.spec.mjs:133:1 › 目录接口未部署时提示核对服务，不能回退样本或空目录 (1.3s)
+  ok 190 tests\browser\scenarios.spec.mjs:141:1 › 写权限被服务拒绝不能报成功 (1.5s)
+  ok 191 tests\browser\scenarios.spec.mjs:150:1 › 只在选定修订覆盖开放参数，越界不发请求，另存剥离原图现场信息 (2.2s)
+  ok 192 tests\browser\scenarios.spec.mjs:192:1 › 历史页主动停用按当前修订确认，超时查原请求，全修订禁止套用 (1.6s)
+  ok 193 tests\browser\scenarios.spec.mjs:212:1 › 另存模板要求同版整图隔离试算，缺接口或覆盖不足阻断，错报告回执只查证 (2.2s)
+  ok 194 tests\browser\shared-interaction.spec.mjs:21:1 › 列表分别呈现空目录、无匹配、拒绝和失败，重试与乱序响应互不覆盖 (3.2s)
+  ok 195 tests\browser\shared-interaction.spec.mjs:60:1 › 切换会话代次清除筛选，旧请求迟到不能显示旧对象 (753ms)
+  ok 196 tests\browser\shared-interaction.spec.mjs:82:1 › 取消返回发现修订已变化时不自动选中新版 (766ms)
+  ok 197 tests\browser\shared-interaction.spec.mjs:95:1 › 上游同名字段用键盘选取，修订失效与非精确数值都保留原文 (1.1s)
+  ok 198 tests\browser\shared-interaction.spec.mjs:127:1 › 先给根因再展开影响，未知观测可区分零值并定位 (828ms)
+  ok 199 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1920×1080 (2.5s)
+  ok 200 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1440×900 (2.4s)
+  ok 201 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1366×768 (2.3s)
+  ok 202 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 1024×768 (2.5s)
+  ok 203 tests\browser\shared-interaction.spec.mjs:145:3 › 采集点与资产选择往返、修订差异、确认查证 390×844 (2.3s)
+  ok 204 tests\browser\shared-interaction.spec.mjs:209:1 › 明确拒绝时保留原因，不提示已完成或再次提交 (876ms)
+  ok 205 tests\browser\source-catalog.spec.mjs:99:3 › 同码不同源、断页保留、迟到拒绝、原批次查证和文件重跑 1440 (5.4s)
+  ok 206 tests\browser\source-catalog.spec.mjs:99:3 › 同码不同源、断页保留、迟到拒绝、原批次查证和文件重跑 390 (2.8s)
+  ok 207 tests\browser\source-catalog.spec.mjs:147:1 › 分页文件缺尾页、跨来源和缺字段拒绝，恢复后整批核对 (1.5s)
+  ok 208 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (3.8s)
+  ok 209 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (1.4s)
+  ok 210 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (1.4s)
+  ok 211 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (1.4s)
+  ok 212 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 mixed (4.0s)
+  ok 213 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 light (1.9s)
+  ok 214 tests\browser\window-evidence.spec.mjs:27:45 › 三页首屏、原节点、键盘和主题 dark (1.7s)
+  ok 215 tests\browser\window-evidence.spec.mjs:74:1 › 窄屏保留返回、滚动、首页筛选与固定事件，直达两个子页 (2.2s)
+  ok 216 tests\browser\window-evidence.spec.mjs:106:1 › 返回时缺少原观察位置不能退回最新帧 (1.4s)
+  ok 217 tests\browser\window-evidence.spec.mjs:115:1 › 固定时收到撤权即清除，后退不能复活原事件 (1.5s)
+  ok 218 tests\browser\window-evidence.spec.mjs:125:1 › 只读原尝试，断网与迟到响应不触发重发 (1.5s)
+  ok 219 tests\browser\window-evidence.spec.mjs:148:1 › 返回重验修订，拒绝清空后退内容，地址不能恢复权限 (1.8s)
+  ok 220 tests\browser\window-evidence.spec.mjs:169:1 › 切空间及退出后退无法回看受限内容 (1.6s)
+  ok 221 tests\browser\window-evidence.spec.mjs:185:1 › 同窗多次观察仅追加原时刻，精确入口仍有歧义则撤下原窗 (1.3s)
+  ok 222 tests\browser\window-panel.spec.mjs:18:58 › 样本、接管和两种截止对照 light (2.9s)
+  ok 223 tests\browser\window-panel.spec.mjs:18:58 › 样本、接管和两种截止对照 dark (872ms)
+  ok 224 tests\browser\window-panel.spec.mjs:44:1 › 单泵未满、部分参与、同一周期的过程版与最终版 (876ms)
+  ok 225 tests\browser\window-panel.spec.mjs:66:1 › 仅应用参数差量，回读和查看旧草稿互不污染 (814ms)
+  ok 226 tests\browser\window-panel.spec.mjs:96:1 › 等长错窗阻断并定位原端口，缺进度不可选，缺样本不伪造 (728ms)
+  ok 227 tests\browser\workbench.spec.mjs:123:1 › 空间规则与算子目录共用筛选选择，分别按规则 ID 和安装身份读取 (4.9s)
+  ok 228 tests\browser\workbench.spec.mjs:167:1 › run observation renders a captured mode report with its own business fields (2.7s)
+  ok 229 tests\browser\workbench.spec.mjs:207:1 › shift coverage displays unknown intervals and out-of-report duration separately (2.8s)
+  ok 230 tests\browser\workbench.spec.mjs:248:1 › 导入界面按原文件上传，安装仅在查询到可用后展示成功 (1.5s)
+  ok 231 tests\browser\workbench.spec.mjs:284:1 › 任意算子从上游契约选择字段，能撤销恢复且无上传权限不可导入 (4.8s)
+  ok 232 tests\browser\workbench.spec.mjs:327:1 › rule canvas stages bundled configuration, connects stable ports and queries a lost save (2.2s)
+  ok 233 tests\browser\workbench.spec.mjs:365:1 › a late save receipt advances the baseline while Chrome retains newer edits (1.8s)
+  ok 234 tests\browser\workbench.spec.mjs:392:1 › 精确版本仅允许上架项加入画布，刷新推荐后保留原节点 (1.7s)
+  ok 235 tests\browser\workbench.spec.mjs:431:1 › retained catalog displays revalidation states and blocks new preview until available (2.2s)
+  ok 236 tests\browser\workbench.spec.mjs:445:1 › refresh verifies a selected later-page package by its installation identity (1.7s)
+  ok 237 tests\browser\workbench.spec.mjs:480:1 › host blocks ordinary iframe navigation to a third origin before any request (1.5s)
+  ok 238 tests\browser\workbench.spec.mjs:491:1 › Vue workbench opens actual custom page, stages exact values and reloads with a fresh page (1.8s)
+  ok 239 tests\browser\workbench.spec.mjs:521:1 › poll failure retires the frame and recovery uses a fresh page with the host draft (4.5s)
+  ok 240 tests\browser\workbench.spec.mjs:539:1 › 退出释放预览并停止轮询，后退不恢复插件或目录 (1.4s)
+  ok 241 tests\browser\workspace-review.spec.mjs:14:1 › 只读三页评审，采集点、候选缺绑与冻结运行版分别核对 (4.6s)
+  ok 242 tests\browser\workspace.spec.mjs:81:1 › 六入口、三类布局、主题密度、键盘焦点与带前缀的刷新返回 (6.3s)
+  ok 243 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1920×1080 (1.8s)
+  ok 244 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1440×900 (1.7s)
+  ok 245 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1366×768 (1.7s)
+  ok 246 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 1038×617 (1.8s)
+  ok 247 tests\browser\workspace.spec.mjs:144:3 › 查询、定位、主动作和返回 390×844 (1.7s)
+  ok 248 tests\browser\workspace.spec.mjs:166:1 › 同空间离页后重新读取，晚到的旧目录不能覆盖新页 (1.7s)
+  ok 249 tests\browser\workspace.spec.mjs:191:1 › 管理记录按安装身份返回，不回退到上一次管理的算子 (1.5s)
+  ok 250 tests\browser\workspace.spec.mjs:212:1 › 失权、退出和后退不会重新发起旧查询 (1.7s)
+  ok 251 tests\browser\workspace.spec.mjs:239:1 › 授权拒绝、对象拒绝、过期修订及 401 均不显示无权对象 (2.1s)
+  ok 252 tests\browser\workspace.spec.mjs:261:1 › 同名规则跨空间隔离，迟到响应与旧历史项无法覆盖新空间 (1.7s)
+  252 passed (9.1m)
+
+[serial]
+timely2 0
+pressure 0
+chrome2 0
