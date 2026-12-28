@@ -7,8 +7,10 @@
 预备同候选的四个服务 JAR、field-calculation 与 member-aggregation 的 2.0.0 归档、
 result-output.zip、生产 dist 和 Playwright Chrome，以及本机隔离脚本的 Python 依赖。
 MYSQLD、NACOS_JAR、MINIO_EXE、GEWU_JOURNAL_KAFKA_LIBS、NGINX 只指向本机工具。
-每轮输出到打印的独立临时目录，审阅 channel.json、browser.json、proxy.txt、settled.json、
+每轮输出到打印的独立临时目录，审阅 channel.json、timing.json、browser.json、proxy.txt、settled.json、
 permissions.json、auth.txt 和截图。限权包服务使用本轮同版制品及独立工作目录，不注册到 Nacos。
+timing.json 中 diagnosticOnly 仅解释超时，须有 qualified 才能通过在途判定。
+managed-revoke.json 记录原决定，managed-clearance.json 记录页面清理，service.json 另核重入和父摘要。
 两种场景均需共享探针支持 stage_capture，并提供运行中的真实队列、受限原窗和取样器。
 0 表示本入口各项均有证据，2 表示观测缺项（详见 gaps）或参数错误，其他失败保留现场记录。
 目标用落盘后挂起的原回执。计算用有限双成员输入，不保证制造积压，不以已提交帧数推算。
@@ -131,7 +133,7 @@ class Diagnosis(Environment):
             held_at = time.time_ns() // 1_000_000
             effect, attempt = (folder / "put-requests.log").read_text().splitlines()[0].split()
             check((folder / (effect + ".effect")).is_file(), "missing durable effect")
-            (self.out / "observe").touch()
+            (self.out / "observe").touch(exist_ok=False)
             time.sleep(1.5)
             check((folder / "first-receipt-held").exists(), "receipt released early")
             save(self.out / "held.json", dict(effect=effect, attempt=attempt, start=held_at,
@@ -149,8 +151,7 @@ class Diagnosis(Environment):
             sent = time.time_ns() // 1_000_000
             run = self.facts["runtimePlan"]["operationId"]
             save(self.out / "dispatch.json", dict(run=run, sent=sent))
-            if self.tools.mode == "compute":
-                (self.out / "observe").touch()
+            (self.out / "dispatched").touch(exist_ok=False)
             reply = client.getresponse()
             received = time.time_ns() // 1_000_000
             (self.out / "channel-ended").touch()
@@ -179,11 +180,22 @@ class Diagnosis(Environment):
             return self.original(number, token, path, data, status)
         proxy = self.ports["nginx"]
         if path == self.managed + "/commands/revoke" and data is not None:
-            check(token == self.reviewer and data["operation"] == "REVOKE", "unexpected managed revoke")
+            check(token == self.reviewer and status == 200 and data["operation"] == "REVOKE"
+                  and data["confirmed"] is True and data["revision"] == "1"
+                  and data["version"] is None and data["fingerprint"] is None
+                  and not (self.out / "revoke-confirmed").exists(), "unexpected managed revoke")
             sent = time.time_ns() // 1_000_000
             result = self.original(proxy, token, path, data, status)
-            save(self.out / "managed-revoke.json", dict(sent=sent, received=time.time_ns() // 1_000_000,
-                                                       result=result["result"]))
+            received = time.time_ns() // 1_000_000
+            check(result["requestId"] == "revoke" and result["operation"] == data["operation"]
+                  and result["requestedRevision"] == data["revision"] and result.get("requestedVersion") is None
+                  and result["result"] == "INTERRUPTED" and result["atDecision"]["interrupted"] is True
+                  and result["atDecision"]["revision"] == "2", "unconfirmed managed interruption")
+            # 回执落盘后立即通知页面。共享探针仍须同号回查、核对 409、外发记录及父摘要。
+            save(self.out / "managed-revoke.json", dict(
+                run=self.facts["runtimePlan"]["operationId"], sent=sent, received=received,
+                result=result["result"], receipt=result))
+            (self.out / "revoke-confirmed").touch(exist_ok=False)
             return result
         if path.endswith("/channel") and data == b"" and status == 200:
             check(path == self.managed + "/channel" and token == self.reviewer, "wrong channel")
@@ -192,8 +204,10 @@ class Diagnosis(Environment):
                     held = executor.submit(self.observe_delivery)
                     result = self.dispatch(proxy, token, path)
                     held.result()
-                    return result
-            return self.dispatch(proxy, token, path)
+            else:
+                result = self.dispatch(proxy, token, path)
+            (self.out / "channel-ready").touch(exist_ok=False)
+            return result
         return self.original(proxy, token, path, data, status)
 
     def record(self, name, **facts):
@@ -213,7 +227,7 @@ class Diagnosis(Environment):
             self.wait_browser("can-revoke")
             check(self.access.history[-1]["phase"] != "limited", "sample permission not restored")
         if name == "revoked":
-            (self.out / "revoked").touch()
+            (self.out / "revoked").touch(exist_ok=False)
 
     def run(self):
         sampling.call = self.routed
@@ -239,6 +253,8 @@ class Diagnosis(Environment):
                 write(self.out / "proxy.txt", log.read_text(encoding="utf8"))
         audit = (self.out / "proxy.txt").read_text(encoding="utf8").splitlines()
         check(not any(line.split()[3].startswith("5") for line in audit), "proxy failure")
+        check(any(line.endswith(" GET " + self.managed + "/commands/revoke 200 200") for line in audit),
+              "missing revoke readback")
         posts = [line.split()[2:] for line in audit if " POST " in line and "/captures " not in line]
         check([(path.rsplit("/", 1)[1], code, upstream) for path, code, upstream in posts] ==
               [(key, code, code) for key, code in
