@@ -45,6 +45,7 @@ public final class SamplingPump implements AutoCloseable {
   private final Identity run;
   private final Identity version;
   private int auxiliary;
+  private long runtimeNanos, deliveryNanos, pointNanos, ingressNanos, pollNanos, commitNanos;
   private final SamplingProbe probe = new SamplingProbe(System::nanoTime);
 
   SamplingChannel.Snapshot observe() { return probe.snapshot(digest()); }
@@ -158,6 +159,7 @@ public final class SamplingPump implements AutoCloseable {
         || !binding.bindingVersion().equals(output.binding()) || point != null)
       throw new SecurityException("POINT_BINDING_DENIED");
 
+    long opening = System.nanoTime();
     var route = new PointStream.Binding(output.target(), output.point(), output.binding(), output.node(),
         output.field(), storage.validMillis(), Set.copyOf(output.upstream()));
     var writerPermit = permit("channel-points", run, writer);
@@ -179,6 +181,7 @@ public final class SamplingPump implements AutoCloseable {
         new Identity("observe"), new Identity("p0"));
     subscriber = new PointSubscription(consumer, readerPermit, link, this::retain);
     subscriber.start(point.stream(), Instant.now());
+    pointNanos += System.nanoTime() - opening;
     return point;
   }
 
@@ -197,7 +200,9 @@ public final class SamplingPump implements AutoCloseable {
 
     var archive = new RuntimeArchive(root, 4194304);
     var access = new RuntimeAccess(start.receipt(), authority, session.control());
+    long opening = System.nanoTime();
     var journal = own(access.open(local.kafka(), log(writer.index() * 2), archive, writer.origin()));
+    runtimeNanos += System.nanoTime() - opening;
     if (writer.deliveryEpoch() == 0) {
       lanes.put(id, new Binding(journal, archive, null, null));
       return;
@@ -209,8 +214,10 @@ public final class SamplingPump implements AutoCloseable {
     var write = node.writes().get(0);
     var target = new DeliveryJournal.Binding(writer.origin().partition(), new Identity(input.fromNode()),
         new Identity(input.fromPort()), new Identity(write.resourceId()), new Revision(write.bindingRevision()));
+    opening = System.nanoTime();
     var receipts = own(DeliveryJournal.open(local.kafka(), log(writer.index() * 2 + 1), writer.origin(),
         writer.deliveryEpoch(), access.delivery(journal, start.binding(writer))));
+    deliveryNanos += System.nanoTime() - opening;
     var endpoint = endpoint(writer, receipts, target, node);
     var grant = new TargetDelivery.Access() {
       public byte[] read(RuntimeCommit.Target item) { return archive.read(item.payloadDigest()); }
@@ -270,21 +277,27 @@ public final class SamplingPump implements AutoCloseable {
         .findFirst().orElseThrow();
     var permit = permit(subscription.ingress().stageId().value(), run, writer);
     Runnable check = () -> session.control().check(start.receipt(), stage.current());
+    long opening = System.nanoTime();
     var journal = auxiliary(permit, subscription.start(), subscription.version(), check);
+    ingressNanos += System.nanoTime() - opening;
     var ingress = new IngressRun(subscription, routes, (actual, owner) -> {
       if (!actual.equals(subscription) || !owner.equals(permit)) throw new SecurityException("INGRESS_DENIED");
       check.run();
     }, permit, journal, (s, p, c) -> { throw new SecurityException("CONTROL_DENIED"); }, Clock.systemUTC());
     stage.connect(ingress, snapshot);
+    long reading = System.nanoTime();
     try (var reader = new SharedKafkaReader(local.kafka(), storage.sourceTopic(), subscription.key(), 1048576,
         SharedKafkaReader.FirstReceipt.platformAppendTime())) {
       for (int i = 0; i < storage.maxRecords(); i++) {
         var request = ingress.request(storage.sourcePartition());
         var read = reader.poll(request, Duration.ofSeconds(5));
         if (read.isEmpty()) break;
+        long committing = System.nanoTime();
         if (!request.commit(read.get(), this::retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
+        commitNanos += System.nanoTime() - committing;
       }
     }
+    pollNanos = System.nanoTime() - reading - commitNanos;
     for (var branch : subscription.branches()) {
       var status = ingress.status(branch.branchId());
       for (var row : status.positions())
@@ -361,10 +374,18 @@ public final class SamplingPump implements AutoCloseable {
   }
 
   Result run() throws Exception {
+    try (var cost = SamplingCost.begin()) {
+      return run(cost);
+    }
+  }
+
+  private Result run(SamplingCost cost) throws Exception {
     long started = probe.begin();
     long binding = System.nanoTime();
     for (var writer : start.writers()) bind(writer);
+    long activating = System.nanoTime();
     var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
+    long activated = System.nanoTime();
     long nextOffset = -1;
     int quantum = storage.maxRecords();
     for (var stage : stages) {
@@ -379,6 +400,8 @@ public final class SamplingPump implements AutoCloseable {
       }
     }
     if (nextOffset < 0) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+    long prepareCalls = cost.calls();
+    long prepareControl = cost.callbackUs();
     long executing = System.nanoTime();
     long through = System.currentTimeMillis();
     boolean advanced;
@@ -397,6 +420,8 @@ public final class SamplingPump implements AutoCloseable {
     } while (advanced);
     // 计算停稳后按本次绑定开放交付索引，不能把已交接条数充作目标积压。
     sinks.forEach((id, target) -> probe.delivery(target, lanes.get(id).delivery()));
+    long executingCalls = cost.calls() - prepareCalls;
+    long executeControl = cost.callbackUs() - prepareControl;
     long delivering = System.nanoTime();
     int unresolved = deliver();
     var values = subscriber == null ? List.<String>of() : subscribed();
@@ -404,8 +429,15 @@ public final class SamplingPump implements AutoCloseable {
     long measured = System.nanoTime();
     // 绑定和接管、计算、外发和订阅分别核时，队列年龄始终由原件交接时刻给出。
     org.slf4j.LoggerFactory.getLogger(getClass()).info(
-        "sampling-pump run={} prepareUs={} executeUs={} deliveryAndReadbackUs={}",
-        run.value(), (executing - binding) / 1000, (delivering - executing) / 1000, (measured - delivering) / 1000);
+        "sampling-pump run={} prepareUs={} executeUs={} deliveryAndReadbackUs={}"
+            + " runtimeOpenUs={} deliveryOpenUs={} pointUs={} activateUs={} ingressOpenUs={} pollUs={} commitUs={}"
+            + " opens={} replayUs={} fenceUs={} prefixUs={} prepareCalls={} prepareControlUs={}"
+            + " executeCalls={} executeControlUs={} calls={} controlUs={}",
+        run.value(), (executing - binding) / 1000, (delivering - executing) / 1000, (measured - delivering) / 1000,
+        runtimeNanos / 1000, deliveryNanos / 1000, pointNanos / 1000, (activated - activating) / 1000,
+        ingressNanos / 1000, pollNanos / 1000, commitNanos / 1000,
+        cost.opens(), cost.replayUs(), cost.fenceUs(), cost.prefixUs(), prepareCalls, prepareControl,
+        executingCalls, executeControl, cost.calls(), cost.callbackUs());
     return new Result(digest(), nextOffset, heads, List.copyOf(effects),
         subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis(),
         List.copyOf(positions));

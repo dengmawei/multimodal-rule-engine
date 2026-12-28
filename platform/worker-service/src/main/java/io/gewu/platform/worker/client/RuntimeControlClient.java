@@ -8,6 +8,7 @@ import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.servicehttp.*;
 import io.gewu.platform.worker.commit.RuntimeAccess;
+import io.gewu.platform.worker.commit.SamplingCost;
 import io.gewu.platform.worker.commit.RuntimeAccess.Attempt;
 import java.io.IOException;
 import java.net.URI;
@@ -53,7 +54,12 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
         || !Receipt.OPERATORS_PREPARED.equals(receipt.state()))
       throw new SecurityException("WORKER_SESSION_CHANGED");
     var call = new Call(host, receipt, Owner.of(owner), frame, proof, candidate, epoch, bindings);
-    return send(operation, WorkerPreparationCodec.write(call));
+    long started = System.nanoTime();
+    try {
+      return send(operation, WorkerPreparationCodec.write(call));
+    } finally {
+      SamplingCost.callback(System.nanoTime() - started);
+    }
   }
 
   @Override public void event(io.gewu.platform.plan.EventChannel.Start start) {

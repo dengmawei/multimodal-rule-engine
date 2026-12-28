@@ -14,6 +14,7 @@ public final class PreparedMaterial implements AutoCloseable {
   private final ArchiveReader.Snapshot snapshot;
   private final StaticValidationResult staticResult;
   private final ValidationProfile profile;
+  private final long validationNanos;
   private int readers;
   private boolean closing, closed;
 
@@ -21,12 +22,17 @@ public final class PreparedMaterial implements AutoCloseable {
       Workspace workspace,
       ArchiveReader.Snapshot snapshot,
       StaticValidationResult result,
-      ValidationProfile profile) {
+      ValidationProfile profile,
+      long validationNanos) {
+    this.validationNanos = validationNanos;
     this.workspace = workspace;
     this.snapshot = snapshot;
     this.staticResult = result;
     this.profile = java.util.Objects.requireNonNull(profile);
   }
+
+  /** 仅读取本次实际静态检查耗时，不参与材料身份或授权。 */
+  public long validationNanos() { return validationNanos; }
 
   public PackageDigest digest() {
     return snapshot.digest();

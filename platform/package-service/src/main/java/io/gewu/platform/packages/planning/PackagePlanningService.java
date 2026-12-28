@@ -165,9 +165,11 @@ public final class PackagePlanningService {
     ensureActive(deadline);
     var content = reply.resolved() == null ? reply.definition() : reply.resolved();
     org.slf4j.LoggerFactory.getLogger(getClass()).info(
-        "sampling-recheck approval={} node={} phase={} source={} discovery={} content={}",
+        "sampling-recheck approval={} node={} phase={} source={} discovery={} content={}"
+            + " readUs={} validationUs={} unpackAndPlanUs={}",
         key.approval().value(), request.node().nodeId().value(), request.phase(), reused ? "REUSED" : "ISOLATED",
-        reply.discoveryDigest().value(), PlanningFingerprint.of("planning-content-v1", content).value());
+        reply.discoveryDigest().value(), PlanningFingerprint.of("planning-content-v1", content).value(),
+        session.readUs(), session.validationUs(), session.unpackAndPlanUs());
     ensureActive(deadline);
   }
 
