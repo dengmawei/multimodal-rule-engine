@@ -5,6 +5,10 @@ import {locateSampling,readSampling,samplingReceipt} from '../../src/run/samplin
 import {emptyFilters,filterRuns,focusCounts,runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
 import {checkProjection} from '../../src/run/diagnostics.js';
 import {projection} from '../run-fixture.mjs';
+import history from '../review/sampling-meter/history/approved.json' with {type:'json'};
+import timely from '../review/sampling-meter/timely/approved.json' with {type:'json'};
+import historyService from '../review/sampling-meter/history/services.json' with {type:'json'};
+import timelyService from '../review/sampling-meter/timely/services.json' with {type:'json'};
 
 const plan={graphId:'pump',graphRevision:'1',planFingerprint:'sha256:'+'c'.repeat(64)};
 const receipt={...plan,action:'START',requestId:'launch',instance:'RUNNING',effectiveOperation:'run-1',
@@ -13,6 +17,7 @@ const version={graphRevision:'1',planFingerprint:plan.planFingerprint,id:'releas
   snapshotRevision:'1',members:['P101'],targets:['A R7'],changes:[],version:'V1'};
 const current={graphId:'pump',published:version,run:{...version,id:'instance'},operationId:'run-1',
   instance:'RUNNING',controlRevision:'2',ownerEpoch:'1',actions:[]};
+const audit={...current,published:{...version,targets:[]},run:{...current.run,targets:[]}};
 const row={...plan,operationId:'run-1',groupId:'G1',version:'V1',controlRevision:'2',ownerEpoch:'1',instance:'RUNNING'};
 test('受管中断单列，不能混入运行中计数，缺少受管决定或带旧曲线的响应不可信',()=>{
   const data=projection();
@@ -31,8 +36,8 @@ test('受管中断单列，不能混入运行中计数，缺少受管决定或�
     assert.throws(()=>checkProjection('plant',{...data,items:[{...stopped,...invalid}]}));
   }
 });
-function api(responses,calls=[]){
-  return {space:'plant',client:{
+function api(responses,calls=[],space='plant'){
+  return {space,client:{
     checked:async(work,check)=>check(await work),
     call:async(path,method,body)=>{
       assert.equal(method,'GET');
@@ -46,7 +51,6 @@ function api(responses,calls=[]){
 }
 
 test('计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标',async()=>{
-  const audit={...current,published:{...version,targets:[]},run:{...current.run,targets:[]}};
   const match=await readSampling(api([plan,receipt,audit]),'pump','1','launch');
   assert.ok(match.running&&match.published);
   assert.equal(locateSampling(match,[{...row,graphRevision:undefined,planFingerprint:undefined}]),undefined);
@@ -56,6 +60,58 @@ test('计量原命令允许审计版本没有外发目标，正式点规则仍�
     const bad={...audit,run:{...audit.run,targets}};
     await assert.rejects(()=>readSampling(api([plan,receipt,bad]),'pump','1','launch'),/RESPONSE_INVALID/);
   }
+});
+
+test('历史与全天班计量定位拒绝缺字段的旧摘要和同次运行的受管编译指纹',async()=>{
+  for(const [page,service] of [[history,historyService],[timely,timelyService]]){
+    const {observation,commands,run,navigation}=page;
+    const {compiled,parent,runtimePlan}=service;
+    assert.equal(navigation,'list');
+    assert.ok(!Object.hasOwn(observation,'graphRevision')&&!Object.hasOwn(observation,'planFingerprint'));
+    const status={...observation,run,published:null,actions:[]};
+    const {spaceId,runId}=service.progress.items[0].progress.compute;
+    assert.equal(runId,runtimePlan.operationId);
+    const client=api([compiled,commands.start,status],[],spaceId);
+    const result=await readSampling(client,compiled.graphId,compiled.graphRevision,'start');
+    assert.equal(result.running,true);
+    assert.equal(locateSampling(result,[observation]),undefined);
+
+    // 撤权后父摘要保留原图身份，仅在单测中核对历史定位。不能用它填充运行中摘要或证明页面直达。
+    assert.equal(parent.cause,'MANAGED_INTERRUPTED');
+    assert.equal(parent.operationId,runtimePlan.operationId);
+    assert.equal(parent.planFingerprint,runtimePlan.planFingerprint);
+    assert.equal(locateSampling(result,[parent]),parent);
+    assert.match(runtimePlan.compiledFingerprint,/^sha256:[0-9a-f]{64}$/);
+    assert.notEqual(runtimePlan.compiledFingerprint,runtimePlan.planFingerprint);
+    assert.equal(locateSampling(result,[{...parent,planFingerprint:runtimePlan.compiledFingerprint}]),undefined);
+  }
+});
+
+test('计量定位只认同一原启动及当前审计版，缺任一字段、错指纹或旧请求均不定位',async()=>{
+  const result=await readSampling(api([plan,receipt,audit]),'pump','1','launch');
+  for(const change of [{graphRevision:undefined},{planFingerprint:undefined},{graphRevision:'2'},
+    {planFingerprint:'sha256:'+'d'.repeat(64)},{version:'V2'},{eventExpired:true}]){
+    const mismatch={...row,...change};
+    assert.equal(locateSampling(result,[mismatch]),undefined);
+    assert.equal(locateSampling(result,[mismatch,row]),row);
+  }
+  const prior={...receipt,requestId:'prior',effectiveOperation:'previous'};
+  const old=await readSampling(api([plan,prior,audit]),'pump','1','prior');
+  assert.equal(locateSampling(old,[row]),undefined);
+  await assert.rejects(()=>readSampling(api([plan,prior,audit]),'pump','1','launch'),/SAMPLING_EVIDENCE_INVALID/);
+});
+
+test('相同图和运行号的异空间响应必须在总览入口被拒绝',async()=>{
+  // 空间在快照外层，先经过与 useObservation 相同的校验再向定位入口提供行。
+  const sample=projection();
+  sample.items=[{...sample.items[0],...row,runScope:row.operationId}];
+  const calls=[];
+  const client=api([plan,receipt,audit],calls);
+  const result=await readSampling(client,'pump','1','launch');
+  assert.ok(calls.length===3&&calls.every(path=>path.includes('/spaces/plant/')));
+  const locate=data=>locateSampling(result,checkProjection(client.space,data).items);
+  assert.equal(locate(sample),sample.items[0]);
+  assert.throws(()=>locate({...sample,spaceId:'other'}),/INVALID_OBSERVATION/);
 });
 
 test('采样计划仅按原修订读取，403、错版和非法输入不继续查询原命令',async()=>{

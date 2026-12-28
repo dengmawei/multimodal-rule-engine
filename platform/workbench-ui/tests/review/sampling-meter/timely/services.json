@@ -1,0 +1,840 @@
+{
+  "round": "170260c76c76",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "minio": {
+    "prefix": "packages-170260c76c76/",
+    "readback": true,
+    "accessDenied": 2
+  },
+  "installed": {
+    "packages": {
+      "gewu.industrial.meter-delta": {
+        "packageDigest": "sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27",
+        "catalogGeneration": "2"
+      },
+      "gewu.industrial.interval-report": {
+        "packageDigest": "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af",
+        "catalogGeneration": "2"
+      },
+      "gewu.industrial.counter-source": {
+        "packageDigest": "sha256:f1c589b42cda9da4987a945cae643a533a8e1aa6b31b5dfcd7bf540b622f0529",
+        "catalogGeneration": "2"
+      }
+    }
+  },
+  "snapshot": {
+    "groupRevision": "2",
+    "ref": {
+      "contentDigest": "sha256:fdf693371be7f19c42a2d3a2141fed3fad81858c2e9a5bf38076bae12e4c9337",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    }
+  },
+  "gateway": {
+    "ports": {
+      "mysql": 57084,
+      "broker": 51350,
+      "nacos": 51372,
+      "minio": 58840,
+      "package-service": 58861,
+      "worker-service": 51264,
+      "control-service": 51319,
+      "workbench-service": 63937,
+      "nginx": 57397
+    },
+    "config": "83505996fe9bcc13bad4e69d55dac265471e247439521c3dbb1bc8f111fc6881",
+    "artifacts": {
+      "package-service": "8475440e856117de655521cc42e0208e75e1ac6b5d8524a96e72bf5f2545eb90",
+      "worker-service": "30b11a280374667906cf637e46461a8d3d4beae158277928aab98e08d9d4c1ab",
+      "control-service": "783b5077eef92b4b1f5ff453789c54d1f83bf93ee9d73eb26371c0e2472d854d",
+      "workbench-service": "c546ab0408509f1b399009d45f660b5e8920d16079b343abd7c3ba5fc7e6987a"
+    },
+    "nginx": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+    "index": "963b4acbd0ab08b51da5888d485dafe62984878641abd24fe310afb90882e844"
+  },
+  "draft": {
+    "graph": "232d683c-3892-4f0c-8b26-65b63266c112",
+    "revision": "1",
+    "status": "PARTIAL",
+    "unapproved": 403
+  },
+  "compiled": {
+    "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+    "graphRevision": "1",
+    "planFingerprint": "sha256:15b6c255ae75ae1de53559e68a8ce55d37e0480021c1fd628265b71d33a2e49a"
+  },
+  "publish": {
+    "phase": "CONFIRMED",
+    "instance": "IDLE",
+    "reason": null,
+    "revision": "1"
+  },
+  "start": {
+    "phase": "CONFIRMED",
+    "instance": "RUNNING",
+    "reason": null,
+    "revision": "2"
+  },
+  "activation": {
+    "scenario": "METER",
+    "operationId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+    "version": "V1",
+    "dispatchConfirmed": false,
+    "deliveryVerified": false
+  },
+  "runtimePlan": {
+    "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+    "graphRevision": "1",
+    "operationId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+    "version": "V1",
+    "planFingerprint": "sha256:15b6c255ae75ae1de53559e68a8ce55d37e0480021c1fd628265b71d33a2e49a",
+    "compiledFingerprint": "sha256:f683d45008e2fe61bc0dfb3d909e9acf4876ef89aa1dc6a915b0bd308dfc4b2a",
+    "partitionDigest": "sha256:c2c073055b3a899e7c6e00d3cea7aaa1d3ff352f2ab613bce379a2c966c5f7b5",
+    "stages": [
+      {
+        "stageId": "source",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "delta",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "shift",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "day",
+        "partitions": 1,
+        "keys": 1
+      }
+    ]
+  },
+  "meterEvidence": {
+    "timely": true,
+    "delayMillis": 55684274,
+    "sourceOffsets": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "marks": [
+      {
+        "member": "P1",
+        "device": "D1",
+        "partition": 0,
+        "nextOffset": 4,
+        "throughMillis": 1798416000001,
+        "issuer": "source-170260c76c76",
+        "proofId": "mark-170260c76c76-4"
+      }
+    ],
+    "cutoffs": [
+      {
+        "stage": "shift",
+        "member": "P1",
+        "nextOffset": 4,
+        "throughMillis": 1798416000000,
+        "plannedMillis": 1798471684274,
+        "issuer": "shift-170260c76c76",
+        "proofId": "shift-170260c76c76-4"
+      },
+      {
+        "stage": "day",
+        "member": "P1",
+        "nextOffset": 4,
+        "throughMillis": 1798416000000,
+        "plannedMillis": 1798471684274,
+        "issuer": "day-170260c76c76",
+        "proofId": "day-170260c76c76-4"
+      }
+    ],
+    "sourceTopicId": "J6m_4tUsQ627DfYfxcYfHQ"
+  },
+  "signed": {
+    "requestId": "prepare",
+    "operation": "START",
+    "requestedRevision": "0",
+    "requestedVersion": "V1",
+    "result": "START",
+    "atDecision": {
+      "revision": "1",
+      "activeVersion": "V1",
+      "interrupted": false,
+      "origins": [
+        {
+          "stage": "source",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "delta",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "shift",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "day",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  },
+  "channel": {
+    "request": {
+      "value": "sha256:611451308723fbe8b25b06bf395c23a8e524dbaeb42193c05577e8404ae83254"
+    },
+    "nextOffset": 4,
+    "stages": [
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-34cbb72c-375d-4cd4-839a-267c521c9dde"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "source"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 5,
+          "frameDigest": {
+            "value": "sha256:a2abc945f0e7aaca3660d8ed324cc9b1b40fa1483747150994613dba385a9fb8"
+          }
+        },
+        "next": 5,
+        "evidence": null
+      },
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-34cbb72c-375d-4cd4-839a-267c521c9dde"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "delta"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 5,
+          "frameDigest": {
+            "value": "sha256:efc74084e0a59ba40726fd18e006243d0f30a63b2c47a0112ca765d43fb1e78a"
+          }
+        },
+        "next": 5,
+        "evidence": null
+      },
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-34cbb72c-375d-4cd4-839a-267c521c9dde"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "shift"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 7,
+          "frameDigest": {
+            "value": "sha256:64c62250e08c06e63cf153ec6797775dbfdbb7803e77095ba52b67453059842e"
+          }
+        },
+        "next": 7,
+        "evidence": null
+      },
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-34cbb72c-375d-4cd4-839a-267c521c9dde"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "day"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 7,
+          "frameDigest": {
+            "value": "sha256:89d18aebfe590945890dd83eb6e42433d289376eb75c32abe23e88b0a26d2001"
+          }
+        },
+        "next": 7,
+        "evidence": null
+      }
+    ],
+    "lanes": [],
+    "intervals": [
+      "{\"eventId\":\"sha256:c88eed95d06b6dc5d9b331acd0d75604d43f8b4869216fb60df7f0c0d77b7bc7\",\"trace\":{},\"value\":{\"recordKind\":\"quantityInterval\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"end\":{\"data\":{\"epochSeconds\":\"1798358400\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"intervalId\":{\"data\":{\"value\":\"interval-e52d613ff8d9596e8de509c532d76b31f0e6954bcb88c3ca094f94704804ec94\"},\"kind\":\"text\"},\"quantity\":{\"data\":{\"value\":\"20.000000\"},\"kind\":\"decimal\"},\"reason\":{\"data\":false,\"kind\":\"null\"},\"start\":{\"data\":{\"epochSeconds\":\"1798329600\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}",
+      "{\"eventId\":\"sha256:07a8d4e066c191cb19c2a1add7ae8d347c6165803987d9b7198c99b96fe3e4e4\",\"trace\":{},\"value\":{\"recordKind\":\"coverageBoundary\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"closedThrough\":{\"data\":{\"epochSeconds\":\"1798358400\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}",
+      "{\"eventId\":\"sha256:88e64ce36e801ecbd686aa75b25298c5c4d4ed9e2322135b169ef50f1d3b8645\",\"trace\":{},\"value\":{\"recordKind\":\"quantityInterval\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"end\":{\"data\":{\"epochSeconds\":\"1798387200\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"intervalId\":{\"data\":{\"value\":\"interval-4c3ed3691331af94c92e0601bafdea4627530f56f1d53ab67ed11868a44a4dff\"},\"kind\":\"text\"},\"quantity\":{\"data\":{\"value\":\"35.000000\"},\"kind\":\"decimal\"},\"reason\":{\"data\":false,\"kind\":\"null\"},\"start\":{\"data\":{\"epochSeconds\":\"1798358400\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}",
+      "{\"eventId\":\"sha256:8def126383415e5e32ee38348f5225f9015762fab5d1c73b7a9fbf47f6d7317f\",\"trace\":{},\"value\":{\"recordKind\":\"coverageBoundary\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"closedThrough\":{\"data\":{\"epochSeconds\":\"1798387200\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}",
+      "{\"eventId\":\"sha256:0298a0914e7ca2527b9693d2f36b62dbd6e0dc4e1f7404abef510dfe74b8e6eb\",\"trace\":{},\"value\":{\"recordKind\":\"quantityInterval\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"end\":{\"data\":{\"epochSeconds\":\"1798416000\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"},\"intervalId\":{\"data\":{\"value\":\"interval-e5f10e63d16dfd271c7b11be4b8c562f9ffdf3afdc8d70f7c84b50bc83e775db\"},\"kind\":\"text\"},\"quantity\":{\"data\":{\"value\":\"55.000000\"},\"kind\":\"decimal\"},\"reason\":{\"data\":false,\"kind\":\"null\"},\"start\":{\"data\":{\"epochSeconds\":\"1798387200\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}",
+      "{\"eventId\":\"sha256:275a50d35c805147233de1d1245276c995e7137e67d9ead6d69aee2533add3f9\",\"trace\":{},\"value\":{\"recordKind\":\"coverageBoundary\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"closedThrough\":{\"data\":{\"epochSeconds\":\"1798416000\",\"nanoAdjustment\":0},\"kind\":\"timestamp\"}}}}}}"
+    ],
+    "shifts": [
+      "{\"eventId\":\"sha256:5586587f5ce446d775e47bad08d4cac05a1614591340d7c14a92c81b33481347\",\"trace\":{},\"value\":{\"recordKind\":\"periodFinal\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"calendarId\":{\"data\":{\"value\":\"line\"},\"kind\":\"text\"},\"calendarVersion\":{\"data\":{\"value\":\"3\"},\"kind\":\"text\"},\"completeness\":{\"data\":{\"value\":\"COMPLETE\"},\"kind\":\"text\"},\"coveredMillis\":{\"data\":{\"value\":\"86400000\"},\"kind\":\"int64\"},\"cutoff\":{\"data\":{\"value\":\"1798471684274\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"1798416000000\"},\"kind\":\"int64\"},\"expectedMillis\":{\"data\":{\"value\":\"86400000\"},\"kind\":\"int64\"},\"knownQuantity\":{\"data\":{\"value\":\"110.000000\"},\"kind\":\"decimal\"},\"periodId\":{\"data\":{\"value\":\"2026-12-27.0\"},\"kind\":\"text\"},\"resultId\":{\"data\":{\"value\":\"912650d6b07f39eb8dfc3a6fdba83eb6843e54db2612a93cc601711ef79b91e4\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"start\":{\"data\":{\"value\":\"1798329600000\"},\"kind\":\"int64\"},\"totalQuantity\":{\"data\":{\"value\":\"110.000000\"},\"kind\":\"decimal\"},\"view\":{\"data\":{\"value\":\"SHIFT\"},\"kind\":\"text\"}}}}}}"
+    ],
+    "days": [
+      "{\"eventId\":\"sha256:39770fbea84500d71509b44a39695b37838203ae422fd5ae50caff94610a1f44\",\"trace\":{},\"value\":{\"recordKind\":\"periodFinal\",\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"calendarId\":{\"data\":{\"value\":\"line\"},\"kind\":\"text\"},\"calendarVersion\":{\"data\":{\"value\":\"3\"},\"kind\":\"text\"},\"completeness\":{\"data\":{\"value\":\"COMPLETE\"},\"kind\":\"text\"},\"coveredMillis\":{\"data\":{\"value\":\"86400000\"},\"kind\":\"int64\"},\"cutoff\":{\"data\":{\"value\":\"1798471684274\"},\"kind\":\"int64\"},\"end\":{\"data\":{\"value\":\"1798416000000\"},\"kind\":\"int64\"},\"expectedMillis\":{\"data\":{\"value\":\"86400000\"},\"kind\":\"int64\"},\"knownQuantity\":{\"data\":{\"value\":\"110.000000\"},\"kind\":\"decimal\"},\"periodId\":{\"data\":{\"value\":\"2026-12-27\"},\"kind\":\"text\"},\"resultId\":{\"data\":{\"value\":\"e582eeb91787f6fb628358923541f630fbaed9101d2f8a4be9a14c7c6338f524\"},\"kind\":\"text\"},\"revision\":{\"data\":{\"value\":\"1\"},\"kind\":\"int64\"},\"start\":{\"data\":{\"value\":\"1798329600000\"},\"kind\":\"int64\"},\"totalQuantity\":{\"data\":{\"value\":\"110.000000\"},\"kind\":\"decimal\"},\"view\":{\"data\":{\"value\":\"NATURAL_DAY\"},\"kind\":\"text\"}}}}}}"
+    ],
+    "pending": [
+      {
+        "stage": "shift",
+        "member": "P1",
+        "entries": 0,
+        "firstTakenAtMillis": null,
+        "earliestTakeover": 1798471652593,
+        "latestTakeover": 1798471654099,
+        "lastSealed": 1798471684354
+      },
+      {
+        "stage": "day",
+        "member": "P1",
+        "entries": 0,
+        "firstTakenAtMillis": null,
+        "earliestTakeover": 1798471654417,
+        "latestTakeover": 1798471655778,
+        "lastSealed": 1798471684792
+      }
+    ],
+    "late": 0,
+    "started": 1798471645775,
+    "observed": 1798471685310
+  },
+  "progress": {
+    "items": [
+      {
+        "sequence": "1",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+                "graphRevision": "1"
+              },
+              "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+              "objectId": "P1.reading",
+              "sourceId": "kafka.tOES-IwQTq-yfSDGFNRHiQ.J6m_4tUsQ627DfYfxcYfHQ",
+              "nodeId": "source",
+              "eventId": "mark-170260c76c76-4",
+              "startMillis": 1798329600000,
+              "endMillis": 1798416000001,
+              "observedAtMillis": 1798471685496
+            },
+            "branch": "COMPLETE",
+            "state": "FINAL",
+            "cutoffMillis": null,
+            "trustedThroughMillis": 1798416000001,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "instanceId": "kafka.tOES-IwQTq-yfSDGFNRHiQ.J6m_4tUsQ627DfYfxcYfHQ",
+            "streamId": "line",
+            "streamRevision": "1",
+            "parserRevision": "1",
+            "branchId": "P1.reading",
+            "subjectId": "P1.reading",
+            "policy": "STRICT",
+            "lanes": [
+              {
+                "partition": 0,
+                "deviceId": "D1",
+                "next": 4,
+                "firstReceivedAtMillis": 1798471405730,
+                "progressMillis": 1798416000001,
+                "idle": false,
+                "blocking": false
+              }
+            ],
+            "lag": null
+          },
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+            "version": "V1",
+            "stageId": "source",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 5,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 0,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": null
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      },
+      {
+        "sequence": "2",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+                "graphRevision": "1"
+              },
+              "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+              "objectId": "P1.reading",
+              "sourceId": "kafka.tOES-IwQTq-yfSDGFNRHiQ.J6m_4tUsQ627DfYfxcYfHQ",
+              "nodeId": "delta",
+              "eventId": "mark-170260c76c76-4",
+              "startMillis": 1798329600000,
+              "endMillis": 1798416000001,
+              "observedAtMillis": 1798471685496
+            },
+            "branch": "COMPLETE",
+            "state": "FINAL",
+            "cutoffMillis": null,
+            "trustedThroughMillis": 1798416000001,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": null,
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+            "version": "V1",
+            "stageId": "delta",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 5,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 0,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": null
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      },
+      {
+        "sequence": "3",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+                "graphRevision": "1"
+              },
+              "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+              "objectId": "P1.reading",
+              "sourceId": "kafka.tOES-IwQTq-yfSDGFNRHiQ.J6m_4tUsQ627DfYfxcYfHQ",
+              "nodeId": "shift",
+              "eventId": "shift-170260c76c76-4",
+              "startMillis": 1798329600000,
+              "endMillis": 1798416000000,
+              "observedAtMillis": 1798471685496
+            },
+            "branch": "TIMELY",
+            "state": "FINAL",
+            "cutoffMillis": 1798471684274,
+            "trustedThroughMillis": null,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": null,
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+            "version": "V1",
+            "stageId": "shift",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 7,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 1,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": 1798558084274
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      },
+      {
+        "sequence": "4",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+                "graphRevision": "1"
+              },
+              "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+              "objectId": "P1.reading",
+              "sourceId": "kafka.tOES-IwQTq-yfSDGFNRHiQ.J6m_4tUsQ627DfYfxcYfHQ",
+              "nodeId": "day",
+              "eventId": "day-170260c76c76-4",
+              "startMillis": 1798329600000,
+              "endMillis": 1798416000000,
+              "observedAtMillis": 1798471685496
+            },
+            "branch": "TIMELY",
+            "state": "FINAL",
+            "cutoffMillis": 1798471684274,
+            "trustedThroughMillis": null,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": null,
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+            "version": "V1",
+            "stageId": "day",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 7,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 1,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": 1798558084274
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      }
+    ],
+    "nextAfter": "4",
+    "hasMore": false,
+    "truncated": false
+  },
+  "revoked": {
+    "result": "INTERRUPTED",
+    "original": "START",
+    "originalRequestId": "prepare"
+  },
+  "verified": {
+    "deltaKwh": 110,
+    "timelySettlement": true,
+    "mode": "DISCARD_AUDITED",
+    "deliveryVerified": false,
+    "revoked": true
+  },
+  "parent": {
+    "operationId": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+    "runScope": "run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+    "graphId": "232d683c-3892-4f0c-8b26-65b63266c112",
+    "title": "232d683c-3892-4f0c-8b26-65b63266c112",
+    "groupId": "G1",
+    "version": "V1",
+    "latestVersion": "V1",
+    "ownerEpoch": "1",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "observedAt": "2026-12-28T15:28:45.130158700Z",
+    "actions": [
+      "STOP"
+    ],
+    "calculation": "INTERRUPTED",
+    "cause": "MANAGED_INTERRUPTED",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "changes": [],
+    "history": [],
+    "nodes": [],
+    "edges": [],
+    "members": [],
+    "queues": [],
+    "sources": [],
+    "deliveries": [],
+    "frames": [],
+    "recovery": [],
+    "graphRevision": "1",
+    "planFingerprint": "sha256:15b6c255ae75ae1de53559e68a8ce55d37e0480021c1fd628265b71d33a2e49a",
+    "managedRevision": "2"
+  },
+  "script": [
+    [
+      "GET",
+      "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/232d683c-3892-4f0c-8b26-65b63266c112/revisions/1/scenario-publication",
+      403
+    ],
+    [
+      "GET",
+      "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/232d683c-3892-4f0c-8b26-65b63266c112/revisions/1/scenario-publication",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/commands",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/commands/publish",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/commands",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/commands/start",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/runtime-plan",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/232d683c-3892-4f0c-8b26-65b63266c112/runtime-plan",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/channel",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/channel",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/prepare",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/revoke",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/revoke",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-34cbb72c-375d-4cd4-839a-267c521c9dde/commands/prepare",
+      200
+    ]
+  ],
+  "decision": {
+    "requestId": "revoke",
+    "operation": "REVOKE",
+    "requestedRevision": "1",
+    "requestedVersion": null,
+    "result": "INTERRUPTED",
+    "atDecision": {
+      "revision": "2",
+      "activeVersion": "V1",
+      "interrupted": true,
+      "origins": [
+        {
+          "stage": "source",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "delta",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "shift",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "day",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  }
+}
