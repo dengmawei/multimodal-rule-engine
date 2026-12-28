@@ -225,7 +225,7 @@ public final class SamplingPump implements AutoCloseable {
       public void requireDelivery(DeliveryJournal.Binding actual, DeliveryEndpoint receiver,
                                   TargetDelivery.Operation operation) {
         if (!target.equals(actual) || receiver != endpoint) throw new SecurityException("TARGET_BINDING_DENIED");
-        receipts.requireWriter();
+        // TargetDelivery 的同一 authorize 已查本日志当前写权。这里另核固定端点与绑定。
       }
       public void requireStorage(RuntimeCommit frame, TargetDelivery.Usage additions) {
         if (!frame.predecessor().equals(journal.current().head()))
@@ -276,7 +276,8 @@ public final class SamplingPump implements AutoCloseable {
     var writer = start.writers().stream().filter(row -> row.origin().partition().equals(stage.partition()))
         .findFirst().orElseThrow();
     var permit = permit(subscription.ingress().stageId().value(), run, writer);
-    Runnable check = () -> session.control().check(start.receipt(), stage.current());
+    // current 在同一槽内核对已安装头，并经 RuntimeAccess 回调控制端。每次读取和提交仍分别核权。
+    Runnable check = stage::current;
     long opening = System.nanoTime();
     var journal = auxiliary(permit, subscription.start(), subscription.version(), check);
     ingressNanos += System.nanoTime() - opening;

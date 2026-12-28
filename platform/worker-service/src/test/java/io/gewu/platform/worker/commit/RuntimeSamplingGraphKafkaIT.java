@@ -65,6 +65,7 @@ class RuntimeSamplingGraphKafkaIT {
   private RuntimeSamplingSession runtime;
   private SamplingReservation.Prepared prepared;
   private PreparationLedger ledger;
+  private int checkedRuns, checkedLeases;
 
   /** 控制库由夹具代管。每次回调都核实原槽、真实分区和当下持有者。 */
   private final class Control implements RuntimeAccess.Control {
@@ -75,7 +76,10 @@ class RuntimeSamplingGraphKafkaIT {
       return lane;
     }
 
-    public void check(Receipt receipt, Authority owner) { lane(receipt, owner); }
+    public void check(Receipt receipt, Authority owner) {
+      checkedRuns++;
+      lane(receipt, owner);
+    }
     public void register(Receipt receipt, Authority owner, RuntimeCommit frame) {
       var lane = lane(receipt, owner);
       lane.reserve(owner, frame);
@@ -101,6 +105,7 @@ class RuntimeSamplingGraphKafkaIT {
     }
     public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
       var lane = lane(receipt, owner);
+      checkedLeases++;
       assertEquals(lane.bindings(), bindings);
       lane.requireWriter(epoch);
     }
@@ -213,7 +218,7 @@ class RuntimeSamplingGraphKafkaIT {
     RuntimeCommit intent;
     Attempt attempt;
     boolean missing;
-    boolean revoked;
+    boolean revoked, leaseExpired;
     boolean fault;
     long deliveryEpoch;
     RuntimeJournal journal;
@@ -268,7 +273,7 @@ class RuntimeSamplingGraphKafkaIT {
     }
 
     @Override public void requireWriter(long epoch) {
-      if (revoked || epoch != deliveryEpoch) throw new SecurityException("DELIVERY_LEASE_DENIED");
+      if (revoked || leaseExpired || epoch != deliveryEpoch) throw new SecurityException("DELIVERY_LEASE_DENIED");
     }
     @Override public Lookup lookup(Boundary ref) { return journal.lookup(ref); }
     @Override public RuntimeCommit committed(Boundary ref) { return journal.committed(ref); }
@@ -506,11 +511,27 @@ class RuntimeSamplingGraphKafkaIT {
           }
           for (int count = 0; stage.advance(through).isPresent(); count++) assertTrue(count < 8);
           assertEquals(first ? 3L : 5L, stage.current().nextPositions().get(CHANNEL));
+          int sent = requests.size(), written = points.size();
+          int leases = checkedLeases;
           lane.revoked = true;
           assertThrows(SecurityException.class, () -> stage.advance(through));
           if (lane.receipts != null)
             assertThrows(SecurityException.class, () -> lane.binding.delivery().poll(lane.target, SEND));
+          assertEquals(leases, checkedLeases);
           lane.revoked = false;
+          if (lane.receipts != null) {
+            // 普通适配没有同事务承诺。运行在权时仍须另查租约，任一失权都不得领走原尝试。
+            int checks = checkedRuns;
+            lane.leaseExpired = true;
+            assertThrows(SecurityException.class, () -> lane.binding.delivery().poll(lane.target, SEND));
+            if (runtime != null) {
+              assertEquals(checks + 1, checkedRuns);
+              assertEquals(leases + 1, checkedLeases);
+            }
+            lane.leaseExpired = false;
+          }
+          assertEquals(sent, requests.size());
+          assertEquals(written, points.size());
           lane.send(first);
         }
         var stream = pointEndpoint.stream();

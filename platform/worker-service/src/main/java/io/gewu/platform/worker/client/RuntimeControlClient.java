@@ -117,6 +117,9 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
   @Override public Optional<Attempt> original(Receipt receipt, Authority owner, Boundary candidate) {
     return send("original", receipt, owner, null, null, candidate, null, null);
   }
+  /** 对应 PartitionAuthority.checkDelivery。runs.reserve 持运行行锁先查当前计算写权，再查交付租约。 */
+  @Override public boolean deliveryChecksCurrent() { return true; }
+
   @Override public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
     send("delivery", receipt, owner, null, null, null, epoch, bindings);
   }

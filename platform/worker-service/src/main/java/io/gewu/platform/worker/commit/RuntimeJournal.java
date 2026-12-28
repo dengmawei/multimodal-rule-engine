@@ -107,6 +107,13 @@ public final class RuntimeJournal implements AutoCloseable {
     current();
   }
 
+  /** 固定本次计算前沿直至交付核权返回。停领或未决时不向外提供旧头。 */
+  synchronized void requireDelivery(RuntimeAccess caller, long epoch, PackageDigest bindings) {
+    if (stopped) throw new IllegalStateException("JOURNAL_REOPEN_REQUIRED");
+    if (access != caller) throw new SecurityException("PARTITION_DENIED");
+    caller.checkCurrentDelivery(current, epoch, bindings);
+  }
+
   public synchronized Authority current() {
     if (stopped) throw new IllegalStateException("JOURNAL_REOPEN_REQUIRED");
     access.check(current);

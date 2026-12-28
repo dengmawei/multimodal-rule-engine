@@ -268,6 +268,7 @@ public final class RuntimeSamplingSession {
       permit(receipt, owner);
       return remote.original(receipt, owner, candidate);
     }
+    public boolean deliveryChecksCurrent() { return remote.deliveryChecksCurrent(); }
     public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
       if (permit(receipt, owner).graph.closed()) throw new SecurityException("GRAPH_NOT_ACTIVE");
       remote.checkDelivery(receipt, owner, epoch, bindings);

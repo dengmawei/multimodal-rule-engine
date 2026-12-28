@@ -38,6 +38,9 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
     Optional<Attempt> latest(Receipt receipt, Authority owner);
     Optional<Attempt> original(Receipt receipt, Authority owner, Boundary candidate);
     void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings);
+
+    /** 默认分别回查计算和交付许可。只有控制端在同一事务核实两者时才能合并请求。 */
+    default boolean deliveryChecksCurrent() { return false; }
   }
 
   private final Receipt receipt;
@@ -150,12 +153,18 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
     return receipt.equals(expected) && control == authority;
   }
 
+  void checkCurrentDelivery(Authority owner, long epoch, PackageDigest bindings) {
+    requireGrant(owner);
+    if (!control.deliveryChecksCurrent()) control.check(receipt, owner);
+    control.checkDelivery(receipt, owner, epoch, bindings);
+  }
+
   public DeliveryJournal.Access delivery(RuntimeJournal journal, PackageDigest bindings) {
     Objects.requireNonNull(bindings);
     if (!journal.belongsTo(this)) throw new SecurityException("PARTITION_DENIED");
     return new DeliveryJournal.Access() {
       @Override public void requireWriter(long epoch) {
-        control.checkDelivery(receipt, journal.current(), epoch, bindings);
+        journal.requireDelivery(RuntimeAccess.this, epoch, bindings);
       }
       @Override public Lookup lookup(Boundary original) {
         var proof = journal.lookup(original);

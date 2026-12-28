@@ -95,7 +95,10 @@ class RuntimeAccessIT {
     try (var kafka = new SchedulerKafka()) {
       var service = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
       var remote = new RuntimeControlClient(host, () -> service, token, Duration.ofSeconds(5));
-      var access = new RuntimeAccess(receipt, grant, remote);
+      var stoppedLocally = new java.util.concurrent.atomic.AtomicBoolean();
+      var access = new RuntimeAccess(receipt, grant, remote, () -> {
+        if (stoppedLocally.get()) throw new SecurityException("LOCAL_SESSION_CLOSED");
+      });
       assertThrows(SecurityException.class, () -> remote.check(new Receipt("prepare", "worker", "wrong", "run",
           digest.value(), Receipt.OPERATORS_PREPARED), grant));
       assertTrue(events.isEmpty());
@@ -109,8 +112,15 @@ class RuntimeAccessIT {
       var archive = new RuntimeArchive(root, WorkerPreparationCodec.MAX_BYTES);
       try (var journal = access.open(kafka.settings(), log, archive, start)) {
         var delivery = access.delivery(journal, digest);
+        int before = events.size();
         delivery.requireWriter(7);
+        assertEquals(List.of("delivery"), events.subList(before, events.size()));
+        stoppedLocally.set(true);
+        assertThrows(SecurityException.class, () -> delivery.requireWriter(7));
+        assertEquals(before + 1, events.size());
+        stoppedLocally.set(false);
         assertThrows(SecurityException.class, () -> delivery.requireWriter(6));
+        assertEquals(before + 2, events.size());
         revoked = true;
         assertThrows(SecurityException.class, journal::current);
         assertThrows(SecurityException.class, () -> delivery.requireWriter(7));
@@ -118,6 +128,9 @@ class RuntimeAccessIT {
         assertEquals("RUNTIME_CONTROL_RESULT_UNKNOWN", assertThrows(IllegalStateException.class,
             () -> journal.append(candidate, state, ignored -> fail())).getMessage());
         assertThrows(IllegalStateException.class, journal::current);
+        int stopped = events.size();
+        assertThrows(IllegalStateException.class, () -> delivery.requireWriter(7));
+        assertEquals(stopped, events.size());
       }
       assertEquals(Outcome.UNKNOWN, registered.outcome());
       mismatch = true;
