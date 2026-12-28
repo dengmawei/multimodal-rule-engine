@@ -22,11 +22,13 @@ async function until(name) {
 const id=plan.operationId, target=mode==='target';
 const runs='/api/control/spaces/'+space+'/runs',base=runs+'/'+id;
 const progress=base+'/progress?after=0&limit=16',captures=base+'/captures';
-const report={mode,id,version:plan.version,calls:[],errors:[],gaps:[],captures:[],points:[]};
+const report={mode,id,version:plan.version,calls:[],errors:[],gaps:[],captures:[],points:[],probes:[]};
 const browser=await chromium.launch({channel:'chrome',headless:true});
 report.chrome=browser.version();
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
 page.setDefaultTimeout(15000);
+const sent=new WeakMap();
+page.on('request',req=>sent.set(req,Date.now()));
 page.on('pageerror',e=>report.errors.push(e.name));
 page.on('response',async res=>{
   const url=new URL(res.url());
@@ -55,10 +57,20 @@ function parent(snapshot) {
   assert.equal(r.runScope,id);
   return r;
 }
-async function query() {
+async function query(probe=false) {
   await stages.getByLabel('分段观测运行 ID').fill(id);
-  const [res]=await Promise.all([response(progress),button(stages,'查询分段进度').click()]);
+  const [req]=await Promise.all([
+    page.waitForRequest(r=>r.method()==='GET'&&r.url()===origin+progress),
+    button(stages,'查询分段进度').click()
+  ]);
+  const res=await req.response();
+  assert.ok(res&&res.request()===req);
   const data=await res.json();
+  if(probe) {
+    const timing={index:report.probes.length+1,sent:sent.get(req),received:Date.now(),status:res.status()};
+    assert.ok(timing.sent<=timing.received);
+    report.probes.push(timing);
+  }
   if(res.status()===404) {
     assert.equal(data.code,'POINT_OBSERVATION_NOT_FOUND');
     await expect(stages).toContainText('未找到可见的运行或异常');
@@ -72,17 +84,27 @@ async function query() {
 }
 
 // 仅按当前运行的原始条数和最老等待判断。慢回执、输入量、耗时、提交头都不能替代队列。
-async function inspect(data,phase) {
+function latest(data) {
   if(!data?.items.length)return null;
   const node=target?'out0':'stats';
   const rows=data.items.filter(e=>e.progress.window.context.nodeId===node);
-  if(!rows.length&&phase==='during')return null;
-  assert.equal(rows.length,1,'expected one bounded observation for '+node);
-  const {progress:p,signals}=rows[0],{window:w,compute:c}=p,ctx=w.context;
+  if(!rows.length)return null;
+  const entry=rows.sort((a,b)=>a.progress.window.context.observedAtMillis-
+    b.progress.window.context.observedAtMillis).at(-1);
+  const {progress:p,signals}=entry,{window:w,compute:c}=p,ctx=w.context;
   assert.deepEqual(ctx.graph,{spaceId:space,graphId:plan.graphId,graphRevision:plan.graphRevision});
   assert.deepEqual([ctx.runId,c.runId,c.spaceId,c.version],[id,id,space,plan.version]);
   assert.ok(plan.stages.some(s=>s.stageId===c.stageId));
-  if(data.items.length>1) {
+  const binding=p.targets.find(t=>t.targetId==='A'&&t.bindingRevision==='7');
+  const lag=target?binding?.backlog:c.queue;
+  assert.ok(Array.isArray(signals));
+  return {node,w,c,ctx,lag,signals,sequence:entry.sequence};
+}
+
+async function inspect(data,phase,probe=null) {
+  const {node,w,c,ctx,lag,signals,sequence}=latest(data);
+  if(target)assert.ok(lag);
+  if(new Set(data.items.map(e=>e.progress.compute.stageId)).size>1) {
     const select=stages.getByLabel('选择分区与分支');
     const option=select.locator('option').filter({hasText:c.stageId+' / '+c.partitionId});
     await expect(option).toHaveCount(1);
@@ -92,10 +114,9 @@ async function inspect(data,phase) {
   await expect(summary).toContainText(node+' / '+c.partitionId);
   await expect(summary).toContainText('计算头 '+c.committed);
   await expect(panel).toContainText('事件 '+ctx.eventId+' ·');
-  const binding=p.targets.find(t=>t.targetId==='A'&&t.bindingRevision==='7');
-  if(target)assert.ok(binding);
+  await expect(panel.getByRole('slider')).toHaveAttribute('aria-valuetext',
+    new RegExp('^'+String(ctx.observedAtMillis/1000).replace('.', '\\.')+' 秒 · '));
   const lane=panel.getByRole('button',{name:target?/^目标 A · 绑定 7/:/^计算提交/});
-  const lag=target?binding.backlog:c.queue;
   const format=(n,unit)=>n==null?'未提供':n.toLocaleString('en-US')+' '+unit;
   await expect(lane.locator('b')).toHaveText(format(lag?.items,target?'笔':'条'));
   await expect(lane.locator('span').nth(1)).toHaveText(format(lag?.oldestMillis,'ms'));
@@ -104,16 +125,69 @@ async function inspect(data,phase) {
     assert.ok(signals.includes(target?'DELIVERY_LAG':'COMPUTE_LAG'));
     await expect(panel).toContainText(target?'目标待确认':'计算队列积压');
   }
-  report.points.push({phase,node,event:ctx.eventId,observedAtMillis:ctx.observedAtMillis,
+  report.points.push({phase,node,sequence,probe,event:ctx.eventId,observedAtMillis:ctx.observedAtMillis,
     stage:c.stageId,owner:c.ownerEpoch,lag:lag??null,signals});
-  await shot(stages,phase);
+  await shot(stages,probe==null?phase:phase+'-'+probe);
   return w;
+}
+
+function positiveLag({lag,signals}) {
+  return Number.isSafeInteger(lag?.items)&&lag.items>0&&
+    Number.isSafeInteger(lag.oldestMillis)&&lag.oldestMillis>0&&
+    signals.includes(target?'DELIVERY_LAG':'COMPUTE_LAG');
+}
+
+// 在原有 15 秒通道许可内串行查询。每轮匹配本次浏览器请求及其完整响应，结算后用 Worker 实际区间复核。
+async function observeChannel() {
+  await until('observe');
+  const dispatch=read('dispatch.json');
+  assert.equal(dispatch.run,id);
+  const deadline=dispatch.sent+15000;
+  let missingShot=false,displayed=0;
+  for(let n=0;n<60&&Date.now()<deadline&&!existsSync(file('channel-ended'));n++) {
+    const data=await query(true);
+    const probe=report.probes.at(-1);
+    const item=latest(data);
+    if(item) {
+      const {ctx,signals,sequence,lag,c}=item;
+      Object.assign(probe,{run:ctx.runId,event:ctx.eventId,node:ctx.nodeId,sequence,
+        observedAtMillis:ctx.observedAtMillis,stage:c.stageId,partition:c.partitionId,
+        owner:c.ownerEpoch,lag:lag??null,signals});
+      if(positiveLag(probe)&&probe.received<deadline) {
+        await inspect(data,'during',probe.index);
+        probe.displayed=true;
+        if(++displayed===2)break;
+      }
+    }
+    if(!missingShot&&!probe.displayed) {
+      await shot(stages,'during-unavailable');
+      missingShot=true;
+    }
+    await wait(200);
+  }
+  await until('verified');
+  const channel=read('channel.json');
+  assert.equal(channel.run,id);
+  assert.equal(channel.sent,dispatch.sent);
+  const hold=target?read('held.json'):null;
+  for(const p of report.probes) {
+    p.inChannel=channel.sent<=p.sent&&channel.started<=p.sent&&p.received<channel.observed&&
+      p.received<channel.received&&p.received<deadline;
+    if(target)p.inHold=hold.start<=p.sent&&p.received<=hold.end;
+    p.qualified=!!(p.displayed&&p.inChannel&&(!target||p.inHold)&&p.run===id&&
+      positiveLag(p)&&
+      channel.started<=p.observedAtMillis&&p.observedAtMillis<=p.received&&
+      channel.origins.some(o=>o.stage===p.stage&&o.partition===p.partition&&o.epoch===p.owner));
+  }
+  if(target&&!report.probes.some(p=>p.inHold))report.gaps.push('missed-held-window');
+  if(!report.probes.some(p=>p.qualified))report.gaps.push(target?'target-backlog-and-age':'compute-queue-and-age');
 }
 
 async function open(w) {
   const c=w.context;
   const path=base+'/events/'+c.eventId+'/windows/'+c.startMillis+'/'+w.branch+'/at/'+c.observedAtMillis;
   const [res]=await Promise.all([response(path),button(panel,'定位节点 '+c.nodeId).click()]);
+  (report.originalReads??=[]).push({event:c.eventId,at:c.observedAtMillis,status:res.status()});
   report.originalStatus=res.status();
   if(res.status()===403) {
     await expect(stages).toContainText('无权访问，已清除');
@@ -137,16 +211,88 @@ async function open(w) {
   return true;
 }
 
-async function startCapture() {
+async function startCapture(w) {
+  const c=w.context;
   const [res]=await Promise.all([
-    page.waitForResponse(r=>r.url()===origin+captures&&r.request().method()==='POST'),
+    page.waitForResponse(r=>r.url()===origin+captures&&r.request().method()==='POST'&&
+      r.request().postDataJSON().windowId===null),
     button(proof,'限时取样').click()
   ]);
   assert.equal(res.status(),200);
+  const req=res.request(),body=req.postDataJSON();
+  assert.ok(await req.headerValue('authorization')==='Bearer '+bearer);
+  assert.deepEqual(body.target,{operationId:id,runScope:id,graphId:plan.graphId,version:plan.version,
+    groupId:c.objectId,eventId:c.eventId,nodeId:c.nodeId,ownerEpoch:report.points.at(-1).owner});
+  assert.equal(body.stop,false);
   const reply=await res.json();
   assert.equal(reply.reason,'ACTIVE');
-  assert.ok(reply.sample);
+  assert.ok(reply.sample&&reply.windowId);
   await expect(proof).toContainText('取样中 · 1 条');
+  return {windowId:reply.windowId,target:body.target,sent:sent.get(req)};
+}
+
+async function refreshActive() {
+  const [res]=await Promise.all([response(runs),button(page,'刷新观测').click()]);
+  assert.equal(res.status(),200);
+  assert.ok(await res.request().headerValue('authorization')==='Bearer '+bearer);
+  const run=parent(await res.json());
+  assert.equal(run.instance,'RUNNING');
+  assert.notEqual(run.cause,'MANAGED_INTERRUPTED');
+  await expect(row).toContainText('运行版 '+plan.version);
+}
+
+async function checkSamplePermission(w,data,expired) {
+  // 等原窗本次重新授权完成，再开始独立短窗，避免定期重读先于取样续读撤下原窗。
+  const c=w.context;
+  const path=base+'/events/'+c.eventId+'/windows/'+c.startMillis+'/'+w.branch+'/at/'+c.observedAtMillis;
+  const [rechecked]=await Promise.all([response(path),refreshActive()]);
+  assert.equal(rechecked.status(),200);
+  const active=await startCapture(w);
+  assert.notEqual(active.windowId,expired.windowId);
+  const renewal=page.waitForResponse(r=>{
+    if(r.url()!==origin+captures||r.request().method()!=='POST')return false;
+    const request=r.request().postDataJSON();
+    return request.windowId===active.windowId&&!request.stop;
+  },{timeout:8000});
+  mark('restrict');
+  const denied=await renewal;
+  const req=denied.request();
+  assert.ok(await req.headerValue('authorization')==='Bearer '+bearer);
+  assert.deepEqual(req.postDataJSON().target,active.target);
+  assert.equal(denied.status(),200);
+  const reply=await denied.json();
+  const received=Date.now();
+  assert.equal(reply.windowId,active.windowId);
+  assert.equal(reply.reason,'REVOKED');
+  assert.ok(reply.sample===null);
+  await until('limited');
+  const {switched}=read('limited.json');
+  assert.ok(active.sent<=switched&&switched<=sent.get(req)&&sent.get(req)<=received&&received-active.sent<15000);
+  await expect(stages).toContainText('无权访问，已清除');
+  await expect(panel).toHaveCount(0);
+  await expect(proof).toHaveCount(0);
+  await expect(button(page,'清除样本')).toHaveCount(0);
+  await expect(page.getByText(/取样中 ·/)).toHaveCount(0);
+  await refreshActive();
+  await shot(region('运行摘要'),'sample-denied');
+  assert.deepEqual(await query(),data);
+  await inspect(data,'limited');
+  assert.equal(await open(w),false);
+  assert.equal(report.originalStatus,403);
+  report.sampleRevocation={switched,request:sent.get(req),received,reason:reply.reason,
+    hasSample:false,sameWindow:true,runVisible:true};
+
+  mark('restore');
+  await until('restored');
+  await refreshActive();
+  assert.deepEqual(await query(),data);
+  await inspect(data,'restored');
+  assert.ok(await open(w));
+  const next=await startCapture(w);
+  assert.ok(next.windowId!==active.windowId&&next.windowId!==expired.windowId);
+  assert.ok(read('restored.json').switched<=next.sent);
+  report.freshCaptureBeforeManagedRevoke=true;
+  return next;
 }
 
 async function exercise() {
@@ -158,16 +304,7 @@ async function exercise() {
   await expect(row).toContainText('运行版 '+plan.version);
   await stages.getByLabel('分段观测运行 ID').fill(id);
   mark('ready');
-  await until('observe');
-  const querying=Date.now();
-  const during=await query();
-  const reply=report.calls.find(([,method,path])=>method==='GET'&&path===progress);
-  assert.ok(reply);
-  report.during={querying,received:reply[0]};
-  report.duringStatus=reply[3];
-  if(!during)await shot(stages,'during-unavailable');
-  await inspect(during,'during');
-  await until('verified');
+  await observeChannel();
   const settled=read('settled.json');
   assert.deepEqual(settled.runtimePlan,plan);
   const data=await query();
@@ -177,7 +314,6 @@ async function exercise() {
   if(target) {
     const held=read('held.json');
     assert.ok(held.heldMillis>=1500);
-    if(querying<held.start||report.during.received>held.end)report.gaps.push('missed-held-window');
     assert.equal(settled.verified.originalGets,1);
     assert.equal(settled.verified.httpPuts,2);
     const attempt=w.attempts.find(a=>a.original.targetId==='A');
@@ -185,8 +321,6 @@ async function exercise() {
     assert.equal(attempt.sendCount,1);
     assert.equal(attempt.receipt,'CONFIRMED');
   }
-  if(!report.points.some(p=>p.phase==='during'&&p.lag?.items>0&&p.lag.oldestMillis>0))
-    report.gaps.push(target?'target-backlog-and-age':'compute-queue-and-age');
 
   // 先确认从原运行返回同一列表项，再在同页等待宿主撤权，排除靠重新登录清空内容。
   await row.click();
@@ -201,6 +335,7 @@ async function exercise() {
   await inspect(data,'returned');
   await shot(region('运行摘要'),'run-return');
   const available=await open(w);
+  let managedWindow;
   if(available) {
     await button(proof,'返回分段进度').click();
     await expect(panel).toContainText('事件 '+w.context.eventId+' ·');
@@ -210,12 +345,13 @@ async function exercise() {
     assert.ok(await open(w));
     report.nodeReturn=true;
     const started=Date.now();
-    await startCapture();
-    await expect(proof).toContainText('样本已清除 · 0 条',{timeout:21000});
+    const expired=await startCapture(w);
+    await expect(proof).toContainText('15 秒取样已结束，样本已清除 · 0 条',{timeout:21000});
     report.expiryMillis=Date.now()-started;
     assert.ok(report.expiryMillis>=15000);
     await expect(button(proof,'清除样本')).toHaveCount(0);
-    await startCapture();
+    managedWindow=await checkSamplePermission(w,data,expired);
+    await expect(button(proof,'停止取样')).toBeVisible();
   } else {
     report.gaps.push('original-and-return','capture-expiry','active-capture-revocation','sample-permission-revocation');
     assert.deepEqual(await query(),data);
@@ -228,6 +364,14 @@ async function exercise() {
   await expect(panel).toHaveCount(0);
   await expect(proof).toHaveCount(0);
   await expect(button(page,'清除样本')).toHaveCount(0);
+  // 第三个窗口应在原 15 秒期限内随会话撤下，超时清空不能计为会话中断清理。
+  if(managedWindow) {
+    const revoke=read('managed-revoke.json'),cleared=Date.now();
+    assert.equal(revoke.result,'INTERRUPTED');
+    assert.ok(managedWindow.sent<=revoke.sent&&revoke.sent<=revoke.received&&
+      revoke.received<=cleared&&cleared-managedWindow.sent<15000);
+    report.managedWindow={started:managedWindow.sent,...revoke,cleared};
+  }
   const [refresh]=await Promise.all([response(runs),button(page,'刷新观测').click()]);
   assert.equal(refresh.status(),200);
   assert.equal(parent(await refresh.json()).cause,'MANAGED_INTERRUPTED');
@@ -239,9 +383,7 @@ async function exercise() {
   await expect(stages.getByRole('slider')).toHaveCount(0);
   await shot(region('运行摘要'),'interrupted');
   report.managedCleared=true;
-  // 受管撤权不等于样本读取权限被撤回，必须另有正在取样时的拒绝依据。
-  if(available&&!report.captures.some(c=>c.reason==='REVOKED'&&!c.hasSample))
-    report.gaps.push('sample-permission-revocation');
+  if(available)assert.ok(report.sampleRevocation&&report.freshCaptureBeforeManagedRevoke);
   assert.deepEqual(report.errors,[]);
   assert.ok(report.calls.every(([,method,path,status])=>
     (method==='GET'||(method==='POST'&&path===captures))&&status<500));
