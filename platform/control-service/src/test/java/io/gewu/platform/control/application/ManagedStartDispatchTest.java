@@ -7,6 +7,8 @@ import io.gewu.platform.control.domain.RunTransfer.*;
 import io.gewu.platform.control.domain.SampleObservation;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import io.gewu.platform.plan.ExecutionPlan;
+import io.gewu.platform.plan.WorkerPreparation;
+import io.gewu.platform.control.application.SamplingRuntimeWire.*;
 import java.time.Clock;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,87 @@ class ManagedStartDispatchTest {
         () -> commands.execute(user, scope, request, changed)).getMessage());
     verify(sessions).start(user, scope, actor, request, input, Long.MAX_VALUE);
     verifyNoMoreInteractions(sessions);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void missingSessionRefusesBeforeReplanningButAfterAuthorization(boolean execute) {
+    var scope = new Scope(id("plant"), id("stage-planner-v1"), id("operation"));
+    var planner = mock(SamplingRuntimePlanner.class);
+    var worker = mock(WorkerPreparationAuthority.class);
+    var host = host(scope);
+    var sessions = new SamplingRuntimeSessions(planner, worker, host, runs, null, null, null, null, null, null, null, null);
+    var commands = new ManagedRunCommands(auth, host, runs, mapper, clock, sessions);
+    var reader = new io.gewu.platform.control.domain.SampleResultPolicy.Reader(
+        "tenant", "org", "plant", actor.value(), "service", Long.MAX_VALUE);
+    when(auth.authorizeSampleResults(user, "plant")).thenReturn(reader);
+    assertEquals("RUN_PREPARATION_REQUIRED", assertThrows(Refused.class,
+        () -> commands.channel(user, scope, execute)).getMessage());
+    verify(auth).authorizeObservation(user, "plant");
+    verify(auth, times(execute ? 1 : 0)).authorize(user, "plant");
+    verify(auth).authorizeSampleResults(user, "plant");
+
+    // 撤销样本权限，或者主体不同，均不得借缺会话错误推测本机槽位。
+    var other = new io.gewu.platform.control.domain.SampleResultPolicy.Reader(
+        "tenant", "org", "plant", "other", "service", Long.MAX_VALUE);
+    when(auth.authorizeSampleResults(user, "plant")).thenReturn(other).thenThrow(new SecurityException());
+    assertThrows(SecurityException.class, () -> commands.channel(user, scope, execute));
+    assertThrows(SecurityException.class, () -> commands.channel(user, scope, execute));
+    verifyNoInteractions(planner, worker, runs, mapper);
+  }
+
+  @Test void stopDuringPlanRecheckInvalidatesThisAttemptAndBlocksFurtherPlanning() {
+    var scope = new Scope(id("plant"), id("stage-planner-v1"), id("operation"));
+    var host = host(scope);
+    var planner = mock(SamplingRuntimePlanner.class);
+    var worker = mock(WorkerPreparationAuthority.class);
+    var sessions = new SamplingRuntimeSessions(planner, worker, host, runs, null, null, null, null, null, null, null, null);
+    var candidate = mock(SamplingRuntimePlanner.Candidate.class, RETURNS_DEEP_STUBS);
+    var ready = candidate.ready();
+    var owner = new io.gewu.platform.control.domain.PointRule.Scope("tenant", "org", "plant", "service");
+    when(ready.current().state().scope()).thenReturn(owner);
+    when(ready.current().state().run().actor()).thenReturn(actor.value());
+    when(ready.current().state().run().version()).thenReturn("v1");
+    when(ready.worker().identity()).thenReturn(first);
+    when(ready.expiresAtMillis()).thenReturn(Long.MAX_VALUE);
+    when(ready.command().plan().rules()).thenReturn(scope.rules());
+    when(ready.command().commandId()).thenReturn("command");
+    var snapshot = SamplingArchiveTest.pressure();
+    when(ready.inputs().snapshot()).thenReturn(snapshot);
+    when(candidate.compiled().graph().rules()).thenReturn(scope.rules());
+    when(candidate.compiled().space()).thenReturn(scope.space());
+    when(candidate.compiled().fingerprint()).thenReturn(digest("plan"));
+    when(planner.current(candidate)).thenReturn(true);
+
+    var prepared = mock(Prepared.class, RETURNS_DEEP_STUBS);
+    var origin = mock(Origin.class, RETURNS_DEEP_STUBS);
+    var format = origin.format();
+    when(format.packageDigest()).thenReturn(ManagedRunSample.sdk);
+    when(origin.head().partition().stageId()).thenReturn(id("source"));
+    when(origin.head().partition().partitionId()).thenReturn(id("p0"));
+    when(prepared.receipt().state()).thenReturn(WorkerPreparation.Receipt.OPERATORS_PREPARED);
+    when(prepared.reservation().session()).thenReturn(first);
+    when(prepared.origins()).thenReturn(List.of(origin));
+    when(worker.format(any(Key.class))).thenReturn(format);
+    when(worker.reserve(any(Reserve.class))).thenReturn(prepared);
+    when(worker.origins(any(Key.class))).thenReturn(prepared);
+    when(runs.execute(eq(actor), any())).thenAnswer(call ->
+        new Decision(actor, call.getArgument(1), "START", State.empty(), List.of()));
+
+    // 首次预留正常，在第二次完整规划的远程调用中停领。返回的原候选仍不能开启通道。
+    when(planner.forOperation(user, "plant", "operation")).thenReturn(candidate).thenAnswer(call -> {
+      sessions.stop(scope);
+      return candidate;
+    });
+    sessions.start(user, scope, actor, request, input, Long.MAX_VALUE);
+    var commands = new ManagedRunCommands(auth, host, runs, mapper, clock, sessions);
+    when(auth.authorizeSampleResults(user, "plant")).thenReturn(new io.gewu.platform.control.domain.SampleResultPolicy.Reader(
+        "tenant", "org", "plant", actor.value(), "service", Long.MAX_VALUE));
+    for (boolean execute : List.of(true, true, false))
+      assertEquals("RUN_PREPARATION_REQUIRED", assertThrows(Refused.class,
+          () -> commands.channel(user, scope, execute)).getMessage());
+    verify(planner, times(2)).forOperation(user, "plant", "operation");
+    verify(worker, never()).advance(any(io.gewu.platform.plan.SamplingChannel.Start.class));
   }
 
   @Test void unsupportedRuleCannotEnterTheFixedSession() {

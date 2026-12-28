@@ -19,7 +19,7 @@ class SamplingArchiveTest {
   private static final Identity MEMBER = id("P101");
   private static final Identity DEVICE = id("D101");
 
-  private static MultiRoleSnapshot pressure() {
+  static MultiRoleSnapshot pressure() {
     var points = new ArrayList<PointField>();
     var roles = new HashMap<Identity, AssetBindingSnapshot.TemplatePoint>();
     var bindings = new HashMap<Identity, MultiRoleSnapshot.RoleBinding>();

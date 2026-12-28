@@ -362,6 +362,7 @@ public final class SamplingPump implements AutoCloseable {
 
   Result run() throws Exception {
     long started = probe.begin();
+    long binding = System.nanoTime();
     for (var writer : start.writers()) bind(writer);
     var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
     long nextOffset = -1;
@@ -378,6 +379,7 @@ public final class SamplingPump implements AutoCloseable {
       }
     }
     if (nextOffset < 0) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+    long executing = System.nanoTime();
     long through = System.currentTimeMillis();
     boolean advanced;
     int budget = 128 * stages.size();
@@ -395,9 +397,15 @@ public final class SamplingPump implements AutoCloseable {
     } while (advanced);
     // 计算停稳后按本次绑定开放交付索引，不能把已交接条数充作目标积压。
     sinks.forEach((id, target) -> probe.delivery(target, lanes.get(id).delivery()));
+    long delivering = System.nanoTime();
     int unresolved = deliver();
     var values = subscriber == null ? List.<String>of() : subscribed();
     var heads = stages.stream().map(this::measure).toList();
+    long measured = System.nanoTime();
+    // 绑定和接管、计算、外发和订阅分别核时，队列年龄始终由原件交接时刻给出。
+    org.slf4j.LoggerFactory.getLogger(getClass()).info(
+        "sampling-pump run={} prepareUs={} executeUs={} deliveryAndReadbackUs={}",
+        run.value(), (executing - binding) / 1000, (delivering - executing) / 1000, (measured - delivering) / 1000);
     return new Result(digest(), nextOffset, heads, List.copyOf(effects),
         subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis(),
         List.copyOf(positions));

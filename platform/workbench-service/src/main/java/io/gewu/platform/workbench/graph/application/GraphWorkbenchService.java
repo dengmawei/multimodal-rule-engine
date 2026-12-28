@@ -216,12 +216,16 @@ public final class GraphWorkbenchService {
         original.graphJson(), original.editorStateJson());
     var space = new Identity(actor.spaceId());
     try {
+      long inspecting = System.nanoTime();
       var checked = forms.inspect(bearer, space, draft, scope);
+      long inspected = System.nanoTime();
       if (!"PRECHECKED".equals(checked.projection().status()))
         throw new GraphException("SCENARIO_PRECHECK_REQUIRED", 409);
       var expanded = SamplingPublication.expand(draft, scope, grant, points.directory(space));
       var receipts = new java.util.concurrent.ConcurrentHashMap<String, HttpPackagePlanningClient.Receipt>();
+      long planning = System.nanoTime();
       var analyzed = analyze(bearer, actor.spaceId(), expanded.graph(), List.of(), false, receipts);
+      long planned = System.nanoTime();
       if ("FAILED".equals(analyzed.view().status())) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
       if (analyzed.plan() == null) throw new GraphException("SAMPLING_PLAN_NOT_VALID", 409);
       var evidence = new TreeMap<String, SamplingAdmission.Receipt>();
@@ -233,6 +237,12 @@ public final class GraphWorkbenchService {
       if (!grant.equals(publications.authorize(actor, graph, revision, scope)))
         throw new GraphException("SAMPLING_PUBLICATION_DENIED", 403);
       if (!pinned) current(actor, graph, revision);
+
+      // 两轮规划的输入不同。分别记录预检和带目标整图的实际解析数与耗时，不输出图内容和授权。
+      org.slf4j.LoggerFactory.getLogger(getClass()).info(
+          "sampling-plan revision={} draftDiscover={} draftResolve={} draftUs={} expandedPairs={} expandedUs={}",
+          revision.value(), checked.semantic().discovered().size(), checked.semantic().nodes().size(),
+          (inspected - inspecting) / 1000, receipts.size(), (planned - planning) / 1000);
       return prepared;
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();

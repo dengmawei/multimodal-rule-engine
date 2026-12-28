@@ -125,7 +125,7 @@ public final class ManagedRunCommands {
         || !policy.orgId().equals(reader.orgId()) || !policy.spaceId().equals(reader.spaceId())
         || !policy.serviceActor().equals(reader.serviceActor()) || reader.validUntilMillis() <= clock.millis())
       throw new SecurityException();
-    var result = sampling.advance(bearer, scope, new Identity(policy.actorId()), execute);
+    var result = sampling.advance(bearer, scope, policy, execute);
     if (reader.validUntilMillis() <= clock.millis()) throw new SecurityException();
     authorize(bearer, scope, false);
     return result instanceof io.gewu.platform.plan.SamplingChannel.Result samplingResult

@@ -85,7 +85,9 @@ public final class SamplingLifecycle {
         || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
 
     var run = current.state().run();
+    long checking = System.nanoTime();
     var inputs = protection.admission(bearer, actor, access, run);
+    long admitted = System.nanoTime();
     var host = worker.pointHost();
     protection.host(space, run, host, false);
     if (!gate.host().equals(host.identity())) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
@@ -100,6 +102,8 @@ public final class SamplingLifecycle {
     if (!current.equals(head(scope, graph, null))) throw conflict();
     long expires = Math.min(gate.validUntilMillis(), Math.min(access.validUntilMillis(), refreshed.validUntilMillis()));
     if (expires <= System.currentTimeMillis()) throw denied();
+    LoggerFactory.getLogger(getClass()).info("sampling-ready run={} graphAndPackagesUs={} sessionUs={}",
+        current.state().operation(), (admitted - checking) / 1000, (System.nanoTime() - admitted) / 1000);
     return new Ready(current, command, host, inputs, expires);
   }
 

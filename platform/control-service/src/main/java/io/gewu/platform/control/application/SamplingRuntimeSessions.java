@@ -37,7 +37,8 @@ public final class SamplingRuntimeSessions {
   private final Supplier<PointRunObservations> observations;
   private final Supplier<SourceObservation> source;
   private final io.gewu.platform.control.domain.SampleResultPolicy fields;
-  private final Map<Scope, State> decisions = new ConcurrentHashMap<>();
+  private record Signed(Active active, State state) {}
+  private final Map<Scope, Signed> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Result> results = new ConcurrentHashMap<>();
   private record AlarmRun(SamplingChannel.Storage route, AlarmDispatch.Approval approval, AlarmChannel.Start start) {}
@@ -135,7 +136,9 @@ public final class SamplingRuntimeSessions {
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis() || control.interrupted()
         || control.plan() == null || control.grants().isEmpty()) return false;
     var active = sessions.get(gate.commandId());
-    if (active == null || !scope.equals(active.scope()) || !control.equals(decisions.get(scope))) return false;
+    var signed = decisions.get(scope);
+    if (active == null || signed == null || active != signed.active()
+        || !scope.equals(active.scope()) || !control.equals(signed.state())) return false;
 
     var candidate = active.candidate();
     var ready = candidate.ready();
@@ -271,7 +274,7 @@ public final class SamplingRuntimeSessions {
           for (var grant : decision.state().grants())
             active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
           // 全部分区已登记才允许只读摘要关联这次签发。
-          decisions.put(scope, decision.state());
+          decisions.put(scope, new Signed(active, decision.state()));
         } catch (RuntimeException partial) {
           active.stopped().set(true);
           throw partial;
@@ -296,10 +299,22 @@ public final class SamplingRuntimeSessions {
   }
 
   /** 按原运行和已核准的有界通道接管一次。首次派发前冻结目标与分区，重查只能提取同一批。 */
-  Object advance(String bearer, Scope scope, Identity actor, boolean execute) {
+  Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute) {
+    // 调用方已核验观察、样本和本次命令权限。本机索引只用于拒绝，不代替下方完整的原修订重验。
+    long entered = System.nanoTime();
+    var signed = decisions.get(scope);
+    require(signed != null && policy.matches(scope), "RUN_PREPARATION_REQUIRED");
+    var active = signed.active();
+    var owner = active.candidate().ready().current().state().scope();
+    require(active.actor().value().equals(policy.actorId()) && active.scope().equals(scope)
+        && owner.tenant().equals(policy.tenantId()) && owner.org().equals(policy.orgId())
+        && owner.space().equals(policy.spaceId()) && owner.service().equals(policy.serviceActor())
+        && !active.stopped().get() && System.currentTimeMillis() < active.until(), "RUN_PREPARATION_REQUIRED");
+
+    long validating = System.nanoTime();
     var fresh = planner.forOperation(bearer, scope.space().value(), scope.run().value());
-    var active = sessions.get(fresh.ready().command().commandId());
-    require(active != null && active.actor().equals(actor) && active.scope().equals(scope) && live(active)
+    long validated = System.nanoTime();
+    require(sessions.get(fresh.ready().command().commandId()) == active && decisions.get(scope) == signed && live(active)
         && active.candidate().compiled().fingerprint().equals(fresh.compiled().fingerprint()),
         "RUN_PREPARATION_REQUIRED");
     var storage = storage(scope);
@@ -320,7 +335,7 @@ public final class SamplingRuntimeSessions {
         if (!execute) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
       } else {
         if (!execute) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
-        var state = decisions.get(scope);
+        var state = signed.state();
         var sinks = new HashSet<String>();
         for (var node : SamplingPlan.compile(fresh.compiled().graph()).nodes())
           if (node.role() == io.gewu.platform.plan.ExecutionPlan.Role.SINK) sinks.add(node.stageId());
@@ -346,7 +361,13 @@ public final class SamplingRuntimeSessions {
       // advance 同步等待固定 Worker，观测走同一槽的只读入口，不等待 active 的命令锁。
       try (var pending = SamplingLive.track(observations.get(), fresh.ready(), scope, request,
           partitions, worker, () -> live(active))) {
+        long sending = System.nanoTime();
         result = worker.advance(request);
+        // 仅保留耗时和原命令关联，不记录许可、头、原报、目标及样本。
+        org.slf4j.LoggerFactory.getLogger(getClass()).info(
+            "sampling-channel run={} localUs={} revalidateUs={} ownershipUs={} workerUs={} until={}",
+            scope.run().value(), (validating - entered) / 1000, (validated - validating) / 1000,
+            (sending - validated) / 1000, (System.nanoTime() - sending) / 1000, active.until());
       }
       require(live(active), "RUN_PREPARATION_EXPIRED");
       require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
@@ -398,7 +419,7 @@ public final class SamplingRuntimeSessions {
         : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
     if (event == null) {
       var approval = EventDispatch.approved(cutoffs.get(), scope, storage);
-      var start = EventDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope),
+      var start = EventDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
           storage, approval, active.until());
       for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
       event = new Dispatch(storage, approval, start);
@@ -442,7 +463,7 @@ public final class SamplingRuntimeSessions {
         : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
     if (event == null) {
       var approval = AlarmDispatch.approved(markers.get(), scope, storage);
-      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope),
+      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
           storage, approval, active.until());
       for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
       event = new AlarmRun(storage, approval, start);
@@ -487,7 +508,7 @@ public final class SamplingRuntimeSessions {
         : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
     if (event == null) {
       var approval = MeterDispatch.approved(meterProofs.get(), scope, storage);
-      var start = MeterDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope),
+      var start = MeterDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
           storage, approval, active.until());
       for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
       event = new MeterRun(storage, approval, start);
