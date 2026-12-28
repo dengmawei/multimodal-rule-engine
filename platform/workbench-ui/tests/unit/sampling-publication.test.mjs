@@ -7,6 +7,8 @@ import {checkProjection} from '../../src/run/diagnostics.js';
 import {projection} from '../run-fixture.mjs';
 import history from '../review/sampling-meter/history/approved.json' with {type:'json'};
 import timely from '../review/sampling-meter/timely/approved.json' with {type:'json'};
+import historyService from '../review/sampling-meter/history/services.json' with {type:'json'};
+import timelyService from '../review/sampling-meter/timely/services.json' with {type:'json'};
 
 const plan={graphId:'pump',graphRevision:'1',planFingerprint:'sha256:'+'c'.repeat(64)};
 const receipt={...plan,action:'START',requestId:'launch',instance:'RUNNING',effectiveOperation:'run-1',
@@ -34,8 +36,8 @@ test('受管中断单列，不能混入运行中计数，缺少受管决定或�
     assert.throws(()=>checkProjection('plant',{...data,items:[{...stopped,...invalid}]}));
   }
 });
-function api(responses,calls=[]){
-  return {space:'plant',client:{
+function api(responses,calls=[],space='plant'){
+  return {space,client:{
     checked:async(work,check)=>check(await work),
     call:async(path,method,body)=>{
       assert.equal(method,'GET');
@@ -60,16 +62,28 @@ test('计量原命令允许审计版本没有外发目标，正式点规则仍�
   }
 });
 
-test('历史与全天班旧原件仅从列表返回，命令和运行版都有指纹也不能补入父摘要',async()=>{
-  for(const {observation,commands,run,navigation} of [history,timely]){
+test('历史与全天班计量定位拒绝缺字段的旧摘要和同次运行的受管编译指纹',async()=>{
+  for(const [page,service] of [[history,historyService],[timely,timelyService]]){
+    const {observation,commands,run,navigation}=page;
+    const {compiled,parent,runtimePlan}=service;
     assert.equal(navigation,'list');
     assert.ok(!Object.hasOwn(observation,'graphRevision')&&!Object.hasOwn(observation,'planFingerprint'));
-    const {graphId,graphRevision,planFingerprint}=commands.start;
     const status={...observation,run,published:null,actions:[]};
-    const result=await readSampling(api([{graphId,graphRevision,planFingerprint},commands.start,status]),
-      graphId,graphRevision,'start');
+    const {spaceId,runId}=service.progress.items[0].progress.compute;
+    assert.equal(runId,runtimePlan.operationId);
+    const client=api([compiled,commands.start,status],[],spaceId);
+    const result=await readSampling(client,compiled.graphId,compiled.graphRevision,'start');
     assert.equal(result.running,true);
     assert.equal(locateSampling(result,[observation]),undefined);
+
+    // 撤权后父摘要保留原图身份，仅在单测中核对历史定位。不能用它填充运行中摘要或证明页面直达。
+    assert.equal(parent.cause,'MANAGED_INTERRUPTED');
+    assert.equal(parent.operationId,runtimePlan.operationId);
+    assert.equal(parent.planFingerprint,runtimePlan.planFingerprint);
+    assert.equal(locateSampling(result,[parent]),parent);
+    assert.match(runtimePlan.compiledFingerprint,/^sha256:[0-9a-f]{64}$/);
+    assert.notEqual(runtimePlan.compiledFingerprint,runtimePlan.planFingerprint);
+    assert.equal(locateSampling(result,[{...parent,planFingerprint:runtimePlan.compiledFingerprint}]),undefined);
   }
 });
 
