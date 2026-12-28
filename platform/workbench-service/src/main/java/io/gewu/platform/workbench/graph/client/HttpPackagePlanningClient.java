@@ -70,6 +70,17 @@ public final class HttpPackagePlanningClient {
     planner.receipts = Objects.requireNonNull(receipts);
     return planner;
   }
+  /** 只有工作台已核准的冻结采样修订走此通道。编辑预览和试算不会携带重验标识。 */
+  public NodePlanner sampling(String bearer, Identity space, Map<Identity, Context> contexts,
+      Duration budget, PackageDigest revision, Map<String, Receipt> receipts) {
+    requireGraphBudget(budget);
+    var planner = bound(bearer, space, contexts, System.nanoTime() + budget.toNanos());
+    planner.revision = PlanningFingerprint.of("sampling-recheck-v1",
+        List.of(Objects.requireNonNull(revision), receipts == null ? "draft" : "expanded"));
+    planner.receipts = receipts;
+    return planner;
+  }
+
   private record Accepted(Node request, Basis basis, PackageDigest digest, Discovery proof, Exchange exchange) {}
 
   private final class Bound implements NodePlanner {
@@ -78,6 +89,7 @@ public final class HttpPackagePlanningClient {
     private final Map<Identity, Context> contexts;
     private final Long deadline;
     private final Map<String, Accepted> discoveries = new HashMap<>();
+    private PackageDigest revision;
     private Map<String, Receipt> receipts;
 
     private Bound(String bearer, Identity space, Map<Identity, Context> contexts,Long deadline) {
@@ -108,7 +120,7 @@ public final class HttpPackagePlanningClient {
       var command = new Node(space, id, new PackageDigest(binding.digest()), binding.operatorType(),
           new Revision(Long.toString(binding.generation())), node.configJson(), context);
       var request = new Request(requestId(), PlanningWire.Phase.DISCOVER, command, null, null);
-      var exchange = send(bearer, request, remaining(request));
+      var exchange = send(bearer, request, remaining(request), revision);
       var result = exchange.response();
       if (!result.code().equals("OK")) return new Reply<>(result.code(), null, result.diagnostics());
       var definition = result.definition();
@@ -125,7 +137,7 @@ public final class HttpPackagePlanningClient {
       var accepted = discoveries.get(discovery.nodeId());
       if (accepted == null || !accepted.proof().equals(discovery)) throw invalid();
       var request = new Request(requestId(), PlanningWire.Phase.RESOLVE, accepted.request(), accepted.digest(), inputs);
-      var exchange = send(bearer, request, remaining(request));
+      var exchange = send(bearer, request, remaining(request), revision);
       var result = exchange.response();
       if (!result.code().equals("OK")) return new Reply<>(result.code(), null, result.diagnostics());
       if (!result.basis().equals(accepted.basis()) || !result.discoveryDigest().equals(accepted.digest())) throw invalid();
@@ -143,15 +155,17 @@ public final class HttpPackagePlanningClient {
     }
   }
 
-  private Exchange send(String bearer, Request value,Duration budget) throws IOException, InterruptedException {
+  private Exchange send(String bearer, Request value, Duration budget, PackageDigest revision)
+      throws IOException, InterruptedException {
     String body = PackagePlanningWire.write(value);
     PackageDigest digest = PlanningWire.digest(body);
     FeignJsonTransport.Reply response;
     long started = System.nanoTime();
     try {
       String path = "/internal/package-planning/spaces/" + value.node().spaceId().value() + "/nodes";
-      var headers = Map.of("Content-Type", "application/json", "Accept", "application/json",
-          "Authorization", bearer, "X-Gewu-Service-Authorization", "Bearer " + serviceBearer);
+      var headers = new HashMap<>(Map.of("Content-Type", "application/json", "Accept", "application/json",
+          "Authorization", bearer, "X-Gewu-Service-Authorization", "Bearer " + serviceBearer));
+      if (revision != null) headers.put("X-Gewu-Sampling-Recheck", revision.value());
       // 两阶段解析共用分析预算，这里按剩余时间发起一次调用。
       response = http.send("POST", locator.origin().resolve(path), headers, body, budget, PackagePlanningWire.MAX_BYTES);
     } catch (IOException | RuntimeException failure) {

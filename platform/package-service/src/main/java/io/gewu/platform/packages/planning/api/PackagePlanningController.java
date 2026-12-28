@@ -41,7 +41,11 @@ public final class PackagePlanningController {
     if (bytes.length > PackagePlanningWire.MAX_BYTES) throw new AdmissionException("PLANNING_REQUEST_LIMIT", 413);
     String raw = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
     var value = PackagePlanningWire.request(raw);
-    var result = service.plan(actor, space, value, PlanningWire.digest(raw), startedAt);
+    var headers = java.util.Collections.list(request.getHeaders("X-Gewu-Sampling-Recheck"));
+    if (headers.size() > 1 || (!headers.isEmpty() && !headers.get(0).matches("sha256:[a-f0-9]{64}")))
+      throw new AdmissionException("INVALID_PLANNING_REQUEST", 400);
+    var result = service.plan(actor, space, value, PlanningWire.digest(raw), startedAt,
+        headers.isEmpty() ? null : new io.gewu.platform.contracts.PackageDigest(headers.get(0)));
     try { return response(200, PackagePlanningWire.write(result)); }
     catch (WireException limit) { throw new AdmissionException("PLANNING_RESPONSE_LIMIT", 503); }
   }

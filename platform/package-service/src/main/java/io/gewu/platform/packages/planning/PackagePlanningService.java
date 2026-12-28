@@ -23,6 +23,7 @@ public final class PackagePlanningService {
       ManagedDeclarations.recognized().stream(), ManifestCapabilityRegistry.stages().entrySet().stream()
       .filter(entry -> entry.getValue() == Diagnostic.Phase.PLANNING || entry.getValue() == Diagnostic.Phase.DEPLOYMENT)
       .map(Map.Entry::getKey)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+  private final SamplingRecheck recheck = new SamplingRecheck(System::nanoTime);
   private final InstalledNodePlanner installed;
   private final Path workspace;
   private final Clock clock;
@@ -54,6 +55,11 @@ public final class PackagePlanningService {
   public Response plan(TestIdentityRealm.Authentication actor, String space, Request request, PackageDigest requestDigest,
       long startedAtNanos)
       throws InterruptedException {
+    return plan(actor, space, request, requestDigest, startedAtNanos, null);
+  }
+
+  public Response plan(TestIdentityRealm.Authentication actor, String space, Request request,
+      PackageDigest requestDigest, long startedAtNanos, PackageDigest approval) throws InterruptedException {
     var scope = authorize(actor, space);
     var node = request.node();
     if (!node.spaceId().value().equals(space)) throw AdmissionException.forbidden();
@@ -72,18 +78,39 @@ public final class PackagePlanningService {
           deadline.authExpiry(), context, node.configJson(), Defaults.APPLY_DIRECT_LITERALS,
           new ValidationContext(request.requestId(), workspace, () -> remainingMillis(deadline) <= 0));
 
-      var discovery = session.planner().discover(remaining(deadline));
-      if (!discovery.code().equals("OK"))
-        return reject(request, requestDigest, discovery.code(), discovery.diagnostics());
       var evidence = session.provenance();
       var basis = new Basis(new Identity(evidence.catalogOperationId()), new Identity(evidence.validationAttemptId()),
           new PackageDigest(evidence.inventoryDigest()));
+      // 先依当次目录、信任、SDK 与原件准备完整私有会话。标识只隔离范围，不能授予任何权限。
+      var key = SamplingRecheck.eligible(approval, node)
+          ? SamplingRecheck.key(scope, actor.actorId(), actor.serviceActor(), approval, node, basis,
+              evidence.source(), session.planner().verifiedMaterial()) : null;
+      var prior = recheck.find(key, request);
+      if (prior != null) {
+        remaining(deadline);
+        boolean discoveryOnly = request.phase() == PlanningWire.Phase.DISCOVER;
+        var reply = new Response(requestDigest, request.phase(), "OK", basis, prior.discovery(),
+            discoveryOnly ? prior.definition() : null, discoveryOnly ? null : prior.result(), List.of());
+        complete(actor, space, request, deadline, session, key, reply, true);
+        session = null;
+        return reply;
+      }
+
+      var discovery = session.planner().discover(remaining(deadline));
+      if (!discovery.code().equals("OK"))
+        return reject(request, requestDigest, discovery.code(), discovery.diagnostics());
       var definition = new Definition(session.planner().canonicalConfigJson(), session.planner().configFingerprint(),
           discovery.ports());
       var frozen = PackagePlanningWire.discoveryDigest(node, basis, definition);
       ensureActive(deadline);
-      if (request.phase() == PlanningWire.Phase.DISCOVER)
-        return new Response(requestDigest, request.phase(), "OK", basis, frozen, definition, null, discovery.diagnostics());
+      if (request.phase() == PlanningWire.Phase.DISCOVER) {
+        var reply = new Response(requestDigest, request.phase(), "OK", basis, frozen, definition, null, discovery.diagnostics());
+        if (key != null) {
+          complete(actor, space, request, deadline, session, key, reply, false);
+          session = null;
+        }
+        return reply;
+      }
 
       // 解析前重复发现并复核实际材料、配置、资源及端口，拒绝客户端伪造或失效的冻结证据。
       if (!frozen.equals(request.discoveryDigest()))
@@ -93,7 +120,14 @@ public final class PackagePlanningService {
       ensureActive(deadline);
       if (!resolved.code().equals("OK"))
         return reject(request, requestDigest, resolved.code(), resolved.diagnostics());
-      return new Response(requestDigest, request.phase(), "OK", basis, frozen, null, resolved.resolved(), resolved.diagnostics());
+      var reply = new Response(requestDigest, request.phase(), "OK", basis, frozen, null, resolved.resolved(), resolved.diagnostics());
+      if (key != null) {
+        complete(actor, space, request, deadline, session, key, reply, false);
+        session = null;
+        if (discovery.diagnostics().isEmpty()) recheck.remember(key, request, definition, reply);
+        ensureActive(deadline);
+      }
+      return reply;
     } catch (PackageNodePlanner.DefinitionRejected rejected) {
       return reject(request, requestDigest, rejected.diagnostic().code(), List.of(rejected.diagnostic()));
     } catch (PackageNodePlanner.ConfigurationRejected rejected) {
@@ -121,6 +155,22 @@ public final class PackagePlanningService {
     }
   }
 
+  /** 未证实关闭不得登记或返回复用内容。失败仍由 finally 的原回收路径持有会话和并发额度。 */
+  private void complete(TestIdentityRealm.Authentication actor, String space, Request request, Deadline deadline,
+                        InstalledNodePlanner.Session session, SamplingRecheck.Key key, Response reply, boolean reused)
+      throws IOException {
+    if (!session.planner().verifiedMaterial().equals(key.material())) throw new IOException("PLANNING_BINDING");
+    session.close();
+    authorize(actor, space);
+    ensureActive(deadline);
+    var content = reply.resolved() == null ? reply.definition() : reply.resolved();
+    org.slf4j.LoggerFactory.getLogger(getClass()).info(
+        "sampling-recheck approval={} node={} phase={} source={} discovery={} content={}",
+        key.approval().value(), request.node().nodeId().value(), request.phase(), reused ? "REUSED" : "ISOLATED",
+        reply.discoveryDigest().value(), PlanningFingerprint.of("planning-content-v1", content).value());
+    ensureActive(deadline);
+  }
+
   private long remainingMillis(Deadline deadline) {
     return Math.min(deadline.authExpiry() - clock.millis(),
         TimeUnit.NANOSECONDS.toMillis(deadline.expiresAtNanos() - System.nanoTime()));
@@ -137,6 +187,7 @@ public final class PackagePlanningService {
   }
 
   public void recoverSessions() {
+    recheck.discardExpired();
     int count = closing.size();
     for (int i = 0; i < count; i++) {
       var session = closing.poll();

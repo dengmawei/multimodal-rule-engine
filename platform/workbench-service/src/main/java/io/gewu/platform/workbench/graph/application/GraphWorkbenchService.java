@@ -216,15 +216,19 @@ public final class GraphWorkbenchService {
         original.graphJson(), original.editorStateJson());
     var space = new Identity(actor.spaceId());
     try {
+      // 只对控制端回查的获准原修订生成标识。外部请求头和表单均不能指定复用范围。
+      var recheck = pinned ? io.gewu.platform.json.PlanningFingerprint.of("sampling-publication-v1",
+          List.of(actor.tenantId(), actor.orgId(), actor.spaceId(), actor.actorId(), actor.serviceActor(),
+              graph, revision.value(), original.graphJson(), original.editorStateJson(), GraphDocuments.write(grant))) : null;
       long inspecting = System.nanoTime();
-      var checked = forms.inspect(bearer, space, draft, scope);
+      var checked = forms.inspect(bearer, space, draft, scope, null, recheck);
       long inspected = System.nanoTime();
       if (!"PRECHECKED".equals(checked.projection().status()))
         throw new GraphException("SCENARIO_PRECHECK_REQUIRED", 409);
       var expanded = SamplingPublication.expand(draft, scope, grant, points.directory(space));
       var receipts = new java.util.concurrent.ConcurrentHashMap<String, HttpPackagePlanningClient.Receipt>();
       long planning = System.nanoTime();
-      var analyzed = analyze(bearer, actor.spaceId(), expanded.graph(), List.of(), false, receipts);
+      var analyzed = analyze(bearer, actor.spaceId(), expanded.graph(), List.of(), false, receipts, recheck);
       long planned = System.nanoTime();
       if ("FAILED".equals(analyzed.view().status())) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
       if (analyzed.plan() == null) throw new GraphException("SAMPLING_PLAN_NOT_VALID", 409);
@@ -240,9 +244,9 @@ public final class GraphWorkbenchService {
 
       // 两轮规划的输入不同。分别记录预检和带目标整图的实际解析数与耗时，不输出图内容和授权。
       org.slf4j.LoggerFactory.getLogger(getClass()).info(
-          "sampling-plan revision={} draftDiscover={} draftResolve={} draftUs={} expandedPairs={} expandedUs={}",
+          "sampling-plan revision={} draftDiscover={} draftResolve={} draftUs={} expandedPairs={} expandedUs={} plan={}",
           revision.value(), checked.semantic().discovered().size(), checked.semantic().nodes().size(),
-          (inspected - inspecting) / 1000, receipts.size(), (planned - planning) / 1000);
+          (inspected - inspecting) / 1000, receipts.size(), (planned - planning) / 1000, analyzed.plan().planFingerprint().value());
       return prepared;
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
@@ -741,11 +745,12 @@ public final class GraphWorkbenchService {
 
   private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
       boolean previewFields) throws InterruptedException {
-    return analyze(bearer, space, graph, terminals, previewFields, null);
+    return analyze(bearer, space, graph, terminals, previewFields, null, null);
   }
 
   private Analyzed analyze(String bearer, String space, LogicalGraph graph, List<TerminalSpec> terminals,
-      boolean previewFields, Map<String, HttpPackagePlanningClient.Receipt> receipts) throws InterruptedException {
+      boolean previewFields, Map<String, HttpPackagePlanningClient.Receipt> receipts, PackageDigest recheck)
+      throws InterruptedException {
     if (graph.nodes().isEmpty() && graph.edges().isEmpty() && terminals.isEmpty())
       return new Analyzed(new Analysis("PARTIAL", List.of(new Issue("GRAPH_EMPTY", "ERROR", null, null, null, null)),
           List.of(), null), null, Map.of(), new GraphPointBindings.Result(Map.of(), Map.of(), Map.of(), Map.of()), null);
@@ -755,7 +760,8 @@ public final class GraphWorkbenchService {
     var prepared = points.prepare(bearer, spaceId, graph, context, deadline, profile);
     var remaining = Duration.ofNanos(deadline - System.nanoTime());
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-    var calls = receipts == null ? packages.bind(bearer, spaceId, prepared.contexts(), remaining)
+    var calls = recheck != null ? packages.sampling(bearer, spaceId, prepared.contexts(), remaining, recheck, receipts)
+        : receipts == null ? packages.bind(bearer, spaceId, prepared.contexts(), remaining)
         : packages.capture(bearer, spaceId, prepared.contexts(), remaining, receipts);
     var resolved = semantic.analyze(graph, calls, prepared.failures());
     var generated = planner.plan(resolved,profile.approved(spaceId,resolved),terminals,profile.capabilities(),

@@ -96,6 +96,11 @@ public final class ScenarioPlanning {
 
   Result inspect(String bearer, Identity space, DraftInput input, Scope scope, Capture capture)
       throws InterruptedException {
+    return inspect(bearer, space, input, scope, capture, null);
+  }
+
+  Result inspect(String bearer, Identity space, DraftInput input, Scope scope, Capture capture, PackageDigest revision)
+      throws InterruptedException {
     long deadline = System.nanoTime() + budget.toNanos();
     var assets = ScenarioAssets.load(bindings, bearer, space, scope.selection(), budget);
     var issues = new ArrayList<>(assets.issues());
@@ -154,7 +159,8 @@ public final class ScenarioPlanning {
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
     var boundary = !attached && expected.isEmpty()
         ? ScenarioInputs.boundary(kind, configs) : Map.<String, EventContract>of();
-    var planner = capture == null ? packages.bind(bearer, space, contexts, remaining)
+    var planner = revision != null ? packages.sampling(bearer, space, contexts, remaining, revision, null)
+        : capture == null ? packages.bind(bearer, space, contexts, remaining)
         : packages.capture(bearer, space, contexts, remaining, capture.receipts);
     var resolved = analyzer.analyze(input.graph(), planner, Map.of(), boundary);
     for (var issue : resolved.issues()) {
