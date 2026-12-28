@@ -112,7 +112,9 @@ try{
     const path=control+'/rules/'+rule+'/managed-runs/'+id;
     async function interrupted(response){
       assert.equal(response.status(),200);
-      const parent=(await response.json()).items.filter(r=>r.operationId===id);
+      const data=await response.json();
+      assert.equal(data.spaceId,space);
+      const parent=data.items.filter(r=>r.operationId===id);
       assert.equal(parent.length,1);
       const [row]=parent;
       assert.deepEqual([row.graphId,row.graphRevision,row.planFingerprint,row.version,row.instance,row.controlRevision],
@@ -205,7 +207,9 @@ try{
     await panel.screenshot({path:out+'/denied.png'});
   }else{
     const {operationId,version,planFingerprint}=plan;
-    const rows=(await snapshot.json()).items.filter(item=>item.graphId===graph&&item.operationId===operationId);
+    const dataAtLogin=await snapshot.json();
+    assert.equal(dataAtLogin.spaceId,space);
+    const rows=dataAtLogin.items.filter(item=>item.graphId===graph&&item.operationId===operationId);
     assert.equal(rows.length,1);
     const [row]=rows;
     const fields=['operationId','graphId','graphRevision','version','planFingerprint','instance','controlRevision',
@@ -219,13 +223,14 @@ try{
     assert.equal(row.calculation,'WAITING');
     assert.equal(row.managedRevision,undefined);
     assert.ok(row.actions.includes('STOP'));
-    // 审计型父摘要在运行中没有普通采样帧，缺失图修订时不从原命令补入定位依据。
+    // 定位依据必须来自当前空间的运行中父摘要，不从运行计划、原回执或撤权后的快照补值。
+    assert.equal(row.graphRevision,revision);
+    assert.equal(row.planFingerprint,planFingerprint);
     if(meter){
-      assert.equal(row.graphRevision,undefined);
-      assert.equal(row.planFingerprint,undefined);
-    }else{
-      assert.equal(row.graphRevision,revision);
-      assert.equal(row.planFingerprint,planFingerprint);
+      assert.equal(dataAtLogin.fresh,true);
+      assert.deepEqual([plan.graphId,plan.graphRevision],[graph,revision]);
+      assert.match(row.planFingerprint,/^sha256:[0-9a-f]{64}$/);
+      report.spaceId=dataAtLogin.spaceId;
     }
     assert.equal(row.commit,'NONE');
     assert.equal(row.delivery,'NONE');
@@ -279,22 +284,34 @@ try{
     for(const id of ['publish','start']){
       await panel.getByLabel('原命令请求号').fill(id);
       const [candidate,original,head]=await Promise.all([read(release),read(point+'/commands/'+id),read(point),query.click()]);
+      assert.deepEqual([candidate.status(),original.status(),head.status()],[200,200,200]);
       assert.deepEqual((await candidate.json()),{graphId:graph,graphRevision:revision,planFingerprint});
-      assert.deepEqual(await original.json(),receipts[id]);
+      const command=await original.json();
+      assert.deepEqual(command,receipts[id]);
       const current=await head.json();
       assert.equal(current.operationId,operationId);
       assert.equal(current.run.version,version);
       assert.equal(current.run.planFingerprint,planFingerprint);
       if(meter){
-        assert.equal(current.run.graphRevision,revision);
+        assert.deepEqual([command.graphId,command.graphRevision,command.planFingerprint],
+          [row.graphId,row.graphRevision,row.planFingerprint]);
+        assert.deepEqual([command.requestId,command.action,command.phase,command.effectiveOperation],
+          [id,id.toUpperCase(),'CONFIRMED',id==='start'?operationId:null]);
+        assert.equal(current.graphId,row.graphId);
+        assert.equal(current.instance,row.instance);
+        assert.equal(current.run.graphRevision,row.graphRevision);
         assert.equal(current.run.groupId,row.groupId);
         assert.equal(current.ownerEpoch,row.ownerEpoch);
         assert.equal(current.controlRevision,row.controlRevision);
         assert.deepEqual(current.run.targets,[]);
         assert.deepEqual(current.published.targets,[]);
         report.commands??={};
-        report.commands[id]=receipts[id];
+        report.commands[id]=command;
         report.run=current.run;
+        if(id==='start'){
+          await expect(panel).toContainText('启动实例 '+operationId);
+          await expect(button(panel,'查看对应运行')).toBeVisible();
+        }
       }
       await expect(panel).toContainText(id==='publish'?'发布已确认':'启动已确认');
       await expect(panel).toContainText('实例版本 '+version);
@@ -324,12 +341,8 @@ try{
       await expect(stages.getByRole('slider')).toHaveCount(0);
     }
     await page.getByRole('region',{name:'运行摘要'}).screenshot({path:out+'/summary.png'});
-    if(meter){
-      await expect(button(panel,'查看对应运行')).toHaveCount(0);
-      await expect(panel).toContainText('当前列表没有可核对的原运行');
-      report.navigation='list';
-      await item.click();
-    }else await button(panel,'查看对应运行').click();
+    // 列表仅用于断言原行和返回焦点。直接入口被隐藏时本轮必须失败。
+    await button(panel,'查看对应运行').click();
     const detail=page.getByRole('region',{name:'运行诊断',exact:true});
     await expect(detail).toContainText('正式运行版 '+version);
     await expect(detail).toContainText(operationId);
@@ -339,6 +352,11 @@ try{
     await button(detail,'返回运行总览').click();
     await expect(item).toBeFocused();
     await expect(item).toContainText('运行版 '+version);
+    if(meter){
+      await expect(item).toHaveAttribute('aria-current','true');
+      await item.screenshot({path:out+'/returned.png'});
+      report.navigation='direct';
+    }
     report.returned={operationId,version,focused:true};
   }
   assert.deepEqual(report.errors,[]);
