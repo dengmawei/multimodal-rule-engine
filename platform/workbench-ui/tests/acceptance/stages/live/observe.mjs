@@ -3,6 +3,7 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {chromium,expect} from '@playwright/test';
+import {diagnose,positiveLag,postBudget,verifyClearance} from './timing.mjs';
 
 // 仅接受本轮管道中的临时身份和回环端口。凭据、原窗及捕获正文均不落盘。
 const {mode,plan,space,bearer,port}=JSON.parse(readFileSync(0,'utf8'));
@@ -11,8 +12,7 @@ const origin='http://127.0.0.1:'+port;
 const file=name=>join(process.argv[2],name);
 const read=name=>JSON.parse(readFileSync(file(name),'utf8'));
 const mark=name=>writeFileSync(file(name),'',{flag:'wx'});
-async function until(name) {
-  const end=Date.now()+120000;
+async function until(name,end=Date.now()+120000) {
   while(!existsSync(file(name))) {
     assert.ok(Date.now()<end,'missing '+name);
     await wait(30);
@@ -131,56 +131,60 @@ async function inspect(data,phase,probe=null) {
   return w;
 }
 
-function positiveLag({lag,signals}) {
-  return Number.isSafeInteger(lag?.items)&&lag.items>0&&
-    Number.isSafeInteger(lag.oldestMillis)&&lag.oldestMillis>0&&
-    signals.includes(target?'DELIVERY_LAG':'COMPUTE_LAG');
-}
-
-// 在原有 15 秒通道许可内串行查询。每轮匹配本次浏览器请求及其完整响应，结算后用 Worker 实际区间复核。
+// 原时限内从 POST 起即查询。目标挂起由落盘标记唤醒，超时后的 GET 只用于解释故障。
+// 计算现场没有预告 Worker 启动的标记，继续有限次串行读取，收到响应头即停止发起。
 async function observeChannel() {
-  await until('observe');
+  await until('dispatched');
   const dispatch=read('dispatch.json');
   assert.equal(dispatch.run,id);
-  const deadline=dispatch.sent+15000;
-  let missingShot=false,displayed=0;
-  for(let n=0;n<60&&Date.now()<deadline&&!existsSync(file('channel-ended'));n++) {
+  const deadline=dispatch.sent+postBudget;
+  const held=()=>target&&existsSync(file('observe'));
+  const ended=()=>existsSync(file('channel-ended'))||(target&&existsSync(file('held.json')));
+  const screenshots={during:0,diagnostic:0};
+  let early=0,late=0,missingShot=false;
+  while(!ended()) {
+    const active=held();
+    if(Date.now()<deadline) {
+      if(++early>60&&!active) {
+        await wait(20);
+        continue;
+      }
+    } else {
+      if(target&&!active) {
+        await wait(20);
+        continue;
+      }
+      if(++late>120)break;
+    }
     const data=await query(true);
     const probe=report.probes.at(-1);
+    probe.trigger=active?'held':'dispatch';
+    const phase=probe.received<deadline?'during':'diagnostic';
     const item=latest(data);
     if(item) {
       const {ctx,signals,sequence,lag,c}=item;
       Object.assign(probe,{run:ctx.runId,event:ctx.eventId,node:ctx.nodeId,sequence,
-        observedAtMillis:ctx.observedAtMillis,stage:c.stageId,partition:c.partitionId,
-        owner:c.ownerEpoch,lag:lag??null,signals});
-      if(positiveLag(probe)&&probe.received<deadline) {
-        await inspect(data,'during',probe.index);
+        startMillis:ctx.startMillis,observedAtMillis:ctx.observedAtMillis,stage:c.stageId,
+        partition:c.partitionId,owner:c.ownerEpoch,lag:lag??null,signals});
+      if((!target||held())&&positiveLag(probe,target)&&screenshots[phase]<2) {
+        await inspect(data,phase,probe.index);
         probe.displayed=true;
-        if(++displayed===2)break;
+        screenshots[phase]++;
       }
     }
-    if(!missingShot&&!probe.displayed) {
-      await shot(stages,'during-unavailable');
+    if(!missingShot&&!probe.displayed&&(!target||!held())) {
+      await shot(stages,phase+'-unavailable');
       missingShot=true;
     }
-    await wait(200);
+    if(target&&!active) {
+      for(let i=0;i<10&&!held()&&!ended();i++)await wait(20);
+    } else await wait(phase==='diagnostic'&&!target?400:200);
   }
+  await until('channel-ready');
+  report.timing=diagnose(report,dispatch,read('channel.json'),target?read('held.json'):null);
+  report.gaps.push(...report.timing.gaps);
+  writeFileSync(file('timing.json'),JSON.stringify({...report.timing,probes:report.probes},null,2)+'\n');
   await until('verified');
-  const channel=read('channel.json');
-  assert.equal(channel.run,id);
-  assert.equal(channel.sent,dispatch.sent);
-  const hold=target?read('held.json'):null;
-  for(const p of report.probes) {
-    p.inChannel=channel.sent<=p.sent&&channel.started<=p.sent&&p.received<channel.observed&&
-      p.received<channel.received&&p.received<deadline;
-    if(target)p.inHold=hold.start<=p.sent&&p.received<=hold.end;
-    p.qualified=!!(p.displayed&&p.inChannel&&(!target||p.inHold)&&p.run===id&&
-      positiveLag(p)&&
-      channel.started<=p.observedAtMillis&&p.observedAtMillis<=p.received&&
-      channel.origins.some(o=>o.stage===p.stage&&o.partition===p.partition&&o.epoch===p.owner));
-  }
-  if(target&&!report.probes.some(p=>p.inHold))report.gaps.push('missed-held-window');
-  if(!report.probes.some(p=>p.qualified))report.gaps.push(target?'target-backlog-and-age':'compute-queue-and-age');
 }
 
 async function open(w) {
@@ -213,6 +217,7 @@ async function open(w) {
 
 async function startCapture(w) {
   const c=w.context;
+  const beforeClick=Date.now();
   const [res]=await Promise.all([
     page.waitForResponse(r=>r.url()===origin+captures&&r.request().method()==='POST'&&
       r.request().postDataJSON().windowId===null),
@@ -228,7 +233,7 @@ async function startCapture(w) {
   assert.equal(reply.reason,'ACTIVE');
   assert.ok(reply.sample&&reply.windowId);
   await expect(proof).toContainText('取样中 · 1 条');
-  return {windowId:reply.windowId,target:body.target,sent:sent.get(req)};
+  return {windowId:reply.windowId,target:body.target,sent:sent.get(req),beforeClick};
 }
 
 async function refreshActive() {
@@ -359,19 +364,34 @@ async function exercise() {
   }
 
   mark('can-revoke');
-  await until('revoked');
-  await expect(row).toContainText('受管计算已中断',{timeout:20000});
-  await expect(panel).toHaveCount(0);
-  await expect(proof).toHaveCount(0);
-  await expect(button(page,'清除样本')).toHaveCount(0);
-  // 第三个窗口应在原 15 秒期限内随会话撤下，超时清空不能计为会话中断清理。
+  // 只等已落盘的同次撤权回执。页面自行轮询并卸载，不提前手动刷新，不等后续重入查证。
+  const end=(managedWindow?.beforeClick??Date.now())+15000;
+  await until('revoke-confirmed',end);
+  const revoke=read('managed-revoke.json');
+  const remaining=()=>{
+    const timeout=end-Date.now();
+    assert.ok(timeout>0,'managed cleanup deadline missed');
+    return {timeout};
+  };
+  await expect(row).toContainText('受管计算已中断',remaining());
+  report.interruptedAt=Date.now();
+  await expect(panel).toHaveCount(0,remaining());
+  await expect(proof).toHaveCount(0,remaining());
+  await expect(button(page,'清除样本')).toHaveCount(0,remaining());
+  await expect(button(page,'停止取样')).toHaveCount(0,remaining());
+  await expect(page.getByText(/取样中 ·/)).toHaveCount(0,remaining());
+  const cleared=Date.now();
+  report.clearedAt=cleared;
   if(managedWindow) {
-    const revoke=read('managed-revoke.json'),cleared=Date.now();
-    assert.equal(revoke.result,'INTERRUPTED');
-    assert.ok(managedWindow.sent<=revoke.sent&&revoke.sent<=revoke.received&&
-      revoke.received<=cleared&&cleared-managedWindow.sent<15000);
-    report.managedWindow={started:managedWindow.sent,...revoke,cleared};
+    report.managedWindow={beforeClick:managedWindow.beforeClick,started:managedWindow.sent,
+      sent:revoke.sent,received:revoke.received,result:revoke.result,cleared};
+    writeFileSync(file('managed-clearance.json'),JSON.stringify({id,interruptedAt:report.interruptedAt,
+      ...report.managedWindow},null,2)+'\n',{flag:'wx'});
+    verifyClearance(managedWindow,revoke,cleared,id);
   }
+  await shot(region('运行摘要'),'managed-cleared');
+  // 后续 409、原命令查证与零新增外发仍需成功。父摘要由共享探针和页面分别核实。
+  await until('revoked');
   const [refresh]=await Promise.all([response(runs),button(page,'刷新观测').click()]);
   assert.equal(refresh.status(),200);
   assert.equal(parent(await refresh.json()).cause,'MANAGED_INTERRUPTED');
