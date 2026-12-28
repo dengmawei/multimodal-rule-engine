@@ -44,7 +44,7 @@ export async function readSampling(api,graph,rev,request,signal){
   // 此接口只重建受批计划，保存稿仍为 PARTIAL。不得补写草稿或通过受管运行接口代办。
   const receipt=request?samplingReceipt(plan,request,await api.client.call(
     '/api/control/spaces/'+space+'/point-rules/'+graph+'/commands/'+request,'GET',null,signal)):null;
-  const status=await new GraphApi(api.client,space).pointVersions(graph,signal);
+  const status=await new GraphApi(api.client,space).samplingVersions(graph,signal);
   if(receipt?.phase==='CONFIRMED')check(revision(status.controlRevision)>=revision(receipt.revision));
   return {plan,receipt,status,published:matches(plan,status.published),running:matches(plan,status.run)};
 }

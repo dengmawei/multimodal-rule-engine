@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {GraphApi} from '../../src/api/graph-api.js';
 import assert from 'node:assert/strict';
 import {locateSampling,readSampling,samplingReceipt} from '../../src/run/sampling-publication.js';
 import {emptyFilters,filterRuns,focusCounts,runAssessment,summarizeRuns} from '../../src/home/run-summary.js';
@@ -43,6 +44,19 @@ function api(responses,calls=[]){
     }
   }};
 }
+
+test('计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标',async()=>{
+  const audit={...current,published:{...version,targets:[]},run:{...current.run,targets:[]}};
+  const match=await readSampling(api([plan,receipt,audit]),'pump','1','launch');
+  assert.ok(match.running&&match.published);
+  assert.equal(locateSampling(match,[{...row,graphRevision:undefined,planFingerprint:undefined}]),undefined);
+  assert.equal(locateSampling(match,[row]),row);
+  await assert.rejects(()=>new GraphApi(api([audit]).client,'plant').pointVersions('pump'),/RESPONSE_INVALID/);
+  for(const targets of [undefined,null,[{}]]){
+    const bad={...audit,run:{...audit.run,targets}};
+    await assert.rejects(()=>readSampling(api([plan,receipt,bad]),'pump','1','launch'),/RESPONSE_INVALID/);
+  }
+});
 
 test('采样计划仅按原修订读取，403、错版和非法输入不继续查询原命令',async()=>{
   for(const data of [new Error('SAMPLING_PUBLICATION_DENIED'),{...plan,graphRevision:'2'},

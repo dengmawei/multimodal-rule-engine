@@ -56,6 +56,8 @@ function label(curve) {
     w.branch==='COMPLETE'?'完整分支':'及时分支',compute.stageId+' / '+compute.partitionId,
     '运行版 '+compute.version,'代次 '+compute.ownerEpoch].join(' · ');
 }
+// 提交头仅表示分区接管进度。即使已有提交，班次与自然日也可能分别等待定稿。
+const windowStates={WAITING:'等待定稿',FINAL:'已定稿',MISSING:'缺少依据',EXPIRED:'依据已过期'};
 function backupLabel(backup) {
   if(!backup)return '未观测';
   const {state,committedAt}=backup.observation;
@@ -104,6 +106,9 @@ onBeforeUnmount(clear);
           <div class="obs-line" aria-label="分区提交与目标确认" role="group">
             <strong>{{point.entry.progress.window.context.nodeId}} / {{point.entry.progress.compute.partitionId}}</strong>
             <span>计算头 {{point.entry.progress.compute.committed}}</span>
+            <span v-if="point.entry.progress.window.branch==='TIMELY'">
+              及时分支 · {{windowStates[point.entry.progress.window.state]}}
+            </span>
             <span v-for="t in point.entry.progress.targets" :key="JSON.stringify([t.targetId,t.bindingRevision])">
               目标 {{t.targetId}} · 绑定 {{t.bindingRevision}} · 累计确认 {{t.confirmed}} 笔
             </span>
