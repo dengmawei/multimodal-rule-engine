@@ -33,8 +33,9 @@ public class ManagedRunConfiguration {
 
   @Bean
   @ConditionalOnProperty(name="gewu.managed-runs.sampling-enabled", havingValue="true")
-  ManagedSamplingObservations managedSamplingObservations(ManagedRunHost host, SqlSessionTemplate sql) {
-    return new ManagedSamplingObservations(host, sql.getMapper(RunTransferMapper.class));
+  ManagedSamplingObservations managedSamplingObservations(ManagedRunHost host, SqlSessionTemplate sql,
+      org.springframework.beans.factory.ObjectProvider<SamplingRuntimeSessions> sessions) {
+    return new ManagedSamplingObservations(host, sql.getMapper(RunTransferMapper.class), sessions::getObject);
   }
 
   @Bean

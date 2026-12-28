@@ -54,8 +54,12 @@ public final class SamplingRuntimePlanner {
     return new Candidate(ready, compiled, target, approval);
   }
 
+  boolean approved(Candidate candidate) {
+    return candidate.profile().equals(profile.get()) && candidate.ready().expiresAtMillis() > System.currentTimeMillis();
+  }
+
   boolean current(Candidate candidate) {
-    return candidate.profile().equals(profile.get()) && lifecycle.current(candidate.ready());
+    return approved(candidate) && lifecycle.current(candidate.ready());
   }
 
   Candidate forOperation(String bearer, String space, String operation) {

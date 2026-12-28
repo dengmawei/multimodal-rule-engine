@@ -247,7 +247,10 @@ public final class SamplingLifecycle {
       var plan = ExecutionPlanCodec.read(run.frozen());
       // 只取父运行冻结的规则，不使用业务图名或当前发布版。保留尚未混入旧帧的父级摘要。
       if (managed != null) managed.include(plan.rules(), row, run.revision(), run.fingerprint());
-      if (head.gate == null || expired || SamplingProtection.auditOnly(plan)) {
+      boolean audit = SamplingProtection.auditOnly(plan);
+      if (managed != null && audit && !expired && head.gate != null && managed.audit(plan.rules(), head, row))
+        observed.add(body);
+      if (head.gate == null || expired || audit) {
         if (expired) row.put("eventExpired", true);
         rows.add(row);
         continue;
@@ -273,8 +276,8 @@ public final class SamplingLifecycle {
       }
     }
     // 所有远端读取完成后批量复核，避免在每一条运行记录上单独回查控制库。
-    if (!observed.isEmpty() && !new HashSet<>(db.runs(space)).containsAll(observed)) throw conflict();
     if (managed != null) managed.apply(rows);
+    if (!observed.isEmpty() && !new HashSet<>(db.runs(space)).containsAll(observed)) throw conflict();
     return rows;
   }
 

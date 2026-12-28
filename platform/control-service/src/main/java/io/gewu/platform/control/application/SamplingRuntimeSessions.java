@@ -126,6 +126,35 @@ public final class SamplingRuntimeSessions {
   }
 
   private boolean live(Active active) {
+    return authorized(active) && planner.current(active.candidate());
+  }
+
+  /** 父摘要已按空间批量取回冻结头，不逐行再查父表。必须仍是原命令的本机整组写者。 */
+  boolean auditCurrent(Scope scope, SamplingLifecycle.Head parent, State control) {
+    var gate = parent.gate();
+    if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis() || control.interrupted()
+        || control.plan() == null || control.grants().isEmpty()) return false;
+    var active = sessions.get(gate.commandId());
+    if (active == null || !scope.equals(active.scope()) || !control.equals(decisions.get(scope))) return false;
+
+    var candidate = active.candidate();
+    var ready = candidate.ready();
+    var frozen = ready.current();
+    if (!SamplingProtection.auditOnly(ready.command().plan()) || !gate.equals(frozen.gate())
+        || !parent.state().scope().equals(frozen.state().scope())
+        || !parent.state().operation().equals(scope.run().value())
+        || !parent.state().run().equals(frozen.state().run())
+        || !control.plan().version().value().equals(parent.state().run().version())
+        || !control.plan().fingerprint().equals(candidate.compiled().fingerprint())
+        || !control.grants().stream().allMatch(g -> gate.host().equals(g.worker()))) return false;
+    try {
+      return authorized(active) && planner.approved(candidate);
+    } catch (SecurityException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
+      return false;
+    }
+  }
+
+  private boolean authorized(Active active) {
     if (active.stopped().get() || System.currentTimeMillis() >= active.until()) return false;
     var policy = host.policy(active.scope(), active.actor());
     var dispatch = dispatched.get(active.scope());
@@ -145,8 +174,7 @@ public final class SamplingRuntimeSessions {
         || !event.approval().equals(EventDispatch.approved(cutoffs.get(), active.scope(), event.route()))))
       return false;
     return policy.operations().contains(Operation.START)
-        && (dispatch == null || dispatch.storage().equals(storage(active.scope())))
-        && planner.current(active.candidate());
+        && (dispatch == null || dispatch.storage().equals(storage(active.scope())));
   }
 
   private void release(SamplingLifecycle.Ready ready) {
@@ -239,10 +267,11 @@ public final class SamplingRuntimeSessions {
       }
       synchronized (active) {
         sessions.put(ready.command().commandId(), active);
-        decisions.put(scope, decision.state());
         try {
           for (var grant : decision.state().grants())
             active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
+          // 全部分区已登记才允许只读摘要关联这次签发。
+          decisions.put(scope, decision.state());
         } catch (RuntimeException partial) {
           active.stopped().set(true);
           throw partial;
