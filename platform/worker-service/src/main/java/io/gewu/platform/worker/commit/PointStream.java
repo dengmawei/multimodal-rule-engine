@@ -50,6 +50,8 @@ public final class PointStream {
   private record Item(long batch, PointEvent event) {}
   private static final Identity SLOT = new Identity("point-latest-v1");
   private static final Identity CLOCK = new Identity("point-expiry-v1");
+  private static final Identity LATE = new Identity("resident-point-late-v1");
+  public record Late(String original, long checkedAt) {}
   private final PartitionJournal journal;
   private volatile Permit owner;
 
@@ -57,13 +59,15 @@ public final class PointStream {
   void handover(Permit next) { owner = next; }
   private final Access access;
   private final int retainedEvents;
+  private final boolean resident;
   private final Map<Route, Binding> routes = new LinkedHashMap<>();
   private final Map<BusinessPointKey, Binding> bindings = new HashMap<>();
   private final Map<BusinessPointKey, List<Item>> history = new HashMap<>();
   private final Map<Identity, PointUpdate> accepted = new HashMap<>();
 
   PointStream(PartitionJournal journal, Permit owner, List<Binding> definitions, Access access,
-              int retainedEvents) {
+              int retainedEvents, boolean resident) {
+    this.resident = resident;
     if (retainedEvents < 1) throw new IllegalArgumentException("POINT_RETENTION_INVALID");
     this.retainedEvents = retainedEvents;
     this.journal = journal;
@@ -183,12 +187,56 @@ public final class PointStream {
         sample, at.toString(), expiry, value, reason, body.cause());
   }
 
+  /** 常驻点端的未生效原件。保留原更新以便按同一绑定核权，但不产生点序号或投影。 */
+  public static Step late(Step input, long checkedAt) {
+    var at = input.trigger();
+    return new Step(input.position(), input.kind(),
+        new Trigger(LATE, at.sourcePartition(), at.offset(), at.itemId(), at.groupId()),
+        encode(new Late(input.source(), checkedAt)), input.changes(), input.points(), input.downstream(), input.deliveries());
+  }
+
+  public Late lateRecord(Step step) {
+    return resident && LATE.equals(step.trigger().sourceInstance())
+        ? WorkerPreparationCodec.read(PartitionUpdate.decode(step.source()), Late.class) : null;
+  }
+
+  private Identity verifyLate(Step step, Late late) {
+    if (step.kind() != Kind.INPUT || step.points().size() != 1 || !step.changes().isEmpty()
+        || !step.deliveries().isEmpty() || !step.downstream().isEmpty()
+        || !step.source().equals(encode(late)) || PartitionUpdate.decode(late.original()).length == 0)
+      throw new IllegalArgumentException("POINT_LATE_INVALID");
+    var update = step.points().get(0);
+    var binding = route(step, update);
+    var items = history.get(binding.point());
+    var last = latest(binding.point());
+    var body = WorkerPreparationCodec.read(PartitionUpdate.decode(update.payload()), Publication.class);
+    var id = new Identity(body.updateId());
+    // 必须是本绑定原日志提交的计时动作。声明 EXPIRED 的业务撤回或仅按墙钟推算都不够。
+    if (items.size() < 2 || !"VALUE".equals(body.kind()) || accepted.containsKey(id)
+        || items.get(items.size() - 2).event().value() == null
+        || !expired(items.get(items.size() - 2).event()).equals(last)
+        || decode(update, binding, last, new HashMap<>()) != null)
+      throw new IllegalArgumentException("POINT_LATE_UNPROVEN");
+    var sample = body.eventTime().instant();
+    if (!sample.isAfter(Instant.parse(last.sampleTime())) || !sample.isBefore(Instant.parse(last.effectiveAt()))
+        || sample.plusMillis(binding.validMillis()).isAfter(Instant.ofEpochMilli(late.checkedAt())))
+      throw new IllegalArgumentException("POINT_LATE_UNPROVEN");
+    return id;
+  }
+
   /** 只冻结候选。投影槽和点更新必须随原步骤进入同一事务，不能由外部补写。 */
   PartitionBatch prepare(PartitionBatch batch, boolean verify) {
     var pending = new HashMap<BusinessPointKey, PointEvent>();
     var seen = new HashMap<Identity, PointUpdate>();
     var steps = new ArrayList<Step>();
     for (var step : batch.steps()) {
+      var late = lateRecord(step);
+      if (late != null) {
+        if (batch.steps().size() != 1) throw new IllegalArgumentException("POINT_LATE_INVALID");
+        verifyLate(step, late);
+        steps.add(step);
+        continue;
+      }
       var changes = new ArrayList<Change>();
       var points = new ArrayList<PointUpdate>();
       for (var change : step.changes()) {
@@ -227,6 +275,11 @@ public final class PointStream {
 
   void install(PartitionBatch batch) {
     for (var step : batch.steps()) {
+      var late = lateRecord(step);
+      if (late != null) {
+        accepted.put(verifyLate(step, late), step.points().get(0));
+        continue;
+      }
       int index = 0;
       for (var cell : step.changes()) {
         if (!SLOT.equals(cell.slot())) continue;

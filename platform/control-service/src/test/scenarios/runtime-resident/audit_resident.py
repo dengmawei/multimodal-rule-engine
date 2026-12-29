@@ -38,6 +38,56 @@ def metric(rows):
                 p99Millis=values[rank - 1] if len(values) >= rank else None)
 
 
+def gaps(rows, events):
+    """按输入位点保留分母。未生效是已接管未结的子集，绝不视为交付。"""
+    missing = [r for r in rows if r["delay"] is None]
+    taken = [r for r in missing if "take" in events[r["index"]]]
+    return dict(total=len(rows), confirmed=len(rows) - len(missing), unsettled=len(taken),
+                notTaken=len(missing) - len(taken),
+                expiredNotApplied=[r["index"] for r in taken if "expiredOriginal" in r])
+
+
+def layout(data):
+    """从签发写者及已批点路由确定辅助分区，待查日志不参与推导。"""
+    origins = data["signed"]["atDecision"]["origins"]
+    writers = {(r["stage"], r["partition"]) for r in origins}
+    stages = data["runtimePlan"]["stages"]
+    require(len(writers) == len(origins) == sum(s["partitions"] for s in stages)
+            and writers == {(s["stageId"], "p0") for s in stages}
+            and all(s["partitions"] == 1 for s in stages), "wrong signed writer layout")
+    auxiliary = 2 * len(origins)
+    routes = {}
+    if data["approval"]["subscriber"] is not None:
+        routes.update({"channel-points": auxiliary, "channel-subscription": auxiliary + 1})
+    routes["channel-ingress"] = auxiliary + len(routes)
+    if "validitySourceKey" in data["approval"]:
+        require(len(routes) == 1, "unexpected validity route")
+        routes["channel-validity"] = auxiliary + 1
+    return routes
+
+
+def check_layout(data, raw):
+    routes = layout(data)
+    origins = {}
+    for part, offset, _, _, body in raw["records"]:
+        record = json.loads(body)
+        if record.get("format") != "worker-partition-v1":
+            continue
+        scope = record["writer"]["partition"]
+        stage = scope["stageId"]["value"]
+        approval = data["approval"]
+        owner = approval["subscriber"] if stage == "channel-subscription" else approval["runId"]
+        head = record["head"]
+        require(routes.get(stage) == part and scope == head["partition"] and scope["runScope"]["value"] == owner
+                and scope["spaceId"]["value"] == approval["spaceId"] and scope["partitionId"]["value"] == "p0",
+                "wrong auxiliary partition")
+        if offset == 0:
+            require(stage not in origins and head["commitSeq"] == head["nextPosition"] == 0, "wrong origin")
+            origins[stage] = head["frameDigest"]["value"]
+    require(origins.keys() == routes.keys(), "missing auxiliary origin")
+    return routes, origins
+
+
 def audit(data, raw, output):
     approval = data["approval"]
     fault = data["mode"] == "fault"
@@ -49,7 +99,28 @@ def audit(data, raw, output):
     require(raw["round"] == data["round"] and run == data["activation"]["operationId"]
             and approval["resident"] and count == (50 if timed else 67) and approval["maxRecords"] == 17
             and data["runtimePlan"]["planFingerprint"] == approval["planFingerprint"], "scope")
-    require(len(data["source"]) == count + 1, "source incomplete")
+    routes, origins = check_layout(data, raw)
+    output["layout"] = routes
+    if timed and "source" not in data and "gate" in data:
+        # 拒发现场没有业务位点，保留时钟原件查证，不能拿空流冒充覆盖。
+        output["plannedHttp"] = 49
+        stage = data["runtimePlan"]["stages"][1]["stageId"]
+        entries = []
+        for part, _, _, _, body in raw["records"]:
+            item = json.loads(body)
+            if not item.get("batch"):
+                continue
+            require(part == routes["channel-validity"], "unexpected intake before gate")
+            step, = item["batch"]["steps"]
+            entry = decode(step["source"])
+            require(entry["clock"] and entry["cut"]["sequence"] == 0
+                    and entry["cut"]["ingress"] == origins["channel-ingress"], "wrong empty clock")
+            entries.append((item, entry))
+        logs = [dict(re.findall(r"(\w+)=([^ ]+)", row)) for row in data["timing"]
+                if row.startswith("resident-validity ")]
+        output["readCosts"] = audit_reads(data, entries, logs, stage)
+        check_gate(data)
+    require(len(data.get("source", [])) == count + 1, "source incomplete")
     require(len(data["schedule"]) == count + 1 and "feedRejected" not in data, "schedule incomplete")
     previous = data["originClock"]
     events, members = {}, {}
@@ -89,10 +160,11 @@ def audit(data, raw, output):
         # 在校验交付前即固定完整分母。失败时 finally 仍用同一批行回填已查证的确认。
         output["timedHttp"] = timed_http(output["rows"])
     frames, attempts, proofs, points = {}, {}, {}, {}
+    historical, empty = {}, set()
     stages, point_events, timers, cuts = defaultdict(list), [], [], []
     stream = set()
     entries, ingress = [], {}
-    inlet = 2 * sum(int(stage["partitions"]) for stage in data["runtimePlan"]["stages"])
+    inlet = routes["channel-ingress"]
     for part, offset, kind, stamp, body in raw["records"]:
         require(offset < raw["eof"][str(part)], "journal truncated")
         item = json.loads(body)
@@ -131,15 +203,31 @@ def audit(data, raw, output):
                             and int(source["takenAtMillis"]) >= row["append"], "ingress original")
                     row.update(take=int(source["takenAtMillis"]), ingress=[part, offset])
                 elif stage == "channel-points":
+                    require(not temp and part == routes["channel-points"], "wrong point partition")
+                    if step["kind"] == "INPUT" and not step["points"]:
+                        # 旧失败原件缺失点正文，只保留空批差额，核对其余原尝试后仍须拒绝。
+                        empty.add(source["effectId"])
+                        continue
                     update, = step["points"]
                     payload = b64decode(update["payload"], validate=True).decode()
                     if step["kind"] == "TIMER":
                         timers.append(json.loads(payload))
                     else:
+                        if step["trigger"]["sourceInstance"]["value"] == "resident-point-late-v1":
+                            original = decode(source["original"])
+                            key = original["effectId"]
+                            require(timers and not step["changes"] and not step["deliveries"] and not step["downstream"]
+                                    and item["batch"]["attemptId"]["value"] == original["attemptId"]
+                                    and step["trigger"]["itemId"]["value"] == key
+                                    and step["trigger"]["offset"] == int(original["committed"]["commitSeq"])
+                                    and update["binding"]["value"] == "7", "unproven history")
+                            historical[key] = source["checkedAt"], timers[-1]
+                            source = original
                         key = source["effectId"]
                         require(key not in points and update["point"]["value"] == "dp", "point binding")
                         points[key] = source, payload, [part, offset, stamp]
                 elif stage == "channel-subscription":
+                    require(not temp and part == routes["channel-subscription"], "wrong subscription partition")
                     if step["kind"] == "INPUT":
                         point_events.append(source)
                     else:
@@ -224,7 +312,6 @@ def audit(data, raw, output):
         trace(ref)
     require(len(stream) == 1 and next(iter(stream)).startswith("kafka." + approval["clusterId"] + "."),
             "physical source")
-    require(len(handoffs) == sum(len(frame["handoffs"]) for frame in frames.values()), "handoff count")
     for key, (attempt, part, offset) in attempts.items():
         ref = attempt["committed"]["frameDigest"]
         target = attempt["target"]
@@ -237,9 +324,29 @@ def audit(data, raw, output):
         frame = frames[ref]
         result, = frame["calculations"][0]["results"]
         ops = operations[frame["predecessor"]["partition"]["stageId"], int(frame["commitSeq"])]
-        require(target in result["targets"] and ops and ops[0]["operation"] == "SEND"
-                and all(op["operation"] == "LOOKUP" for op in ops[1:]), "operation order")
+        require(target in result["targets"] and ((not ops and key in empty)
+                or (ops and ops[0]["operation"] == "SEND"
+                    and all(op["operation"] == "LOOKUP" for op in ops[1:]))), "operation order")
         row.update(effect=key, attempt=attempt["attemptId"], actions=ops, frame=ref, reservation=[part, offset])
+        if key in historical:
+            checked, timer = historical[key]
+            original, payload, location = points[key]
+            value = json.loads(payload)
+            event = value["eventTime"]
+            sample = events[index]["sample"]
+            material = ["publication-point-v1", [attempt["outputId"], "out1", "dp", "7", "VALUE"]]
+            require(name == "dp" and key not in proofs and original == attempt
+                    and digest(payload) == target["payloadDigest"] and value["outputId"] == attempt["outputId"]
+                    and value["updateId"] == digest(json.dumps(material, separators=(",", ":")))
+                    and value["objectId"] == "P101" and value["kind"] == "VALUE" and value["nodeId"] == "out1"
+                    and value["fields"]["value"] == row["value"]
+                    and event["epochSeconds"] * 1000 + event["nanoAdjustment"] // 1000000 == sample
+                    and timer in point_events and timer == point_events[-1] and timer["invalidReason"] == "EXPIRED"
+                    and instant(timer["sampleTime"]) < sample < instant(timer["effectiveAt"])
+                    and sample + approval["validMillis"] <= checked <= location[-1]
+                    and len(ops) == 1 and ops[0]["finding"] == "NOT_APPLIED", "history cannot confirm")
+            row["expiredOriginal"] = dict(pointCommit=location, checkedAt=checked, update=value["updateId"])
+            continue
         if key not in proofs:
             continue
         confirmed, lane, final = proofs[key]
@@ -265,6 +372,11 @@ def audit(data, raw, output):
         row.update(confirmation=at, delay=at - row["necessaryAppend"], confirmedOffset=final)
         require(row["delay"] >= 0 and ops[-1]["finding"] == "CONFIRMED", "confirmation clock")
 
+    if not temp:
+        output["observedPoints"] = dict(values=sum(event["value"] is not None for event in point_events),
+                                         timers=len(timers), empty=len(empty), cuts=len(cuts))
+        require(not empty and not historical, "point not applied")
+    require(len(handoffs) == sum(len(frame["handoffs"]) for frame in frames.values()), "handoff count")
     ordered = [row for row in ledger.values() if row["target"] == "A"]
     require([row["effect"] + " " + row["attempt"] for row in ordered] == data["puts"]
             and [row["effect"] for row in ordered] == data["applied"]
@@ -526,6 +638,8 @@ def main():
             output["timedHttp"] = timed_http(rows)
         output["metrics"] = {name: metric([r for r in rows if r["target"] == name])
                              for name in sorted({r["target"] for r in rows})}
+        output["gaps"] = {name: gaps([r for r in rows if r["target"] == name], output["source"])
+                          for name in output["metrics"]}
         with result.open("x", encoding="utf8") as destination:
             json.dump(output, destination, indent=2, ensure_ascii=False)
         print(output["metrics"])

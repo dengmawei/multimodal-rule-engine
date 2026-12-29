@@ -210,7 +210,8 @@ public final class SamplingPump implements AutoCloseable {
         requireWrite(owner, actual);
       }
     };
-    point = new PointEndpoint(journal, binding, producer, writerPermit, List.of(route), permissions, 128);
+    point = new PointEndpoint(journal, binding, producer, writerPermit, List.of(route), permissions, 128,
+        storage.continuous());
     var link = new PointSubscription.Route(writerPermit.partition(), route.point(), route.revision(),
         new Identity("observe"), new Identity("p0"));
     subscriber = new PointSubscription(consumer, readerPermit, link, this::retain);

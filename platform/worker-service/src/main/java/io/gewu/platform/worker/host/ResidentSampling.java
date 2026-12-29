@@ -5,6 +5,7 @@ import io.gewu.platform.plan.PartitionCommit.Partition;
 import io.gewu.platform.plan.SamplingChannel.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.worker.commit.*;
+import io.gewu.platform.worker.delivery.DeliveryEndpoint;
 import io.gewu.platform.worker.delivery.PointEndpoint;
 import io.gewu.platform.worker.delivery.TargetDelivery;
 import io.gewu.platform.worker.host.RuntimeSamplingStage.Binding;
@@ -109,6 +110,31 @@ final class ResidentSampling {
   }
 
   boolean run() throws InterruptedException {
+    try (var ignored = new LaneCost("compute", null, null)) {
+      return consume();
+    }
+  }
+
+  /** 每代只在本线程关账时汇总操作类别，交付与计算会重叠，不能相加当作端到端耗时。 */
+  private final class LaneCost implements AutoCloseable {
+    private final String lane;
+    private final long started = System.nanoTime();
+    private final SamplingCost cost = SamplingCost.begin();
+
+    LaneCost(String role, Partition partition, DeliveryJournal.Binding target) {
+      lane = role + (partition == null ? "" : " stage=" + partition.stageId().value()
+          + " partition=" + partition.partitionId().value() + " target=" + target.targetId().value()
+          + " revision=" + target.bindingVersion().value());
+    }
+
+    public void close() {
+      cost.close();
+      LOG.info("resident-cost {} lane={} elapsedUs={} calls={} callbackUs={}{}",
+          job.trace(), lane, (System.nanoTime() - started) / 1000, cost.calls(), cost.callbackUs(), cost.breakdown());
+    }
+  }
+
+  private boolean consume() throws InterruptedException {
     var storage = start.storage();
     next = inlet.ingress().next().get(storage.sourcePartition());
     var prefix = seal(List.of());
@@ -123,7 +149,11 @@ final class ResidentSampling {
     var tasks = new ArrayList<Runnable>();
     sinks.forEach((id, target) -> {
       lanes.get(id).receipts().requireWriter();
-      tasks.add(() -> deliver(id, target));
+      tasks.add(() -> {
+        try (var ignored = new LaneCost("delivery", id, target)) {
+          deliver(id, target);
+        }
+      });
     });
     if (tasks.size() != start.writers().stream().filter(w -> w.deliveryEpoch() > 0).count())
       throw new IllegalStateException("GRAPH_DELIVERY_MISMATCH");
@@ -234,6 +264,9 @@ final class ResidentSampling {
           job.trace(), id.stageId().value(), id.partitionId().value(), target.targetId().value(),
           target.bindingVersion().value(), attempt.committed().commitSeq(), operation, before, through,
           result.get().evidence().finding());
+      // 已证未生效的迟到点不能冒充确认，原责任继续占额，停领后只保留原尝试供查证。
+      if (writesPoint && result.get().evidence().finding() == DeliveryEndpoint.Finding.NOT_APPLIED)
+        throw new IllegalStateException("POINT_EXPIRED_NOT_APPLIED");
       var after = delivery.observe(target).status();
       if (writesPoint && !job.stopping()) updatePoint(after.confirmed());
       if (after.unknown() > 0) pause(250);
