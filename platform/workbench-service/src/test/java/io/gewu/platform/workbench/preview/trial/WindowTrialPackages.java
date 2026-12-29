@@ -48,20 +48,33 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory) throws Exception {
-    this(root, installedSource, powerDirectory, false);
+    this(root, installedSource, powerDirectory, null);
   }
 
   static WindowTrialPackages alarm(Path root) throws Exception {
-    return new WindowTrialPackages(root, true, null, true);
+    return new WindowTrialPackages(root, true, null, ScenarioForms.Kind.ALARM);
   }
+
+  static WindowTrialPackages meter(Path root) throws Exception {
+    return new WindowTrialPackages(root, true, null, ScenarioForms.Kind.METER);
+  }
+
+  static final Set<String> METER_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE.MAP", "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP");
 
   static final Set<String> ALARM_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME", "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP");
 
-  private WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory, boolean alarm) throws Exception {
+  private WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory, ScenarioForms.Kind kind) throws Exception {
     this.root = root;
-    if (alarm) {
+    if (kind == ScenarioForms.Kind.METER) {
+      for (var name : List.of("counter-source", "meter-delta", "interval-report")) {
+        var module = name.equals("interval-report") ? "meter-shift" : "measurement-change";
+        install(Path.of("../operator-examples", module, "target/packages", "gewu-" + name + "-1.0.0.zip"),
+            "gewu.industrial." + name);
+      }
+    } else if (kind == ScenarioForms.Kind.ALARM) {
       var modules = List.of("sustained-alarm", "condition-routing", "sustained-alarm", "event-count", "event-count");
       var names = List.of("group-temperature-snapshot", "named-condition", "sustained-alarm", "alarm-event-mapping", "event-count");
       for (int i = 0; i < names.size(); i++)
@@ -176,6 +189,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   GraphPackageBinding source() {
+    if (installed.containsKey("gewu.industrial.counter-source")) return installed.get("gewu.industrial.counter-source").binding();
     if (installed.containsKey("alarm.sustained")) return installed.get("gewu.industrial.group-temperature-snapshot").binding();
     return installed.getOrDefault(WindowSourceDirectory.TYPE, installed.get(WindowReadingSource.TYPE)).binding();
   }
@@ -210,7 +224,8 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     var material = exact(new GraphPackageBinding(node.packageDigest().value(), node.operatorType(),
         Long.parseLong(node.catalogGeneration().value())));
     var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
-    var available = new HashSet<>(installed.containsKey("alarm.sustained") ? ALARM_CAPS : TrialPlan.CAPS);
+    var available = new HashSet<>(installed.containsKey("gewu.industrial.counter-source") ? METER_CAPS
+        : installed.containsKey("alarm.sustained") ? ALARM_CAPS : TrialPlan.CAPS);
     available.removeIf(cap -> cap.startsWith(ManagedProfile.PREFIX)
         && !material.manifest().providedCapabilities().contains(cap));
     var context = new ResolveContext(node.nodeId(), node.context().revision(), node.context().resources(), available);

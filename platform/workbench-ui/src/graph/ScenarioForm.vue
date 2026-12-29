@@ -151,6 +151,7 @@ function generate(){
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
       <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
       <template v-else-if="attachment&&plan.selection.kind==='ALARM'">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
+      <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
       <template v-else-if="attachment">已附工作台来源和审计终端，预检不授予整图试算或运行权限。</template>
       <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="!attachment&&plan.selection.kind==='ALARM'">缺少受信来源，当前草稿不支持完整告警计数链试算。</template>

@@ -50,6 +50,13 @@ const states={FINAL:'定稿',WAIT:'等待',START:'开始计时',CANCEL:'计时�
 function result(row){
   if(!row)return '无记录';
   const status=states[row.state]??row.state;
+  if(row.unit==='meter-report'){
+    const [view,point,start,end,state,known,total]=row.value.split('|');
+    const amount=value=>value==='UNAVAILABLE'?'不可用':value+' kWh';
+    return (view==='SHIFT'?'班次':'自然日')+' · '+point+' ['+start+', '+end+') 毫秒 · '
+      +({COMPLETE:'完整',PARTIAL:'部分覆盖',UNAVAILABLE:'未覆盖'})[state]
+      +' · 已知量 '+amount(known)+' · 总量 '+amount(total);
+  }
   if(['event','alarm-count'].includes(row.unit)&&['trigger','recover','TRIGGERED','RECOVERED'].includes(row.value))
     return (['trigger','TRIGGERED'].includes(row.value)?'触发':'恢复')+' · '+status;
   if(row.unit==='alarm-count'){

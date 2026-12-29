@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createServer} from 'vite';
 import {createHash} from 'node:crypto';
 import {forms,scenarioForm} from '../fixtures/scenario-form.mjs';
+import {meterScript} from '../fixtures/meter-trial.mjs';
 
 let vite,origin;
 test.beforeAll(async()=>{
@@ -14,9 +15,17 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const panel=page=>page.getByRole('region',{name:'场景建图与预检'});
 
 // 所有编辑、换组、保存及试算入口都经页面。路由仅模拟目录、建图、回读和预检的公开响应。
-async function open(page,kind,{saved=false,deny=false}={}){
+async function open(page,kind,{saved=false,deny=false,meterTrial=false}={}){
   const sample=scenarioForm(kind,['WINDOW','ALARM','METER'].includes(kind));
   const {edit,scenario}=sample;
+  let plan;
+  if(meterTrial){
+    const graph=JSON.parse(edit.graphJson);
+    graph.nodes.find(n=>n.nodeId==='source').operatorType='gewu.industrial.counter-source';
+    edit.graphJson=JSON.stringify(graph);
+    plan={graph:{spaceId:'plant',graphId:'blank',graphRevision:'1'},planFingerprint:'sha256:'+'c'.repeat(64),
+      packageDigest:graph.nodes.find(n=>n.nodeId==='shift').packageDigest,resourceSnapshotId:'snapshot'};
+  }
   const catalog=Object.entries(sample.request.packages).map(([operatorType,pin],i)=>({
     ...pin,operatorType,operationId:'op'+i,packageId:operatorType,packageVersion:'1.0.0',state:'AVAILABLE'
   }));
@@ -90,6 +99,8 @@ async function open(page,kind,{saved=false,deny=false}={}){
       return send({operationId:'save',saveId:body.saveId,graphId:'blank',expectedRevision:'0',phase:'COMMITTED',
         reason:null,waitingCode:null,resultRevision:'1',analysisState:'PARTIAL'});
     }
+    if(meterTrial&&path.endsWith('/isolated-trial-plan'))return send({formatVersion:2,kind:'plan',data:{
+      previewId:'trial',editSequence:0,plan,scope:'devices',requiredCapabilities:['KEYED_STATE_V1'],explanation:'双分支'}});
     if(path.endsWith('/isolated-trial-plan'))return send({code:'TRIAL_MATERIAL_MISSING'},409);
     return send({code:'FORBIDDEN'},403);
   });
@@ -107,8 +118,38 @@ async function open(page,kind,{saved=false,deny=false}={}){
     await panel(page).getByLabel('业务场景').selectOption(kind);
   }
   await expect(panel(page).getByLabel('机组 ID')).toBeVisible();
-  return {reads,writes,sample};
+  return {reads,writes,sample,plan};
 }
+
+test('METER 画布分别显示两支截止，提交时撤权不得保留旧报告或发送原报',async({page})=>{
+  const {writes,sample,plan}=await open(page,'METER',{meterTrial:true});
+  const form=panel(page);
+  await form.getByLabel('机组 ID').fill('U01');
+  await form.getByLabel('表计范围').fill('meters');
+  await form.getByLabel('范围版本').fill('1');
+  await form.getByLabel('reading 点码').fill('reading');
+  await button(page,'生成并预检').click();
+  await expect(form).toContainText('PRECHECKED');
+  await button(page,'保存草稿').click();
+  await expect(form).toContainText('修订 1');
+  await button(page,'隔离试算视图').click();
+  await button(page,'核验隔离计划').click();
+  const scriptJson=JSON.stringify(meterScript(sample.scenario.points));
+  await page.getByLabel('离线样本与时钟脚本').setInputFiles({name:'meter.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({plan,scriptJson}))});
+  const canvas=page.getByRole('region',{name:'表计班次与自然日隔离核验'});
+  await expect(canvas).toContainText('shift:P1.reading 截止');
+  await expect(canvas).toContainText('day:P1.reading 截止');
+  await button(page,'核对脚本').click();
+  await button(page,'运行隔离试算').click();
+  await button(page,'确认提交').click();
+  await expect(canvas).toContainText('权限已撤回');
+  await expect(canvas.getByRole('table')).toHaveCount(0);
+  const sent=writes.filter(w=>w.path.endsWith('/isolated-trials'));
+  expect(sent).toHaveLength(1);
+  expect(sent[0].body.data).toEqual({request:{requestId:expect.any(String),base:plan.graph,action:'TRIAL'},
+    plan,sampleVersion:'sample',clockScriptId:'clock',expectationId:'expected',outputMode:'ISOLATED'});
+});
 
 for(const [deny,reason] of [['forbidden','无权'],['revision','无法核对原规则修订'],[false,'']])
 test('新规则按原修订选择参数模板，'+(deny?reason+'时阻断':'重新绑定后只保存新图'),async({page})=>{
@@ -199,7 +240,8 @@ for(const kind of ['METER','WINDOW','ALARM','PRESSURE','REALTIME','POWER'])test(
     await expect(button(page,'设置参数')).toBeEnabled();
   }
   await expect(button(page,'运行此修订')).toHaveCount(0);
-  if(['WINDOW','ALARM'].includes(kind)){
+  if(['WINDOW','ALARM','METER'].includes(kind)){
+    if(kind==='METER')await expect(form).toContainText('班次与自然日分别核验截止');
     if(kind==='ALARM'){
       await expect(form).toContainText('核验整图计划与授权');
       await expect(form).not.toContainText('不支持完整告警计数链');

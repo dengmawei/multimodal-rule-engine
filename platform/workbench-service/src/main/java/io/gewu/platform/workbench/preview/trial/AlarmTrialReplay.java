@@ -70,7 +70,7 @@ final class AlarmTrialReplay implements ManagedCallbacks.Host, AutoCloseable {
       Long sampled = null;
       if (kind == Kind.DATA) {
         require(step.receivedMillis() >= 0 && step.receivedMillis() <= clock, "TRIAL_EVENT_INVALID");
-        var assets = plan.alarmSnapshot();
+        var assets = plan.sampleSnapshot();
         var matches = streams.parse(assets.stream(), 0, ++sequence, step.event()).stream()
             .map(assets::resolve).flatMap(Optional::stream).toList();
         require(matches.size() == 1 && matches.get(0).assetId().value().equals(member), "TRIAL_SOURCE_MISMATCH");
@@ -115,7 +115,7 @@ final class AlarmTrialReplay implements ManagedCallbacks.Host, AutoCloseable {
       var item = pending.remove();
       drain(item.at(), time);
       latest.put(item.member(), item.row());
-      var snapshot = GroupTemperatureSnapshot.capture(plan.alarmSnapshot(), latest.values(), item.at(),
+      var snapshot = GroupTemperatureSnapshot.capture(plan.sampleSnapshot(), latest.values(), item.at(),
           plan.validMillis(), ++revision);
       var source = single(SOURCE, "connector", snapshot);
       require(source.equals(snapshot), "TRIAL_SOURCE_MISMATCH");
@@ -216,7 +216,7 @@ final class AlarmTrialReplay implements ManagedCallbacks.Host, AutoCloseable {
         plan.compiled().partitions().partition(stage.stageId(), owner);
         var partition = new Partition(plan.compiled().space(), run, new Identity("isolated"), stage.stageId(),
             new Identity("local"));
-        var callback = new ManagedCallbacks(partition, node, AlarmTrialBundle.CAPS, spec.resourceSnapshots(), this);
+        var callback = new ManagedCallbacks(partition, node, ScenarioTrialBundle.ALARM_CAPS, spec.resourceSnapshots(), this);
         callbacks.put(i, callback);
         frames.putIfAbsent(i, callback.empty(owner));
         context = callback.context();

@@ -260,6 +260,56 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
 
   public record WindowInput(JsonNode request, JsonNode directory, AssetBindingSnapshot snapshot, String digest) {}
 
+  public record MeterInput(JsonNode request, GraphPointBindings.Reader reader, AssetBindingSnapshot snapshot,
+                           String digest, String scopeDigest, String calendarDigest) {}
+
+  /** 冻结同一测点的完整表底报文和两班一日。计量范围须覆盖日末右端的实测点。 */
+  public static MeterInput meterInput(Map<String, String> installed, String revision) throws InterruptedException {
+    var fixture = new ScenarioPlanningTest();
+    fixture.digests.putAll(installed);
+    var request = (ObjectNode) fixture.request(Kind.METER, "U01", "P101");
+    request.put("expectedRevision", revision);
+    var content = fixture.snapshot.content();
+    var stream = content.streams().iterator().next();
+    var fields = new ArrayList<>(stream.fields());
+    for (var name : List.of("sampleId", "meter", "previousSample", "rollovers"))
+      fields.add(new PointField("properties." + name, id(name),
+          name.equals("rollovers") ? ValueType.Primitive.INT64 : ValueType.Primitive.STRING, "1"));
+    var member = id("P101");
+    var role = id("reading");
+    var single = new AssetBindingSnapshotJsonCodec().freeze(id("U01"), REV,
+        new DataStreamContract(1, stream.ref(), fields), content.componentRoles().get(role), List.of(member),
+        Map.of(member, content.bindings().get(member).get(role).point()));
+    ((ObjectNode) fixture.directory.at("/groups/0/snapshots/0")).put("contentDigest", single.ref().contentDigest().value());
+    var reader = new GraphPointBindings.Reader() {
+      public JsonNode directory(String bearer, Identity space) { return fixture.directory; }
+      public BindingSnapshot read(String bearer, SnapshotRef ref, Duration remaining) {
+        assertEquals(single.ref(), ref);
+        return single;
+      }
+      public JsonNode metering(String bearer, Identity space, Identity group, AssetResourceRef ref) {
+        if (ref == null) return fixture.metering(bearer, space, group, null);
+        var codec = new MeteringResourceJsonCodec();
+        if (ref.kind() == AssetResourceRef.Kind.METERING_SCOPE) {
+          var point = new MeteringScope.Point(id("P101.reading"), MeteringScope.Direction.IMPORT, "kWh",
+              MeteringScope.MultiplierOwner.SOURCE, BigDecimal.ONE, Set.of(member), true, Set.of());
+          return GraphDocuments.read(codec.writeScope(new MeteringScope(ref, 0, 172800000, List.of(point))));
+        }
+        var first = new ProductionCalendar.Shift(id("early"), "早班", ProductionCalendar.Kind.SHIFT, 0, 43200000);
+        var last = new ProductionCalendar.Shift(id("late"), "晚班", ProductionCalendar.Kind.SHIFT, 43200000, 86400000);
+        var day = new ProductionCalendar.Day(LocalDate.ofEpochDay(0), false, List.of(first, last));
+        return GraphDocuments.read(codec.writeCalendar(new ProductionCalendar(ref, "UTC", LocalTime.MIDNIGHT,
+            List.of(day), List.of())));
+      }
+    };
+    var selection = decode(request.get("selection").toString(), Selection.class);
+    var assets = ScenarioAssets.load(new GraphPointBindings(reader), USER, SPACE, selection, Duration.ofSeconds(5));
+    assertTrue(assets.issues().isEmpty());
+    assertTrue(assets.matches(single));
+    return new MeterInput(request, reader, single, assets.bindingDigest(),
+        assets.resources().get("scope").contentDigest().value(), assets.resources().get("calendar").contentDigest().value());
+  }
+
   public record PowerInput(JsonNode request, JsonNode directory, MultiRoleSnapshot snapshot, String digest) {}
 
   public static PowerInput powerInput(Map<String, String> installed, String revision) throws InterruptedException {

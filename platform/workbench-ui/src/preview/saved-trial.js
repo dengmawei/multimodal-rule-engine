@@ -9,6 +9,14 @@ function requireTrial(ok){
 }
 
 function validOutput(value,unit){
+  if(unit==='meter-report'){
+    const [view,point,start,end,status,known,total,...extra]=value.split('|');
+    const number=v=>/^\d+(\.\d+)?$/.test(v);
+    return !extra.length&&['SHIFT','NATURAL_DAY'].includes(view)&&identity(point)
+      &&/^-?\d+$/.test(start)&&/^-?\d+$/.test(end)&&Number(start)<Number(end)
+      &&(status==='COMPLETE'?number(total)&&known===total:total==='UNAVAILABLE'
+        &&(status==='PARTIAL'?number(known):status==='UNAVAILABLE'&&known==='UNAVAILABLE'));
+  }
   if(unit==='event'||unit==='alarm-count'){
     if(['TRIGGERED','RECOVERED'].includes(value))return true;
     return unit==='alarm-count'&&value.split(',').every(item=>
@@ -83,7 +91,9 @@ export async function openSavedTrial({client,context,material,signal}){
     &&typeof approved.unit==='string'&&approved.unit.length>0);
   const sources=approved.inputs.map(input=>({sourceId:input.sourceId??input.businessPointId,trusted:approved.policy==='STRICT'}));
   const candidate=projectPlan(plan,approved,sources);
-  candidate.cutoffs=sources.filter(source=>!source.trusted).map(source=>source.sourceId);
+  candidate.cutoffs=approved.unit==='meter-report'
+    ?sources.flatMap(({sourceId})=>['shift:'+sourceId,'day:'+sourceId])
+    :sources.filter(source=>!source.trusted).map(source=>source.sourceId);
   inspectScript(approved.steps,candidate);
   const expected=rows(approved.expected,approved.unit);
   const {sampleVersion,clockScriptId,expectationId,steps}=approved;

@@ -1,6 +1,6 @@
 # 工作台有序隔离试算
 
-工作台对已保存图做独立的试算准入。支持「样本来源 → 窗口统计 → 同窗关联」「样本来源 → 具名判断 → 持续告警」以及下述五节点机组告警图。末端使用 DISCARD_AUDITED，返回模拟输出。没有正式来源客户端、写点、运行提交、发送或回执查证能力。运行、发布、目标授权仍分别由原服务负责。
+工作台对已保存图做独立的试算准入。支持「样本来源 → 窗口统计 → 同窗关联」「样本来源 → 具名判断 → 持续告警」以及下述五节点机组告警和四节点表计图。末端使用 DISCARD_AUDITED，返回模拟输出。没有正式来源客户端、写点、运行提交、发送或回执查证能力。运行、发布、目标授权仍分别由原服务负责。
 
 ## 接线
 
@@ -27,11 +27,19 @@
 
 ## 五节点机组告警
 
-沿用同一主体、图和修订目录。独立预置 [AlarmTrialBundle.Inputs](src/main/java/io/gewu/platform/workbench/preview/trial/AlarmTrialBundle.java) 和五份精确 ZIP。graphDigest 是保存图 UTF-8 原文摘要，snapshotDigest 是当前核准的成员绑定快照内容摘要，validMillis 为正整数毫秒。targetRevision 仅用于比较目标变化。partitionBytes、partitionTimers、memberBytes、memberTimers 分别指定每阶段单分区和单机组的容量，scripts 为获批脚本。工作台重新取得来源包、点位快照、解析原件、包用途和严格进度许可，使用 AlarmAdmission 编译。试算计划绑定整份目录原文，换脚本须重新核验。
+沿用同一主体、图和修订目录。独立预置 [ScenarioTrialBundle.Inputs](src/main/java/io/gewu/platform/workbench/preview/trial/ScenarioTrialBundle.java) 和五份精确 ZIP。graphDigest 是保存图 UTF-8 原文摘要，snapshotDigest 是当前核准的成员绑定快照内容摘要，validMillis 为正整数毫秒。targetRevision 仅用于比较目标变化。partitionBytes、partitionTimers、memberBytes、memberTimers 分别指定每阶段单分区和单机组的容量，scripts 为获批脚本。工作台重新取得来源包、点位快照、解析原件、包用途和严格进度许可，使用 AlarmAdmission 编译。试算计划绑定整份目录原文，换脚本须重新核验。
 
 此链的 DATA.event 为冻结采集流能解析的单设备原报，source 为该读数对应的机组成员。页面当前支持 deviceId、timestamp、properties 布局，采样时刻用毫秒。不可提供均值、推导快照或映射事件。每组最多 16 泵，共用 64 条待排序预算。各成员都给出 PROGRESS 后才按最小进度排空，禁止 CUTOFF。逐泵更新的完整性与有效期由 GroupTemperatureSnapshot.capture 计算。
 
 expected 不能为空。依次对照 TRIGGERED、RECOVERED 和已结算计数窗。计数结果用窗尾毫秒作为 atMillis，value 为按字段名字典序排列、逗号分隔的「字段=结果/状态」。例如 groups=UNAVAILABLE/MISSING_OBJECT 表示机组转换缺少泵级对象标识。仍有待结算计数窗时返回 WAITING。映射事件和计数原件保留在 records，只有 count.out 作为审计终端。
+
+## 四节点表底差值
+
+表计使用同一主体和修订目录，预置 counter-source、meter-delta、interval-report 三份精确发行包。目录字段沿用 ScenarioTrialBundle.Inputs，省略 validMillis，增加 scopeDigest 和 calendarDigest，分别为本次计量范围和完整日历资源的内容摘要。每点容量独立，最多 16 个业务测点。只允许服务端重新取得的已发布日历及其完整分段，禁止从脚本或班报结果推算日报。
+
+- DATA 和 PROGRESS 的 source 使用冻结的业务测点 ID。DATA.event 必须是完整采集原报，包含同次 reading、sampleId、meter、previousSample 和 rollovers。页面支持标准 deviceId、timestamp 和 properties 布局。测量时刻 T 在进度严格越过 T 后才能形成差值。
+- CUTOFF 的 source 为 `shift:业务测点ID` 或 `day:业务测点ID`，throughMillis 为相应视图从日历起点连续取得的下一周期右端。atMillis 至少为右端加该节点 delayMillis。只消费本支已登记的到期动作，墙钟、表底进度和另一支的截止均不可替代。没有首段且尚无定时器时不能伪造截止。
+- expectedThrough 位于日历有效范围内。所有点的表底进度和两支已结前缀都须达到该边界。expected 按定稿顺序比较，atMillis 为计划截止，value 为 `视图|业务测点ID|周期起点毫秒|周期终点毫秒|覆盖状态|已知量|总量`。视图为 SHIFT 或 NATURAL_DAY。非完整覆盖时总量保持 UNAVAILABLE，缺口和跨界依据保存在 records。
 
 ## 时钟与预算
 

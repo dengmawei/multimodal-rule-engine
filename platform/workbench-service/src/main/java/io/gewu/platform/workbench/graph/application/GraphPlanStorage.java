@@ -39,6 +39,8 @@ final class GraphPlanStorage {
       object.remove("scenarioTrialFingerprint");
       object.remove("alarmTrialFingerprint");
       object.remove("alarmPublicationFingerprint");
+      object.remove("meterTrialFingerprint");
+      object.remove("meterPublicationFingerprint");
       object.remove("templateSource");
     }
     return document;
