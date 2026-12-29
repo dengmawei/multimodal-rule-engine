@@ -178,7 +178,7 @@ class RawBackupGroupIT {
     var archive = db.open(group.source());
     var received = new AtomicLong(-1);
     try (var worker = group.start(values -> {
-      received.set(assertFirst(group, values, 4).offset());
+      received.set(assertFirst(group, values, 4).position());
       archive.save(values);
     })) {
       worker.awaitConflict();
