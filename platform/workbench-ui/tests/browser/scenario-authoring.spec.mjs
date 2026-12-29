@@ -199,7 +199,11 @@ for(const kind of ['METER','WINDOW','ALARM','PRESSURE','REALTIME','POWER'])test(
     await expect(button(page,'设置参数')).toBeEnabled();
   }
   await expect(button(page,'运行此修订')).toHaveCount(0);
-  if(kind==='WINDOW'){
+  if(['WINDOW','ALARM'].includes(kind)){
+    if(kind==='ALARM'){
+      await expect(form).toContainText('核验整图计划与授权');
+      await expect(form).not.toContainText('不支持完整告警计数链');
+    }
     await button(page,'保存草稿').click();
     await expect(form).toContainText('修订 1');
     await button(page,'隔离试算视图').click();

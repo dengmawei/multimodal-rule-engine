@@ -37,6 +37,8 @@ final class GraphPlanStorage {
     if (document instanceof ObjectNode object) {
       object.remove(EXECUTION);
       object.remove("scenarioTrialFingerprint");
+      object.remove("alarmTrialFingerprint");
+      object.remove("alarmPublicationFingerprint");
       object.remove("templateSource");
     }
     return document;

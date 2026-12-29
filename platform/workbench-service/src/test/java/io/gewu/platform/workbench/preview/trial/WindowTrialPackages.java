@@ -22,7 +22,7 @@ import static io.gewu.platform.workbench.graph.application.GraphDocuments.write;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 仅接纳本次构建的三个测试制品。目录和用途存在内存中，验证和两阶段规划都在 SDK 子进程完成。 */
+/** 仅接纳本次构建的场景制品。目录和用途存在内存中，验证和两阶段规划都在 SDK 子进程完成。 */
 final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   private static final Identity SPACE = new Identity("plant");
   private static final String SERVICE = "s".repeat(40);
@@ -44,13 +44,33 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   WindowTrialPackages(Path root, boolean installedSource) throws Exception {
+    this(root, installedSource, false);
+  }
+
+  static WindowTrialPackages alarm(Path root) throws Exception {
+    return new WindowTrialPackages(root, true, true);
+  }
+
+  static final Set<String> ALARM_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME", "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP");
+
+  private WindowTrialPackages(Path root, boolean installedSource, boolean alarm) throws Exception {
     this.root = root;
-    if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
-        WindowSourceDirectory.TYPE);
-    else install(sourcePackage(), WindowReadingSource.TYPE);
-    for (var name : List.of("window-statistics", "same-window")) {
-      install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
-          "gewu.industrial." + name);
+    if (alarm) {
+      var modules = List.of("sustained-alarm", "condition-routing", "sustained-alarm", "event-count", "event-count");
+      var names = List.of("group-temperature-snapshot", "named-condition", "sustained-alarm", "alarm-event-mapping", "event-count");
+      for (int i = 0; i < names.size(); i++)
+        install(Path.of("../operator-examples", modules.get(i), "target/packages", names.get(i) + "-1.0.0.zip"),
+            io.gewu.platform.plan.AlarmPlan.TYPES.get(i));
+    } else {
+      if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
+          WindowSourceDirectory.TYPE);
+      else install(sourcePackage(), WindowReadingSource.TYPE);
+      for (var name : List.of("window-statistics", "same-window")) {
+        install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
+            "gewu.industrial." + name);
+      }
     }
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/internal/package-planning/spaces/plant/nodes", this::reply);
@@ -145,6 +165,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   GraphPackageBinding source() {
+    if (installed.containsKey("alarm.sustained")) return installed.get("gewu.industrial.group-temperature-snapshot").binding();
     return installed.getOrDefault(WindowSourceDirectory.TYPE, installed.get(WindowReadingSource.TYPE)).binding();
   }
 
@@ -178,7 +199,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     var material = exact(new GraphPackageBinding(node.packageDigest().value(), node.operatorType(),
         Long.parseLong(node.catalogGeneration().value())));
     var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
-    var available = new HashSet<>(TrialPlan.CAPS);
+    var available = new HashSet<>(installed.containsKey("alarm.sustained") ? ALARM_CAPS : TrialPlan.CAPS);
     available.removeIf(cap -> cap.startsWith(ManagedProfile.PREFIX)
         && !material.manifest().providedCapabilities().contains(cap));
     var context = new ResolveContext(node.nodeId(), node.context().revision(), node.context().resources(), available);

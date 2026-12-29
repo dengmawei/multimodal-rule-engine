@@ -8,13 +8,20 @@ function requireTrial(ok){
   if(!ok)throw new Error('INVALID_ISOLATED_EVIDENCE');
 }
 
+function validOutput(value,unit){
+  if(unit==='event'||unit==='alarm-count'){
+    if(['TRIGGERED','RECOVERED'].includes(value))return true;
+    return unit==='alarm-count'&&value.split(',').every(item=>
+      /^[a-zA-Z0-9_.:-]+=(?:\d+|UNAVAILABLE)\/(?:COMPLETE|MISSING_OBJECT|IDENTITY_CONFLICT|UNKNOWN_CONDITION)$/.test(item));
+  }
+  return value==='UNAVAILABLE'||/^-?\d+(\.\d+)?$/.test(value);
+}
+
 // 保留十进制原文与业务时间。序号属于预期的一部分，同刻的两次转换也要逐项核对。
 function rows(values,unit){
   requireTrial(Array.isArray(values)&&values.length<=128);
   return values.map(({atMillis,value},index)=>{
-    requireTrial(time(atMillis)&&typeof value==='string'&&(unit==='event'
-      ?['TRIGGERED','RECOVERED'].includes(value)
-      :value==='UNAVAILABLE'||/^-?\d+(\.\d+)?$/.test(value)));
+    requireTrial(time(atMillis)&&typeof value==='string'&&validOutput(value,unit));
     return {at:atMillis,key:'第 '+(index+1)+' 项',value,unit,state:'FINAL'};
   });
 }

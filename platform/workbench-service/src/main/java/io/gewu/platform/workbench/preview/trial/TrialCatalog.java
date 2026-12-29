@@ -64,16 +64,27 @@ public final class TrialCatalog {
     var draft = drafts.get(actor, graph.graphId());
     require(actor.spaceId().equals(graph.spaceId()) && draft.revision().equals(graph.graphRevision()),
         "GRAPH_REVISION_CONFLICT");
-    // 仅服务端保存的完整窗口原图可以请求额外核验。普通预检和无来源草稿仍拒绝。
+    // 告警仅接受本次读取的完整五节点证据。旧目录、发布证明和缺映射或计数的草稿不能进入三节点回退。
+    var analysis = GraphDocuments.read(draft.snapshot().analysisJson());
+    if (analysis.hasNonNull("alarmTrialFingerprint") || analysis.hasNonNull("alarmPublicationFingerprint")
+        || "ALARM".equals(GraphDocuments.read(draft.snapshot().editorStateJson()).path("scenarioPlan")
+            .path("selection").path("kind").asString(""))) {
+      require("PARTIAL".equals(draft.snapshot().analysisState()) && analysis.hasNonNull("alarmTrialFingerprint")
+          && bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
+      var checked = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
+          new Revision(graph.graphRevision()), draft.snapshot());
+      var raw = new String(TrialPackages.read(root.resolve(file(actor, graph)), GraphDocuments.MAX_BYTES), UTF_8);
+      return AlarmTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw);
+    }
     ScenarioWindowSource.Checked window = null;
     if (draft.snapshot().analysisState().equals("PARTIAL")
-        && GraphDocuments.read(draft.snapshot().analysisJson()).hasNonNull("scenarioTrialFingerprint")) {
+        && analysis.hasNonNull("scenarioTrialFingerprint")) {
       require(bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
       window = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
           new Revision(graph.graphRevision()), draft.snapshot());
     } else if (!draft.snapshot().analysisState().equals("VALID")) {
       // 旧运行宿主只允许重新审定阶段形状差异，其他阻断不能被忽略。
-      var issues = GraphDocuments.read(draft.snapshot().analysisJson()).path("diagnostics");
+      var issues = analysis.path("diagnostics");
       require(issues.isArray() && !issues.isEmpty() && issues.valueStream().allMatch(issue ->
           "STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED".equals(issue.path("code").asString(""))), "GRAPH_PLAN_NOT_VALID");
     }
@@ -179,12 +190,19 @@ public final class TrialCatalog {
   TrialReplay.Result execute(TrialPlan plan, TrialReplay.Script script) throws IOException {
     try (var packages = new TrialPackages()) {
       var factories = new ArrayList<OperatorFactory>();
-      for (var spec : plan.chain().subList(1, 3)) {
+      for (var spec : plan.chain().subList(plan.alarmSnapshot() == null ? 1 : 0, plan.chain().size())) {
         var node = spec.resolved();
         factories.add(packages.load(root, node.packageDigest(), node.operatorType()));
       }
-      try (var replay = new TrialReplay(plan, factories)) {
-        return replay.replay(script);
+      try {
+        if (plan.alarmSnapshot() != null) {
+          try (var replay = new AlarmTrialReplay(plan, factories)) {
+            return replay.replay(script);
+          }
+        }
+        try (var replay = new TrialReplay(plan, factories)) {
+          return replay.replay(script);
+        }
       } catch (IllegalStateException failure) {
         if ("MANAGED_STATE_BYTES_EXCEEDED".equals(failure.getMessage()))
           throw new GraphException("TRIAL_STATE_LIMIT", 413);

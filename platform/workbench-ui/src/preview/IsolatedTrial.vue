@@ -50,8 +50,17 @@ const states={FINAL:'定稿',WAIT:'等待',START:'开始计时',CANCEL:'计时�
 function result(row){
   if(!row)return '无记录';
   const status=states[row.state]??row.state;
-  if(row.unit==='event'&&['trigger','recover','TRIGGERED','RECOVERED'].includes(row.value))
+  if(['event','alarm-count'].includes(row.unit)&&['trigger','recover','TRIGGERED','RECOVERED'].includes(row.value))
     return (['trigger','TRIGGERED'].includes(row.value)?'触发':'恢复')+' · '+status;
+  if(row.unit==='alarm-count'){
+    const names={groups:'去重对象',triggers:'触发',recoveries:'恢复',transitions:'转换'};
+    const reasons={MISSING_OBJECT:'缺少对象标识',UNKNOWN_CONDITION:'条件未知',IDENTITY_CONFLICT:'身份冲突'};
+    return row.value.split(',').map(item=>{
+      const [field,value,reason]=item.split(/[=/]/);
+      const amount=value==='UNAVAILABLE'?'不可用':value;
+      return (Object.hasOwn(names,field)?names[field]:field)+' '+amount+(reasons[reason]?'（'+reasons[reason]+'）':'');
+    }).join('，')+' · '+status;
+  }
   if(row.value==='UNAVAILABLE')return '不可用';
   return row.value===null?status:row.value+' '+row.unit+' · '+status;
 }
@@ -84,6 +93,7 @@ const observations=computed(()=>view.value.rows.filter(row=>row.at===cursor.valu
           <p v-for="output in plan.downstream" :key="JSON.stringify(output)">
             {{plan.output.nodeId}} / {{plan.output.portId}} → {{output.nodeId}} / {{output.portId}}
           </p>
+          <p v-if="plan.output.nodeId==='count'&&!plan.downstream.length">持续告警 → 事件映射 → count / out（仅审计）</p>
           <p>资源快照 {{plan.plan.resourceSnapshotId}}　草稿修订 {{plan.plan.graph.graphRevision}}</p>
           <p>计划指纹 <code>{{plan.plan.planFingerprint}}</code></p>
           <p>精确包 <code>{{plan.plan.packageDigest}}</code></p>

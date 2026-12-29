@@ -110,7 +110,7 @@ public final class IsolatedTrials {
     var actor = authorize(bearer, space);
     var plan = catalog.current(bearer, actor, graph).plan();
     valid(actor);
-    return plan.compiled().preview(graph, "trial", 0, plan.chain().get(2).resolved().nodeId(), plan.ref().resourceSnapshotId());
+    return plan.preview();
   }
 
   public Review review(String bearer, String space, String graph, PlanRef candidate, String reportId) throws IOException {

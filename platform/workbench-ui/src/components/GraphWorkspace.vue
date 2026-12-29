@@ -333,7 +333,7 @@ const diagnosticLabels={
   WINDOW_MISMATCH:'窗口统计与关联的定义不同，请核对两端参数。',
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
   SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
-  SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',
+  SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前告警图缺少受信来源，无法核验整图试算。请保留映射和计数。',
   SCENARIO_TERMINAL_INVALID:'请核对场景审计终端，班报和日报各需一个终端。',
   POINT_MISSING:'成员缺少测点绑定，请核对点码或在业务资产中补绑。',
   POINT_TYPE_OR_UNIT_MISMATCH:'测点类型或单位不符，请按角色要求重选。',
@@ -1047,7 +1047,7 @@ onBeforeUnmount(()=>editor.discardPreview());
       :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
       :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
-    <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
+    <CanvasTrial v-if="['WINDOW','ALARM'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
     <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
       :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"

@@ -209,7 +209,7 @@ public final class ScenarioPlanning {
         issues.add(attached
             ? new Issue("SCENARIO_TRIAL_PARTITIONS_REQUIRED", "WARNING", "equal", null, "in", "/trial/partitions")
             : new Issue("SCENARIO_TRIAL_SOURCE_REQUIRED", "WARNING", "window", null, "in", "/nodes/source"));
-      } else if (kind == Kind.ALARM) {
+      } else if (kind == Kind.ALARM && !attached) {
         issues.add(new Issue("SCENARIO_TRIAL_CHAIN_UNSUPPORTED", "WARNING", "mapping", null, "in", "/nodes/mapping"));
       }
     }

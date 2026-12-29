@@ -3,7 +3,7 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {draftRevision} from '../graph/form-model.js';
 import {openSavedTrial,savedTrialPlan} from './saved-trial.js';
 import {createTrialSession} from './trial-session.js';
-import {windowMaterial} from './window-script.js';
+import {scenarioMaterial} from './window-script.js';
 import IsolatedTrial from './IsolatedTrial.vue';
 
 const props=defineProps({state:Object,space:String,client:Object,active:Boolean});
@@ -12,7 +12,7 @@ const base=computed(()=>draftRevision(props.space,props.state));
 const ready=computed(()=>{
   const s=props.state;
   return props.active&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
-    &&s.scenario?.status==='PRECHECKED'&&s.scenario.kind==='WINDOW'
+    &&s.scenario?.status==='PRECHECKED'&&['WINDOW','ALARM'].includes(s.scenario.kind)
     &&s.analysis?.status==='PARTIAL'&&!s.analysis.plan;
 });
 const missing=computed(()=>props.state.analysis?.diagnostics?.find(d=>d.code==='SCENARIO_TRIAL_SOURCE_REQUIRED'));
@@ -58,7 +58,7 @@ async function verify(file){
       if(!signal.aborted)plan.value=result;
       return;
     }
-    const material=await windowMaterial(file,approved.plan,state.draft.graph,state.scenario);
+    const material=await scenarioMaterial(file,approved.plan,state.draft.graph,state.scenario);
     if(signal.aborted)return;
     const context={base:revision,saved:true,authorized:true};
     const service=await openSavedTrial({client,context,material,signal});
@@ -87,7 +87,7 @@ function load(event){
 </script>
 
 <template>
-  <section class="canvas-trial" aria-label="同窗隔离核验">
+  <section class="canvas-trial" :aria-label="state.scenario?.kind==='ALARM'?'告警与计数隔离核验':'同窗隔离核验'">
     <header>
       <strong>隔离试算 · 修订 {{base.revision}}</strong>
       <button class="secondary" :disabled="!ready||busy||pending" @click="verify(null)">核验隔离计划</button>

@@ -258,9 +258,14 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
 
   /** 联验只借用新表单的测点目录与请求生成器。单角色冻结正文从相同绑定产生，修订由建图回执指定。 */
   public static WindowInput windowInput(Map<String, String> installed, String revision) throws InterruptedException {
+    return temperatureInput(Kind.WINDOW, installed, revision);
+  }
+
+  public static WindowInput temperatureInput(Kind kind, Map<String, String> installed, String revision)
+      throws InterruptedException {
     var fixture = new ScenarioPlanningTest();
     fixture.digests.putAll(installed);
-    var request = (ObjectNode) fixture.request(Kind.WINDOW, "U01", "P101", "P102");
+    var request = (ObjectNode) fixture.request(kind, "U01", "P101", "P102");
     request.put("expectedRevision", revision);
     var role = id("temperature");
     var content = fixture.snapshot.content();

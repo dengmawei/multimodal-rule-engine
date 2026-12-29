@@ -32,7 +32,11 @@
 
 [隔离计划接口](isolated-trials.md)独立校验原图。已保存且获准的三节点窗口或告警图，经 GET G/revisions/{revision} 可回读原图，按同一修订调用 GET G/revisions/{revision}/isolated-trial-plan 才能取得试算信封。场景预检摘要不能填入试算请求。
 
-默认未装配来源服务。窗口是两个算子，告警计数是四个算子，此类 PARTIAL 草稿进入隔离计划接口会得到 409 GRAPH_PLAN_NOT_VALID。完整告警计数需要独立宿主支持，绝不移除事件映射和计数去适配三节点试算。压差、实时均温、功率和班报须分别确认可执行宿主范围。
+默认未装配来源服务。缺少受信来源的两节点窗口、四节点告警计数草稿进入隔离计划接口会得到 409 GRAPH_PLAN_NOT_VALID。压差、实时均温、功率和班报须分别确认可执行宿主范围。
+
+### 机组告警至计数
+
+已获独立告警来源许可的场景保留 source → condition → sustained-alarm → mapping → count 全链。保存后仍为 PARTIAL，内部保存绑定图修订的 alarmTrialFingerprint。仅有历史发布证明的修订不能试算，需要重新预检并保存。工作台在每次签发计划、首次试算和差异审查时重新核对原修订及当前权限，独立编译[五节点隔离材料](isolated-trials.md#五节点机组告警)。审计终端固定为 count.out，预检和试算都不授予正式运行权限。
 
 ### 受信窗口来源接入
 

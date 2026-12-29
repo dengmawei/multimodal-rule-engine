@@ -11,9 +11,10 @@ import io.gewu.platform.sdk.*;
 import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.util.*;
 
-/** 仅执行两条已验收的有序链。正式来源替换为样本，末端只收集结果，不实例化连接器。 */
+/** 实际输入来自授权的隔离样本，末端只收集结果，不实例化正式连接器。 */
 public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean strict,
-                        Identity group, Set<Identity> sources, List<NodeSpec> chain) {
+                        Identity group, Set<Identity> sources, List<NodeSpec> chain,
+                        AssetBindingSnapshot alarmSnapshot, long validMillis) {
   static final String STATS = "gewu.industrial.window-statistics";
   static final String GROUP = "gewu.industrial.same-window";
   static final String CONDITION = "condition.evaluate";
@@ -77,7 +78,14 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
     require(!window || policy.equals(first.canonicalConfig().value().values().get("policy")), "TRIAL_CLOCK_MISMATCH");
     var ref = compiled.preview(graph, "trial", 0, last.nodeId(), snapshotId).plan();
     return new TrialPlan(compiled, ref, window, policy.equals(new TextValue("STRICT")), group,
-        Set.copyOf(sources), List.copyOf(chain));
+        Set.copyOf(sources), List.copyOf(chain), null, 0);
+  }
+
+  Plan preview() {
+    var detail = compiled.preview(ref.graph(), "trial", 0, chain.get(chain.size() - 1).resolved().nodeId(),
+        ref.resourceSnapshotId());
+    return new Plan(detail.previewId(), detail.editSequence(), ref, detail.scope(), detail.requiredCapabilities(),
+        alarmSnapshot == null ? detail.explanation() : "机组告警至计数，逐泵有效期 " + validMillis + " 毫秒。" + detail.explanation());
   }
 
   /** 以冻结内容比较，图修订和布局本身不改变计算。未知的计划语义变化按公式变更处理。 */
@@ -87,7 +95,7 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
   public Impact impact(String layout, String description, String target) {
     var source = chain.get(0);
     var first = chain.get(1);
-    var last = chain.get(2);
+    var last = chain.get(chain.size() - 1);
     var definition = last.resolved().canonicalConfig().value().values();
     var inputs = PlanningFingerprint.of("trial-inputs", List.of(source.resolved(), sources, ref.resourceSnapshotId(),
         last.resourceSnapshots(), group)).value();
@@ -95,7 +103,9 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
         definition.getOrDefault("window", NullValue.INSTANCE))).value();
     var formula = PlanningFingerprint.of("trial-formula", List.of(first.resolved(),
         window ? last.resolved() : last.resolved().nodeId(), compiled.fingerprint())).value();
-    return new Impact(inputs, time, formula, window ? "" : PlanningFingerprint.of("trial-alarm", last.resolved()).value(),
+    if (alarmSnapshot != null)
+      time = PlanningFingerprint.of("trial-alarm-time", List.of(time, validMillis)).value();
+    return new Impact(inputs, time, formula, window ? "" : PlanningFingerprint.of("trial-alarm", chain.get(2).resolved()).value(),
         target, layout, description);
   }
 }
