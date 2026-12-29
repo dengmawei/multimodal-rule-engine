@@ -4,6 +4,7 @@ import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.PowerChannel;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
@@ -14,6 +15,9 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default EventChannel.Prepared reserve(PowerChannel.Reserve request) {
+    throw new UnsupportedOperationException("POWER_RUNTIME_DISABLED");
+  }
   default EventChannel.Prepared reserve(MeterChannel.Reserve request) {
     throw new UnsupportedOperationException("METER_RUNTIME_DISABLED");
   }

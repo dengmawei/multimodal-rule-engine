@@ -3,6 +3,7 @@ package io.gewu.platform.control.client;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.PowerChannel;
 
 import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
@@ -60,9 +61,15 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
   }
 
   private String eventPath(EventChannel.Key key, String action) {
+    if (io.gewu.platform.plan.PowerPlan.uses(key.command().plan())) return "/internal/worker/power/" + action;
     if (io.gewu.platform.plan.MeterPlan.uses(key.command().plan())) return "/internal/worker/meter/" + action;
     return (io.gewu.platform.plan.AlarmPlan.uses(key.command().plan())
         ? "/internal/worker/alarm/" : "/internal/worker/event/") + action;
+  }
+
+  @Override public EventChannel.Prepared reserve(PowerChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/power/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
   }
 
   @Override public EventChannel.Prepared reserve(MeterChannel.Reserve request) {

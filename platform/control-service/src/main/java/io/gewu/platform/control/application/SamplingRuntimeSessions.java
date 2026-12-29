@@ -10,6 +10,8 @@ import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmPlan;
 import io.gewu.platform.plan.MeterPlan;
 import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.PowerChannel;
+import io.gewu.platform.plan.PowerPlan;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingPlan;
@@ -87,6 +89,24 @@ public final class SamplingRuntimeSessions {
       var format = worker.format(key);
       require(key.host().sdkDigest().equals(format.packageDigest().value()), "SDK_MISMATCH");
       var plan = candidate.compiled();
+      if (PowerPlan.uses(plan.graph())) {
+        var roles = ready.inputs().snapshot();
+        var request = new PowerChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+            plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+            roles.ref(), new AssetBindingSnapshotJsonCodec().writeRoles(roles), candidate.target(),
+            candidate.profile().capacity());
+        var prepared = worker.reserve(request);
+        prepared.receipt().require(key.command());
+        // 先独立回读两个零原点。控制事务再由 TransferChecks 逐包、逐分区、逐业务键核实恢复组。
+        require(WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(prepared.receipt().state())
+            && key.host().equals(prepared.reservation().session())
+            && prepared.reservation().slots() == PowerPlan.IDS.size()
+            && prepared.origins().size() == PowerPlan.IDS.size()
+            && prepared.origins().stream().allMatch(row -> format.equals(row.format())
+                && row.head().commitSeq() == 0 && row.positions().equals(Map.of("input", 0L)))
+            && prepared.equals(worker.origins(key)), "PARTITION_RESTORE_MISMATCH");
+        return Prepared.event(prepared);
+      }
       var snapshot = (AssetBindingSnapshot) ready.inputs().binding();
       var prepared = meter
           ? worker.reserve(new MeterChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
@@ -317,6 +337,8 @@ public final class SamplingRuntimeSessions {
     require(sessions.get(fresh.ready().command().commandId()) == active && decisions.get(scope) == signed && live(active)
         && active.candidate().compiled().fingerprint().equals(fresh.compiled().fingerprint()),
         "RUN_PREPARATION_REQUIRED");
+    // START 只证明控制已签发原点。未接入功率持久通道和目标时，连查询也不能生成推进或交付回执。
+    if (PowerPlan.uses(fresh.compiled().graph())) throw new RunStartException("POWER_CHANNEL_UNAVAILABLE", 409);
     var storage = storage(scope);
     for (var point : SamplingProtection.outputs(fresh.ready().current().state().run()))
       fields.requireField(point.field());

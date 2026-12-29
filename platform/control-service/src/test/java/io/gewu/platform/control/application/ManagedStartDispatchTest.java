@@ -43,7 +43,8 @@ class ManagedStartDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"stage-planner-v1", "managed-window-timely-v1", "managed-group-alarm-v1", "managed-meter-reports-v1"})
+  @ValueSource(strings = {"stage-planner-v1", "managed-window-timely-v1", "managed-group-alarm-v1",
+      "managed-meter-reports-v1", "managed-power-integral-v1"})
   void dispatchesOnceThenUsesTheOriginalDecision(String rule) {
     var scope = new Scope(id("plant"), id(rule), id("operation"));
     var sessions = mock(SamplingRuntimeSessions.class);
@@ -156,7 +157,8 @@ class ManagedStartDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1", "managed-meter-reports-v1"})
+  @ValueSource(strings = {"managed-window-timely-v1", "managed-group-alarm-v1", "managed-meter-reports-v1",
+      "managed-power-integral-v1"})
   void auditOnlyRequestCannotReserveASamplingPlan(String rule) {
     var scope = new Scope(id("plant"), id(rule), id("operation"));
     var plan = mock(ExecutionPlan.class);
