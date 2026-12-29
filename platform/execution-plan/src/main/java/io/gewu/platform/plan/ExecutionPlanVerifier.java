@@ -11,6 +11,13 @@ public final class ExecutionPlanVerifier {
 
   public static void verify(ExecutionPlan plan,List<NodeSpec> expectedNodes,List<EdgeSpec> expectedEdges,
       List<TerminalSpec> expectedTerminals,Map<Identity,Mode> routes,Set<Identity> inlineEdges) {
+    AlarmPlan.requireRuntime(plan);
+    verifyStored(plan, expectedNodes, expectedEdges, expectedTerminals, routes, inlineEdges);
+  }
+
+  /** 存储层可复核尚未获准执行的计划。各终点与交换仍按原规则逐一校验。 */
+  static void verifyStored(ExecutionPlan plan,List<NodeSpec> expectedNodes,List<EdgeSpec> expectedEdges,
+      List<TerminalSpec> expectedTerminals,Map<Identity,Mode> routes,Set<Identity> inlineEdges) {
     if (plan.terminals().stream().anyMatch(t -> t.mode() == TerminalMode.HTTP_RECEIPT)) {
       require(PowerPlan.uses(plan), "PLAN_TERMINAL_INVALID");
       PowerPlan.verify(plan);
