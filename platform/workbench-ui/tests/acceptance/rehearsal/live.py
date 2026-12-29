@@ -56,7 +56,7 @@ class Rehearsal(LocalEnvironment):
         self.times.append([operation, (time.monotonic_ns() - self.begin) // 1000000])
 
     def start(self, name, command, listen=None, extra=None, cwd=None):
-        if name == "A" and getattr(self.tools, "segments", False):
+        if name == "A" and (getattr(self.tools, "segments", False) or getattr(self.tools, "resident", False)):
             enable(self.root, command)
         child = super().start(name, command, listen, extra, cwd)
         if listen:
@@ -279,23 +279,26 @@ http {{
         print(name, flush=True)
         event = service.SCENARIO in ("WINDOW", "ALARM", "METER")
         if name == ("progress" if event else "verified"):
-            try:
-                self.facts["browser"] = node(
-                    "observe.mjs",
-                    port=self.ports["nginx"],
-                    space=self.space,
-                    token=self.tokens["reviewer"],
-                    plan=self.facts["runtimePlan"],
-                    traceFolder=str(self.trace.folder),
-                )
-            except subprocess.SubprocessError as error:
-                # 页面失败也须撤权并核账。只存失败原件，不能产出成功收据。
-                self.browser_failure = error
-                self.mark("browserFailure")
-                graph = self.facts["runtimePlan"]["graphId"]
-                path = f"/api/control/spaces/{self.space}/point-rules/{graph}/commands"
-                for key in ("publish", "start"):
-                    self.original(self.ports["nginx"], self.tokens["reviewer"], path, key)
+            self.observe_browser()
+
+    def observe_browser(self):
+        try:
+            self.facts["browser"] = node(
+                "observe.mjs",
+                port=self.ports["nginx"],
+                space=self.space,
+                token=self.tokens["reviewer"],
+                plan=self.facts["runtimePlan"],
+                traceFolder=str(self.trace.folder),
+            )
+        except subprocess.SubprocessError as error:
+            # 页面失败也须撤权并核账。只存失败原件，不能产出成功收据。
+            self.browser_failure = error
+            self.mark("browserFailure")
+            graph = self.facts["runtimePlan"]["graphId"]
+            path = f"/api/control/spaces/{self.space}/point-rules/{graph}/commands"
+            for key in ("publish", "start"):
+                self.original(self.ports["nginx"], self.tokens["reviewer"], path, key)
 
     def audit(self):
         # 两个入口均核对上下游状态，日志不含令牌、查询串或正文。
@@ -334,8 +337,19 @@ def run():
     parser.add_argument("mode", choices=["local", "hybrid"])
     parser.add_argument("scenario", choices=SCENARIOS)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--segments", action="store_true", help="仅对分段授权的压差、实时均温使用原段查证")
+    channel = parser.add_mutually_exclusive_group()
+    channel.add_argument("--segments", action="store_true", help="仅对分段授权的压差、实时均温使用原段查证")
+    channel.add_argument("--resident", action="store_true", help="独占常驻通道，报告限 platform/target")
+    parser.add_argument("--fault", action="store_true", help="常驻丢回复、停稳和重开")
+    parser.add_argument("--validity", action="store_true", help="常驻均温双读和到期取证")
     args = parser.parse_args()
+    if (args.fault or args.validity) and not args.resident:
+        parser.error("--fault and --validity require --resident")
+    if args.resident and (args.scenario not in ("PRESSURE", "REALTIME")
+                          or args.validity and args.scenario != "REALTIME"):
+        parser.error("--resident requires PRESSURE or REALTIME, --validity only REALTIME")
+    if args.resident and (Path.cwd() != UI.parent or not args.output.resolve().is_relative_to(UI.parent / "target")):
+        parser.error("常驻专项请从 platform 运行，使用 target 下的新目录")
     if args.segments and args.scenario not in ("PRESSURE", "REALTIME"):
         parser.error("segments require PRESSURE or REALTIME")
     args.output.mkdir(parents=True, exist_ok=False)
@@ -365,10 +379,20 @@ def run():
         audit_proxy=True,
         timely_meter=args.scenario == "METER",
         segments=args.segments,
+        resident=args.resident,
+        validity=args.validity,
+        fault=args.fault,
         mode=args.mode,
     )
     tools.graph_minio = tools.minio
     with tempfile.TemporaryDirectory() as folder:
+        if args.resident:
+            from resident_proxy import ResidentGateway, run_resident
+
+            class Host(ResidentGateway, Rehearsal):
+                """只在常驻入口增加受管读写和原件留存。"""
+
+            return run_resident(Host(Path(folder), tools))
         env = Rehearsal(Path(folder), tools)
         try:
             with (
