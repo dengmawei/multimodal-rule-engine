@@ -100,6 +100,7 @@ public final class RuntimeEventSession {
     MeterChannel.Result meterResult;
     PowerChannel.Start powerDispatched;
     boolean powerCommitted;
+    PowerOutbox powerOutbox;
 
     Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
@@ -125,6 +126,7 @@ public final class RuntimeEventSession {
       // 先让在途轮询和提交失权，再等本次运行释放包实例。运行线程不得反向持有命令锁。
       closed = true;
       synchronized (this) {
+        if (powerOutbox != null) powerOutbox.close();
         resources.close();
         held.remove(receipt.commandId(), this);
         released.add(receipt.commandId());
@@ -287,12 +289,17 @@ public final class RuntimeEventSession {
       boolean advance = execute && !item.powerCommitted;
       var pump = new PowerPump(workspace, item.request.power(), item.compiled, item.packages, item.read(),
           start, local, control, live, advance);
+      item.powerOutbox = pump.bind(item.powerOutbox, execute);
       if (advance) {
         item.powerDispatched = start;
         pump.advance();
       }
       var result = pump.lookup();
       if (advance) item.powerCommitted = true;
+      if (execute && item.powerOutbox != null) {
+        item.powerOutbox.publish();
+        result = pump.lookup();
+      }
       return result;
     }
   }

@@ -34,6 +34,7 @@ class PowerKafkaIT {
     final List<RuntimeCommit> frames = new ArrayList<>();
     Start accepted;
     boolean revoked;
+    boolean lease;
     boolean lose;
     Boundary unknown;
     int settlements;
@@ -94,7 +95,11 @@ class PowerKafkaIT {
     }
 
     @Override public void checkDelivery(Receipt receipt, Authority owner, long epoch, PackageDigest bindings) {
-      fail("功率计算没有目标写权");
+      if (accepted.delivery() == null) fail("审计计划没有目标写权");
+      check(receipt, owner);
+      if (!lease || !accepted.digest().equals(bindings) || epoch != 1
+          || !owner.head().partition().stageId().equals(PowerPlan.INTEGRAL))
+        throw new SecurityException("DELIVERY_LEASE_DENIED");
     }
   }
 
@@ -102,13 +107,13 @@ class PowerKafkaIT {
     try (var kafka = new SchedulerKafka()) {
       kafka.start();
       try (var admin = Admin.create(kafka.settings())) {
-        exercise(root, kafka, admin, false);
-        exercise(root, kafka, admin, true);
+        exercise(root, kafka, admin, false, null);
+        exercise(root, kafka, admin, true, null);
       }
     }
   }
 
-  private void exercise(Path root, SchedulerKafka kafka, Admin admin, boolean sparse) throws Exception {
+  void exercise(Path root, SchedulerKafka kafka, Admin admin, boolean sparse, PowerHttpIT.Peer peer) throws Exception {
     var topic = "power-input-" + UUID.randomUUID();
     var journal = "power-log-" + UUID.randomUUID();
     var created = admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1)
@@ -118,14 +123,14 @@ class PowerKafkaIT {
     var control = new Control();
     var capacity = new SamplingAdmission.Capacity(1, 1, 1, 524288, 128, 262144, 64);
     try (var fixture = new PowerGraphFixture(root, false, PowerSource.Evidence.MEASURED_GOOD,
-             KafkaPointReader.sourceIdentity(admin, topic), control, capacity);
+             KafkaPointReader.sourceIdentity(admin, topic), control, capacity, peer == null ? null : peer.target);
          var producer = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
       var request = fixture.request;
       var session = fixture.runtime.events();
       var prepared = session.reserve(request);
       var writers = new ArrayList<SamplingChannel.Writer>();
       for (var origin : prepared.origins()) writers.add(new SamplingChannel.Writer(origin.head(), 1,
-          id("permit-" + writers.size()), origin.format(), writers.size(), 0));
+          id("permit-" + writers.size()), origin.format(), writers.size(), peer != null && writers.size() == 1 ? 1 : 0));
       var input = Path.of("../build-support/local-integration/pump-samples/v2/two-minutes.json");
       long next = 0;
       ProducerRecord<String, String> held = null;
@@ -157,20 +162,38 @@ class PowerKafkaIT {
       for (int minute : List.of(1, 2)) for (int pump : List.of(1, 2))
         marks.add(new Mark("P10" + pump, "D10" + pump, 0, minute == 2 ? next : sparse ? 2 : 24,
             BASE + minute * 60000, "issuer-" + pump, "proof-" + minute + "-" + pump));
+      var destination = peer == null ? null : peer.delivery();
       var start = new Start(request.host(), prepared.receipt(), "start-power", route, writers, marks,
-          System.currentTimeMillis() + 180000);
-      var local = new SamplingPump.Local(kafka.settings(), "", ignored -> { throw new AssertionError(); });
+          System.currentTimeMillis() + 180000, destination);
+      var noTarget = new SamplingPump.Local(kafka.settings(), "", ignored -> { throw new AssertionError(); });
+      var local = peer == null ? noTarget : peer.local(kafka.settings());
       assertThrows(SecurityException.class, () -> session.power(start, local, true));
       assertTrue(control.frames.isEmpty());
       control.accepted = start;
+      if (peer != null) {
+        assertThrows(SecurityException.class, () -> session.power(start, noTarget, true));
+        assertThrows(SecurityException.class, () -> session.power(start, local, true));
+        assertTrue(control.frames.isEmpty());
+        control.lease = true;
+        peer.rejectMismatch(session, start, request, kafka.settings());
+      } else {
+        var injected = new ArrayList<>(writers);
+        var integral = writers.get(1);
+        injected.set(1, new SamplingChannel.Writer(integral.origin(), integral.epoch(), integral.permit(),
+            integral.format(), 1, 1));
+        var target = new ExecutionPlan.HttpReceipt(id("energy"), new Revision("7"), request.fingerprint());
+        var extra = new Delivery("graph", "1", target, request.fingerprint());
+        assertThrows(SecurityException.class, () -> new Start(start.host(), start.receipt(), start.requestId(),
+            route, injected, marks, start.until(), extra).requireSource(request.command(), request.assets()));
+      }
       var wrong = new ArrayList<>(marks);
       wrong.set(0, new Mark("P101", "D102", 0, marks.get(0).nextOffset(), BASE + 60000, "issuer-2", "wrong"));
       assertThrows(SecurityException.class, () -> new Start(start.host(), start.receipt(), start.requestId(),
-          route, writers, wrong, start.until()).requireSource(request.command(), request.assets()));
+          route, writers, wrong, start.until(), destination).requireSource(request.command(), request.assets()));
       assertThrows(IllegalArgumentException.class, () -> new Start(start.host(), start.receipt(), start.requestId(),
-          route, writers, List.of(marks.get(0), marks.get(0)), start.until()));
+          route, writers, List.of(marks.get(0), marks.get(0)), start.until(), destination));
       assertThrows(SecurityException.class, () -> new Start(start.host(), start.receipt(), start.requestId(),
-          route, writers, marks.subList(0, 3), start.until()).requireSource(request.command(), request.assets()));
+          route, writers, marks.subList(0, 3), start.until(), destination).requireSource(request.command(), request.assets()));
       assertThrows(IllegalStateException.class, () -> session.power(start, local, false));
       if (!sparse) {
         control.lose = true;
@@ -191,6 +214,17 @@ class PowerKafkaIT {
       }
 
       var result = session.power(start, local, true);
+      if (peer != null) {
+        control.lease = false;
+        assertThrows(SecurityException.class, () -> session.power(start, local, true));
+        assertThrows(SecurityException.class, () -> session.power(start, local, false));
+        control.lease = true;
+        result = peer.verify(session, start, local, result, sparse);
+      } else {
+        assertTrue(result.settlements().isEmpty());
+        assertTrue(control.frames.stream().flatMap(f -> f.calculations().stream()).flatMap(c -> c.results().stream())
+            .allMatch(r -> r.targets().isEmpty()));
+      }
       if (!sparse) assertEquals(Outcome.COMMITTED, control.originals.get(control.unknown).outcome());
       assertEquals(next, result.nextOffset());
       assertEquals(2, result.stages().size());
@@ -222,12 +256,16 @@ class PowerKafkaIT {
       assertEquals(result, session.power(start, local, true));
       assertEquals(count, control.settlements);
       assertEquals(2 * (next + 4), control.originals.size());
-      if (!sparse) {
+      if (!sparse || peer != null) {
         // 仅为后续独立控制回归传递本轮原件，不携带传输凭据、配置目录或本机地址。
-        Files.write(Path.of("target/power-kafka-request.json"), EventStateCodec.bytes(request));
-        Files.write(Path.of("target/power-kafka-origins.json"), EventStateCodec.bytes(prepared));
-        Files.write(Path.of("target/power-kafka-start.json"), EventStateCodec.bytes(start));
-        Files.write(Path.of("target/power-kafka-result.json"), EventStateCodec.bytes(result));
+        var prefix = peer == null ? "target/power-kafka-" : sparse ? "target/power-http-sparse-" : "target/power-http-";
+        Files.write(Path.of(prefix + "request.json"), EventStateCodec.bytes(request));
+        Files.write(Path.of(prefix + "origins.json"), EventStateCodec.bytes(prepared));
+        Files.write(Path.of(prefix + "start.json"), EventStateCodec.bytes(start));
+        Files.write(Path.of(prefix + "result.json"), EventStateCodec.bytes(result));
+        if (peer != null) Files.write(Path.of(prefix + "committed.json"), EventStateCodec.bytes(
+            control.originals.values().stream().filter(a -> a.outcome() == Outcome.COMMITTED)
+                .map(Attempt::candidate).toList()));
       }
       control.revoked = true;
       assertThrows(SecurityException.class, () -> session.power(start, local, false));

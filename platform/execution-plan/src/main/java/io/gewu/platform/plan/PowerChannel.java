@@ -50,9 +50,26 @@ public final class PowerChannel {
     }
   }
 
+  /** 独立的交付授权同时限定原图修订、目录快照及实际连接器端点，不携带网络地址。 */
+  public record Delivery(String graphId, String graphRevision, ExecutionPlan.HttpReceipt target,
+                         PackageDigest endpointDigest) {
+    public Delivery { List.of(new Identity(graphId), new Revision(graphRevision), target, endpointDigest); }
+
+    public RuntimeCommit.Target payload(Identity event, byte[] content) {
+      return new RuntimeCommit.Target(target.targetId(), target.bindingRevision(), event, PackageDigest.ofBytes(content));
+    }
+  }
+
   /** 由控制端在 START 原号下冻结。进度来自各设备已核权的来源证明，读数时间不能代替证明。 */
   public record Start(IdentityProof host, Receipt receipt, String requestId, Route route,
-                      List<SamplingChannel.Writer> writers, List<Mark> marks, long until) {
+                      List<SamplingChannel.Writer> writers, List<Mark> marks, long until,
+                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                      Delivery delivery) {
+    public Start(IdentityProof host, Receipt receipt, String requestId, Route route,
+                 List<SamplingChannel.Writer> writers, List<Mark> marks, long until) {
+      this(host, receipt, requestId, route, writers, marks, until, null);
+    }
+
     public Start {
       new Identity(requestId);
       writers = List.copyOf(writers);
@@ -60,6 +77,9 @@ public final class PowerChannel {
       if (!host.workerId().equals(receipt.workerId()) || !host.sessionId().equals(receipt.sessionId())
           || writers.size() != PowerPlan.IDS.size() || marks.isEmpty() || marks.size() > 128 || until <= 0)
         throw new IllegalArgumentException("INVALID_POWER_CHANNEL");
+      if (writers.get(0).deliveryEpoch() != 0 || (delivery == null
+          ? writers.get(1).deliveryEpoch() != 0 : writers.get(1).deliveryEpoch() <= 0))
+        throw new SecurityException("POWER_DELIVERY_DENIED");
       var ids = new HashSet<String>();
       var progress = new HashMap<String, Long>();
       long previous = route.startOffset();
@@ -76,6 +96,10 @@ public final class PowerChannel {
     public PowerSource requireSource(Command command, MultiRoleSnapshot snapshot) {
       receipt.require(command);
       var plan = command.plan();
+      if (!Objects.equals(PowerPlan.receipt(plan), delivery == null ? null : delivery.target())
+          || delivery != null && (!command.graphId().equals(delivery.graphId())
+              || !command.graphRevision().equals(delivery.graphRevision())))
+        throw new SecurityException("POWER_DELIVERY_DENIED");
       var source = PowerSource.restore(plan, snapshot);
       var ref = source.stream().ref();
       if (!command.spaceId().equals(route.spaceId()) || !route.operationId().equals(command.runScope())
@@ -102,12 +126,40 @@ public final class PowerChannel {
     public PackageDigest digest() {
       return PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
+
+    /** 来源无写权，积分每笔只能绑定原图的单一目标，原件引用必须指向同一事件。 */
+    public void requireTargets(RuntimeCommit frame) {
+      boolean publish = delivery != null && frame.predecessor().partition().equals(writers.get(1).origin().partition());
+      for (var calculation : frame.calculations()) for (var result : calculation.results()) {
+        if (!publish) {
+          if (!result.targets().isEmpty()) throw new SecurityException("POWER_DELIVERY_DENIED");
+          continue;
+        }
+        if (!PowerPlan.INTEGRAL.equals(result.nodeId()) || !"out".equals(result.portId().value())
+            || result.targets().size() != 1) throw new SecurityException("POWER_DELIVERY_DENIED");
+        var target = result.targets().get(0);
+        if (!delivery.target().targetId().equals(target.targetId())
+            || !delivery.target().bindingRevision().equals(target.bindingVersion())
+            || !result.resultKey().equals(target.payloadRef())) throw new SecurityException("POWER_DELIVERY_DENIED");
+      }
+    }
   }
 
-  /** 只报告已提交的计算原件，不携带目标交付回执。 */
+  /** 仅供控制端逐笔核销。每个效果均携带原计算帧，未领取的责任没有尝试。 */
+  public record Settlement(String frame, String attempt) {}
+
+  /** 计算原件和独立交付证据分列。审计计划始终没有交付证据。 */
   public record Result(PackageDigest request, long nextOffset, List<SamplingChannel.Stage> stages,
-                       List<SamplingChannel.Lane> lanes, List<String> values, long late) {
+                       List<SamplingChannel.Lane> lanes, List<String> values, long late,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                       List<Settlement> settlements) {
+    public Result(PackageDigest request, long nextOffset, List<SamplingChannel.Stage> stages,
+                  List<SamplingChannel.Lane> lanes, List<String> values, long late) {
+      this(request, nextOffset, stages, lanes, values, late, List.of());
+    }
+
     public Result {
+      settlements = settlements == null ? List.of() : List.copyOf(settlements);
       stages = List.copyOf(stages);
       lanes = List.copyOf(lanes);
       values = List.copyOf(values);

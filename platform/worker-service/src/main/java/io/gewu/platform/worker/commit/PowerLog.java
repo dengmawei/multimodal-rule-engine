@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.commit;
 
 import io.gewu.platform.contracts.RuntimeCommit;
+import io.gewu.platform.contracts.PackageDigest;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.json.RuntimeJsonCodec;
 import io.gewu.platform.plan.PowerChannel;
@@ -11,6 +12,27 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** 只读事务前缀，不初始化生产者，不结算未决意向，不创建或修补归档。 */
 public final class PowerLog {
   private PowerLog() {}
+
+  /** 固定会话的交付索引必须与完整已提交原日志逐字一致。查证不获取写权，也不增加 GRANT 事件。 */
+  public static void verifyDelivery(Map<String, Object> kafka, KafkaBatchLog.Binding binding,
+                                    Boundary origin, DeliveryJournal.Anchor anchor) {
+    class Prefix {
+      long sequence;
+      PackageDigest digest = origin.frameDigest();
+      void accept(byte[] bytes) {
+        var entry = KafkaBatchLog.canonical(bytes, DeliveryJournal.Event.class);
+        if (!origin.equals(entry.start()) || entry.sequence() != ++sequence || sequence > anchor.sequence())
+          throw new IllegalStateException("DELIVERY_PREFIX_MISMATCH");
+        digest = PackageDigest.ofBytes((digest.value() + new String(bytes, UTF_8)).getBytes(UTF_8));
+      }
+    }
+    var prefix = new Prefix();
+    try (var log = new KafkaBatchLog(kafka, binding)) {
+      log.readCommitted(prefix::accept);
+    }
+    if (prefix.sequence != anchor.sequence() || !prefix.digest.equals(anchor.digest()))
+      throw new IllegalStateException("DELIVERY_PREFIX_MISMATCH");
+  }
 
   public static List<RuntimeCommit> read(Map<String, Object> kafka, KafkaBatchLog.Binding binding,
       PowerChannel.Start start, SamplingChannel.Writer writer, RuntimeAccess.Control control,

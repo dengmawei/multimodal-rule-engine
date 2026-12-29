@@ -43,6 +43,12 @@ public final class PowerGraphFixture implements AutoCloseable {
 
   PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence,
                     Identity instance, RuntimeAccess.Control control, SamplingAdmission.Capacity capacity) throws Exception {
+    this(root, external, evidence, instance, control, capacity, null);
+  }
+
+  PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence, Identity instance,
+                    RuntimeAccess.Control control, SamplingAdmission.Capacity capacity, HttpReceipt targetReceipt)
+      throws Exception {
     var snapshot = assets(external, instance);
     source = new PowerSource(snapshot, evidence);
     var catalog = new FixtureCatalog(root, CAPS, source.connector().profile().value());
@@ -53,7 +59,8 @@ public final class PowerGraphFixture implements AutoCloseable {
     var first = catalog.nodes.get("source");
     var inlet = new NodeSpec(first.resolved(), first.catalogGeneration(), first.validationAttempt(),
         first.role(), source.connector(), first.resourceContextFingerprint());
-    var plan = PowerPlan.power(PackageDigest.ofBytes(new byte[]{1}), List.of(inlet, catalog.nodes.get("integral")));
+    var plan = PowerPlan.power(PackageDigest.ofBytes(new byte[]{1}), List.of(inlet, catalog.nodes.get("integral")),
+        targetReceipt);
     var frozen = ExecutionPlanCodec.freeze(plan);
     assertEquals(plan, ExecutionPlanCodec.read(frozen));
     var digest = frozen.digest().value();

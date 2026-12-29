@@ -31,6 +31,7 @@ final class PowerPump {
   private final Route route;
   private final Path root;
   private final RuntimeArchive archive;
+  private PowerOutbox outbox;
 
   PowerPump(Path workspace, Reserve request, OperatorPlanAdmission.Compiled compiled, EventPackages packages,
             EventChannel.Prepared prepared, Start start, SamplingPump.Local local, RuntimeAccess.Control control,
@@ -51,7 +52,7 @@ final class PowerPump {
     control.power(start);
     for (int i = 0; i < start.writers().size(); i++) {
       var writer = start.writers().get(i);
-      if (writer.index() != i || writer.deliveryEpoch() != 0 || !writer.format().equals(request.format())
+      if (writer.index() != i || !writer.format().equals(request.format())
           || !prepared.origins().get(i).head().equals(writer.origin()))
         throw new SecurityException("PARTITION_DENIED");
       control.check(start.receipt(), writer.authority());
@@ -83,13 +84,26 @@ final class PowerPump {
         new TopicPartition(route.journalTopic(), index * 2));
   }
 
+  /** 原审计计划从不读取目标配置。交付日志与积分计算分区相邻，由当前固定槽独占到释放。 */
+  PowerOutbox bind(PowerOutbox current, boolean execute) {
+    if (start.delivery() == null) return null;
+    if (current == null && !execute) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+    if (current == null) {
+      var log = new KafkaBatchLog.Binding(route.clusterId(), Uuid.fromString(route.journalId()),
+          new TopicPartition(route.journalTopic(), 3));
+      current = new PowerOutbox(start, local, log, control, archive, this::guard);
+    }
+    outbox = current;
+    return current;
+  }
+
   private EventPartition open(int index) {
     var writer = start.writers().get(index);
     var access = new RuntimeAccess(start.receipt(), writer.authority(), control, this::guard);
     var journal = access.open(local.kafka(), log(index), archive, writer.origin());
     try {
       return new EventPartition(journal, archive, compiled.partitions(), request.fingerprint(), packages.node(index),
-          index == 0 ? PowerPlan.INTEGRAL : null);
+          index == 0 ? PowerPlan.INTEGRAL : null, null, index == 1 ? outbox : null);
     } catch (RuntimeException | Error error) {
       journal.close();
       throw error;
@@ -161,9 +175,10 @@ final class PowerPump {
     compiled.partitions().requireFrame(frame);
     var image = EventStateCodec.read(archive.read(frame.stateDigest()));
     if (!request.fingerprint().equals(image.graph()) || !frame.predecessor().partition().equals(image.partition())
-        || !image.actions().equals(frame.pendingActions())
-        || frame.calculations().stream().flatMap(c -> c.results().stream()).anyMatch(r -> !r.targets().isEmpty()))
+        || !image.actions().equals(frame.pendingActions()))
       throw new IllegalStateException("POWER_STATE_MISMATCH");
+    start.requireTargets(frame);
+    if (index == 1 && outbox != null) outbox.verify(frame, image.outputs());
     image.restore(packages.node(index), null);
     return image;
   }
@@ -221,7 +236,8 @@ final class PowerPump {
       if (!ingress.complete()) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
       control.power(start);
       live.run();
-      return new PowerChannel.Result(start.digest(), route.nextOffset(), stages, ingress.lanes(), values, late);
+      var settlements = outbox == null ? List.<Settlement>of() : outbox.evidence(stages.get(1).head(), values.size());
+      return new PowerChannel.Result(start.digest(), route.nextOffset(), stages, ingress.lanes(), values, late, settlements);
     }
   }
 }
