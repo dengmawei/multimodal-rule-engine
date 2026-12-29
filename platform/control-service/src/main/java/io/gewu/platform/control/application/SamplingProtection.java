@@ -60,14 +60,14 @@ public final class SamplingProtection {
   }
 
   static boolean auditOnly(ExecutionPlan plan) {
-    return EventPlan.uses(plan) || AlarmPlan.uses(plan) || MeterPlan.uses(plan);
+    return EventPlan.uses(plan) || AlarmPlan.uses(plan) || MeterPlan.uses(plan) || PowerPlan.uses(plan);
   }
 
   Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
     var plan = ExecutionPlanCodec.read(export.frozen());
-    // 窗口和告警只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
+    // 事件图只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
     if (auditOnly(plan)) {
       var refs = export.resources().snapshots();
       if (before.published() != null && !plan.rules().equals(ExecutionPlanCodec.read(before.published().frozen()).rules())
@@ -75,7 +75,11 @@ public final class SamplingProtection {
         throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
       var ref = refs.get(0);
       access.scope(ref);
-      if (AlarmPlan.uses(plan) || MeterPlan.uses(plan)) {
+      if (PowerPlan.uses(plan)) {
+        if (!actor.spaceId().equals(ref.spaceId().value())
+            || !ref.contentDigest().equals(plan.nodes().get(0).connector().descriptorDigest()))
+          throw new RunStartException("POWER_SOURCE_MISMATCH", 409);
+      } else if (AlarmPlan.uses(plan) || MeterPlan.uses(plan)) {
         if (!ref.contentDigest().equals(plan.nodes().get(0).connector().descriptorDigest()))
           throw new RunStartException(MeterPlan.uses(plan) ? "METER_SOURCE_MISMATCH" : "ALARM_SOURCE_MISMATCH", 409);
       } else {
@@ -189,9 +193,10 @@ public final class SamplingProtection {
   Inputs admission(String bearer, Actor actor, Access access, Material material) {
     var export = authority.admission(bearer, actor, material.command());
     var held = verify(actor, access, material, false, export);
-    boolean event = auditOnly(ExecutionPlanCodec.read(material.frozen()));
+    var plan = ExecutionPlanCodec.read(material.frozen());
+    boolean singleRole = auditOnly(plan) && !PowerPlan.uses(plan);
     if (held.size() != 1 || export.admission() == null
-        || !(event ? held.get(0) instanceof AssetBindingSnapshot : held.get(0) instanceof MultiRoleSnapshot))
+        || !(singleRole ? held.get(0) instanceof AssetBindingSnapshot : held.get(0) instanceof MultiRoleSnapshot))
       throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
     return new Inputs(held.get(0), export.admission());
   }
@@ -204,6 +209,16 @@ public final class SamplingProtection {
 
     var held = new ArrayList<BindingSnapshot>();
     for (var ref : evidence.snapshots()) held.add(catalog.heldAny(access.scope(ref), ref, holder(ref, material)));
+    var plan = ExecutionPlanCodec.read(material.frozen());
+    if (PowerPlan.uses(plan)) {
+      // 正式图只能读回原持有者的四点快照，禁止借用同名成员或为审计终点增加写者。
+      if (held.size() != 1 || !actor.actorId().equals(material.actor())
+          || !actor.spaceId().equals(held.get(0).ref().spaceId().value())
+          || !held.get(0).ref().equals(evidence.snapshots().get(0))
+          || evidence.publication() != null || !export.resources().outputs().isEmpty())
+        throw new RunStartException("POWER_SOURCE_MISMATCH", 409);
+      PowerSource.restore(plan, held.get(0));
+    }
     var row = material.row(Scope.of(actor));
     for (var reference : material.references()) {
       if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);

@@ -27,8 +27,22 @@ public interface ScenarioWindowSource {
     return Optional.empty();
   }
 
+  default Optional<Approval> power(String bearer, Identity space, Identity group, Revision groupRevision,
+                                   PackageDigest bindingDigest) throws InterruptedException {
+    return Optional.empty();
+  }
+
+  record PowerPolicy(io.gewu.platform.plan.PowerSource.Evidence evidence, long validForMillis,
+                     GraphPackageBinding integral) {}
+
   record Approval(GraphPackageBinding binding, String configJson, Connector connector,
-                  AssetBindingSnapshot.SnapshotRef snapshot) {
+                  AssetBindingSnapshot.SnapshotRef snapshot,
+                  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                  PowerPolicy power) {
+    public Approval(GraphPackageBinding binding, String configJson, Connector connector,
+                    AssetBindingSnapshot.SnapshotRef snapshot) {
+      this(binding, configJson, connector, snapshot, null);
+    }
     public Approval {
       Objects.requireNonNull(binding);
       configJson = new ConfigurationJsonCodec().canonicalize(configJson).json();
@@ -46,7 +60,7 @@ public interface ScenarioWindowSource {
     private final Approval source;
     private final GraphSemanticAnalyzer.Result current;
 
-    public final AssetBindingSnapshot snapshot;
+    public final BindingSnapshot snapshot;
     public final Map<String, io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient.Receipt> receipts;
 
     public Connector connector() { return source.connector(); }
@@ -59,7 +73,8 @@ public interface ScenarioWindowSource {
     }
 
     public void verify(ExecutionPlan execution, BindingSnapshot binding) {
-      if (!(binding instanceof AssetBindingSnapshot) || !source.snapshot().equals(binding.ref()))
+      if (!snapshot.equals(binding) || !source.snapshot().equals(binding.ref())
+          || (source.power() != null) != (binding instanceof MultiRoleSnapshot))
         throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
       if (execution.nodes().size() != current.nodes().size())
         throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);

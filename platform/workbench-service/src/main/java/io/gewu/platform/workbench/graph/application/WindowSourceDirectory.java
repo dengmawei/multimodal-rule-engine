@@ -2,6 +2,7 @@ package io.gewu.platform.workbench.graph.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.plan.ExecutionPlan.Connector;
+import io.gewu.platform.plan.PowerSource;
 import io.gewu.platform.workbench.graph.domain.*;
 import java.util.*;
 import io.gewu.platform.workbench.graph.application.ScenarioForms.Kind;
@@ -14,6 +15,7 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
   private final Supplier<String> grants;
   private final Supplier<String> alarmGrants;
   private final Supplier<String> meterGrants;
+  private final Supplier<String> powerGrants;
 
   public WindowSourceDirectory(GraphSaveCoordinator permissions, Supplier<String> grants) {
     this(permissions, grants, () -> "[]", () -> "[]");
@@ -21,6 +23,13 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
 
   public WindowSourceDirectory(GraphSaveCoordinator permissions, Supplier<String> grants,
                                Supplier<String> alarmGrants, Supplier<String> meterGrants) {
+    this(permissions, grants, alarmGrants, meterGrants, () -> "[]");
+  }
+
+  public WindowSourceDirectory(GraphSaveCoordinator permissions, Supplier<String> grants,
+                               Supplier<String> alarmGrants, Supplier<String> meterGrants,
+                               Supplier<String> powerGrants) {
+    this.powerGrants = powerGrants;
     this.meterGrants = meterGrants;
     this.alarmGrants = alarmGrants;
     this.permissions = permissions;
@@ -64,6 +73,39 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
     return resolve(bearer, space, group, revision, digest, Kind.METER, meterGrants);
   }
 
+  /** 同一来源授权固定质量承诺、有效期及积分包目录代次。不能由编辑请求指定来源或补发许可。 */
+  public record PowerGrant(Grant source, PowerSource.Evidence evidence, long validForMillis,
+                           String integralDigest, long integralGeneration) {
+    Approval approval() {
+      if (validForMillis <= 0 || validForMillis > 86400000
+          || !source.snapshotDigest().equals(source.connectorDigest()))
+        throw new IllegalArgumentException("POWER_SOURCE_MISMATCH");
+      var ref = new AssetBindingSnapshot.SnapshotRef(new Identity(source.spaceId()), new Identity(source.groupId()),
+          new Revision(source.snapshotRevision()), new PackageDigest(source.snapshotDigest()));
+      var connector = new Connector(new Identity(switch (evidence) {
+        case MEASURED_GOOD -> "measured-power";
+        case PER_REPORT -> "qualified-power";
+      }), ref.contentDigest());
+      var integral = new GraphPackageBinding(integralDigest, "gewu.industrial.power-integral", integralGeneration);
+      return new Approval(new GraphPackageBinding(source.packageDigest(), "gewu.industrial.power-reading",
+          source.generation()), "{}", connector, ref, new PowerPolicy(evidence, validForMillis, integral));
+    }
+  }
+
+  @Override public Optional<Approval> power(String bearer, Identity space, Identity group, Revision revision,
+                                           PackageDigest digest) {
+    var approvals = new LinkedHashMap<Grant, Approval>();
+    try {
+      for (var row : GraphDocuments.decode(powerGrants.get(), PowerGrant[].class)) {
+        if (approvals.put(row.source(), row.approval()) != null)
+          throw new IllegalArgumentException("DUPLICATE_POWER_SOURCE");
+      }
+    } catch (RuntimeException invalid) {
+      throw new GraphException("POWER_SOURCE_DIRECTORY_INVALID", 503);
+    }
+    return select(bearer, space, group, revision, digest, Kind.POWER, approvals.keySet()).map(approvals::get);
+  }
+
   private Optional<Approval> resolve(String bearer, Identity space, Identity group, Revision revision,
                                      PackageDigest digest, Kind kind, Supplier<String> current) {
     var invalid = kind + "_SOURCE_DIRECTORY_INVALID";
@@ -74,7 +116,12 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
     } catch (RuntimeException malformed) {
       throw new GraphException(invalid, 503);
     }
-    var scoped = Arrays.stream(rows).filter(row -> space.value().equals(row.spaceId())
+    return select(bearer, space, group, revision, digest, kind, Arrays.asList(rows)).map(row -> row.approval(kind));
+  }
+
+  private Optional<Grant> select(String bearer, Identity space, Identity group, Revision revision,
+                                  PackageDigest digest, Kind kind, Collection<Grant> rows) {
+    var scoped = rows.stream().filter(row -> space.value().equals(row.spaceId())
         && group.value().equals(row.groupId())).toList();
     if (scoped.isEmpty()) return Optional.empty();
 
@@ -84,8 +131,8 @@ public final class WindowSourceDirectory implements ScenarioWindowSource {
         && revision.value().equals(row.groupRevision()) && digest.value().equals(row.bindingDigest())
         && row.expiresAtMillis() > System.currentTimeMillis()).toList();
     if (matches.isEmpty()) throw new GraphException("ACCESS_DENIED", 403);
-    if (matches.size() != 1) throw new GraphException(invalid, 503);
+    if (matches.size() != 1) throw new GraphException(kind + "_SOURCE_DIRECTORY_INVALID", 503);
 
-    return Optional.of(matches.get(0).approval(kind));
+    return Optional.of(matches.get(0));
   }
 }

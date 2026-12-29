@@ -6,6 +6,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.PackagePlanningWire.Context;
 import io.gewu.platform.json.WorkbenchMessages;
 import io.gewu.platform.plan.ExecutionPlan.*;
+import io.gewu.platform.plan.PowerSource;
 import io.gewu.platform.sdk.*;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService.*;
 import io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient;
@@ -62,11 +63,13 @@ public final class ScenarioPlanning {
                                                Capture capture)
       throws InterruptedException {
     var kind = assets.selection().kind();
-    if ((kind != Kind.WINDOW && kind != Kind.ALARM && kind != Kind.METER) || sources.isEmpty() || !assets.issues().isEmpty()) return null;
+    if (!Set.of(Kind.WINDOW, Kind.ALARM, Kind.METER, Kind.POWER).contains(kind)
+        || sources.isEmpty() || !assets.issues().isEmpty()) return null;
     var group = new Identity(assets.selection().groupId());
     var revision = new Revision(assets.groupRevision());
     var digest = new PackageDigest(assets.bindingDigest());
-    var approval = (kind == Kind.METER ? sources.get().meter(bearer, space, group, revision, digest)
+    var approval = (kind == Kind.POWER ? sources.get().power(bearer, space, group, revision, digest)
+        : kind == Kind.METER ? sources.get().meter(bearer, space, group, revision, digest)
         : kind == Kind.ALARM ? sources.get().alarm(bearer, space, group, revision, digest)
         : sources.get().resolve(bearer, space, group, revision, digest)).orElse(null);
     if (approval == null) return null;
@@ -76,9 +79,20 @@ public final class ScenarioPlanning {
     try {
       var snapshot = bindings.reader().read(bearer, ref, budget);
       if (snapshot == null) throw new GraphException("ACCESS_DENIED", 403);
-      if (!(snapshot instanceof AssetBindingSnapshot single) || !ref.equals(single.ref()) || !assets.matches(single))
+      if (!ref.equals(snapshot.ref())) throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+      if (kind == Kind.POWER) {
+        if (!(snapshot instanceof MultiRoleSnapshot multi) || approval.power() == null)
+          throw new GraphException("POWER_SOURCE_MISMATCH", 409);
+        try {
+          if (!new PowerSource(multi, approval.power().evidence()).connector().equals(approval.connector())
+              || !assets.matchesPower(multi))
+            throw new GraphException("POWER_SOURCE_MISMATCH", 409);
+        } catch (IllegalArgumentException changed) {
+          throw new GraphException("POWER_SOURCE_MISMATCH", 409);
+        }
+      } else if (!(snapshot instanceof AssetBindingSnapshot single) || !assets.matches(single))
         throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
-      if (capture != null) capture.snapshot = single;
+      if (capture != null) capture.snapshot = snapshot;
       return approval;
     } catch (java.io.IOException unavailable) {
       throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
@@ -86,8 +100,8 @@ public final class ScenarioPlanning {
   }
 
   static final class Capture {
-    AssetBindingSnapshot snapshot;
-    final Map<String, HttpPackagePlanningClient.Receipt> receipts = new HashMap<>();
+    BindingSnapshot snapshot;
+    final Map<String, HttpPackagePlanningClient.Receipt> receipts = new java.util.concurrent.ConcurrentHashMap<>();
   }
 
   Result inspect(String bearer, Identity space, DraftInput input, Scope scope) throws InterruptedException {
@@ -125,7 +139,7 @@ public final class ScenarioPlanning {
     var expected = new LinkedHashMap<String, String>();
     for (var row : pattern(kind)) expected.put(string(row, "nodeId"), string(row, "operatorType"));
     // 无来源的旧草稿不在预览时偷偷换图。带来源的草稿必须每次重新核对精确包及公开配置。
-    boolean attached = (kind == Kind.WINDOW || kind == Kind.ALARM || kind == Kind.METER)
+    boolean attached = Set.of(Kind.WINDOW, Kind.ALARM, Kind.METER, Kind.POWER).contains(kind)
         && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
     var source = attached ? source(bearer, space, assets, capture) : null;
     for (var node : input.graph().nodes()) {
@@ -142,6 +156,15 @@ public final class ScenarioPlanning {
         continue;
       }
       var config = read(node.configJson());
+      if (kind == Kind.POWER && source != null) {
+        if (!source.power().integral().equals(node.packageBinding()))
+          issues.add(error("POWER_PACKAGE_MISMATCH", id, "/packageDigest"));
+        // 显式核验原图，不能由包服务补默认或在发布时替换半小时参数。
+        if (!number(config, "periodMillis", 60000) || !number(config, "offsetMillis", 0)
+            || !number(config, "validForMillis", source.power().validForMillis()))
+          issues.add(error("POWER_MINUTE_REQUIRED", id, "/periodMillis"));
+        if (!scope.targets().isEmpty()) issues.add(error("POWER_TARGET_UNAPPROVED", id, "/targets"));
+      }
       configs.put(id, config);
       contexts.put(new Identity(id), context(assets, node, config, space, issues, source));
     }
@@ -176,7 +199,8 @@ public final class ScenarioPlanning {
     }
 
     var grant = timeGrant(space, assets.bindingDigest());
-    if ((kind == Kind.ALARM || kind == Kind.METER) && attached && grant.progress() != RuntimeWindow.ProgressSource.VERIFIED_MARKER)
+    if ((kind == Kind.ALARM || kind == Kind.METER || kind == Kind.POWER) && attached
+        && grant.progress() != RuntimeWindow.ProgressSource.VERIFIED_MARKER)
       issues.add(error("TRUSTED_PROGRESS_REQUIRED", "source", "/policy"));
     var clocks = new TreeMap<String, String>();
     var caps = new TreeSet<String>();
@@ -299,6 +323,11 @@ public final class ScenarioPlanning {
         : List.<TerminalSpec>of();
     if (terminals.size() != input.terminals().size() || !Set.copyOf(terminals).equals(Set.copyOf(input.terminals())))
       issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
+  }
+
+  private static boolean number(JsonNode config, String key, long expected) {
+    var value = config.path(key);
+    return value.isNumber() && value.decimalValue().compareTo(java.math.BigDecimal.valueOf(expected)) == 0;
   }
 
   private static void checkParameters(Kind kind, Map<String, JsonNode> configs, List<Issue> issues) {

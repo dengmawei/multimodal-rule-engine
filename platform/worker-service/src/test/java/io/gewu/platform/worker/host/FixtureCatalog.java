@@ -39,6 +39,14 @@ final class FixtureCatalog {
     this.profile = profile;
   }
 
+  /** 复用工作台校验过的原 ZIP 和目录代次，归档内容必须仍等于相应节点的包摘要。 */
+  void published(Binding binding, Path archive) throws IOException {
+    var bytes = Files.readAllBytes(archive);
+    assertEquals(binding.packageDigest(), PackageDigest.ofBytes(bytes).value());
+    assertNull(archives.putIfAbsent(binding.packageDigest(), bytes));
+    bindings.add(binding);
+  }
+
   HttpServer serve(Command command, String sdk, java.util.function.BooleanSupplier broken) throws IOException {
     String run = command.runId();
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -50,8 +58,8 @@ final class FixtureCatalog {
           headers.set("X-Gewu-Run-Id", run);
           headers.set("X-Gewu-RunSpec-Fingerprint", command.runSpecFingerprint());
           headers.set("X-Gewu-Package-Digest", binding.packageDigest());
-          headers.set("X-Gewu-Catalog-Generation", "1");
-          headers.set("X-Gewu-Validation-Attempt", "validated");
+          headers.set("X-Gewu-Catalog-Generation", binding.catalogGeneration());
+          headers.set("X-Gewu-Validation-Attempt", binding.validationAttemptId());
           headers.set("X-Gewu-Validated-Sdk", sdk);
           byte[] bytes = broken.getAsBoolean() ? new byte[]{1} : archives.get(binding.packageDigest());
           x.sendResponseHeaders(200, bytes.length);

@@ -39,7 +39,9 @@ public final class SamplingRuntimePlanner {
     boolean event = EventPlan.uses(plan);
     var target = new Target(ready.worker().capabilities(), formats, resources, Map.of(),
         event ? Set.of(new Identity("window"), new Identity("equal")) : Set.of(), approval.atomicRecovery());
-    var compiled = MeterPlan.uses(plan)
+    var compiled = PowerPlan.uses(plan)
+        ? PowerChannel.compile(plan, inputs.snapshot(), inputs.admission().receipts(), target, approval.capacity())
+        : MeterPlan.uses(plan)
         ? new MeterAdmission(inputs.admission().receipts()).compile(plan,
             (AssetBindingSnapshot) inputs.binding(), MeterChannel.profile(target), approval.capacity())
         : AlarmPlan.uses(plan)

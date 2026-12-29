@@ -16,6 +16,21 @@
 - field 默认 power。periodMillis 与 validForMillis 分别控制固定窗口和原采样有效期，各为 1 至 86400000 的整数，默认 1800000、900000。offsetMillis 为相对 Unix 纪元的对齐偏移，默认 0，范围为 [0, periodMillis)。无日历切换。窗口边界按整数毫秒计算，超出可表示范围拒绝。
 - 按 [受管时间约定](../../operator-sdk/managed-callbacks.md) 使用 KEYED_STATE_V1、PORT_DISCOVERY_V1、MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE。绑定 Worker STRICT、ORDERED、可信事件进度，入口 validForMillis 和包配置应一致。重排由入口和时间宿主负责。单槽 advance-integral 使用 EVENT_TIME、CLOSE_INTERVAL，相同毫秒先结算旧段。W 到窗尾可发终值，新值留待 W 严格越过该时刻。已封闭输入不重开，直接投递未重排的回调会拒绝逆序或未结窗跳跃。
 
+## 四点原报接线
+
+同模块构建独立包 `gewu.industrial.power-reading` 1.0.0，配置为 `{}`。它与积分包共用 `PowerPlanner.input()`，图为 `source.out → integral.in`。入口权限、资产选择、可信进度和来源承诺均由宿主持有。积分端按取电配置，分钟样例为
+
+```json
+{"field":"power","direction":"IMPORT","periodMillis":60000,"offsetMillis":0,"validForMillis":15000}
+```
+
+1. 来源方先核权并校验 v2 多角色资产快照。单流采用 v1 设备属性报文，四个 FLOAT64 点分别为两压力、温度和瞬时功率。同一成员的四个角色须来自同一采集设备。按 `power` 角色取 kW 字段，允许外部属性名为 `kw`。设备业务键来自资产绑定。
+2. 由受信宿主构造 `PowerSource`。仅当来源明确保证全流均为合格实测时选择 `MEASURED_GOOD`，此时报文只能包含声明的四点。选择 `PER_REPORT` 时，`properties` 还须提供功率元数据 `measured`（布尔）和 `quality`（GOOD 或 BAD）。不从其他点推断标志，两种声明不可混用。缺点、元数据缺失或冲突时拒绝原报。实测坏点截断，非实测不续期。
+3. 以 `PowerSource.connector()` 冻结快照摘要和来源承诺，使用精确包解析回执、已授权快照与目标能力执行 `PowerPlan.power` 和 `PowerPlan.compile`。订阅取 `PowerSource.branches`，目前限单个物理来源分区。每台设备单独推进 STRICT / VERIFIED_MARKER，分支有效期来自积分配置。
+4. Worker 经 `PassiveOperatorLoader` 取材，`EventPackages.powerHost` 复核命令、分区和订阅后绑定受管宿主。由 `IngressRun` 在原位置去重和核对进度凭据。宿主按原报恢复采样组、触发身份和来源，以 CLOSE_INTERVAL 先结旧窗。返回值仍须随分区原批提交，不能用内存输出宣称目标已确认。
+
+本接线未开放工作台发布和控制端运行入口。[双来源功能回归](verify/minute-power.md)记录独立输入、预期与复跑步骤。
+
 ## 计算和交接
 
 前值只覆盖原采样到下一次接替、明确失效、到期三者最早处的半开区间。每次推进只累计未计部分与本窗的有效交集。area 是十进制 (38,6) 的 kW×ms，除以 3600000 后按 HALF_UP 一次舍入到 (30,6) kWh，溢出拒绝。真实零增加覆盖。跨窗只继承仍有效的前值和原截止。无依据的空闲键在当前窗结束后释放，不为完全静默的后续窗口制造输出。

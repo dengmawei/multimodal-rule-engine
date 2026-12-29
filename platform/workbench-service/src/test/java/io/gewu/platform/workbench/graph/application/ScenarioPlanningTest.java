@@ -205,6 +205,10 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
   private static JsonNode json(Object value) { return GraphDocuments.read(write(value)); }
 
   private JsonNode request(Kind kind, String group, String... members) {
+    return request(kind, group, kind.units(), members);
+  }
+
+  private JsonNode request(Kind kind, String group, Map<String, String> units, String... members) {
     var stream = new StreamRef(SPACE, id("sensors"), id("pumps"), REV, REV);
     var fields = new ArrayList<PointField>();
     var templates = new HashMap<Identity, TemplatePoint>();
@@ -212,8 +216,8 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
     var roster = new HashMap<Identity, MultiRoleSnapshot.Member>();
     var roles = new TreeMap<String, String>();
     var assets = new ArrayList<Object>();
-    new TreeMap<>(kind.units()).forEach((role, unit) -> {
-      roles.put(role, role);
+    new TreeMap<>(units).forEach((role, unit) -> {
+      if (kind.units().containsKey(role)) roles.put(role, role);
       fields.add(new PointField("properties." + role, id(role), ValueType.Primitive.FLOAT64, unit));
       templates.put(id(role), new TemplatePoint(id("pump." + role), id(role), ValueType.Primitive.FLOAT64, unit));
     });
@@ -221,7 +225,7 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
       var points = new ArrayList<Object>();
       var mapping = new HashMap<Identity, MultiRoleSnapshot.RoleBinding>();
       roster.put(id(member), new MultiRoleSnapshot.Member(id("pump"), Map.of()));
-      new TreeMap<>(kind.units()).forEach((role, unit) -> {
+      new TreeMap<>(units).forEach((role, unit) -> {
         String point = member + "." + role;
         String path = "properties." + role;
         mapping.put(id(role), new MultiRoleSnapshot.RoleBinding(stream,
@@ -255,6 +259,21 @@ public class ScenarioPlanningTest implements GraphPointBindings.Reader {
   }
 
   public record WindowInput(JsonNode request, JsonNode directory, AssetBindingSnapshot snapshot, String digest) {}
+
+  public record PowerInput(JsonNode request, JsonNode directory, MultiRoleSnapshot snapshot, String digest) {}
+
+  public static PowerInput powerInput(Map<String, String> installed, String revision) throws InterruptedException {
+    var fixture = new ScenarioPlanningTest();
+    fixture.digests.putAll(installed);
+    var request = (ObjectNode) fixture.request(Kind.POWER, "U01",
+        Map.of("inlet", "MPa", "outlet", "MPa", "temp", "℃", "power", "kW"), "P101", "P102");
+    request.put("expectedRevision", revision);
+    ((ObjectNode) request.get("selection")).put("snapshotDigest", fixture.snapshot.ref().contentDigest().value());
+    var selection = decode(request.get("selection").toString(), Selection.class);
+    var assets = ScenarioAssets.load(new GraphPointBindings(fixture), USER, SPACE, selection, Duration.ofSeconds(5));
+    assertTrue(assets.matchesPower(fixture.snapshot));
+    return new PowerInput(request, fixture.directory, fixture.snapshot, assets.bindingDigest());
+  }
 
   /** 联验只借用新表单的测点目录与请求生成器。单角色冻结正文从相同绑定产生，修订由建图回执指定。 */
   public static WindowInput windowInput(Map<String, String> installed, String revision) throws InterruptedException {

@@ -113,6 +113,7 @@ public final class ScenarioForms {
   static Edge sourceEdge(Kind kind) {
     return switch (kind) {
       case METER -> METER_EDGE;
+      case POWER -> new Edge("integral.in", new Endpoint("source", "out"), new Endpoint("integral", "in"));
       case ALARM -> ALARM_EDGE;
       case WINDOW -> SOURCE_EDGE;
       default -> throw new IllegalArgumentException("UNSUPPORTED_SOURCE");
@@ -120,6 +121,7 @@ public final class ScenarioForms {
   }
 
   static List<String> terminalNodes(Kind kind) {
+    if (kind == Kind.POWER) return List.of("integral");
     return kind == Kind.METER ? List.of("shift", "day") : List.of(kind == Kind.ALARM ? "count" : "equal");
   }
 

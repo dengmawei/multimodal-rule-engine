@@ -46,6 +46,7 @@ public final class RuntimeEventSession {
 
   public CodecRef alarmFormat(Key key) throws IOException { return formatOf(requirePlan(key, AlarmPlan.RULE)); }
   public CodecRef meterFormat(Key key) throws IOException { return formatOf(requirePlan(key, MeterPlan.RULE)); }
+  public CodecRef powerFormat(Key key) throws IOException { return formatOf(requirePlan(key, PowerPlan.RULE)); }
   public CodecRef format(Key key) throws IOException { return formatOf(requirePlan(key, EventPlan.RULE)); }
 
   private CodecRef formatOf(Key key) throws IOException {
@@ -76,7 +77,7 @@ public final class RuntimeEventSession {
 
   /** 事件计划共享同一命令、预算和恢复组。原请求仍完整保留用于幂等比较。 */
   private record Plan(Key key, Identity version, CodecRef format, Reserve window, AlarmChannel.Reserve alarm,
-                      MeterChannel.Reserve meter) {
+                      MeterChannel.Reserve meter, PowerChannel.Reserve power) {
     WorkerPreparation.IdentityProof host() { return key.host(); }
     WorkerPreparation.Command command() { return key.command(); }
   }
@@ -132,19 +133,24 @@ public final class RuntimeEventSession {
   public Prepared reserve(Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!format(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), request, null, null), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), request, null, null, null), request.compile(capabilities));
   }
 
   public Prepared reserve(AlarmChannel.Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!alarmFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), null, request, null), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), null, request, null, null), request.compile(capabilities));
   }
 
   public Prepared reserve(MeterChannel.Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!meterFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), null, null, request), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), null, null, request, null), request.compile(capabilities));
+  }
+  public Prepared reserve(PowerChannel.Reserve request) throws Exception {
+    var key = new Key(request.host(), request.command());
+    if (!powerFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    return reserve(new Plan(key, request.version(), request.format(), null, null, null, request), request.compile(capabilities));
   }
 
   private Prepared reserve(Plan request, OperatorPlanAdmission.Compiled admitted) throws Exception {
@@ -210,6 +216,7 @@ public final class RuntimeEventSession {
   public Prepared origins(Key key) throws IOException { return readOrigins(requirePlan(key, EventPlan.RULE)); }
   public Prepared alarmOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, AlarmPlan.RULE)); }
   public Prepared meterOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, MeterPlan.RULE)); }
+  public Prepared powerOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, PowerPlan.RULE)); }
 
   private Prepared readOrigins(Key key) throws IOException {
     synchronized (ledger) {
@@ -220,6 +227,7 @@ public final class RuntimeEventSession {
   public Receipt release(Key key) throws Exception { return releasePlan(requirePlan(key, EventPlan.RULE)); }
   public Receipt releaseAlarm(Key key) throws Exception { return releasePlan(requirePlan(key, AlarmPlan.RULE)); }
   public Receipt releaseMeter(Key key) throws Exception { return releasePlan(requirePlan(key, MeterPlan.RULE)); }
+  public Receipt releasePower(Key key) throws Exception { return releasePlan(requirePlan(key, PowerPlan.RULE)); }
 
   private Receipt releasePlan(Key key) throws Exception {
     synchronized (ledger) {

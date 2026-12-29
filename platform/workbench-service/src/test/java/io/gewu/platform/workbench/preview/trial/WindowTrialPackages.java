@@ -44,18 +44,22 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   WindowTrialPackages(Path root, boolean installedSource) throws Exception {
-    this(root, installedSource, false);
+    this(root, installedSource, null);
+  }
+
+  WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory) throws Exception {
+    this(root, installedSource, powerDirectory, false);
   }
 
   static WindowTrialPackages alarm(Path root) throws Exception {
-    return new WindowTrialPackages(root, true, true);
+    return new WindowTrialPackages(root, true, null, true);
   }
 
   static final Set<String> ALARM_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME", "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP");
 
-  private WindowTrialPackages(Path root, boolean installedSource, boolean alarm) throws Exception {
+  private WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory, boolean alarm) throws Exception {
     this.root = root;
     if (alarm) {
       var modules = List.of("sustained-alarm", "condition-routing", "sustained-alarm", "event-count", "event-count");
@@ -63,14 +67,11 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
       for (int i = 0; i < names.size(); i++)
         install(Path.of("../operator-examples", modules.get(i), "target/packages", names.get(i) + "-1.0.0.zip"),
             io.gewu.platform.plan.AlarmPlan.TYPES.get(i));
+    } else if (powerDirectory != null) {
+      for (var name : List.of("power-reading", "power-integral"))
+        install(powerDirectory.resolve("gewu-" + name + "-1.0.0.zip"), "gewu.industrial." + name);
     } else {
-      if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
-          WindowSourceDirectory.TYPE);
-      else install(sourcePackage(), WindowReadingSource.TYPE);
-      for (var name : List.of("window-statistics", "same-window")) {
-        install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
-            "gewu.industrial." + name);
-      }
+      installWindow(installedSource);
     }
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/internal/package-planning/spaces/plant/nodes", this::reply);
@@ -78,6 +79,16 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     settings.setProperty("package-service-url", "http://127.0.0.1:" + server.getAddress().getPort());
     client = new HttpPackagePlanningClient(new PackageServiceLocator(settings, null), SERVICE, Duration.ofSeconds(30));
     server.start();
+  }
+
+  private void installWindow(boolean installedSource) throws Exception {
+    if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
+        WindowSourceDirectory.TYPE);
+    else install(sourcePackage(), WindowReadingSource.TYPE);
+    for (var name : List.of("window-statistics", "same-window")) {
+      install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
+          "gewu.industrial." + name);
+    }
   }
 
   public void close() { server.stop(0); }
