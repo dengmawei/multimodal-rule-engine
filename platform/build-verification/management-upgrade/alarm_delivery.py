@@ -1,4 +1,5 @@
 """告警责任迁移专项。只访问本轮临时库，不执行生产接管或旧审计补发。"""
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -64,6 +65,42 @@ ROWS = (
 )
 
 
+def evidence_samples():
+    """在读库前独立构造三个时点的不可变预期。只模拟正文分段和格式标记，不生成业务证明。"""
+    snapshots = [ROWS]
+    body = ROWS[2][-1]
+    for revision, kind in ((3, "RESERVE"), (4, "CONFIRM")):
+        # JSON 字段内的换行必须转义，两个紧凑段之间才是真正的 LF。保留首段的高精度原文。
+        action = json.dumps({"kind": kind, "cluster": "中文\n集群", "attempt": "sample-1"},
+                            ensure_ascii=False, separators=(",", ":"))
+        body += "\n" + action
+        header = json.dumps({"prefix": {"entries": 3, "committed": 1, "evidenceFormat": "alarm-lines-v1"}},
+                            separators=(",", ":"))
+        head = (*ROWS[0][:5], ROWS[0][5] + revision - 2, *ROWS[0][6:9], header)
+        detail = (*ROWS[2][:5], revision, *ROWS[2][6:9], body)
+        snapshots.append((head, ROWS[1], detail, ROWS[3]))
+    return tuple(snapshots)
+
+
+SNAPSHOTS = evidence_samples()
+
+
+def check_snapshot(rows, expected):
+    """先定位原行，再核实样本完整性。只有完整旧快照才允许归类为少一次动作。"""
+    check(len(rows) == len(expected), "alarm row count")
+    for row, original in zip(rows, expected):
+        check(row[:5] == original[:5] and row[6:9] == original[6:9], "alarm identity")
+    revision = rows[2][5]
+    check(revision in (2, 3, 4), "alarm revision")
+    original = SNAPSHOTS[revision - 2]
+    check(rows[0][-1] == original[0][-1], "alarm header format")
+    check(rows[2][-1] == original[2][-1], "alarm body bytes")
+    check(rows == original, "alarm damaged snapshot")
+    if revision + 1 == expected[2][5]:
+        raise RowMismatch("missing RESERVE" if revision == 2 else "missing CONFIRM")
+    check(rows == expected, "alarm snapshot differs")
+
+
 def verify_copy(cursor, *, alarms=None):
     # 先核实三类历史原件，缺少计算意向或租约不能冒充告警责任缺失。
     verify(cursor, "control", upgraded=True, pending=True)
@@ -73,8 +110,52 @@ def verify_copy(cursor, *, alarms=None):
             raise RowMismatch(table)
     if alarms is not None:
         cursor.execute("SELECT * FROM managed_alarm_delivery ORDER BY partition_digest, entry_no")
-        if tuple(cursor.fetchall()) != alarms:
+        rows = tuple(cursor.fetchall())
+        if rows != alarms:
             raise RowMismatch(TABLE)
+        return rows
+
+
+def read_snapshot(cursor, expected):
+    rows = verify_copy(cursor, alarms=expected)
+    check_snapshot(rows, expected)
+    # 独立核对存储字节，防止字符集转换或 JSON 重编码掩盖换行和转义差异。
+    cursor.execute("SELECT entry_no, CONVERT(HEX(entry_body) USING ascii) FROM managed_alarm_delivery "
+                   "ORDER BY partition_digest, entry_no")
+    raw = tuple((row[1], row[-1].encode("utf-8").hex().upper()) for row in expected)
+    check(tuple(cursor.fetchall()) == raw, "alarm stored bytes")
+    return rows
+
+
+def exercise_snapshots(cursor, backups, empty):
+    # 当前库为已经恢复且跑过约束反例的修订 2 副本。每个时点从同一 V048 空账另建，不修改旧副本。
+    prior = read_snapshot(cursor, ROWS)
+    results = []
+    for expected, action in zip(SNAPSHOTS[1:], ("RESERVE", "CONFIRM")):
+        revision = expected[2][5]
+        source = f"control_alarm_revision_{revision}"
+        backups.restore(cursor, source, empty)
+        verify_copy(cursor, alarms=())
+        for row in expected:
+            insert(cursor, TABLE, row)
+        read_snapshot(cursor, expected)
+        retained = backups.capture(cursor, source)
+        backups.restore(cursor, source + "_copy", retained)
+        restored = read_snapshot(cursor, expected)
+        check(backups.capture(cursor, source)[1] == retained[1], "alarm snapshot original modified")
+
+        # 前一份完整备份按其自身摘要恢复成功，仍须对照独立留存的最新预期检查证据尾部。
+        try:
+            check_snapshot(prior, expected)
+        except RowMismatch as error:
+            if error.args != ("missing " + action,):
+                raise
+        else:
+            raise AssertionError("obsolete alarm snapshot accepted")
+        results.append(dict(revision=revision, backup=retained[1], body=digest(restored[2][-1].encode("utf-8")),
+                            lf=restored[2][-1].count("\n"), previousMissing=action))
+        prior = restored
+    return results
 
 
 def reject_stale_copy(cursor):
@@ -141,9 +222,10 @@ def exercise(cursor, backups, source, migration):
         apply(cursor, [migration])
         table_count(cursor, 80)
         verify_copy(cursor, alarms=())
-        return backups.capture(cursor, schema)[1]
+        return backups.capture(cursor, schema)
 
-    empty = upgrade(seeded)
+    empty_backup = upgrade(seeded)
+    empty = empty_backup[1]
     for row in ROWS:
         insert(cursor, TABLE, row)
     verify_copy(cursor, alarms=ROWS)
@@ -157,15 +239,17 @@ def exercise(cursor, backups, source, migration):
     verify_copy(cursor, alarms=ROWS)
     restored = backups.capture(cursor, preserved)[1]
     check(restored == retained[1], "constraint probes modified copy")
+    evidence = exercise_snapshots(cursor, backups, empty_backup)
 
     # 从带意向、租约和旧审计的同一备份重升。结构和旧数据一致，唯独没有切版后的告警责任。
     stale = "control_alarm_stale"
     backups.restore(cursor, stale, before)
     verify_copy(cursor)
-    repeated = upgrade(stale)
+    repeated = upgrade(stale)[1]
     check(repeated == empty, "alarm upgrade drift")
     missing = reject_stale_copy(cursor)
     check(backups.capture(cursor, seeded)[1] == retained[1], "alarm original modified")
     cursor.execute(f"USE {source}")
     return dict(v047=before[1], v048=empty, repeatFromBackup=repeated, retained=retained[1], restored=restored,
-                states=[row[4] for row in ROWS], rejected=rejected, staleBackupRejectedFor=missing)
+                states=[row[4] for row in ROWS], rejected=rejected, staleBackupRejectedFor=missing,
+                evidenceSnapshots=evidence)
