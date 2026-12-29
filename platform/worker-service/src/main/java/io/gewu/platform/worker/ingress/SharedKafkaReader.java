@@ -71,6 +71,32 @@ public final class SharedKafkaReader implements AutoCloseable {
     }
   }
 
+  /** 在唤醒之后核实物理追加前沿。未决事务、已追加未接管或来源漂移均不能用空读掩盖。 */
+  public boolean settled(Request request, long endExclusive) {
+    var cursor = request.cursor();
+    if (!key.equals(cursor.key()) || cursor.from() > endExclusive)
+      throw new SecurityException("INGRESS_SCOPE_MISMATCH");
+    request.check();
+    requireOrigin();
+    var partition = new TopicPartition(topic, cursor.partition());
+    long stable = consumer.endOffsets(List.of(partition), Duration.ofSeconds(5)).get(partition);
+    long high;
+    try {
+      request.check();
+      high = admin.listOffsets(Map.of(partition, org.apache.kafka.clients.admin.OffsetSpec.latest()))
+          .partitionResult(partition).get(5, java.util.concurrent.TimeUnit.SECONDS).offset();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("INGRESS_FRONTIER_INTERRUPTED", e);
+    } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+      throw new IllegalStateException("INGRESS_FRONTIER_UNKNOWN", e);
+    }
+    requireOrigin();
+    request.check();
+    if (stable < cursor.from() || high < stable) throw new IllegalStateException("INGRESS_FRONTIER_CONFLICT");
+    return Math.min(high, endExclusive) == cursor.from();
+  }
+
   private void requireOrigin() {
     if (!key.stream().ref().sourceInstanceId().equals(KafkaPointReader.sourceIdentity(admin, topic)))
       throw new IllegalStateException("SOURCE_INSTANCE_CHANGED");

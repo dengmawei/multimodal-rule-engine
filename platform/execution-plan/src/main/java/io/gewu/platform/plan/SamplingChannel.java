@@ -14,7 +14,27 @@ public final class SamplingChannel {
   public record Storage(String spaceId, String runId, String planFingerprint, String clusterId,
                         String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
                         String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Long endOffsetExclusive) {
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Long endOffsetExclusive,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean resident,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String validitySourceKey) {
+    public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
+                   String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
+                   String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
+                   Long endOffsetExclusive, Boolean resident) {
+      this(spaceId, runId, planFingerprint, clusterId, sourceTopic, sourcePartition, startOffset, journalTopic,
+          journalId, validMillis, subscriber, maxRecords, reserveBytes, endOffsetExclusive, resident, null);
+    }
+
+    public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
+                   String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
+                   String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
+                   Long endOffsetExclusive) {
+      this(spaceId, runId, planFingerprint, clusterId, sourceTopic, sourcePartition, startOffset, journalTopic,
+          journalId, validMillis, subscriber, maxRecords, reserveBytes, endOffsetExclusive, null);
+    }
+
+    public boolean continuous() { return Boolean.TRUE.equals(resident); }
+
     /** 未批准结束位点时保持一次接管，原序列化字节及其他图的截止证明不变。 */
     public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
                    String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
@@ -27,9 +47,13 @@ public final class SamplingChannel {
       List.of(new Identity(spaceId), new Identity(runId), new PackageDigest(planFingerprint),
           clusterId, sourceTopic, journalTopic, journalId);
       if (sourceTopic.equals(journalTopic) || sourcePartition < 0 || startOffset < 0 || validMillis < 1
+          || Boolean.TRUE.equals(resident) && endOffsetExclusive == null
           || endOffsetExclusive != null && endOffsetExclusive <= startOffset
           || maxRecords < 1 || maxRecords > 32 || reserveBytes < 1048576)
         throw new IllegalArgumentException("INVALID_CHANNEL");
+      if (validitySourceKey != null && (!Boolean.TRUE.equals(resident) || subscriber != null
+          || !validitySourceKey.matches("[0-9a-f]{64}")))
+        throw new IllegalArgumentException("INVALID_VALIDITY_SCOPE");
       if (subscriber != null && new Identity(subscriber).value().equals(runId))
         throw new IllegalArgumentException("INDEPENDENT_SUBSCRIBER_REQUIRED");
     }
@@ -56,12 +80,23 @@ public final class SamplingChannel {
     }
 
     public Start next(Result prior) {
-      if (segment == null || !digest().equals(prior.request()) || prior.unresolved() < 0
+      if (storage.continuous() || segment == null || !digest().equals(prior.request()) || prior.unresolved() < 0
           || prior.nextOffset() < segment.from() || prior.nextOffset() > storage.endOffsetExclusive()
           || segment.drain() && prior.nextOffset() != segment.from())
         throw new IllegalArgumentException("CHANNEL_RECEIPT_MISMATCH");
       return new Start(host, receipt, storage, writers, outputs, until,
           new Segment(Math.incrementExact(segment.number()), prior.nextOffset(), prior.unresolved() != 0));
+    }
+
+    /** 代次只标识本次会话。写权仍逐分区、逐交付租约核发。新代只能从已关账的原位置重开。 */
+    public Start reopen(Resident stopped) {
+      if (!storage.continuous() || !digest().equals(stopped.request()) || stopped.phase() != Phase.STOPPED
+          || stopped.generation() != segment.number() || stopped.nextOffset() == null
+          || stopped.nextOffset() < segment.from() || stopped.nextOffset() > storage.endOffsetExclusive())
+        throw new IllegalArgumentException("CHANNEL_PREFIX_MISMATCH");
+      return new Start(host, receipt, storage, writers, outputs, until,
+          new Segment(Math.incrementExact(segment.number()), stopped.nextOffset(),
+              stopped.nextOffset().equals(storage.endOffsetExclusive())));
     }
 
     public long deliveryEpoch(Writer writer) {
@@ -129,6 +164,35 @@ public final class SamplingChannel {
   public record Stage(Boundary head, long next, Evidence evidence) {}
   public record Effect(String target, String operation, String effect, String attempt,
                        String payloadDigest, long elapsedNanos, int confirmed) {}
+  /** 仅供固定 Worker 与控制端核账。来源位点来自入口原批，责任来自独立交付日志。 */
+  public record Settlement(String target, String revision, Boundary scanned, int pending,
+                           int inFlight, long confirmed) {}
+  public record Seal(PartitionCommit.Boundary ingress, Long lastOffset, List<Settlement> deliveries) {
+    public Seal { deliveries = List.copyOf(deliveries); }
+  }
+  public record ResidentReceipt(Resident view, Seal seal,
+      @JsonInclude(JsonInclude.Include.NON_NULL) SamplingValidity.Report validity) {
+    public ResidentReceipt(Resident view, Seal seal) { this(view, seal, null); }
+  }
+
+  public enum Phase { STARTING, READY, DRAINING, COMPLETED, STOPPING, STOPPED, FAILED }
+  public enum Action { START, READ, QUIESCE, REOPEN, VALIDITY }
+  public record Destination(String target, String revision, int backlog, long bytes, int inFlight,
+                            int active, int unknown, long confirmed, long oldestMillis, boolean blocked) {}
+  /** 只投影独立订阅已持久接管的切点和观察状态，原文、写权和业务值不出 Worker。 */
+  public record Point(long position, String initial, String state, String sampleTime, long observed) {}
+  public record Resident(PackageDigest request, long generation, Phase phase, Long readyAt, long observed,
+                         Long nextOffset, long emptyPolls, List<Stage> stages,
+                         List<Destination> targets, Point point) {
+    public Resident {
+      Objects.requireNonNull(request);
+      Objects.requireNonNull(phase);
+      stages = List.copyOf(stages);
+      targets = List.copyOf(targets);
+      if (generation <= 0 || emptyPolls < 0 || stages.stream().anyMatch(s -> s.evidence() != null))
+        throw new IllegalArgumentException("CHANNEL_RECEIPT_MISMATCH");
+    }
+  }
   public record Result(PackageDigest request, long nextOffset, List<Stage> stages, List<Effect> effects,
                        Long subscribed, List<String> values, int unresolved, long started, long observed,
                        List<Lane> lanes) {

@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 同一固定会话的计算资源归原命令槽管理。容量独立扣减，预留不创建写者。 */
-public final class RuntimeSamplingSession {
+public final class RuntimeSamplingSession implements AutoCloseable {
   public record Limits(int slots, long stateBytes, long timers, long recoveryBytes) {
     public Limits {
       if (slots <= 0 || stateBytes <= 0 || timers < 0 || recoveryBytes <= 0)
@@ -32,6 +32,7 @@ public final class RuntimeSamplingSession {
   private final Map<String, Held> held = new ConcurrentHashMap<>();
   private final Set<String> released = new HashSet<>();
   private final RuntimeEventSession events;
+  private final ResidentPool residents;
 
   public RuntimeEventSession events() { return events; }
 
@@ -43,6 +44,13 @@ public final class RuntimeSamplingSession {
   RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
                          Limits limits, Set<String> capabilities, RuntimeAccess.Control remote,
                          java.time.Clock meterClock) {
+    this(ledger, workspace, materials, limits, capabilities, remote, meterClock, 0);
+  }
+
+  public RuntimeSamplingSession(PreparationLedger ledger, Path workspace, PackageMaterialClient materials,
+                                Limits limits, Set<String> capabilities, RuntimeAccess.Control remote,
+                                java.time.Clock meterClock, int residentThreads) {
+    this.residents = new ResidentPool(residentThreads);
     this.ledger = ledger;
     this.workspace = workspace;
     this.materials = materials;
@@ -72,6 +80,8 @@ public final class RuntimeSamplingSession {
     volatile boolean active;
     volatile SamplingChannel.Start dispatched;
     volatile SamplingPump running;
+    volatile ResidentJob resident;
+    final ResidentPool.Admission admission = residents.new Admission();
     volatile SamplingChannel.Result result;
     SamplingPump.Checkpoint checkpoint;
 
@@ -93,6 +103,7 @@ public final class RuntimeSamplingSession {
       // 先撤销本地入口，再等分区停稳。清理失败时继续占用预算，不允许新请求覆盖。
       active = false;
       ready = false;
+      if (resident != null) resident.release();
       resource.close();
       held.remove(receipt.commandId(), this);
       released.add(receipt.commandId());
@@ -230,7 +241,8 @@ public final class RuntimeSamplingSession {
         require(receipt);
         return item.graph;
       } catch (Exception | LinkageError | AssertionError failure) {
-        item.ready = false;
+        item.active = false;
+        if (item.resident == null) item.ready = false;
         throw failure;
       }
     }
@@ -277,14 +289,78 @@ public final class RuntimeSamplingSession {
     }
   };
 
+  /** 只接受控制端登记的完整原派发。查证和停领不能启动，旧代晚到不能影响新代。 */
+  public SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingPump.Local local,
+                                                  SamplingChannel.Action action) {
+    var item = require(start.receipt());
+    if (action == SamplingChannel.Action.VALIDITY || !start.storage().continuous()
+        || !item.request.host().equals(start.host())
+        || start.until() <= System.currentTimeMillis()
+        || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
+      throw new SecurityException("WORKER_SESSION_DENIED");
+    remote.segment(start);
+
+    synchronized (item) {
+      require(start.receipt());
+      item.admission.check(start);
+      var prior = item.resident;
+      if (prior != null && start.equals(item.dispatched)) {
+        if (action == SamplingChannel.Action.QUIESCE) prior.stop();
+        return prior.receipt();
+      }
+      if (action == SamplingChannel.Action.READ || action == SamplingChannel.Action.QUIESCE)
+        throw new IllegalStateException("CHANNEL_RESULT_UNKNOWN");
+
+      SamplingPump.Checkpoint checkpoint;
+      if (action == SamplingChannel.Action.START && prior == null && item.dispatched == null
+          && start.segment().number() == 1) {
+        checkpoint = null;
+      } else if (action == SamplingChannel.Action.REOPEN && prior != null
+          && item.dispatched.reopen(prior.read()).equals(start)) {
+        checkpoint = prior.stopped();
+      } else throw new IllegalStateException("CHANNEL_GENERATION_CONFLICT");
+
+      int targets = Math.toIntExact(start.writers().stream().filter(w -> w.deliveryEpoch() > 0).count());
+      // 与父槽关闭仅互斥本地安装。实际取包、日志接管和回调不在账本锁中执行。
+      synchronized (ledger) {
+        require(start.receipt());
+        var group = item.admission.accept(start, targets);
+        var job = new ResidentJob(start, group);
+        item.resident = job;
+        item.dispatched = start;
+        job.launch(() -> {
+          require(start.receipt());
+          remote.segment(start);
+          if (checkpoint != null) {
+            item.active = false;
+            item.graph.detach();
+          }
+          return new SamplingPump(this, workspace, local, item.request, item.routes, start, checkpoint);
+        });
+        return job.receipt();
+      }
+    }
+  }
+
+  @Override public void close() throws InterruptedException {
+    held.values().forEach(item -> {
+      var job = item.resident;
+      if (job != null) job.stop();
+    });
+    residents.close();
+  }
+
   /** 接管只锁本次运行，父槽撤销经实时回调生效。未知结果只保留原派发，不重新开写者。 */
   public SamplingChannel.Result advance(SamplingChannel.Start start, SamplingPump.Local local) throws Exception {
+    if (start.storage().continuous()) throw new SecurityException("WORKER_SESSION_DENIED");
     var item = require(start.receipt());
     synchronized (item) {
       require(start.receipt());
       if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
           || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
         throw new SecurityException("WORKER_SESSION_DENIED");
+      item.admission.check(start);
+      if (item.resident != null) throw new SecurityException("WORKER_SESSION_DENIED");
       if (start.segment() != null) remote.segment(start);
       if (item.dispatched != null) {
         if (item.result == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
@@ -319,7 +395,7 @@ public final class RuntimeSamplingSession {
   /** 原派发的只读查证。不抢占执行锁，不启动泵，未到、在途或关账失败均没有可签收结果。 */
   public Optional<SamplingChannel.Result> completed(SamplingChannel.Start start) {
     var item = require(start.receipt());
-    if (start.segment() == null || !item.request.host().equals(start.host())
+    if (start.storage().continuous() || start.segment() == null || !item.request.host().equals(start.host())
         || start.until() <= System.currentTimeMillis()
         || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
       throw new SecurityException("WORKER_SESSION_DENIED");
@@ -354,6 +430,12 @@ public final class RuntimeSamplingSession {
 
   private SamplingChannel.Snapshot empty(SamplingChannel.Start start) {
     return new SamplingChannel.Snapshot(start.digest(), 0, System.currentTimeMillis(), List.of());
+  }
+
+  void checkValidity(SamplingChannel.Start start) {
+    require(start.receipt());
+    remote.segment(start);
+    require(start.receipt());
   }
 
   public RuntimeAccess.Control control() { return control; }

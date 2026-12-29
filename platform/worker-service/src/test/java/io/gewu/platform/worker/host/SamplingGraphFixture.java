@@ -144,11 +144,18 @@ public final class SamplingGraphFixture implements AutoCloseable {
 
   public RuntimeSamplingSession prepare(io.gewu.platform.worker.application.PreparationLedger ledger,
       io.gewu.platform.worker.commit.RuntimeAccess.Control control, RuntimeSamplingSession.Limits limits) throws Exception {
+    return prepare(ledger, control, limits, 0);
+  }
+
+  public RuntimeSamplingSession prepare(io.gewu.platform.worker.application.PreparationLedger ledger,
+      io.gewu.platform.worker.commit.RuntimeAccess.Control control, RuntimeSamplingSession.Limits limits,
+      int residentThreads) throws Exception {
     var client = materials();
     var loader = new PassiveOperatorLoader(root, client, null, ledger.identity().sdkDigest());
     ledger.prepare(command.commandId(), command.sessionId(), command.runId(), command.digest(), () -> loader.open(command));
     ledger.prepareUnits(command);
-    return new RuntimeSamplingSession(ledger, root, client, limits, CAPS, control);
+    return new RuntimeSamplingSession(ledger, root, client, limits, CAPS, control,
+        java.time.Clock.systemUTC(), residentThreads);
   }
 
   public SamplingGraph open(int epoch) throws Exception {

@@ -144,9 +144,10 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
   }
 
   private void verifyBinding(Admin admin) throws InterruptedException, ExecutionException, TimeoutException {
+    var description = admin.describeTopics(List.of(log.topic())).topicNameValues().get(log.topic()).get(15, SECONDS);
     if (!binding.clusterId().equals(admin.describeCluster().clusterId().get(15, SECONDS))
-        || !binding.topicId().equals(admin.describeTopics(List.of(log.topic())).topicNameValues()
-            .get(log.topic()).get(15, SECONDS).topicId())) {
+        || !binding.topicId().equals(description.topicId())
+        || description.partitions().stream().noneMatch(row -> row.partition() == log.partition())) {
       throw new IllegalStateException("JOURNAL_REPLACED");
     }
 

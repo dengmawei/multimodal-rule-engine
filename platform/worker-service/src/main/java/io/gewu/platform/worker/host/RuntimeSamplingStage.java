@@ -252,7 +252,9 @@ public final class RuntimeSamplingStage {
 
     // 任何未知结果都要求隔离写者并按原意向重开。不得用下一次轮询代替原尝试查证。
     stopped = true;
+    long submitting = System.currentTimeMillis();
     var after = binding.journal().append(frame, state, target -> binding.archive().read(target.payloadDigest()));
+    if (probe != null) probe.submitted(after, submitting);
     if (binding.delivery() != null) scan(after.head());
     installed = after;
     image = candidate;

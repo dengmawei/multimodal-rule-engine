@@ -74,7 +74,8 @@ public class PreparationConfiguration {
     var capabilities = env.getRequiredProperty("gewu.worker-preparation.point-capabilities");
     if (capabilities.isBlank()) throw new IllegalArgumentException("GRAPH_CAPABILITY_MISMATCH");
     return new RuntimeSamplingSession(ledger, local.workspace(), materials, limits,
-        Set.of(capabilities.split(",")), client);
+        Set.of(capabilities.split(",")), client, java.time.Clock.systemUTC(),
+        env.getProperty("gewu.worker-runtime.resident-threads", Integer.class, 0));
   }
 
   @Bean
