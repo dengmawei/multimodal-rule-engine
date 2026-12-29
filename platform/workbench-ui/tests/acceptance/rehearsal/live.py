@@ -386,7 +386,6 @@ def run():
                     service.exercise(env)
             env.audit()
             if hasattr(env, "browser_failure"):
-                write(args.output / "failed.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
                 raise env.browser_failure
             print(segment_host.verify(env.facts) if args.segments else verify(env.facts))
         finally:
@@ -406,12 +405,19 @@ def run():
                         args.output / "segment-exchanges.json",
                         json.dumps(env.facts.get("segmentExchanges", [])) + "\n",
                     )
+                    write(
+                        args.output / "segment-clocks.json",
+                        json.dumps(env.facts.get("segmentClocks", [])) + "\n",
+                    )
+                # 清理或代理核对失败也不能把未完成的材料当成通过报告。
+                partial = args.output / "failed.json"
+                write(partial, json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
                 report = env.trace.finish(env.root, env.id)
         check(report["aligned"] and report["settled"], "sampling exchange mismatch")
         if args.segments:
             check(read_events(args.output) == env.facts["receiver"]["events"], "receiver changed at shutdown")
         name = "segmented.json" if args.segments else "service.json"
-        write(args.output / name, json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
+        partial.rename(args.output / name)
 
 
 if __name__ == "__main__":

@@ -592,6 +592,7 @@ class Host(unittest.TestCase):
             patch.object(segment_host, "provision"),
             patch.object(segment_host, "read_source", return_value=source),
             patch.object(segment_host, "receiver", side_effect=lambda _: receiver()),
+            patch.object(segment_host.time, "time_ns", return_value=data["input"][0]["append"] * 1_000_000),
             patch.object(segment_host.time, "sleep") as pause,
         ):
             if unknown is True:
@@ -642,6 +643,17 @@ class Host(unittest.TestCase):
         result = segment_host.replay_report(report, 21)
         self.assertEqual(result["httpMoveIntervals"]["uncertain"], [effect(1)["effect"]])
         self.assertIn("appliedAt", result["unverified"])
+        self.assertEqual(len(result["frozenObservation"]["byCutoff"]), 2)
+        for key, message in (("observation", "cutoff drift"), ("segmentClocks", "exchange clock")):
+            bad = deepcopy(data)
+            if key == "observation":
+                bad[key]["cutoffMs"] += 1
+            else:
+                bad[key][1]["startMs"] -= 1
+            report.write_text(json.dumps(bad))
+            with self.assertRaisesRegex(ValueError, message):
+                segment_host.replay_report(report)
+        report.write_text(json.dumps(data))
         other = receiver()["events"]
         other[0].update(beforeMoveMs=22)
         write_events(folder, other)

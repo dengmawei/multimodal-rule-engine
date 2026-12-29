@@ -192,6 +192,7 @@ def exercise(env, service):
     base = f"/api/control/spaces/{env.space}/rules/stage-planner-v1/managed-runs/{storage['runId']}"
     signed = env.facts["signed"]
     exchanges = env.facts["segmentExchanges"] = []
+    clocks = env.facts["segmentClocks"] = []
 
     def api(suffix, body=None):
         return service.call(port, token, base + suffix, body)
@@ -200,11 +201,15 @@ def exercise(env, service):
         method = "GET" if body is None else "POST"
         item = {"method": method, "path": path, "status": None}
         exchanges.append(item)
+        point = {"index": len(exchanges), "startMs": time.time_ns() // 1_000_000}
+        clocks.append(point)
         try:
             data = service.call(port, token, path, body)
         except service.ApiFailure as error:
             item.update(status=error.status, code=error.code)
             return error.status, {"code": error.code}
+        finally:
+            point["endMs"] = time.time_ns() // 1_000_000
         item.update(status=200, sha256=hashlib.sha256(canonical(data).encode()).hexdigest())
         return 200, data
 
@@ -241,6 +246,12 @@ def exercise(env, service):
             == "kafka." + storage["clusterId"] + "." + service.topic_instance(env, storage["sourceTopic"]),
             "source mismatch",
         )
+        # 首报前冻结同机观察截止。只按接收端原子移动区间归类，不作为命令时限或吞吐门槛。
+        start_ms = time.time_ns() // 1_000_000
+        observation = {"runId": storage["runId"], "startMs": start_ms, "cutoffMs": start_ms + 15_000}
+        with (env.tools.output / "observation.json").open("x", encoding="utf8") as file:
+            json.dump(observation, file)
+        env.facts["observation"] = observation
         provision(env, service, storage)
         segments = Segments(
             storage, env.facts["runtimePlan"], signed["atDecision"]["origins"], env.facts["input"]
@@ -330,6 +341,28 @@ def replay_report(path, cutoff=None):
     result = verify(data)
     events = read_events(path.parent)
     require(events == data["receiver"]["events"], "saved receiver evidence changed")
+    if "observation" in data or (path.parent / "observation.json").exists():
+        observation = json.loads((path.parent / "observation.json").read_bytes())
+        require(
+            data["observation"] == observation
+            and observation["runId"] == data["storage"]["runId"]
+            and observation["cutoffMs"] == observation["startMs"] + 15_000
+            and observation["startMs"] <= data["input"][0]["append"],
+            "cutoff drift",
+        )
+        clocks = data["segmentClocks"]
+        require(len(clocks) == len(data["segmentExchanges"]), "missing observation")
+        previous = observation["startMs"]
+        for i, row in enumerate(clocks, 1):
+            require(
+                row["index"] == i
+                and instant(row["startMs"]) and instant(row["endMs"])
+                and previous <= row["startMs"] <= row["endMs"],
+                "exchange clock",
+            )
+            previous = row["endMs"]
+        result["frozenObservation"] = at_cutoff(events, observation["cutoffMs"])
+        result["lastReadbackMs"] = previous
     if cutoff is not None:
         result["httpMoveIntervals"] = at_cutoff(events, cutoff)
     return result
