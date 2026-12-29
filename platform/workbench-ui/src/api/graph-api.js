@@ -214,7 +214,7 @@ export class GraphApi {
   pointVersions(graph,signal){
     return this.#versions(graph,signal,false);
   }
-  // 只读查证也可能读到纯审计版本。空目标不授予任何发布或启动能力。
+  // 受管场景的纯审计版本没有目标。发布与启动仍须核对原修订候选及控制准入。
   samplingVersions(graph,signal){
     return this.#versions(graph,signal,true);
   }

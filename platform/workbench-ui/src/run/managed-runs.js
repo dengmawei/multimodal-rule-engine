@@ -16,7 +16,7 @@ function operation(name){
   check(Object.hasOwn(operations,identity(name)));
   return name;
 }
-function path(api,rule,run){
+export function managedPath(api,rule,run){
   return '/api/control/spaces/'+identity(api.space)+'/rules/'+identity(rule)+'/managed-runs/'+identity(run);
 }
 
@@ -63,20 +63,20 @@ function receipt(value,request,original){
 }
 
 export async function currentManaged(api,rule,run,signal){
-  return status(await api.client.call(path(api,rule,run),'GET',null,signal));
+  return status(await api.client.call(managedPath(api,rule,run),'GET',null,signal));
 }
 
 export async function lookupManaged(api,rule,run,request,signal){
-  const url=path(api,rule,run)+'/commands/'+identity(request);
+  const url=managedPath(api,rule,run)+'/commands/'+identity(request);
   return receipt(await api.client.call(url,'GET',null,signal),request);
 }
 
-// 只消费宿主提供的原意向。当前没有发布者，查询页不从输入框、allowedOperations 或旧运行摘要生成确认。
+// 只消费宿主提供的原意向。查询页不从输入框、allowedOperations 或旧运行摘要生成确认。
 // 每次确认只发送一次。响应丢失时保留请求身份，后续只能 GET 原意向，不能重发或改号。
 export function managedConfirmation(api,prepared){
   exactFields(prepared,['space','rule','run','request','revision','operation','version','fingerprint']);
   const {space,rule,run,request,revision,operation:action,version,fingerprint}=prepared;
-  const url=path(api,rule,run)+'/commands/'+identity(request);
+  const url=managedPath(api,rule,run)+'/commands/'+identity(request);
   check(space===api.space);
   counter(revision);
   if(operation(action)==='REVOKE')check(version===null&&fingerprint===null);

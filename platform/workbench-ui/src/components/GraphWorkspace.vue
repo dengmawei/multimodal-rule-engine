@@ -3,6 +3,7 @@ import {checkpoint,localDraft,differences} from '../graph/local-draft.js';
 import RevisionDiff from '../shared/RevisionDiff.vue';
 import GraphCanvas from '../graph/GraphCanvas.vue';
 import PointLifecycle from '../graph/PointLifecycle.vue';
+import ScenarioLifecycle from '../graph/ScenarioLifecycle.vue';
 import PointPreflight from '../graph/outputs/PointPreflight.vue';
 import PointPreview from '../graph/PointPreview.vue';
 import SamplingTrial from '../graph/SamplingTrial.vue';
@@ -205,6 +206,8 @@ function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
 }
 const scenarioBusy=ref(false);
+// 仅在本空间画布内跨图对照来源，换会话即清除，不写入草稿。
+const sourceReference=ref('');
 const visibleError=computed(()=>['POWER_TARGET_UNAPPROVED','POWER_TARGET_VERSION_CHANGED','POWER_BINDING_CHANGED',
   'ALARM_TARGET_UNAPPROVED','ALARM_TARGET_VERSION_CHANGED','ALARM_BINDING_CHANGED']
   .includes(localError.value)?localError.value:state.value.error||localError.value);
@@ -1089,6 +1092,10 @@ onBeforeUnmount(()=>editor.discardPreview());
       :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
       :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @retarget="scenarioChange($event,null,true)" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <ScenarioLifecycle v-if="active&&access.graphWrite&&['PRESSURE','REALTIME','WINDOW','ALARM','POWER'].includes(draft?.editor.scenarioPlan?.selection.kind)"
+      :key="draft.graphId" :api="api" :state="state"
+      :reference="sourceReference" @reference="sourceReference=$event"
+      :enabled="canPlan&&!scenarioBusy&&!state.analyzing&&!review.issues.length"/>
     <CanvasTrial v-if="['WINDOW','ALARM','METER','POWER'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
     <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan&&draft.editor.scenarioPlan.selection.kind!=='POWER'
@@ -1288,7 +1295,7 @@ onBeforeUnmount(()=>editor.discardPreview());
         <PointPreflight v-if="needsPointCheck" :draft="draft" :active="active" :api="api"
           :fingerprint="hasPlan?.planFingerprint" @decision="pointDecision=$event" @locate="canvas.locate($event)"/>
         <PointLifecycle :result-rule="resultRule" :analysis="state.analysis"
-            v-if="resultRule||graph.nodes.some(n=>n.operatorType==='gewu.member.association')"
+            v-if="!draft.editor.scenarioPlan&&(resultRule||graph.nodes.some(n=>n.operatorType==='gewu.member.association'))"
             :key="draft.graphId" ref="lifecycle" :api="api" :draft="draft" :active="active"
             :fingerprint="hasPlan?.planFingerprint" :dirty="state.dirty" :point-ready="pointReady"/>
         <template v-if="state.analysisCurrent&&state.analysis.plan">

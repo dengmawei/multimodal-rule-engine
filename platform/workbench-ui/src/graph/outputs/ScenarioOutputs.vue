@@ -75,7 +75,8 @@ function apply(){
       <span>已应用 {{scope.targets.length}} 项</span>
       <button class="text-button" :disabled="malformed||loading" @click="refresh">重读目标目录</button>
     </div>
-    <p>仅保存发布意图。预检核对目标与绑定修订，写权、防环、可靠性及实际交付待宿主核准。不可试算或运行。</p>
+    <p v-if="['PRESSURE','REALTIME'].includes(scope.selection.kind)">选择末端输出和同组目标，按仅定稿映射字段。应用并保存后，在正式运行区核对原修订、写权与依赖。</p>
+    <p v-else>此处仅保存编辑意图，不能改变原图审计终点或授予外发权限。</p>
     <p v-if="error" role="alert">{{error}}</p>
     <p v-for="d in diagnostics" :key="d.fieldPath" role="alert">{{d.code}} · {{d.fieldPath}} · 请核对目标授权与修订</p>
     <fieldset :disabled="blocked">
