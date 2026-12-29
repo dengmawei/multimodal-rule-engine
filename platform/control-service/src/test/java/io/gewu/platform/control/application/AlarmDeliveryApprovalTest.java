@@ -87,6 +87,39 @@ class AlarmDeliveryApprovalTest {
     assertThrows(SecurityException.class, () -> AlarmDispatch.requireCallback(start, alarm, null, 7L, moved.digest()));
   }
 
+  /** 只检查登记前候选，不构造已提交证明。 */
+  private RuntimeCommit candidate(Writer writer, List<RuntimeCommit.Target> targets, PackageDigest handoff) {
+    var group = new BusinessKey(id("groups"), delivery.groupId());
+    var rows = new ArrayList<RuntimeCommit.Result>();
+    var routes = new ArrayList<Handoff>();
+    for (int i = 0; i < targets.size(); i++) {
+      rows.add(new RuntimeCommit.Result(writer.origin().partition().stageId(), id("out"), id("envelope-" + i),
+          new Revision("1"), 1000, 1001L, List.of(targets.get(i))));
+      routes.add(new Handoff(0, id("mapping"), id("p0"), group, handoff));
+    }
+    return new RuntimeCommit(2, writer.origin(), writer.epoch(), writer.permit(), 1,
+        List.of(new Input(id("input"), 0, 1, digest("input"))), writer.format(), digest("state"), List.of(),
+        List.of(new Calculation(group, null, id("trigger"), rows)), routes);
+  }
+
+  @Test void onlyOneOriginalMappingPayloadCanOwnEachAlarmResponsibility() {
+    var bound = start(writers(2), delivery);
+    var writer = bound.deliveryWriter();
+    var payload = digest("alarm-event");
+    var event = id(digest("event").value());
+    var targetRow = new RuntimeCommit.Target(target.targetId(), target.bindingRevision(), event, payload);
+    var original = candidate(writer, List.of(targetRow), payload);
+    AlarmDispatch.requireCallback(bound, writer.authority(), original, null, null);
+    assertThrows(SecurityException.class, () -> start(writers(-1), null).requireTargets(original));
+    for (var bad : List.of(
+        candidate(writer, List.of(targetRow, targetRow), payload),
+        candidate(writer, List.of(targetRow), digest("other")),
+        candidate(bound.writers().get(4), List.of(targetRow), payload),
+        candidate(writer, List.of(new RuntimeCommit.Target(id("other"), target.bindingRevision(), event, payload)), payload),
+        candidate(writer, List.of(new RuntimeCommit.Target(target.targetId(), new Revision("3"), event, payload)), payload)))
+      assertThrows(SecurityException.class, () -> bound.requireTargets(bad));
+  }
+
   @Test void lostBoundResponseNeverDispatchesAgain() {
     var bound = start(writers(2), delivery);
     var audit = start(writers(-1), null);
