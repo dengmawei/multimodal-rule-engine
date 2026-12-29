@@ -7,7 +7,8 @@ from copy import deepcopy
 from pathlib import Path
 
 from check import cell, matrix
-from source import RATE, SECOND, curve, due, payload, reference
+from same_source import reference
+from source import RATE, SECOND, curve, due, payload
 
 EVIDENCE = Path(__file__).resolve().parents[2] / "review/rehearsal"
 

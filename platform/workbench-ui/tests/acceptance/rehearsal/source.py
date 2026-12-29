@@ -14,10 +14,10 @@ from confluent_kafka.admin import AdminClient, NewTopic
 
 SUPPORT = Path(__file__).resolve().parents[4] / "build-support/local-integration"
 sys.path[:0] = [str(SUPPORT), str(SUPPORT / "pump-samples/v2")]
-import reference
 from capacity_calibration import RATE, SECOND, payload, schedule
 from fixture import Environment, check
 from messaging import consume, start_broker
+from same_source import feed
 
 
 def due(mode, second):
@@ -43,17 +43,16 @@ def readback(config, topic, size, expected):
 
 def shared(config, topic, mode):
     # 只把四点原报写入 Kafka。时钟、覆盖凭据与边界归属由独立预期复算器另行处理。
-    data = reference.load("two-minutes")
-    actions = [a for a in reference.replay(data, mode) if a["action"] == "sample"]
-    records = [json.dumps(a, separators=(",", ":")).encode() for a in actions]
-    check(len(records) == 50 and [a["sample"] for a in actions] == [n // 2 * 5 for n in range(50)], "boundary")
+    replay, records, rows = feed(mode)
+    actions = [a for a in replay if a["action"] == "sample"]
+    check(
+        len(records) == 50 and [a["sample"] for a in actions] == [n // 2 * 5 for n in range(50)], "boundary"
+    )
     writer = Producer(config)
     for raw in records:
         writer.produce(topic, raw, partition=1)
     check(writer.flush(15) == 0, "shared source")
     digest = readback(config, topic, 50, records.__getitem__)
-    rows = reference.calculate(data, mode)
-    reference.compare(reference.read_csv(reference.EXPECTED / "two-minutes.csv"), rows)
     return {
         "origin": mode,
         "topic": topic,
