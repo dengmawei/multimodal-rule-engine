@@ -5,6 +5,7 @@ import io.gewu.platform.json.RuntimeJsonCodec;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.PowerChannel.*;
 import io.gewu.platform.worker.commit.SchedulerKafka;
+import io.gewu.platform.worker.delivery.HttpTarget;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -92,6 +93,12 @@ class PowerHttpIT {
     Delivery delivery() {
       return new Delivery("graph", "1", target, PackageDigest.ofBytes(
           ("sample-http-receipt-v1\n" + origin + "/\nenergy").getBytes(UTF_8)));
+    }
+
+    /** 只连接本夹具启动的独立回环接收器。凭据不离开客户端装配边界。 */
+    HttpTarget lookupClient() {
+      var remote = new ResultDelivery.Target(target.targetId(), target.bindingRevision());
+      return new HttpTarget(remote, origin, secret, java.time.Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
     }
 
     SamplingPump.Local local(Map<String, Object> settings) {

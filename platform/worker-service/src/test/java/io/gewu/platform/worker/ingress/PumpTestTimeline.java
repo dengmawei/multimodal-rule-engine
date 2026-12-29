@@ -31,6 +31,12 @@ public final class PumpTestTimeline {
   public final IngressBranch alarm;
 
   public PumpTestTimeline(AssetBindingSnapshot assets, int partition, long first, long base, long validity) {
+    this(assets, partition, first, base, validity, assets.ref().groupId(), new Identity("test-timeline"));
+  }
+
+  /** 传入原计划的计数分支和运行范围。仍只有隔离测试时钟，不产生设备签章。 */
+  public PumpTestTimeline(AssetBindingSnapshot assets, int partition, long first, long base, long validity,
+                          Identity alarmBranch, Identity run) {
     this.partition = partition;
     this.first = first;
     this.base = base;
@@ -40,7 +46,7 @@ public final class PumpTestTimeline {
     var inputs = assets.members().stream().map(member -> new IngressBranch.Input(
         new Lane(partition, assets.bindings().get(member).deviceId()), List.of(assets.template().pointCode()))).toList();
     var group = assets.ref().groupId();
-    alarm = new IngressBranch(stream.ref(), group, group, Policy.STRICT, ProgressSource.VERIFIED_MARKER,
+    alarm = new IngressBranch(stream.ref(), alarmBranch, group, Policy.STRICT, ProgressSource.VERIFIED_MARKER,
         0, validity, inputs);
     var branches = new ArrayList<IngressBranch>();
     for (int i = 0; i < inputs.size(); i++) {
@@ -51,7 +57,6 @@ public final class PumpTestTimeline {
     windows = List.copyOf(branches);
     branches.add(alarm);
 
-    var run = new Identity("test-timeline");
     key = new Key(stream, assets.ref().contentDigest(), run);
     var address = new PartitionCommit.Partition(assets.ref().spaceId(), run, new Identity("v1"),
         new Identity("read"), new Identity("p0"));
