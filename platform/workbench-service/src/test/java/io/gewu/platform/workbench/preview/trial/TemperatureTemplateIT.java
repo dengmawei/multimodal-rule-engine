@@ -15,7 +15,6 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -24,7 +23,6 @@ import static io.gewu.platform.workbench.preview.trial.TrialReplayIT.AUTH;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 /** 仅用进程管道传递受控页面的工作台请求。模板和试算依据只能由被测应用生成。 */
 class TemperatureTemplateIT {
@@ -123,7 +121,8 @@ class TemperatureTemplateIT {
       var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
       var trials = new PointTrials(permissions, preparation, workbench, clock, scenarios::recordTrial);
       var controller = new GraphWorkbenchController(workbench, trials, scenarios, Optional.empty());
-      browser(MockMvcBuilders.standaloneSetup(controller).build(), write(Map.of("digests", packages.digests(), "other", other)));
+      WorkbenchBrowser.run(MockMvcBuilders.standaloneSetup(controller).build(), SPACE, "temperature-template-local",
+          write(Map.of("digests", packages.digests(), "other", other)), call -> {});
       assertEquals(2, reports.size());
       assertTrue(reports.values().stream().allMatch(Trial::passed));
       assertEquals(1, templates.size());
@@ -153,28 +152,6 @@ class TemperatureTemplateIT {
           read(write(scenarios.review(AUTH, SPACE, original, "1"))).at("/trial/reportId").asString());
       when(permissions.authorizeDebug(AUTH, SPACE, true)).thenThrow(new GraphException("FORBIDDEN", 403));
       assertEquals(403, assertThrows(GraphException.class, () -> scenarios.review(AUTH, SPACE, original, "1")).status());
-    }
-  }
-
-  private static void browser(MockMvc mvc, String catalog) throws Exception {
-    var process = new ProcessBuilder("node", "tests/acceptance/temperature-template-local.mjs")
-        .directory(Path.of("../workbench-ui").toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
-    try (var input = process.inputReader(UTF_8); var output = process.outputWriter(UTF_8)) {
-      output.write(catalog + "\n");
-      output.flush();
-      for (String line; (line = input.readLine()) != null;) {
-        var call = read(line);
-        if (call.has("failure")) fail(string(call, "failure"));
-        String path = string(call, "path");
-        assertTrue(path.startsWith("/api/workbench/spaces/" + SPACE + "/"));
-        var request = call.hasNonNull("body") ? post(path).contentType("application/json").content(write(call.get("body"))) : get(path);
-        var result = mvc.perform(request.header("Authorization", AUTH)).andReturn().getResponse();
-        output.write(write(Map.of("status", result.getStatus(), "json", read(result.getContentAsString(UTF_8)))) + "\n");
-        output.flush();
-      }
-      assertEquals(0, process.waitFor());
-    } finally {
-      process.destroyForcibly();
     }
   }
 }

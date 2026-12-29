@@ -205,6 +205,15 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     return result;
   }
 
+  /** 测试目录只投影已验证的原包，页面重读使用同一安装身份和代次。 */
+  List<Map<String, String>> catalog() {
+    return installed.values().stream().map(item -> Map.of(
+        "packageId", item.manifest().packageId(), "packageVersion", item.manifest().packageVersion(),
+        "operatorType", item.manifest().operatorType(), "packageDigest", item.binding().digest(),
+        "operationId", item.upload(), "catalogGeneration", Long.toString(item.binding().generation()),
+        "state", "AVAILABLE", "selection", "LISTED")).toList();
+  }
+
   GraphPackageBinding source() {
     if (installed.containsKey("gewu.industrial.counter-source")) return installed.get("gewu.industrial.counter-source").binding();
     if (installed.containsKey("alarm.sustained")) return installed.get("gewu.industrial.group-temperature-snapshot").binding();

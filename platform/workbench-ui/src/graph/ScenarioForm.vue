@@ -2,12 +2,13 @@
 import {computed,ref,shallowRef,watch} from 'vue';
 import {scenarios,managedSource} from './scenario-plan.js';
 import {configForPage} from './configuration-wire.js';
+import PowerTargetPicker from './energy/PowerTargetPicker.vue';
 
 const props=defineProps({state:Object,api:Object,
   packages:{type:/** @type {import('vue').PropType<Array<{operatorType:string,packageDigest:string,catalogGeneration:string,packageVersion:string}>>} */(Array),required:true},
   directory:{type:/** @type {import('vue').PropType<Array<{graphId:string,title:string,revision:string,analysisState:string}>>} */(Array),required:true},
   more:Boolean,listing:Boolean,writable:Boolean,busy:Boolean});
-const emit=defineEmits(['generate','policy','locate','patch','more']);
+const emit=defineEmits(['generate','retarget','policy','locate','patch','more']);
 const draft=computed(()=>props.state.draft);
 const plan=computed(()=>draft.value.editor.scenarioPlan);
 const projection=computed(()=>props.state.analysisCurrent?props.state.scenario:null);
@@ -22,11 +23,20 @@ const multi=computed(()=>['PRESSURE','REALTIME'].includes(kind.value));
 const meter=computed(()=>kind.value==='METER');
 const blocked=computed(()=>!props.writable||props.busy||props.state.pending||props.state.saving||props.state.conflict);
 const attachment=computed(()=>draft.value.graph.nodes.some(n=>managedSource(plan.value,n)));
+const power=computed(()=>attachment.value&&plan.value.selection.kind==='POWER');
+const receipt=computed(()=>power.value&&plan.value.targets[0]);
+const targetOnly=ref(false),powerTarget=shallowRef(),picker=ref(0),requireChoice=ref(false);
+function choosePower(value){
+  powerTarget.value=value;
+  if(value)requireChoice.value=true;
+}
+const integral=computed(()=>power.value&&draft.value.graph.nodes.find(n=>n.nodeId==='integral'));
 const templates=computed(()=>props.directory.filter(row=>row.graphId!==draft.value.graphId&&row.revision!=='0'&&row.analysisState==='PARTIAL'));
 const templateId=ref(''),templateError=ref(''),reference=shallowRef(null);
 const templateKey=row=>row.graphId+'/'+row.revision;
 const selectedTemplate=computed(()=>templates.value.find(row=>templateKey(row)===templateId.value));
 const ready=computed(()=>!!form.value&&types.value.every(picked)&&!!group.value&&
+  (kind.value!=='POWER'||powerTarget.value!==undefined)&&
   Object.keys(form.value.roles).every(role=>roles.value[role])&&(!meter.value||!!scope.value&&!!version.value)&&
   (!multi.value||!!snapshot.value)&&(!templateId.value||!!reference.value&&reference.value.group!==group.value));
 const timing=computed(()=>{
@@ -45,8 +55,14 @@ const timing=computed(()=>{
       patch:value=>({ageMs:value})});
     if(node.operatorType==='gewu.industrial.interval-report')fields.push({id,label:(id==='shift'?'班次':'自然日')+'等待',
       value:c.delayMillis,min:0,max:86400000,patch:value=>({delayMillis:value})});
-    if(node.operatorType==='gewu.industrial.power-integral')fields.push({id,label:'功率时效',value:c.validForMillis,
-      min:1,max:86400000,patch:value=>({validForMillis:value})});
+    if(node.operatorType==='gewu.industrial.power-integral'){
+      // 原包半小时默认值会阻断分钟图预检，此时尚无算子证明，允许按原图明确修正三个时间参数。
+      if(power.value)fields.push(
+        {id,label:'积分周期',value:c.periodMillis,min:c.offsetMillis+1,max:86400000,patch:periodMillis=>({periodMillis})},
+        {id,label:'积分偏移',value:c.offsetMillis,min:0,max:c.periodMillis-1,patch:offsetMillis=>({offsetMillis})});
+      fields.push({id,label:'功率时效',value:c.validForMillis,
+        min:1,max:86400000,patch:value=>({validForMillis:value})});
+    }
   }
   return fields;
 });
@@ -69,12 +85,16 @@ const policies=computed(()=>{
 
 // 现场引用只属于当前组。即使改回原机组也要求重新填写，不能从上一次输入恢复授权快照。
 function clearBindings(){
+  powerTarget.value=undefined;
+  picker.value++;
   roles.value=Object.fromEntries(Object.keys(form.value?.roles??{}).map(role=>[role,'']));
   snapshot.value='';scope.value='';version.value='';
 }
 watch(group,(_,before)=>{if(before)clearBindings();},{flush:'sync'});
 
 function reset(){
+  powerTarget.value=undefined;
+  picker.value++;
   const previous=plan.value?.selection;
   const base=previous?.kind===kind.value?previous:null;
   group.value=previous?.groupId??'';
@@ -87,7 +107,9 @@ function reset(){
   }
 }
 watch(kind,()=>{templateId.value='';reset();});
-watch([draft,()=>props.writable],()=>{open.value=false;templateId.value='';});
+watch([draft,()=>props.writable],()=>{
+  open.value=false;targetOnly.value=false;templateId.value='';requireChoice.value=false;
+});
 
 // 新图只引用同空间已保存的精确修订。回读仅用于核对场景，参数重建、资产授权和目标清空均由工作台执行。
 watch([templateId,selectedTemplate],async([id,row],_,onCleanup)=>{
@@ -111,6 +133,7 @@ watch([templateId,selectedTemplate],async([id,row],_,onCleanup)=>{
   }
 });
 async function toggle(){
+  targetOnly.value=false;
   open.value=!open.value;
   templateId.value='';
   if(!open.value)return;
@@ -121,6 +144,19 @@ async function toggle(){
   finally{loading.value=false;}
 }
 
+function targetFields(){
+  const choice=powerTarget.value;
+  if(choice){powerTarget.value=undefined;picker.value++;}
+  return choice?{powerTarget:choice}:{};
+}
+function retarget(){
+  if(blocked.value||!targetOnly.value||!integral.value||powerTarget.value===undefined)return;
+  const {revision,title}=draft.value;
+  const {operatorType,packageDigest,catalogGeneration}=integral.value;
+  emit('retarget',{expectedRevision:revision,saveId:crypto.randomUUID(),title,
+    packages:{[operatorType]:{packageDigest,catalogGeneration}},template:null,
+    selection:plan.value.selection,...targetFields()});
+}
 function generate(){
   if(blocked.value||props.state.dirty||!ready.value)return;
   const packages=Object.fromEntries(types.value.map(type=>{
@@ -129,6 +165,7 @@ function generate(){
   }));
   const {graphId,revision,title}=draft.value;
   emit('generate',{expectedRevision:revision,saveId:crypto.randomUUID(),title,packages,
+    ...(kind.value==='POWER'?targetFields():{}),
     template:plan.value?.selection.kind===kind.value?{graphId,revision}:
       reference.value?{graphId:reference.value.graphId,revision:reference.value.revision}:null,
     selection:{kind:kind.value,groupId:group.value,roles:{...roles.value},snapshotDigest:multi.value?snapshot.value:null,
@@ -145,6 +182,8 @@ function generate(){
         projection?'预检受阻 · BLOCKED':writable?'等待本次预检':'只读 · 未获取本次授权'}}</span>
       <button v-if="writable" class="text-button" :disabled="loading||busy" :aria-expanded="open" @click="toggle">
         {{open?'收起场景表单':plan?'换组或重建':'选择场景'}}</button>
+      <button v-if="power&&writable" type="button" class="text-button" :disabled="loading||!!blocked"
+        :aria-expanded="targetOnly" @click="open=false;targetOnly=!targetOnly">{{targetOnly?'取消重选':'重选功率终点'}}</button>
       <span v-if="busy">正在核对绑定和时间能力…</span>
     </div>
     <p v-if="plan" class="warning">
@@ -152,15 +191,24 @@ function generate(){
       <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
       <template v-else-if="attachment&&plan.selection.kind==='ALARM'">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
       <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
+      <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。预检不授予交付权限。</template>
       <template v-else-if="attachment">已附工作台来源和审计终端，预检不授予整图试算或运行权限。</template>
       <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="!attachment&&plan.selection.kind==='ALARM'">缺少受信来源，当前草稿不支持完整告警计数链试算。</template>
     </p>
+    <form v-if="power&&targetOnly&&writable" aria-label="重选功率终点" @submit.prevent="retarget">
+      <p>按当前机组重新建图，保留未保存的积分参数和布局。更换机组请先保存，再选择换组或重建。</p>
+      <fieldset :disabled="!!blocked">
+        <PowerTargetPicker :key="picker" :api="api" :group="plan.selection.groupId" :members="projection?.members"
+          require-choice :disabled="!!blocked" @choose="powerTarget=$event"/>
+        <button class="secondary" :disabled="powerTarget===undefined">重新生成终点并预检</button>
+      </fieldset>
+    </form>
     <template v-if="open">
       <p v-if="failure" role="alert">{{failure}}</p>
       <form v-if="forms&&!loading" aria-label="场景表单" @submit.prevent="generate">
-        <p v-if="state.dirty">先保存草稿再更换场景或机组。</p>
-        <p v-else-if="draft.graph.nodes.length">生成后替换画布并清空布局与目标。同场景沿用原修订参数，可撤销。要保留原图，请新建规则后选择参数模板。</p>
+        <p v-if="state.dirty">先保存草稿再更换场景或机组。<span v-if="power">仅变更目标可直接重选功率终点。</span></p>
+        <p v-else-if="draft.graph.nodes.length">生成后替换画布，清空布局与旧目标。同场景沿用原修订参数，可撤销。要保留原图，请新建规则后选择参数模板。</p>
         <p v-if="templateError" role="alert">{{templateError}}</p>
         <p v-else-if="reference">原组 {{reference.group}} · 修订 {{reference.revision}}。只沿用场景参数，请为新组重新填写点码、范围并配置结果目标。</p>
         <p v-else-if="templateId" role="status">正在核对原规则修订…</p>
@@ -178,6 +226,9 @@ function generate(){
           <label v-for="(unit,role) in form?.roles" :key="role">{{role}} 点码 · {{unit}}
             <input required v-model.trim="roles[role]" maxlength="128"></label>
           <label v-if="multi">授权快照摘要<input required v-model.trim="snapshot" pattern="sha256:[0-9a-f]{64}"></label>
+          <PowerTargetPicker v-if="kind==='POWER'" :key="picker" :api="api" :group="group"
+            :members="group===plan?.selection.groupId?projection?.members:undefined"
+            :require-choice="!!receipt||requireChoice" :disabled="!!blocked||state.dirty" @choose="choosePower"/>
           <template v-if="meter">
             <label>表计范围<input required v-model.trim="scope"></label>
             <label>范围版本<input required v-model.trim="version" pattern="0|[1-9][0-9]*"></label>
@@ -194,6 +245,9 @@ function generate(){
         </fieldset>
       </form>
     </template>
+    <p v-if="power&&state.analysis?.diagnostics.some(d=>d.code==='POWER_MINUTE_REQUIRED')" class="warning">
+      请在 integral 设置积分周期 60000 毫秒、偏移 0 和来源授权的有效期。当前值不会自动改写。
+    </p>
     <fieldset v-if="timing.length" :disabled="!!blocked||!projection" aria-label="时效与等待">
       <label v-for="row in timing" :key="row.id+row.label">{{row.label}}（毫秒）
         <input type="number" step="1" :min="row.min" :max="row.max" :value="row.value" @change="duration(row,$event)">

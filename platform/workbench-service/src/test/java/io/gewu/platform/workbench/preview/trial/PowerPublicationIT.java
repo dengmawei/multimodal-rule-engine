@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PowerPublicationIT {
   @TempDir Path root;
 
-  private static final class Host implements GraphPointBindings.Reader {
+  static final class Host implements GraphPointBindings.Reader {
     ScenarioPlanningTest.PowerInput data;
 
     public JsonNode directory(String bearer, Identity space) {
@@ -42,6 +42,27 @@ class PowerPublicationIT {
       return write(List.of(Map.of("spaceId", ACTOR.spaceId(), "bindingDigest", data.digest(),
           "progress", "VERIFIED_MARKER", "reliableCutoff", false, "capabilities", TrialPlan.CAPS)));
     }
+  }
+
+  static JsonNode output() {
+    return read("""
+        {"id":"energy","spaceId":"plant","objectId":"U01","bindingRevision":"7","kind":"HTTP",
+         "memberIds":["P101","P102"],"fields":{
+         "field":{"type":"STRING"},"direction":{"type":"STRING"},"start":{"type":"TIMESTAMP"},
+         "end":{"type":"TIMESTAMP"},"sampleId":{"type":"STRING"},"sampleTime":{"type":"TIMESTAMP"},
+         "validUntil":{"type":"TIMESTAMP"},"coveredMillis":{"type":"INT64"},"missingMillis":{"type":"INT64"},
+         "quality":{"type":"STRING"},"reason":{"type":"STRING"},"area":{"type":"DECIMAL:38:6","unit":"kW*ms"},
+         "confirmed":{"type":"DECIMAL:30:6","unit":"kWh"},"full":{"type":"DECIMAL:30:6","unit":"kWh"}}}
+        """);
+  }
+
+  static WindowSourceDirectory.PowerGrant powerGrant(WindowTrialPackages packages, ScenarioPlanningTest.PowerInput data) {
+    var ref = data.snapshot().ref();
+    var source = new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(), ACTOR.actorId(),
+        "U01", "1", data.digest(), ref.revision().value(), ref.contentDigest().value(),
+        packages.digests().get("gewu.industrial.power-reading"), 1, ref.contentDigest().value(), Long.MAX_VALUE);
+    return new WindowSourceDirectory.PowerGrant(source, PowerSource.Evidence.MEASURED_GOOD,
+        15000, packages.digests().get("gewu.industrial.power-integral"), 1);
   }
 
   @Test void publishesOnlyTheAuthorizedMinuteRevision() throws Exception {
@@ -70,11 +91,8 @@ class PowerPublicationIT {
       var graph = created.graphId();
       var data = host.data = ScenarioPlanningTest.powerInput(packages.digests(), created.resultRevision());
       var ref = data.snapshot().ref();
-      var source = new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(), ACTOR.actorId(),
-          "U01", "1", data.digest(), ref.revision().value(), ref.contentDigest().value(),
-          packages.digests().get("gewu.industrial.power-reading"), 1, ref.contentDigest().value(), Long.MAX_VALUE);
-      var grant = new WindowSourceDirectory.PowerGrant(source, PowerSource.Evidence.MEASURED_GOOD,
-          15000, packages.digests().get("gewu.industrial.power-integral"), 1);
+      var grant = powerGrant(packages, data);
+      var source = grant.source();
       sources.set(write(List.of(grant)));
       var form = service.applyForm(AUTH, "plant", graph, data.request());
       assertTrue(form.diagnostics().isEmpty(), form::toString);
@@ -90,15 +108,7 @@ class PowerPublicationIT {
       integral.put("configJson", write(Map.of("direction", "IMPORT", "field", "power",
           "periodMillis", 60000, "offsetMillis", 0, "validForMillis", 15000)));
       var audit = input("save", created.resultRevision(), edit.title(), write(tree), edit.editorStateJson());
-      var row = read("""
-          {"id":"energy","spaceId":"plant","objectId":"U01","bindingRevision":"7","kind":"HTTP",
-           "memberIds":["P101","P102"],"fields":{
-           "field":{"type":"STRING"},"direction":{"type":"STRING"},"start":{"type":"TIMESTAMP"},
-           "end":{"type":"TIMESTAMP"},"sampleId":{"type":"STRING"},"sampleTime":{"type":"TIMESTAMP"},
-           "validUntil":{"type":"TIMESTAMP"},"coveredMillis":{"type":"INT64"},"missingMillis":{"type":"INT64"},
-           "quality":{"type":"STRING"},"reason":{"type":"STRING"},"area":{"type":"DECIMAL:38:6","unit":"kW*ms"},
-           "confirmed":{"type":"DECIMAL:30:6","unit":"kWh"},"full":{"type":"DECIMAL:30:6","unit":"kWh"}}}
-          """);
+      var row = output();
       var allowed = write(List.of(row));
       DraftInput minute;
       if (http) {
@@ -162,6 +172,10 @@ class PowerPublicationIT {
       assertEquals("COMMITTED", saved.phase());
       var revision = new Revision(saved.resultRevision());
       var reopened = service.revision(AUTH, "plant", graph, revision);
+      assertEquals(preview.scenario().fingerprint(),
+          string(read(rows.drafts.snapshot(ACTOR, graph, revision).analysisJson()), "powerPublicationFingerprint"));
+      assertFalse(reopened.analysis().has("powerPublicationFingerprint"));
+      assertFalse(service.get(AUTH, "plant", graph).analysis().has("powerPublicationFingerprint"));
       assertEquals(minute.graphJson(), reopened.graphJson());
       assertEquals(minute.editorStateJson(), reopened.editorStateJson());
       var digest = PackageDigest.ofBytes(rows.drafts.snapshot(ACTOR, graph, revision).graphJson().getBytes(UTF_8));

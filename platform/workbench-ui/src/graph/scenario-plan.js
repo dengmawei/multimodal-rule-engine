@@ -1,5 +1,6 @@
 import {canonicalWireValue,copyWireValue,exactFields,identity,revision} from '../preview/wire-values.js';
 import {configForPage} from './configuration-wire.js';
+import {powerAttachment} from './energy/power-target.js';
 
 export const scenarios={PRESSURE:'进出口压差',REALTIME:'实时均温',WINDOW:'同窗均温',ALARM:'持续告警与计数',
   METER:'表计班次与自然日',POWER:'功率积分'};
@@ -36,7 +37,8 @@ const attachments={
 };
 
 // 来源只能连接指定入口。计量两条支路必须各自持有审计终端，终端顺序不影响语义。
-export function validAttachment(kind,graph){
+export function validAttachment(kind,graph,scope=null){
+  if(kind==='POWER')return powerAttachment(graph,scope);
   const spec=attachments[kind];
   if(!spec||graph.nodes.length!==spec.nodes||graph.terminals?.length!==spec.outputs.length)return false;
   const ids=new Set(graph.nodes.map(n=>n.nodeId));
@@ -55,12 +57,16 @@ export function checkGenerated(result,input,graphDocument){
   const edit=result.edit;
   exactFields(edit,['saveId','expectedRevision','title','graphJson','editorStateJson']);
   requireValue(['saveId','expectedRevision','title'].every(k=>edit[k]===input[k]));
-  const editor=JSON.parse(edit.editorStateJson),graph=graphDocument(JSON.parse(edit.graphJson));
+  const editor=JSON.parse(edit.editorStateJson);
   requireValue(Object.hasOwn(editor,'scenarioPlan')&&Object.keys(editor).length===1);
   const scope=checkScope(editor.scenarioPlan);
-  requireValue(same(scope.selection,input.selection)&&scope.editSequence===0&&!scope.targets.length);
+  const graph=graphDocument(JSON.parse(edit.graphJson),scope);
+  const selected=Object.hasOwn(input,'powerTarget');
+  if(selected)requireValue(input.selection.kind==='POWER'&&!!input.powerTarget);
+  requireValue(same(scope.selection,input.selection)&&scope.editSequence===0&&
+    same(scope.targets,selected?[input.powerTarget]:[]));
   const attached=graph.nodes.some(n=>managedSource(scope,n));
-  requireValue(attached?validAttachment(input.selection.kind,graph):!graph.terminals.length);
+  requireValue(attached?validAttachment(input.selection.kind,graph,scope):!selected&&!graph.terminals.length);
   requireValue(new Set(graph.nodes.map(n=>n.nodeId)).size===graph.nodes.length);
   for(const node of graph.nodes){
     if(attached&&node.nodeId==='source')continue;
@@ -134,7 +140,7 @@ export function patchConfigs(graph,changes){
 }
 
 export function managedSource(scope,node){
-  return node?.nodeId==='source'&&Object.hasOwn(attachments,scope?.selection.kind);
+  return node?.nodeId==='source'&&(scope?.selection.kind==='POWER'||Object.hasOwn(attachments,scope?.selection.kind));
 }
 
 export function strictNodes(graph){

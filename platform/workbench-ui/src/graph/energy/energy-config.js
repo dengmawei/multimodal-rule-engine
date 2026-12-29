@@ -30,7 +30,7 @@ export function energyBinding(panel){
   const roster=new Set(members);
   if(points.some(p=>!p||!roster.has(p.member)||p.stream?.spaceId!==base.space||
       p.unit!==(meter?'kWh':'kW')||p.role!==(meter?'reading':'power')))return null;
-  const attached=meter&&validAttachment('METER',graph);
+  const attached=validAttachment(selection.kind,graph,scope);
   if(!attached&&(graph.nodes.length!==Object.keys(types).length||graph.terminals?.length))return null;
   const configs={};
   try{
@@ -48,8 +48,9 @@ export function energyBinding(panel){
       configs[id]=c;
     }
     if(!meter){
+      if(attached&&canonicalWireValue(scope.targets)!==canonicalWireValue(scenario.targets))return null;
       if(calendar!==null||scenario.calendar!==null||selection.scopeId!==null||selection.scopeVersion!==null||
-          graph.edges.length||periods?.length!==0)return null;
+          graph.edges.length!==(attached?1:0)||periods?.length!==0)return null;
       return configs;
     }
 

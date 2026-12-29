@@ -6,6 +6,7 @@ import {checkSamplingTrial} from '../graph/sampling-trial.js';
 import {checkTransfer} from '../run/diagnostics.js';
 import {checkRelease} from '../run/release-review.js';
 import {AssetApi} from './asset-api.js';
+import {powerAttachment} from '../graph/energy/power-target.js';
 import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
 import {templateSource} from './scenario-api.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
@@ -26,7 +27,7 @@ function binding(value){
   if(typeof value.configJson!=='string'||value.configJson.length>65536)throw new Error('RESPONSE_INVALID');
 }
 
-export function graphDocument(value){
+export function graphDocument(value,scope=null){
   exactFields(value,['nodes','edges'],['terminals']);
   array(value.nodes,32).forEach(node=>{
     exactFields(node,['nodeId','packageDigest','operatorType','catalogGeneration','configJson']);binding(node);
@@ -35,7 +36,13 @@ export function graphDocument(value){
     exactFields(edge,['edgeId','from','to']);identity(edge.edgeId);
     for(const end of [edge.from,edge.to]){exactFields(end,['nodeId','portId']);identity(end.nodeId);identity(end.portId);}
   });
-  array(value.terminals??[],32).forEach(terminal=>{
+  const terminals=array(value.terminals??[],32);
+  const power=scope?.selection?.kind==='POWER';
+  const powerSource=scope&&value.nodes.some(n=>n.operatorType==='gewu.industrial.power-reading');
+  if(powerSource||power&&(scope.targets?.length||terminals.length||value.nodes.some(n=>n.nodeId==='source'))){
+    checkScope(scope);
+    if(!powerAttachment(value,scope))throw new Error('RESPONSE_INVALID');
+  }else terminals.forEach(terminal=>{
     exactFields(terminal,['nodeId','portId','mode']);identity(terminal.nodeId);identity(terminal.portId);
     if(terminal.mode!=='DISCARD_AUDITED')throw new Error('RESPONSE_INVALID');
   });
@@ -269,7 +276,7 @@ export class GraphApi {
       if(editor===null||typeof editor!=='object'||Array.isArray(editor))throw new Error('RESPONSE_INVALID');
       if(savedRevision!==null&&savedRevision!==value.revision)throw new Error('RESPONSE_INVALID');
       if(Object.hasOwn(editor,'scenarioPlan'))checkScope(editor.scenarioPlan);
-      return {...value,graph:graphDocument(JSON.parse(value.graphJson)),editor,analysis:parseAnalysis(value.analysis)};
+      return {...value,graph:graphDocument(JSON.parse(value.graphJson),editor.scenarioPlan),editor,analysis:parseAnalysis(value.analysis)};
     });
   }
   preview(graph,input,signal){

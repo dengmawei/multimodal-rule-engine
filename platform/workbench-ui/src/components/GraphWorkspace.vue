@@ -8,6 +8,7 @@ import PointPreview from '../graph/PointPreview.vue';
 import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
 import ScenarioForm from '../graph/ScenarioForm.vue';
+import {powerAttachment,rebindPower} from '../graph/energy/power-target.js';
 import {numberedChange,patchConfigs,strictNodes,checkStrict,managedSource,scenarioWire} from '../graph/scenario-plan.js';
 import RuleForm from '../graph/RuleForm.vue';
 import BranchTimeForm from '../graph/BranchTimeForm.vue';
@@ -203,12 +204,14 @@ function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
 }
 const scenarioBusy=ref(false);
+const visibleError=computed(()=>['POWER_TARGET_UNAPPROVED','POWER_TARGET_VERSION_CHANGED','POWER_BINDING_CHANGED']
+  .includes(localError.value)?localError.value:state.value.error||localError.value);
 const canPlan=computed(()=>writable.value&&props.active&&!state.value.pending&&!state.value.conflict&&!state.value.saving);
 
 // 生成表单和切换完整策略都先校验候选原文。只有当前草稿、目录和授权仍匹配，才进入同一条撤销历史。
-async function scenarioChange(request=null,changes=null){
+async function scenarioChange(request=null,changes=null,retarget=false){
   if(changes&&Object.hasOwn(changes,'source')&&fromService({nodeId:'source'}))return;
-  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty)return;
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty&&!retarget)return;
   const snapshot=draft.value,page=navigation,analysis=currentAnalysis.value;
   const current=()=>canPlan.value&&draft.value===snapshot&&navigation===page&&analysis===currentAnalysis.value;
   scenarioBusy.value=true;localError.value='';
@@ -226,7 +229,9 @@ async function scenarioChange(request=null,changes=null){
           .filter(Boolean).join(' '));
         throw new Error('未替换画布，请核对机组 '+request.selection.groupId+' 的绑定和范围。'+details.join('、'));
       }
-      change=result.change;
+      if(request.selection.kind==='POWER'&&powerAttachment(snapshot.graph,snapshot.editor.scenarioPlan)&&
+          !powerAttachment(result.change.graph,result.change.editor.scenarioPlan))throw new Error('POWER_BINDING_CHANGED');
+      change=retarget?rebindPower(snapshot,result.change):result.change;
     }else{
       change={graph:patchConfigs(snapshot.graph,changes)};
     }
@@ -249,7 +254,8 @@ async function scenarioChange(request=null,changes=null){
   }catch(error){
     if(!current())return;
     localError.value=error.code??error.message;
-    if(error.status===409)editor.publish({conflict:true,scenario:null,analysisCurrent:false});
+    if(error.status===409&&error.code!=='POWER_TARGET_VERSION_CHANGED')
+      editor.publish({conflict:true,scenario:null,analysisCurrent:false});
   }finally{scenarioBusy.value=false;}
 }
 function windowPolicy(policy){
@@ -265,6 +271,10 @@ function applyTargets({snapshot,analysis,editor}){
 }
 function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
+  if(!checked&&powerAttachment(graph.value,draft.value.editor.scenarioPlan)&&
+      !powerAttachment(change.graph??graph.value,(change.editor??draft.value.editor).scenarioPlan)){
+    localError.value='请通过重选功率终点或换组重建，保留来源连线及唯一终点。';return;
+  }
   if(change.graph&&draft.value.editor.scenarioPlan&&!checked){
     for(const node of change.graph.nodes){
       const old=graph.value.nodes.find(n=>n.nodeId===node.nodeId);
@@ -329,6 +339,9 @@ function save(){
 
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
+  POWER_MINUTE_REQUIRED:'请核对一分钟积分周期、零偏移和来源授权的功率时效。',
+  POWER_TARGET_UNAPPROVED:'功率终点未获准，请按当前机组重新选择 HTTP 目标。',
+  POWER_PACKAGE_MISMATCH:'请核对功率来源批准的积分包及代次。',
   SCENARIO_TRIAL_SOURCE_REQUIRED:'窗口缺少受信来源包，请核对来源授权后重建。',
   WINDOW_MISMATCH:'窗口统计与关联的定义不同，请核对两端参数。',
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
@@ -370,6 +383,9 @@ const diagnostics=computed(()=>graph.value?graphDiagnostics(findings.value,graph
 const firstIssue=computed(()=>graph.value&&firstProblem(diagnostics.value,graph.value));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
   GRAPH_READBACK_MISMATCH:'保存修订与提交的场景内容不符，请重新打开原件核对。',
+  POWER_TARGET_UNAPPROVED:'POWER_TARGET_UNAPPROVED · integral /targets 未获授权，请核对来源、机组和字段后重读 HTTP 目标。',
+  POWER_TARGET_VERSION_CHANGED:'POWER_TARGET_VERSION_CHANGED · integral /targets 绑定修订已变化，请重读 HTTP 目标并选择当前版本。',
+  POWER_BINDING_CHANGED:'原组绑定、来源或算子已变化，未替换终点。请核对当前修订与目录。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
@@ -1012,7 +1028,11 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('cancel')">取消原保存</button>
       </template>
     </div>
-    <p v-if="state.error||localError" class="error graph-notice" role="alert">{{ errorLabels[state.error||localError]||state.error||localError }}</p>
+    <p v-if="visibleError" class="error graph-notice" role="alert">{{errorLabels[visibleError]||visibleError}}
+      <template v-if="state.error==='GRAPH_CONFIGURATION_NOT_ADMITTED'&&draft?.editor.scenarioPlan?.selection.kind==='POWER'">
+        请重新预检 integral 的时间参数与 /targets。若目录已变化，可直接重选功率终点，保留当前编辑。
+      </template>
+    </p>
     <div v-if="state.conflict&&!state.saving" class="notice graph-notice">
       服务端修订已变化，本地修改仍保留。请对比修订，或放弃本地修改后打开最新版本。
       <button class="text-button" :disabled="state.pending" @click="editor.load(draft.graphId,{discard:true})">放弃本地修改并读取最新修订</button>
@@ -1046,10 +1066,10 @@ onBeforeUnmount(()=>editor.discardPreview());
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
       :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
       :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
-      @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+      @generate="scenarioChange" @retarget="scenarioChange($event,null,true)" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
     <CanvasTrial v-if="['WINDOW','ALARM','METER'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
-    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
+    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan&&draft.editor.scenarioPlan.selection.kind!=='POWER'"
       :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"
       :draft="draft" :api="api" :analysis="currentAnalysis" :scenario="state.scenario"
       :writable="canPlan&&!scenarioBusy&&!state.analyzing" @apply="applyTargets" @locate="locate"/>
