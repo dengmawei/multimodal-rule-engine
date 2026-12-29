@@ -5,6 +5,7 @@ import io.gewu.platform.json.PlanningFingerprint;
 import io.gewu.platform.plan.ExecutionPlan;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.plan.ExecutionPlanVerifier;
+import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.sdk.*;
 import java.util.*;
 
@@ -51,7 +52,10 @@ final class PlanIdentity {
   private static NodeSpec canonical(NodeSpec node) {
     var old = node.resolved();
     var shape = new PortShape(old.portShape().ports().stream().sorted(Comparator.comparing(PortContract::portId)).toList());
-    var state = old.stateDescriptors().stream().sorted(Comparator.comparing(StateDescriptor::stateName)).toList();
+    // 采样算子可按包声明的位置打开状态。冻结计划和指纹必须保留解析回执的原序，
+    // 否则控制端与 Worker 无法核对同一节点，按位置绑定也会取错状态及容量。
+    var state = SamplingPlan.uses(old) ? old.stateDescriptors()
+        : old.stateDescriptors().stream().sorted(Comparator.comparing(StateDescriptor::stateName)).toList();
     var resolved = new ResolvedNode(old.nodeId(),old.operatorType(),old.packageDigest(),old.canonicalConfig(),old.configFingerprint(),
         shape,old.outputContracts(),state,old.requirements(),old.fixedDependencies(),old.requiredCapabilities(),List.of(),
         old.asyncOperation(),old.codecs());
