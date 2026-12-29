@@ -148,7 +148,14 @@ class SharedPumpTimeTest {
     assertEquals(stop.seconds() == 60 || stop.seconds() == 105 ? 1 : 0, changes.size());
     assertEquals(stop.count(), ops.snapshots.size());
     assertEquals(0, alarms.current.items());
-    if (stop.count() < 50) assertEquals(1, alarms.current.timers());
+    if (stop.count() < 50) {
+      assertEquals(1, alarms.current.timers());
+      var group = alarms.current.branches().get(frames.get(1).branchId());
+      var state = group.frames().values().iterator().next();
+      var due = state.timers().values().iterator().next().action();
+      assertEquals(RuntimeWindow.Domain.EVENT_TIME, due.domain());
+      assertEquals(frames.get(1).closedThrough().longValue() + 10000, due.dueMillis());
+    }
   }
 
   private static void close(OriginalPumpReports input, PumpTestTimeline timeline, PumpTimeOperators ops,

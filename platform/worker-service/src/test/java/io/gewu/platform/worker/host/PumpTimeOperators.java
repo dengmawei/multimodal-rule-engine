@@ -187,8 +187,8 @@ final class PumpTimeOperators {
             return new RuntimeWindow(RuntimeMessage.VERSION, branch.branchId(), start, start + 60000,
                 branch.policy(), branch.progress(), null, null);
           })).toList();
-      host = new ManagedTimeHost(unit.partition(), new ManagedTimeHost.Limits(2, 32, 524288, 60000, 128, 4096, 1024),
-          capabilities, List.of(binding), routes);
+      var limits = new ManagedTimeHost.Limits(branches.size(), 32, 524288, 60000, 128, 4096, 1024);
+      host = new ManagedTimeHost(unit.partition(), limits, capabilities, List.of(binding), routes);
       current = host.empty();
     }
 
