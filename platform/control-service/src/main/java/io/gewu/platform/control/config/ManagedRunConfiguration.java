@@ -2,6 +2,9 @@ package io.gewu.platform.control.config;
 
 import io.gewu.platform.control.application.ManagedRunLifecycle;
 import io.gewu.platform.control.application.PartitionAuthority;
+import io.gewu.platform.control.application.AlarmDispatch;
+import io.gewu.platform.control.application.KafkaAlarmDeliverySource;
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.control.application.ManagedRunCommands;
 import io.gewu.platform.control.application.ManagedRunHost;
 import io.gewu.platform.control.application.ManagedSamplingObservations;
@@ -57,12 +60,10 @@ public class ManagedRunConfiguration {
     return new SamplingRuntimeSessions(planner, coordinator.requireWorker(), host, runs, partitions,
         observations::getObject, source::getIfAvailable,
         io.gewu.platform.control.domain.SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")),
-        () -> ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
-            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.plan.SamplingChannel.Storage[].class),
+        () -> channels(env),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.event-cutoffs", "[]")
             .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.EventDispatch.Approval[].class),
-        () -> ControlJson.read(env.getProperty("gewu.managed-runs.alarm-markers", "[]")
-            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.AlarmDispatch.Approval[].class),
+        () -> approvals(env),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.meter-progress", "[]")
             .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.MeterDispatch.Approval[].class),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.power-channels", "[]")
@@ -88,8 +89,32 @@ public class ManagedRunConfiguration {
   }
 
   @Bean
-  PartitionAuthority partitionAuthority(ManagedRunLifecycle runs, SqlSessionTemplate sql) {
-    return new PartitionAuthority(runs, sql.getMapper(RunTransferMapper.class), java.time.Clock.systemUTC());
+  PartitionAuthority partitionAuthority(ManagedRunLifecycle runs, SqlSessionTemplate sql, Environment env) {
+    var settings = new KafkaAlarmDeliverySource.Settings(() -> alarmBroker(env),
+        () -> channels(env), () -> approvals(env));
+    return new PartitionAuthority(runs, sql.getMapper(RunTransferMapper.class), Clock.systemUTC(), settings);
+  }
+
+  private static SamplingChannel.Storage[] channels(Environment env) {
+    return ControlJson.read(env.getProperty("gewu.managed-runs.sampling-channels", "[]")
+        .getBytes(StandardCharsets.UTF_8), SamplingChannel.Storage[].class);
+  }
+
+  private static AlarmDispatch.Approval[] approvals(Environment env) {
+    return ControlJson.read(env.getProperty("gewu.managed-runs.alarm-markers", "[]")
+        .getBytes(StandardCharsets.UTF_8), AlarmDispatch.Approval[].class);
+  }
+
+  /** 只在受管告警读证时加载现有受信连接。不开启来源消费，不接受调用方指定地址。 */
+  private static java.util.Properties alarmBroker(Environment env) {
+    try {
+      var credentials = RunStartConfiguration.properties(env.getRequiredProperty("gewu.kafka-source.credentials-file"));
+      var broker = RunStartConfiguration.broker(env, credentials);
+      if (broker.getProperty("bootstrap.servers").isBlank()) throw new IllegalStateException("BROKER_REQUIRED");
+      return broker;
+    } catch (java.io.IOException unavailable) {
+      throw new IllegalStateException("ALARM_JOURNAL_UNAVAILABLE");
+    }
   }
 
   @Bean
