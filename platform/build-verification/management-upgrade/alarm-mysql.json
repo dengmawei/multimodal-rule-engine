@@ -1,0 +1,94 @@
+{
+  "mysql": "8.0.46",
+  "schemas": {
+    "package": {
+      "m2": 21,
+      "migrations": [],
+      "tables": 25,
+      "legacyRows": 2,
+      "before": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "upgraded": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "retained": "1c9ddf6d83f8e2c69eb546f6fbfd9cb79241ced6625af781dfd9a2cf804fe8e1",
+      "replay": "unchanged",
+      "restoredBoth": true,
+      "repeatFromBackup": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "staleBackupRejectedFor": "package_graph_reference"
+    },
+    "control": {
+      "m2": 45,
+      "migrations": [
+        "V046__managed_run_transfer.sql",
+        "V047__managed_partition_authority.sql",
+        "V048__managed_alarm_delivery.sql"
+      ],
+      "tables": 80,
+      "legacyRows": 3,
+      "before": "eff6de6f9e6c0c5e771032b9bdef46ce74e32ecade6fd2d05920cfa97b490302",
+      "upgraded": "d2f40965c6aaa4ba21cbdc486209c64ac4de6944ad178bcbf9f9fe8f3f0f5d1f",
+      "retained": "355adfcabaf0f028087ccc2d665fe6e8ebe795fb6b6adc55933c088cf0c70764",
+      "replay": "rejected-1050",
+      "restoredBoth": true,
+      "repeatFromBackup": "d2f40965c6aaa4ba21cbdc486209c64ac4de6944ad178bcbf9f9fe8f3f0f5d1f",
+      "staleBackupRejectedFor": "managed_compute_attempt",
+      "alarmDelivery": {
+        "v047": "ec2dcf78f2d89531400b0f6ffc5c8956b0226bfd119252a4b5edf1408485a782",
+        "v048": "dcfc119a8522834284e17fe3b537e44e59d7bb00586efb4e299d4ef7aa8b7916",
+        "repeatFromBackup": "dcfc119a8522834284e17fe3b537e44e59d7bb00586efb4e299d4ef7aa8b7916",
+        "retained": "f8c44c5defca105e5dd814e5e9c4460105265527d2a69f7598da1abceaf796f8",
+        "restored": "f8c44c5defca105e5dd814e5e9c4460105265527d2a69f7598da1abceaf796f8",
+        "states": [
+          "HEAD",
+          "EXCLUDED",
+          "COMMITTED",
+          "CANDIDATE"
+        ],
+        "rejected": {
+          "uk_alarm_delivery_frame": 1,
+          "uk_alarm_delivery_sequence": 1,
+          "uk_alarm_delivery_business": 1,
+          "uk_alarm_delivery_envelope": 1,
+          "chk_alarm_delivery_slot": 5,
+          "chk_alarm_delivery_order": 6
+        },
+        "staleBackupRejectedFor": "managed_alarm_delivery"
+      }
+    },
+    "workbench": {
+      "m2": 7,
+      "migrations": [
+        "V008__isolated_trial.sql"
+      ],
+      "tables": 16,
+      "legacyRows": 3,
+      "before": "19bb487293e116d5bd507bac9f04c7ccd32c690ed135d88f9d48516fcf19b1f6",
+      "upgraded": "fcae3859c67b6d59c936c2266eec1815205625a37766d200a85cbb65719ea83d",
+      "retained": "943223f0d438b1a0a81d0c5ea64d7e5931ff1be062ffb9f11c2b4a1937654cc4",
+      "replay": "unchanged",
+      "restoredBoth": true,
+      "repeatFromBackup": "fcae3859c67b6d59c936c2266eec1815205625a37766d200a85cbb65719ea83d",
+      "staleBackupRejectedFor": "rule_isolated_trial",
+      "guard": "duplicate-request-1062"
+    },
+    "asset": {
+      "m2": 9,
+      "migrations": [
+        "V010__metering_resources.sql"
+      ],
+      "tables": 26,
+      "legacyRows": 4,
+      "before": "797b1393e45df97c50b9ab17bf2f87d102e8764bcb43abaa07b1b78d986bc59d",
+      "upgraded": "6ed7ee6d71f114d54225022b8bc48bb63236fe07e619591f9d087672e1627217",
+      "retained": "187e4dbdcad99a0acb0b20a33a8e3bbf519cc30ac6a17d0351827ac3fb05eae7",
+      "replay": "rejected-1050",
+      "restoredBoth": true,
+      "repeatFromBackup": "6ed7ee6d71f114d54225022b8bc48bb63236fe07e619591f9d087672e1627217",
+      "staleBackupRejectedFor": "asset_resource_hold",
+      "guard": "ACTIVE_RESOURCE_HOLDS"
+    }
+  },
+  "controlInput": {
+    "source": "793247cd75d05b3360a53e9be65941b13e35232a",
+    "prefix": "88d09194f853fb11fec07d743b6a73d7497d2385635ff095edb27e65dc5507be",
+    "migration": "09a3bbddffe0fbff70ae1a5f3b7beae9aa3c90111d637d5f4494d0a45bd6987b"
+  }
+}

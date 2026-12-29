@@ -1,8 +1,8 @@
 # 管理库旧数据与恢复演练
 
-只供 Windows x64 本地功能验证。入口只接收 MySQL 8.0 程序路径，复用 [独占实例夹具](../../build-support/local-integration/storage.py) 的新目录、随机口令、回环端口和进程归属校验。程序退出时关闭自己的实例并移除临时目录。仅输出摘要，不能用作部署或线上备份工具。
+只供 Windows x64 本地功能验证。入口接收 MySQL 8.0 程序路径，可选指定下文的固定控制库提交，复用 [独占实例夹具](../../build-support/local-integration/storage.py) 的新目录、随机口令、回环端口和进程归属校验。程序退出时关闭自己的实例并移除临时目录。仅输出摘要，不能用作部署或线上备份工具。
 
-## 版本与预期
+## V047 基线与预期
 
 [样本](samples.py) 在历史脚本之间写入。M2 的 `b47cce4` 到本次基线仅新增四个迁移文件。按文件名、NUL、UTF-8 文本（统一换行）、NUL 依次拼接，核对每库历史 SHA-256。历史文件被替换、断号或未经核对的新版本都会失败。包库 V002 仅适用于早期实验表，沿用 [原校验](../../build-support/local-integration/upgrade_rehearsal.py) 核对 V001 的两列。没有自动迁移器。
 
@@ -27,6 +27,23 @@ $check = 'platform/build-verification/management-upgrade'
 python -B -m unittest discover -s $check -v
 python -B "$check/rehearse.py" --mysql $env:MYSQLD_BINARY
 ```
+
+### V048 告警责任专项
+
+在本地拥有下列提交时，使用同一虚拟环境和上面的程序路径，单独运行一次完整四库演练。该命令通过 git show 将指定的 V048 读取到本轮临时目录，不改变当前工作树。旧版 79 表结果见 [原记录](mysql.json)，本次专项见 [验证记录](alarm-verification.md)。
+
+```powershell
+$check = 'platform/build-verification/management-upgrade'
+$revision = '793247cd75d05b3360a53e9be65941b13e35232a'
+python -B "$check/rehearse.py" --mysql $env:MYSQLD_BINARY --control-revision $revision
+if ($LASTEXITCODE -ne 0) { throw 'Upgrade verification failed' }
+```
+
+- [校验器与合成行](alarm_delivery.py) 先固定 V001～V047 的文件名和正文摘要，指定提交时还逐一比对 Git 对象。V048 单独固定文件名和 SHA-256。省略参数时本地 V047 检查 79 表，合入同一 V048 后检查 80 表。已跟踪版本缺失、改写、断号和额外 SQL 均拒绝。离线测试的固定输入也要求该 Git 对象可用。
+- 通用路径从 M2 重升并保留未决命令。专项路径在 V047 副本另写计算意向、租约及旧审计，升级后新表应为空。再写四类记录，恢复完整备份逐字段核对，分别注入一项约束冲突，核对错误码、约束名及原件未变。
+- 将同一份带数据的 V047 备份恢复到新库后再升级，须与首次升级后、写入告警前一致。再按含告警的预期核对，只有 `managed_alarm_delivery` 缺行才算命中专项反例。缺计算意向或租约是独立失败。该检查不执行正式告警恢复或补发。
+
+### 旧版定向复测
 
 旧包、草稿、执行计划和资产定向复测需 Java 17、Maven 3.9 和已预热的本地仓库 MAVEN_CACHE。仅对列出的消费方选测。依赖模块允许无匹配，必须另核 Surefire 实际运行的十个类、用例数及零跳过，见[本轮记录](verification.md)。
 
