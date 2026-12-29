@@ -103,7 +103,7 @@ function load(event){
       <span v-else-if="!ready">请保存草稿并完成当前修订的场景预检。</span>
     </header>
     <p v-if="error" role="alert">{{error}}</p>
-    <p v-if="state.draft.graph.alarmDelivery">保留告警目标、事件映射和计数审计，仅收集隔离结果，不发送 HTTP 请求。当前不可正式运行。</p>
+    <p v-if="state.draft.graph.alarmDelivery">保留告警目标、事件映射和计数审计，仅收集隔离结果，不发送 HTTP 请求。正式运行需单独确认。</p>
     <p v-if="state.scenario?.kind==='POWER'">仅回放带工作台来源的分钟积分图。按设备分别核对可信进度，保留原终点，只收集试算结果，不向 HTTP 发送。</p>
     <button v-if="missing" class="text-button" @click="$emit('locate',{nodeId:missing.nodeId,focusPort:missing.portId})">
       缺少受信来源 · 定位 {{missing.nodeId}} / {{missing.portId}}　{{missing.fieldPath}}

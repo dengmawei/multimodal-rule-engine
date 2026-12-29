@@ -49,8 +49,10 @@ export function scenarioBlock(state){
   }else{
     if(!validAttachment(kind,graph,scope)||kind==='ALARM'&&!alarmAttachment(graph,scope))
       return '请重新选择机组并生成带受信来源和完整连线的场景图。';
-    if(graph.alarmDelivery)return hints.ALARM_DELIVERY_RUNTIME_UNAVAILABLE+' · ALARM_DELIVERY_RUNTIME_UNAVAILABLE';
-    if(kind!=='POWER'&&scope.targets.length)return '当前终点只支持审计，请先核对并移除旧输出意图。';
+    // 只接受上面已核对原事件和目录引用的成对绑定，旧面板的目标意图不产生外发权限。
+    if(graph.alarmDelivery&&kind!=='ALARM')return '请核对告警目标与场景类型。';
+    if(kind!=='POWER'&&!graph.alarmDelivery&&scope.targets.length)
+      return '当前终点只支持审计，请先核对并移除旧输出意图。';
     if(kind==='WINDOW'){
       try{
         if(graph.nodes.some(n=>n.nodeId!=='source'&&configForPage(n.configJson).policy!=='TIMELY'))
@@ -63,7 +65,8 @@ export function scenarioBlock(state){
 
 export function outputLabel(draft){
   const {targets,selection}=draft.editor.scenarioPlan;
-  if(draft.graph.alarmDelivery)return '告警 HTTP 旁路 · 计数审计';
+  const delivery=draft.graph.alarmDelivery;
+  if(delivery)return '告警 HTTP · '+delivery.targetId+' R'+delivery.bindingRevision+' · 计数审计';
   if(!targets.length&&['PRESSURE','REALTIME'].includes(selection.kind))return '尚未选择目标';
   if(!targets.length||['WINDOW','ALARM'].includes(selection.kind))return '仅审计，不外发';
   return (selection.kind==='POWER'?'HTTP · ':'')+targets.map(t=>t.id+' R'+t.bindingRevision).join('、');

@@ -288,8 +288,9 @@ public final class SamplingProtection {
     var targets = auditOnly(plan) ? List.<String>of()
         : SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
         .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
-    if (PowerPlan.uses(plan) && PowerPlan.receipt(plan) != null) {
-      var target = PowerPlan.receipt(plan);
+    // 发布及运行回读只展示原修订冻结的目标。告警旁路不改变计数审计终点，也不授予点写权。
+    var target = PowerPlan.uses(plan) ? PowerPlan.receipt(plan) : plan.alarmDelivery();
+    if (target != null) {
       targets = List.of(target.targetId().value() + " R" + target.bindingRevision().value());
     }
     return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),

@@ -96,7 +96,8 @@ function channelSummary(value,grant){
   check(digest(value.request?.value)&&Array.isArray(value.lanes));
   if(grant.rule===rules.WINDOW||grant.rule===rules.ALARM){
     check(Number.isSafeInteger(value.late)&&value.late>=0&&(grant.rule!==rules.ALARM||Array.isArray(value.alarms)));
-    return '已取得通道审计结果 · 不外发';
+    if(grant.rule===rules.ALARM)return '告警事件 '+value.alarms.length+' 项 · 已取得计数审计结果';
+    return '已取得同窗均温审计结果 · 不外发';
   }
   check(Array.isArray(value.effects)&&Number.isSafeInteger(value.unresolved)&&value.unresolved>=0);
   return '已取得通道结果 · 未结 '+value.unresolved+' 项';

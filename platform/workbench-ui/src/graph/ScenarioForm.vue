@@ -189,7 +189,7 @@ function generate(){
     <p v-if="plan" class="warning">
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
       <template v-if="attachment&&plan.selection.kind==='WINDOW'">已附来源，同窗均温仅审计。分钟图请在窗口统计节点将周期设为 60000 毫秒，使用及时策略。</template>
-      <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射和计数审计。保存后可独立核验隔离试算，试算不外发，不可正式运行。</template>
+      <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射和计数审计。试算不外发。正式运行须另行核准目标与通道。</template>
       <template v-else-if="alarm">已附工作台来源，原事件经映射进入计数审计，不外发。保存后可核对正式候选。</template>
       <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
       <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。保存分钟图后可核对正式候选。预检不授予交付权限。</template>
