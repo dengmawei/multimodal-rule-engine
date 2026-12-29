@@ -44,3 +44,33 @@ PASS bootstrap, shared defaults, replacement rollback, expected rejections=59
 - 切换前停新接纳，先核对未结算的命令、许可与持有责任。恢复整份旧 Data ID，撤销新增主机变量，并按原引导重启后复核。仅覆盖同名旧键会留下控制、工作台和 Worker 的新开关或许可，三组反例均检出。
 - 旧工作台 YAML 缺少隔离试算开关。新制品配旧 YAML 时，若仍注入 `WORKBENCH_ISOLATED_TRIAL_ENABLED` 为真，开关也会为真。恢复前一并撤销该变量与 `WORKBENCH_ISOLATED_TRIAL_DIRECTORY`。不满足其余条件时仍无法据此判定试算可用。
 - 以上只验证配置取值、合成输入和选定的部署前置。未连接 Nacos，未验证真实配置中心优先级、主机文件权限或内容、完整授权结构、真实重启与跨服务接管。库恢复另见 [管理库演练](../management-upgrade/verification.md)。未运行 C104、负载、性能、全量构建、代理或服务栈，未冻结或签收。
+
+## 电量配置增量复核（2026-12-29）
+
+从干净的 `fb75ae56a866cb5208d4696a1f01359fd447d3f7` 接续，检查代码 `738a21df62271dabdcfc3bd77f43c2c274bc2926`。保留上文 M2 基线和旧版 59 项结果。下列版本分别用 git show 读取同一组文件，均与 M2 独立对照。没有合并、切换工作区或复制部署配置。
+
+在仓库根目录串行复跑。省略 `--revision` 沿用 HEAD，按该版本 ManagedRunConfiguration 是否引用 power-channels 选择预期。显式指定下列提交时预期固定，即使应用与示例同时遗漏三键也不能降为旧版检查。
+
+```powershell
+$script = 'platform/build-verification/configuration-compatibility/check.py'
+$cache = '<缓存根目录>'
+foreach ($revision in 'fb75ae56a866cb5208d4696a1f01359fd447d3f7',
+                      '099523ee901b5efe80bc9d5b332e1cbd87d78f29',
+                      'f1044efad04e52d022714a4392234d278ece6e1e') {
+    python -I -B $script --cache $cache --revision $revision
+    if ($LASTEXITCODE -ne 0) { throw 'Offline configuration verification failed' }
+}
+```
+
+| 本次输入 | 应用新增键 | YAML 新增键 | Properties 示例新增键 | 预期拒绝实得 | 退出码 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 旧命令，检查时 HEAD 为 fb75ae56 | 28 | 2 | 26 | 59 | 0 |
+| 固定 fb75ae56 | 28 | 2 | 26 | 59 | 0 |
+| 固定 099523ee | 31 | 2 | 29 | 80 | 0 |
+| 固定 f1044efa | 31 | 2 | 29 | 80 | 0 |
+
+两份增量版本中，控制服务的 `gewu.managed-runs.power-channels` 及工作台的 `gewu.graph-workbench.power-source-grants`、`gewu.graph-workbench.power-publications` 都在各自应用属性和 Properties 示例中显式声明为 `[]`。服务 YAML 无需补键即可沿用应用空数组。M2 原 YAML、保留自定义端口的升级配置、整份替换后的旧 Data ID 均未产生默认授权记录。
+
+每键另测七个拒绝反例，共 21 项。分别移除应用声明、移除示例声明、单改示例、两边同时填入非空数组、只覆盖旧键留下新值、整份替换后留有高优先级同名值、合成 Spring 占位符仍取到残留变量。清除覆盖后再查空数组。哨兵仅用于检测配置残留，未作为有效许可使用。
+
+告警 `delivery` 是既有 `gewu.managed-runs.alarm-markers` 审批记录内的可选字段，未计作新增顶层键。检查只覆盖配置声明、占位符和覆盖顺序，未测试真实 Nacos、运行身份、告警交付、电量通道接管、业务准入或执行效果。未运行 Maven 或任何服务，未冻结签收。
