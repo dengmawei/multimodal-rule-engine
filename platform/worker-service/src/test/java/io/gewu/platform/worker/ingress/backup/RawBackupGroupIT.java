@@ -193,9 +193,11 @@ class RawBackupGroupIT {
     var ingress = run.next();
     assertEquals(next, actual);
     assertEquals(Map.of(0, computation), ingress);
-    db.assertRows(group.source(), expected);
+    // 只在整表逐行核对为本轮合成数据后记录实收，重复行和顺序均保留。
+    var stored = db.assertRows(group.source(), expected);
     System.out.printf("archive-check %s backupNext=%d ingressNext=%d physicalRows=%d%n",
-        stage, actual, ingress.get(0), expected.size());
+        stage, actual, ingress.get(0), stored.size());
+    for (var row : stored) System.out.println("archive-row " + stage + "\t" + row);
   }
 
   private record Group(Source source, TopicPartition input, Map<String, Object> settings, Admin admin) {

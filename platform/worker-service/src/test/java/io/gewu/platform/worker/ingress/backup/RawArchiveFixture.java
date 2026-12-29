@@ -35,9 +35,10 @@ final class RawArchiveFixture {
     return source.spaceId().value() + "\t" + source.sourceInstanceId().value() + "\t";
   }
 
-  void assertRows(Source source, List<String> expected) throws Exception {
+  List<String> assertRows(Source source, List<String> expected) throws Exception {
     var rows = query(verify, "").lines().toList();
     assertEquals(expected.stream().map(row -> prefix(source) + row).toList(), rows);
+    return rows;
   }
 
   /** 直接从测试端构造重复行和冲突行，禁止走生产查重入口消去反例。 */
