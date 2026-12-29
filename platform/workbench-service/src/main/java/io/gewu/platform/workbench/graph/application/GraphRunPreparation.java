@@ -100,6 +100,8 @@ public final class GraphRunPreparation {
   /** 原图只持有编辑时选择的包。新增目标由正式发布另取 RUN 引用，不能拿草稿引用当成写权。 */
   List<GraphReferenceProof> verifyScenario(GraphActor actor, String graph, Revision revision,
       PreparedGraphSnapshot snapshot, GraphDocuments.DraftInput original, ExecutionPlan plan, Set<String> sinks) {
+    if (!Objects.equals(original.alarmDelivery(), plan.alarmDelivery()))
+      throw new GraphException("GRAPH_PLAN_TOPOLOGY_MISMATCH", 409);
     var saved = saves.committedForRevision(actor, graph, revision);
     if (saved == null || !actor.actorId().equals(saved.actorId()) || !actor.tenantId().equals(saved.tenantId())
         || !actor.orgId().equals(saved.orgId()) || !actor.spaceId().equals(saved.spaceId())
@@ -167,7 +169,8 @@ public final class GraphRunPreparation {
     var edges=new ArrayList<LogicalGraph.Edge>();
     plan.stages().forEach(stage -> stage.internalEdges().forEach(edge -> edges.add(edge(edge))));
     plan.exchanges().forEach(exchange -> edges.add(edge(exchange.edge())));
-    if (input.graph().edges().size()!=edges.size() || !Set.copyOf(input.graph().edges()).equals(Set.copyOf(edges))
+    if (!Objects.equals(input.alarmDelivery(), plan.alarmDelivery())
+        || input.graph().edges().size()!=edges.size() || !Set.copyOf(input.graph().edges()).equals(Set.copyOf(edges))
         || input.terminals().size()!=plan.terminals().size() || !Set.copyOf(input.terminals()).equals(Set.copyOf(plan.terminals())))
       throw new GraphException("GRAPH_PLAN_TOPOLOGY_MISMATCH",409);
     return input.graph();

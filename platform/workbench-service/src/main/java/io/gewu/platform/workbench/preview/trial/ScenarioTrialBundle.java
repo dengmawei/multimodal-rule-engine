@@ -85,7 +85,10 @@ final class ScenarioTrialBundle {
       execution = PowerPlan.power(digest, nodes, receipt);
       var ttl = (PublicValue.DecimalValue) nodes.get(1).resolved().canonicalConfig().value().values().get("validForMillis");
       require(ttl.value().longValueExact() == input.validMillis(), "TRIAL_CLOCK_MISMATCH");
-    } else execution = meter ? MeterPlan.meter(digest, nodes) : AlarmPlan.alarm(digest, nodes);
+    } else {
+      require(original.alarmDelivery() == null, "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
+      execution = meter ? MeterPlan.meter(digest, nodes) : AlarmPlan.alarm(digest, nodes);
+    }
     if (meter) {
       var scope = nodes.get(1).resourceSnapshots();
       var calendar = nodes.get(2).resourceSnapshots().values().stream()

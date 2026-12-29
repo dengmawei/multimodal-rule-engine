@@ -5,6 +5,8 @@ import io.gewu.platform.contracts.Revision;
 import io.gewu.platform.contracts.ValueType;
 import io.gewu.platform.json.ConfigurationJsonCodec;
 import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.plan.ExecutionPlan.HttpReceipt;
+import static io.gewu.platform.workbench.graph.application.GraphDocuments.*;
 import io.gewu.platform.sdk.ResourceSnapshot;
 import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.util.*;
@@ -107,6 +109,25 @@ final class OutputTargets {
           throw new IllegalArgumentException();
       }
     }
+  }
+
+  /** 只从服务端已授权目录重建，不采信原图自报的资源摘要。 */
+  static HttpReceipt fullEvent(JsonNode row, String group, Collection<String> members, JsonNode fields) {
+    if (row == null || !"HTTP".equals(string(row, "kind")) || !group.equals(string(row, "objectId"))
+        || !fields.equals(row.get("fields")) || row.has("minIntervalMillis") || row.has("maxBytes")
+        || row.has("maxMembers") || row.path("acceptsMembers").asBoolean(false))
+      return null;
+    if (row.has("memberIds")) {
+      var selected = new HashSet<String>();
+      row.path("memberIds").forEach(item -> selected.add(item.stringValue()));
+      if (!selected.equals(Set.copyOf(members))) return null;
+    }
+    var id = string(row, "id");
+    var version = string(row, "bindingRevision");
+    var config = GraphDocuments.read(write(Map.of("target", id, "kind", "HTTP", "bindingRevision", version)));
+    var resource = OutputTargets.resolve(Map.of(id, row), config);
+    if (resource == null || !resource.permittedActions().equals(Set.of("result.publish"))) return null;
+    return new HttpReceipt(resource.resourceId(), new Revision(version), resource.contentDigest());
   }
 
   private static void validateScalar(String type) {

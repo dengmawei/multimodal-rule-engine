@@ -77,6 +77,9 @@ public final class TrialCatalog {
           && bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
       var checked = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
           new Revision(graph.graphRevision()), draft.snapshot());
+      // 受管告警准入尚不能执行带交付责任的计划。先复核原修订和授权，拒绝后不读取样本、不创建报告。
+      if ("ALARM".equals(kind) && GraphDocuments.read(draft.snapshot().graphJson()).has("alarmDelivery"))
+        throw new GraphException("ALARM_DELIVERY_RUNTIME_UNAVAILABLE", 409);
       var raw = new String(TrialPackages.read(root.resolve(file(actor, graph)), GraphDocuments.MAX_BYTES), UTF_8);
       return ScenarioTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw);
     }

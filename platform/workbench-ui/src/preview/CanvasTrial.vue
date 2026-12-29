@@ -12,7 +12,7 @@ defineEmits(['locate']);
 const base=computed(()=>draftRevision(props.space,props.state));
 const ready=computed(()=>{
   const s=props.state;
-  return props.active&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
+  return props.active&&!s.draft.graph.alarmDelivery&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
     &&s.scenario?.status==='PRECHECKED'&&(['WINDOW','ALARM','METER'].includes(s.scenario.kind)
       ||s.scenario.kind==='POWER'&&powerAttachment(s.draft.graph,s.draft.editor.scenarioPlan))
     &&s.analysis?.status==='PARTIAL'&&!s.analysis.plan;
@@ -97,6 +97,7 @@ function load(event){
       <strong>隔离试算 · 修订 {{base.revision}}</strong>
       <button class="secondary" :disabled="!ready||busy||pending" @click="verify(null)">核验隔离计划</button>
       <span v-if="busy" role="status">正在核对当前主体和修订…</span>
+      <span v-else-if="state.draft.graph.alarmDelivery">ALARM_DELIVERY_RUNTIME_UNAVAILABLE · 已保留告警目标，当前宿主不支持带目标的隔离试算或正式运行。</span>
       <span v-else-if="!ready">请保存草稿并完成当前修订的场景预检。</span>
     </header>
     <p v-if="error" role="alert">{{error}}</p>

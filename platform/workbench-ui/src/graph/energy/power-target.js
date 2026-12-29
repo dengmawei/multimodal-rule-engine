@@ -1,4 +1,5 @@
 import {canonicalWireValue,exactFields,identity,revision} from '../../preview/wire-values.js';
+import {eventTargets,sameEventBindings} from '../outputs/event-target.js';
 
 const same=(a,b)=>canonicalWireValue(a)===canonicalWireValue(b);
 const edge={edgeId:'integral.in',from:{nodeId:'source',portId:'out'},to:{nodeId:'integral',portId:'in'}};
@@ -12,15 +13,7 @@ const fields={
 
 // 目录只用于选择。若本次预检已有成员，先排除范围不一致的目标；服务端还会按原顺序核对资源摘要。
 export function powerTargets(rows,space,group,members){
-  return rows.filter(row=>{
-    try{
-      identity(row.id);revision(row.bindingRevision);
-      return row.authorized===true&&row.kind==='HTTP'&&row.spaceId===space&&row.objectId===group&&
-        rows.filter(other=>other.id===row.id).length===1&&same(row.fields,fields)&&
-        !row.acceptsMembers&&!['maxMembers','maxBytes','minIntervalMillis','pointScope'].some(k=>Object.hasOwn(row,k))&&
-        (!members||!row.memberIds||members.length===row.memberIds.length&&members.every(id=>row.memberIds.includes(id)));
-    }catch{return false;}
-  });
+  return eventTargets(rows,space,group,members,fields);
 }
 
 // 带来源的功率图只有一条边和一个终点。只接受工作台回传的摘要，不从目录推算或补成审计。
@@ -50,11 +43,8 @@ export function powerAttachment(graph,scope){
 // 重选时用服务端新建的成对终点与场景。图和绑定未变才可保留本地节点原文和布局。
 export function rebindPower(draft,generated){
   const current=draft.editor.scenarioPlan,next=generated.editor.scenarioPlan;
-  const pins=graph=>graph.nodes.map(({nodeId,operatorType,packageDigest,catalogGeneration})=>
-    ({nodeId,operatorType,packageDigest,catalogGeneration})).sort((a,b)=>a.nodeId.localeCompare(b.nodeId));
   if(!powerAttachment(draft.graph,current)||!powerAttachment(generated.graph,next)||
-      !same(pins(draft.graph),pins(generated.graph))||
-      !['selection','groupRevision','bindingDigest','calendar'].every(k=>same(current[k],next[k])))
+      !sameEventBindings(draft,generated))
     throw new Error('POWER_BINDING_CHANGED');
   return {graph:{...draft.graph,terminals:generated.graph.terminals},editor:{...draft.editor,...generated.editor}};
 }

@@ -57,8 +57,11 @@ public final class ScenarioPlanning {
     var selection = decode(request.path("selection").toString(), Selection.class);
     var assets = ScenarioAssets.load(bindings, bearer, new Identity(space), selection, budget);
     var origin = source(bearer, new Identity(space), assets, null);
-    var target = request.has("powerTarget") ? PowerOutput.select(request.get("powerTarget"), assets, origin,
-        bindings.directory(new Identity(space))) : null;
+    HttpReceipt target = null;
+    if (request.has("powerTarget"))
+      target = PowerOutput.select(request.get("powerTarget"), assets, origin, bindings.directory(new Identity(space)));
+    if (request.has("alarmTarget"))
+      target = AlarmOutput.select(request.get("alarmTarget"), assets, origin, bindings.directory(new Identity(space)));
     return build(space, request, template, assets, origin, target);
   }
 
@@ -137,6 +140,8 @@ public final class ScenarioPlanning {
       }
       if (kind == Kind.POWER && !PowerOutput.approved(input, scope, assets, directory))
         issues.add(error("POWER_TARGET_UNAPPROVED", "integral", "/targets"));
+      if (input.alarmDelivery() != null && !AlarmOutput.approved(input.alarmDelivery(), assets, directory))
+        issues.add(error("ALARM_TARGET_UNAPPROVED", "sustained-alarm", "/alarmDelivery"));
     }
 
     var contexts = new HashMap<Identity, Context>();
@@ -190,6 +195,11 @@ public final class ScenarioPlanning {
         : capture == null ? packages.bind(bearer, space, contexts, remaining)
         : packages.capture(bearer, space, contexts, remaining, capture.receipts);
     var resolved = analyzer.analyze(input.graph(), planner, Map.of(), boundary);
+    if (input.alarmDelivery() != null) {
+      var alarm = resolved.nodes().get("sustained-alarm");
+      if (alarm == null || !io.gewu.platform.plan.AlarmPlan.deliveryContract().equals(alarm.outputContracts().get("out")))
+        issues.add(error("ALARM_DELIVERY_CONTRACT_MISMATCH", "sustained-alarm", "/alarmDelivery"));
+    }
     for (var issue : resolved.issues()) {
       // 末端由业务人员在输出页选择目标。此处只检查预览链，绝不签发丢弃或发布许可。
       if ("OUTPUT_CARDINALITY".equals(issue.code()) && (attached

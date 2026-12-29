@@ -7,6 +7,7 @@ import {checkTransfer} from '../run/diagnostics.js';
 import {checkRelease} from '../run/release-review.js';
 import {AssetApi} from './asset-api.js';
 import {powerAttachment} from '../graph/energy/power-target.js';
+import {alarmAttachment} from '../graph/alarm/delivery.js';
 import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
 import {templateSource} from './scenario-api.js';
 import {exactFields,identity,revision} from '../preview/wire-values.js';
@@ -28,7 +29,7 @@ function binding(value){
 }
 
 export function graphDocument(value,scope=null){
-  exactFields(value,['nodes','edges'],['terminals']);
+  exactFields(value,['nodes','edges'],['terminals','alarmDelivery']);
   array(value.nodes,32).forEach(node=>{
     exactFields(node,['nodeId','packageDigest','operatorType','catalogGeneration','configJson']);binding(node);
   });
@@ -37,6 +38,11 @@ export function graphDocument(value,scope=null){
     for(const end of [edge.from,edge.to]){exactFields(end,['nodeId','portId']);identity(end.nodeId);identity(end.portId);}
   });
   const terminals=array(value.terminals??[],32);
+  if(Object.hasOwn(value,'alarmDelivery')){
+    checkScope(scope);
+    if(!alarmAttachment(value,scope))throw new Error('RESPONSE_INVALID');
+    return {nodes:value.nodes,edges:value.edges,terminals,alarmDelivery:value.alarmDelivery};
+  }
   const power=scope?.selection?.kind==='POWER';
   const powerSource=scope&&value.nodes.some(n=>n.operatorType==='gewu.industrial.power-reading');
   if(powerSource||power&&(scope.targets?.length||terminals.length||value.nodes.some(n=>n.nodeId==='source'))){
@@ -276,7 +282,9 @@ export class GraphApi {
       if(editor===null||typeof editor!=='object'||Array.isArray(editor))throw new Error('RESPONSE_INVALID');
       if(savedRevision!==null&&savedRevision!==value.revision)throw new Error('RESPONSE_INVALID');
       if(Object.hasOwn(editor,'scenarioPlan'))checkScope(editor.scenarioPlan);
-      return {...value,graph:graphDocument(JSON.parse(value.graphJson),editor.scenarioPlan),editor,analysis:parseAnalysis(value.analysis)};
+      const document=graphDocument(JSON.parse(value.graphJson),editor.scenarioPlan);
+      if(document.alarmDelivery&&Object.hasOwn(editor,'publicationPanel'))throw new Error('RESPONSE_INVALID');
+      return {...value,graph:document,editor,analysis:parseAnalysis(value.analysis)};
     });
   }
   preview(graph,input,signal){

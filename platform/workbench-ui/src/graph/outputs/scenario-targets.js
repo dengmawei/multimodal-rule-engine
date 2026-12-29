@@ -1,4 +1,5 @@
 import {available,policies} from './output-model.js';
+import {managedAlarm} from '../alarm/delivery.js';
 import {exactFields,identity,revision} from '../../preview/wire-values.js';
 
 function pointMembers(row) {
@@ -77,7 +78,8 @@ export function issue(item,row,port) {
 }
 
 // C101 只接受目标与修订。其余为待宿主复核的编辑意图，不写入算子参数或冻结计划。
-export function withTargets(editor,port,selections,directory) {
+export function withTargets(editor,port,selections,directory,graph=null) {
+  if(graph&&managedAlarm(graph,editor.scenarioPlan))throw Error('ALARM_TARGET_MISMATCH');
   if(selections.length>32||new Set(selections.map(item=>item.target)).size!==selections.length)
     throw Error('OUTPUT_DUPLICATE_BRANCH');
   const targets=selections.map(item=>{

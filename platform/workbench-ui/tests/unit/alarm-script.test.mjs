@@ -60,6 +60,7 @@ test('机组告警读取原报并按顺序核对转换与计数可用性',async(
 
 test('错来源、伪造均值、缺边、错终端、错包和不可信时间不能构造整图试算材料',async()=>{
   for(const change of [
+    f=>f.graph.alarmDelivery={targetId:'blocked'},
     f=>f.script.steps[0].source='P2',
     f=>f.script.steps[0].event=JSON.stringify({timestamp:2000,deviceId:'dP1',properties:{meanTemperature:89}}),
     f=>f.graph.edges.shift(),

@@ -125,7 +125,8 @@ export async function scenarioMaterial(file,plan,graph,scenario,scope=null){
     const nodes=alarmNodes(graph);
     const chain=['source','condition','sustained-alarm','mapping','count'];
     const members=new Map(inputs.map(point=>[point.sourceId,point]));
-    requireMatch(validAttachment('ALARM',graph)&&nodes?.source.operatorType==='gewu.industrial.group-temperature-snapshot'
+    requireMatch(!Object.hasOwn(graph,'alarmDelivery')&&validAttachment('ALARM',graph)
+      &&nodes?.source.operatorType==='gewu.industrial.group-temperature-snapshot'
       &&nodes.count.packageDigest===plan.packageDigest&&members.size===inputs.length&&graph.edges.length===4
       &&chain.slice(1).every((id,i)=>graph.edges.some(e=>e.from.nodeId===chain[i]&&e.from.portId==='out'
         &&e.to.nodeId===id&&e.to.portId==='in'))

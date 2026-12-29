@@ -29,7 +29,9 @@ export function parseCheckpoint(raw){
     if(!Number.isSafeInteger(save.submittedRevision)||save.submittedRevision<0||save.submittedRevision>localRevision)
       throw new Error('LOCAL_INVALID');
   }
-  return {draft:{graphId,title,revision:base,editor,graph:graphDocument(draft.graph,editor.scenarioPlan)},localRevision,save};
+  const graph=graphDocument(draft.graph,editor.scenarioPlan);
+  if(graph.alarmDelivery&&Object.hasOwn(editor,'publicationPanel'))throw new Error('LOCAL_INVALID');
+  return {draft:{graphId,title,revision:base,editor,graph},localRevision,save};
 }
 
 export function localDraft(client,space,actor){

@@ -323,6 +323,9 @@ public final class GraphWorkbenchService {
     if (request.has("powerTarget"))
       GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
           "powerTarget");
+    else if (request.has("alarmTarget"))
+      GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
+          "alarmTarget");
     else GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
     var expected = new Revision(GraphDocuments.string(request, "expectedRevision"));
     current(actor, graph, expected);
@@ -377,7 +380,7 @@ public final class GraphWorkbenchService {
 
   public Preview preview(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
     var actor = saves.authorize(bearer,space,true);
-    current(actor,graph,input.expected());
+    AlarmOutput.checkEdit(input, current(actor,graph,input.expected()).snapshot());
     var result = analyzeDraft(bearer, space, input, true);
     // 规划期间允许其他编辑者保存。不让迟到的分析继续声称基于当前修订。
     current(actor,graph,input.expected());
@@ -390,6 +393,7 @@ public final class GraphWorkbenchService {
     var actor = saves.authorize(bearer, space, true);
     var base = current(actor, graph, input.expected()).snapshot();
 
+    AlarmOutput.checkEdit(input, base);
     var compiled = analyzeDraft(bearer, space, input, true);
     var scope = points.pressureScope(bearer, new Identity(space), input.editorStateJson());
     var result = GraphExplanation.compare(preview(graph, input, compiled), input, base,
@@ -593,6 +597,7 @@ public final class GraphWorkbenchService {
     var source = GraphDocuments.read(base.snapshot().analysisJson()).get("templateSource");
     var editor = GraphDocuments.read(input.editorStateJson());
     var previousEditor = GraphDocuments.read(base.snapshot().editorStateJson());
+    AlarmOutput.checkEdit(input, base.snapshot());
     boolean pressure = editor.has("pressureScope") || previousEditor.has("pressureScope");
     boolean upgrade = editor.has("parameterUpgrade") || previousEditor.has("parameterUpgrade");
     if ((pressure || upgrade) && !base.revision().equals(input.expected().value()))

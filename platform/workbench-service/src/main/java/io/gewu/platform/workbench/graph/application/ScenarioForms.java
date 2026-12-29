@@ -167,7 +167,7 @@ public final class ScenarioForms {
       nodes.add(Map.of("nodeId", "source", "operatorType", binding.operatorType(), "packageDigest", binding.digest(),
           "catalogGeneration", Long.toString(binding.generation()), "configJson", source.configJson()));
       links.add(sourceEdge(kind));
-      if (target != null) {
+      if (kind == Kind.POWER && target != null) {
         terminals.add(Map.of("nodeId", "integral", "portId", "out", "mode", "HTTP_RECEIPT",
             "targetId", target.targetId().value(), "bindingRevision", target.bindingRevision().value(),
             "resourceDigest", target.resourceDigest().value()));
@@ -177,8 +177,13 @@ public final class ScenarioForms {
     var targets = target == null ? List.<Target>of()
         : List.of(new Target(target.targetId().value(), target.bindingRevision().value()));
     var scope = new Scope(selection, assets.groupRevision(), assets.bindingDigest(), assets.calendar(), 0, targets);
+    var document = new TreeMap<String, Object>();
+    document.put("nodes", nodes);
+    document.put("edges", links);
+    document.put("terminals", terminals);
+    if (kind == Kind.ALARM && target != null) document.put("alarmDelivery", AlarmOutput.document(target));
     var input = input(string(request, "saveId"), string(request, "expectedRevision"), string(request, "title"),
-        write(Map.of("nodes", nodes, "edges", links, "terminals", terminals)), write(Map.of("scenarioPlan", scope)));
+        write(document), write(Map.of("scenarioPlan", scope)));
     return new Form(new Edit(input.saveId(), input.expected().value(), input.title(),
         input.graphJson(), input.editorStateJson()), assets.issues());
   }

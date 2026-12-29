@@ -1,8 +1,9 @@
 <script setup>
 import {onBeforeUnmount,ref,shallowRef,watch} from 'vue';
-import {powerTargets} from './power-target.js';
+import {powerTargets} from '../energy/power-target.js';
+import {alarmTargets} from '../alarm/delivery.js';
 
-const props=defineProps({api:Object,group:String,members:Array,requireChoice:Boolean,disabled:Boolean});
+const props=defineProps({api:Object,group:String,members:Array,alarm:Boolean,requireChoice:Boolean,disabled:Boolean});
 const emit=defineEmits(['choose']);
 const rows=shallowRef([]),selected=ref(''),loading=ref(false),message=ref('');
 let sequence=0;
@@ -32,8 +33,9 @@ async function refresh(){
   try{
     const directory=await props.api.outputDirectory();
     if(ticket!==sequence||group!==props.group)return;
-    rows.value=powerTargets(directory,props.api.space,group,props.members);
-    if(!rows.value.length)message.value='当前机组没有匹配完整积分事件的 HTTP 目标。请核对授权和字段单位。';
+    rows.value=(props.alarm?alarmTargets:powerTargets)(directory,props.api.space,group,props.members);
+    if(!rows.value.length)message.value=props.alarm?'当前机组没有匹配完整告警事件的 HTTP 目标，请核对授权和事件字段。'
+      :'当前机组没有匹配完整积分事件的 HTTP 目标。请核对授权和字段单位。';
   }catch(error){
     if(ticket===sequence)message.value=error.status===403?'无权读取目标目录，请核对空间权限。':'目标目录不可用，请重新读取。';
   }finally{if(ticket===sequence)loading.value=false;}
@@ -41,10 +43,10 @@ async function refresh(){
 </script>
 
 <template>
-  <label>功率终点
+  <label>{{alarm?'告警事件目标':'功率终点'}}
     <select v-model="selected" :disabled="disabled||loading" required @change="choose">
       <option value="" disabled>请选择本组终点</option>
-      <option value="audit">仅审计，不外发</option>
+      <option value="audit">{{alarm?'不外发，保留计数审计':'仅审计，不外发'}}</option>
       <option v-for="row in rows" :key="key(row)" :value="key(row)">HTTP · {{row.id}} · R{{row.bindingRevision}}</option>
     </select>
   </label>

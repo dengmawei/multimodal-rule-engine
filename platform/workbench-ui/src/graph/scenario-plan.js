@@ -61,10 +61,13 @@ export function checkGenerated(result,input,graphDocument){
   requireValue(Object.hasOwn(editor,'scenarioPlan')&&Object.keys(editor).length===1);
   const scope=checkScope(editor.scenarioPlan);
   const graph=graphDocument(JSON.parse(edit.graphJson),scope);
-  const selected=Object.hasOwn(input,'powerTarget');
-  if(selected)requireValue(input.selection.kind==='POWER'&&!!input.powerTarget);
+  const power=Object.hasOwn(input,'powerTarget'),alarm=Object.hasOwn(input,'alarmTarget');
+  const selected=power||alarm;
+  if(power)requireValue(input.selection.kind==='POWER'&&!!input.powerTarget);
+  if(alarm)requireValue(input.selection.kind==='ALARM'&&!!input.alarmTarget);
+  requireValue(alarm===Object.hasOwn(graph,'alarmDelivery'));
   requireValue(same(scope.selection,input.selection)&&scope.editSequence===0&&
-    same(scope.targets,selected?[input.powerTarget]:[]));
+    same(scope.targets,selected?[alarm?input.alarmTarget:input.powerTarget]:[]));
   const attached=graph.nodes.some(n=>managedSource(scope,n));
   requireValue(attached?validAttachment(input.selection.kind,graph,scope):!selected&&!graph.terminals.length);
   requireValue(new Set(graph.nodes.map(n=>n.nodeId)).size===graph.nodes.length);

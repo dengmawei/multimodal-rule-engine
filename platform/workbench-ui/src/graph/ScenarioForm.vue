@@ -2,7 +2,7 @@
 import {computed,ref,shallowRef,watch} from 'vue';
 import {scenarios,managedSource} from './scenario-plan.js';
 import {configForPage} from './configuration-wire.js';
-import PowerTargetPicker from './energy/PowerTargetPicker.vue';
+import EventTargetPicker from './outputs/EventTargetPicker.vue';
 
 const props=defineProps({state:Object,api:Object,
   packages:{type:/** @type {import('vue').PropType<Array<{operatorType:string,packageDigest:string,catalogGeneration:string,packageVersion:string}>>} */(Array),required:true},
@@ -24,19 +24,19 @@ const meter=computed(()=>kind.value==='METER');
 const blocked=computed(()=>!props.writable||props.busy||props.state.pending||props.state.saving||props.state.conflict);
 const attachment=computed(()=>draft.value.graph.nodes.some(n=>managedSource(plan.value,n)));
 const power=computed(()=>attachment.value&&plan.value.selection.kind==='POWER');
-const receipt=computed(()=>power.value&&plan.value.targets[0]);
-const targetOnly=ref(false),powerTarget=shallowRef(),picker=ref(0),requireChoice=ref(false);
-function choosePower(value){
-  powerTarget.value=value;
+const alarm=computed(()=>attachment.value&&plan.value.selection.kind==='ALARM');
+const receipt=computed(()=>power.value&&plan.value.targets[0]||alarm.value&&draft.value.graph.alarmDelivery);
+const targetOnly=ref(false),eventTarget=shallowRef(),picker=ref(0),requireChoice=ref(false);
+function chooseTarget(value){
+  eventTarget.value=value;
   if(value)requireChoice.value=true;
 }
-const integral=computed(()=>power.value&&draft.value.graph.nodes.find(n=>n.nodeId==='integral'));
 const templates=computed(()=>props.directory.filter(row=>row.graphId!==draft.value.graphId&&row.revision!=='0'&&row.analysisState==='PARTIAL'));
 const templateId=ref(''),templateError=ref(''),reference=shallowRef(null);
 const templateKey=row=>row.graphId+'/'+row.revision;
 const selectedTemplate=computed(()=>templates.value.find(row=>templateKey(row)===templateId.value));
 const ready=computed(()=>!!form.value&&types.value.every(picked)&&!!group.value&&
-  (kind.value!=='POWER'||powerTarget.value!==undefined)&&
+  (!['POWER','ALARM'].includes(kind.value)||eventTarget.value!==undefined)&&
   Object.keys(form.value.roles).every(role=>roles.value[role])&&(!meter.value||!!scope.value&&!!version.value)&&
   (!multi.value||!!snapshot.value)&&(!templateId.value||!!reference.value&&reference.value.group!==group.value));
 const timing=computed(()=>{
@@ -85,7 +85,7 @@ const policies=computed(()=>{
 
 // 现场引用只属于当前组。即使改回原机组也要求重新填写，不能从上一次输入恢复授权快照。
 function clearBindings(){
-  powerTarget.value=undefined;
+  eventTarget.value=undefined;
   picker.value++;
   roles.value=Object.fromEntries(Object.keys(form.value?.roles??{}).map(role=>[role,'']));
   snapshot.value='';scope.value='';version.value='';
@@ -93,7 +93,7 @@ function clearBindings(){
 watch(group,(_,before)=>{if(before)clearBindings();},{flush:'sync'});
 
 function reset(){
-  powerTarget.value=undefined;
+  eventTarget.value=undefined;
   picker.value++;
   const previous=plan.value?.selection;
   const base=previous?.kind===kind.value?previous:null;
@@ -144,18 +144,18 @@ async function toggle(){
   finally{loading.value=false;}
 }
 
-function targetFields(){
-  const choice=powerTarget.value;
-  if(choice){powerTarget.value=undefined;picker.value++;}
-  return choice?{powerTarget:choice}:{};
+function targetFields(scene){
+  const choice=eventTarget.value;
+  if(choice){eventTarget.value=undefined;picker.value++;}
+  return choice?{[scene==='ALARM'?'alarmTarget':'powerTarget']:choice}:{};
 }
 function retarget(){
-  if(blocked.value||!targetOnly.value||!integral.value||powerTarget.value===undefined)return;
-  const {revision,title}=draft.value;
-  const {operatorType,packageDigest,catalogGeneration}=integral.value;
-  emit('retarget',{expectedRevision:revision,saveId:crypto.randomUUID(),title,
-    packages:{[operatorType]:{packageDigest,catalogGeneration}},template:null,
-    selection:plan.value.selection,...targetFields()});
+  if(blocked.value||!targetOnly.value||!(alarm.value||power.value)||eventTarget.value===undefined)return;
+  const {revision,title,graph}=draft.value;
+  const packages=Object.fromEntries(graph.nodes.filter(n=>n.nodeId!=='source')
+    .map(({operatorType,packageDigest,catalogGeneration})=>[operatorType,{packageDigest,catalogGeneration}]));
+  emit('retarget',{expectedRevision:revision,saveId:crypto.randomUUID(),title,packages,template:null,
+    selection:plan.value.selection,...targetFields(plan.value.selection.kind)});
 }
 function generate(){
   if(blocked.value||props.state.dirty||!ready.value)return;
@@ -165,7 +165,7 @@ function generate(){
   }));
   const {graphId,revision,title}=draft.value;
   emit('generate',{expectedRevision:revision,saveId:crypto.randomUUID(),title,packages,
-    ...(kind.value==='POWER'?targetFields():{}),
+    ...(['POWER','ALARM'].includes(kind.value)?targetFields(kind.value):{}),
     template:plan.value?.selection.kind===kind.value?{graphId,revision}:
       reference.value?{graphId:reference.value.graphId,revision:reference.value.revision}:null,
     selection:{kind:kind.value,groupId:group.value,roles:{...roles.value},snapshotDigest:multi.value?snapshot.value:null,
@@ -182,26 +182,28 @@ function generate(){
         projection?'预检受阻 · BLOCKED':writable?'等待本次预检':'只读 · 未获取本次授权'}}</span>
       <button v-if="writable" class="text-button" :disabled="loading||busy" :aria-expanded="open" @click="toggle">
         {{open?'收起场景表单':plan?'换组或重建':'选择场景'}}</button>
-      <button v-if="power&&writable" type="button" class="text-button" :disabled="loading||!!blocked"
-        :aria-expanded="targetOnly" @click="open=false;targetOnly=!targetOnly">{{targetOnly?'取消重选':'重选功率终点'}}</button>
+      <button v-if="(power||alarm)&&writable" type="button" class="text-button" :disabled="loading||!!blocked"
+        :aria-expanded="targetOnly" @click="open=false;targetOnly=!targetOnly">{{targetOnly?'取消重选':alarm?'重选告警目标':'重选功率终点'}}</button>
       <span v-if="busy">正在核对绑定和时间能力…</span>
     </div>
     <p v-if="plan" class="warning">
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
       <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
-      <template v-else-if="attachment&&plan.selection.kind==='ALARM'">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
+      <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射与计数审计，暂不支持带目标试算或正式运行。</template>
+      <template v-else-if="alarm">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
       <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
       <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。保存分钟图后可单独核验隔离试算。试算不外发，预检不授予交付权限。</template>
       <template v-else-if="attachment">已附工作台来源和审计终端，预检不授予整图试算或运行权限。</template>
       <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="!attachment&&plan.selection.kind==='ALARM'">缺少受信来源，当前草稿不支持完整告警计数链试算。</template>
     </p>
-    <form v-if="power&&targetOnly&&writable" aria-label="重选功率终点" @submit.prevent="retarget">
-      <p>按当前机组重新建图，保留未保存的积分参数和布局。更换机组请先保存，再选择换组或重建。</p>
+    <form v-if="(power||alarm)&&targetOnly&&writable" :aria-label="alarm?'重选告警目标':'重选功率终点'" @submit.prevent="retarget">
+      <p v-if="alarm">按当前机组重新核对告警事件目标，保留已编辑的告警和计数参数。</p>
+      <p v-else>按当前机组重新建图，保留未保存的积分参数和布局。更换机组请先保存，再选择换组或重建。</p>
       <fieldset :disabled="!!blocked">
-        <PowerTargetPicker :key="picker" :api="api" :group="plan.selection.groupId" :members="projection?.members"
-          require-choice :disabled="!!blocked" @choose="powerTarget=$event"/>
-        <button class="secondary" :disabled="powerTarget===undefined">重新生成终点并预检</button>
+        <EventTargetPicker :key="picker" :api="api" :alarm="alarm" :group="plan.selection.groupId" :members="projection?.members"
+          require-choice :disabled="!!blocked" @choose="eventTarget=$event"/>
+        <button class="secondary" :disabled="eventTarget===undefined">{{alarm?'重新生成目标并预检':'重新生成终点并预检'}}</button>
       </fieldset>
     </form>
     <template v-if="open">
@@ -226,9 +228,9 @@ function generate(){
           <label v-for="(unit,role) in form?.roles" :key="role">{{role}} 点码 · {{unit}}
             <input required v-model.trim="roles[role]" maxlength="128"></label>
           <label v-if="multi">授权快照摘要<input required v-model.trim="snapshot" pattern="sha256:[0-9a-f]{64}"></label>
-          <PowerTargetPicker v-if="kind==='POWER'" :key="picker" :api="api" :group="group"
+          <EventTargetPicker v-if="kind==='POWER'||kind==='ALARM'" :key="picker" :alarm="kind==='ALARM'" :api="api" :group="group"
             :members="group===plan?.selection.groupId?projection?.members:undefined"
-            :require-choice="!!receipt||requireChoice" :disabled="!!blocked||state.dirty" @choose="choosePower"/>
+            :require-choice="!!receipt||requireChoice" :disabled="!!blocked||state.dirty" @choose="chooseTarget"/>
           <template v-if="meter">
             <label>表计范围<input required v-model.trim="scope"></label>
             <label>范围版本<input required v-model.trim="version" pattern="0|[1-9][0-9]*"></label>
