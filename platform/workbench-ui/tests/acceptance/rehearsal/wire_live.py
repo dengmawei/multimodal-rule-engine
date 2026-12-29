@@ -114,8 +114,17 @@ def broker_state(service, env, admin, config, topic):
 
 
 def wait_until(origin, at_ms, cancel=None):
+    # Windows 的单调钟和墙钟可能在不同毫秒跳变。两者都到达原定时刻才允许发送，
+    # 不偏移后续计划。等待中也核对漂移，避免墙钟回拨导致无限等待。
     due = origin[1] + (at_ms - origin[0]) * 1_000_000
-    while (remaining := due - time.monotonic_ns()) > 0:
+    previous = origin
+    while True:
+        now = stamp()
+        contract.clock_step(origin, previous, now)
+        remaining = max(due - now[1], (at_ms - now[0]) * 1_000_000)
+        if remaining <= 0:
+            return
+        previous = now
         if cancel is not None:
             require(not cancel.is_set(), "feed cancelled")
             remaining = min(remaining, 250_000_000)
@@ -142,7 +151,9 @@ def produce(writer, source, plan, producer, capture, append_type, cancel=None):
             if not events:
                 require(event["send"][0] < capture["validityThroughMs"] + 15000, "stale first send")
             require(event["send"][1] - origin[1] >= (action["atMs"] - origin[0]) * 1_000_000, "early feed")
+        capture["pendingSend"] = {"order": action["order"], "atMs": action["atMs"], "send": event["send"]}
         require(0 <= event["send"][0] - action["atMs"] <= contract.MAX_LAG_MS, "outside send slot")
+        del capture["pendingSend"]
         events.append(event)
         replies = []
 

@@ -74,6 +74,18 @@ def materials(mode):
 
 
 class Capture(unittest.TestCase):
+    def test_wait_for_both_clocks(self):
+        for early in ([995, 1_000_000_000], [1000, 995_000_000]):
+            with (
+                patch.object(wire_live, "stamp", side_effect=[early, [1000, 1_000_000_000]]),
+                patch.object(wire_live.time, "sleep") as pause,
+            ):
+                wire_live.wait_until([0, 0], 1000)
+                pause.assert_called_once_with(0.005)
+        with patch.object(wire_live, "stamp", return_value=[899, 1_000_000_000]):
+            with self.assertRaisesRegex(ValueError, "clock order or drift"):
+                wire_live.wait_until([0, 0], 1000)
+
     def exercise(self, mode, error=None, realtime=None):
         with TemporaryDirectory() as folder:
             root = Path(folder)
