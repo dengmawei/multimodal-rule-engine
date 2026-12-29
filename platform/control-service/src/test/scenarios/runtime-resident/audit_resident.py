@@ -85,6 +85,9 @@ def audit(data, raw, output):
     output.update(source=events, rows=list(ledger.values()), mode=data["mode"],
                   realtimeIdleValidity="BLOCKED" if temp else "not-applicable")
 
+    if timed:
+        # 在校验交付前即固定完整分母。失败时 finally 仍用同一批行回填已查证的确认。
+        output["timedHttp"] = timed_http(output["rows"])
     frames, attempts, proofs, points = {}, {}, {}, {}
     stages, point_events, timers, cuts = defaultdict(list), [], [], []
     stream = set()
@@ -107,7 +110,14 @@ def audit(data, raw, output):
                     entries.append((item, source))
                 elif stage == "channel-ingress":
                     require(part == inlet, "wrong ingress partition")
-                    ingress[item["head"]["commitSeq"]] = item["head"]["frameDigest"]["value"]
+                    seq = item["head"]["commitSeq"]
+                    if timed:
+                        previous_head = item["batch"]["predecessor"]
+                        if seq == 1 and not ingress:
+                            ingress[0] = previous_head["frameDigest"]["value"]
+                        require(seq == len(ingress) and previous_head["commitSeq"] == seq - 1
+                                and previous_head["frameDigest"]["value"] == ingress[seq - 1], "ingress prefix")
+                    ingress[seq] = item["head"]["frameDigest"]["value"]
                     index = int(step["trigger"]["offset"])
                     stream.add(step["trigger"]["sourceInstance"]["value"])
                     row = events[index]
@@ -296,6 +306,7 @@ def audit(data, raw, output):
         output["subscription"] = dict(events=point_events, validReads=valid, initial=cuts[0])
         require(valid, "no current point observed before expiry")
     if timed:
+        output["timedHttp"] = timed_http(output["rows"])
         require(temp and not cuts and not point_events and not points, "unexpected point output")
         audit_validity(data, output, entries, ingress, stages, clocks, events, frames, raw)
     posts = [row["path"] for row in data["requests"] if row["method"] == "POST" and row["expected"] == 200]
@@ -329,40 +340,126 @@ def check_collection(frames, raw, contribution):
             and float(current["value"]["data"]["value"]) == 10. + contribution["offset"], "wrong contribution")
 
 
+def timed_http(rows):
+    """沿用实际来源位点。缺确认仍占原组分母，界外哨兵和失效不得产生业务效果。"""
+    require([r["index"] for r in rows] == list(range(1, 50))
+            and all(r["target"] == "A" for r in rows), "wrong timed HTTP offsets")
+
+    def group(items):
+        return dict(offsets=[r["index"] for r in items], metrics=metric(items))
+
+    return dict(waitingOffset=0, interval=group([r for r in rows if r["index"] < 48]),
+                boundary=group([r for r in rows if r["index"] >= 48]), total=metric(rows))
+
+
+def original_report(data, item, entry, log, stage):
+    """按 SamplingValidity.report 和 WorkerPreparationCodec 的记录声明顺序，从已核原件重建摘要。"""
+    head, cut, state = item["head"], entry["cut"], entry["state"]
+    source, storage = data["frozenSource"], data["approval"]
+    require(entry["clock"] is True and entry["sourceKey"] == storage["validitySourceKey"]
+            and entry["generation"] == int(log["generation"])
+            and re.fullmatch("sha256:[0-9a-f]{64}", entry["origin"]), "not a validity clock")
+    clock_id = entry["origin"][7:]
+    through, age = state["throughMs"], storage["validMillis"]
+    expiry = state["lastExpiry"]
+    if expiry is not None:
+        expiry = {k: expiry[k] for k in ("sequence", "dueMs", "wakeMs", "state")}
+    progress = dict(request=log["request"], generation=entry["generation"], snapshot=source["snapshotDigest"],
+                    source=source["sourceInstanceId"], partition=source["partition"], nextOffset=cut["nextOffset"],
+                    ingressSeq=cut["sequence"], ingressDigest=cut["ingress"], stage=stage, stageSeq=cut["sequence"],
+                    stageDigest=cut["stage"], expected=2, valid=len(state["active"]),
+                    nextDueMs=min((r["sampleMs"] + age for r in state["active"]), default=None),
+                    sequence=head["commitSeq"], digest=head["frameDigest"]["value"], wakeMs=entry["wakeMs"],
+                    submitMs=entry["submitMs"], confirmedMs=int(log["confirmed"]), expiries=state["expiries"])
+    material = ["sampling-validity-v1", clock_id, through, progress, expiry]
+    proof = sha256(json.dumps(material, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    clock = dict(clockId=clock_id, runId=storage["runId"], sourceKey=entry["sourceKey"],
+                 throughMs=through, validMillis=age, proofSha256=proof)
+    return dict(validity=clock, progress=progress, lastExpiry=expiry)
+
+
+def audit_reads(data, entries, logs, stage):
+    """逐次关联真实 GET、当时所见会话代次和已提交时钟。相同序号可读多次，每次独立验全件。"""
+    reads, timings = data["validityReads"], data["revisionTimings"]
+    calls, view, origin = [], None, None
+    for i, request in enumerate(data["requests"]):
+        if "view" in request:
+            require(type(request["view"]) is int and 0 <= request["view"] < len(data["views"])
+                    and request["path"] != "/channel/resident/validity", "invalid resident view")
+            view = data["views"][request["view"]]
+            if origin is None and view["generation"] == 1:
+                origin = view["request"]["value"]
+        if request["path"] != "/channel/resident/validity":
+            continue
+        if request["expected"] != 200:
+            require(request["status"] == request["expected"] and request["status"] in (403, 409),
+                    "unexpected validity access")
+            continue
+        require(request["method"] == "GET" and view is not None, "unbound validity read")
+        calls.append((i, request, view))
+    require(len(entries) == len(logs) and len(calls) == len(reads) == len(timings), "missing validity read")
+
+    costs = []
+    previous_ns = previous_seq = previous_generation = previous_through = 0
+    for (i, request, view), observation, text in zip(calls, reads, timings, strict=True):
+        fields = dict(re.findall(r"(\w+)=([^ ]+)", text))
+        observed = observation["report"]
+        require(type(observation["request"]) is int and observation["request"] == i
+                and request["status"] == (503 if observed is None else 200)
+                and fields["run"] == data["approval"]["runId"]
+                and previous_ns <= observation["start"][1] <= request["startNs"] <= request["finishNs"]
+                <= observation["finish"][1], "validity read interval")
+        previous_ns = observation["finish"][1]
+        cost = dict(request=i, status=request["status"], sequence=None, revisionNs=int(fields["revisionNanos"]),
+                    getNs=request["finishNs"] - request["startNs"])
+        costs.append(cost)
+        if observed is None:
+            continue
+
+        seq = observed["progress"]["sequence"]
+        require(type(seq) is int and 1 <= seq <= len(entries) and seq >= previous_seq, "invalid read sequence")
+        item, entry = entries[seq - 1]
+        generation = entry["generation"]
+        require(item["head"]["commitSeq"] == seq and entry["origin"] == origin
+                and previous_generation <= generation == view["generation"]
+                and logs[seq - 1]["request"] == view["request"]["value"], "wrong read generation")
+        expected = original_report(data, item, entry, logs[seq - 1], stage)
+        # 响应字段顺序可不同，布尔值、浮点数不能冒充整数。摘要只按上面的原协议计算。
+        require(json.dumps(observed, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True)
+                and expected["validity"]["throughMs"] >= previous_through, "readback does not match journal")
+        check_clock(data, observation, False)
+        previous_seq, previous_generation, previous_through = seq, generation, expected["validity"]["throughMs"]
+        cost.update(sequence=seq, generation=generation, proofSha256=expected["validity"]["proofSha256"])
+    return costs
+
+
 def audit_validity(data, output, entries, ingress, stages, clocks, events, frames, raw):
     check_gate(data)
-    all_reads = data["validityReads"]
-    reads = [r for r in all_reads if r["report"] is not None]
-    require(reads[:2] == data["gate"] and reads[-2:] == [data["liveRead"], data["expiryRead"]]
-            and len(data["revisionTimings"]) == len(all_reads),
-            "missing independent reads")
-    costs = []
-    for observation, text in zip(all_reads, data["revisionTimings"], strict=True):
-        request = data["requests"][observation["request"]]
-        fields = dict(re.findall(r"(\w+)=([^ ]+)", text))
-        require(request["path"] == "/channel/resident/validity" and request["method"] == "GET"
-                and request["status"] == (503 if observation["report"] is None else 200)
-                and fields["run"] == data["approval"]["runId"]
-                and observation["start"][1] <= request["startNs"] <= request["finishNs"] <= observation["finish"][1],
-                "validity read interval")
-        costs.append(dict(revisionNs=int(fields["revisionNanos"]), getNs=request["finishNs"] - request["startNs"]))
+    reads = [r for r in data["validityReads"] if r["report"] is not None]
+    live_read, expiry_read = data["liveRead"], data["expiryRead"]
+    require(len(reads) >= 4 and reads[:2] == data["gate"] and live_read in reads and expiry_read in reads
+            and reads[1]["request"] < live_read["request"] < expiry_read["request"], "missing independent reads")
     inspect = data["inspections"][-1]
     require(inspect["offsets"] == [0, 0] and data["anchorMs"] - 5000 <= inspect["start"][0]
             and inspect["start"][1] <= inspect["directoryFinish"][1] <= inspect["finish"][1]
             <= inspect["grantFinish"][1] <= reads[1]["start"][1], "late recheck")
-    current = check_clock(data, reads[-2], False)
-    live = reads[-2]["report"]["progress"]
+    current = check_clock(data, live_read, False)
+    live = live_read["report"]["progress"]
     require(live["nextOffset"] == 50 and live["valid"] == live["expected"] == 2 and live["expiries"] == 0
-            and reads[-2]["finish"][0] < live["nextDueMs"] == data["anchorMs"] + 135000, "current clock missing")
-    latest = check_clock(data, reads[-1], False)
+            and live_read["finish"][0] < live["nextDueMs"] == data["anchorMs"] + 135000, "current clock missing")
+    latest = check_clock(data, expiry_read, False)
     require(current["clockId"] == latest["clockId"], "clock changed across restart")
-    final = reads[-1]["report"]
+    final = expiry_read["report"]
     require(final["progress"]["sequence"] == len(entries) and latest["clockId"] ==
             reads[0]["report"]["validity"]["clockId"], "wrong final clock")
-    stage = final["progress"]["stage"]
+    # 用首个已提交贡献反查真实关系分区，零位点从该帧与入口原批的前驱独立取证。
+    first = next((entry["cut"]["stage"] for _, entry in entries if not entry["clock"]), None)
+    require(first in frames, "missing first contribution")
+    predecessor = frames[first]["predecessor"]
+    stage = predecessor["partition"]["stageId"]
+    require(stages[stage][0] == first and int(predecessor["commitSeq"]) == 0, "wrong relation stage")
+    stage_heads = [predecessor["frameDigest"], *stages[stage]]
     require(len(entries) == len(clocks["resident-validity"]), "missing validity commits")
-    read_by_seq = {item["report"]["progress"]["sequence"]: item for item in reads}
-    require(len(read_by_seq) >= 4, "reused validity proof")
     consumed, through, last = 0, 0, None
     expiry, active = None, {}
     for n, ((item, entry), log) in enumerate(zip(entries, clocks["resident-validity"], strict=True), 1):
@@ -373,6 +470,8 @@ def audit_validity(data, output, entries, ingress, stages, clocks, events, frame
                 and entry["origin"] == "sha256:" + latest["clockId"]
                 and int(log["generation"]) == entry["generation"]
                 and int(log["seq"]) == head["commitSeq"] == n
+                and log["clock"] == str(entry["clock"]).lower() and int(log["ingress"]) == cut["sequence"]
+                and int(log["through"]) == state["throughMs"] and int(log["expiries"]) == state["expiries"]
                 and (last is None or batch["predecessor"] == last)
                 and head["frameDigest"]["value"] == digest(json.dumps(batch, ensure_ascii=False, separators=(",", ":")))
                 and entry["wakeMs"] == int(log["wake"]) <= entry["submitMs"] == int(log["submit"])
@@ -395,24 +494,14 @@ def audit_validity(data, output, entries, ingress, stages, clocks, events, frame
             active[member] = contribution
             consumed += 1
         require(cut["nextOffset"] == cut["sequence"] == head["nextPosition"] == consumed
-                and (not consumed or cut["ingress"] == ingress[consumed] and cut["stage"] == stages[stage][consumed - 1])
+                and cut["ingress"] == ingress[consumed] and cut["stage"] == stage_heads[consumed]
                 and state["throughMs"] == through and state["lastExpiry"] == expiry
                 and state["expiries"] == int(expiry is not None)
                 and state["active"] == [active[k] for k in sorted(active)], "invalid validity prefix")
-        if n in read_by_seq:
-            observed = read_by_seq[n]["report"]
-            proof = observed["progress"]
-            require(entry["clock"] and observed["validity"]["throughMs"] == through
-                    and proof["request"] == log["request"] and proof["generation"] == entry["generation"]
-                    and proof["ingressDigest"] == cut["ingress"] and proof["stageDigest"] == cut["stage"]
-                    and proof["digest"] == head["frameDigest"]["value"] and proof["nextOffset"] == consumed
-                    and proof["confirmedMs"] == int(log["confirmed"]) and observed["lastExpiry"] == expiry
-                    and proof["valid"] == len(active) and proof["expiries"] == int(expiry is not None)
-                    and proof["nextDueMs"] == min((r["sampleMs"] + 15000 for r in active.values()), default=None),
-                    "readback does not match journal")
         last = head
     require(expiry and expiry["dueMs"] == data["anchorMs"] + 135000 and not active and consumed == 50,
             "missing terminal UNKNOWN")
+    costs = audit_reads(data, entries, clocks["resident-validity"], stage)
     output.update(realtimeIdleValidity="UNKNOWN", expiry=expiry, readCosts=costs, recheck=inspect)
 
 
@@ -433,6 +522,8 @@ def main():
         raise
     finally:
         rows = output.get("rows", [])
+        if "failure" in output and "timedHttp" in output:
+            output["timedHttp"] = timed_http(rows)
         output["metrics"] = {name: metric([r for r in rows if r["target"] == name])
                              for name in sorted({r["target"] for r in rows})}
         with result.open("x", encoding="utf8") as destination:
