@@ -233,7 +233,22 @@ public final class PreparationController {
     return reply(200, session().events().releaseMeter(readAsync(request, EventChannel.Key.class)));
   }
 
-  // 功率图仅开放固定会话的预留和查证，未接入持久通道前不允许推进。
+  @PostMapping(path="/power/advance", consumes="application/json")
+  public ResponseEntity<PowerChannel.Result> advancePower(HttpServletRequest request) throws Exception {
+    return power(request, true);
+  }
+
+  @PostMapping(path="/power/original", consumes="application/json")
+  public ResponseEntity<PowerChannel.Result> originalPower(HttpServletRequest request) throws Exception {
+    return power(request, false);
+  }
+
+  private ResponseEntity<PowerChannel.Result> power(HttpServletRequest request, boolean execute) throws Exception {
+    var start = readAsync(request, PowerChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    return reply(200, session().events().power(start, local, execute));
+  }
+
   @PostMapping(path="/power/format", consumes="application/json")
   public ResponseEntity<CodecRef> powerFormat(HttpServletRequest request) throws IOException {
     return reply(200, session().events().powerFormat(readAsync(request, EventChannel.Key.class)));

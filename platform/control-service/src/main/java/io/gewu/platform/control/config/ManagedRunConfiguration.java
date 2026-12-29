@@ -64,7 +64,9 @@ public class ManagedRunConfiguration {
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.alarm-markers", "[]")
             .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.AlarmDispatch.Approval[].class),
         () -> ControlJson.read(env.getProperty("gewu.managed-runs.meter-progress", "[]")
-            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.MeterDispatch.Approval[].class));
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.MeterDispatch.Approval[].class),
+        () -> ControlJson.read(env.getProperty("gewu.managed-runs.power-channels", "[]")
+            .getBytes(StandardCharsets.UTF_8), io.gewu.platform.control.application.PowerDispatch.Approval[].class));
   }
 
   @Bean

@@ -98,6 +98,9 @@ public final class RuntimeEventSession {
     AlarmChannel.Result alarmResult;
     MeterChannel.Start meterDispatched;
     MeterChannel.Result meterResult;
+    PowerChannel.Start powerDispatched;
+    boolean powerCommitted;
+    PowerOutbox powerOutbox;
 
     Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
@@ -123,6 +126,7 @@ public final class RuntimeEventSession {
       // 先让在途轮询和提交失权，再等本次运行释放包实例。运行线程不得反向持有命令锁。
       closed = true;
       synchronized (this) {
+        if (powerOutbox != null) powerOutbox.close();
         resources.close();
         held.remove(receipt.commandId(), this);
         released.add(receipt.commandId());
@@ -263,6 +267,40 @@ public final class RuntimeEventSession {
       item.dispatched = start;
       item.result = pump.run();
       return item.result;
+    }
+  }
+
+  /** 同一槽只接受完全相同的派发。只读查证不接管日志，未知原提交只在显式同号推进时恢复。 */
+  public PowerChannel.Result power(PowerChannel.Start start, SamplingPump.Local local, boolean execute) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      if (item.request.power() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until()) throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      if (item.powerDispatched != null && !start.equals(item.powerDispatched))
+        throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+      if (!execute && item.powerDispatched == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+      boolean advance = execute && !item.powerCommitted;
+      var pump = new PowerPump(workspace, item.request.power(), item.compiled, item.packages, item.read(),
+          start, local, control, live, advance);
+      item.powerOutbox = pump.bind(item.powerOutbox, execute);
+      if (advance) {
+        item.powerDispatched = start;
+        pump.advance();
+      }
+      var result = pump.lookup();
+      if (advance) item.powerCommitted = true;
+      if (execute && item.powerOutbox != null) {
+        item.powerOutbox.publish();
+        result = pump.lookup();
+      }
+      return result;
     }
   }
 

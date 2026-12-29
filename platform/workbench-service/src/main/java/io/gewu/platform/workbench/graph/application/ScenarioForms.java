@@ -128,7 +128,7 @@ public final class ScenarioForms {
   static final Edge SOURCE_EDGE = new Edge("window.in", new Endpoint("source", "out"), new Endpoint("window", "in"));
 
   static Form build(String space, JsonNode request, PreparedGraphSnapshot template, ScenarioAssets assets,
-                    ScenarioWindowSource.Approval source) {
+                    ScenarioWindowSource.Approval source, io.gewu.platform.plan.ExecutionPlan.HttpReceipt target) {
     var selection = assets.selection();
     var kind = selection.kind();
     var configs = new TreeMap<String, JsonNode>();
@@ -167,10 +167,16 @@ public final class ScenarioForms {
       nodes.add(Map.of("nodeId", "source", "operatorType", binding.operatorType(), "packageDigest", binding.digest(),
           "catalogGeneration", Long.toString(binding.generation()), "configJson", source.configJson()));
       links.add(sourceEdge(kind));
-      for (var name : terminalNodes(kind))
+      if (target != null) {
+        terminals.add(Map.of("nodeId", "integral", "portId", "out", "mode", "HTTP_RECEIPT",
+            "targetId", target.targetId().value(), "bindingRevision", target.bindingRevision().value(),
+            "resourceDigest", target.resourceDigest().value()));
+      } else for (var name : terminalNodes(kind))
         terminals.add(Map.of("nodeId", name, "portId", "out", "mode", "DISCARD_AUDITED"));
     }
-    var scope = new Scope(selection, assets.groupRevision(), assets.bindingDigest(), assets.calendar(), 0, List.of());
+    var targets = target == null ? List.<Target>of()
+        : List.of(new Target(target.targetId().value(), target.bindingRevision().value()));
+    var scope = new Scope(selection, assets.groupRevision(), assets.bindingDigest(), assets.calendar(), 0, targets);
     var input = input(string(request, "saveId"), string(request, "expectedRevision"), string(request, "title"),
         write(Map.of("nodes", nodes, "edges", links, "terminals", terminals)), write(Map.of("scenarioPlan", scope)));
     return new Form(new Edit(input.saveId(), input.expected().value(), input.title(),

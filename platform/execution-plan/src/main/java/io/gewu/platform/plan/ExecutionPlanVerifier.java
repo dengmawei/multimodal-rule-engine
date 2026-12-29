@@ -11,6 +11,10 @@ public final class ExecutionPlanVerifier {
 
   public static void verify(ExecutionPlan plan,List<NodeSpec> expectedNodes,List<EdgeSpec> expectedEdges,
       List<TerminalSpec> expectedTerminals,Map<Identity,Mode> routes,Set<Identity> inlineEdges) {
+    if (plan.terminals().stream().anyMatch(t -> t.mode() == TerminalMode.HTTP_RECEIPT)) {
+      require(PowerPlan.uses(plan), "PLAN_TERMINAL_INVALID");
+      PowerPlan.verify(plan);
+    }
     var nodes = new HashMap<Identity,NodeSpec>();
     for (var node : plan.nodes())
       require(nodes.putIfAbsent(node.resolved().nodeId(),node) == null,"PLAN_NODE_DUPLICATE");

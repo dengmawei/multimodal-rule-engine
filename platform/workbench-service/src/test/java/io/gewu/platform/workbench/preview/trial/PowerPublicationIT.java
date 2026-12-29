@@ -45,6 +45,14 @@ class PowerPublicationIT {
   }
 
   @Test void publishesOnlyTheAuthorizedMinuteRevision() throws Exception {
+    verifyRevision(false);
+  }
+
+  @Test void publishesOnlyAnExplicitReceiptTerminal() throws Exception {
+    verifyRevision(true);
+  }
+
+  private void verifyRevision(boolean http) throws Exception {
     try (var packages = new WindowTrialPackages(root, false, Path.of("../operator-examples/power-integral/target/packages"))) {
       var rows = new WindowTrialRows();
       var host = new Host();
@@ -52,10 +60,11 @@ class PowerPublicationIT {
       var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
       var sources = new AtomicReference<>("[]");
       var approvals = new AtomicReference<>("[]");
+      var outputs = new AtomicReference<>("[]");
       var directory = new WindowSourceDirectory(authority, () -> "[]", () -> "[]", () -> "[]", sources::get);
       var service = new GraphWorkbenchService(rows.drafts, rows.saves, authority, packages.client,
           new GraphSemanticAnalyzer(), new StagePlanner(), null, Duration.ofSeconds(75),
-          new GraphPointBindings(host), null, host::grants, Optional.of(directory), null,
+          new GraphPointBindings(host, () -> "", outputs::get), null, host::grants, Optional.of(directory), null,
           new WindowPublication(() -> "[]", () -> "[]", () -> "[]", approvals::get, preparation));
       var created = service.create(AUTH, "plant", "new-power", "空白");
       var graph = created.graphId();
@@ -80,7 +89,61 @@ class PowerPublicationIT {
 
       integral.put("configJson", write(Map.of("direction", "IMPORT", "field", "power",
           "periodMillis", 60000, "offsetMillis", 0, "validForMillis", 15000)));
-      var minute = input("save", created.resultRevision(), edit.title(), write(tree), edit.editorStateJson());
+      var audit = input("save", created.resultRevision(), edit.title(), write(tree), edit.editorStateJson());
+      var row = read("""
+          {"id":"energy","spaceId":"plant","objectId":"U01","bindingRevision":"7","kind":"HTTP",
+           "memberIds":["P101","P102"],"fields":{
+           "field":{"type":"STRING"},"direction":{"type":"STRING"},"start":{"type":"TIMESTAMP"},
+           "end":{"type":"TIMESTAMP"},"sampleId":{"type":"STRING"},"sampleTime":{"type":"TIMESTAMP"},
+           "validUntil":{"type":"TIMESTAMP"},"coveredMillis":{"type":"INT64"},"missingMillis":{"type":"INT64"},
+           "quality":{"type":"STRING"},"reason":{"type":"STRING"},"area":{"type":"DECIMAL:38:6","unit":"kW*ms"},
+           "confirmed":{"type":"DECIMAL:30:6","unit":"kWh"},"full":{"type":"DECIMAL:30:6","unit":"kWh"}}}
+          """);
+      var allowed = write(List.of(row));
+      DraftInput minute;
+      if (http) {
+        var select = (ObjectNode) data.request().deepCopy();
+        var choice = select.putObject("powerTarget").put("id", "energy").put("bindingRevision", "7");
+        for (var denied : List.of("[]", allowed.replace("U01", "U02"), allowed.replace("plant", "other"),
+            allowed.replace("quality", "note"), allowed.replace("full", "partial"))) {
+          outputs.set(denied);
+          assertEquals("POWER_TARGET_UNAPPROVED", assertThrows(GraphException.class,
+              () -> service.applyForm(AUTH, "plant", graph, select)).code());
+        }
+        outputs.set(allowed);
+        assertEquals(List.of(row), List.copyOf(service.outputTargets(AUTH, "plant")));
+        var empty = (ObjectNode) select.deepCopy();
+        empty.putNull("powerTarget");
+        assertThrows(IllegalArgumentException.class, () -> service.applyForm(AUTH, "plant", graph, empty));
+        choice.put("id", "");
+        assertThrows(IllegalArgumentException.class, () -> service.applyForm(AUTH, "plant", graph, select));
+        choice.put("id", "energy");
+        choice.put("bindingRevision", "8");
+        assertEquals("POWER_TARGET_VERSION_CHANGED", assertThrows(GraphException.class,
+            () -> service.applyForm(AUTH, "plant", graph, select)).code());
+        choice.put("bindingRevision", "7").put("resourceDigest", data.digest());
+        assertThrows(IllegalArgumentException.class, () -> service.applyForm(AUTH, "plant", graph, select));
+        choice.remove("resourceDigest");
+        var selected = service.applyForm(AUTH, "plant", graph, select).edit();
+        assertEquals(edit.graphJson(), service.applyForm(AUTH, "plant", graph, data.request()).edit().graphJson());
+        var bound = read(selected.graphJson());
+        ((ObjectNode) bound.path("nodes").get(0)).put("configJson", string(integral, "configJson"));
+        minute = input("save", selected.expectedRevision(), selected.title(), write(bound), selected.editorStateJson());
+      } else minute = audit;
+      var receiptTarget = minute.terminals().get(0).receipt();
+      if (http) {
+        assertNotNull(receiptTarget);
+        var pending = minute;
+        outputs.set(allowed.replace("P101\",\"P102", "P102\",\"P101"));
+        assertEquals("GRAPH_CONFIGURATION_NOT_ADMITTED", assertThrows(GraphException.class,
+            () -> service.save(AUTH, "plant", graph, pending)).code());
+        for (var denied : List.of("[]", allowed.replace("energy", "other"), allowed.replace("P102", "P103"),
+            allowed.replace("kWh", "Wh"), allowed.replace("\"7\"", "\"8\""))) {
+          outputs.set(denied);
+          assertEquals("BLOCKED", service.preview(AUTH, "plant", graph, minute).scenario().status());
+        }
+      }
+      outputs.set(allowed);
       sources.set(write(List.of(grant)).replace(source.packageDigest(), grant.integralDigest()));
       assertEquals("BLOCKED", service.preview(AUTH, "plant", graph, minute).scenario().status());
       sources.set(write(List.of(grant)).replace(ACTOR.actorId(), "another"));
@@ -98,14 +161,36 @@ class PowerPublicationIT {
       var saved = service.save(AUTH, "plant", graph, minute);
       assertEquals("COMMITTED", saved.phase());
       var revision = new Revision(saved.resultRevision());
+      var reopened = service.revision(AUTH, "plant", graph, revision);
+      assertEquals(minute.graphJson(), reopened.graphJson());
+      assertEquals(minute.editorStateJson(), reopened.editorStateJson());
       var digest = PackageDigest.ofBytes(rows.drafts.snapshot(ACTOR, graph, revision).graphJson().getBytes(UTF_8));
       var approval = new WindowPublication.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(), ACTOR.actorId(),
           graph, revision.value(), data.digest(), ref.contentDigest().value(), digest.value(), Long.MAX_VALUE);
       assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph, revision, false));
+      if (http) {
+        approvals.set(write(List.of(approval)).replace(digest.value(),
+            PackageDigest.ofBytes(audit.graphJson().getBytes(UTF_8)).value()));
+        assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph, revision, false));
+      }
       approvals.set(write(List.of(approval)));
       var result = service.publication(AUTH, ACTOR, graph, revision, false);
       var plan = ExecutionPlanCodec.read(ExecutionPlanCodec.freeze(result.graph().plan()));
       assertEquals(PowerPlan.RULE, plan.rules());
+      assertEquals(http ? receiptTarget : null, PowerPlan.receipt(plan));
+      var old = PowerPlan.power(digest, plan.nodes());
+      if (http) {
+        assertNotEquals(old.planFingerprint(), plan.planFingerprint());
+        var wrong = new ExecutionPlan.HttpReceipt(receiptTarget.targetId(), new Revision("8"),
+            receiptTarget.resourceDigest());
+        assertNotEquals(PowerPlan.power(digest, plan.nodes(), wrong).planFingerprint(), plan.planFingerprint());
+        var forged = new ExecutionPlan(plan.rules(), digest, plan.planningInputFingerprint(), old.planFingerprint(),
+            plan.nodes(), plan.stages(), plan.exchanges(), plan.terminals());
+        assertThrows(IllegalArgumentException.class, () -> ExecutionPlanCodec.freeze(forged));
+      } else {
+        assertEquals(old, plan);
+        assertFalse(ExecutionPlanCodec.freeze(plan).payload().contains("HTTP_RECEIPT"));
+      }
       var target = new OperatorPlanAdmission.Target(TrialPlan.CAPS, Set.of(new OperatorPlanAdmission.Format(
           io.gewu.platform.sdk.StateDescriptor.Kind.VALUE, new Identity("public-value-json"), new Revision("1"))),
           Set.of(new Identity("default")), Map.of(), Set.of(), true);
@@ -133,8 +218,14 @@ class PowerPublicationIT {
       assertEquals(result.resources(), decode(body.get("resources"), SamplingResources.class));
       assertEquals(result.admission().receipts().keySet(), decode(body.get("admission"), SamplingAdmission.class)
           .receipts().keySet());
-      Files.writeString(Path.of("target/power-publication.json"), write(body));
-      Files.writeString(Path.of("target/power-snapshot.json"), new AssetBindingSnapshotJsonCodec().writeRoles(data.snapshot()));
+      var prefix = http ? "target/power-http-" : "target/power-";
+      Files.writeString(Path.of(prefix + "publication.json"), write(body));
+      Files.writeString(Path.of(prefix + "snapshot.json"), new AssetBindingSnapshotJsonCodec().writeRoles(data.snapshot()));
+      if (http) {
+        outputs.set("[]");
+        assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph, revision, true));
+        outputs.set(allowed);
+      }
       assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph,
           new Revision(created.resultRevision()), true));
       sources.set("[]");

@@ -44,6 +44,8 @@ public final class RuntimeCallbackController {
     var digest = PackageDigest.ofBytes(bytes);
     var reply = "event".equals(operation)
         ? sessions.checkEvent(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.EventChannel.Start.class), digest)
+        : "power".equals(operation)
+        ? sessions.checkPower(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.PowerChannel.Start.class), digest)
         : "alarm".equals(operation)
         ? sessions.checkAlarm(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.AlarmChannel.Start.class), digest)
         : "meter".equals(operation)

@@ -22,6 +22,16 @@ public final class PowerPlan {
   public static boolean uses(ExecutionPlan plan) { return RULE.equals(plan.rules()); }
 
   public static ExecutionPlan power(PackageDigest graphFingerprint, List<NodeSpec> nodes) {
+    return power(graphFingerprint, nodes, null);
+  }
+
+  public static HttpReceipt receipt(ExecutionPlan plan) {
+    if (!uses(plan) || plan.terminals().size() != 1)
+      throw new IllegalArgumentException("POWER_TERMINAL_REQUIRED");
+    return plan.terminals().get(0).receipt();
+  }
+
+  public static ExecutionPlan power(PackageDigest graphFingerprint, List<NodeSpec> nodes, HttpReceipt receipt) {
     if (nodes.size() != 2) throw new IllegalArgumentException("POWER_CHAIN_REQUIRED");
     var source = nodes.get(0);
     var integral = nodes.get(1);
@@ -67,17 +77,21 @@ public final class PowerPlan {
             List.of(new PortMapping(IN, to, EDGE)), List.of(), List.of()));
     var exchange = new ExchangeSpec(EDGE, new EdgeSpec(EDGE, from, to, reading), SOURCE, INTEGRAL, OUT, IN,
         Mode.FORWARD, demands.partition(), demands.orderingProfile());
-    var terminal = new TerminalSpec(new PortRef(INTEGRAL, OUT), TerminalMode.DISCARD_AUDITED);
+    var terminal = new TerminalSpec(new PortRef(INTEGRAL, OUT),
+        receipt == null ? TerminalMode.DISCARD_AUDITED : TerminalMode.HTTP_RECEIPT, receipt);
     var basis = PlanningFingerprint.of("power-inputs-v1", nodes.stream().map(spec ->
         List.of(spec.resolved(), spec.catalogGeneration(), spec.validationAttempt(),
             spec.resourceContextFingerprint())).toList());
     var fingerprint = PlanningFingerprint.of(RULE.value(),
         List.of(graphFingerprint, basis, connector.profile(), connector.descriptorDigest()));
+    // 审计计划沿用原指纹。可交付计划额外冻结目标版本和目录内容，任一变化都要重新签发。
+    if (receipt != null) fingerprint = PlanningFingerprint.of("power-http-receipt-v1",
+        List.of(fingerprint, receipt.targetId(), receipt.bindingRevision(), receipt.resourceDigest()));
     return new ExecutionPlan(RULE, graphFingerprint, basis, fingerprint, nodes, stages, List.of(exchange), List.of(terminal));
   }
 
   public static void verify(ExecutionPlan plan) {
-    if (!power(plan.graphFingerprint(), plan.nodes()).equals(plan))
+    if (!power(plan.graphFingerprint(), plan.nodes(), receipt(plan)).equals(plan))
       throw new IllegalArgumentException("POWER_PLAN_MISMATCH");
   }
 

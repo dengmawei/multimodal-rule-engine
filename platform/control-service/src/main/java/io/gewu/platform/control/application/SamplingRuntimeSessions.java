@@ -39,7 +39,8 @@ public final class SamplingRuntimeSessions {
   private final Supplier<PointRunObservations> observations;
   private final Supplier<SourceObservation> source;
   private final io.gewu.platform.control.domain.SampleResultPolicy fields;
-  private record Signed(Active active, State state) {}
+  private record Signed(Active active, State state, Identity request) {}
+  private final PowerDispatch power;
   private final Map<Scope, Signed> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Result> results = new ConcurrentHashMap<>();
@@ -65,6 +66,18 @@ public final class SamplingRuntimeSessions {
                                  Supplier<EventDispatch.Approval[]> cutoffs,
                                  Supplier<AlarmDispatch.Approval[]> markers,
                                  Supplier<MeterDispatch.Approval[]> meterProofs) {
+    this(planner, worker, host, runs, partitions, observations, source, fields, channels, cutoffs, markers,
+        meterProofs, () -> new PowerDispatch.Approval[0]);
+  }
+
+  public SamplingRuntimeSessions(SamplingRuntimePlanner planner, WorkerPreparationAuthority worker,
+                                 ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions,
+                                 Supplier<PointRunObservations> observations, Supplier<SourceObservation> source,
+                                 io.gewu.platform.control.domain.SampleResultPolicy fields,
+                                 Supplier<SamplingChannel.Storage[]> channels, Supplier<EventDispatch.Approval[]> cutoffs,
+                                 Supplier<AlarmDispatch.Approval[]> markers, Supplier<MeterDispatch.Approval[]> meterProofs,
+                                 Supplier<PowerDispatch.Approval[]> approvals) {
+    this.power = new PowerDispatch(approvals, channels, partitions);
     this.meterProofs = meterProofs;
     this.markers = markers;
     this.cutoffs = cutoffs;
@@ -172,7 +185,7 @@ public final class SamplingRuntimeSessions {
         || !control.grants().stream().allMatch(g -> gate.host().equals(g.worker()))) return false;
     try {
       return authorized(active) && planner.approved(candidate);
-    } catch (SecurityException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
+    } catch (SecurityException | RunStartException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
       return false;
     }
   }
@@ -180,6 +193,7 @@ public final class SamplingRuntimeSessions {
   private boolean authorized(Active active) {
     if (active.stopped().get() || System.currentTimeMillis() >= active.until()) return false;
     var policy = host.policy(active.scope(), active.actor());
+    if (PowerPlan.RULE.equals(active.scope().rules()) && !power.current(active.scope(), policy)) return false;
     var dispatch = dispatched.get(active.scope());
     var alarm = alarms.get(active.scope());
     if (alarm != null && (alarm.start().until() <= System.currentTimeMillis()
@@ -233,6 +247,7 @@ public final class SamplingRuntimeSessions {
           alarmResults.remove(active.scope());
           meters.remove(active.scope());
           meterResults.remove(active.scope());
+          power.remove(active.scope());
           var original = worker.query(ready.command());
           if (original != null && !WorkerPreparation.Receipt.CLOSED.equals(original.state())) {
             require(original.equals(active.prepared().receipt()), "WORKER_SESSION_CONFLICT");
@@ -294,7 +309,7 @@ public final class SamplingRuntimeSessions {
           for (var grant : decision.state().grants())
             active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
           // 全部分区已登记才允许只读摘要关联这次签发。
-          decisions.put(scope, new Signed(active, decision.state()));
+          decisions.put(scope, new Signed(active, decision.state(), request));
         } catch (RuntimeException partial) {
           active.stopped().set(true);
           throw partial;
@@ -337,8 +352,23 @@ public final class SamplingRuntimeSessions {
     require(sessions.get(fresh.ready().command().commandId()) == active && decisions.get(scope) == signed && live(active)
         && active.candidate().compiled().fingerprint().equals(fresh.compiled().fingerprint()),
         "RUN_PREPARATION_REQUIRED");
-    // START 只证明控制已签发原点。未接入功率持久通道和目标时，连查询也不能生成推进或交付回执。
-    if (PowerPlan.uses(fresh.compiled().graph())) throw new RunStartException("POWER_CHANNEL_UNAVAILABLE", 409);
+    if (PowerPlan.uses(fresh.compiled().graph())) {
+      synchronized (active) {
+        require(live(active), "RUN_PREPARATION_EXPIRED");
+        var start = power.dispatch(scope, policy, signed.request(), fresh.ready(), active.prepared().receipt(),
+            signed.state(), active.until(), fields, execute);
+        checkPower(start, start.digest());
+        // 未决答复只能按原派发重查。只读路径在固定 Worker 上也没有推进权限。
+        var result = execute ? worker.advance(start) : worker.original(start);
+        checkPower(start, start.digest());
+        verifyHeads(scope, start.host(), start.writers(), result.stages());
+        var integral = start.writers().get(1).authority();
+        var committed = partitions.committed(scope, start.host(), integral, PowerSettlement.frames(result));
+        var summary = PowerDispatch.summary(start, result, fields, committed::contains);
+        require(live(active), "RUN_PREPARATION_EXPIRED");
+        return summary;
+      }
+    }
     var storage = storage(scope);
     for (var point : SamplingProtection.outputs(fresh.ready().current().state().run()))
       fields.requireField(point.field());
@@ -509,6 +539,18 @@ public final class SamplingRuntimeSessions {
     return summary;
   }
 
+  public Reply checkPower(io.gewu.platform.plan.PowerChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)
+        || !power.matches(active.scope(), start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    if (start.delivery() != null) {
+      var writer = start.writers().get(1);
+      partitions.checkDelivery(active.scope(), start.host(), writer.authority(), writer.deliveryEpoch(), digest);
+    }
+    return new Reply(digest, null);
+  }
+
   public Reply checkAlarm(AlarmChannel.Start start, PackageDigest digest) {
     var active = sessions.get(start.receipt().commandId());
     if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
@@ -572,6 +614,11 @@ public final class SamplingRuntimeSessions {
     var scope = active.scope();
     var host = call.host();
     Authority owner = call.owner().authority();
+    if (PowerPlan.RULE.equals(scope.rules())) {
+      if (!live(active)) throw new SecurityException();
+      power.requireCallback(scope, owner, call.frame(), call.epoch(), call.bindings());
+      if (call.frame() != null) active.candidate().compiled().partitions().requireFrame(call.frame());
+    }
     if ((call.frame() != null) != operation.equals("register") || (call.proof() != null) != operation.equals("settle")
         || (call.candidate() != null) != operation.equals("original")
         || (call.epoch() != null) != operation.equals("delivery")

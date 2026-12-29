@@ -59,6 +59,7 @@ public final class SamplingProtection {
         w.bindingRevision(), w.inputs());
   }
 
+  /** 父采样运行没有点输出和搬移写权。功率终点另走原图绑定的独立交付日志。 */
   static boolean auditOnly(ExecutionPlan plan) {
     return EventPlan.uses(plan) || AlarmPlan.uses(plan) || MeterPlan.uses(plan) || PowerPlan.uses(plan);
   }
@@ -67,7 +68,7 @@ public final class SamplingProtection {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
     var plan = ExecutionPlanCodec.read(export.frozen());
-    // 事件图只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
+    // 事件图不得继承点写者或覆盖活跃采样图。功率 HTTP 终点随原计划冻结，写权只在派发时独立核准。
     if (auditOnly(plan)) {
       var refs = export.resources().snapshots();
       if (before.published() != null && !plan.rules().equals(ExecutionPlanCodec.read(before.published().frozen()).rules())
@@ -287,6 +288,10 @@ public final class SamplingProtection {
     var targets = auditOnly(plan) ? List.<String>of()
         : SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
         .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
+    if (PowerPlan.uses(plan) && PowerPlan.receipt(plan) != null) {
+      var target = PowerPlan.receipt(plan);
+      targets = List.of(target.targetId().value() + " R" + target.bindingRevision().value());
+    }
     return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),
         "graphRevision", material.revision(), "planFingerprint", material.fingerprint(),
         "snapshotRevision", ref.revision().value(), "members", members, "targets", targets, "changes", List.of());

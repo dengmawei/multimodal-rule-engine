@@ -37,7 +37,19 @@ public final class PowerGraphFixture implements AutoCloseable {
   final PowerChannel.Reserve request;
 
   public PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence) throws Exception {
-    var snapshot = assets(external);
+    this(root, external, evidence, id(external ? "gateway" : "local"), org.mockito.Mockito.mock(RuntimeAccess.Control.class),
+        new SamplingAdmission.Capacity(1, 1, 1, 65536, 128, 2048, 64));
+  }
+
+  PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence,
+                    Identity instance, RuntimeAccess.Control control, SamplingAdmission.Capacity capacity) throws Exception {
+    this(root, external, evidence, instance, control, capacity, null);
+  }
+
+  PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence, Identity instance,
+                    RuntimeAccess.Control control, SamplingAdmission.Capacity capacity, HttpReceipt targetReceipt)
+      throws Exception {
+    var snapshot = assets(external, instance);
     source = new PowerSource(snapshot, evidence);
     var catalog = new FixtureCatalog(root, CAPS, source.connector().profile().value());
     var dir = EXAMPLES.resolve("power-integral/target/packages");
@@ -47,7 +59,8 @@ public final class PowerGraphFixture implements AutoCloseable {
     var first = catalog.nodes.get("source");
     var inlet = new NodeSpec(first.resolved(), first.catalogGeneration(), first.validationAttempt(),
         first.role(), source.connector(), first.resourceContextFingerprint());
-    var plan = PowerPlan.power(PackageDigest.ofBytes(new byte[]{1}), List.of(inlet, catalog.nodes.get("integral")));
+    var plan = PowerPlan.power(PackageDigest.ofBytes(new byte[]{1}), List.of(inlet, catalog.nodes.get("integral")),
+        targetReceipt);
     var frozen = ExecutionPlanCodec.freeze(plan);
     assertEquals(plan, ExecutionPlanCodec.read(frozen));
     var digest = frozen.digest().value();
@@ -55,7 +68,6 @@ public final class PowerGraphFixture implements AutoCloseable {
         "graph", "1", WorkerPreparation.fingerprint("graph", "1", digest), digest, frozen.payload(), catalog.bindings);
 
     var formats = Set.of(new Format(StateDescriptor.Kind.VALUE, id("public-value-json"), REV));
-    var capacity = new SamplingAdmission.Capacity(1, 1, 1, 65536, 128, 2048, 64);
     var untrusted = new Target(CAPS, formats, Set.of(id("default")), Map.of(), Set.of(), true);
     assertEquals("TRUSTED_PROGRESS_REQUIRED", assertThrows(IllegalArgumentException.class,
         () -> PowerPlan.compile(plan, source, catalog.proofs, untrusted, capacity)).getMessage());
@@ -87,8 +99,7 @@ public final class PowerGraphFixture implements AutoCloseable {
       ledger.prepareUnits(command);
       packages = ledger.event(identity, command);
       runtime = new RuntimeSamplingSession(ledger, root, client,
-          new RuntimeSamplingSession.Limits(3, 2000000, 512, 100000), CAPS,
-          org.mockito.Mockito.mock(RuntimeAccess.Control.class));
+          new RuntimeSamplingSession.Limits(3, 2000000, 512, 100000), CAPS, control);
     } catch (Exception failure) {
       ledger.close();
       throw failure;
@@ -105,8 +116,8 @@ public final class PowerGraphFixture implements AutoCloseable {
 
   @Override public void close() throws Exception { ledger.close(); }
 
-  private static MultiRoleSnapshot assets(boolean external) {
-    var ref = new StreamRef(SPACE, id(external ? "gateway" : "local"), id("pumps"), REV, REV);
+  private static MultiRoleSnapshot assets(boolean external, Identity instance) {
+    var ref = new StreamRef(SPACE, instance, id("pumps"), REV, REV);
     var roles = List.of("inlet", "outlet", "temp", "power");
     var names = external ? List.of("p_in", "p_out", "de", "kw") : roles;
     var units = List.of("MPa", "MPa", "℃", "kW");

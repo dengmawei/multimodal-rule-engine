@@ -13,6 +13,11 @@
     SELECT attempt_body FROM managed_compute_attempt
     WHERE partition_digest=#{partition} AND frame_digest=#{frame}
   </select>
+  <select id="originals" resultType="string">
+    SELECT attempt_body FROM managed_compute_attempt
+    WHERE partition_digest=#{partition} AND outcome='COMMITTED' AND frame_digest IN
+    <foreach collection="frames" item="frame" open="(" separator="," close=")">#{frame}</foreach>
+  </select>
   <insert id="register">
     INSERT INTO managed_compute_attempt(space_id, run_id, partition_digest, frame_digest, outcome, attempt_body)
     VALUES (#{scope.space.value}, #{scope.run.value}, #{partition}, #{frame}, 'UNKNOWN', #{body})

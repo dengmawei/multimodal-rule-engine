@@ -18,6 +18,7 @@ public final class ExecutionPlanCodec {
   private static final String EVENT_FORMAT = "execution-plan-storage-managed-window-v1";
   private static final String METER_FORMAT = "execution-plan-storage-meter-v1";
   private static final String POWER_FORMAT = "execution-plan-storage-power-v1";
+  private static final String POWER_HTTP_FORMAT = "execution-plan-storage-power-http-v1";
   private static final String ALARM_FORMAT = "execution-plan-storage-group-alarm-v1";
   private static final String LEGACY_FORMAT = "execution-plan-storage-v1";
   private static final String POINT_TIME_FORMAT = "execution-plan-storage-point-time-v1";
@@ -152,7 +153,7 @@ public final class ExecutionPlanCodec {
     if (EventPlan.uses(plan)) return EVENT_FORMAT;
     if (AlarmPlan.uses(plan)) return ALARM_FORMAT;
     if (MeterPlan.uses(plan)) return METER_FORMAT;
-    if (PowerPlan.uses(plan)) return POWER_FORMAT;
+    if (PowerPlan.uses(plan)) return PowerPlan.receipt(plan) == null ? POWER_FORMAT : POWER_HTTP_FORMAT;
     if (SamplingPlan.uses(plan)) return SAMPLING_FORMAT;
     if (StrictAsyncPlan.uses(plan)) return STRICT_ASYNC_FORMAT;
     // 旧读取器先拒绝未知格式，避免把新时间计划当作白名单中普通的旧样本计划。
@@ -169,7 +170,7 @@ public final class ExecutionPlanCodec {
   }
 
   private static boolean storesStageResources(String format) {
-    if (POWER_FORMAT.equals(format)) return true;
+    if (POWER_FORMAT.equals(format) || POWER_HTTP_FORMAT.equals(format)) return true;
     if (EVENT_FORMAT.equals(format) || ALARM_FORMAT.equals(format) || METER_FORMAT.equals(format)) return true;
     return SAMPLING_FORMAT.equals(format) || STAGE_EXCHANGE_TIME_FORMAT.equals(format) || BOUNDED_STAGE_TIME_FORMAT.equals(format)
         || MODE_COVERAGE_FORMAT.equals(format) || STRICT_ASYNC_FORMAT.equals(format);

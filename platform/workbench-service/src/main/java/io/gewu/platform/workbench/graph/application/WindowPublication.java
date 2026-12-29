@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 import static io.gewu.platform.workbench.graph.application.GraphDocuments.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** 正式窗口、告警和计量发布需要独立的原修订许可。只允许同一获准来源、完整成员和审计终点，不接受试算脚本。 */
+/** 正式发布按原修订核验来源和完整成员。仅功率图可按原图显式声明单一 HTTP 回执终点。 */
 public final class WindowPublication {
   public record Grant(String tenantId, String orgId, String spaceId, String actorId, String graphId,
                       String graphRevision, String bindingDigest, String snapshotDigest,
@@ -99,9 +99,11 @@ public final class WindowPublication {
           PlanningFingerprint.of("node-resource-context-v1", pin.context()), resources));
     }
 
+    if (kind == ScenarioForms.Kind.POWER && draft.terminals().size() != 1)
+      throw new GraphException("POWER_TARGET_UNAPPROVED", 409);
     var plan = switch (kind) {
       case METER -> MeterPlan.meter(digest, specs);
-      case POWER -> PowerPlan.power(digest, specs);
+      case POWER -> PowerPlan.power(digest, specs, draft.terminals().get(0).receipt());
       case ALARM -> AlarmPlan.alarm(digest, specs);
       default -> EventPlan.window(digest, specs);
     };

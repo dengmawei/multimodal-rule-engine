@@ -320,7 +320,10 @@ public final class GraphWorkbenchService {
   public ScenarioForms.Form applyForm(String bearer, String space, String graph, JsonNode request)
       throws InterruptedException {
     var actor = saves.authorize(bearer, space, true);
-    GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
+    if (request.has("powerTarget"))
+      GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
+          "powerTarget");
+    else GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
     var expected = new Revision(GraphDocuments.string(request, "expectedRevision"));
     current(actor, graph, expected);
 

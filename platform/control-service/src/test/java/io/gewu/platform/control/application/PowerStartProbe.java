@@ -163,6 +163,12 @@ class PowerStartProbe {
           () -> commands.channel(USER, scope, execute)).code());
     var failed = api.failure(assertThrows(RunStartException.class,
         () -> api.activateChannel("plant", rule, run, get)));
+    assertEquals("COMMAND_NOT_OBSERVED", assertThrows(RunStartException.class,
+        () -> api.originalPower("plant", rule, run, "other", get)).code());
+    assertEquals("POWER_CHANNEL_UNAVAILABLE", assertThrows(RunStartException.class,
+        () -> api.originalPower("plant", rule, run, number.value(), get)).code());
+    verify(worker, never()).advance(any(PowerChannel.Start.class));
+    verify(worker, never()).original(any(PowerChannel.Start.class));
     assertEquals(409, failed.getStatusCode().value());
     assertEquals(Map.of("code", "POWER_CHANNEL_UNAVAILABLE"), failed.getBody());
 
