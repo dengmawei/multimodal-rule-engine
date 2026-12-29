@@ -35,6 +35,27 @@ class MemberValidityTest {
     assertThrows(IllegalStateException.class, () -> add(recovered, 6, "outside", 136000));
   }
 
+  @Test void delayedReportsCannotReopenAClosedIntervalEvenAfterReplay() {
+    var original = add(add(State.empty(), 1, "a", 1000), 2, "b", 1000);
+    var closed = MemberValidity.apply(profile, original, 3, 31001, true, null);
+    assertEquals(31000L, closed.throughMs());
+    assertEquals(new Expiry(3, 16000, 31001, "UNKNOWN"), closed.lastExpiry());
+    for (long sample : List.of(15000L, 16000L, 16001L)) {
+      var next = closed;
+      long seq = 4;
+      for (var member : List.of("a", "b")) {
+        var report = new Contribution(member, sample, seq, "original", "frame-" + seq, true);
+        next = MemberValidity.apply(profile, next, seq++, 31001, false, report);
+      }
+      var restored = WorkerPreparationCodec.read(WorkerPreparationCodec.write(next).getBytes(UTF_8), State.class);
+      assertEquals(31000L, restored.throughMs());
+      assertEquals(sample > 16000 ? 2 : 0, restored.active().size());
+      var clock = MemberValidity.apply(profile, restored, seq, 31002, true, null);
+      assertEquals(sample > 16000 ? 2L : 1L, clock.expiries());
+      assertEquals(sample > 16000 ? 31001L : 16000L, clock.lastExpiry().dueMs());
+    }
+  }
+
   @Test void onlyOriginalAttemptCanConfirm() {
     var partition = new Partition(new Identity("space"), new Identity("run"), new Identity("v1"),
         new Identity("channel-validity"), new Identity("p0"));

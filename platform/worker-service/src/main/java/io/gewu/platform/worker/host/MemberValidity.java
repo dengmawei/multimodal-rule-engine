@@ -23,7 +23,9 @@ final class MemberValidity {
       throw new IllegalStateException("VALIDITY_SOURCE_CONFLICT");
 
     long through = clock ? wake - 1 : prior.throughMs();
-    long cutoff = clock ? through : input.sampleMs() - 1;
+    long cutoff = clock ? through : Math.max(through, input.sampleMs() - 1);
+    // 迟到原件仍随本批登记。已被有效时钟封闭的贡献不能复活、清除新版本或向过去补失效。
+    if (input != null && Math.addExact(input.sampleMs(), profile.age()) <= through) return prior;
     var next = new TreeMap<String, Contribution>();
     var due = prior.due(profile.age());
     var expiry = prior.lastExpiry();
