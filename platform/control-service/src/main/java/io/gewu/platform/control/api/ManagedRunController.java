@@ -35,6 +35,15 @@ public final class ManagedRunController {
     return reply(200, commands.current(bearer, scope(space, rule, run)));
   }
 
+  /** 只读原 START 关联的通道类型。是否允许推进仍由实际命令重新核定。 */
+  @GetMapping("/channel/approval")
+  public ResponseEntity<?> channelApproval(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channelApproval(bearer, scope(space, rule, run)));
+  }
+
   @PostMapping("/channel")
   public ResponseEntity<?> activateChannel(@PathVariable String space, @PathVariable String rule,
       @PathVariable String run, HttpServletRequest request) throws IOException {

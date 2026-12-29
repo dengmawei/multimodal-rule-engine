@@ -73,6 +73,32 @@ public final class PowerDispatch {
     return approval;
   }
 
+  /** 预览与派发共用来源及目标核验。这里只组装已批准的请求，不签租约或记录派发。 */
+  boolean canStart(Scope scope, ManagedRunHost.Policy policy, Identity request, SamplingLifecycle.Ready ready,
+                   WorkerPreparation.Receipt receipt, State state, long until, SampleResultPolicy fields) {
+    var approval = approved(scope, policy);
+    fields.requireField("confirmed");
+    var candidate = prepare(approval, request, ready, receipt, state, until);
+    var prior = issued.get(scope);
+    require(prior == null || prior.approval().equals(approval) && prior.start().equals(candidate),
+        "CHANNEL_APPROVAL_CHANGED");
+    return prior == null;
+  }
+
+  private static Start prepare(Approval approval, Identity request, SamplingLifecycle.Ready ready,
+                               WorkerPreparation.Receipt receipt, State state, long until) {
+    var writers = new ArrayList<>(EventDispatch.writers(ready, state));
+    if (approval.delivery() != null) {
+      var integral = writers.get(1);
+      writers.set(1, new SamplingChannel.Writer(integral.origin(), integral.epoch(), integral.permit(),
+          integral.format(), integral.index(), state.revision()));
+    }
+    var start = new Start(ready.worker().identity(), receipt, request.value(), approval.route(),
+        writers, approval.marks(), Math.min(until, approval.expiresAtMillis()), approval.delivery());
+    start.requireSource(ready.command(), ready.inputs().snapshot());
+    return start;
+  }
+
   Start dispatch(Scope scope, ManagedRunHost.Policy policy, Identity request, SamplingLifecycle.Ready ready,
                  WorkerPreparation.Receipt receipt, State state, long until, SampleResultPolicy fields, boolean execute) {
     var approval = approved(scope, policy);
@@ -85,15 +111,7 @@ public final class PowerDispatch {
       return previous.start();
     }
 
-    var writers = new ArrayList<>(EventDispatch.writers(ready, state));
-    if (approval.delivery() != null) {
-      var integral = writers.get(1);
-      writers.set(1, new SamplingChannel.Writer(integral.origin(), integral.epoch(), integral.permit(),
-          integral.format(), integral.index(), state.revision()));
-    }
-    var start = new Start(ready.worker().identity(), receipt, request.value(), approval.route(),
-        writers, approval.marks(), Math.min(until, approval.expiresAtMillis()), approval.delivery());
-    start.requireSource(ready.command(), ready.inputs().snapshot());
+    var start = prepare(approval, request, ready, receipt, state, until);
     if (start.delivery() != null) {
       // 仅显式推进可首次签租约。摘要覆盖原图、端点、逐设备证明、固定会话和交付代次。
       var writer = writers.get(1);

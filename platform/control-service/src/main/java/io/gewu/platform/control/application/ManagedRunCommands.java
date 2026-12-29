@@ -131,7 +131,25 @@ public final class ManagedRunCommands {
         && operation != SamplingChannel.Action.VALIDITY, generation, operation);
   }
 
-  private Object channel(String bearer, Scope scope, boolean execute, Long segment, SamplingChannel.Action operation) {
+  public record ChannelApproval(String rule, String run, String graphId, String graphRevision, String version,
+                                String compiledFingerprint, String requestId, String mode, boolean canStart) {}
+
+  /** 只有原主体可读取本次运行。回查持久决定，避免把旧会话的内存记录当成当前 START。 */
+  public ChannelApproval channelApproval(String bearer, Scope scope) {
+    return authorizedChannel(bearer, scope, false, policy -> {
+      var view = sampling.approval(bearer, scope, policy);
+      var decision = original(scope, new Identity(policy.actorId()), new Identity(view.requestId()));
+      require(decision != null && decision.command().operation() == Operation.START
+          && "START".equals(decision.result())
+          && decision.command().version().value().equals(view.version())
+          && decision.command().fingerprint().value().equals(view.compiledFingerprint())
+          && decision.state().equals(readCurrent(scope)), "RUN_PREPARATION_REQUIRED");
+      return view;
+    });
+  }
+
+  private <T> T authorizedChannel(String bearer, Scope scope, boolean execute,
+                                  java.util.function.Function<ManagedRunHost.Policy, T> action) {
     var policy = authorize(bearer, scope, execute).policy();
     require(sampling != null && policy.operations().contains(Operation.START), "CHANNEL_APPROVAL_REQUIRED");
     var reader = auth.authorizeSampleResults(bearer, scope.space().value());
@@ -139,10 +157,16 @@ public final class ManagedRunCommands {
         || !policy.orgId().equals(reader.orgId()) || !policy.spaceId().equals(reader.spaceId())
         || !policy.serviceActor().equals(reader.serviceActor()) || reader.validUntilMillis() <= clock.millis())
       throw new SecurityException();
-    var result = operation == null ? sampling.advance(bearer, scope, policy, execute, segment)
-        : sampling.advance(bearer, scope, policy, execute, segment, operation);
+    var result = action.apply(policy);
     if (reader.validUntilMillis() <= clock.millis()) throw new SecurityException();
     authorize(bearer, scope, false);
+    return result;
+  }
+
+  private Object channel(String bearer, Scope scope, boolean execute, Long segment, SamplingChannel.Action operation) {
+    var result = authorizedChannel(bearer, scope, execute, policy -> operation == null
+        ? sampling.advance(bearer, scope, policy, execute, segment)
+        : sampling.advance(bearer, scope, policy, execute, segment, operation));
     return result instanceof io.gewu.platform.plan.SamplingChannel.Result samplingResult
         ? samplingResult.summary() : result;
   }
@@ -160,13 +184,17 @@ public final class ManagedRunCommands {
 
   public Status current(String bearer, Scope scope) {
     var policy = authorize(bearer, scope, false).policy();
-    var body = mapper.current(scope);
-    if (body == null) throw new RunStartException("MANAGED_RUN_NOT_FOUND", 404);
-    var state = read(body.getBytes(UTF_8), State.class);
+    var state = readCurrent(scope);
     var actions = policy.operations().stream().filter(op -> !state.interrupted()
         && (op == Operation.START) == (state.plan() == null)
         && (op != Operation.ROLLBACK || state.previous() != null)).sorted().toList();
     return project(state, actions);
+  }
+
+  private State readCurrent(Scope scope) {
+    var body = mapper.current(scope);
+    if (body == null) throw new RunStartException("MANAGED_RUN_NOT_FOUND", 404);
+    return read(body.getBytes(UTF_8), State.class);
   }
 
   private Decision original(Scope scope, Identity actor, Identity request) {

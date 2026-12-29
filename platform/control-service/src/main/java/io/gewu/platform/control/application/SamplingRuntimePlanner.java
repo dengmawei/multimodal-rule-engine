@@ -74,7 +74,8 @@ public final class SamplingRuntimePlanner {
 
   public record Stage(String stageId, int partitions, int keys) {}
   public record View(String graphId, String graphRevision, String operationId, String version,
-                     String planFingerprint, String compiledFingerprint, String partitionDigest, List<Stage> stages) {}
+                     String planFingerprint, String compiledFingerprint, String partitionDigest, List<Stage> stages,
+                     String rule) {}
 
   /** 面向操作者仅投影精确版本和分区规模，不返回取材凭据、写者许可及包回执原文。 */
   public View inspect(String bearer, String space, String graph) {
@@ -85,6 +86,7 @@ public final class SamplingRuntimePlanner {
     var stages = partitioning.selected().layouts().stream()
         .map(row -> new Stage(row.stageId().value(), row.usage().size(), row.assignments().size())).toList();
     return new View(graph, state.run().revision(), state.operation(), state.run().version(),
-        state.run().fingerprint(), compiled.fingerprint().value(), partitioning.digest().value(), stages);
+        state.run().fingerprint(), compiled.fingerprint().value(), partitioning.digest().value(), stages,
+        compiled.graph().rules().value());
   }
 }

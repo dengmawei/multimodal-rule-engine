@@ -354,8 +354,10 @@ public final class SamplingRuntimeSessions {
     return advance(bearer, scope, policy, execute, number, null);
   }
 
-  Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute,
-                 Long number, SamplingChannel.Action action) {
+  private record Rechecked(Signed signed, SamplingRuntimePlanner.Candidate fresh,
+                           long entered, long validating, long validated) {}
+
+  private Rechecked recheck(String bearer, Scope scope, ManagedRunHost.Policy policy) {
     // 调用方已核验观察、样本和本次命令权限。本机索引只用于拒绝，不代替下方完整的原修订重验。
     long entered = System.nanoTime();
     var signed = decisions.get(scope);
@@ -373,7 +375,77 @@ public final class SamplingRuntimeSessions {
     require(sessions.get(fresh.ready().command().commandId()) == active && decisions.get(scope) == signed && live(active)
         && active.candidate().compiled().fingerprint().equals(fresh.compiled().fingerprint()),
         "RUN_PREPARATION_REQUIRED");
+    return new Rechecked(signed, fresh, entered, validating, validated);
+  }
+
+  /** 画布只读同一次 START 已批准的通道。重验不安装写者、不登记派发，也不调用 Worker。 */
+  ManagedRunCommands.ChannelApproval approval(String bearer, Scope scope, ManagedRunHost.Policy policy) {
+    var checked = recheck(bearer, scope, policy);
+    var signed = checked.signed();
+    var active = signed.active();
+    var fresh = checked.fresh();
+    var ready = fresh.ready();
+    var command = ready.command();
+    var graph = fresh.compiled().graph();
+
+    synchronized (active) {
+      require(decisions.get(scope) == signed && live(active) && scope.rules().equals(graph.rules()),
+          "RUN_PREPARATION_REQUIRED");
+      boolean resident = false;
+      boolean canStart;
+      if (PowerPlan.uses(graph)) {
+        canStart = power.canStart(scope, policy, signed.request(), ready, active.prepared().receipt(),
+            signed.state(), active.until(), fields);
+      } else {
+        var route = storage(scope);
+        require(route.planFingerprint().equals(ready.current().state().run().fingerprint())
+            && (route.continuous() || route.endOffsetExclusive() == null), "CHANNEL_APPROVAL_REQUIRED");
+        for (var point : SamplingProtection.outputs(ready.current().state().run()))
+          fields.requireField(point.field());
+
+        resident = route.continuous();
+        if (AlarmPlan.uses(graph)) {
+          require(!resident, "CHANNEL_APPROVAL_REQUIRED");
+          fields.requireField("transition");
+          var approval = AlarmDispatch.approved(markers.get(), scope, route);
+          AlarmDispatch.issue(ready, active.prepared().receipt(), signed.state(), route, approval,
+              active.until(), scope, policy, signed.request());
+          canStart = !alarms.containsKey(scope);
+        } else if (io.gewu.platform.plan.EventPlan.uses(graph)) {
+          require(!resident, "CHANNEL_APPROVAL_REQUIRED");
+          fields.requireField("mean");
+          var approval = EventDispatch.approved(cutoffs.get(), scope, route);
+          EventDispatch.issue(ready, active.prepared().receipt(), signed.state(), route, approval, active.until());
+          canStart = !events.containsKey(scope);
+        } else {
+          require(!MeterPlan.uses(graph) && (!resident || !SamplingProtection.auditOnly(graph)),
+              "CHANNEL_APPROVAL_REQUIRED");
+          if (route.validitySourceKey() != null)
+            SamplingValidity.profile(graph, ready.inputs().snapshot(), route);
+          initial(signed, fresh, route);
+          canStart = !dispatched.containsKey(scope);
+        }
+      }
+
+      require(decisions.get(scope) == signed && live(active), "RUN_PREPARATION_EXPIRED");
+      return new ManagedRunCommands.ChannelApproval(scope.rules().value(), scope.run().value(),
+          command.graphId(), command.graphRevision(), ready.current().state().run().version(),
+          fresh.compiled().fingerprint().value(), signed.request().value(), resident ? "RESIDENT" : "CHANNEL", canStart);
+    }
+  }
+
+  Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute,
+                 Long number, SamplingChannel.Action action) {
+    var checked = recheck(bearer, scope, policy);
+    var signed = checked.signed();
+    var active = signed.active();
+    var fresh = checked.fresh();
+    long entered = checked.entered();
+    long validating = checked.validating();
+    long validated = checked.validated();
+    // 功率拥有独立通道。常驻操作和分段请求不得隐式推进功率图。
     if (PowerPlan.uses(fresh.compiled().graph())) {
+      require(action == null && number == null, "CHANNEL_APPROVAL_REQUIRED");
       synchronized (active) {
         require(live(active), "RUN_PREPARATION_EXPIRED");
         var start = power.dispatch(scope, policy, signed.request(), fresh.ready(), active.prepared().receipt(),
