@@ -22,10 +22,23 @@
 
 同一用例还检查旧修订留存、模板不带出外发、缺少配对或擅改连线拒绝、禁用单边输出面板、撤权与契约不符、去掉旁路的计划被拒绝、隔离报告为空和持有的包引用不变。候选计划能往返解码，指纹与移除旁路的负例不同。执行拒绝通过计划准入校验验证，没有提交正式运行。
 
-### 已执行与待执行
+### 验证结果
 
 - 定向 Maven 结果按各自最后一份报告统计，共 31 项通过，无跳过。场景规划 18、隔离试算 3、无旁路告警试算 1、功率发布 2、功率终点 2、采样发布 3。受控页面 `PowerCanvasIT` 和 `AlarmDeliveryIT` 各 1 项，分别通过于第二轮和第四轮，非同一轮全部通过。
-- 前端在补充 422 提示与重选单测前定向通过 102 项，构建通过。更新后的前端单测、构建与独立 `scenario-authoring.spec.mjs` 受控场景复跑另排。下列前端命令用于后续复跑，未计作本次最终版本通过。
+- 补充 422 提示与重选单测之前，早版前端定向通过 102 项，构建通过。该记录与下列最终版分开统计。
+
+### 最终版前端复跑
+
+在干净的 `099523ee901b5efe80bc9d5b332e1cbd87d78f29` 上使用 Node 24.14.1 串行执行。仅使用本地前端与模拟路由，本轮未启动后端或重跑 Maven。
+
+- 清单中 17 个不同的单测文件共收集 103 项，通过 103 项，失败、取消、跳过和待办均为 0。新增用例核对重选只替换事件目标，错组、改包、误接到计数或旧目标错版均不得覆盖原编辑。
+- `npm.cmd run build` 退出码为 0，`vue-tsc --noEmit` 和 Vite 构建通过。Vite 提示部分压缩后分块超过 500 kB，未调整构建配置或告警阈值。
+- 单独运行完整 `scenario-authoring.spec.mjs`，未按名称筛选。Playwright 实收 `Running 16 tests using 1 worker` 和 `16 passed`，无重试或跳过。Chrome 使用本地回环地址，测试路由模拟工作台响应，未验证真实授权与持久化。
+
+| 按原筛选范围核对通过项 | 换组清空且不写入 | 空白建图与预检 | 其他用例 | 合计 |
+| --- | ---: | ---: | --- | ---: |
+| METER、WINDOW、ALARM、POWER | 4 | 4 | 表底两支截止与提交撤权 1 项 | 9 |
+| PRESSURE、REALTIME 及参数模板 | 2 | 2 | 原修订无权、修订不符、重新绑定后只保存新图 3 项 | 7 |
 
 ## 定向复跑
 
@@ -40,10 +53,15 @@ foreach ($case in @('PowerPublicationIT,PowerTerminalTest,ScenarioPlanningTest,A
     ForEach-Object { if ($_.ToString() -match '^\[INFO\] (Tests run:|BUILD SUCCESS|BUILD FAILURE)') { $_.ToString() -replace ',? Time elapsed: [0-9.]+ s','' } }
   if ($LASTEXITCODE -ne 0) { throw '定向验证失败' }
 }
-Set-Location workbench-ui
+```
+
+仅复跑前端时，从仓库根目录执行以下命令。浏览器输出单独保存在本地忽略目录中。
+
+```powershell
+Set-Location platform/workbench-ui
 node --test --test-concurrency=1 tests/unit/isolated-trial.test.mjs tests/unit/saved-trial.test.mjs tests/unit/alarm-script.test.mjs tests/unit/window-script.test.mjs tests/unit/trial-report.test.mjs tests/unit/alarm-delivery.test.mjs tests/unit/power-terminal.test.mjs tests/unit/energy-config.test.mjs tests/unit/energy-review.test.mjs tests/unit/graph-editor.test.mjs tests/unit/graph-temperature.test.mjs tests/unit/scenario-ports.test.mjs tests/unit/scenario-targets.test.mjs tests/unit/scenario.test.mjs tests/unit/window-scenario.test.mjs tests/unit/alarm-scenario.test.mjs tests/unit/meter-script.test.mjs
 npm.cmd run build
-node node_modules/@playwright/test/cli.js test scenario-authoring.spec.mjs --grep "POWER|METER|ALARM|WINDOW"
+node node_modules/@playwright/test/cli.js test scenario-authoring.spec.mjs --workers=1 --output=node_modules/.cache/verification-099523ee/browser
 ```
 
 ## 未覆盖项
