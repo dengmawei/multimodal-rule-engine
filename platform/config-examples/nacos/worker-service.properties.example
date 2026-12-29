@@ -14,6 +14,8 @@ gewu.worker-preparation.point-capabilities=
 gewu.worker-runtime.enabled=false
 gewu.worker-runtime.control-service-id=
 gewu.worker-runtime.slots=0
+# Nacos 下发常驻采样专用线程上限，默认 0 禁用。启用时每组需一条计算线程和每目标一条交付线程。
+gewu.worker-runtime.resident-threads=0
 gewu.worker-runtime.state-bytes=0
 gewu.worker-runtime.timers=0
 gewu.worker-runtime.recovery-bytes=0

@@ -491,8 +491,7 @@ public final class SamplingRuntimeSessions {
       if (action == SamplingChannel.Action.REOPEN && generation != held - 1) {
         require(held == generation && Objects.equals(quiescing.get(scope), generation),
             "CHANNEL_GENERATION_CONFLICT");
-        var stopped = worker.resident(current, SamplingChannel.Action.READ);
-        verifyResident(active, current, stopped);
+        var stopped = verifyResident(active, current, worker.resident(current, SamplingChannel.Action.READ));
         require(stopped.phase() == SamplingChannel.Phase.STOPPED, "CHANNEL_NOT_STOPPED");
         require(live(active), "RUN_PREPARATION_EXPIRED");
         current = current.reopen(stopped);
@@ -501,36 +500,20 @@ public final class SamplingRuntimeSessions {
       }
     }
 
-    var view = worker.resident(current, operation);
-    verifyResident(active, current, view);
-    return view;
+    return verifyResident(active, current, worker.resident(current, operation));
   }
 
-  private void verifyResident(Active active, SamplingChannel.Start request, SamplingChannel.Resident view) {
+  private SamplingChannel.Resident verifyResident(Active active, SamplingChannel.Start request,
+                                                  SamplingChannel.ResidentReceipt receipt) {
     require(live(active), "RUN_PREPARATION_EXPIRED");
-    require(view != null && request.digest().equals(view.request())
-        && request.segment().number() == view.generation() && view.observed() < active.until(),
-        "CHANNEL_RECEIPT_MISMATCH");
-    if (view.phase() == SamplingChannel.Phase.STARTING || view.phase() == SamplingChannel.Phase.FAILED
-        || view.phase() == SamplingChannel.Phase.STOPPING) return;
-
-    require(view.readyAt() != null && view.readyAt() <= view.observed()
-        && view.nextOffset() != null && view.nextOffset() >= request.segment().from()
-        && view.nextOffset() <= request.storage().endOffsetExclusive()
-        && (view.point() == null) == request.outputs().isEmpty()
-        && view.stages().size() == request.writers().size()
-        && view.targets().size() == request.writers().stream().filter(w -> w.deliveryEpoch() > 0).count(),
-        "CHANNEL_RECEIPT_MISMATCH");
-    if (view.phase() == SamplingChannel.Phase.COMPLETED)
-      require(view.nextOffset().equals(request.storage().endOffsetExclusive())
-          && view.targets().stream().allMatch(t -> t.backlog() == 0 && t.inFlight() == 0
-              && t.unknown() == 0 && t.active() == 0), "CHANNEL_RECEIPT_MISMATCH");
-    // 运行中的各分区允许并发推进。仅停稳后按权威原意向逐个比对，移动中的头不能当作重开凭据。
-    if (view.phase() == SamplingChannel.Phase.STOPPED || view.phase() == SamplingChannel.Phase.COMPLETED) {
-      require(view.targets().stream().allMatch(t -> t.active() == 0 && t.unknown() == t.inFlight()),
-          "CHANNEL_RECEIPT_MISMATCH");
+    var graph = SamplingPlan.compile(active.candidate().compiled().graph());
+    var view = ResidentChecks.verify(request, graph, receipt);
+    // 并发运行的头允许前移。仅停稳后逐个复核权威原意向。
+    if (receipt.seal() != null) {
       verifyPrefix(active.scope(), request, view.stages());
+      require(live(active), "RUN_PREPARATION_EXPIRED");
     }
+    return view;
   }
 
   private void install(Scope scope, Active active, SamplingChannel.Start dispatch) {

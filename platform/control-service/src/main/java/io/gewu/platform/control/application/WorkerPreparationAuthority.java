@@ -43,7 +43,7 @@ public interface WorkerPreparationAuthority {
   default EventChannel.Result advance(EventChannel.Start start) {
     throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
   }
-  default SamplingChannel.Resident resident(SamplingChannel.Start start, SamplingChannel.Action action) {
+  default SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingChannel.Action action) {
     throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
   }
 

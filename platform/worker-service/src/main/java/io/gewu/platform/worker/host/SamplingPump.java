@@ -111,6 +111,14 @@ public final class SamplingPump implements AutoCloseable {
 
   @Override public void close() throws Exception {
     probe.clear();
+    // 常驻释放失败不得丢失资源引用，父槽继续占额直到后续清理成功。
+    if (storage.continuous()) {
+      while (!resources.isEmpty()) {
+        resources.element().close();
+        resources.pop();
+      }
+      return;
+    }
     Exception first = null;
     while (!resources.isEmpty()) {
       try { resources.pop().close(); }
@@ -265,6 +273,7 @@ public final class SamplingPump implements AutoCloseable {
     var capacity = new TargetDelivery.Limits(128, 1048576);
     var delivery = new TargetDelivery(receipts, grant, capacity,
         Map.of(target, new TargetDelivery.Route(endpoint, capacity, capacity)), timing -> {
+          if (storage.continuous()) return;
           for (var attempt : timing.attempts())
             effects.add(new Effect(target.targetId().value(), timing.operation().name(), attempt.effectId().value(),
                 attempt.attemptId().value(), attempt.target().payloadDigest().value(), timing.elapsedNanos(),
@@ -299,7 +308,10 @@ public final class SamplingPump implements AutoCloseable {
   }
 
   /** 仅允许平台追加时间作为首次接收证明。读取的原记录在独立入口日志接管后才可派发。 */
-  private long consume(RuntimeSamplingStage stage) {
+  record Inlet(IngressRun ingress, SharedIngress.Subscription subscription,
+                       PartitionJournal journal, Permit permit) {}
+
+  private Inlet attach(RuntimeSamplingStage stage) {
     var id = RuntimeSamplingStage.address(stage.partition());
     var subscription = subscription(id);
     var writer = start.writers().stream().filter(row -> row.origin().partition().equals(stage.partition()))
@@ -319,6 +331,16 @@ public final class SamplingPump implements AutoCloseable {
         || segment != null && ingress.next().get(storage.sourcePartition()) != segment.from())
       throw new IllegalStateException("CHANNEL_PREFIX_MISMATCH");
     stage.connect(ingress, snapshot);
+    return new Inlet(ingress, subscription, journal, permit);
+  }
+
+  private long consume(RuntimeSamplingStage stage) {
+    var inlet = attach(stage);
+    var ingress = inlet.ingress();
+    var subscription = inlet.subscription();
+    var journal = inlet.journal();
+    var permit = inlet.permit();
+    var segment = start.segment();
     long reading = System.nanoTime();
     try (var reader = new SharedKafkaReader(local.kafka(), storage.sourceTopic(), subscription.key(), 1048576,
         SharedKafkaReader.FirstReceipt.platformAppendTime())) {
@@ -419,6 +441,39 @@ public final class SamplingPump implements AutoCloseable {
     return new Stage(head, next, new Evidence(frame, target.targetId().value(), target.bindingVersion().value(),
         scanned.commitSeq(), status.backlog().items(), status.inFlight().items(),
         status.unknown(), status.confirmed(), attempts, probe.detail(head)));
+  }
+
+  private ResidentSampling resident;
+
+  boolean serve(ResidentJob job) throws Exception {
+    probe.trackHeads();
+    for (var writer : start.writers()) bind(writer);
+    var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
+    Inlet inlet = null;
+    for (var stage : stages) {
+      stage.observe(probe);
+      if (stage.role() == ExecutionPlan.Role.SOURCE) {
+        if (inlet != null) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+        inlet = attach(stage);
+      } else {
+        var sources = routes.sources(RuntimeSamplingStage.address(stage.partition()));
+        stage.connect(sources.stream().map(lanes::get).toList());
+      }
+    }
+    if (inlet == null) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
+    var reader = own(new SharedKafkaReader(local.kafka(), storage.sourceTopic(), inlet.subscription().key(),
+        1048576, SharedKafkaReader.FirstReceipt.platformAppendTime()));
+    resident = new ResidentSampling(start, job, probe, inlet, reader, stages, sinks, lanes, subscriber,
+        point, this::retain, () -> requireStorage(0));
+    return resident.run();
+  }
+
+  void lastKnown(ResidentJob job) {
+    if (resident != null) resident.publish(Phase.STOPPING);
+  }
+
+  Checkpoint freeze(ResidentJob job, boolean complete) {
+    return resident.freeze(complete);
   }
 
   Result run() throws Exception {

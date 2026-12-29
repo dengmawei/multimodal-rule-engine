@@ -46,6 +46,21 @@ public final class PointEndpoint implements DeliveryEndpoint {
     refresh();
   }
 
+  /** 仅由该目标的串行线程提交到期事件，仍在原点日志核权并查证同一计时器。 */
+  public synchronized boolean expire(java.time.Instant now) {
+    receipts.requireWriter();
+    var due = journal.duePoint(now);
+    if (due.isEmpty()) return false;
+    var step = due.get();
+    var batch = new PartitionBatch(writer, journal.recoveryHead(writer), step.trigger().itemId(),
+        journal.stateVersion(), List.of(step));
+    var result = journal.submitHandoff(journal.preparePoints(batch), receipts::requireWriter);
+    if (result.outcome() != PartitionCommit.Outcome.COMMITTED)
+      throw new IllegalStateException("POINT_EXPIRY_UNKNOWN");
+    refresh();
+    return true;
+  }
+
   public PointStream stream() { return stream; }
 
   @Override public ResultDelivery.Target target() {

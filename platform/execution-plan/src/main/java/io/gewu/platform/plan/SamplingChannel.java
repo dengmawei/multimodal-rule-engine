@@ -152,6 +152,14 @@ public final class SamplingChannel {
   public record Stage(Boundary head, long next, Evidence evidence) {}
   public record Effect(String target, String operation, String effect, String attempt,
                        String payloadDigest, long elapsedNanos, int confirmed) {}
+  /** 仅供固定 Worker 与控制端核账。来源位点来自入口原批，责任来自独立交付日志。 */
+  public record Settlement(String target, String revision, Boundary scanned, int pending,
+                           int inFlight, long confirmed) {}
+  public record Seal(PartitionCommit.Boundary ingress, Long lastOffset, List<Settlement> deliveries) {
+    public Seal { deliveries = List.copyOf(deliveries); }
+  }
+  public record ResidentReceipt(Resident view, Seal seal) {}
+
   public enum Phase { STARTING, READY, DRAINING, COMPLETED, STOPPING, STOPPED, FAILED }
   public enum Action { START, READ, QUIESCE, REOPEN }
   public record Destination(String target, String revision, int backlog, long bytes, int inFlight,
