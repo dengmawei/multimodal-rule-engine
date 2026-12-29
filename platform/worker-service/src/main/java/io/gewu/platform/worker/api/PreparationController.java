@@ -23,6 +23,7 @@ import io.gewu.platform.worker.host.PassiveOperatorLoader;
 import io.gewu.platform.worker.host.PackageMaterialClient;
 import io.gewu.platform.worker.host.RuntimeSamplingSession;
 import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.PowerChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.worker.host.SamplingReservation.*;
@@ -230,6 +231,27 @@ public final class PreparationController {
   @PostMapping(path="/meter/release", consumes="application/json")
   public ResponseEntity<Receipt> releaseMeter(HttpServletRequest request) throws Exception {
     return reply(200, session().events().releaseMeter(readAsync(request, EventChannel.Key.class)));
+  }
+
+  // 功率图仅开放固定会话的预留和查证，未接入持久通道前不允许推进。
+  @PostMapping(path="/power/format", consumes="application/json")
+  public ResponseEntity<CodecRef> powerFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().powerFormat(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/power/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reservePower(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, PowerChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/power/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> powerOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().powerOrigins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/power/release", consumes="application/json")
+  public ResponseEntity<Receipt> releasePower(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().releasePower(readAsync(request, EventChannel.Key.class)));
   }
 
   @PostMapping(path="/runtime/observe", consumes="application/json")

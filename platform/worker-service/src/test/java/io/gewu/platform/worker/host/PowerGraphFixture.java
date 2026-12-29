@@ -10,6 +10,8 @@ import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.ExecutionPlan.*;
 import io.gewu.platform.plan.OperatorPlanAdmission.*;
 import io.gewu.platform.sdk.StateDescriptor;
+import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.commit.RuntimeAccess;
 import io.gewu.platform.worker.ingress.SharedIngress.*;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -30,9 +32,13 @@ public final class PowerGraphFixture implements AutoCloseable {
   public final PartitionCommit.Partition partition;
   private final Compiled compiled;
   private final EventPackages packages;
+  final PreparationLedger ledger;
+  final RuntimeSamplingSession runtime;
+  final PowerChannel.Reserve request;
 
   public PowerGraphFixture(Path root, boolean external, PowerSource.Evidence evidence) throws Exception {
-    source = new PowerSource(assets(external), evidence);
+    var snapshot = assets(external);
+    source = new PowerSource(snapshot, evidence);
     var catalog = new FixtureCatalog(root, CAPS, source.connector().profile().value());
     var dir = EXAMPLES.resolve("power-integral/target/packages");
     catalog.add("source", Role.SOURCE, dir.resolve("gewu-power-reading-1.0.0.zip"), "{}", null, Map.of(), false);
@@ -64,11 +70,28 @@ public final class PowerGraphFixture implements AutoCloseable {
     assertEquals("kWh", plan.nodes().get(1).resolved().outputContracts().get("out").fields().get("full").unit());
 
     var sdk = LocalSdkBinding.fingerprint(root).value();
+    var proofs = new HashMap<String, SamplingAdmission.Receipt>();
+    catalog.wire.forEach((name, wire) -> proofs.put(name, new SamplingAdmission.Receipt(wire.discovery(),
+        wire.discovered(), wire.resolution(), wire.resolved())));
+    var identity = new WorkerPreparation.IdentityProof(command.workerId(), command.sessionId(), sdk);
+    request = new PowerChannel.Reserve(identity, command, id("V1"), EventStateCodec.format(sdk),
+        compiled.fingerprint(), compiled.partitions().digest(), compiled.partitions().payload(), proofs,
+        snapshot.ref(), new AssetBindingSnapshotJsonCodec().writeRoles(snapshot), untrusted, capacity);
+    ledger = new PreparationLedger(identity, 1);
     var server = catalog.serve(command, sdk, () -> false);
     try {
       var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
           UUID.randomUUID().toString(), Duration.ofSeconds(10));
-      packages = (EventPackages) new PassiveOperatorLoader(root, client, null, sdk).open(command);
+      var loader = new PassiveOperatorLoader(root, client, null, sdk);
+      ledger.prepare(command.commandId(), command.sessionId(), command.runId(), command.digest(), () -> loader.open(command));
+      ledger.prepareUnits(command);
+      packages = ledger.event(identity, command);
+      runtime = new RuntimeSamplingSession(ledger, root, client,
+          new RuntimeSamplingSession.Limits(3, 2000000, 512, 100000), CAPS,
+          org.mockito.Mockito.mock(RuntimeAccess.Control.class));
+    } catch (Exception failure) {
+      ledger.close();
+      throw failure;
     } finally {
       server.stop(0);
     }
@@ -80,7 +103,7 @@ public final class PowerGraphFixture implements AutoCloseable {
     return packages.powerHost(compiled, source, request, target, LIMITS, CAPS);
   }
 
-  @Override public void close() throws Exception { packages.close(); }
+  @Override public void close() throws Exception { ledger.close(); }
 
   private static MultiRoleSnapshot assets(boolean external) {
     var ref = new StreamRef(SPACE, id(external ? "gateway" : "local"), id("pumps"), REV, REV);
