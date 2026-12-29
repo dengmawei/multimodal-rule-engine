@@ -1,0 +1,817 @@
+{
+  "topic": "mixed-4736b9e82488",
+  "sha256": "5aefe7d1dfb7f8a785b2830dff96c071a0c2fb05ed83d3a36396646ad07ad9f9",
+  "measured": 310000,
+  "readbackIncludingWarm": 330000,
+  "curve": [
+    {
+      "second": 0,
+      "plan": 5000,
+      "sent": 5000,
+      "callback": 4900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 1,
+      "plan": 10000,
+      "sent": 10000,
+      "callback": 9950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 2,
+      "plan": 15000,
+      "sent": 15000,
+      "callback": 14900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 3,
+      "plan": 20000,
+      "sent": 20000,
+      "callback": 19950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 4,
+      "plan": 25000,
+      "sent": 25000,
+      "callback": 24950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 5,
+      "plan": 30000,
+      "sent": 30000,
+      "callback": 29902,
+      "notSent": 0,
+      "pending": 98,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 6,
+      "plan": 35000,
+      "sent": 35000,
+      "callback": 34900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 7,
+      "plan": 40000,
+      "sent": 40000,
+      "callback": 39900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 8,
+      "plan": 45000,
+      "sent": 45000,
+      "callback": 44900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 9,
+      "plan": 50000,
+      "sent": 50000,
+      "callback": 49900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 10,
+      "plan": 55000,
+      "sent": 55000,
+      "callback": 54900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 11,
+      "plan": 60000,
+      "sent": 60000,
+      "callback": 59900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 12,
+      "plan": 65000,
+      "sent": 65000,
+      "callback": 64900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 13,
+      "plan": 70000,
+      "sent": 70000,
+      "callback": 69900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 14,
+      "plan": 75000,
+      "sent": 75000,
+      "callback": 74900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 15,
+      "plan": 80000,
+      "sent": 80000,
+      "callback": 79900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 16,
+      "plan": 85000,
+      "sent": 85000,
+      "callback": 84950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 17,
+      "plan": 90000,
+      "sent": 90000,
+      "callback": 89900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 18,
+      "plan": 95000,
+      "sent": 95000,
+      "callback": 94900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 19,
+      "plan": 100000,
+      "sent": 100000,
+      "callback": 99904,
+      "notSent": 0,
+      "pending": 96,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 20,
+      "plan": 105000,
+      "sent": 105000,
+      "callback": 104900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 21,
+      "plan": 110000,
+      "sent": 110000,
+      "callback": 109902,
+      "notSent": 0,
+      "pending": 98,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 22,
+      "plan": 115000,
+      "sent": 115000,
+      "callback": 114900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 23,
+      "plan": 120000,
+      "sent": 120000,
+      "callback": 119900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 24,
+      "plan": 125000,
+      "sent": 125000,
+      "callback": 124950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 25,
+      "plan": 130000,
+      "sent": 130000,
+      "callback": 129900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 26,
+      "plan": 135000,
+      "sent": 135000,
+      "callback": 134901,
+      "notSent": 0,
+      "pending": 99,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 27,
+      "plan": 140000,
+      "sent": 140000,
+      "callback": 139900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 28,
+      "plan": 145000,
+      "sent": 145000,
+      "callback": 144900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 29,
+      "plan": 150000,
+      "sent": 150000,
+      "callback": 149900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 30,
+      "plan": 155000,
+      "sent": 155000,
+      "callback": 154900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 31,
+      "plan": 160000,
+      "sent": 160000,
+      "callback": 159950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 32,
+      "plan": 165000,
+      "sent": 165000,
+      "callback": 164950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 33,
+      "plan": 170000,
+      "sent": 170000,
+      "callback": 169950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 34,
+      "plan": 175000,
+      "sent": 175000,
+      "callback": 174900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 35,
+      "plan": 180000,
+      "sent": 180000,
+      "callback": 179901,
+      "notSent": 0,
+      "pending": 99,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 36,
+      "plan": 185000,
+      "sent": 185000,
+      "callback": 184901,
+      "notSent": 0,
+      "pending": 99,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 37,
+      "plan": 190000,
+      "sent": 190000,
+      "callback": 189900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 38,
+      "plan": 195000,
+      "sent": 195000,
+      "callback": 194900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 39,
+      "plan": 200000,
+      "sent": 200000,
+      "callback": 199900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 40,
+      "plan": 205000,
+      "sent": 205000,
+      "callback": 204950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 41,
+      "plan": 210000,
+      "sent": 210000,
+      "callback": 209900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 42,
+      "plan": 215000,
+      "sent": 215000,
+      "callback": 214950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 43,
+      "plan": 220000,
+      "sent": 220000,
+      "callback": 219950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 44,
+      "plan": 225000,
+      "sent": 225000,
+      "callback": 224950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 45,
+      "plan": 230000,
+      "sent": 230000,
+      "callback": 229900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 46,
+      "plan": 235000,
+      "sent": 235000,
+      "callback": 234900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 47,
+      "plan": 240000,
+      "sent": 240000,
+      "callback": 239900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 48,
+      "plan": 245000,
+      "sent": 245000,
+      "callback": 244950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 49,
+      "plan": 250000,
+      "sent": 250000,
+      "callback": 249900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 50,
+      "plan": 255000,
+      "sent": 255000,
+      "callback": 254900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 51,
+      "plan": 260000,
+      "sent": 260000,
+      "callback": 259950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 52,
+      "plan": 265000,
+      "sent": 265000,
+      "callback": 264900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 53,
+      "plan": 270000,
+      "sent": 270000,
+      "callback": 269950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 54,
+      "plan": 275000,
+      "sent": 275000,
+      "callback": 274950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 55,
+      "plan": 280000,
+      "sent": 280000,
+      "callback": 279900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 0
+      }
+    },
+    {
+      "second": 56,
+      "plan": 285000,
+      "sent": 285000,
+      "callback": 284950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 57,
+      "plan": 290000,
+      "sent": 290000,
+      "callback": 289900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 58,
+      "plan": 295000,
+      "sent": 295000,
+      "callback": 294900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 59,
+      "plan": 300000,
+      "sent": 300000,
+      "callback": 299900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    },
+    {
+      "second": 60,
+      "plan": 305000,
+      "sent": 305000,
+      "callback": 304950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 100,
+        "energy": 10000
+      }
+    },
+    {
+      "second": 61,
+      "plan": 310000,
+      "sent": 310000,
+      "callback": 309950,
+      "notSent": 0,
+      "pending": 50,
+      "expected": {
+        "pressure": 5000,
+        "snapshot": 0,
+        "energy": 0
+      }
+    }
+  ],
+  "cluster": "Pftn3JPPQgOV_svXqNBK-Q",
+  "worker": null,
+  "target": null
+}

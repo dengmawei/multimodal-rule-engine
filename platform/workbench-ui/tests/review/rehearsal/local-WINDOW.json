@@ -1,0 +1,904 @@
+{
+  "round": "d1df2bf8df05",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "minio": {
+    "prefix": "packages-d1df2bf8df05/",
+    "readback": true,
+    "accessDenied": 2
+  },
+  "installed": {
+    "packages": {
+      "gewu.industrial.window-reading": {
+        "packageDigest": "sha256:18b7ab96f297b1d8cfaad45e69d0a1f3924b9a75c25d023c1ef2181f436c8bad",
+        "catalogGeneration": "2"
+      },
+      "gewu.industrial.window-statistics": {
+        "packageDigest": "sha256:f203301859c0678c3e26a3ed1e9379181817524a250addfa173de9c015e1fb01",
+        "catalogGeneration": "2"
+      },
+      "gewu.industrial.same-window": {
+        "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+        "catalogGeneration": "2"
+      }
+    }
+  },
+  "catalog": {
+    "mode": "local",
+    "sourceInstanceId": "kafka.MBXkxdgnSY65SZNmm9S0bA._kwmIiMQSayVOPrHpXDxQQ",
+    "version": "7",
+    "reads": [],
+    "devices": [
+      {
+        "deviceId": "D1",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp1de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp1nde"
+          }
+        ]
+      },
+      {
+        "deviceId": "D2",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp2de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp2nde"
+          }
+        ]
+      },
+      {
+        "deviceId": "D3",
+        "points": [
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "cp3de"
+          },
+          {
+            "fieldPath": "properties.nde",
+            "acquisitionPointId": "cp3nde"
+          }
+        ]
+      }
+    ]
+  },
+  "snapshot": {
+    "groupRevision": "2",
+    "ref": {
+      "contentDigest": "sha256:2a77cd21a1691cf4ee251bd6887cfb6fe3c849dc9491a0405e23085d66316e58",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    }
+  },
+  "draft": {
+    "graph": "20e73e7a-d735-440b-b954-02aa5e143765",
+    "revision": "1",
+    "status": "PARTIAL",
+    "unapproved": 403
+  },
+  "compiled": {
+    "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+    "graphRevision": "1",
+    "planFingerprint": "sha256:82ac0a739a09cc047f5d61aeb3516f768b2b82b5cffe75c9a6bcdf4831b162c7"
+  },
+  "publish": {
+    "phase": "CONFIRMED",
+    "instance": "IDLE",
+    "reason": null,
+    "revision": "1"
+  },
+  "start": {
+    "phase": "CONFIRMED",
+    "instance": "RUNNING",
+    "reason": null,
+    "revision": "2"
+  },
+  "activation": {
+    "scenario": "WINDOW",
+    "operationId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+    "version": "V1",
+    "dispatchConfirmed": false,
+    "deliveryVerified": false
+  },
+  "runtimePlan": {
+    "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+    "graphRevision": "1",
+    "operationId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+    "version": "V1",
+    "planFingerprint": "sha256:82ac0a739a09cc047f5d61aeb3516f768b2b82b5cffe75c9a6bcdf4831b162c7",
+    "compiledFingerprint": "sha256:d2f7ac96d5537be2a36538ed06e06df8bb27b81827694d09c22f9d34db6e6e3a",
+    "partitionDigest": "sha256:cfa671a2de19787f2df739a6605cb2461e5e14504e23430e68f2719b93cb811d",
+    "stages": [
+      {
+        "stageId": "source",
+        "partitions": 1,
+        "keys": 2
+      },
+      {
+        "stageId": "window",
+        "partitions": 1,
+        "keys": 2
+      },
+      {
+        "stageId": "equal",
+        "partitions": 1,
+        "keys": 1
+      }
+    ]
+  },
+  "input": [
+    {
+      "offset": 0,
+      "append": 1798509776133,
+      "callback": 1798509776164,
+      "sha256": "b70b29c65417fc9fa39d35ea30299980321275b1aa4b49d47b230225556ad823"
+    },
+    {
+      "offset": 1,
+      "append": 1798509776165,
+      "callback": 1798509776168,
+      "sha256": "78cb1104504e789e9e109e751aded4fa246a204f68e68c6ed0079b8ff38ee97e"
+    },
+    {
+      "offset": 2,
+      "append": 1798509776169,
+      "callback": 1798509776171,
+      "sha256": "9765adf17b65a9d2bbac8011499dffcc5efdcedbe75fbb083254f9f59607a6fe"
+    },
+    {
+      "offset": 3,
+      "append": 1798509830795,
+      "callback": 1798509830796,
+      "sha256": "46a9e7d77c7f4a9a39f92c587f803b407c2bd69139b0edac77bc9a316b400181"
+    }
+  ],
+  "signed": {
+    "requestId": "prepare",
+    "operation": "START",
+    "requestedRevision": "0",
+    "requestedVersion": "V1",
+    "result": "START",
+    "atDecision": {
+      "revision": "1",
+      "activeVersion": "V1",
+      "interrupted": false,
+      "origins": [
+        {
+          "stage": "source",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "window",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "equal",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  },
+  "cutoffs": {
+    "marks": [
+      {
+        "member": "P101",
+        "nextOffset": 3,
+        "throughMillis": 10000,
+        "plannedMillis": 1798509776171,
+        "proofId": "cutoff-d1df2bf8df05-P101"
+      },
+      {
+        "member": "P102",
+        "nextOffset": 3,
+        "throughMillis": 10000,
+        "plannedMillis": 1798509776171,
+        "proofId": "cutoff-d1df2bf8df05-P102"
+      }
+    ],
+    "through": 10000,
+    "sourceOffsets": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "channel": {
+    "request": {
+      "value": "sha256:db97799cae9e166648789ed5b7954dc3be7a8623cb9de1def202ee34ec0dad89"
+    },
+    "nextOffset": 4,
+    "stages": [
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "source"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 6,
+          "frameDigest": {
+            "value": "sha256:8631985df07f100c62d60b7a9eeb205c945cc762c0eaf983a192ef2cc3790256"
+          }
+        },
+        "next": 6,
+        "evidence": null
+      },
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "window"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 6,
+          "frameDigest": {
+            "value": "sha256:7f3779d8b6026d83e2c924322206f65e461de622b20ff7107ddd214d0dc8c7f2"
+          }
+        },
+        "next": 6,
+        "evidence": null
+      },
+      {
+        "head": {
+          "partition": {
+            "spaceId": {
+              "value": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+            },
+            "runScope": {
+              "value": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79"
+            },
+            "version": {
+              "value": "V1"
+            },
+            "stageId": {
+              "value": "equal"
+            },
+            "partitionId": {
+              "value": "p0"
+            }
+          },
+          "ownerEpoch": 1,
+          "commitSeq": 2,
+          "frameDigest": {
+            "value": "sha256:aaa18362da6e2ee622f82b925fc96f6ad8b1d6bcbbf0c222d2d7937f21fd32f2"
+          }
+        },
+        "next": 2,
+        "evidence": null
+      }
+    ],
+    "lanes": [],
+    "values": [
+      "{\"eventId\":\"sha256:3c682c809b98dab530f2f92a7e2fa6bbf04d08917d82c4275752f54da2e627cd\",\"trace\":{},\"value\":{\"payload\":{\"kind\":\"object\",\"data\":{\"values\":{\"mean\":{\"data\":{\"value\":\"26.000000000000000000\"},\"kind\":\"decimal\"}}}}}}"
+    ],
+    "late": 1,
+    "started": 1798509844582,
+    "observed": 1798509854834
+  },
+  "progress": {
+    "items": [
+      {
+        "sequence": "1",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+                "graphRevision": "1"
+              },
+              "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+              "objectId": "P101",
+              "sourceId": "kafka.MBXkxdgnSY65SZNmm9S0bA._kwmIiMQSayVOPrHpXDxQQ",
+              "nodeId": "source",
+              "eventId": "trigger-105a6c362323bbd8d8b2b2a3f1c61bc6b863fb21869e00f37a110f980201847d",
+              "startMillis": 0,
+              "endMillis": 10000,
+              "observedAtMillis": 1798509855012
+            },
+            "branch": "TIMELY",
+            "state": "FINAL",
+            "cutoffMillis": 1798509776171,
+            "trustedThroughMillis": null,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "instanceId": "kafka.MBXkxdgnSY65SZNmm9S0bA._kwmIiMQSayVOPrHpXDxQQ",
+            "streamId": "pump-temperature",
+            "streamRevision": "1",
+            "parserRevision": "3",
+            "branchId": "P101",
+            "subjectId": "P101",
+            "policy": "TIMELY",
+            "lanes": [
+              {
+                "partition": 0,
+                "deviceId": "D1",
+                "next": 4,
+                "firstReceivedAtMillis": 1798509830795,
+                "progressMillis": null,
+                "idle": false,
+                "blocking": false
+              }
+            ],
+            "lag": null
+          },
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+            "version": "V1",
+            "stageId": "source",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 6,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 0,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": null
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      },
+      {
+        "sequence": "2",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+                "graphRevision": "1"
+              },
+              "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+              "objectId": "P101",
+              "sourceId": "kafka.MBXkxdgnSY65SZNmm9S0bA._kwmIiMQSayVOPrHpXDxQQ",
+              "nodeId": "window",
+              "eventId": "trigger-105a6c362323bbd8d8b2b2a3f1c61bc6b863fb21869e00f37a110f980201847d",
+              "startMillis": 0,
+              "endMillis": 10000,
+              "observedAtMillis": 1798509855012
+            },
+            "branch": "TIMELY",
+            "state": "FINAL",
+            "cutoffMillis": 1798509776171,
+            "trustedThroughMillis": null,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": null,
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+            "version": "V1",
+            "stageId": "window",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 6,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 2,
+            "due": 2,
+            "nextEventMillis": null,
+            "nextClockMillis": 20000
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": [
+          "TIMER_DUE"
+        ]
+      },
+      {
+        "sequence": "3",
+        "progress": {
+          "window": {
+            "context": {
+              "graph": {
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+                "graphRevision": "1"
+              },
+              "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+              "objectId": "G1",
+              "sourceId": "kafka.MBXkxdgnSY65SZNmm9S0bA._kwmIiMQSayVOPrHpXDxQQ",
+              "nodeId": "equal",
+              "eventId": "action-ff24f0ae531cce027df39348fa407f407d2bc30bb14c948275e9393d6b1d6fd8",
+              "startMillis": 0,
+              "endMillis": 10000,
+              "observedAtMillis": 1798509855012
+            },
+            "branch": "TIMELY",
+            "state": "FINAL",
+            "cutoffMillis": 1798509776171,
+            "trustedThroughMillis": null,
+            "computation": "COMMITTED",
+            "attempts": []
+          },
+          "source": null,
+          "compute": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "runId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+            "version": "V1",
+            "stageId": "equal",
+            "partitionId": "p0",
+            "ownerEpoch": "1",
+            "committed": 2,
+            "unresolved": null,
+            "queue": null,
+            "readyNanos": null,
+            "computeNanos": null,
+            "commitNanos": null
+          },
+          "timers": {
+            "pending": 0,
+            "due": 0,
+            "nextEventMillis": null,
+            "nextClockMillis": null
+          },
+          "projection": null,
+          "targets": [],
+          "backup": null
+        },
+        "signals": []
+      }
+    ],
+    "nextAfter": "3",
+    "hasMore": false,
+    "truncated": false
+  },
+  "browser": {
+    "chrome": "159.0.8154.113",
+    "space": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "receipts": [
+      {
+        "requestId": "publish",
+        "action": "PUBLISH",
+        "controlRevision": "0",
+        "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:82ac0a739a09cc047f5d61aeb3516f768b2b82b5cffe75c9a6bcdf4831b162c7",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "IDLE",
+        "revision": "1",
+        "effectiveOperation": null
+      },
+      {
+        "requestId": "start",
+        "action": "START",
+        "controlRevision": "1",
+        "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+        "graphRevision": "1",
+        "planFingerprint": "sha256:82ac0a739a09cc047f5d61aeb3516f768b2b82b5cffe75c9a6bcdf4831b162c7",
+        "phase": "CONFIRMED",
+        "reason": null,
+        "instance": "RUNNING",
+        "revision": "2",
+        "effectiveOperation": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79"
+      }
+    ],
+    "operationId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+    "version": "V1"
+  },
+  "verified": {
+    "mean": 26,
+    "late": 1,
+    "mode": "DISCARD_AUDITED",
+    "deliveryVerified": false,
+    "revoked": true
+  },
+  "parent": {
+    "operationId": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+    "runScope": "run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+    "graphId": "20e73e7a-d735-440b-b954-02aa5e143765",
+    "title": "20e73e7a-d735-440b-b954-02aa5e143765",
+    "groupId": "G1",
+    "version": "V1",
+    "latestVersion": "V1",
+    "ownerEpoch": "1",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "observedAt": "2026-12-29T02:04:58.083439100Z",
+    "actions": [
+      "STOP"
+    ],
+    "calculation": "INTERRUPTED",
+    "cause": "MANAGED_INTERRUPTED",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "changes": [],
+    "history": [],
+    "nodes": [],
+    "edges": [],
+    "members": [],
+    "queues": [],
+    "sources": [],
+    "deliveries": [],
+    "frames": [],
+    "recovery": [],
+    "graphRevision": "1",
+    "planFingerprint": "sha256:82ac0a739a09cc047f5d61aeb3516f768b2b82b5cffe75c9a6bcdf4831b162c7",
+    "managedRevision": "2"
+  },
+  "gateway": {
+    "routes": [
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs",
+        "201",
+        "201"
+      ],
+      [
+        "POST",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/scenario-forms",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/plan-preview",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/saves",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graph-save-requests/save",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/revisions/1/scenario-publication",
+        "403",
+        "403"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/revisions/1/scenario-publication",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands/publish",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands/start",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/runtime-plan",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/runtime-plan",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/prepare",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/prepare",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/channel",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/channel",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/prepare",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/revisions/1/scenario-publication",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands/publish",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/20e73e7a-d735-440b-b954-02aa5e143765/revisions/1/scenario-publication",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765/commands/start",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/20e73e7a-d735-440b-b954-02aa5e143765",
+        "200",
+        "200"
+      ],
+      [
+        "POST",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/revoke",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/revoke",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/prepare",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79",
+        "200",
+        "200"
+      ],
+      [
+        "GET",
+        "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-window-timely-v1/managed-runs/run-cf89bce9-164f-4ff0-862d-58d99bc4dd79/commands/prepare",
+        "200",
+        "200"
+      ]
+    ],
+    "actor": "reviewer",
+    "ports": {
+      "mysql": 53637,
+      "broker": 50150,
+      "nacos": 50204,
+      "minio": 54988,
+      "package-service": 49568,
+      "worker-service": 49750,
+      "control-service": 59915,
+      "review": 62029,
+      "workbench-service": 50491,
+      "nginx": 50788
+    },
+    "artifacts": {
+      "index.html": "963b4acbd0ab08b51da5888d485dafe62984878641abd24fe310afb90882e844",
+      "nginx.exe": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+      "sampling_services.py": "681cffd9bc3d55ddb56a14601fe5e8580fe50fa4f608efe9deb0db7c3379bb69",
+      "package-service-0.1.0-SNAPSHOT.jar": "f46b610869e150d9980244359f84bb67a5d9039d9838db878e1739d7c3be5a30",
+      "worker-service-0.1.0-SNAPSHOT.jar": "8ac0fd4f216dcc28e6dad7bda0e84d43c561eacd69aacdf51c9c731761266bfb",
+      "control-service-0.1.0-SNAPSHOT.jar": "f5426587953326e8e4a04bf13f9b701e1ee315e5f70b3d676f8641773c87508f",
+      "workbench-service-0.1.0-SNAPSHOT.jar": "9260a27605eb8266fce12ebe54704ce101427164483eb263711c8d1fce274ea8"
+    },
+    "configs": {
+      "gateway": "aeb1b9eca2711673bd3956510aab4699f98b103b542f651d68163f5444ff3ad6",
+      "review": "98bc045a01d489c3251c554a8ae19d8403aefeb672cb27f0b9f040449c46c6c8"
+    }
+  }
+}

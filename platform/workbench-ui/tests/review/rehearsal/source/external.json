@@ -1,0 +1,11 @@
+{
+  "origin": "external",
+  "topic": "external-4736b9e82488",
+  "sha256": "42ef75dec1cb4603b05e8e29c28caab8be2338932fc392abadf4ea279ebb6ada",
+  "interval": 48,
+  "boundary": 2,
+  "oracleRows": 116,
+  "cluster": "Pftn3JPPQgOV_svXqNBK-Q",
+  "worker": null,
+  "target": null
+}

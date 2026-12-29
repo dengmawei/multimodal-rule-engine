@@ -1,0 +1,121 @@
+{
+  "topic": "single-4736b9e82488",
+  "sha256": "a521a3c36eed0d8e334b9293a6689a880723dee58a38502c9c49fc020f47f877",
+  "measured": 50000,
+  "readbackIncludingWarm": 70000,
+  "curve": [
+    {
+      "second": 0,
+      "plan": 5000,
+      "sent": 5000,
+      "callback": 4900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 1,
+      "plan": 10000,
+      "sent": 10000,
+      "callback": 9900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 2,
+      "plan": 15000,
+      "sent": 15000,
+      "callback": 14900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 3,
+      "plan": 20000,
+      "sent": 20000,
+      "callback": 19901,
+      "notSent": 0,
+      "pending": 99,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 4,
+      "plan": 25000,
+      "sent": 25000,
+      "callback": 24900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 5,
+      "plan": 30000,
+      "sent": 30000,
+      "callback": 29900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 6,
+      "plan": 35000,
+      "sent": 35000,
+      "callback": 34900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 7,
+      "plan": 40000,
+      "sent": 40000,
+      "callback": 39900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 8,
+      "plan": 45000,
+      "sent": 45000,
+      "callback": 44900,
+      "notSent": 0,
+      "pending": 100,
+      "expected": {
+        "temperature": 5000
+      }
+    },
+    {
+      "second": 9,
+      "plan": 50000,
+      "sent": 50000,
+      "callback": 50000,
+      "notSent": 0,
+      "pending": 0,
+      "expected": {
+        "temperature": 5000
+      }
+    }
+  ],
+  "cluster": "Pftn3JPPQgOV_svXqNBK-Q",
+  "worker": null,
+  "target": null
+}

@@ -1,0 +1,11 @@
+{
+  "origin": "local",
+  "topic": "local-4736b9e82488",
+  "sha256": "998ffa5eda17402bb343417524cb3b96b9d63066265eaa53827fc6cdef05d01f",
+  "interval": 48,
+  "boundary": 2,
+  "oracleRows": 116,
+  "cluster": "Pftn3JPPQgOV_svXqNBK-Q",
+  "worker": null,
+  "target": null
+}
