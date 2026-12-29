@@ -35,6 +35,12 @@ class RawBackupGroupIT {
   private final TopicPartition input = new TopicPartition("pump-" + UUID.randomUUID(), 0);
 
   @Test void compareGroupAndIngressAcrossArchivePauseAndLostReply() throws Exception {
+    compare(ConflictSeed.SINGLE_REQUEST);
+  }
+
+  enum ConflictSeed { SINGLE_REQUEST, SEPARATE_REQUESTS }
+
+  void compare(ConflictSeed seed) throws Exception {
     db.requireEmpty();
     try (var kafka = new SchedulerKafka()) {
       kafka.start();
@@ -62,7 +68,7 @@ class RawBackupGroupIT {
           check("reopened", group, run, 1, 3, rows(1));
           loseReply(group, run);
           resume(group, run);
-          conflict(group, producer, run);
+          conflict(group, producer, run, seed);
         }
       }
     }
@@ -152,17 +158,34 @@ class RawBackupGroupIT {
     }
   }
 
-  private void conflict(Group group, KafkaProducer<String, String> producer, IngressRun run) throws Exception {
+  private void conflict(Group group, KafkaProducer<String, String> producer, IngressRun run,
+                        ConflictSeed seed) throws Exception {
     send(producer, input, 4);
     send(producer, input, 5);
-    // 同一块写入两个 A 和一个 B。若后台合并已消去副本，不能宣称覆盖了物理重复。
-    db.seed(group.source(), "0\t4\tQQ==", "0\t4\tQQ==", "0\t4\tQg==");
+    // 只改变夹具请求边界。即使同文副本在写入时消失，两个入口仍须逐行看到七行。
+    String[] records = {"0\t4\tQQ==", "0\t4\tQQ==", "0\t4\tQg=="};
+    switch (seed) {
+      case SINGLE_REQUEST -> db.seed(group.source(), records);
+      case SEPARATE_REQUESTS -> {
+        for (var record : records) db.seed(group.source(), record);
+      }
+    }
     var expected = rows(4);
     expected.addAll(List.of("0\t4\t0\t41", "0\t4\t0\t41", "0\t4\t0\t42"));
     check("seeded-conflict", group, run, 4, 3, expected);
 
-    try (var worker = group.start(db.open(group.source()))) {
+    // 确认新会话实际重读原位置及其字节，再交给生产归档判定冲突。
+    var archive = db.open(group.source());
+    var received = new AtomicLong(-1);
+    try (var worker = group.start(values -> {
+      received.set(assertFirst(group, values, 4).offset());
+      archive.save(values);
+    })) {
       worker.awaitConflict();
+      assertEquals(4, received.get());
+      var observation = worker.observe();
+      System.out.printf("archive-conflict receivedOffset=%d state=%s alive=%b confirmed=%b%n",
+          received.get(), observation.state(), worker.thread.isAlive(), observation.committedAt() != null);
     }
     check("conflict-stopped", group, run, 4, 3, expected);
   }
@@ -174,11 +197,12 @@ class RawBackupGroupIT {
     assertEquals(index, result.offset());
   }
 
-  static void assertFirst(Group group, Map<Offset, String> batch, int index) {
+  static Offset assertFirst(Group group, Map<Offset, String> batch, int index) {
     var first = batch.entrySet().iterator().next();
     assertTrue(new Offset(group.source(), 0, index).equals(first.getKey()), "RAW_FIRST_OFFSET_MISMATCH");
     var encoded = Base64.getEncoder().encodeToString(VALUES.get(index).getBytes(UTF_8));
     assertTrue(encoded.equals(first.getValue()), "RAW_FIRST_PAYLOAD_MISMATCH");
+    return first.getKey();
   }
 
   static List<String> rows(int end) {
