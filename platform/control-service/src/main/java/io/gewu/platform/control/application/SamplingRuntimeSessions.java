@@ -40,6 +40,7 @@ public final class SamplingRuntimeSessions {
   private record Signed(Active active, State state) {}
   private final Map<Scope, Signed> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
+  private final Map<Scope, Long> executing = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Result> results = new ConcurrentHashMap<>();
   private record AlarmRun(SamplingChannel.Storage route, AlarmDispatch.Approval approval, AlarmChannel.Start start) {}
   private final Supplier<AlarmDispatch.Approval[]> markers;
@@ -327,6 +328,8 @@ public final class SamplingRuntimeSessions {
       fields.requireField(point.field());
     require(storage.planFingerprint().equals(fresh.ready().current().state().run().fingerprint()),
         "CHANNEL_APPROVAL_REQUIRED");
+    if (number != null && number.equals(executing.get(scope)))
+      throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
     synchronized (active) {
       require(live(active), "RUN_PREPARATION_EXPIRED");
       require((number == null) == (storage.endOffsetExclusive() == null)
@@ -336,12 +339,15 @@ public final class SamplingRuntimeSessions {
       if (AlarmPlan.uses(fresh.compiled().graph())) return alarm(active, storage, execute);
       if (io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
       var dispatch = dispatched.get(scope);
+      boolean lookup = false;
       if (dispatch != null) {
         require(dispatch.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
         var prior = results.get(scope);
         if (number == null || number == dispatch.segment().number()) {
           if (prior != null) return prior;
-          if (!execute) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+          // 控制侧记录过派发后，仅查当前固定槽。即使原请求从未抵达，也不能靠重提开始计算。
+          lookup = number != null;
+          if (!execute && !lookup) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
         } else {
           require(execute && prior != null && number == Math.incrementExact(dispatch.segment().number()),
               "CHANNEL_SEGMENT_CONFLICT");
@@ -377,24 +383,43 @@ public final class SamplingRuntimeSessions {
       }
       SamplingChannel.Result result;
       var request = dispatch;
-      // advance 同步等待固定 Worker，观测走同一槽的只读入口，不等待 active 的命令锁。
-      try (var pending = SamplingLive.track(observations.get(), fresh.ready(), scope, request,
+      // 查证只读已关账原件。与首次执行共用后续核账和摘要登记，不能重新签发或启动泵。
+      if (number != null) executing.put(scope, number);
+      try (var pending = lookup ? null : SamplingLive.track(observations.get(), fresh.ready(), scope, request,
           partitions, worker, () -> live(active))) {
         long sending = System.nanoTime();
-        result = worker.advance(request);
+        try {
+          result = lookup ? worker.completed(request) : worker.advance(request);
+        } catch (RunStartException failure) {
+          if (number != null && failure.status() == 503)
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn(
+                "sampling-unknown run={} segment={} lookup={} revalidateUs={} workerUs={}",
+                scope.run().value(), number, lookup ? 1 : 0, (validated - validating) / 1000,
+                (System.nanoTime() - sending) / 1000);
+          throw failure;
+        }
         // 仅保留耗时和原命令关联，不记录许可、头、原报、目标及样本。
         org.slf4j.LoggerFactory.getLogger(getClass()).info(
-            "sampling-channel run={} localUs={} revalidateUs={} ownershipUs={} workerUs={} until={}",
+            "sampling-channel run={} localUs={} revalidateUs={} ownershipUs={} workerUs={} until={} segment={} lookup={}",
             scope.run().value(), (validating - entered) / 1000, (validated - validating) / 1000,
-            (sending - validated) / 1000, (System.nanoTime() - sending) / 1000, active.until());
+            (sending - validated) / 1000, (System.nanoTime() - sending) / 1000, active.until(),
+            number == null ? 0 : number, lookup ? 1 : 0);
+      } finally {
+        if (number != null) executing.remove(scope, number);
       }
       require(live(active), "RUN_PREPARATION_EXPIRED");
       require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
           && result.stages().size() == dispatch.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
       if (number != null) {
         var segment = dispatch.segment();
+        // 只认同一分区全部分支的持久位置和目标日志的待交付数。空段、只排空都不能虚增位置。
+        var backlog = result.stages().stream().map(SamplingChannel.Stage::evidence).filter(Objects::nonNull)
+            .mapToLong(SamplingChannel.Evidence::backlog).reduce(0, Math::addExact);
         require(result.nextOffset() >= segment.from() && result.nextOffset() <= storage.endOffsetExclusive()
-            && (!segment.drain() || result.nextOffset() == segment.from()) && result.unresolved() >= 0,
+            && (!segment.drain() || result.nextOffset() == segment.from())
+            && result.unresolved() >= 0 && result.unresolved() == backlog
+            && !result.lanes().isEmpty() && result.lanes().stream().allMatch(lane ->
+                lane.partition() == storage.sourcePartition() && lane.next() == result.nextOffset()),
             "CHANNEL_RECEIPT_MISMATCH");
       }
       for (var writer : dispatch.writers()) {

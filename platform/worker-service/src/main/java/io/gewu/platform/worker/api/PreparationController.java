@@ -238,6 +238,15 @@ public final class PreparationController {
     return reply(200, session().observe(start));
   }
 
+  /** 内部带原件的查证沿用受保护的 JSON RPC，绝不转入执行入口。 */
+  @PostMapping(path="/runtime/completed", consumes="application/json")
+  public ResponseEntity<?> completed(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    if (channel.isEmpty()) throw new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409);
+    return reply(200, session().completed(start)
+        .orElseThrow(() -> new ProtocolFailure("CHANNEL_RESULT_UNKNOWN", 409)));
+  }
+
   @PostMapping(path="/runtime/advance", consumes="application/json")
   public ResponseEntity<?> advance(HttpServletRequest request) throws Exception {
     var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);

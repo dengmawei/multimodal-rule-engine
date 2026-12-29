@@ -482,12 +482,13 @@ public final class SamplingPump implements AutoCloseable {
         "sampling-pump run={} prepareUs={} executeUs={} deliveryAndReadbackUs={}"
             + " runtimeOpenUs={} deliveryOpenUs={} pointUs={} activateUs={} ingressOpenUs={} pollUs={} commitUs={}"
             + " opens={} replayUs={} fenceUs={} prefixUs={} prepareCalls={} prepareControlUs={}"
-            + " executeCalls={} executeControlUs={} calls={} controlUs={}",
+            + " executeCalls={} executeControlUs={} calls={} controlUs={} segment={}{}",
         run.value(), (executing - binding) / 1000, (delivering - executing) / 1000, (measured - delivering) / 1000,
         runtimeNanos / 1000, deliveryNanos / 1000, pointNanos / 1000, (activated - activating) / 1000,
         ingressNanos / 1000, pollNanos / 1000, commitNanos / 1000,
         cost.opens(), cost.replayUs(), cost.fenceUs(), cost.prefixUs(), prepareCalls, prepareControl,
-        executingCalls, executeControl, cost.calls(), cost.callbackUs());
+        executingCalls, executeControl, cost.calls(), cost.callbackUs(),
+        start.segment() == null ? 0 : start.segment().number(), cost.breakdown());
     return new Result(digest(), nextOffset, heads, List.copyOf(effects),
         subscriber == null ? null : (long) values.size(), values, unresolved, started, System.currentTimeMillis(),
         List.copyOf(positions));

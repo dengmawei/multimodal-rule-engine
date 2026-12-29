@@ -58,7 +58,7 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     try {
       return send(operation, WorkerPreparationCodec.write(call));
     } finally {
-      SamplingCost.callback(System.nanoTime() - started);
+      SamplingCost.callback(operation, System.nanoTime() - started);
     }
   }
 

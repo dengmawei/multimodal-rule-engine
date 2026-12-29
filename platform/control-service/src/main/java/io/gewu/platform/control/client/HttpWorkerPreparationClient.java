@@ -109,6 +109,17 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
         EventChannel.Result.class);
   }
 
+  @Override public io.gewu.platform.plan.SamplingChannel.Result completed(io.gewu.platform.plan.SamplingChannel.Start start) {
+    try {
+      return exchange("POST", "/internal/worker/runtime/completed", WorkerPreparationCodec.write(start),
+          io.gewu.platform.plan.SamplingChannel.Result.class);
+    } catch (RunStartException failure) {
+      if (failure.status() == 409 && "CHANNEL_RESULT_UNKNOWN".equals(failure.code()))
+        throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+      throw failure;
+    }
+  }
+
   @Override public io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {
     return exchange("POST", "/internal/worker/runtime/observe", WorkerPreparationCodec.write(start),
         io.gewu.platform.plan.SamplingChannel.Snapshot.class);

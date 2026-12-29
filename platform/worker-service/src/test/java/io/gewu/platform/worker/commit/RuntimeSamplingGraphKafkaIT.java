@@ -138,7 +138,10 @@ class RuntimeSamplingGraphKafkaIT {
           headers.getFirst("X-Gewu-Effect-Digest"), new String(exchange.getRequestBody().readAllBytes(), UTF_8));
       requests.add(row);
       // 在独立接收线程读原槽，响应尚未发出，不能等整轮结束再重建积压。
-      if (observing != null) during.add(runtime.observe(observing));
+      if (observing != null) {
+        if (observing.segment() != null) assertTrue(runtime.completed(observing).isEmpty());
+        during.add(runtime.observe(observing));
+      }
       if (row.target().equals("change") && requests.stream().filter(r -> r.target().equals("change")).count() == 1) {
         exchange.sendResponseHeaders(204, -1);
         return;
@@ -624,7 +627,12 @@ class RuntimeSamplingGraphKafkaIT {
           }
           blockLookup = segmented;
           observing = dispatch;
+          if (segmented) {
+            assertTrue(runtime.completed(dispatch).isEmpty());
+            assertTrue(requests.isEmpty());
+          }
           var result = runtime.advance(dispatch, local);
+          if (segmented) assertEquals(result, runtime.completed(dispatch).orElseThrow());
           assertTrue(during.stream().allMatch(view -> dispatch.digest().equals(view.request())
               && view.started() == result.started() && view.observed() <= result.observed()));
           assertTrue(during.stream().flatMap(view -> view.pending().stream()).anyMatch(row ->
@@ -651,6 +659,8 @@ class RuntimeSamplingGraphKafkaIT {
             assertThrows(SecurityException.class, () -> runtime.advance(next, local));
             blockLookup = false;
             var restored = proceed(next, local);
+            assertThrows(SecurityException.class, () -> runtime.completed(dispatch));
+            assertEquals(restored, runtime.completed(next).orElseThrow());
             assertEquals(2, restored.nextOffset());
             assertEquals(List.of(), restored.values());
             assertEquals(0, restored.unresolved());
@@ -674,6 +684,7 @@ class RuntimeSamplingGraphKafkaIT {
             assertThrows(IllegalArgumentException.class, () -> last.next(tail));
             int before = requests.size();
             lanes.get("each").revoked = true;
+            assertThrows(SecurityException.class, () -> runtime.completed(last));
             assertThrows(SecurityException.class, () -> runtime.advance(last, local));
             assertEquals(before, requests.size());
           }
