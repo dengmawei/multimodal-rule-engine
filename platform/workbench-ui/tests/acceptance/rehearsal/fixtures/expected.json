@@ -1,0 +1,169 @@
+{
+  "scope": {
+    "run": "fixture-run",
+    "graph": "pump",
+    "revision": "7",
+    "fingerprint": "fixture-plan",
+    "source": "local-virtual",
+    "topic": "sample",
+    "clock": "fixture-ms"
+  },
+  "batches": [
+    {
+      "batch": "first",
+      "partition": 0,
+      "first": 9,
+      "next": 11
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "first": 11,
+      "next": 13
+    }
+  ],
+  "input": [
+    {
+      "batch": "first",
+      "partition": 0,
+      "offset": 9,
+      "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "batch": "first",
+      "partition": 0,
+      "offset": 10,
+      "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "offset": 11,
+      "digest": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "offset": 12,
+      "digest": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ],
+  "stages": [
+    {
+      "stage": "calculate",
+      "partition": 0,
+      "sequence": 4,
+      "batch": "first",
+      "inputs": [
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "outputs": [],
+      "digest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "parents": []
+    },
+    {
+      "stage": "out",
+      "partition": 0,
+      "sequence": 8,
+      "batch": "first",
+      "inputs": [
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "outputs": [
+        "r1"
+      ],
+      "digest": "6666666666666666666666666666666666666666666666666666666666666666",
+      "parents": [
+        [
+          "calculate",
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "stage": "calculate",
+      "partition": 0,
+      "sequence": 5,
+      "batch": "second",
+      "inputs": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "outputs": [],
+      "digest": "7777777777777777777777777777777777777777777777777777777777777777",
+      "parents": []
+    },
+    {
+      "stage": "out",
+      "partition": 0,
+      "sequence": 9,
+      "batch": "second",
+      "inputs": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "outputs": [
+        "r2"
+      ],
+      "digest": "8888888888888888888888888888888888888888888888888888888888888888",
+      "parents": [
+        [
+          "calculate",
+          0,
+          5
+        ]
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "batch": "first",
+      "output": "r1",
+      "target": "A",
+      "binding": "7",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "batch": "first",
+      "output": "r1",
+      "target": "B",
+      "binding": "1",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "batch": "second",
+      "output": "r2",
+      "target": "A",
+      "binding": "7",
+      "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "cutoff": 100
+}

@@ -1,0 +1,290 @@
+{
+  "scope": {
+    "run": "fixture-run",
+    "graph": "pump",
+    "revision": "7",
+    "fingerprint": "fixture-plan",
+    "source": "local-virtual",
+    "topic": "sample",
+    "clock": "fixture-ms"
+  },
+  "batches": [
+    {
+      "batch": "first",
+      "partition": 0,
+      "first": 9,
+      "next": 11
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "first": 11,
+      "next": 13
+    }
+  ],
+  "drain": 145,
+  "input": [
+    {
+      "batch": "first",
+      "partition": 0,
+      "offset": 9,
+      "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "run": "fixture-run",
+      "received": 10
+    },
+    {
+      "batch": "first",
+      "partition": 0,
+      "offset": 10,
+      "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "run": "fixture-run",
+      "received": 11
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "offset": 11,
+      "digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "run": "fixture-run",
+      "received": 80
+    },
+    {
+      "batch": "second",
+      "partition": 0,
+      "offset": 12,
+      "digest": "4444444444444444444444444444444444444444444444444444444444444444",
+      "run": "fixture-run",
+      "received": 81
+    }
+  ],
+  "stages": [
+    {
+      "stage": "calculate",
+      "partition": 0,
+      "sequence": 4,
+      "batch": "first",
+      "inputs": [
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "outputs": [],
+      "digest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "run": "fixture-run",
+      "committed": 20,
+      "parents": []
+    },
+    {
+      "stage": "out",
+      "partition": 0,
+      "sequence": 8,
+      "batch": "first",
+      "inputs": [
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "outputs": [
+        "r1"
+      ],
+      "digest": "6666666666666666666666666666666666666666666666666666666666666666",
+      "run": "fixture-run",
+      "committed": 24,
+      "parents": [
+        [
+          "calculate",
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "stage": "calculate",
+      "partition": 0,
+      "sequence": 5,
+      "batch": "second",
+      "inputs": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "outputs": [],
+      "digest": "7777777777777777777777777777777777777777777777777777777777777777",
+      "run": "fixture-run",
+      "committed": 90,
+      "parents": []
+    },
+    {
+      "stage": "out",
+      "partition": 0,
+      "sequence": 9,
+      "batch": "second",
+      "inputs": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "outputs": [
+        "r2"
+      ],
+      "digest": "8888888888888888888888888888888888888888888888888888888888888888",
+      "run": "fixture-run",
+      "committed": 110,
+      "parents": [
+        [
+          "calculate",
+          0,
+          5
+        ]
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "output": "r1",
+      "target": "A",
+      "binding": "7",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "run": "fixture-run",
+      "effect": "e0",
+      "attempt": "original0",
+      "batch": "first"
+    },
+    {
+      "output": "r1",
+      "target": "B",
+      "binding": "1",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "run": "fixture-run",
+      "effect": "e1",
+      "attempt": "original1",
+      "batch": "first"
+    },
+    {
+      "output": "r2",
+      "target": "A",
+      "binding": "7",
+      "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "run": "fixture-run",
+      "effect": "e2",
+      "attempt": "original2",
+      "batch": "second"
+    }
+  ],
+  "operations": [
+    {
+      "output": "r1",
+      "target": "A",
+      "binding": "7",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "run": "fixture-run",
+      "effect": "e0",
+      "attempt": "original0",
+      "seq": 0,
+      "kind": "SEND",
+      "at": 30,
+      "observed": 37,
+      "result": "CONFIRMED",
+      "receipt": "ack0"
+    },
+    {
+      "output": "r1",
+      "target": "B",
+      "binding": "1",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "run": "fixture-run",
+      "effect": "e1",
+      "attempt": "original1",
+      "seq": 0,
+      "kind": "SEND",
+      "at": 33,
+      "observed": 40,
+      "result": "UNKNOWN"
+    },
+    {
+      "output": "r2",
+      "target": "A",
+      "binding": "7",
+      "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "run": "fixture-run",
+      "effect": "e2",
+      "attempt": "original2",
+      "seq": 0,
+      "kind": "SEND",
+      "at": 115,
+      "observed": 126,
+      "result": "CONFIRMED",
+      "receipt": "ack2"
+    },
+    {
+      "output": "r1",
+      "target": "B",
+      "binding": "1",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "run": "fixture-run",
+      "effect": "e1",
+      "attempt": "original1",
+      "seq": 1,
+      "kind": "LOOKUP",
+      "at": 121,
+      "observed": 130,
+      "result": "CONFIRMED",
+      "receipt": "ack1"
+    }
+  ],
+  "receiver": [
+    {
+      "output": "r1",
+      "target": "A",
+      "binding": "7",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "run": "fixture-run",
+      "effect": "e0",
+      "attempt": "original0",
+      "applied": 36,
+      "receipt": "ack0"
+    },
+    {
+      "output": "r1",
+      "target": "B",
+      "binding": "1",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "run": "fixture-run",
+      "effect": "e1",
+      "attempt": "original1",
+      "applied": 37,
+      "receipt": "ack1"
+    },
+    {
+      "output": "r2",
+      "target": "A",
+      "binding": "7",
+      "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "run": "fixture-run",
+      "effect": "e2",
+      "attempt": "original2",
+      "applied": 122,
+      "receipt": "ack2"
+    }
+  ]
+}

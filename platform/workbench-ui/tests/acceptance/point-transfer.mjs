@@ -4,8 +4,9 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {button} from './asset-flow.mjs';
+import {begin,original} from './rehearsal/exchange.mjs';
 
-const {number,snapshot,token,output,stage,graph,run,version,changed,expected,operation,monitor,lose}=JSON.parse(readFileSync(0,'utf8'));
+const {number,snapshot,token,output,stage,graph,run,version,changed,expected,operation,monitor,lose,traceFolder}=JSON.parse(readFileSync(0,'utf8'));
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await reviewPage(browser,stage,{viewport:{width:1440,height:900}});
 page.setDefaultTimeout(85000);
@@ -40,9 +41,22 @@ async function command(action){
   let writes=0;
   await page.route(path,async route=>{
     writes++;
+    if(writes!==1) return route.abort();
     const body=route.request().postDataJSON();
-    const response=await route.fetch({timeout:90000,maxRedirects:0});
-    const receipt=await response.json();
+    const trace=traceFolder && begin(traceFolder,stage,path,'POST',body);
+    let response,receipt;
+    try {
+      response=await route.fetch({timeout:90000,maxRedirects:0,maxRetries:0,
+        ...(trace?{headers:{...await route.request().allHeaders(),...trace.headers}}:{})});
+      receipt=await response.json().catch(()=>null);
+      trace?.end(response.status(),receipt);
+      if(response.status()!==200 || !receipt) throw new Error('交接命令响应异常');
+    } catch {
+      await route.abort().catch(()=>{});
+      if(trace) await original(page.request,traceFolder,stage+'-original',path,headers,body).catch(()=>{});
+      done.resolve({failed:true});
+      return;
+    }
     console.log(name,action,response.status(),receipt.phase,receipt.reason||receipt.code||receipt.effectiveVersion);
     done.resolve({receipt,body});
     if(lose)await route.abort();
@@ -51,7 +65,13 @@ async function command(action){
   await click(first);
   await click('核对并'+confirm);
   await click('确认提交');
-  const {body,receipt}=await done.promise;
+  const {body,receipt,failed}=await done.promise;
+  assert.ok(!failed,'交接命令响应异常，保留原号查证结果');
+  if(traceFolder) {
+    // 即使随后的页面核对失败，也保留这次提交的原号查证。
+    const checked=await original(page.request,traceFolder,stage+'-original',path,headers,body);
+    assert.deepEqual(checked,receipt);
+  }
 
   assert.equal(body.action,action);
   assert.equal(receipt.phase,expected?'REJECTED':'CONFIRMED',JSON.stringify(receipt));
@@ -68,6 +88,11 @@ async function command(action){
   await click('结束核对');
   assert.equal(writes,1);
   await page.unroute(path);
+  if(traceFolder) {
+    // 本轮预演仅查原号。历史幂等专项另行运行，不能借显式重放消除结果未知。
+    report.commands.push({receipt,writes,lose:!!lose,lookup:'identical'});
+    return;
+  }
   assert.deepEqual(await read(path+'/'+body.requestId),receipt);
   const duplicate=await page.request.post(path,{headers,data:body});
   assert.deepEqual(await duplicate.json(),receipt);

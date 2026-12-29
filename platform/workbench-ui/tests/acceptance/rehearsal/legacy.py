@@ -111,10 +111,32 @@ def summary(root, mode, chain, manifest):
     else:
         switch, reverse = read("transfer-switch"), read("transfer-reverse")
         (activation,) = switch["commands"]
+        if (folder / "trace.json").exists():
+            from proxy_evidence import key
+
+            trace = read("trace")
+            path = "/api/control/spaces/" + directory["stream"]["ref"]["spaceId"] + "/runs/"
+            command = key(
+                path + activation["receipt"]["operationId"] + "/commands", activation["receipt"]["requestId"]
+            )
+            records = [r for r in trace["exchanges"] if r["key"] == command]
+            require(
+                trace["aligned"]
+                and trace["settled"]
+                and trace["round"] == result["facts"]["round"]
+                and activation["lookup"] == "identical"
+                and "replay" not in activation
+                and [r["method"] for r in records].count("POST") == 1
+                and any(
+                    r["stage"] == "transfer-switch-original" and r["outcome"] == "CONFIRMED" for r in records
+                ),
+                "missing original lookup",
+            )
+        else:
+            require(activation["replay"] == "identical", "missing historical replay")
         require(
             activation["lose"]
             and activation["writes"] == 1
-            and activation["replay"] == "identical"
             and activation["receipt"]["phase"] == "CONFIRMED"
             and switch["after"]["run"]["version"] == "V4"
             and reverse["after"]["run"]["version"] == "V3"

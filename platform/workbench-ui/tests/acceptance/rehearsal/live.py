@@ -1,6 +1,7 @@
 """每次进程只跑一格。保留上游签发、目标逐笔核账和撤权断言，增加目录与代理取证。"""
 
 import argparse
+import http.client
 import json
 import os
 import subprocess
@@ -25,6 +26,7 @@ import sampling_services as service
 from confluent_kafka import Producer
 from directory import LocalEnvironment, catalog_host, proxy
 from fixture import HOST, check, digest, port, request, write
+from proxy_evidence import Trace, instrument
 from reconcile import verify
 
 SCENARIOS = ("PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER")
@@ -45,6 +47,7 @@ class Rehearsal(LocalEnvironment):
         self.ports = {}
         self.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
         self.times = []
+        self.trace = Trace(tools.output)
         self.begin = time.monotonic_ns()
 
     def mark(self, operation):
@@ -91,13 +94,15 @@ http {{
 }}
 """,
         )
+        instrument(root / "nginx.conf")
         command = [self.tools.nginx, "-p", root.as_posix() + "/", "-c", "nginx.conf"]
         self.start("nginx-test", command + ["-t"], cwd=root)
         self.start("nginx", command, number, cwd=root)
 
     def register(self, number, token, body):
         check(
-            number == self.ports["control-service"] and token == self.tokens["writer"], "registration identity"
+            number == self.ports["control-service"] and token == self.tokens["writer"],
+            "registration identity",
         )
         stream, devices = body["stream"], body["devices"]
         source = {key: stream["ref"][key] for key in ("spaceId", "sourceInstanceId")}
@@ -187,7 +192,11 @@ http {{
                             r["window"]["context"]["nodeId"]: r["compute"]["committed"] for r in rows
                         },
                         "targets": {
-                            t["targetId"]: [t["confirmed"], t["backlog"]["items"], t["backlog"]["oldestMillis"]]
+                            t["targetId"]: [
+                                t["confirmed"],
+                                t["backlog"]["items"],
+                                t["backlog"]["oldestMillis"],
+                            ]
                             for r in rows
                             for t in r["targets"]
                         },
@@ -202,6 +211,33 @@ http {{
             number, mapped = self.register(number, token, json.loads(body))
             body = json.dumps(mapped).encode()
         return request(number, path, method, body, headers, expected)
+
+    def traced_call(self, number, token, path, data=None, status=200):
+        # 与 sampling_services.call 保持相同的回环连接、编码和期限。先记 HTTP 再解释 JSON。
+        method = "POST" if data is not None else "GET"
+        stage = "plan" if path.endswith("/scenario-publication") else "submit" if data else "original"
+        with self.trace.capture(stage, method, path, data) as (extra, record):
+            client = http.client.HTTPConnection(HOST, number, timeout=240)
+            try:
+                headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+                client.request(method, path, service.encode(data).encode() if data else None, headers | extra)
+                reply = client.getresponse()
+                raw = reply.read()
+                record(reply.status, raw)
+                value = json.loads(raw)
+                if reply.status != status:
+                    reason = value.get("code") if isinstance(value, dict) else ""
+                    raise service.ApiFailure(path, reply.status, str(reason))
+                return value
+            finally:
+                client.close()
+
+    def original(self, number, token, path, request_id):
+        # 查证失败不能覆盖此前的业务或网络失败。永远不在这里创建命令。
+        try:
+            self.traced_call(number, token, path + "/" + request_id)
+        except (OSError, http.client.HTTPException, ValueError, service.ApiFailure):
+            self.mark("originalUnavailable")
 
     def route(self, number, token, path, data=None, status=200):
         if path.endswith("/registrations"):
@@ -222,12 +258,14 @@ http {{
             self.mark("channelResponse")
         else:
             try:
-                result = call(number, token, path, data, status)
+                tracked = path.endswith("/scenario-publication") or (
+                    "/point-rules/" in path and "/commands" in path
+                )
+                result = (self.traced_call if tracked else call)(number, token, path, data, status)
             except Exception:
                 if path.endswith("/commands") and data:
                     # 响应缺失时只读原号。保留本次请求失败，不发第二次命令。
-                    original = call(number, token, path + "/" + data["requestId"])
-                    self.mark("original-" + original["phase"])
+                    self.original(number, token, path, data["requestId"])
                 raise
         return result
 
@@ -244,11 +282,16 @@ http {{
                     space=self.space,
                     token=self.tokens["reviewer"],
                     plan=self.facts["runtimePlan"],
+                    traceFolder=str(self.trace.folder),
                 )
             except subprocess.SubprocessError as error:
                 # 页面失败也须撤权并核账。只存失败原件，不能产出成功收据。
                 self.browser_failure = error
                 self.mark("browserFailure")
+                graph = self.facts["runtimePlan"]["graphId"]
+                path = f"/api/control/spaces/{self.space}/point-rules/{graph}/commands"
+                for key in ("publish", "start"):
+                    self.original(self.ports["nginx"], self.tokens["reviewer"], path, key)
 
     def audit(self):
         # 两个入口均核对上下游状态，日志不含令牌、查询串或正文。
@@ -276,7 +319,9 @@ http {{
             "actor": "reviewer",
             "ports": self.ports,
             "artifacts": {p.name: digest(p.read_bytes()) for p in files},
-            "configs": {s: digest((self.root / s / "nginx.conf").read_bytes()) for s in ("gateway", "review")},
+            "configs": {
+                s: digest((self.root / s / "nginx.conf").read_bytes()) for s in ("gateway", "review")
+            },
         }
 
 
@@ -298,6 +343,7 @@ def run():
         return Path(os.environ[name]).resolve(strict=True)
 
     tools = SimpleNamespace(
+        output=args.output,
         mysql=binary("MYSQLD"),
         nacos=binary("NACOS_JAR"),
         minio=binary("MINIO_EXE"),
@@ -330,13 +376,17 @@ def run():
                 write(args.output / "failed.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
                 raise env.browser_failure
             print(verify(env.facts))
-            write(args.output / "service.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
         finally:
-            env.close()
-            audit = env.root / "gateway/logs/routes.log"
-            if audit.exists():
-                write(args.output / "routes.log", audit.read_text())
-            write(args.output / "timeline.json", json.dumps(env.times) + "\n")
+            try:
+                env.close()
+            finally:
+                audit = env.root / "gateway/logs/routes.log"
+                if audit.exists():
+                    write(args.output / "routes.log", audit.read_text())
+                write(args.output / "timeline.json", json.dumps(env.times) + "\n")
+                report = env.trace.finish(env.root, env.id)
+        check(report["aligned"] and report["settled"], "sampling exchange mismatch")
+        write(args.output / "service.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
 
 
 if __name__ == "__main__":

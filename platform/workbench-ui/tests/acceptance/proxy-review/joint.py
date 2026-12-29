@@ -1,17 +1,20 @@
 """每条链使用新部署，先从工作台登记文件或受控分页目录，再执行既有联验和独立回读。"""
 import argparse
 from datetime import datetime, timezone
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import psutil
 
 from directory import LocalEnvironment, catalog_host, proxy, here, ui, fixture
-from fixture import PLATFORM, check, digest, request, write
+from fixture import PLATFORM, UnexpectedStatus, check, digest, request, write
+from rehearsal.proxy_evidence import Trace, instrument
 import point_dependencies
 import point_transfer
 import pressure_batch
@@ -109,6 +112,53 @@ def manifest():
     return {f.relative_to(PLATFORM).as_posix(): digest(f.read_bytes()) for f in files}
 
 
+def traced_transfer(env, output, trace):
+    # 旧驱动仍负责 15 秒超时和 60 秒内的 202 原号查询。只增加关联头，不另发写请求。
+    start, browser = env.start, point_transfer.browser
+
+    def launch(name, command, *args, **kwargs):
+        if name == "nginx-test" and kwargs.get("cwd") == env.root / "gateway":
+            instrument(env.root / "gateway/nginx.conf")
+        return start(name, command, *args, **kwargs)
+
+    def exchange(number, path, method="GET", body=None, headers=None, expected=200):
+        if "/commands" not in path:
+            return request(number, path, method, body, headers, expected)
+        intent = json.loads(body) if body else None
+        with trace.capture("transfer-submit" if body else "transfer-original",
+                           method, path, intent) as (extra, record):
+            try:
+                data = request(number, path, method, body, (headers or {}) | extra, expected)
+            except UnexpectedStatus as error:
+                record(error.actual, error.data)
+                raise
+            record(expected, data)
+            if method == "POST":
+                json.loads(data)
+            return data
+
+    def probe(number, path, method="GET", body=None, headers=None, expected=200):
+        try:
+            return exchange(number, path, method, body, headers, expected)
+        except TimeoutError:
+            # refused_command 已有 202 轮询和固定查证期限。
+            raise
+        except (UnexpectedStatus, OSError, HTTPException, json.JSONDecodeError, UnicodeError):
+            if method == "POST" and path.endswith("/commands"):
+                try:
+                    exchange(number, path + "/" + json.loads(body)["requestId"], headers=headers)
+                except (UnexpectedStatus, OSError, HTTPException):
+                    pass
+            raise
+
+    def visit(data, output, stage, **params):
+        return browser(data, output, stage, traceFolder=str(trace.folder), **params)
+
+    with (patch.object(env, "start", launch), patch.object(point_transfer, "request", probe),
+          patch.object(point_transfer, "browser", visit)):
+        point_transfer.verify_transfer(env, output)
+
+
 def run(args):
     # 组合压测也会等待本工作区退出。只识别真实负载 JVM，不能把对方的等待进程当成正在发压。
     for proc in psutil.process_iter(["name", "cmdline"]):
@@ -133,6 +183,7 @@ def run(args):
     started = datetime.now(timezone.utc).isoformat()
     prefix = "\\\\?\\" if os.name == "nt" else ""
     lines = []
+    trace = Trace(output) if args.trace_transfer else None
     with tempfile.TemporaryDirectory(dir=prefix+str(output.parent), prefix="joint-") as folder:
         cls = Diagnosis if args.chain == "diagnosis" else LocalEnvironment
         env = cls(Path(folder.removeprefix(prefix)), args)
@@ -145,14 +196,22 @@ def run(args):
                 run_diagnosis.verify(env, output)
             elif args.chain == "batch":
                 pressure_batch.verify(env, output, explain=True)
+            elif trace:
+                traced_transfer(env, output, trace)
             else:
                 point_transfer.verify_transfer(env, output)
         finally:
-            env.close()
-            audit = env.root / "gateway/logs/routes.log"
-            if audit.exists():
-                lines = [s for s in audit.read_text().splitlines() if " /api/" in s]
-                write(output / "proxy.log", "\n".join(lines)+"\n")
+            try:
+                env.close()
+            finally:
+                audit = env.root / "gateway/logs/routes.log"
+                if audit.exists():
+                    lines = [s for s in audit.read_text().splitlines() if " /api/" in s]
+                    write(output / "proxy.log", "\n".join(lines)+"\n")
+                if trace:
+                    report = trace.finish(env.root, env.id)
+    if trace:
+        check(report["aligned"] and report["settled"], "transfer exchange mismatch")
     check(lines and all(s.split()[-1] == s.split()[-2] for s in lines), "gateway audit")
     check(artifacts == manifest(), "changed build")
     save(output / "round.json", dict(mode=args.mode, chain=args.chain, started=started,
@@ -166,4 +225,8 @@ if __name__ == "__main__":
         parser.add_argument("--"+key, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--mode", choices=("local", "hybrid"), required=True)
     parser.add_argument("--chain", choices=("batch", "transfer", "subscriptions", "diagnosis"), required=True)
-    run(parser.parse_args())
+    parser.add_argument("--trace-transfer", action="store_true", help="交接只查原号并逐次关联代理时序")
+    args = parser.parse_args()
+    if args.trace_transfer and args.chain != "transfer":
+        parser.error("--trace-transfer requires transfer")
+    run(args)
