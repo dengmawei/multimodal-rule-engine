@@ -15,6 +15,7 @@ final class ResidentJob {
   private final AtomicReference<Throwable> failure = new AtomicReference<>();
   private volatile boolean stop;
   private volatile boolean exited;
+  private volatile boolean completing;
   private volatile Resident view;
   private SamplingPump.Checkpoint checkpoint;
   private volatile SamplingPump pump;
@@ -30,8 +31,7 @@ final class ResidentJob {
 
   ResidentJob(Start start, ResidentPool.Group group) {
     this.group = group;
-    trace = "request=" + start.digest().value() + " generation=" + start.segment().number()
-        + " sourcePartition=" + start.storage().sourcePartition();
+    trace = trace(start);
     view = new Resident(start.digest(), start.segment().number(), Phase.STARTING, null,
         System.currentTimeMillis(), null, 0, List.of(), List.of(), null);
   }
@@ -46,6 +46,11 @@ final class ResidentJob {
       exited = true;
       throw unavailable;
     }
+  }
+
+  static String trace(Start start) {
+    return "request=" + start.digest().value() + " generation=" + start.segment().number()
+        + " sourcePartition=" + start.storage().sourcePartition();
   }
 
   String trace() { return trace; }
@@ -64,7 +69,7 @@ final class ResidentJob {
   Resident read() {
     if (exited) return view;
     var row = view;
-    return stop ? phase(row, Phase.STOPPING) : row;
+    return stop && !completing ? phase(row, Phase.STOPPING) : row;
   }
 
   SamplingPump.Checkpoint stopped() {
@@ -123,6 +128,7 @@ final class ResidentJob {
     try {
       pump = factory.open();
       complete = pump.serve(this);
+      completing = complete;
     } catch (Throwable error) {
       fail(error);
     } finally {
@@ -130,8 +136,8 @@ final class ResidentJob {
       deliveries.forEach(CompletableFuture::join);
       if (pump != null) {
         try {
-          if (failure.get() == null) checkpoint = pump.freeze(this, complete);
-          else pump.lastKnown(this);
+          if (failure.get() == null) checkpoint = pump.freeze(complete);
+          else pump.lastKnown();
         } catch (Throwable error) {
           fail(error);
         }

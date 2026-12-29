@@ -74,7 +74,11 @@ final class ResidentSampling {
     return targets;
   }
 
-  void publish(Phase phase) { job.publish(snapshot(phase)); }
+  void lastKnown() {
+    if (ready != null) publish(Phase.STOPPING);
+  }
+
+  private void publish(Phase phase) { job.publish(snapshot(phase)); }
 
   private Resident snapshot(Phase phase) {
     var pointView = observed;
@@ -175,7 +179,8 @@ final class ResidentSampling {
       if (row.offset() >= storage.endOffsetExclusive()) throw new IllegalStateException("CHANNEL_END_GAP");
       long before = System.currentTimeMillis();
       if (!request.commit(row, retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
-      next = Math.incrementExact(row.offset());
+      next = inlet.ingress().next().get(storage.sourcePartition());
+      if (next != Math.incrementExact(row.offset())) throw new IllegalStateException("CHANNEL_PREFIX_MISMATCH");
       LOG.info("resident-ingress {} offset={} append={} from={} through={}",
           job.trace(), row.offset(), row.firstReceivedAtMillis(), before, System.currentTimeMillis());
       pending = true;
@@ -239,7 +244,10 @@ final class ResidentSampling {
   private void updatePoint(long confirmed) {
     pointSettled = -1;
     readPoint();
-    if (due() && !job.stopping() && point.expire(Instant.now())) readPoint();
+    if (due() && !job.stopping()) {
+      capacity.run();
+      if (!job.stopping() && point.expire(Instant.now())) readPoint();
+    }
     // EXPIRED 的时钟投影本身不能确认到期。只有订阅原批里的失效事件才能结束排空。
     if (pointInvalid || observed.position() == 0 && confirmed == 0) pointSettled = confirmed;
   }
@@ -296,7 +304,7 @@ final class ResidentSampling {
     var subscription = subscriber == null ? null : subscriber.receipt(point.stream()).progress();
     var proof = seal(deliveries);
     job.seal(proof);
-    publish(Phase.STOPPING);
+    publish(complete ? Phase.DRAINING : Phase.STOPPING);
     return new SamplingPump.Checkpoint(probe.heads(), Map.copyOf(anchors), subscription, proof.ingress());
   }
 }

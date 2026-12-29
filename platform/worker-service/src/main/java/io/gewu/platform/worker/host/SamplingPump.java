@@ -176,8 +176,13 @@ public final class SamplingPump implements AutoCloseable {
       var entries = Arrays.stream(local.targets().split(",")).filter(row -> row.startsWith(prefix)).toList();
       if (entries.size() != 1) throw new SecurityException("TARGET_BINDING_DENIED");
       var target = new ResultDelivery.Target(binding.targetId(), binding.bindingVersion());
+      var trace = storage.continuous() ? ResidentJob.trace(start) : null;
       var http = new HttpTarget(target, entries.get(0).substring(prefix.length()),
-          local.credential().apply(name + "." + revision), Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
+          local.credential().apply(name + "." + revision), Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1,
+          false, trace == null ? null : timing -> org.slf4j.LoggerFactory.getLogger(getClass()).info(
+              "resident-http {} stage={} partition={} target={} revision={} method={} from={} through={}",
+              trace, sink.stageId(), binding.partition().partitionId().value(), name, revision,
+              timing.method(), timing.from(), timing.through()));
       return new DeliveryEndpoint.Http(http);
     }
     if (!output.node().value().equals(sink.nodeId()) || !binding.targetId().equals(output.target())
@@ -468,11 +473,11 @@ public final class SamplingPump implements AutoCloseable {
     return resident.run();
   }
 
-  void lastKnown(ResidentJob job) {
-    if (resident != null) resident.publish(Phase.STOPPING);
+  void lastKnown() {
+    if (resident != null) resident.lastKnown();
   }
 
-  Checkpoint freeze(ResidentJob job, boolean complete) {
+  Checkpoint freeze(boolean complete) {
     return resident.freeze(complete);
   }
 

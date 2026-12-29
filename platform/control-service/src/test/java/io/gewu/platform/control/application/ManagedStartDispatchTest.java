@@ -319,6 +319,14 @@ class ManagedStartDispatchTest {
           receipt(firstStart, Phase.STOPPED, "7", 1, 4L))) {
         assertThrows(Refused.class, () -> ResidentChecks.verify(firstStart, description, bad));
       }
+      var valid = receipt(firstStart, Phase.READY, "7", 0, 4L).view();
+      for (var targets : List.of(List.<SamplingChannel.Destination>of(),
+          List.of(valid.targets().get(0), valid.targets().get(0)))) {
+        var bad = new SamplingChannel.Resident(valid.request(), 1, Phase.READY, 1L, 2L,
+            5L, 1L, valid.stages(), targets, null);
+        assertThrows(Refused.class, () -> ResidentChecks.verify(firstStart, description,
+            new SamplingChannel.ResidentReceipt(bad, null)));
+      }
       sessions.stop(scope);
       for (var action : Action.values())
         assertThrows(Refused.class, () -> commands.resident(user, scope, action, 2));

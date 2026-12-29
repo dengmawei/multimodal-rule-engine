@@ -61,7 +61,7 @@ class RuntimeSamplingGraphKafkaIT {
   private HttpServer peer;
   private SamplingGraphFixture fixture;
   private volatile boolean blockLookup;
-  private boolean resident;
+  private boolean resident, revokeWhileBlocked;
   private RuntimeDelivery lost;
   private long now;
   private RuntimeSamplingSession runtime;
@@ -583,6 +583,12 @@ class RuntimeSamplingGraphKafkaIT {
     channel(root, true);
   }
 
+  @Test void revokedResidentStopsIntakeBeforeRelease(@TempDir Path root) throws Exception {
+    resident = true;
+    revokeWhileBlocked = true;
+    channel(root, true);
+  }
+
   private void channel(Path root, boolean segmented) throws Exception {
     peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     peer.createContext("/effects/", this::receive);
@@ -754,6 +760,26 @@ class RuntimeSamplingGraphKafkaIT {
         && t.blocked() && t.unknown() == 1) && v.targets().stream().anyMatch(t ->
             t.target().equals("each") && t.confirmed() >= 1));
     assertEquals(2L, blocked.nextOffset());
+    if (revokeWhileBlocked) {
+      long puts = requests.stream().filter(r -> r.method().equals("PUT") && r.target().equals("change")).count();
+      lanes.values().forEach(lane -> lane.revoked = true);
+      assertThrows(SecurityException.class, () -> runtime.resident(first, local, SamplingChannel.Action.READ));
+      assertThrows(SecurityException.class, () -> runtime.resident(first, local, SamplingChannel.Action.REOPEN));
+      var key = new SamplingReservation.Key(first.host(), fixture.request().command());
+      long deadline = System.nanoTime() + SECONDS.toNanos(30);
+      while (true) {
+        try { runtime.release(key); break; }
+        catch (IllegalStateException pending) {
+          assertEquals("WORKER_RUNTIME_DRAINING", pending.getMessage());
+          if (System.nanoTime() >= deadline) throw pending;
+          Thread.sleep(25);
+        }
+      }
+      assertThrows(IllegalStateException.class, () -> runtime.resident(first, local, SamplingChannel.Action.START));
+      assertEquals(puts, requests.stream().filter(r -> r.method().equals("PUT") && r.target().equals("change")).count());
+      assertEquals(2L, lanes.get("source").owner.nextPositions().get(CHANNEL));
+      return;
+    }
     runtime.resident(first, local, SamplingChannel.Action.QUIESCE);
     var stopped = waitFor(first, local, v -> v.phase() == SamplingChannel.Phase.STOPPED);
     var proof = runtime.resident(first, local, SamplingChannel.Action.READ);

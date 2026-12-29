@@ -22,11 +22,16 @@ final class ResidentChecks {
     boolean settled = complete || phase == Phase.STOPPED;
     check(request.digest().equals(view.request()) && request.segment().number() == view.generation()
         && view.observed() > 0 && view.observed() < request.until() && settled == (receipt.seal() != null));
-    if (phase == Phase.STARTING || phase == Phase.FAILED || phase == Phase.STOPPING) return view;
+    boolean early = phase == Phase.FAILED || phase == Phase.STOPPING;
+    if (phase == Phase.STARTING || early && view.nextOffset() == null) {
+      check(view.nextOffset() == null && view.readyAt() == null && view.stages().isEmpty()
+          && view.targets().isEmpty() && view.point() == null);
+      return view;
+    }
 
     var storage = request.storage();
     check(view.nextOffset() != null);
-    check(view.readyAt() == null ? phase == Phase.STOPPED && view.nextOffset() == request.segment().from()
+    check(view.readyAt() == null ? (phase == Phase.STOPPED || early) && view.nextOffset() == request.segment().from()
         : view.readyAt() > 0 && view.readyAt() <= view.observed());
     check(view.nextOffset() >= request.segment().from()
         && view.nextOffset() <= storage.endOffsetExclusive()
@@ -53,11 +58,14 @@ final class ResidentChecks {
     check(partitions.isEmpty());
 
     var routes = new HashMap<Route, RuntimeCommit.Boundary>();
+    var immediate = new HashSet<Route>();
     for (var node : graph.nodes()) {
       if (node.role() != ExecutionPlan.Role.SINK) continue;
       check(node.writes().size() == 1 && heads.containsKey(node.stageId()));
       var write = node.writes().get(0);
-      check(routes.put(new Route(write.resourceId(), write.bindingRevision()), heads.get(node.stageId())) == null);
+      var key = new Route(write.resourceId(), write.bindingRevision());
+      check(routes.put(key, heads.get(node.stageId())) == null);
+      if ("EVERY_RESULT".equals(node.publication())) immediate.add(key);
     }
     var rows = new HashMap<Route, Destination>();
     for (var row : view.targets()) {
@@ -87,7 +95,9 @@ final class ResidentChecks {
     for (var proof : seal.deliveries()) {
       var key = new Route(proof.target(), proof.revision());
       var target = rows.remove(key);
+      // 逐条发布的单输入接收节点每帧有一份责任。原始来源可能稀疏，不能由此反推 Kafka 位点。
       check(target != null && routes.get(key).equals(proof.scanned()) && proof.pending() >= 0
+          && (!immediate.contains(key) || proof.confirmed() == proof.scanned().commitSeq() - target.backlog())
           && proof.inFlight() == target.inFlight() && proof.confirmed() == target.confirmed()
           && target.backlog() == proof.pending() + (long) proof.inFlight());
     }

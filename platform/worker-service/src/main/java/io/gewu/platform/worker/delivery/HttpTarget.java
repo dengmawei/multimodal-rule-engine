@@ -41,6 +41,9 @@ public final class HttpTarget {
   private final String bearer;
   private final Duration timeout;
   private final HttpClient client;
+  /** 单笔传输提交区间。只用于观测，不含请求体、凭据或尝试身份。 */
+  public record Submission(String method, long from, long through) {}
+  private final java.util.function.Consumer<Submission> observer;
 
   public HttpTarget(Target target, String address, String token, Duration timeout,
                     Capability verified, int maxAttempts) {
@@ -50,6 +53,13 @@ public final class HttpTarget {
   /** 只允许宿主为已验证支持批量协议及单笔查证的目标显式启用。协议随端点一起冻结。 */
   public HttpTarget(Target target, String address, String token, Duration timeout,
                     Capability verified, int maxAttempts, boolean batched) {
+    this(target, address, token, timeout, verified, maxAttempts, batched, null);
+  }
+
+  public HttpTarget(Target target, String address, String token, Duration timeout,
+                    Capability verified, int maxAttempts, boolean batched,
+                    java.util.function.Consumer<Submission> observer) {
+    this.observer = observer;
     if (batched && verified == Capability.WRITE_ONLY)
       throw new IllegalArgumentException("DELIVERY_BATCH_LOOKUP_REQUIRED");
     this.batched = batched;
@@ -176,7 +186,9 @@ public final class HttpTarget {
         .header("X-Gewu-Attempt-Id", attempt.attemptId().value());
     if (payload != null) request.header("Content-Type", "application/json").PUT(once(payload));
 
+    long from = observer == null ? 0 : System.currentTimeMillis();
     var pending = client.sendAsync(request.build(), ignored -> new ReceiptBody(8192));
+    long through = observer == null ? 0 : System.currentTimeMillis();
     try {
       var response = pending.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
       int status = response.statusCode();
@@ -195,6 +207,10 @@ public final class HttpTarget {
       return UNKNOWN;
     } finally {
       pending.cancel(true);
+      if (observer != null) {
+        try { observer.accept(new Submission(payload == null ? "GET" : "PUT", from, through)); }
+        catch (RuntimeException ignored) { /* 观测失败不得改变已派发请求的结算。 */ }
+      }
     }
   }
 
