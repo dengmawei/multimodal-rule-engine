@@ -15,6 +15,7 @@ from unittest.mock import patch
 from confluent_kafka import Consumer, KafkaError, Producer, TopicPartition, TIMESTAMP_LOG_APPEND_TIME
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime-segments"))
+from feed_clock import stamp, wait_until
 from verify import Lab, Prepared, PLATFORM, service, encode, call, check, digest, capture
 
 COUNT, CAPACITY = 67, 17
@@ -62,8 +63,8 @@ def feed(env, ready):
     topic = storage["sourceTopic"]
     config = {"bootstrap.servers": env.endpoint}
     producer = Producer(config)
-    base = time.time_ns() // 1000000 + 500
-    anchor = time.monotonic_ns() + 500000000
+    previous = facts["originClock"] = stamp()
+    base, anchor = previous[0] + 500, previous[1] + 500000000
     plan = facts["schedule"] = []
     expected = facts["expected"] = []
     members, raw = {}, []
@@ -88,11 +89,10 @@ def feed(env, ready):
             contributors, value = [index], values["outlet"] - values["inlet"]
         expected.append(dict(index=index, inputs=contributors, value=value))
 
-    # 计划先冻结，供数只跟单调时基。两个泵同刻按原定顺序入同一分区，末笔单独发送。
+    # 计划先冻结，供数同时核对墙钟和单调钟。两个泵同刻按原定顺序入同一分区，末笔单独发送。
     ack = facts["producerOffsets"] = []
     for row, body in zip(plan, raw, strict=True):
-        time.sleep(max(0, (row["tick"] - time.monotonic_ns()) / 1e9))
-        row.update(sentNs=time.monotonic_ns(), sentMillis=time.time_ns() // 1000000)
+        previous = wait_until(facts, previous, row)
         producer.produce(topic, body, partition=0, on_delivery=lambda err, msg: ack.append(-1 if err else msg.offset()))
         producer.poll(0)
     facts["supplyEnd"] = time.time_ns() // 1000000
@@ -114,6 +114,7 @@ def feed(env, ready):
             check(row.offset() == index and row.value() == raw[index] and kind == TIMESTAMP_LOG_APPEND_TIME,
                   "source mismatch")
             records.append([index, received, json.loads(row.value())])
+            check(received >= plan[index]["sentMillis"], "append precedes send")
     finally:
         reader.close()
 

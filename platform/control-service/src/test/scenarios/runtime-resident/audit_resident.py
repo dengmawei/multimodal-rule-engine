@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import re
+from feed_clock import check_send
 
 
 def require(match, reason):
@@ -47,9 +48,13 @@ def audit(data, raw, output):
             and approval["resident"] and count == 67 and approval["maxRecords"] == 17
             and data["runtimePlan"]["planFingerprint"] == approval["planFingerprint"], "scope")
     require(len(data["source"]) == count + 1, "source incomplete")
+    require(len(data["schedule"]) == count + 1 and "feedRejected" not in data, "schedule incomplete")
+    previous = data["originClock"]
     events, members = {}, {}
     for offset, append, sample in data["source"]:
         plan = data["schedule"][offset]
+        delay = offset // 2 * 400 if temp and offset < count - 1 else offset * 200
+        previous = check_send(data["originClock"], previous, plan, 500 + delay, append)
         encoded = json.dumps(sample, ensure_ascii=False, separators=(",", ":"))
         require(offset == len(events) and plan["index"] == offset and plan["sentNs"] >= plan["tick"]
                 and plan["due"] == sample["timestamp"] <= append
