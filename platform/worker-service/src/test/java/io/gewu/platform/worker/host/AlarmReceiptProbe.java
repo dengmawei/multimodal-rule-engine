@@ -49,7 +49,7 @@ final class AlarmReceiptProbe implements AutoCloseable, DeliveryJournal.Access, 
     // 仅标识测试自有的完整事件模式和临时接收器，不引用工作台目标目录或伪造目录审批。
     var local = new ExecutionPlan.HttpReceipt(id("alarm-test"), new Revision("1"),
         EventStateCodec.digest(List.of("test-contract", request.fingerprint(), source.node.packageDigest(), "out")));
-    peer = new PowerHttpIT.Peer(Files.createDirectory(root.resolve("receiver")), local, false);
+    peer = new PowerHttpIT.Peer(Files.createDirectory(root.resolve("receiver")), local, false, true);
     try {
       endpoint = new DeliveryEndpoint.Http(peer.lookupClient());
       binding = new DeliveryJournal.Binding(part, source.part.stageId(), id("out"), local.targetId(),
@@ -237,7 +237,7 @@ final class AlarmReceiptProbe implements AutoCloseable, DeliveryJournal.Access, 
     assertEquals(List.of(trigger.effectId().value()), peer.rows("applied"));
   }
 
-  void resolve() throws Exception {
+  void resolve(String mode) throws Exception {
     waiting();
     Files.createFile(peer.store.resolve("lookup-resumed"));
     var lookup = queue.poll(binding, LOOKUP).orElseThrow();
@@ -274,6 +274,33 @@ final class AlarmReceiptProbe implements AutoCloseable, DeliveryJournal.Access, 
     assertTrue(peer.rows("conflicts").isEmpty());
     received(0, confirmed);
     received(1, recovery);
+    verifyReceiver(mode, recovery);
+  }
+
+  /** 按接收器原始顺序核两次查证的实际请求。报告只保留已与原尝试逐项比对的字段。 */
+  private void verifyReceiver(String mode, RuntimeDelivery recovery) throws Exception {
+    assertTrue(Set.of("local", "external").contains(mode));
+    var rows = Files.readAllLines(peer.store.resolve("receipt-events.tsv"));
+    assertEquals(4, rows.size());
+    var report = new ArrayList<String>();
+    for (int i = 0; i < rows.size(); i++) {
+      var fields = rows.get(i).split("\t", -1);
+      assertEquals(10, fields.length);
+      var original = i == 3 ? recovery : trigger;
+      var operation = i == 0 || i == 3 ? "PUT" : "GET";
+      var finding = List.of("MOVE", "BLOCKED", "FOUND", "MOVE").get(i);
+      assertEquals(operation, fields[0]);
+      assertEquals(finding, fields[1]);
+      assertEquals(binding.targetId().value(), fields[2]);
+      assertEquals(original.effectId().value(), fields[3]);
+      assertEquals(original.attemptId().value(), fields[4]);
+      assertEquals(original.target().payloadDigest().value(), fields[5]);
+      long received = Long.parseLong(fields[6]);
+      assertTrue(received > 0);
+      report.add(String.join("\t", mode, operation, finding, fields[3], fields[4], fields[5],
+          Long.toString(received)));
+    }
+    Files.write(Path.of("target/alarm-receipt-" + mode + ".tsv"), report, UTF_8);
   }
 
   private RuntimeDelivery attempt(int index) {

@@ -36,6 +36,7 @@ class PowerHttpIT {
           var dir = Files.createDirectory(root.resolve(sparse ? "sparse" : "complete"));
           try (var peer = new Peer(Files.createDirectory(dir.resolve("receiver")), target, sparse)) {
             new PowerKafkaIT().exercise(dir, kafka, admin, sparse, peer);
+            assertFalse(Files.exists(peer.store.resolve("receipt-events.tsv")));
             assertEquals(4, peer.rows("put-requests").size());
             assertEquals(sparse ? 0 : 2, peer.rows("lookup-requests").size());
           }
@@ -52,6 +53,10 @@ class PowerHttpIT {
     private final Process process;
 
     Peer(Path store, ExecutionPlan.HttpReceipt target, boolean sparse) throws Exception {
+      this(store, target, sparse, false);
+    }
+
+    Peer(Path store, ExecutionPlan.HttpReceipt target, boolean sparse, boolean recordEvidence) throws Exception {
       this.store = store;
       this.target = target;
       var props = new Properties();
@@ -63,6 +68,7 @@ class PowerHttpIT {
       props.setProperty("store", store.toString());
       props.setProperty("token", secret);
       props.setProperty("lose-on-delivery", sparse ? "0" : "1");
+      if (recordEvidence) props.setProperty("record-effect-evidence", "true");
       var config = store.resolve("receiver.properties");
       try (var writer = Files.newBufferedWriter(config)) { props.store(writer, null); }
       var source = Path.of("../build-verification/src/test/java/io/gewu/platform/verification/ReceiptTargetProcess.java");

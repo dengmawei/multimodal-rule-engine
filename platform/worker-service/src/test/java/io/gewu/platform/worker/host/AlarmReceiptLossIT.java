@@ -111,7 +111,7 @@ class AlarmReceiptLossIT {
           assertEquals(50, reports);
           assertEquals(0, alarm.state.timers());
           var heads = stages.logs.stream().map(l -> l.journal.current().head()).toList();
-          delivery.resolve();
+          delivery.resolve(input.mode);
           assertEquals(heads, stages.logs.stream().map(l -> l.journal.current().head()).toList());
           stages.counted(archive, 2);
         }
