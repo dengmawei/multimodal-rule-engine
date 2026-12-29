@@ -13,6 +13,7 @@ import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.PowerChannel;
 import io.gewu.platform.plan.PowerPlan;
 import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.AlarmDeliveryCall;
 import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingPlan;
 import io.gewu.platform.plan.SamplingValidity;
@@ -794,7 +795,7 @@ public final class SamplingRuntimeSessions {
     }
     var start = event.start();
     checkAlarm(start, start.digest());
-    // 控制账已能保管计算责任，尚无独立外发持有和回执结算。即使隔离试算准入变化也不得启动旁路。
+    // 逐笔回调不是派发许可。缺少正式独立读证和最新见证时，隔离试算不能启动旁路。
     require(start.delivery() == null, "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
     var result = worker.advance(start);
     require(live(active), "RUN_PREPARATION_EXPIRED");
@@ -851,6 +852,31 @@ public final class SamplingRuntimeSessions {
 
   AlarmDeliveryLedger.Observation inspectAlarm(AlarmChannel.Start start, Identity request) {
     return boundAlarm(start).inspect(start, request);
+  }
+
+  /** 只按原签发寻址，禁止把只读请求换路径解释为写入，禁止跨父槽或借其他阶段的计算权。 */
+  public AlarmDeliveryCall.Reply alarmDelivery(String operation, AlarmDeliveryCall call, PackageDigest digest) {
+    if (!operation.equals(call.operation()) || !digest.equals(call.digest())) throw new SecurityException();
+    var active = sessions.get(call.receipt().commandId());
+    if (active == null || !active.prepared().receipt().equals(call.receipt())
+        || !active.prepared().reservation().session().equals(call.host())
+        || !active.candidate().compiled().fingerprint().equals(call.graph())
+        || !AlarmPlan.RULE.equals(active.scope().rules())) throw new SecurityException();
+    var signed = decisions.get(active.scope());
+    var alarm = alarms.get(active.scope());
+    require(signed != null && signed.active() == active && signed.request().equals(call.request())
+        && alarm != null && alarm.start().delivery() != null, "ALARM_LEDGER_UNPROVEN");
+    var ledger = boundAlarm(alarm.start());
+
+    var reply = ledger.callback(alarm.start(), call, () -> {
+      // 读证可能跨越停领或换代。锁内仅比对已冻结的本机身份，不能访问外部服务。
+      require(!active.stopped().get() && sessions.get(call.receipt().commandId()) == active
+          && decisions.get(active.scope()) == signed && alarms.get(active.scope()) == alarm
+          && System.currentTimeMillis() < alarm.start().until(), "ALARM_LEDGER_UNPROVEN");
+    });
+    require(ledger == boundAlarm(alarm.start()) && decisions.get(active.scope()) == signed,
+        "ALARM_LEDGER_UNPROVEN");
+    return reply;
   }
 
   /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */

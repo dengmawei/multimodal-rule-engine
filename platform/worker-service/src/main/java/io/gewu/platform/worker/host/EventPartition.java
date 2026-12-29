@@ -341,6 +341,13 @@ final class EventPartition implements AutoCloseable {
     install(frame, image, snapshot);
   }
 
+  /** 只有显式派发的原告警分区能消费已提交责任。恢复、读证和内部交接均不调用。 */
+  void publishAlarm(Boundary head) {
+    if (alarmOutbox == null || !head.equals(journal.current().head()))
+      throw new SecurityException("ALARM_DELIVERY_DENIED");
+    alarmOutbox.publishCommitted(head);
+  }
+
   SamplingChannel.Stage evidence() {
     var head = journal.current().head();
     var proof = size() == 0 ? null : new SamplingChannel.Evidence(CODEC.write(journal.committed(head)),

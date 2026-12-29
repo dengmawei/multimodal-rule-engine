@@ -57,8 +57,13 @@ final class AlarmDeliveryEntries {
   final AlarmDeliveryEvidence.Cursor evidence;
 
   AlarmDeliveryEntries(RunTransferMapper mapper, Start start, AlarmDeliveryEvidence.Proof proposal) {
+    this(mapper, start, proposal, null);
+  }
+
+  AlarmDeliveryEntries(RunTransferMapper mapper, Start start, AlarmDeliveryEvidence.Proof proposal,
+                       AlarmDeliveryEvidence.Request query) {
     this.mapper = mapper;
-    this.evidence = new AlarmDeliveryEvidence.Cursor(start, proposal);
+    this.evidence = new AlarmDeliveryEvidence.Cursor(start, proposal, query);
     var origin = start.deliveryWriter().origin();
     partition = PartitionAuthority.key(origin.partition());
     settled = current = new Prefix(0, 0, origin.frameDigest());

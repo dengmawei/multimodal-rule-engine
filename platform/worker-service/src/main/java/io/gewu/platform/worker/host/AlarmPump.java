@@ -54,9 +54,6 @@ final class AlarmPump {
       throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
 
     start.requirePlan(command, assets);
-    // 独立持有者由控制端提供，不能从本地日志或目录猜测。当前正式会话不提供该能力。
-    if (start.delivery() != null && !(control instanceof AlarmFence.Holder))
-      throw new SecurityException("ALARM_HOLDER_REQUIRED");
     group = new BusinessKey(new Identity("groups"), assets.ref().groupId());
     var config = packages.node(4).canonicalConfig().value().values();
     branch = new Identity(((TextValue) config.get("branch")).value());
@@ -72,6 +69,7 @@ final class AlarmPump {
         throw new SecurityException("PARTITION_DENIED");
       control.check(start.receipt(), writer.authority());
     }
+    if (start.delivery() != null) AlarmDeliverySession.requireFresh(start, request.fingerprint(), control);
 
     // 同一逻辑运行换代后仍按原物理日志定位不可变正文。缺件由接管回放拒绝，不回退到空状态。
     var key = digest(List.of("alarm-archive-v2", storage.clusterId(), storage.journalId(),
@@ -105,7 +103,7 @@ final class AlarmPump {
         var receipts = new KafkaBatchLog.Binding(storage.clusterId(), Uuid.fromString(storage.journalId()),
             new TopicPartition(storage.journalTopic(), writer.index() * 2 + 1));
         delivery = AlarmOutbox.bind(start, request.fingerprint(), packages.node(index), local, receipts, archive,
-            journal, access, control, (AlarmFence.Holder) control);
+            journal, access, control);
       }
       return new EventPartition(journal, archive, layout, request.fingerprint(), packages.node(index), next,
           group.value(), null, delivery);
@@ -174,6 +172,11 @@ final class AlarmPump {
       }
       authorize();
       var stages = partitions.stream().map(EventPartition::evidence).toList();
+      // 先完成内部映射与计数的计算提交。目标未决时保留原计算头，禁止按审计图返回成功。
+      if (start.delivery() != null) {
+        alarm.publishAlarm(stages.get(start.deliveryWriter().index()).head());
+        authorize();
+      }
       guard();
       return new AlarmChannel.Result(start.digest(), ingress.next(), stages, ingress.lanes(),
           alarm.outputs(), count.outputs(), source.late, started, System.currentTimeMillis());

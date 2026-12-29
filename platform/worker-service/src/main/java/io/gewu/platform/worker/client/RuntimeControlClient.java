@@ -6,6 +6,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import io.gewu.platform.plan.WorkerPreparationCodec;
+import io.gewu.platform.plan.AlarmDeliveryCall;
 import io.gewu.platform.servicehttp.*;
 import io.gewu.platform.worker.commit.RuntimeAccess;
 import io.gewu.platform.worker.commit.SamplingCost;
@@ -87,7 +88,26 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     send("meter", WorkerPreparationCodec.write(start));
   }
 
+  @Override public AlarmDeliveryCall.Reply alarmDelivery(AlarmDeliveryCall call) {
+    if (!host.equals(call.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    var body = WorkerPreparationCodec.write(call);
+    var bytes = exchange(call.operation(), body);
+    var reply = WorkerPreparationCodec.read(bytes, AlarmDeliveryCall.Reply.class);
+    if (reply == null || !Arrays.equals(bytes, WorkerPreparationCodec.write(reply).getBytes(UTF_8)))
+      throw new IllegalStateException("ALARM_REPLY_MISMATCH");
+    reply.require(call);
+    return reply;
+  }
+
   private Optional<Attempt> send(String operation, String body) {
+    var reply = WorkerPreparationCodec.read(exchange(operation, body), Reply.class);
+    if (reply == null || !PackageDigest.ofBytes(body.getBytes(UTF_8)).equals(reply.requestDigest())
+        || reply.attempt() != null && !operation.equals("latest") && !operation.equals("original"))
+      throw new IllegalStateException("RUNTIME_CONTROL_REPLY_MISMATCH");
+    return Optional.ofNullable(reply.attempt());
+  }
+
+  private byte[] exchange(String operation, String body) {
     var bytes = body.getBytes(UTF_8);
     if (bytes.length > WorkerPreparationCodec.MAX_BYTES) throw new IllegalArgumentException("WORKER_REQUEST_LIMIT");
 
@@ -105,11 +125,7 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     if (response.statusCode() != 200 || !response.headers().firstValue("Content-Type").orElse("")
         .split(";", 2)[0].trim().equalsIgnoreCase("application/json"))
       throw new IllegalStateException("RUNTIME_CONTROL_RESULT_UNKNOWN");
-    var reply = WorkerPreparationCodec.read(response.body(), Reply.class);
-    if (reply == null || !PackageDigest.ofBytes(bytes).equals(reply.requestDigest())
-        || reply.attempt() != null && !operation.equals("latest") && !operation.equals("original"))
-      throw new IllegalStateException("RUNTIME_CONTROL_REPLY_MISMATCH");
-    return Optional.ofNullable(reply.attempt());
+    return response.body();
   }
 
   @Override public void check(Receipt receipt, Authority owner) {

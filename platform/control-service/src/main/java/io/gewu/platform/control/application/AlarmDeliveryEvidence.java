@@ -95,6 +95,9 @@ final class AlarmDeliveryEvidence {
     private final Start start;
     private final PackageDigest digest;
     private final Proof proposed;
+    private final Request query;
+    private Item selectedItem;
+    private Proof latestReserve;
     private Anchor previous;
     private Item firstOpen;
     private Item lastConfirmed;
@@ -102,10 +105,11 @@ final class AlarmDeliveryEvidence {
     private Change change;
     private long confirmed;
 
-    Cursor(Start start, Proof proposed) {
+    Cursor(Start start, Proof proposed, Request query) {
       this.start = start;
       this.digest = start.digest();
       this.proposed = proposed;
+      this.query = query;
     }
 
     private RuntimeDelivery original(AlarmEntry row, Payload payload) {
@@ -183,16 +187,24 @@ final class AlarmDeliveryEvidence {
       if (reserve != null) {
         require(firstOpen == null, INVALID);
         verify(reserve, Kind.RESERVE, request, envelope, attempt);
+        latestReserve = reserve;
       }
       if (confirm != null) {
         verify(confirm, Kind.CONFIRM, request, envelope, attempt);
         confirmed++;
         lastConfirmed = new Item(request, envelope, attempt.target(), attempt.effectId(),
             State.CONFIRMED, confirm.anchor(), confirm.delivery().confirmation());
-      } else if (firstOpen == null) {
-        firstOpen = new Item(request, envelope, attempt.target(), attempt.effectId(),
-            reserve == null ? State.NOT_SENT : State.UNKNOWN, reserve == null ? null : reserve.anchor(), null);
       }
+      // 精确原号可以早于最后确认或晚于首个未结，绝不借另一行的状态填补缺项。
+      boolean requested = query != null && query.sequence() == request.sequence();
+      if (requested) require(request.equals(query), INVALID);
+      if (confirm == null && (firstOpen == null || requested)) {
+        var item = new Item(request, envelope, attempt.target(), attempt.effectId(),
+            reserve == null ? State.NOT_SENT : State.UNKNOWN, reserve == null ? null : reserve.anchor(), null);
+        if (firstOpen == null) firstOpen = item;
+        if (requested) selectedItem = item;
+      }
+      if (requested && confirm != null) selectedItem = lastConfirmed;
       if (selected) result = confirm != null ? State.CONFIRMED : State.UNKNOWN;
     }
 
@@ -203,6 +215,8 @@ final class AlarmDeliveryEvidence {
 
     Change change() { return change; }
     State result() { return result; }
+    Item selectedItem() { return selectedItem; }
+    Proof latestReserve() { return latestReserve; }
     Item firstOpen() { return firstOpen; }
     Item lastConfirmed() { return lastConfirmed; }
     long confirmed() { return confirmed; }

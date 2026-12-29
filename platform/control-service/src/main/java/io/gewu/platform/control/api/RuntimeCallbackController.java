@@ -5,6 +5,7 @@ import io.gewu.platform.control.application.SamplingRuntimeSessions;
 import io.gewu.platform.control.application.SamplingRuntimeWire.Call;
 import io.gewu.platform.control.domain.RunTransfer;
 import io.gewu.platform.plan.WorkerPreparationCodec;
+import io.gewu.platform.plan.AlarmDeliveryCall;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.MessageDigest;
 import java.util.Collections;
@@ -42,7 +43,9 @@ public final class RuntimeCallbackController {
 
     var bytes = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES + 1);
     var digest = PackageDigest.ofBytes(bytes);
-    var reply = "segment".equals(operation)
+    Object reply = AlarmDeliveryCall.supports(operation)
+        ? sessions.alarmDelivery(operation, WorkerPreparationCodec.read(bytes, AlarmDeliveryCall.class), digest)
+        : "segment".equals(operation)
         ? sessions.checkSegment(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.SamplingChannel.Start.class), digest)
         : "event".equals(operation)
         ? sessions.checkEvent(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.EventChannel.Start.class), digest)
