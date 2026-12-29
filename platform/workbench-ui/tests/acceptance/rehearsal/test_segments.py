@@ -13,6 +13,7 @@ import segment_host
 from ledger import batch_owners, reconcile
 from segment_host import verify_segments
 from segments import Segments, canonical, terminal
+from target_evidence import EVENTS, FIELDS, at_cutoff, verify_events
 
 HERE = Path(__file__).resolve().parent
 
@@ -48,8 +49,8 @@ def contract():
 def effect(n, lookup=False, confirmed=1, target="A"):
     return {
         "operation": "LOOKUP" if lookup else "SEND",
-        "effect": f"effect-{target}{n}",
-        "attempt": f"attempt-{target}{n}",
+        "effect": "effect-" + sha256(f"{target}{n}".encode()).hexdigest(),
+        "attempt": "attempt-" + sha256(f"send-{target}{n}".encode()).hexdigest(),
         "payloadDigest": fingerprint(n + 20),
         "elapsedNanos": 47,
         "target": target,
@@ -97,16 +98,56 @@ def receipts():
 
 
 def receiver():
+    puts = [
+        {k: effect(n)[k] for k in ("effect", "attempt", "payloadDigest")} | {"value": value}
+        for n, value in enumerate((0.7, 0.8), 1)
+    ]
+    first, second = (p["effect"] for p in puts)
+    events = []
+    for n, outcome, start, before, after, end in (
+        (1, "MOVE", 20, 21, 22, 22),
+        (1, "BLOCKED", 22, None, None, 23),
+        (1, "BLOCKED", 31, None, None, 32),
+        (1, "FOUND", 41, None, None, 42),
+        (2, "MOVE", 50, 51, 51, 52),
+    ):
+        p = puts[n - 1]
+        events.append(
+            dict(
+                zip(
+                    FIELDS,
+                    (
+                        "PUT" if outcome == "MOVE" else "GET",
+                        outcome,
+                        "A",
+                        p["effect"],
+                        p["attempt"],
+                        p["payloadDigest"],
+                        start,
+                        before,
+                        after,
+                        end,
+                    ),
+                    strict=True,
+                )
+            )
+        )
     return {
-        "puts": [
-            {"effect": "effect-A1", "attempt": "attempt-A1", "payloadDigest": fingerprint(21), "value": 0.7},
-            {"effect": "effect-A2", "attempt": "attempt-A2", "payloadDigest": fingerprint(22), "value": 0.8},
-        ],
-        "gets": ["effect-A1"] * 3,
-        "applied": ["effect-A1", "effect-A2"],
-        "lost": "effect-A1",
-        "blocked": ["effect-A1"] * 2,
+        "puts": puts,
+        "gets": [first] * 3,
+        "applied": [first, second],
+        "lost": first,
+        "blocked": [first] * 2,
+        "events": events,
     }
+
+
+def write_events(folder, rows):
+    (folder / EVENTS).write_bytes(
+        "".join(
+            "\t".join("-" if row[k] is None else str(row[k]) for k in FIELDS) + "\n" for row in rows
+        ).encode("ascii")
+    )
 
 
 def replay(rows):
@@ -215,6 +256,28 @@ class Protocol(unittest.TestCase):
                 state.step(lambda *_, replies=replies: next(replies))
             self.assertEqual(state.history, [])
 
+    def test_preparation_unknown_never_resubmits(self):
+        state = Segments(*contract())
+        calls = []
+
+        def exchange(path, body):
+            code = "WORKER_PREPARATION_RESULT_UNKNOWN" if body is not None else "CHANNEL_RESULT_UNKNOWN"
+            calls.append((path, body, code))
+            return 503, {"code": code}
+
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, "lookup unavailable"):
+                state.drive(exchange, 3, lambda _: self.fail("unknown segment advanced"))
+        self.assertEqual(
+            calls,
+            [
+                (state.path + "1", b"", "WORKER_PREPARATION_RESULT_UNKNOWN"),
+                (state.path + "1", None, "CHANNEL_RESULT_UNKNOWN"),
+                (state.path + "1", None, "CHANNEL_RESULT_UNKNOWN"),
+            ],
+        )
+        self.assertEqual((state.cursor, state.history), (7, []))
+
     def test_authorized_end_still_drains(self):
         rows = receipts()
         rows[-1]["effects"][0]["confirmed"] = 0
@@ -266,7 +329,7 @@ class Protocol(unittest.TestCase):
             (4, lambda r: r["stages"][0]["head"]["partition"]["runScope"].update(value="other")),
             (4, lambda r: r["stages"][0]["head"].update(ownerEpoch=3)),
             (4, lambda r: r["stages"][0].update(next=0)),
-            (4, lambda r: r["effects"][0].update(attempt="attempt-A1")),
+            (4, lambda r: r["effects"][0].update(attempt=effect(1)["attempt"])),
         ):
             with self.subTest(segment=n + 1, mutation=change):
                 rows = receipts()
@@ -279,7 +342,7 @@ class Protocol(unittest.TestCase):
         for change in (
             lambda r: r["gets"].pop(),
             lambda r: r["puts"].append(r["puts"][0]),
-            lambda r: r["puts"][1].update(attempt="attempt-A1"),
+            lambda r: r["puts"][1].update(attempt=effect(1)["attempt"]),
             lambda r: r["puts"][0].update(payloadDigest=fingerprint(999)),
             lambda r: r["puts"][0].update(value=0.8),
         ):
@@ -309,6 +372,40 @@ class Protocol(unittest.TestCase):
 
 
 class Host(unittest.TestCase):
+    def test_move_boundaries(self):
+        data = receiver()
+        verify_events(replay(receipts()).history, data)
+        events = data["events"]
+        first, second = data["applied"]
+        self.assertEqual(at_cutoff(events, 20)["afterCutoff"], [first, second])
+        self.assertEqual(at_cutoff(events, 21)["uncertain"], [first])
+        self.assertEqual(at_cutoff(events, 22)["byCutoff"], [first])
+        self.assertEqual(at_cutoff(events, 51)["byCutoff"], [first, second])
+        self.assertEqual(at_cutoff(events, 51)["uncertain"], [])
+
+    def test_target_evidence_conflicts(self):
+        state = replay(receipts())
+        for change in (
+            lambda d: d.pop("events"),
+            lambda d: d["events"].pop(),
+            lambda d: d["events"].append(d["events"][0]),
+            lambda d: d["events"][0].update(beforeMoveMs=None),
+            lambda d: d["events"][0].update(afterMoveMs=20),
+            lambda d: d["events"][0].update(receivedMs=19),
+            lambda d: d["events"][1].update(beforeMoveMs=22, afterMoveMs=22),
+            lambda d: d["events"][1].update(outcome="FOUND"),
+            lambda d: d["events"][2].update(attempt=effect(2)["attempt"]),
+            lambda d: d["events"][2].update(effect=effect(2)["effect"]),
+            lambda d: d["events"][3].update(target="B"),
+            lambda d: d["events"][4].update(payloadDigest=fingerprint(999)),
+            lambda d: d["events"][4].update(decidedMs=54),
+            lambda d: d["events"][4].update(outcome="REPEAT", beforeMoveMs=None, afterMoveMs=None),
+        ):
+            data = receiver()
+            change(data)
+            with self.assertRaises(ValueError):
+                segment_host.audit_target(state, data, "PRESSURE")
+
     def test_receiver_files(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -319,6 +416,12 @@ class Host(unittest.TestCase):
                 (root / name).write_text(key)
             raw = b'{"fields":{"value":0.7}}'
             (root / (key + ".effect")).write_bytes(raw)
+            with self.assertRaises(FileNotFoundError):
+                segment_host.receiver(root)
+            events = receiver()["events"][:2] + receiver()["events"][3:4]
+            for row in events:
+                row.update(effect=key, attempt="original", payloadDigest="sha256:" + sha256(raw).hexdigest())
+            write_events(root, events)
             actual = segment_host.receiver(root)
             self.assertEqual(actual["gets"], [key, key])
             self.assertEqual(
@@ -342,7 +445,11 @@ class Host(unittest.TestCase):
             with self.subTest(mode=mode), TemporaryDirectory() as folder:
                 self.run_fake(mode, Path(folder))
 
-    def run_fake(self, mode, folder):
+    def test_unknown_proxy_codes(self):
+        with TemporaryDirectory() as folder:
+            self.run_fake("local", Path(folder), unknown=True)
+
+    def run_fake(self, mode, folder, unknown=False):
         data = json.loads((HERE.parents[1] / "review/rehearsal" / f"{mode}-PRESSURE.json").read_bytes())
         plan = data["runtimePlan"]
         _, cluster, topic_id = data["catalog"]["sourceInstanceId"].split(".")
@@ -397,6 +504,10 @@ class Host(unittest.TestCase):
             env.record("signed", **data["signed"])
             self.fail("must not enter legacy channel")
 
+        class ApiFailure(Exception):
+            def __init__(self, code):
+                self.status, self.code = 503, code
+
         def request(port, token, path, body):
             self.assertEqual((port, token), (1, "fake"))
             if path.endswith("/commands/revoke"):
@@ -405,6 +516,10 @@ class Host(unittest.TestCase):
                 return data["signed"]
             if path.endswith(storage["runId"]):
                 return {"interrupted": True}
+            if unknown:
+                raise ApiFailure(
+                    "WORKER_PREPARATION_RESULT_UNKNOWN" if body is not None else "CHANNEL_RESULT_UNKNOWN"
+                )
             routes.append(["GET" if body is None else "POST", path, "200", "200"])
             return rows[int(path.split("/")[-1]) - 1]
 
@@ -414,6 +529,7 @@ class Host(unittest.TestCase):
             REALTIME=False,
             SCENARIO="PRESSURE",
             call=request,
+            ApiFailure=ApiFailure,
             topic_instance=lambda *_: topic_id,
         )
         with (
@@ -421,10 +537,47 @@ class Host(unittest.TestCase):
             patch.object(segment_host, "read_source", return_value=source),
             patch.object(segment_host, "receiver", side_effect=lambda _: receiver()),
         ):
+            if unknown:
+                with self.assertRaisesRegex(ValueError, "lookup unavailable"):
+                    segment_host.exercise(env, service)
+                path = (
+                    f"/api/control/spaces/{env.space}/rules/stage-planner-v1/managed-runs/"
+                    f"{storage['runId']}/channel/segments/1"
+                )
+                self.assertEqual(
+                    data["segmentExchanges"],
+                    [
+                        {
+                            "method": "POST",
+                            "path": path,
+                            "status": 503,
+                            "code": "WORKER_PREPARATION_RESULT_UNKNOWN",
+                        },
+                        {"method": "GET", "path": path, "status": 503, "code": "CHANNEL_RESULT_UNKNOWN"},
+                    ],
+                )
+                self.assertEqual(data["segments"], [])
+                self.assertNotIn("verified", data)
+                self.assertEqual(data["revoked"]["result"], "INTERRUPTED")
+                return
             segment_host.exercise(env, service)
         self.assertTrue((folder / "A/lookup-resumed").exists())
         self.assertEqual(len(list(folder.glob("segment-*.json"))), 5)
         self.assertTrue(segment_host.verify(data)["terminalConsistent"])
+        report = folder / "segmented.json"
+        report.write_text(json.dumps(data))
+        write_events(folder, data["receiver"]["events"])
+        result = segment_host.replay_report(report, 21)
+        self.assertEqual(result["httpMoveIntervals"]["uncertain"], [effect(1)["effect"]])
+        self.assertIn("appliedAt", result["unverified"])
+        other = receiver()["events"]
+        other[0].update(beforeMoveMs=22)
+        write_events(folder, other)
+        with self.assertRaisesRegex(ValueError, "saved receiver"):
+            segment_host.replay_report(report, 21)
+        (folder / EVENTS).write_bytes(b"PUT\tMOVE")
+        with self.assertRaisesRegex(ValueError, "partial"):
+            segment_host.replay_report(report, 21)
         for mutate in (
             lambda d: d["browser"].update(operationId="foreign"),
             lambda d: d["sourceRead"].update(topicId="replacement"),

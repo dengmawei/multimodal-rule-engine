@@ -10,6 +10,7 @@ from unittest.mock import patch
 from check import proxy_identity
 from ledger import instant, require
 from segments import Segments, canonical, terminal
+from target_evidence import at_cutoff, read_events, verify_events
 
 
 class Prepared(Exception):
@@ -158,6 +159,7 @@ def receiver(folder):
     return {
         "puts": puts,
         "applied": applied,
+        "events": read_events(folder),
         "gets": (folder / "lookup-requests.log").read_text().splitlines(),
         "blocked": (folder / "blocked.log").read_text().splitlines(),
         "lost": (folder / "lost-receipt").read_text(),
@@ -177,6 +179,7 @@ def audit_target(segments, receipts, scenario):
         "original lookup not proven",
     )
     require(any(row["drain"] for row in segments.history), "missing drain segment")
+    verify_events(segments.history, receipts)
     return result
 
 
@@ -303,7 +306,21 @@ def verify_segments(data, source):
     return result
 
 
-if __name__ == "__main__":
-    import sys
+def replay_report(path, cutoff=None):
+    data = json.loads(path.read_bytes())
+    result = verify(data)
+    events = read_events(path.parent)
+    require(events == data["receiver"]["events"], "saved receiver evidence changed")
+    if cutoff is not None:
+        result["httpMoveIntervals"] = at_cutoff(events, cutoff)
+    return result
 
-    print(json.dumps(verify(json.loads(Path(sys.argv[1]).read_bytes())), ensure_ascii=False))
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--cutoff-ms", type=int, help="仅分类目标 A 的原子移动区间，含截止毫秒")
+    args = parser.parse_args()
+    print(json.dumps(replay_report(args.report, args.cutoff_ms), ensure_ascii=False))

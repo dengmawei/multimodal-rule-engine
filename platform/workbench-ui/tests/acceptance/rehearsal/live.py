@@ -10,6 +10,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from shutil import copyfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -28,6 +29,7 @@ from directory import LocalEnvironment, catalog_host, proxy
 from fixture import HOST, check, digest, port, request, write
 from proxy_evidence import Trace, instrument
 from reconcile import verify
+from target_evidence import EVENTS, enable, read_events
 
 SCENARIOS = ("PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER")
 call = service.call
@@ -54,6 +56,8 @@ class Rehearsal(LocalEnvironment):
         self.times.append([operation, (time.monotonic_ns() - self.begin) // 1000000])
 
     def start(self, name, command, listen=None, extra=None, cwd=None):
+        if name == "A" and getattr(self.tools, "segments", False):
+            enable(self.root, command)
         child = super().start(name, command, listen, extra, cwd)
         if listen:
             check(self.ports.setdefault(name, listen) == listen, "endpoint changed")
@@ -360,6 +364,7 @@ def run():
         parent_summary=True,
         audit_proxy=True,
         timely_meter=args.scenario == "METER",
+        segments=args.segments,
         mode=args.mode,
     )
     tools.graph_minio = tools.minio
@@ -393,12 +398,18 @@ def run():
                     write(args.output / "routes.log", audit.read_text())
                 write(args.output / "timeline.json", json.dumps(env.times) + "\n")
                 if args.segments:
+                    # 即便原段查证失败也保留接收端的脱敏原件。临时卷随后会释放。
+                    evidence = env.root / "A" / EVENTS
+                    if evidence.is_file():
+                        copyfile(evidence, args.output / EVENTS)
                     write(
                         args.output / "segment-exchanges.json",
                         json.dumps(env.facts.get("segmentExchanges", [])) + "\n",
                     )
                 report = env.trace.finish(env.root, env.id)
         check(report["aligned"] and report["settled"], "sampling exchange mismatch")
+        if args.segments:
+            check(read_events(args.output) == env.facts["receiver"]["events"], "receiver changed at shutdown")
         name = "segmented.json" if args.segments else "service.json"
         write(args.output / name, json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
 

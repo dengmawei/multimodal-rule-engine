@@ -23,15 +23,19 @@ public final class ReceiptTargetProcess {
   private final boolean unqueryable;
   // 未配置时沿用旧入口的第一次 502。显式 0 关闭故障，正数只计算首次落地。
   private final Integer loseOnDelivery;
+  private final boolean recordEvidence;
   private long deliveries;
 
   private ReceiptTargetProcess(String targetId, String bearer, Path store, boolean unqueryable,
-      Integer loseOnDelivery) throws IOException {
+      Integer loseOnDelivery, boolean recordEvidence) throws IOException {
     this.targetId=targetId;
     this.bearer=bearer;
     this.store=store;
     this.unqueryable=unqueryable;
     this.loseOnDelivery = loseOnDelivery;
+    this.recordEvidence = recordEvidence;
+    if (recordEvidence && !targetId.matches("[A-Za-z0-9._-]{1,128}"))
+      throw new IllegalArgumentException("目标标识不可写入取证文件");
     if (loseOnDelivery != null) {
       if (loseOnDelivery < 0 || unqueryable) throw new IllegalArgumentException("无效故障配置");
       var journal = store.resolve("applied.log");
@@ -45,7 +49,8 @@ public final class ReceiptTargetProcess {
     var process=new ReceiptTargetProcess(connection.getProperty("target-id"),
         "Bearer "+connection.getProperty("token"),Path.of(connection.getProperty("store")),
         Boolean.parseBoolean(connection.getProperty("unqueryable")),
-        connection.containsKey("lose-on-delivery") ? Integer.valueOf(connection.getProperty("lose-on-delivery")) : null);
+        connection.containsKey("lose-on-delivery") ? Integer.valueOf(connection.getProperty("lose-on-delivery")) : null,
+        Boolean.parseBoolean(connection.getProperty("record-effect-evidence", "false")));
     var server=HttpServer.create(new InetSocketAddress("127.0.0.1",Integer.parseInt(connection.getProperty("port"))),0);
     server.createContext("/health",exchange -> {
       try (exchange) { reply(exchange,200,"{}"); }
@@ -55,6 +60,7 @@ public final class ReceiptTargetProcess {
   }
 
   private void handle(HttpExchange exchange) throws IOException {
+    long received = recordEvidence ? System.currentTimeMillis() : 0;
     try (exchange) {
       if (!bearer.equals(exchange.getRequestHeaders().getFirst("Authorization"))
           || !targetId.equals(exchange.getRequestHeaders().getFirst("X-Gewu-Target-Id"))) {
@@ -75,25 +81,49 @@ public final class ReceiptTargetProcess {
               && !Files.exists(store.resolve("lookup-resumed"))) {
             Files.writeString(store.resolve("blocked.log"), effect + System.lineSeparator(),
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            observe(exchange, effect, received, "BLOCKED", null, null);
             reply(exchange, 503, "{\"code\":\"LOOKUP_TEMPORARILY_BLOCKED\"}");
             return;
           }
           if (unqueryable) {
             Files.writeString(store.resolve("query-requests.log"),effect+System.lineSeparator(),
                 StandardOpenOption.CREATE,StandardOpenOption.APPEND);
+            observe(exchange, effect, received, "UNSUPPORTED", null, null);
             reply(exchange,405,"{\"code\":\"LOOKUP_NOT_SUPPORTED\"}");
             return;
           }
-          if (!Files.exists(target)) reply(exchange,404,proof(effect)+",\"status\":\"ABSENT\"}");
-          else acknowledge(exchange,effect,Files.readAllBytes(target));
+          if (!Files.exists(target)) {
+            observe(exchange, effect, received, "ABSENT", null, null);
+            reply(exchange,404,proof(effect)+",\"status\":\"ABSENT\"}");
+          } else {
+            var payload = Files.readAllBytes(target);
+            observe(exchange, effect, received, "FOUND", null, null);
+            acknowledge(exchange,effect,payload);
+          }
         }
-        case "PUT" -> apply(exchange,effect,target);
+        case "PUT" -> apply(exchange,effect,target,received);
         default -> reply(exchange,405,"{}");
       }
     }
   }
 
-  private synchronized void apply(HttpExchange exchange,String effect,Path target) throws IOException {
+  /** 只取已鉴权的请求元数据。旧 GET 可缺尝试和摘要，不能按现有文件推断来访身份。 */
+  private void observe(HttpExchange exchange, String effect, long received, String outcome,
+      Long before, Long after) throws IOException {
+    if (!recordEvidence) return;
+    long decided = System.currentTimeMillis();
+    var attempt = exchange.getRequestHeaders().getFirst("X-Gewu-Attempt-Id");
+    var digest = exchange.getRequestHeaders().getFirst("X-Gewu-Effect-Digest");
+    String line = String.join("\t", exchange.getRequestMethod(), outcome, targetId, effect,
+        attempt != null && attempt.matches("[a-z0-9-]{1,128}") ? attempt : "-",
+        digest != null && digest.matches("sha256:[0-9a-f]{64}") ? digest : "-",
+        Long.toString(received), before == null ? "-" : before.toString(),
+        after == null ? "-" : after.toString(), Long.toString(decided));
+    Files.writeString(store.resolve("receipt-events.tsv"), line + "\n",
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.SYNC);
+  }
+
+  private synchronized void apply(HttpExchange exchange,String effect,Path target,long received) throws IOException {
     byte[] payload=exchange.getRequestBody().readNBytes(MAX_BODY_BYTES+1);
     String digest=exchange.getRequestHeaders().getFirst("X-Gewu-Effect-Digest");
     String attempt=exchange.getRequestHeaders().getFirst("X-Gewu-Attempt-Id");
@@ -111,9 +141,12 @@ public final class ReceiptTargetProcess {
             Files.writeString(store.resolve("conflicts.log"), effect + " " + attempt + " " + digest + System.lineSeparator(),
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
           }
+          observe(exchange, effect, received, "CONFLICT", null, null);
           reply(exchange,409,"{}");
+        } else {
+          observe(exchange, effect, received, "REPEAT", null, null);
+          acknowledge(exchange,effect,payload);
         }
-        else acknowledge(exchange,effect,payload);
         return;
       }
       // 负能力夹具会对每个 PUT 都追加效果。验证不得依赖目标替平台去重。
@@ -126,7 +159,13 @@ public final class ReceiptTargetProcess {
         while (bytes.hasRemaining()) channel.write(bytes);
         channel.force(true);
       }
+      // 强刷完成后只围住原子移动。移动失败不记效果，成功区间必须在注入丢回执前写出。
+      long before = recordEvidence ? System.currentTimeMillis() : 0;
       Files.move(prepared,target,StandardCopyOption.ATOMIC_MOVE);
+      if (recordEvidence) {
+        long after = System.currentTimeMillis();
+        observe(exchange, effect, received, "MOVE", before, after);
+      }
     } finally { Files.deleteIfExists(prepared); }
     if (loseOnDelivery != null) {
       // 串行写入顺序是目标对账依据。重复 PUT 不进入此处，重启后仍按原目录识别故障。

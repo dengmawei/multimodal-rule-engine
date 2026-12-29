@@ -1,5 +1,35 @@
 # 同一运行的分段接管与终局核账
 
+## 接收端原子移动取证
+
+接续基线 `f6315eb2b2e82ec3abf5e383d419377e33a53aef`。测试目标 ReceiptTargetProcess 的专用 Properties 键 `record-effect-evidence` 默认关闭。仅独占的 `live.py --segments` 入口在启动前对临时 A.properties 显式开启。旧通道、未配置时首次 502、只写且不可查询的负能力夹具继续使用原协议。无需开启共享配置，绝不复制含令牌的 Properties。
+
+每次使用新目录。已鉴权的有效 PUT 和 GET 逐次追加到 `receipt-events.tsv`，无表头，按下列顺序以制表符分列。失败时也从临时卷保留已有的该文件。新分段报告在 `receiver.events` 保存对应结构化副本，现场结束与复算时都要求二者完整且逐项相等。记录缺失、截断、身份错配、时钟逆序、重复或与原段及落地日志冲突均拒绝验收。旧原件不回填。
+
+| 字段 | 含义 |
+| --- | --- |
+| method、outcome | PUT 的 MOVE、REPEAT、CONFLICT 或 GET 的 BLOCKED、FOUND、ABSENT、UNSUPPORTED。MOVE 只表示移动成功，仍可能丢响应 |
+| target、effect、attempt、payloadDigest | 受控目标、效果号、当次请求尝试号及 SHA-256 摘要。首笔 MOVE 绑定原尝试，Worker 的每次查询都要匹配。旧 GET 未带尝试或摘要时以 `-` 留空，不得据此通过分段核账。无正文、令牌、地址、查询串或完整请求头 |
+| receivedMs、beforeMoveMs、afterMoveMs、decidedMs | 同机 Unix 毫秒。处理器入口、原子移动前、成功返回后、准备写取证记录。只有 MOVE 有中间两个时刻，其余为 `-`。入口和决定时刻不能替代上游发起及确认 |
+
+临时文件强刷完成后，紧贴 `Files.move(..., ATOMIC_MOVE)` 两侧取时，在注入丢回复前同步追加证据。GET 和幂等 PUT 不产生第二个区间。不使用文件时间、请求开始或段汇总补点。移动和写取证文件之间仍有进程中断窗口，缺失时保留失败。同步追加有额外 I/O，本轮不据此评价吞吐，也不证明跨机对时、断电持久性或生产目标行为。
+
+从 `platform` 复跑以下轻量检查，使用 Python 3.11 和 JDK 17。第一条只编译该 Java 文件，在独占临时目录和 127.0.0.1 临时端口启动小夹具。第二条只用离线样本。分段 POST 503 WORKER_PREPARATION_RESULT_UNKNOWN 后只 GET 同段，若再得 503 CHANNEL_RESULT_UNKNOWN 即停止，重复进入原状态仍只 GET，保留两次业务码。
+
+~~~powershell
+$dir='workbench-ui/tests/acceptance/rehearsal'
+& $py -B -X utf8 "$dir/test_receipt_target.py" -v
+if ($LASTEXITCODE) { throw 'receipt target' }
+& $py -B -X utf8 "$dir/test_segments.py" -v
+if ($LASTEXITCODE) { throw 'segments' }
+~~~
+
+本轮用 Temurin 17.0.19 独立编译并执行 4 项回环检查，全部通过。首笔断连后、发起首次 GET 前已读到 MOVE 和原件。阻断、放开查证、同号重复、摘要冲突以及重启后换号重复只留下一个生效文件和一个区间。延迟启用只能看到 FOUND、REPEAT，缺失 MOVE 会被拒绝。默认关闭时复核了首次 502 以及不可查询时的 405 和重复追加。另有 18 项分段、11 项追查、6 项旧预演离线测试通过，归档矩阵复算退出 0。未运行 Maven、服务栈、Kafka、浏览器或负荷测试。
+
+后续独占实机复测沿用本文命令。对已取得的同轮新报告，可用预先冻结的同机截止毫秒 `$cutoff` 执行 `& $py -B -X utf8 "$dir/segment_host.py" "$root/segmented.json" --cutoff-ms $cutoff`。只对已核对的 A 端 MOVE 列出三组效果号。上界小于等于截止归入 byCutoff，下界大于截止归入 afterCutoff，其余归入 uncertain。跨界项不能移入任一确定组。精确 appliedAt、dp 端生效、逐帧提交、端到端截止、积压年龄和 P99 仍未验。
+
+## 首轮分段入口记录
+
 本轮从 `3ec248a23030cfe5eaa4503428ac78d0135cf8e8` 接续，按 `git show` 读取后端 `70a99bf1354a7cf8c30b9997450c009da4ba1cb3` 的 ManagedRunController、SamplingRuntimeSessions、SamplingChannel 和 SamplingPump。两支尚未集成。本轮只跑离线脚本，保留旧六路径、十格、代理失败和曲线原件。固定后端提交里还没有 `control-service/src/test/scenarios/runtime-segments/verify.py` 和实测收据。下面的独立入口与预期仍需对照后端实测，不能据此签收。
 
 ## 原段与分母
