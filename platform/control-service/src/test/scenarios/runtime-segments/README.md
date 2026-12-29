@@ -11,6 +11,16 @@
 - `unresolved > 0` 时下一段只排空。原未知先 GET 同一效果和尝试，未查清就保留积压。其余待发责任仍按原键顺序交付。到达终点且无未决才完成。按原受管 REVOKE 协议停领，已发生的外部效果需继续按原件核账。
 - 每段重验操作者、父运行、原修订、存储审批和固定槽。控制端重新签发交付代次，Worker 隔离旧 Kafka 事务，逐日志恢复已提交前缀，核对计算头、状态原文、入口头、交付锚点及订阅游标。计算许可仍属同一受管分区，每次提交或外发均需实时回查。原槽不存在、日志损坏或上次写结果不明会拒绝继续。这里验证同一进程会话内关日志重开，未实现跨进程重新签发、无限运行或异常半段自动补齐。重放成本随历史增长，资源和调用期限仍然生效。
 
+## 代理和工作台复测接线
+
+先按下节从 platform 构建。自包含后端复跑入口是 `& $env:PYTHON -B -X utf8 "$dir/verify.py" PRESSURE target/fresh-pressure.json`，均温换 REALTIME 和新文件名。它自动跑完并关闭，不能把已关闭的运行号当作可供浏览器接续的会话。
+
+由代理侧自己发请求时，沿用 [代理联验](../../../../../workbench-ui/tests/acceptance/proxy-review/joint.md) 的回环限制、HTTPS、鉴权和工作台启动方式。在同一隔离探针进程复用本目录 verify.py 的 Lab 和 exercise 中到 `except Prepared` 为止的启动流程。该点已按正式 API 签收，env.api 是本轮控制端回环端口，env.facts["approval"] 中的 spaceId 和 runId 分别对应空间和 operationId。身份只经原受控登录或临时通道传递，禁止将 env.tokens、私有文件或内部接口转发到公共页面。把后续正向 /channel/segments 请求交给代理端唯一驱动，不要另启本脚本与它竞争。
+
+1. 代理下访问原 managed-runs 资源及 /commands/prepare，核准 actor、START、version 和计划指纹，再发首段空轮。禁止网关重试、请求体和游标参数。
+2. 按相同故障场景时由隔离夹具调用 `source(env, storage["sourceTopic"])`，第 2 段后才创建 env.root / "A" / "lookup-resumed" 标记让独立目标恢复 GET。该标记只控制回环目标，不传给服务。
+3. 每段 POST 后 GET 同号，按 `GET /api/control/spaces/{space}/runs/{operationId}/progress` 核对 source.lanes、compute 和 targets。原始证据由本机 capture 读取，不向页面开放。终点无未决再撤权，查原命令后由夹具正常关闭子进程。联验需独立标注代理超时、证书、浏览器及身份来源，本目录的成功结果只涵盖服务直连。
+
 ## 后续同源多图
 
 共同输入可用同一物理来源实例（集群、topic ID、解析声明）、分区、起止位点、原文摘要和追加时间对账。每图各走自己的授权，提交自己的 operationId、计划指纹、日志 topic/ID、订阅方和段号。独立控制进度和背压，不能拿 A 图的许可、查证或下一位点推进 B 图。冻结资产必须能解释共同原报。相同授权域和相同 Cursor 才可使用已有 `SharedKafkaReader.pollGroup`，不同运行不能借此合并写权。本次两图独立投料，未验证一次读取跨图扇出。
@@ -68,3 +78,39 @@ foreach ($case in 'PRESSURE','REALTIME') {
 按同号对照 timings。prepareUs、executeUs、deliveryAndReadbackUs 合计是泵内绑定开始至收尾计量的时间。replayUs 含开日志时重放，prefixUs、fenceUs 是其中子项。controlUs 是回调总耗时，含在泵内，不能再相加。准备和执行分别有 Calls、ControlUs，剩余回调属于交付及回读。check、register、settle、latest、original、delivery 的 Calls 与 Us 按协议操作分类。固定槽整段校验发生在泵外。控制侧 revalidateUs、ownershipUs 在 60 秒 Worker RPC 前，workerUs 还含远端排队、校验、关账和传输。若 lookup 为 1，成功行记录的是补查 RPC，首发失败的耗时看 unknown，不能混算。探针 elapsedNs 还含控制端收据核验及未知后查证。
 
 Kafka 日志的记录时间不能当作事务决定时刻。未采到逐笔 HTTP 发起、观察及目标原子生效时间，接收端文件修改时间仅作旁证。没有代理、浏览器、跨机或小时容量结论。
+
+## 原字节重投对照
+
+留存首次运行的本机报告，仅取同图的 source 字段重投，不沿用原授权、运行号、消息追加时间或写者信息。在同一工作区用待比较 Worker 构建替换包，先核实基线与重投的精确算子包相同。下面以压差为例，均温将 PRESSURE 改为 REALTIME，并指定其自己的基线与新文件名。若用本次入库的脚本重建基线，先在 bcbec26c 构建并运行该版本的 verify.py。该版本已具备真实 HTTP 记录。只用新版本的 verify.py 运行重投轮。先结束一轮并保留报告，再执行下一轮。
+
+~~~powershell
+$dir='control-service/src/test/scenarios/runtime-segments'
+$before='target/pressure6.json'
+$after='target/pressure8.json'
+& $env:PYTHON -B -X utf8 "$dir/verify.py" PRESSURE $after --replay $before
+if ($LASTEXITCODE) { throw "保留失败 $after" }
+& $env:PYTHON -B -X utf8 "$dir/audit.py" $after "$after.jsonl"
+if ($LASTEXITCODE) { throw "核账失败 $after" }
+& $env:PYTHON -B -X utf8 "$dir/test_audit.py" $after -v
+if ($LASTEXITCODE) { throw "负例失败 $after" }
+& $env:PYTHON -B -X utf8 "$dir/compare.py" $before $after
+if ($LASTEXITCODE) { throw "对照失败 $after" }
+~~~
+
+compare.py 从两轮私有原件核对来源字节摘要、事件时间、追加时间、接管时间、各阶段产出顺序、各目标逐笔来源顺序及写入和交付回调数。入口时间来自 BranchTimeline 的 SAMPLE 读取。点事件按 sampleTime、effectiveAt 和 expiresAt 验证，历史订阅值与当前有效值分开解释。重投的旧样本不能作为实时新鲜度样本。
+
+专项从 platform 串行运行，所需精确包和环境同前。
+
+~~~powershell
+mvn.cmd -o -B -ntp -pl worker-service,control-service -am package '-Dtest=ManagedStartDispatchTest,RuntimeSamplingGraphKafkaIT#segmentedChannel,SamplingChannelTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+mvn.cmd -o -B -ntp -pl worker-service -am package '-Dtest=RuntimeJournalReadIT,RuntimeSamplingGraphKafkaIT,RuntimeAccessIT,PointSubscriptionTest,TargetDeliveryTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+~~~
+
+## 后续常驻固定会话的边界
+
+以下是待实现方案。本次接口仍是一段一请求，持久进度由已核账的原日志决定。
+
+1. 由原控制签发和固定槽持有当前运行、计划指纹、分区和资源预算。完成日志隔离、恢复、持久头和写权校验后才报告可领数据。正常在线验证应在就绪后再按真实时钟发数，单列空闲唤醒、首次进件和已积压排空。
+2. 同一合法持有期内让图、算子、Kafka 客户端和订阅驻留。轮询每次仍按批准条数、位点、时间和内存额度有界，逐次核验实时授权、计划与分区归属，不把长期持有资源当作授权缓存。换代或写入结果不明时先隔离，按原日志和原意向恢复。当前 deliveryEpoch、辅助许可及其绑定随段变化，常驻前必须明确长期持有期和短次请求各自边界，禁止直接把现有写者跨段沿用。
+3. 每个已提交原帧按独立目标的扫描游标登记责任，交付在独立有界执行池按目标和键保序，逐笔查证外发权。提交后只唤醒交付，扫描和恢复以持久日志为准，无需等全段结束。未知只查原尝试，目标积压或在途达到额度即反压相关计算及入口。订阅独立推进，不能用生产成功替代订阅确认。
+4. 撤权事务先落定并停领，拒绝后续接管、登记、事务提交和外发。外部已发生或响应不明的效果保留原件，需另获查证权限。在途持有者退出后才释放资源。控制端独立回查原段，分别展示源位置、计算前沿、待发、未知和确认。新鲜度按业务时钟和到期责任单列。
