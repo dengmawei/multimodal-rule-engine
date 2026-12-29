@@ -175,6 +175,36 @@ class AlarmLeaseBoundaryTest extends ManagedRunSample {
         List.of(input), owner.stateFormat(), digest("test-state"), List.of(), List.of(), List.of());
   }
 
+  @Test void rolledBackLeaseReplacementCannotPublishItsChange() {
+    issue(7);
+    marker = "original-unknown";
+    var previous = lease;
+    var published = new ArrayList<String>();
+    order.clear();
+    tx.executeWithoutResult(status -> {
+      assertTrue(partitions.latest(scope, first, owner).isEmpty());
+      issue(8);
+      runs.reserve(scope, first, owner, () -> {
+        locked("head");
+        locked("detail");
+        // 这里只观察外层事务的可见性，不创建回执。租约换代不得改变旧尝试的结论。
+        marker = "new-lease-original-unknown";
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+          @Override public void afterCommit() { published.add(marker); }
+        });
+      });
+      assertNotEquals(previous, lease);
+      assertTrue(published.isEmpty());
+      status.setRollbackOnly();
+    });
+    assertEquals(List.of("run", "compute", "run", "lease", "issue", "run", "head", "detail"), order);
+    assertTrue(published.isEmpty());
+    assertEquals("original-unknown", marker);
+    assertEquals(previous, lease);
+    delivery(7);
+    assertThrows(Refused.class, () -> delivery(8));
+  }
+
   @Test void registrationAndCandidateMustRollBackWithOuterTransaction() {
     issue(7);
     marker = "empty";
@@ -214,8 +244,9 @@ class AlarmLeaseBoundaryTest extends ManagedRunSample {
     assertEquals("QUERY_ORIGINAL_COMMIT", assertThrows(Refused.class,
         () -> partitions.register(scope, first, owner, frame)).getMessage());
     assertEquals(original, partitions.original(scope, first, owner, ref).orElseThrow());
-    verify(mapper, times(1)).register(eq(scope), eq(partition), eq(ref.frameDigest().value()), anyString());
-    verify(mapper, never()).settle(anyString(), anyString(), anyString(), anyString());
+    org.mockito.Mockito.verify(mapper, times(1))
+        .register(eq(scope), eq(partition), eq(ref.frameDigest().value()), anyString());
+    org.mockito.Mockito.verify(mapper, never()).settle(anyString(), anyString(), anyString(), anyString());
   }
 
   @Test void repeatedStartAndOriginalLookupNeverIssueOrAdvanceDelivery() {
@@ -244,10 +275,10 @@ class AlarmLeaseBoundaryTest extends ManagedRunSample {
     assertThrows(SecurityException.class, () -> service.lookup(token, scope, start.request()));
     assertEquals(before, lease);
     assertEquals(1, decisions.size());
-    verify(mapper, never()).issue(anyString(), anyLong(), anyString());
-    verify(mapper, never()).record(any(), anyString(), nullable(String.class), anyString());
-    verify(mapper, never()).replace(any(), anyString());
-    verify(mapper, never()).register(any(), anyString(), anyString(), anyString());
-    verify(mapper, never()).settle(anyString(), anyString(), anyString(), anyString());
+    org.mockito.Mockito.verify(mapper, never()).issue(anyString(), anyLong(), anyString());
+    org.mockito.Mockito.verify(mapper, never()).record(any(), anyString(), nullable(String.class), anyString());
+    org.mockito.Mockito.verify(mapper, never()).replace(any(), anyString());
+    org.mockito.Mockito.verify(mapper, never()).register(any(), anyString(), anyString(), anyString());
+    org.mockito.Mockito.verify(mapper, never()).settle(anyString(), anyString(), anyString(), anyString());
   }
 }
