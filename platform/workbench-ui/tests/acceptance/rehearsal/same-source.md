@@ -2,7 +2,37 @@
 
 从 `af527fbfad3bb6204cc35fb805f9e61cf7e50d83` 接续。当前可验证冻结参照、离线核账和错误检出。**未取得五图真实共源运行、恢复或独立目标收据**。旧 [入口校准](../../review/rehearsal/source/) 仅保留主题、整批摘要和数量，Worker 和目标为空。旧五图各自投料的报告也不能拼接交付。
 
-## 复跑
+## 给后端的四点原报接口
+
+基于[固定合并](segments.md)的现行原报格式，新增 [four_points.py](four_points.py)。原始输入、手算表和旧证据均不变。每种登记单独使用一个隔离目录 $folder。在 platform 下执行以下离线命令，输出文件必须是新路径。只有第一条使用内置受控材料，其余三条按取证进度分别执行，均不投料。
+
+~~~powershell
+$dir='workbench-ui/tests/acceptance/rehearsal'
+python -B -X utf8 "$dir/test_four_points.py" -v
+python -B -X utf8 "$dir/same_source.py" --encode $folder --output "$folder/plan.json"
+python -B -X utf8 "$dir/same_source.py" --check-wire $folder --output "$folder/source-check.json"
+python -B -X utf8 "$dir/same_source.py" --evidence $folder --output "$folder/reconciled.json"
+~~~
+
+1. **冻结登记及时间锚**。准备 manifest.json 的 mode 和下文完整 source，新增 wireFormat 为 `device-properties-v1`、streamId、streamRevision、groupId、groupRevision、anchorMs、referenceSha256、registrationSha256。授权范围先于投料冻结，不能根据记录数推算末端。referenceSha256 取下表相应模式的旧批摘要。registrationSha256 是 `four_points.registration_digest` 对整个 registration.json 对象按键排序、ASCII 转义、紧凑 JSON 计算的小写十六进制 SHA-256。snapshotDigest 另取快照 ref.contentDigest，保留 sha256: 前缀。核对这些固定值只证明输入之间相符，登记来源、签发和权限另验。
+2. **导出 registration.json**。按 [sampling_services.py](../../../../build-support/local-integration/sampling_services.py) 的 assets 登记实件保留 topic、stream、devices，并加入 [v2 多角色快照](../../../../contract-json/src/test/resources/asset-snapshot/v2/snapshot-3.json) 的完整 snapshot、逻辑 unit 为 U01、roles 为四点逻辑名到快照角色名的映射。机组实际编号和修订取 snapshot.ref，P101、P102 各绑定一个不同的登记设备。唯一流及解析修订一致。每泵逐点核对模板、点码、绑定修订、业务点、采集点、设备及 properties 下的实际字段路径。inlet、outlet、temperature、power 均为 FLOAT64，单位依次为 MPa、MPa、℃、kW。不能拿当前单泵或单点登记填补其余字段。
+3. **一次编码、一次写入**。`wire_plan(reader(folder))` 返回与 --encode 相同的计划。anchorMs 为样本零点的 13 位 Unix 毫秒。受控例取 2026-12-27 10:00:00 +08:00 即 1798336800000，正式回放另行事先冻结。timestamp 等于 anchorMs 加 sample 秒，atMs 按 at 秒换算。按 actions 原 order 处理，仅 50 条 sample 各写一次 `action["raw"].encode("utf-8")`，禁止重编码或按图重复写入。首条受控本地原报如下。sha256 对每条实际原字节计算，wireSha256 对 50 条原字节按序无分隔拼接计算。v2Sha256 保留旧报逐条摘要。
+
+~~~json
+{"deviceId":"D101","timestamp":1798336800000,"properties":{"inlet":0.5,"outlet":1.2,"temp":90.0,"power":60.0}}
+~~~
+
+4. **独立取证**。producer.json 的每个确认行保留 order、id、position、sampleDevice、object、deviceId、sampleMs、v2Sha256、sha256，另记实际 offset 和 appendMs。readback.json 每行从独立 read_committed 回读取得 offset、raw、timestampType 为 LogAppendTime、appendMs，保存原 UTF-8 字节对应的字符串。不得从计划补填实收或把采样时刻当追加时刻。两份文件都保留下文的整批 source，读回另带 end。--check-wire 或 `verify_wire(reader(folder))` 按物理顺序核对原字节、解码后的四点、实际追加时钟及稀疏位点，逐条列出 interval 48 和 boundary 2。graphsVerified 和 markersVerified 均为 false。
+5. **五图只读同一前缀**。七个非 sample 动作只保留待签发计划，issued 为 false，不投 Kafka。按下文同刻顺序先处理到期动作，再接管新报，保留 75 秒两次不同结果。正式 controls.json 须另取每个动作的原字段和 atMs、issuer、proof、nextOffset，不能用计划中的 issued 或自报 verified 代替凭据。三轮材料按下文填写，Worker 的原报 input 可对应 source-check 的行，必须来自实际接管观察。observedMs 不早于对应追加或控制动作。--evidence 核对凭据引用和前缀，仍返回 markersVerified 为 false。尚未接正式验签、独立取证导出或真实五图运行。
+
+受控登记仅用于检错，见 [test_four_points.py](test_four_points.py) 中 register 和 evidence。两种映射均将 temperature 对应到 temp 角色，U01 对应 G1。下列摘要只适用该锚点和该登记。
+
+| 模式 | 样本设备 → P101、P102 对应的登记设备 | properties 路径末段 | wireSha256 |
+| --- | --- | --- | --- |
+| local | D1、D2 → D101、D102 | inlet、outlet、temp、power | `1a15c0ce5f8fc202aababfeb8b682b263459fe2adda5502fbfefba64127784c7` |
+| external | iot-801、iot-802 → gateway-1、gateway-2 | p_in、p_out、de、kw | `1d2a7b40b19a788404be9d21b067701da3aaf4b3f9caea0ac039c2c69212a0da` |
+
+## 旧 v2 参照复跑
 
 从 `platform` 使用 Python 3.11。新入口只依赖标准库和仓库内的独立参照，不启动任何基础设施。每种登记方式单独一套原件。`--plan` 只输出逻辑分母和控制动作，不生成实绩。最后一条仅在取得新目录后执行，任何文件缺失或冲突均非零退出。
 
@@ -49,7 +79,7 @@ s49、s50 在 120 秒单列 boundary，五图都须看到其原位置，不能�
 
 ## 正式接线缺口
 
-以 `build-support/local-integration` 现有脚本为定位入口。当前 `source.shared` 的 v2 报文包含逻辑 position、fields 和秒级相对时间，现役正式包读取 deviceId、timestamp 和 properties。需要冻结同一流修订、解析修订、U01 和 P101/P102 的绑定与四点单位。若采用正式信封，需扩展 `checked_feed` 对真实字节先验摘要、再按登记映射解码，保留两侧身份和时间锚。不能给每图各造一份 Kafka 原报。
+以 `build-support/local-integration` 现有脚本为定位入口。当前 `source.shared` 的 v2 报文包含逻辑 position、fields 和秒级相对时间，现役正式包读取 deviceId、timestamp 和 properties。上述适配扩展了 `checked_feed`，但仍需实机导出同一流修订、解析修订、U01 和 P101/P102 的绑定与四点单位，及一次实际写入和独立读回。
 
 | 入口与现有正式包 | 仍需的接线和证据 |
 | --- | --- |
@@ -61,6 +91,10 @@ s49、s50 在 120 秒单列 boundary，五图都须看到其原位置，不能�
 
 另需签发权限与有效期、持久化接管头及旧代次拒写、目标原尝试和独立原件，以及事件时刻、实际接管、提交、发起、生效区间、确认和时钟校准。观察时段重叠不能证明生产并发开销。此次没有运行构建、服务、Kafka、浏览器或负荷，真实恢复、截止、积压年龄与 P99 未验。
 
-## 本轮轻量验证
+## 轻量验证记录
+
+固定后端合并后，四点适配 5 项、分段 21 项、同源 7 项、旧预演 6 项、追查 11 项和 v2 16 项共 66 项通过。包含缺映射、登记变化、错误单位、重复投料、错序、同值换报、追加时刻冲突、伪控制结论和未知段查证反例。两种登记各复算 116 行，旧归档和 Ruff 检查通过。没有启动构建、浏览器、服务、Kafka 或负载，也没有执行实机计时。
+
+### 首轮 v2 离线记录
 
 两模式受控材料均通过三轮核账。7 项新测试覆盖独立投料、串行拼接、同刻错序、缺失或重复原报、错误摘要和前缀、边界混入、等值错泵、重启错头或重发、独立目标漏记。另通过 16 项 v2 参照、6 项旧预演、11 项追查及 18 项分段测试，合计 58 项。旧十格归档复算和 Ruff 检查通过。

@@ -7,6 +7,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+import four_points
 from ledger import index, instant, require, valid_digest
 
 HERE = Path(__file__).resolve().parent
@@ -84,20 +85,36 @@ def scope_key(source):
     return sha(canonical(source).encode())
 
 
-def checked_feed(manifest, producer, readback, controls, actions, records):
+def checked_feed(manifest, producer, readback, controls, actions, records, registration=None):
     """一次投料的物理前缀须有逐笔生产确认和独立读回，进度凭证与计量覆盖各自出具。"""
     source = manifest["source"]
     key = scope_key(source)
-    for doc in (producer, readback, controls):
-        require(doc["source"] == source, "different physical feed")
+    wire = source.get("wireFormat")
+    if wire is None:
+        require(
+            registration is None and not {"anchorMs", "registrationSha256"}.intersection(source),
+            "missing wire format",
+        )
+    else:
+        require(wire == four_points.FORMAT and registration is not None, "missing wire registration")
+        bindings = four_points.mapping(source, registration, reference.ASSETS)
+        encoded = four_points.encode(source, bindings, actions, records)
+    for doc in (producer, readback):
+        require(canonical(doc["source"]) == canonical(source), "different physical feed")
     require(
         readback["isolation"] == "read_committed" and readback["end"] == source["endOffsetExclusive"],
         "missing independent source end",
     )
     require(len(producer["rows"]) == len(readback["rows"]) == len(records) == 50, "source count")
-    marks = index(controls["rows"], ("order",), "control")
-    index(controls["rows"], ("proof",), "proof")
-    require(list(marks) == [(a["order"],) for a in actions if a["action"] != "sample"], "control order")
+    marks = {}
+    if controls is not None:
+        require(
+            controls.keys() == {"source", "rows"} and canonical(controls["source"]) == canonical(source),
+            "unexpected control assertion or source",
+        )
+        marks = index(controls["rows"], ("order",), "control")
+        index(controls["rows"], ("proof",), "proof")
+        require(list(marks) == [(a["order"],) for a in actions if a["action"] != "sample"], "control order")
     result = []
     n, cursor = 0, source["startOffset"]
     for a in actions:
@@ -105,17 +122,20 @@ def checked_feed(manifest, producer, readback, controls, actions, records):
         if kind == "sample":
             ack, read, raw = producer["rows"][n], readback["rows"][n], records[n]
             pos = read["offset"]
-            require(
-                instant(pos) and cursor <= pos < readback["end"] and read["raw"].encode() == raw,
-                "wrong broker position or bytes",
-            )
-            expected = {
-                "order": a["order"],
-                "id": a["id"],
-                "position": list(a["position"]),
-                "offset": pos,
-                "sha256": sha(raw),
-            }
+            require(instant(pos) and cursor <= pos < readback["end"], "wrong broker position")
+            if wire:
+                expected = four_points.check_readback(
+                    a, encoded[a["order"] - 1], read, bindings[a["object"]]
+                ) | {"offset": pos}
+            else:
+                require(read["raw"].encode() == raw, "wrong broker bytes")
+                expected = {
+                    "order": a["order"],
+                    "id": a["id"],
+                    "position": list(a["position"]),
+                    "offset": pos,
+                    "sha256": sha(raw),
+                }
             require(canonical(ack) == canonical(expected), "original identity or digest")
             result.append(
                 expected
@@ -128,7 +148,7 @@ def checked_feed(manifest, producer, readback, controls, actions, records):
             )
             n += 1
             cursor = pos + 1
-        else:
+        elif controls is not None:
             # [0,end) 关闭时同秒两台新报尚未接管，不能签发包含同刻的全量进度。
             mark = marks.pop((a["order"],), None)
             issuer = manifest["issuers"][kind]
@@ -138,6 +158,7 @@ def checked_feed(manifest, producer, readback, controls, actions, records):
                 and valid_digest(mark["proof"])
                 and mark
                 == a
+                | ({"atMs": source["anchorMs"] + a["at"] * 1000} if wire else {})
                 | {
                     "issuer": issuer,
                     "proof": mark["proof"],
@@ -247,6 +268,9 @@ def check_branch(branch, stream, target, expected, rows, restart):
             "missing, duplicate or foreign input",
         )
         reference.compare(wanted, commit["rows"])
+        if "appendMs" in action or "atMs" in action:
+            observed = action["appendMs"] if action["action"] == "sample" else action["atMs"]
+            require(commit["observedMs"] >= observed, "commit before receipt or control")
     require(all(a["observedMs"] <= b["observedMs"] for a, b in pairwise(commits)), "clock reversed")
     # 共跑重叠按原报接管观察时刻核对，不能延长空闲会话来拼出重叠。
     times = [c["observedMs"] for c in commits if c["input"].get("bucket") == "interval"]
@@ -255,7 +279,7 @@ def check_branch(branch, stream, target, expected, rows, restart):
     return (times[0], times[-1]), span, check_endpoint(branch, stream, target, rows)
 
 
-def verify(folder):
+def reader(folder):
     def unique(pairs):
         obj = dict(pairs)
         require(len(obj) == len(pairs), "duplicate JSON key")
@@ -264,14 +288,58 @@ def verify(folder):
     def read(name):
         return json.loads((folder / (name + ".json")).read_bytes(), object_pairs_hook=unique)
 
-    return reconcile(read)
+    return read
+
+
+def verify(folder):
+    return reconcile(reader(folder))
+
+
+def wire_plan(read):
+    manifest = read("manifest")
+    source = manifest["source"]
+    actions, records, _ = feed(manifest["mode"])
+    bindings = four_points.mapping(source, read("registration"), reference.ASSETS)
+    encoded = four_points.encode(source, bindings, actions, records)
+    return {
+        "sourceKey": scope_key(source),
+        "mode": manifest["mode"],
+        "anchorMs": source["anchorMs"],
+        "referenceSha256": source["referenceSha256"],
+        "wireSha256": sha(b"".join(a["raw"].encode() for a in encoded if a["action"] == "sample")),
+        "markersVerified": False,
+        "actions": encoded,
+    }
+
+
+def verify_wire(read):
+    """可先交付投料核账，不接收任何自报的签发结论。"""
+    manifest = read("manifest")
+    require(manifest["source"].get("wireFormat") == four_points.FORMAT, "missing wire format")
+    actions, records, _ = feed(manifest["mode"])
+    readback = read("readback")
+    inputs = checked_feed(manifest, read("producer"), readback, None, actions, records, read("registration"))
+    return {
+        "wireConsistent": True,
+        "sourceKey": scope_key(manifest["source"]),
+        "wireSha256": sha(b"".join(r["raw"].encode() for r in readback["rows"])),
+        "markersVerified": False,
+        "graphsVerified": False,
+        "interval": [a for a in inputs if a["bucket"] == "interval"],
+        "boundary": [a for a in inputs if a["bucket"] == "boundary"],
+    }
 
 
 def reconcile(read):
     manifest = read("manifest")
     mode = manifest["mode"]
     actions, records, rows = feed(mode)
-    inputs = checked_feed(manifest, read("producer"), read("readback"), read("controls"), actions, records)
+    controls = read("controls")
+    require(controls is not None, "missing control evidence")
+    registration = read("registration") if "wireFormat" in manifest["source"] else None
+    inputs = checked_feed(
+        manifest, read("producer"), read("readback"), controls, actions, records, registration
+    )
     graphs = manifest["graphs"]
     require(set(graphs) == BRANCHES.keys(), "five graph revisions required")
     index(graphs.values(), ("graphId",), "graph")
@@ -325,6 +393,7 @@ def reconcile(read):
     require(all(a[1] < b[0] for a, b in pairwise(sorted(phases))), "overlapping rounds")
     return {
         "offlineConsistent": True,
+        "markersVerified": False,
         "mode": mode,
         "sourceKey": key,
         "interval": sum(i.get("bucket") == "interval" for i in inputs),
@@ -346,5 +415,21 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--plan", choices=("local", "external"))
     group.add_argument("--evidence", type=Path)
+    group.add_argument("--encode", type=Path, help="从冻结登记和时间锚导出投料计划")
+    group.add_argument("--check-wire", type=Path, help="只核对生产确认与独立源回读")
+    parser.add_argument("--output", type=Path, help="写入新文件，避免管道转换编码")
     args = parser.parse_args()
-    print(json.dumps(plan(args.plan) if args.plan else verify(args.evidence), ensure_ascii=False, indent=2))
+    if args.plan:
+        result = plan(args.plan)
+    elif args.encode:
+        result = wire_plan(reader(args.encode))
+    elif args.check_wire:
+        result = verify_wire(reader(args.check_wire))
+    else:
+        result = verify(args.evidence)
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    if args.output:
+        with args.output.open("x", encoding="utf8", newline="\n") as output:
+            output.write(text + "\n")
+    else:
+        print(text)

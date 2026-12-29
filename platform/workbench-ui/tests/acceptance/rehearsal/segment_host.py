@@ -196,7 +196,7 @@ def exercise(env, service):
     def api(suffix, body=None):
         return service.call(port, token, base + suffix, body)
 
-    def exchange(path, body):
+    def request(path, body):
         method = "GET" if body is None else "POST"
         item = {"method": method, "path": path, "status": None}
         exchanges.append(item)
@@ -204,9 +204,28 @@ def exercise(env, service):
             data = service.call(port, token, path, body)
         except service.ApiFailure as error:
             item.update(status=error.status, code=error.code)
-            return error.status, None
+            return error.status, {"code": error.code}
         item.update(status=200, sha256=hashlib.sha256(canonical(data).encode()).hexdigest())
         return 200, data
+
+    def exchange(path, body):
+        # 固定槽可能已完成原派发。只在该业务码后重验准备与写权状态，按原号有界回查。
+        if body is None and exchanges and exchanges[-1].get("code") == "WORKER_PREPARATION_RESULT_UNKNOWN":
+            require(
+                exchanges[-1]["status"] == 503
+                and exchanges[-1]["path"] == path
+                and exchanges[-1]["method"] == "POST"
+                and api("/commands/prepare") == signed
+                and not api("")["interrupted"],
+                "unknown command changed",
+            )
+            for delay in (1, 2, 5):
+                time.sleep(delay)
+                status, result = request(path, None)
+                if status != 503 or result.get("code") != "CHANNEL_RESULT_UNKNOWN":
+                    break
+            return status, result
+        return request(path, body)
 
     def committed(row):
         # 本地先保留原段，控制端进入下一段后不再提供历史段回读。

@@ -1,4 +1,4 @@
-"""固定 70a99bf1 的 SamplingChannel.Result.summary。只核对段级事实，绝不拆头推造逐帧时间。"""
+"""固定 bcbec26c 的 SamplingChannel.Result.summary。只核对段级事实，不拆头推造逐帧时间。"""
 
 import json
 import re
@@ -221,6 +221,12 @@ class Segments:
                 status, body = None, None
             self.current.update(status=status, reply=body)
         current = self.current
+        if current["status"] == 503:
+            require(
+                isinstance(current["reply"], dict)
+                and current["reply"].get("code") == "WORKER_PREPARATION_RESULT_UNKNOWN",
+                "unexpected dispatch failure",
+            )
         # 即使提交明确拒绝也只查本段，禁止把旧的同号收据当成本次提交。
         while len(current["reads"]) < 2:
             status, body = exchange(path, None)

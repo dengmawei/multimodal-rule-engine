@@ -1,6 +1,7 @@
 """纯内存分段收据及反例。不会连接 Kafka、浏览器、代理或服务。"""
 
 import json
+import runpy
 import unittest
 from copy import deepcopy
 from hashlib import sha256
@@ -158,6 +159,53 @@ def replay(rows):
 
 
 class Protocol(unittest.TestCase):
+    def test_fixed_backend_request_audit(self):
+        # 后端专项另有负向探测。只用序号当作受控前后点，直接走固定版本的只读审计函数。
+        audit = HERE.parents[3] / "control-service/src/test/scenarios/runtime-segments/audit.py"
+        verify = runpy.run_path(str(audit))["verify_requests"]
+        requests = []
+
+        def add(number, purpose, status=200, code=None):
+            point = len(requests)
+            requests.append(
+                {
+                    "method": "GET" if purpose in ("lookup", "readback") else "POST",
+                    "startNs": point,
+                    "finishNs": point,
+                    "segment": number,
+                    "purpose": purpose,
+                    "status": status,
+                    "code": code,
+                }
+            )
+
+        add(1, "negative-reader", 403, "FORBIDDEN")
+        add(None, "negative-reviewer", 409, "CHANNEL_APPROVAL_REQUIRED")
+        add(2, "negative-reviewer", 409, "CHANNEL_SEGMENT_CONFLICT")
+        for n in range(1, 7):
+            if n == 4:
+                add(n, "advance", 503, "WORKER_PREPARATION_RESULT_UNKNOWN")
+                add(n, "lookup", 503, "CHANNEL_RESULT_UNKNOWN")
+                add(n, "lookup")
+            else:
+                add(n, "advance")
+            add(n, "readback")
+            if n == 3:
+                add(1, "negative-reviewer", 409, "CHANNEL_SEGMENT_CONFLICT")
+        add(7, "negative-reviewer", 409, "CHANNEL_COMPLETE")
+        add(7, "negative-reviewer", 409, "RUN_PREPARATION_REQUIRED")
+        verify(requests, 6)
+        lookup = next(r for r in requests if r["purpose"] == "lookup")
+        for change in ({"method": "POST", "purpose": "advance"}, {"segment": 5}, {"code": "OTHER"}):
+            with self.assertRaises(ValueError):
+                verify([r | change if r is lookup else r for r in requests], 6)
+
+    def test_unexpected_dispatch_code(self):
+        state = Segments(*contract())
+        with self.assertRaisesRegex(ValueError, "unexpected dispatch failure"):
+            state.step(lambda *_: (503, {"code": "OTHER"}))
+        self.assertFalse(state.history)
+
     def test_probe_and_saved_originals(self):
         args = contract()
         state = Segments(*args)
@@ -449,6 +497,10 @@ class Host(unittest.TestCase):
         with TemporaryDirectory() as folder:
             self.run_fake("local", Path(folder), unknown=True)
 
+    def test_unknown_recovers_only_by_get(self):
+        with TemporaryDirectory() as folder:
+            self.run_fake("local", Path(folder), unknown="recover")
+
     def run_fake(self, mode, folder, unknown=False):
         data = json.loads((HERE.parents[1] / "review/rehearsal" / f"{mode}-PRESSURE.json").read_bytes())
         plan = data["runtimePlan"]
@@ -508,15 +560,19 @@ class Host(unittest.TestCase):
             def __init__(self, code):
                 self.status, self.code = 503, code
 
+        revoked = False
+
         def request(port, token, path, body):
+            nonlocal revoked
             self.assertEqual((port, token), (1, "fake"))
             if path.endswith("/commands/revoke"):
+                revoked = True
                 return {"result": "INTERRUPTED"}
             if path.endswith("/commands/prepare"):
                 return data["signed"]
             if path.endswith(storage["runId"]):
-                return {"interrupted": True}
-            if unknown:
+                return {"interrupted": revoked}
+            if unknown is True or unknown == "recover" and len(data["segmentExchanges"]) <= 2:
                 raise ApiFailure(
                     "WORKER_PREPARATION_RESULT_UNKNOWN" if body is not None else "CHANNEL_RESULT_UNKNOWN"
                 )
@@ -536,8 +592,9 @@ class Host(unittest.TestCase):
             patch.object(segment_host, "provision"),
             patch.object(segment_host, "read_source", return_value=source),
             patch.object(segment_host, "receiver", side_effect=lambda _: receiver()),
+            patch.object(segment_host.time, "sleep") as pause,
         ):
-            if unknown:
+            if unknown is True:
                 with self.assertRaisesRegex(ValueError, "lookup unavailable"):
                     segment_host.exercise(env, service)
                 path = (
@@ -553,14 +610,29 @@ class Host(unittest.TestCase):
                             "status": 503,
                             "code": "WORKER_PREPARATION_RESULT_UNKNOWN",
                         },
-                        {"method": "GET", "path": path, "status": 503, "code": "CHANNEL_RESULT_UNKNOWN"},
+                        *[{"method": "GET", "path": path, "status": 503, "code": "CHANNEL_RESULT_UNKNOWN"}]
+                        * 3,
                     ],
                 )
+                self.assertEqual([c.args[0] for c in pause.call_args_list], [1, 2, 5])
                 self.assertEqual(data["segments"], [])
                 self.assertNotIn("verified", data)
                 self.assertEqual(data["revoked"]["result"], "INTERRUPTED")
                 return
             segment_host.exercise(env, service)
+            if unknown == "recover":
+                calls = data["segmentExchanges"]
+                self.assertEqual(
+                    [(r["method"], r["status"]) for r in calls[:4]],
+                    [("POST", 503), ("GET", 503), ("GET", 200), ("GET", 200)],
+                )
+                self.assertEqual(len({c["path"] for c in calls[:4]}), 1)
+                self.assertEqual([c.args[0] for c in pause.call_args_list], [1, 2])
+                self.assertEqual(sum(c["method"] == "POST" for c in calls), 5)
+                self.assertEqual(data["segments"][0]["postStatus"], 503)
+                with self.assertRaisesRegex(ValueError, "segment confirmation"):
+                    segment_host.verify(data)
+                return
         self.assertTrue((folder / "A/lookup-resumed").exists())
         self.assertEqual(len(list(folder.glob("segment-*.json"))), 5)
         self.assertTrue(segment_host.verify(data)["terminalConsistent"])

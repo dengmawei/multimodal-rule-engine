@@ -1,5 +1,14 @@
 # 同一运行的分段接管与终局核账
 
+## 固定后端 bcbec26c 的协议复核
+
+合并 `e6737f45ddbf5e6f202dcb7aca5b6f979ba8d5f5` 的双亲依次为 `0a7722d9cad7dc30fbafecdb61de4abf2c6f5582`、`bcbec26cff396a54cacfcba0431b0f12f3a8a7b6`，树为 `dd9e483587f5f75fc42512c9b806026bca4b1585`。以下更新保留后文各次历史结论。
+
+- 已对照后端 [verify.py](../../../../control-service/src/test/scenarios/runtime-segments/verify.py) 和 [audit.py](../../../../control-service/src/test/scenarios/runtime-segments/audit.py)。正段只有一个空 POST。收到 503 WORKER_PREPARATION_RESULT_UNKNOWN 时重验原 prepare 与未中断状态，按 1、2、5 秒间隔仅 GET 当前段，只有 503 CHANNEL_RESULT_UNKNOWN 继续等待。拿到原件再 GET 比对，不重发 POST。耗尽则停止，不签收未知段。代理保留首个 503，查回成功不使该轮代理健康检查通过。离线用替身检查等待参数，没有实际等待或计时。
+- 后端直连专项每个健康正段有一次 GET 回读，另有六次独立拒绝探测。代理短样本健康正段仍有两次同号 GET，保留重复查询断言。两套报告不得互换。后端 `verify_requests` 对撤权后的拒绝码要求 RUN_PREPARATION_REQUIRED，比 `verify.py` 可接受的两个拒绝码更窄，遇到其他码保留审计失败。
+- 后端直连专项为 67 条加 1 条越界哨兵，段上限 17，预期游标依次 0、17、17、34、51、67。第 3 段只排空。代理继续按每段 1 条的独立短样本核账。两者都不能替代[五图同批原报](same-source.md)。当前授权只覆盖压差、实时均温的分段，不能把窗口、告警、计量改走同一入口。
+- 后续获准实机时按[后端说明](../../../../control-service/src/test/scenarios/runtime-segments/README.md)在 platform/target 下用新报告路径执行，随后依次运行 `audit.py <报告.json> <新摘录.jsonl>`、`test_audit.py <报告.json>`。后端原报告旁需有同名 .private.json，严禁复制进 UI 或提交。本轮仅以受控请求序列调用原 verify_requests，未取得同一候选的私有日志，未复跑后端真实原件。
+
 ## 接收端原子移动取证
 
 接续基线 `f6315eb2b2e82ec3abf5e383d419377e33a53aef`。测试目标 ReceiptTargetProcess 的专用 Properties 键 `record-effect-evidence` 默认关闭。仅独占的 `live.py --segments` 入口在启动前对临时 A.properties 显式开启。旧通道、未配置时首次 502、只写且不可查询的负能力夹具继续使用原协议。无需开启共享配置，绝不复制含令牌的 Properties。
