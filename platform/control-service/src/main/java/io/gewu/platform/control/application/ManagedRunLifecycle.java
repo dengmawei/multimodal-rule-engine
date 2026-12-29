@@ -14,6 +14,7 @@ import io.gewu.platform.control.persistence.RunTransferMapper;
 import io.gewu.platform.plan.OperatorPlanAdmission;
 import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
 import java.util.*;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -47,11 +48,14 @@ public final class ManagedRunLifecycle {
 
   private final RunTransferMapper mapper;
   private final TransactionTemplate tx;
+  private final TransactionTemplate registration;
   private final AuthoritySource source;
 
   public ManagedRunLifecycle(RunTransferMapper mapper, TransactionTemplate tx, AuthoritySource source) {
     this.mapper = Objects.requireNonNull(mapper);
     this.tx = Objects.requireNonNull(tx);
+    this.registration = new TransactionTemplate(Objects.requireNonNull(tx.getTransactionManager()), tx);
+    registration.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     this.source = Objects.requireNonNull(source);
   }
 
@@ -129,7 +133,21 @@ public final class ManagedRunLifecycle {
    * 交接前停领并排除或查清在途项。返回后不能将曾经通过的检查当作外部写许可。
    */
   public void reserve(Scope scope, IdentityProof worker, Authority authority, Runnable recordAttempt) {
-    tx.executeWithoutResult(status -> {
+    reserve(tx, scope, worker, authority, recordAttempt);
+  }
+
+  /**
+   * 仅计算意向登记使用读已提交。空分区在可重复读下锁定的索引间隙可能跨运行重叠，
+   * 两个首次登记会互相阻塞插入。仍先锁定所属运行，逐笔核权和锁定已有前驱，
+   * 由同一事务写入唯一帧及告警候选。若已有外层事务则沿用它，不拆分提交。
+   */
+  void registerAttempt(Scope scope, IdentityProof worker, Authority authority, Runnable recordAttempt) {
+    reserve(registration, scope, worker, authority, recordAttempt);
+  }
+
+  private void reserve(TransactionTemplate transaction, Scope scope, IdentityProof worker,
+                       Authority authority, Runnable recordAttempt) {
+    transaction.executeWithoutResult(status -> {
       checkLocked(scope, worker, authority);
       recordAttempt.run();
     });

@@ -6,7 +6,9 @@
     WHERE space_id=#{scope.space.value} AND run_id=#{scope.run.value} AND outcome='UNKNOWN'
   </select>
   <select id="latest" resultType="string">
-    SELECT attempt_body FROM managed_compute_attempt WHERE partition_digest=#{partition}
+    <!-- 按本分区的提交顺序锁定前驱，避免主键倒扫锁住其他运行的登记记录。 -->
+    SELECT attempt_body FROM managed_compute_attempt FORCE INDEX (idx_compute_frontier)
+    WHERE partition_digest=#{partition}
     ORDER BY attempt_order DESC LIMIT 1 FOR UPDATE
   </select>
   <select id="original" resultType="string">

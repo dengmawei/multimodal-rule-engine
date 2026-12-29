@@ -81,7 +81,7 @@ public final class PartitionAuthority {
     frame.inputs().forEach(input -> after.put(input.channelId().value(), input.nextPosition()));
     var attempt = new Attempt(owner.head(), candidate, before, after, Outcome.UNKNOWN);
 
-    runs.reserve(scope, worker, owner, () -> {
+    runs.registerAttempt(scope, worker, owner, () -> {
       var latest = mapper.latest(partition);
       var last = latest == null ? null : read(latest.getBytes(UTF_8), Attempt.class);
       if (last == null) {
