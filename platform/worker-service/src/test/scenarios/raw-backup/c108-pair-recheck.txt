@@ -1,0 +1,17 @@
+case RawBackupConflictIT availableMiB 5219
+guest pid 26308 loopback 60389
+verified ClickHouse 25.3.6.56 new database original DDL
+before JUnit availableMiB 3062
+JUnit pid 26520
+child pid 22104
+child pid 34760
+child pid 27376
+child pid 1124
+child pid 3680
+archive-check seeded-pair backupNext=4 physicalRows=6
+archive-check pair-stopped backupNext=4 physicalRows=6
+TEST found=1 succeeded=1 failed=0 skipped=0 aborted=0
+ports [60389, 51453, 51454]
+all processes exited True
+instance removed True
+lab exit 0

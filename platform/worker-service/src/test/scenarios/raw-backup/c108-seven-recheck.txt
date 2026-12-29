@@ -1,0 +1,27 @@
+case RawBackupGroupIT availableMiB 5293
+guest pid 15608 loopback 59554
+verified ClickHouse 25.3.6.56 new database original DDL
+before JUnit availableMiB 3056
+JUnit pid 28660
+child pid 15044
+child pid 16088
+child pid 29320
+child pid 34888
+child pid 15616
+archive-check initial backupNext=1 ingressNext=0 physicalRows=1
+archive-check unavailable backupNext=1 ingressNext=3 physicalRows=1
+archive-check reopened backupNext=1 ingressNext=3 physicalRows=1
+archive-check reply-interrupted backupNext=1 ingressNext=3 physicalRows=2
+archive-check caught-up backupNext=4 ingressNext=3 physicalRows=4
+archive-diff total=6 firstFour=[true, true, true, true] offset4A=1 offset4B=1 unexpectedPositions=0 foreignRows=0 malformed=0 firstDifference=PAYLOAD
+TEST found=1 succeeded=0 failed=1 skipped=0 aborted=0
+FAILURE AssertionFailedError
+AT RawArchiveFixture.java assertRows 45
+AT RawBackupGroupIT.java check 198
+AT RawBackupGroupIT.java conflict 162
+AT RawBackupGroupIT.java compareGroupAndIngressAcrossArchivePauseAndLostReply 65
+REASON RAW_ARCHIVE_ROWS_MISMATCH
+ports [59554, 57592, 57593]
+all processes exited True
+instance removed True
+lab exit 24
