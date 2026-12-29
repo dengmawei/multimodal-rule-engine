@@ -16,22 +16,32 @@ import java.util.*;
 
 /** 仅合成已准入的五阶段材料、机组事件和计算结论。许可由新 START 产生，绝不由旧控制行重建见证。 */
 final class AlarmMysqlSample {
-  final Scope run = new Scope(id("plant"), AlarmPlan.RULE, id("operation"));
+  final Scope run;
   final Identity request = id("original");
-  final ManagedRunHost.Policy policy = new ManagedRunHost.Policy("tenant", "org", "plant", "service",
-      actor.value(), run.rules().value(), run.run().value(), Long.MAX_VALUE, Set.of(Operation.START));
-  final ManagedRunHost host = new ManagedRunHost(() -> new ManagedRunHost.Policy[]{policy}, Clock.systemUTC());
-  final Command command = new Command(run, request, 0, Operation.START, id("v1"), digest("alarm-plan"),
-      first, null, null, true);
+  final ManagedRunHost.Policy policy;
+  final ManagedRunHost host;
+  final Command command;
+  final AlarmDispatch.Approval approval;
+  private final String cluster;
   private final ExecutionPlan.HttpReceipt target = new ExecutionPlan.HttpReceipt(id("http"), new Revision("1"),
       digest("resource"));
   private final BusinessKey group = new BusinessKey(id("groups"), id("U01"));
   private final AlarmChannel.Delivery delivery = new AlarmChannel.Delivery(request.value(), "graph", "1",
       group.value(), target, digest("endpoint"));
-  final AlarmDispatch.Approval approval = new AlarmDispatch.Approval("plant", "operation",
-      command.fingerprint().value(), digest("snapshot").value(), "raw-id", 1, Map.of("D1", "issuer"),
-      List.of(new AlarmChannel.Mark("P1", "D1", 0, 1, 1000, "issuer", "proof")), Long.MAX_VALUE,
-      new AlarmDispatch.DeliveryApproval("tenant", "org", "service", actor.value(), delivery));
+
+  AlarmMysqlSample(String operation, String cluster) {
+    this.cluster = cluster;
+    run = new Scope(id("plant"), AlarmPlan.RULE, id(operation));
+    policy = new ManagedRunHost.Policy("tenant", "org", "plant", "service",
+        actor.value(), run.rules().value(), operation, Long.MAX_VALUE, Set.of(Operation.START));
+    host = new ManagedRunHost(() -> new ManagedRunHost.Policy[]{policy}, Clock.systemUTC());
+    command = new Command(run, request, 0, Operation.START, id("v1"), digest("alarm-plan"),
+        first, null, null, true);
+    approval = new AlarmDispatch.Approval("plant", operation,
+        command.fingerprint().value(), digest("snapshot").value(), "raw-id", 1, Map.of("D1", "issuer"),
+        List.of(new AlarmChannel.Mark("P1", "D1", 0, 1, 1000, "issuer", "proof")), Long.MAX_VALUE,
+        new AlarmDispatch.DeliveryApproval("tenant", "org", "service", actor.value(), delivery));
+  }
 
   /** 只提供控制事务所需的封存计划形状和空分区。未调用目录、真实算子、Worker 或目标端。 */
   AutoCloseable prepare() {
@@ -83,7 +93,7 @@ final class AlarmMysqlSample {
       writers.add(new SamplingChannel.Writer(grant.origin().head(), grant.epoch(), grant.permit(), codec, index,
           index == 2 ? decision.state().revision() : 0));
     }
-    var storage = new SamplingChannel.Storage("plant", "operation", command.fingerprint().value(), "cluster",
+    var storage = new SamplingChannel.Storage("plant", run.run().value(), command.fingerprint().value(), cluster,
         "raw", 0, 0, "journal", "log", 15000, null, 32, 16777216);
     var receipt = new WorkerPreparation.Receipt("command", first.workerId(), first.sessionId(), storage.runId(),
         digest("cmd").value(), WorkerPreparation.Receipt.OPERATORS_PREPARED);

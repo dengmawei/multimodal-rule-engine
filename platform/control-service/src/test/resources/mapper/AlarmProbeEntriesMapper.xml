@@ -9,6 +9,12 @@
     FROM managed_alarm_delivery WHERE partition_digest=#{partition} ORDER BY entry_no
   </select>
 
+  <!-- 由观察连接直接核实存储字节，不以 JSON 等价或文本排序规则替代。 -->
+  <select id="bodyHex" resultType="string" useCache="false" flushCache="true">
+    SELECT HEX(entry_body) FROM managed_alarm_delivery
+    WHERE partition_digest=#{partition} AND entry_no=#{entry}
+  </select>
+
   <!-- 仅在强制回滚的测试外层事务中临时移走一行。 -->
   <update id="hide">
     UPDATE managed_alarm_delivery SET partition_digest=#{hidden}
