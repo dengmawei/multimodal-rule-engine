@@ -2,6 +2,35 @@
 
 从 `af527fbfad3bb6204cc35fb805f9e61cf7e50d83` 接续。当前可验证冻结参照、离线核账和错误检出。**未取得五图真实共源运行、恢复或独立目标收据**。旧 [入口校准](../../review/rehearsal/source/) 仅保留主题、整批摘要和数量，Worker 和目标为空。旧五图各自投料的报告也不能拼接交付。
 
+## 一次投料的隔离入口
+
+从 `530205d1495181fd1804d5aa5818d1c20289195d` 接续。先在 platform 下用 `python -B -X utf8 workbench-ui/tests/acceptance/rehearsal/test_wire_live.py -v` 复跑纯内存检查。新增 5 项，连同既有 66 项均通过，双模式参照各 116 行，旧归档和 Ruff 通过。受控替身覆盖非空分区、重复回调、提前 EOF、错实例、修订或绑定漂移、代理重复、错原报、追加时钟和单调时钟造错及失败目录拒用。**本轮没有启动实机环境或计时。**
+
+获准独占后再执行以下命令。沿用 [README](README.md) 中的 Python 3.11 依赖和 MYSQLD、NACOS_JAR、GEWU_JOURNAL_KAFKA_LIBS、NGINX、LOOPBACK_JAR 本机路径，准备 Java 17、Node 24 和同一候选的现有包服务、控制服务及依赖 JAR。每种模式运行一次，禁止并行或复用旧目录。入口自行开关本轮回环实例，不接受在用集群或账号。
+
+~~~powershell
+$dir='workbench-ui/tests/acceptance/rehearsal'
+$root=Join-Path $env:TEMP ('isolated-four-points-'+[guid]::NewGuid())
+foreach ($mode in 'local','hybrid') {
+  $folder=Join-Path $root $mode
+  & $py -B -X utf8 -u "$dir/wire_live.py" $mode $folder
+  if ($LASTEXITCODE) { throw "保留失败目录 $folder" }
+  & $py -B -X utf8 "$dir/same_source.py" --check-wire $folder --output "$folder/recheck.json"
+  if ($LASTEXITCODE) { throw "核账失败 $folder" }
+  $result=Get-Content -Raw -Encoding utf8 "$folder/recheck.json" | ConvertFrom-Json
+  if (-not $result.captureConsistent -or $result.interval.Count -ne 48 -or $result.boundary.Count -ne 2) {
+    throw "缺隔离取证 $folder"
+  }
+}
+~~~
+
+每轮预留约 5 至 10 分钟，两轮顺序预留 10 至 20 分钟。这是排期估算。启动、登记和清理耗时待测，冻结后到整分钟锚等候 5 至不足 65 秒，首末报间隔 120 秒。串行单次发送，按锚加 0、5、…、120 秒到点，每次依序两泵，第一泵回调确认后再发第二泵。保留 [point_transfer.py](../../../../build-support/local-integration/point_transfer.py) 使用的生产者及每报 10 秒 flush 上限。未知或超时立即停止，不重投、不移动锚。回环取证的发送迟到上限选为 1000 毫秒，墙钟相对单调钟增量偏差上限为 100 毫秒，均只用于发现排程和时钟异常，不是业务性能门槛。
+
+- [wire_live.py](wire_live.py) 复用采样脚本的隔离 MySQL、Kafka、Nacos、包与控制进程和测试身份。独立模式用本地目录输入，混合模式沿用现有受控只读回环对端，包含断页拒绝与从首页重取。它们仅用于输入和 UI 映射，不代表已接客户目录。两种模式均经 Nginx 向本轮控制服务正式登记，reader 回读精确流和解析版本的八个采集点，viewer 独立回读资产目录、机组和指定修订及摘要的多角色快照。每种模式独占一个物理来源，分别对应下文 local、external 的样本身份。暂未取得两套实机回读。
+- 投料前新建两个分区，独立核对集群号、两份 KRaft 主题 ID、控制来源和空水位。只写分区 0 的 [0,50)，分区 1 必须一直为空。producer.json 保留原回调身份和追加时刻，readback.json 由独立 read_committed 消费者读至实际 EOF。capture.json 保留投料前后目录与快照、代理序列、双分区水位和原始发送字节对应字符串、发送/回调/回读观测点。各点为同机 Unix 毫秒和单调纳秒，要求发送 ≤ LogAppendTime ≤ 回调。实机新目录必须有 `captureProtocol=isolated-source-v1`，`--check-wire` 通过 [wire_capture.py](wire_capture.py) 再核计划、两个目录时点和逐笔时钟。旧包仍可按原口径复算，缺隔离层时 captureConsistent 为 false。该值只表示原件之间一致，不能替代独立实机见证。
+- 失败保留 failed.json 内的阶段、异常类型、可用的 HTTP 状态及业务码，已完成文件保留原名，未完成材料用 partial- 前缀。目录不复用，不归档令牌、临时卷或异常正文。409 压差计划、499 交接仍按[原命令追查清单](followup.md)待验，[分段代理](segments.md)仍须另测单提交与未知只查。目录断页的受控 503 不能替代分段故障。
+- 正式五图通过一次 `with wire_live.shared_source(mode, folder) as shared` 接线。在上下文内用 shared.endpoint、shared.source、shared.registration、shared.plan 和 shared.report 只读这一前缀，按分支隔离游标，三轮不得重新投料。上下文退出即关闭进程并释放临时卷，单跑命令后的报告仅供离线核对。签发者与图清单应在接管前另行冻结，由 `reconcile(read)` 的适配器组合，禁止覆盖原 manifest 或补签旧轮。本轮不接管 Worker，不生成 controls.json，不验证五图、定时器、目标或端到端时钟。
+
 ## 给后端的四点原报接口
 
 基于[固定合并](segments.md)的现行原报格式，新增 [four_points.py](four_points.py)。原始输入、手算表和旧证据均不变。每种登记单独使用一个隔离目录 $folder。在 platform 下执行以下离线命令，输出文件必须是新路径。只有第一条使用内置受控材料，其余三条按取证进度分别执行，均不投料。

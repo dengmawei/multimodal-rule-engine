@@ -44,7 +44,7 @@ def mapping(source, registration, assets):
         and pin["spaceId"] == source["spaceId"]
         and pin["contentDigest"] == source["snapshotDigest"]
         and pin["groupId"] == source["groupId"]
-        and pin["revision"] == source["groupRevision"]
+        and pin["revision"] == source.get("snapshotRevision", source["groupRevision"])
         and all(isinstance(pin[k], str) and pin[k].strip() for k in ("groupId", "revision"))
         and registration["unit"] == assets["unit"]
         and content["streams"] == [stream]

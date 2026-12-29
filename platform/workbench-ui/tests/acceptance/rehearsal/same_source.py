@@ -8,6 +8,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import four_points
+import wire_capture
 from ledger import index, instant, require, valid_digest
 
 HERE = Path(__file__).resolve().parent
@@ -280,6 +281,8 @@ def check_branch(branch, stream, target, expected, rows, restart):
 
 
 def reader(folder):
+    require(not (folder / "failed.json").exists(), "failed source round")
+
     def unique(pairs):
         obj = dict(pairs)
         require(len(obj) == len(pairs), "duplicate JSON key")
@@ -312,6 +315,15 @@ def wire_plan(read):
     }
 
 
+def check_capture(read, manifest, inputs):
+    source = manifest["source"]
+    if {"captureProtocol", "directoryMode", "directoryRevision"}.intersection(source):
+        samples = [item for item in inputs if item["action"] == "sample"]
+        wire_capture.audit(read, manifest, samples, wire_plan(read))
+        return True
+    return False
+
+
 def verify_wire(read):
     """可先交付投料核账，不接收任何自报的签发结论。"""
     manifest = read("manifest")
@@ -321,6 +333,7 @@ def verify_wire(read):
     inputs = checked_feed(manifest, read("producer"), readback, None, actions, records, read("registration"))
     return {
         "wireConsistent": True,
+        "captureConsistent": check_capture(read, manifest, inputs),
         "sourceKey": scope_key(manifest["source"]),
         "wireSha256": sha(b"".join(r["raw"].encode() for r in readback["rows"])),
         "markersVerified": False,
@@ -340,6 +353,7 @@ def reconcile(read):
     inputs = checked_feed(
         manifest, read("producer"), read("readback"), controls, actions, records, registration
     )
+    check_capture(read, manifest, inputs)
     graphs = manifest["graphs"]
     require(set(graphs) == BRANCHES.keys(), "five graph revisions required")
     index(graphs.values(), ("graphId",), "graph")
