@@ -56,7 +56,10 @@ public final class ScenarioPlanning {
   Form form(String bearer, String space, JsonNode request, PreparedGraphSnapshot template) throws InterruptedException {
     var selection = decode(request.path("selection").toString(), Selection.class);
     var assets = ScenarioAssets.load(bindings, bearer, new Identity(space), selection, budget);
-    return build(space, request, template, assets, source(bearer, new Identity(space), assets, null));
+    var origin = source(bearer, new Identity(space), assets, null);
+    var target = request.has("powerTarget") ? PowerOutput.select(request.get("powerTarget"), assets, origin,
+        bindings.directory(new Identity(space))) : null;
+    return build(space, request, template, assets, origin, target);
   }
 
   private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets,
@@ -132,6 +135,8 @@ public final class ScenarioPlanning {
             || !scope.selection().groupId().equals(string(row, "objectId")))
           issues.add(error("TARGET_SCOPE_DENIED", "outputs", "/targets/" + new Identity(target.id()).value()));
       }
+      if (kind == Kind.POWER && !PowerOutput.approved(input, scope, assets, directory))
+        issues.add(error("POWER_TARGET_UNAPPROVED", "integral", "/targets"));
     }
 
     var contexts = new HashMap<Identity, Context>();
@@ -163,7 +168,6 @@ public final class ScenarioPlanning {
         if (!number(config, "periodMillis", 60000) || !number(config, "offsetMillis", 0)
             || !number(config, "validForMillis", source.power().validForMillis()))
           issues.add(error("POWER_MINUTE_REQUIRED", id, "/periodMillis"));
-        if (!scope.targets().isEmpty()) issues.add(error("POWER_TARGET_UNAPPROVED", id, "/targets"));
       }
       configs.put(id, config);
       contexts.put(new Identity(id), context(assets, node, config, space, issues, source));
@@ -318,6 +322,9 @@ public final class ScenarioPlanning {
     }
     required.forEach((to, from) -> issues.add(new Issue("SCENARIO_EDGE_MISSING", "ERROR",
         to.nodeId(), null, to.portId(), "/ports/" + to.portId())));
+    // 精确终点与编辑目标已由 GraphDocuments 成对读取，目录授权由本次 inspect 另行核对。
+    if (attached && kind == Kind.POWER && input.terminals().size() == 1
+        && input.terminals().get(0).mode() == TerminalMode.HTTP_RECEIPT) return;
     var terminals = attached ? terminalNodes(kind).stream().map(name -> new TerminalSpec(
         new PortRef(new Identity(name), new Identity("out")), TerminalMode.DISCARD_AUDITED)).toList()
         : List.<TerminalSpec>of();
