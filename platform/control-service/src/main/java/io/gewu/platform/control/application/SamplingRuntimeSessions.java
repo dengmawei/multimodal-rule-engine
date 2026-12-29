@@ -196,6 +196,11 @@ public final class SamplingRuntimeSessions {
     if (PowerPlan.RULE.equals(active.scope().rules()) && !power.current(active.scope(), policy)) return false;
     var dispatch = dispatched.get(active.scope());
     var alarm = alarms.get(active.scope());
+    if (alarm != null && alarm.approval().delivery() != null) {
+      var signed = decisions.get(active.scope());
+      if (signed == null || signed.active() != active) return false;
+      alarm.approval().delivery().requireActor(active.scope(), policy, signed.request());
+    }
     if (alarm != null && (alarm.start().until() <= System.currentTimeMillis()
         || !alarm.route().equals(storage(active.scope()))
         || !alarm.approval().equals(AlarmDispatch.approved(markers.get(), active.scope(), alarm.route()))))
@@ -515,9 +520,20 @@ public final class SamplingRuntimeSessions {
         : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
     if (event == null) {
       var approval = AlarmDispatch.approved(markers.get(), scope, storage);
-      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
-          storage, approval, active.until());
+      var signed = decisions.get(scope);
+      require(signed != null && signed.active() == active, "RUN_PREPARATION_REQUIRED");
+      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), signed.state(),
+          storage, approval, active.until(), scope, host.policy(scope, active.actor()), signed.request());
       for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      if (start.delivery() != null) {
+        // 仅在显式推进、全部原分区核实且审批未漂移后发证。只读查询在前面返回。
+        approval.delivery().requireActor(scope, host.policy(scope, active.actor()), signed.request());
+        require(storage.equals(storage(scope)) && approval.equals(AlarmDispatch.approved(markers.get(), scope, storage))
+            && decisions.get(scope) == signed && live(active), "CHANNEL_APPROVAL_CHANGED");
+        var writer = start.deliveryWriter();
+        partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(start.host(),
+            writer.deliveryEpoch(), start.until(), start.digest()));
+      }
       event = new AlarmRun(storage, approval, start);
       alarms.put(scope, event);
     }
@@ -557,6 +573,10 @@ public final class SamplingRuntimeSessions {
     var dispatched = alarms.get(active.scope());
     if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
     for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    if (start.delivery() != null) {
+      var writer = start.deliveryWriter();
+      partitions.checkDelivery(active.scope(), start.host(), writer.authority(), writer.deliveryEpoch(), digest);
+    }
     return new Reply(digest, null);
   }
 
@@ -614,6 +634,18 @@ public final class SamplingRuntimeSessions {
     var scope = active.scope();
     var host = call.host();
     Authority owner = call.owner().authority();
+    if (AlarmPlan.RULE.equals(scope.rules())) {
+      var alarm = alarms.get(scope);
+      if (alarm == null || !live(active) || !alarm.start().host().equals(host)
+          || !alarm.start().receipt().equals(call.receipt())) throw new SecurityException();
+      var start = alarm.start();
+      AlarmDispatch.requireCallback(start, owner, call.frame(), call.epoch(), call.bindings());
+      if (call.frame() != null) {
+        active.candidate().compiled().partitions().requireFrame(call.frame());
+        if (start.delivery() != null && owner.head().partition().equals(start.deliveryWriter().origin().partition()))
+          partitions.checkDelivery(scope, host, owner, start.deliveryWriter().deliveryEpoch(), start.digest());
+      }
+    }
     if (PowerPlan.RULE.equals(scope.rules())) {
       if (!live(active)) throw new SecurityException();
       power.requireCallback(scope, owner, call.frame(), call.epoch(), call.bindings());
