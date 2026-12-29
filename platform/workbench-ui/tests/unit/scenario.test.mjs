@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftReceipt,draftRequest,scenarioDirectory,templateSource,inRange,ScenarioApi} from '../../src/api/scenario-api.js';
-import {reviewBlocker,templateDraftRequest,writeTemplateDraft} from '../../src/graph/template-authoring.js';
+import {reviewBlocker,templateDraftRequest,writeTemplateDraft,publishNewTemplate} from '../../src/graph/template-authoring.js';
 import {GraphEditor} from '../../src/graph/graph-editor.js';
 import {readRoute,routeSearch} from '../../src/shell/routes.js';
 
@@ -125,5 +125,26 @@ test('模板草稿写入只引用原审阅与报告，已发布或错计划的�
   const check=change=>writeTemplateDraft({call:()=>({...row,...change}),checked:async(v,f)=>f(v)},'s',input,true);
   assert.deepEqual(await check({}),row);
   for(const patch of [{spaceId:'x'},{planFingerprint:'bad'},{state:'ACTIVE'},{reportId:'x'},{reviewId:'x'},
-    {requestId:'x'},{revision:0},{manage:true}])await assert.rejects(check(patch));
+    {requestId:'x'},{revision:0},{revision:'1'},{manage:true}])await assert.rejects(check(patch));
+});
+
+test('新模板只发布已确认的本空间 R0，未知结果仅查同一命令与 R1',async()=>{
+  const draft={spaceId:'s',templateId:'new',revision:'0',state:'DRAFT'};
+  const row={spaceId:'s',requestId:'publish',templateId:'new',revision:'1',state:'ACTIVE'};
+  const calls=[];
+  const run=async(source,checking,patch={})=>publishNewTemplate({
+    call(...args){calls.push(args);return {...row,...patch};},checked:(data,validate)=>validate(data)
+  },'s',source,'publish',checking);
+  for(const change of [{spaceId:'x'},{revision:'1'},{state:'ACTIVE'},{templateId:'../bad'}])
+    await assert.rejects(run({...draft,...change},false));
+  assert.equal(calls.length,0);
+  assert.deepEqual(await run(draft,false),row);
+  assert.deepEqual(await run(draft,true),row);
+  assert.deepEqual(calls,[
+    ['/api/workbench/spaces/s/scenario-template-drafts/new/publish','POST',
+      {requestId:'publish',templateId:'new',currentRevision:'0'}],
+    ['/api/workbench/spaces/s/scenario-publish-requests/publish']
+  ]);
+  for(const patch of [{spaceId:'x'},{requestId:'wrong'},{templateId:'x'},{revision:'2'},{state:'DRAFT'},{extra:true}])
+    await assert.rejects(run(draft,true,patch));
 });

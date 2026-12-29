@@ -4,18 +4,22 @@ import {LatestRead} from '../catalog/latest-read.js';
 import {createCommand} from '../shared/command.js';
 import StateLabel from '../shared/StateLabel.vue';
 import {useWorkspace} from '../shell/workspace.js';
-import {readReview,templateDraftRequest,writeTemplateDraft} from './template-authoring.js';
+import {readReview,templateDraftRequest,writeTemplateDraft,publishNewTemplate} from './template-authoring.js';
 
 const props = defineProps({draft:Object, fingerprint:String, active:Boolean, ready:Boolean});
 const {client,space,signal} = useWorkspace();
 const dialog = ref(null), name = ref(''), error = ref('');
 const review = shallowRef(null), command = shallowRef(null);
+const receipt = shallowRef(null), confirming = ref(false);
 const latest = new LatestRead();
 const target = computed(() => props.active && props.ready && props.fingerprint && props.draft ? {
   spaceId:space, graphId:props.draft.graphId, graphRevision:props.draft.revision, planFingerprint:props.fingerprint
 } : null);
+const canPublish = computed(() => command.value?.state.phase === 'CONFIRMED' && receipt.value &&
+  target.value && ['spaceId','graphId','graphRevision','planFingerprint'].every(k => target.value[k] === receipt.value[k]));
 
 function clearReview() {
+  confirming.value = false;
   latest.invalidate();
   review.value = null;
   error.value = '';
@@ -46,6 +50,7 @@ function submit() {
   async function run(checking) {
     try {
       const result = await writeTemplateDraft(client,space,input,checking);
+      receipt.value = {...result,name:input.name};
       return {requestId:input.requestId,phase:'CONFIRMED',
         message:'已生成模板草稿 ' + result.templateId + ' · R' + result.revision + '，尚未发布。'};
     } catch (e) {
@@ -62,8 +67,34 @@ function submit() {
     submit:() => run(false),verify:() => run(true)});
   command.value.submit();
 }
+// 发布有独立请求身份。只对已核实的草稿首次发布，超时或回执不符时仅查原请求。
+function publish() {
+  if (!confirming.value || !canPublish.value) return;
+  const source = receipt.value;
+  const requestId = crypto.randomUUID();
+  async function run(checking) {
+    try {
+      const result = await publishNewTemplate(client,space,source,requestId,checking);
+      return {requestId,phase:'CONFIRMED',
+        message:'已发布新模板「'+source.name+'」 · '+result.templateId+' · R1。请在场景模板中重新选择机组和目标。'};
+    } catch (e) {
+      if (!checking && [403,409,422].includes(e.status) &&
+          ['FORBIDDEN','GRAPH_WRITE_FORBIDDEN','TEMPLATE_REVISION_CONFLICT','TEMPLATE_REBUILD_UNSUPPORTED'].includes(e.code)) {
+        return {requestId,phase:'REJECTED',message:'发布被拒绝，请核对模板草稿状态和发布权限。'};
+      }
+      throw e;
+    }
+  }
+  command.value.dispose();
+  receipt.value = null;
+  confirming.value = false;
+  command.value = createCommand({requestId,signal,timeoutMs:0,
+    submit:() => run(false),verify:() => run(true)});
+  command.value.submit();
+}
 function closeReceipt() {
   command.value.dispose();
+  receipt.value = null;
   command.value = null;
   dialog.value.close();
 }
@@ -84,6 +115,14 @@ function closeReceipt() {
         <StateLabel :state="command.state.phase"/>　{{command.state.message}}
         <p>原请求 ID　<code>{{command.state.requestId}}</code></p>
         <button v-if="command.state.phase==='UNCONFIRMED'" class="secondary" @click="command.verify()">查证原请求</button>
+        <template v-if="canPublish">
+          <div v-if="confirming">
+            <p>将「{{receipt.name}}」作为新模板 R1 发布到当前空间目录。其他有权用户可据此建图，原规则和运行状态保持不变。</p>
+            <button class="primary" @click="publish">确认发布新模板</button>
+            <button class="secondary" @click="confirming=false">取消发布</button>
+          </div>
+          <button v-else class="primary" @click="confirming=true">发布为新模板</button>
+        </template>
         <button v-if="['REJECTED','CONFIRMED'].includes(command.state.phase)" class="secondary" @click="closeReceipt">关闭回执</button>
       </section>
       <p v-else-if="error" class="notice" role="alert">{{error}}</p>
