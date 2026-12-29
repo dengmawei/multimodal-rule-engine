@@ -74,7 +74,7 @@ def materials(mode):
 
 
 class Capture(unittest.TestCase):
-    def exercise(self, mode, error=None):
+    def exercise(self, mode, error=None, realtime=None):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             env = SimpleNamespace(
@@ -152,7 +152,8 @@ class Capture(unittest.TestCase):
                 now += round(delta * 1000)
 
             def stamp():
-                return [now, (now - ANCHOR + 10000) * 1_000_000]
+                drift = 101 if error == "clock-drift" and now >= ANCHOR else 0
+                return [now, (now - ANCHOR + 10000 + drift) * 1_000_000]
 
             self.records = []
 
@@ -179,6 +180,11 @@ class Capture(unittest.TestCase):
             writer = Mock(produce=send)
             writer.flush.return_value = 0
 
+            def producer(_config):
+                if error == "launch":
+                    sleep(5)
+                return writer
+
             def poll(_):
                 i = reader.poll.call_count - 1
                 if i < len(self.records):
@@ -192,6 +198,7 @@ class Capture(unittest.TestCase):
             reader.get_watermark_offsets.side_effect = [
                 (0, 1 if error == "nonempty" else 0),
                 (0, 0),
+                *([(0, 1 if error == "drift" else 0), (0, 0)] if realtime else []),
                 (0, 50),
                 (0, 0),
             ]
@@ -202,7 +209,7 @@ class Capture(unittest.TestCase):
                 Consumer=Mock(return_value=reader),
             )
             modules = {
-                "point_transfer": SimpleNamespace(Producer=Mock(return_value=writer)),
+                "point_transfer": SimpleNamespace(Producer=producer),
                 "confluent_kafka": kafka,
             }
             docs = {"capture": {"events": []}}
@@ -213,8 +220,11 @@ class Capture(unittest.TestCase):
                 ),
                 patch.object(wire_live, "stamp", stamp),
             ):
-                result = wire_live.capture_source(env, service, {}, docs)
-            self.assertEqual(kafka.Consumer.call_args_list[1].args[0]["isolation.level"], "read_committed")
+                if realtime:
+                    result = realtime(env, service, docs, sleep, data)
+                else:
+                    result = wire_live.capture_source(env, service, {}, docs)
+            self.assertEqual(kafka.Consumer.call_args_list[-2].args[0]["isolation.level"], "read_committed")
             self.assertTrue(result.report["captureConsistent"])
             self.assertFalse(result.report["markersVerified"] or result.report["graphsVerified"])
             read = same_source.reader(root)

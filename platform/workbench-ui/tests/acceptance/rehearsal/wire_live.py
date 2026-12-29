@@ -113,24 +113,37 @@ def broker_state(service, env, admin, config, topic):
     }
 
 
-def produce(writer, source, plan, producer, capture, append_type):
+def wait_until(origin, at_ms, cancel=None):
+    due = origin[1] + (at_ms - origin[0]) * 1_000_000
+    while (remaining := due - time.monotonic_ns()) > 0:
+        if cancel is not None:
+            require(not cancel.is_set(), "feed cancelled")
+            remaining = min(remaining, 250_000_000)
+        time.sleep(remaining / 1e9)
+
+
+def produce(writer, source, plan, producer, capture, append_type, cancel=None):
     """沿用 point_transfer.send 的串行确认边界。出现超时或歧义即停，绝不补发。"""
     origin, events = capture["originClock"], capture["events"]
     for action in plan["actions"]:
         if action["action"] != "sample":
             continue
         raw = action["raw"].encode()
-        due = origin[1] + (action["atMs"] - origin[0]) * 1_000_000
-        while (remaining := due - time.monotonic_ns()) > 0:
-            time.sleep(remaining / 1e9)
+        wait_until(origin, action["atMs"], cancel)
         event = {
             "order": action["order"],
             "send": stamp(),
             "sha256": same_source.sha(raw),
             "raw": raw.decode(),
         }
-        events.append(event)
+        if cancel is not None:
+            require(not cancel.is_set(), "feed cancelled")
+            contract.clock_step(origin, events[-1]["ack"] if events else capture["launch"], event["send"])
+            if not events:
+                require(event["send"][0] < capture["validityThroughMs"] + 15000, "stale first send")
+            require(event["send"][1] - origin[1] >= (action["atMs"] - origin[0]) * 1_000_000, "early feed")
         require(0 <= event["send"][0] - action["atMs"] <= contract.MAX_LAG_MS, "outside send slot")
+        events.append(event)
         replies = []
 
         def delivered(error, message, replies=replies):
@@ -194,15 +207,8 @@ def consume(reader, topic, end, readback, eof, append_type):
     raise TimeoutError("missing read_committed EOF")
 
 
-def capture_source(env, service, trace, docs):
-    from confluent_kafka import (
-        TIMESTAMP_LOG_APPEND_TIME,
-        Consumer,
-        KafkaError,
-        TopicPartition,
-    )
-    from point_transfer import Producer
-
+def prepare_source(env, service, trace, docs, anchor_ms=None, start_stack=None):
+    """只做登记、批准范围和空卷核对。调用方完成装配以前不构造生产者。"""
     mode, folder = env.tools.mode, env.tools.output
     capture = docs["capture"]
     db, _ = service.mysql(env, acquisition=True)
@@ -215,9 +221,14 @@ def capture_source(env, service, trace, docs):
     ].result(30)
     space = "space-" + service.digest(b"5:local3:lab")
     registry = service.Registry(env)
-    identity, env.tokens = service.identities(env, acquisition=True)
-    service.start_package(env, registry, db, space, identity)
-    control = service.start_control(env, registry, db, space, endpoint, topic, env.tokens)
+    if start_stack is None:
+        identity, env.tokens = service.identities(env, acquisition=True)
+        service.start_package(env, registry, db, space, identity)
+        control = service.start_control(env, registry, db, space, endpoint, topic, env.tokens)
+    else:
+        # 受信宿主可沿用本轮独占库、注册中心和 broker 装配带运行授权的服务栈。
+        # 这里只启动基础服务。各图和订阅必须在回读真实快照、冻结空前缀后才启动。
+        control, env.tokens = start_stack(env, service, registry, db, space, endpoint, topic)
     env.ports = {"control-service": control}
     topic_id = service.topic_instance(env, topic)
     physical = {
@@ -282,10 +293,11 @@ def capture_source(env, service, trace, docs):
         capture["empty"] == {"clusterId": cluster, "topicId": topic_id, "watermarks": [[0, 0], [0, 0]]},
         "topic not empty",
     )
-    writer = Producer(config | {"enable.idempotence": True, "acks": "all", "linger.ms": 0})
-    # 给冻结和落盘至少五秒，按同一整分钟锚逐对发送，不按每次回调重算下一批计划。
     capture["originClock"] = stamp()
-    source["anchorMs"] = (capture["originClock"][0] + 64999) // 60000 * 60000
+    if anchor_ms is None:
+        source["anchorMs"] = (capture["originClock"][0] + 64999) // 60000 * 60000
+    else:
+        source.update(captureProtocol=contract.REALTIME, anchorMs=anchor_ms)
     docs["manifest"] = {"mode": logical, "source": source}
     plan = docs["plan"] = same_source.wire_plan(docs.__getitem__)
     capture["sourceKey"] = plan["sourceKey"]
@@ -293,9 +305,53 @@ def capture_source(env, service, trace, docs):
         save(folder, name, docs[name])
     capture["frozen"] = stamp()
     require(capture["frozen"][0] < source["anchorMs"], "late freeze")
+
+    def inspect():
+        return observe(call, body, ref, origin()), broker_state(service, env, admin, config, topic)
+
+    return SimpleNamespace(
+        endpoint=endpoint,
+        control=control,
+        inspect=inspect,
+        folder=folder,
+        audit=env.root / "review/logs/review.log",
+        docs=docs,
+        trace=trace,
+    )
+
+
+def supply(prepared, cancel=None):
+    from confluent_kafka import (
+        TIMESTAMP_LOG_APPEND_TIME,
+        Consumer,
+        KafkaError,
+        TopicPartition,
+    )
+    from point_transfer import Producer
+
+    docs, folder, trace = prepared.docs, prepared.folder, prepared.trace
+    source, plan, capture = docs["manifest"]["source"], docs["plan"], docs["capture"]
+    topic, endpoint = source["topic"], prepared.endpoint
+    require((source["captureProtocol"] == contract.REALTIME) == (cancel is not None), "wrong feed mode")
+    config = {"bootstrap.servers": endpoint}
+    writer = Producer(config | {"enable.idempotence": True, "acks": "all", "linger.ms": 0})
+    if cancel is not None:
+        from wire_realtime import check_gate
+
+        read = same_source.reader(folder)
+        capture["armed"] = stamp()
+        check_gate(read, capture, plan)
+        capture["launch"] = stamp()
+        contract.clock_step(capture["originClock"], capture["armed"], capture["launch"])
+        require(
+            capture["launch"][0] < source["anchorMs"]
+            and capture["launch"][1]
+            < capture["originClock"][1] + (source["anchorMs"] - capture["originClock"][0]) * 1_000_000,
+            "late launch",
+        )
     trace["stage"] = "produce"
     producer = docs["producer"] = {"source": source, "rows": []}
-    produce(writer, source, plan, producer, capture, TIMESTAMP_LOG_APPEND_TIME)
+    produce(writer, source, plan, producer, capture, TIMESTAMP_LOG_APPEND_TIME, cancel)
     save(folder, "producer", producer)
 
     trace["stage"] = "readback"
@@ -304,7 +360,7 @@ def capture_source(env, service, trace, docs):
     reader = Consumer(
         config
         | {
-            "group.id": "independent-" + env.id,
+            "group.id": "independent-" + source["batch"],
             "enable.auto.commit": False,
             "enable.partition.eof": True,
             "isolation.level": readback["isolation"],
@@ -318,11 +374,8 @@ def capture_source(env, service, trace, docs):
         reader.close()
     save(folder, "readback", readback)
 
-    capture["after"] = observe(call, body, ref, origin())
-    capture["final"] = broker_state(service, env, admin, config, topic)
-    capture["proxy"] = [
-        line.split() for line in (env.root / "review/logs/review.log").read_text().splitlines()
-    ]
+    capture["after"], capture["final"] = prepared.inspect()
+    capture["proxy"] = [line.split() for line in prepared.audit.read_text().splitlines()]
     capture["closed"] = stamp()
     trace["stage"] = "audit"
     save(folder, "capture", capture)
@@ -330,19 +383,24 @@ def capture_source(env, service, trace, docs):
     require(result["captureConsistent"], "capture missing")
     save(folder, "source-check", result)
     return SimpleNamespace(
-        endpoint=endpoint, source=source, plan=plan, registration=registration, report=result
+        endpoint=endpoint, source=source, plan=plan, registration=docs["registration"], report=result
     )
 
 
+def capture_source(env, service, trace, docs):
+    return supply(prepare_source(env, service, trace, docs))
+
+
 @contextmanager
-def shared_source(mode, folder):
-    """本轮的隔离卷和 broker 由入口持有。五图接线应在 yield 期间只读同一批，退出后不可复用地址。"""
+def isolated_environment(mode, folder, schedule=None):
     require(mode in contract.MODES, "unsupported directory mode")
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=False)
     trace = {"stage": "bootstrap", "mode": mode}
     docs = {"capture": {"events": []}}
     try:
+        if schedule is not None:
+            save(folder, "schedule", schedule)
         import live
 
         class SourceEnvironment(live.LocalEnvironment):
@@ -365,9 +423,7 @@ def shared_source(mode, folder):
             env = SourceEnvironment(Path(root), tools)
             env.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
             try:
-                shared = capture_source(env, live.service, trace, docs)
-                trace["stage"] = "shared"
-                yield shared
+                yield env, live.service, trace, docs
                 trace["stage"] = "cleanup"
             finally:
                 env.close()
@@ -389,6 +445,15 @@ def shared_source(mode, folder):
             if not (folder / (name + ".json")).exists():
                 save(folder, "partial-" + name, doc)
         raise RuntimeError("isolated source failed: " + type(error).__name__) from error
+
+
+@contextmanager
+def shared_source(mode, folder):
+    """只读已投完的历史前缀，不判断实时有效性。退出后不可复用地址。"""
+    with isolated_environment(mode, folder) as args:
+        shared = capture_source(*args)
+        args[2]["stage"] = "shared"
+        yield shared
 
 
 if __name__ == "__main__":

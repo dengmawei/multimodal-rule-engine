@@ -4,6 +4,7 @@ from four_points import NUMBER
 from ledger import index, instant, require
 
 PROFILE = "isolated-source-v1"
+REALTIME = "realtime-source-v1"
 MODES = {"local": "local", "hybrid": "external"}
 ROLES = {"inlet": "inlet", "outlet": "outlet", "temperature": "temp", "power": "power"}
 UNITS = {"inlet": "MPa", "outlet": "MPa", "temp": "℃", "power": "kW"}
@@ -132,6 +133,17 @@ def check_catalog(source, registration, evidence):
         )
 
 
+def clock_step(origin, last, stamp):
+    require(
+        all(instant(n) for n in stamp)
+        and len(stamp) == 2
+        and stamp[0] >= last[0]
+        and stamp[1] >= last[1]
+        and abs((stamp[0] - origin[0]) * 1_000_000 - (stamp[1] - origin[1])) <= MAX_DRIFT_MS * 1_000_000,
+        "clock order or drift",
+    )
+
+
 def check_clocks(source, samples, capture):
     """同机回环交叉核对墙钟、单调钟和 broker 追加。时钟异常不能调锚或补交。"""
     origin = capture["originClock"]
@@ -139,19 +151,22 @@ def check_clocks(source, samples, capture):
 
     def advance(stamp):
         nonlocal last
-        require(
-            all(instant(n) for n in stamp)
-            and len(stamp) == 2
-            and stamp[0] >= last[0]
-            and stamp[1] >= last[1]
-            and abs((stamp[0] - origin[0]) * 1_000_000 - (stamp[1] - origin[1])) <= MAX_DRIFT_MS * 1_000_000,
-            "clock order or drift",
-        )
+        clock_step(origin, last, stamp)
         last = stamp
 
     advance(origin)
-    require(source["anchorMs"] == (origin[0] + 64999) // 60000 * 60000, "anchor changed")
+    if source["captureProtocol"] == PROFILE:
+        require(source["anchorMs"] == (origin[0] + 64999) // 60000 * 60000, "anchor changed")
+        require("armed" not in capture, "unexpected realtime clock")
     advance(capture["frozen"])
+    if source["captureProtocol"] == REALTIME:
+        advance(capture["armed"])
+        advance(capture["launch"])
+        require(
+            last[1] - origin[1] < (source["anchorMs"] - origin[0]) * 1_000_000
+            and capture["events"][0]["send"][0] < capture["validityThroughMs"] + 15000,
+            "launch deadline",
+        )
     require(last[0] < source["anchorMs"], "late freeze")
     for sample, event in zip(samples, capture["events"], strict=True):
         advance(event["send"])
@@ -179,7 +194,7 @@ def audit(read, manifest, samples, plan):
     mode = source["directoryMode"]
     capture = read("capture")
     require(
-        source["captureProtocol"] == PROFILE
+        source["captureProtocol"] in (PROFILE, REALTIME)
         and MODES[mode] == manifest["mode"]
         and read("plan") == plan
         and [e["raw"] for e in capture["events"]]
@@ -206,6 +221,11 @@ def audit(read, manifest, samples, plan):
         and capture["ref"] == registration["snapshot"]["ref"],
         "mapping or registration receipt",
     )
+    realtime = source["captureProtocol"] == REALTIME
+    if realtime:
+        from wire_realtime import check_gate
+
+        check_gate(read, capture, plan)
     require(capture["before"] == capture["after"], "directory drift")
     check_catalog(source, registration, capture["before"])
     for key, end in (("empty", 0), ("final", 50)):
@@ -219,6 +239,10 @@ def audit(read, manifest, samples, plan):
             "broker identity or boundary",
         )
     check_clocks(source, samples, capture)
+    check_proxy(source, reads, capture["proxy"], 2 if realtime else 1)
+
+
+def check_proxy(source, reads, actual, rechecks):
     path = "/api/control/spaces/" + source["spaceId"]
     peer = f"/v1/spaces/{source['spaceId']}/sources/{source['sourceInstanceId']}/catalog"
     pages = [["GET", peer, str(status), str(status)] for _, status in reads]
@@ -236,4 +260,5 @@ def audit(read, manifest, samples, plan):
         for name in ["templates", "assets", "assets", *(["bindings"] * 8), "groups", "model-snapshots"]
     ]
     writes = [["POST", path + url, "200", "200"] for url in changes]
-    require(capture["proxy"] == pages + lookup[:1] + writes + lookup[1:] + lookup, "incomplete proxy trace")
+    expected = pages + lookup[:1] + writes + lookup[1:] + lookup * rechecks
+    require(actual == expected, "incomplete proxy trace")

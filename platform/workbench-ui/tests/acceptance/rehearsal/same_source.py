@@ -289,7 +289,12 @@ def reader(folder):
         return obj
 
     def read(name):
-        return json.loads((folder / (name + ".json")).read_bytes(), object_pairs_hook=unique)
+        doc = json.loads((folder / (name + ".json")).read_bytes(), object_pairs_hook=unique)
+        if name == "manifest" and any(
+            (folder / file).exists() for file in ("schedule.json", "readiness.json", "freeze.json")
+        ):
+            require(doc["source"].get("captureProtocol") == wire_capture.REALTIME, "realtime profile removed")
+        return doc
 
     return read
 
@@ -334,6 +339,9 @@ def verify_wire(read):
     return {
         "wireConsistent": True,
         "captureConsistent": check_capture(read, manifest, inputs),
+        "captureProtocol": manifest["source"].get("captureProtocol"),
+        "currentStateVerified": False,
+        "readinessVerified": False,
         "sourceKey": scope_key(manifest["source"]),
         "wireSha256": sha(b"".join(r["raw"].encode() for r in readback["rows"])),
         "markersVerified": False,
@@ -407,6 +415,9 @@ def reconcile(read):
     require(all(a[1] < b[0] for a, b in pairwise(sorted(phases))), "overlapping rounds")
     return {
         "offlineConsistent": True,
+        "captureProtocol": manifest["source"].get("captureProtocol"),
+        "currentStateVerified": False,
+        "readinessVerified": False,
         "markersVerified": False,
         "mode": mode,
         "sourceKey": key,

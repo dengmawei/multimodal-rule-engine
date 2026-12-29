@@ -2,7 +2,49 @@
 
 从 `af527fbfad3bb6204cc35fb805f9e61cf7e50d83` 接续。当前可验证冻结参照、离线核账和错误检出。**未取得五图真实共源运行、恢复或独立目标收据**。旧 [入口校准](../../review/rehearsal/source/) 仅保留主题、整批摘要和数量，Worker 和目标为空。旧五图各自投料的报告也不能拼接交付。
 
-## 一次投料的隔离入口
+## 首报前实时挂接
+
+从 `adebca9c586a99af0c95779efe95f90dfd315dc3` 接续。[wire_realtime.py](wire_realtime.py) 在投料前交出冻结的来源。[wire_live.shared_source](wire_live.py) 和原命令行仍在 120 秒前缀全部写完并读回后交出来源，此时首报已过 15 秒有效期，只用于历史一致性和恢复核对。
+
+以下是同一隔离环境中宿主需要实现的调用顺序。host 是待接入的受信服务端适配器，测试目录没有可签发的默认实现，不能把受控回包作为现场参数。入口不接受凭据文件、外部服务地址或 ready 开关。
+
+~~~python
+from wire_realtime import realtime_source
+
+with realtime_source(mode, folder, anchor_ms=agreed_epoch_ms,
+                     authority=host, start_stack=host.start_stack) as feed:
+    graphs, subscription = host.attach(feed)
+    feed.start(graphs, subscription)
+    host.observe_live(feed)  # 与供数并行，独立保留当前态、时效、接管与下游实绩
+    source_only = feed.finish()
+~~~
+
+1. 调用前双方约定未来整分钟 Unix 毫秒锚。schedule.json 在启动前固定。可选的 `start_stack(env, service, registry, db, space, endpoint, topic)` 只在本轮独占资源中装配有权运行的服务，返回本轮控制端口和临时身份表。凭据不出进程和私有卷。缺省栈只做采集登记，没有授予五图运行能力。
+2. 正式登记回读、独占空分区、物理实例、[0,50) 和时间锚先冻结到 freeze.json、manifest.json、registration.json 和 plan.json。此时调用方才从 feed.endpoint、control、source、empty、registration、plan 取得寻址和清单，装配已授权的图、运行及独立订阅。使用宿主自己的控制通路，保留来源代理的请求序列。
+3. `start` 只允许一次。首次原件查证须在锚前 5 秒之前完成。随后独立线程在锚前 5 秒复读同一目录、空水位、运行许可、订阅及入口头，重新查证当前有效前沿。整个复核和生产者准备都须在锚前完成。5 秒是本入口预留的复核预算。两次复核只读，原件不可换签、续期或替换。缺项、未知、超时、漂移均不发首报，不顺延到下一分钟。首次准入后每批仍按同一锚发出，不等待观察方推进。已发送后发生故障则保留实际前缀并停止，不补投。
+4. `finish` 和正常退出均会检查线程结果，未启动也失败。realtime-source-v1 的 readiness.json 保留两次查证及复读材料，capture.json 分列冻结、放行、启动、逐笔观测和读回。失败沿用 failed.json 与 partial- 原件。运行方须持续持有独占权、实时核验撤权，另存首报后有效前沿、到期、实收及当前态观察。本入口不把投料前检查外推为供数期间的运行证明。
+
+### 待接服务端字段
+
+以下为测试侧规范化接口，尚无正式在线适配器。scope 含 sourceKey、anchorMs、frozenMs、graphs 和 subscription。sourceKey 绑定完整来源、修订、摘要、范围和时间锚。宿主须核对实际原件、签发主体、读权、绑定及撤权状态，返回脱敏字段。所有时间为 Unix 毫秒，另取本机单调纳秒核对耗时和漂移。
+
+| 只读调用 | 必需材料 |
+| --- | --- |
+| read_grants(scope) | 五个图名分别对应 graph、phase=CONFIRMED、instance=RUNNING、endOffsetExclusive=50。graph 与调用方冻结的 graphId、graphRevision、version、planFingerprint、runId、endpoint、bindingRevision 一致。图、运行、终点各自独立 |
+| read_subscription(scope) | route 与 subscription 的 producerRunId、subscriberRunId、pointId、bindingRevision 一致。压差生产者与独立下游实际 ATTACHED，首次 startAfter、confirmed、head 都为零。点位置与 Kafka 位点分开 |
+| read_frontiers(scope) | 每图独立的入口日志原件，含 runId、partition、nextOffset、epoch、headSha256 和 ACTIVE 状态。分区 0 从位点 0 启动，不能用 broker 空水位代填 |
+| read_validity(scope) | REALTIME 运行时独立的 clockId、runId、sourceKey、throughMs、validMillis=15000、proofSha256。两次分别取证，前沿不倒退，首报时仍在有效期内。禁止从计划、样本时间、来源游标或本机墙钟推造 |
+| verify_originals(scope, views) | 受信服务端校验四路原件，逐次返回 checkedMs、evidenceSha256、verificationSha256。evidenceSha256 对 scope 和 views 组成的对象按 same_source.canonical 取 SHA-256，verificationSha256 对应独立的核验原件。普通摘要比对无法替代在线鉴权 |
+
+前三路每笔另带 sourceKey、proofSha256、issuedMs 和 expiresMs。发行时间在冻结后、首次查证前，许可覆盖至锚后 135 秒的最后失效动作之后。首报前的有效时间检查和持久入口头是两项独立证据。仅有当前的启动回执或分段汇总不能放行。
+
+### 离线复跑
+
+在 platform 下执行 `python -B -X utf8 workbench-ui/tests/acceptance/rehearsal/test_wire_realtime.py -v`。该测试仅复用内存目录、消息和虚拟时钟。4 项新增测试及原 71 项通过，独立和混合各核 50 条计划，旧参照各 116 行。覆盖漏挂接、受权图错配、换签、同运行订阅、前沿缺失或移动、时钟过期与漂移、就绪及启动跨锚、重复启动、空位点变化、篡改冻结和回执。旧归档和 Ruff 通过。
+
+新原件到位后按下节的 `--check-wire` 复算并核对 captureProtocol 为 realtime-source-v1。captureConsistent 仅表示材料一致，readinessVerified、currentStateVerified、markersVerified、graphsVerified 仍为 false。未运行服务、Kafka、构建、浏览器或实机计时。实际签发、独立有效前沿、五图共跑与恢复、订阅和当前态、409、499 及分段代理均待联验。
+
+## 一次投料的历史前缀入口
 
 从 `530205d1495181fd1804d5aa5818d1c20289195d` 接续。先在 platform 下用 `python -B -X utf8 workbench-ui/tests/acceptance/rehearsal/test_wire_live.py -v` 复跑纯内存检查。新增 5 项，连同既有 66 项均通过，双模式参照各 116 行，旧归档和 Ruff 通过。受控替身覆盖非空分区、重复回调、提前 EOF、错实例、修订或绑定漂移、代理重复、错原报、追加时钟和单调时钟造错及失败目录拒用。**本轮没有启动实机环境或计时。**
 
@@ -29,7 +71,7 @@ foreach ($mode in 'local','hybrid') {
 - [wire_live.py](wire_live.py) 复用采样脚本的隔离 MySQL、Kafka、Nacos、包与控制进程和测试身份。独立模式用本地目录输入，混合模式沿用现有受控只读回环对端，包含断页拒绝与从首页重取。它们仅用于输入和 UI 映射，不代表已接客户目录。两种模式均经 Nginx 向本轮控制服务正式登记，reader 回读精确流和解析版本的八个采集点，viewer 独立回读资产目录、机组和指定修订及摘要的多角色快照。每种模式独占一个物理来源，分别对应下文 local、external 的样本身份。暂未取得两套实机回读。
 - 投料前新建两个分区，独立核对集群号、两份 KRaft 主题 ID、控制来源和空水位。只写分区 0 的 [0,50)，分区 1 必须一直为空。producer.json 保留原回调身份和追加时刻，readback.json 由独立 read_committed 消费者读至实际 EOF。capture.json 保留投料前后目录与快照、代理序列、双分区水位和原始发送字节对应字符串、发送/回调/回读观测点。各点为同机 Unix 毫秒和单调纳秒，要求发送 ≤ LogAppendTime ≤ 回调。实机新目录必须有 `captureProtocol=isolated-source-v1`，`--check-wire` 通过 [wire_capture.py](wire_capture.py) 再核计划、两个目录时点和逐笔时钟。旧包仍可按原口径复算，缺隔离层时 captureConsistent 为 false。该值只表示原件之间一致，不能替代独立实机见证。
 - 失败保留 failed.json 内的阶段、异常类型、可用的 HTTP 状态及业务码，已完成文件保留原名，未完成材料用 partial- 前缀。目录不复用，不归档令牌、临时卷或异常正文。409 压差计划、499 交接仍按[原命令追查清单](followup.md)待验，[分段代理](segments.md)仍须另测单提交与未知只查。目录断页的受控 503 不能替代分段故障。
-- 正式五图通过一次 `with wire_live.shared_source(mode, folder) as shared` 接线。在上下文内用 shared.endpoint、shared.source、shared.registration、shared.plan 和 shared.report 只读这一前缀，按分支隔离游标，三轮不得重新投料。上下文退出即关闭进程并释放临时卷，单跑命令后的报告仅供离线核对。签发者与图清单应在接管前另行冻结，由 `reconcile(read)` 的适配器组合，禁止覆盖原 manifest 或补签旧轮。本轮不接管 Worker，不生成 controls.json，不验证五图、定时器、目标或端到端时钟。
+- 历史核对通过一次 `with wire_live.shared_source(mode, folder) as shared` 接线。在上下文内用 shared.endpoint、shared.source、shared.registration、shared.plan 和 shared.report 只读这一前缀，按分支隔离游标，三轮不得重新投料。上下文退出即关闭进程并释放临时卷，单跑命令后的报告仅供离线核对。签发者与图清单应在接管前另行冻结，由 `reconcile(read)` 的适配器组合，禁止覆盖原 manifest 或补签旧轮。本轮不接管 Worker，不生成 controls.json，不验证五图、定时器、目标或端到端时钟。
 
 ## 给后端的四点原报接口
 
