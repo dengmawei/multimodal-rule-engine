@@ -108,7 +108,7 @@ class AlarmOutboxIT {
         assertEquals(57, index);
         assertEquals(50, samples);
         assertEquals(4, step);
-        stages.resolve();
+        stages.resolve(input.mode);
         stages.counted(archive, 2);
       }
     }
@@ -325,7 +325,7 @@ class AlarmOutboxIT {
       assertEquals(1, peer.rows("put-requests").size());
     }
 
-    void resolve() throws Exception {
+    void resolve(String mode) throws Exception {
       var heads = logs.stream().map(entry -> entry.journal.current().head()).toList();
       var first = seal;
       Files.createFile(peer.store.resolve("lookup-resumed"));
@@ -348,8 +348,11 @@ class AlarmOutboxIT {
       assertEquals(heads, logs.stream().map(entry -> entry.journal.current().head()).toList());
       var rows = Files.readAllLines(peer.store.resolve("receipt-events.tsv"));
       assertEquals(4, rows.size());
+      assertTrue(Set.of("local", "external").contains(mode));
+      var evidence = new ArrayList<String>();
       for (int i = 0; i < rows.size(); i++) {
         var fields = rows.get(i).split("\t", -1);
+        assertEquals(10, fields.length);
         var attempt = i == 3 ? seal.attempt() : first.attempt();
         assertEquals(List.of("PUT", "GET", "GET", "PUT").get(i), fields[0]);
         assertEquals(List.of("MOVE", "BLOCKED", "FOUND", "MOVE").get(i), fields[1]);
@@ -358,6 +361,7 @@ class AlarmOutboxIT {
         assertEquals(attempt.attemptId().value(), fields[4]);
         assertEquals(attempt.target().payloadDigest().value(), fields[5]);
         assertTrue(Long.parseLong(fields[6]) > 0);
+        evidence.add(String.join("\t", mode, fields[0], fields[1], fields[3], fields[4], fields[5], fields[6]));
       }
       for (int i = 0; i < 2; i++) {
         var attempt = (i == 0 ? first : seal).attempt();
@@ -371,6 +375,8 @@ class AlarmOutboxIT {
       }
       assertEquals(2, peer.rows("applied").size());
       assertTrue(peer.rows("conflicts").isEmpty());
+      // 临时目录由测试框架释放，单独留下已经与原尝试和落盘字节核对的接收端字段。
+      Files.write(Path.of("target/alarm-outbox-" + mode + ".tsv"), evidence, UTF_8);
     }
 
     @Override public void close() {
