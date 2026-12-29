@@ -27,6 +27,8 @@ public final class DeliveryLeaseRecovery {
   private final KafkaBatchLog.Binding receipts;
   private final DurableReceiptPeer peer;
   private final Path volume;
+  // 仅供测试事后对账。恢复会话不使用此值构造请求或确认。
+  private String originalReceipt;
   private int payloadReads;
 
   private DeliveryLeaseRecovery(SchedulerKafka kafka, DurableReceiptPeer peer) throws Exception {
@@ -105,7 +107,8 @@ public final class DeliveryLeaseRecovery {
       assertEquals(UNKNOWN, write.evidence().finding());
       pending(journal, worker, binding, original, start);
       var cut = journal.anchor();
-      verifyPeer(original, 204);
+      originalReceipt = verifyPeer(original, 204).receiptId();
+      System.out.println("lease diskReceipt=" + originalReceipt + " attempt=" + original.attemptId().value());
 
       // 回执真实返回，旧确认已经发往 Kafka。控制库换租后，旧事务必须中止。
       peer.beforeProof = control::armRotation;
@@ -205,10 +208,13 @@ public final class DeliveryLeaseRecovery {
 
     // 两代查到的回执都来自同一效果文件。只有旧代确认不能在已提交视图中出现。
     var saved = verifyPeer(original, 204, 200, 503, 200);
+    assertEquals(originalReceipt, saved.receiptId());
     for (var event : List.of(raw.get(4), raw.get(6))) {
       var proof = JSON.read(event.message(), RuntimeDelivery.class);
       assertEquals(proof, original.reconcile(proof));
       assertEquals(saved.receiptId(), proof.confirmation().receiptId().value());
+      System.out.println("lease proofEpoch=" + event.epoch() + " seq=" + event.sequence()
+          + " attempt=" + proof.attemptId().value() + " receipt=" + proof.confirmation().receiptId().value());
     }
     raw.remove(4);
     assertEquals(raw, committed);

@@ -113,6 +113,9 @@ public final class DeliveryLeaseProbe extends ManagedRunSample implements Runtim
     assertEquals(expected, original(receipt, owner, owner.head()).orElseThrow());
     assertEquals(expected, latest(receipt, owner).orElseThrow());
     assertEquals(List.of(owner.head().frameDigest().value()), ledger.frames());
+    var epochs = ledger.leases();
+    System.out.println("lease mysql owner=" + owner.ownerEpoch() + " frame=" + owner.head().frameDigest().value()
+        + " bindings=" + bindings.value() + " count=" + epochs.size() + " latest=" + epochs.get(epochs.size() - 1));
   }
 
   /** 仅首个有效 GET 触发。旧写者追加前仍持权，发送至 Kafka 后的提交前复核才发生换代。 */
