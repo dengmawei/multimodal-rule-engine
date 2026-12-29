@@ -172,11 +172,15 @@ public final class RuntimeSamplingStage {
 
   private Accepted read(Binding input, Boundary cursor, long position) {
     var journal = input.journal();
-    var head = journal.current().head();
-    long sequence = cursor == null ? 0 : cursor.commitSeq();
-    while (sequence < head.commitSeq()) {
-      var ref = journal.reference(++sequence);
-      var frame = journal.committed(ref);
+    Boundary through = null;
+    do {
+      // 同一来源只扫到初次观察的头。跳过其它目的帧后，下一帧仍独立核权。
+      var read = journal.readAfter(cursor, through);
+      if (read.isEmpty()) return null;
+      var row = read.get();
+      through = row.through();
+      var ref = row.proof().requested();
+      var frame = row.frame();
       frames.layout.requireFrame(frame);
       Transfer found = null;
       for (int i = 0; i < frame.handoffs().size(); i++) {
@@ -193,7 +197,8 @@ public final class RuntimeSamplingStage {
         var event = kernel.topology.transferred(position, found, calculation, bytes);
         return new Accepted(event, found, input);
       }
-    }
+      cursor = ref;
+    } while (!cursor.equals(through));
     return null;
   }
 

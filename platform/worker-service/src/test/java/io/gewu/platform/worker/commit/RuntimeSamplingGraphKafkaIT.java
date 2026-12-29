@@ -508,6 +508,7 @@ class RuntimeSamplingGraphKafkaIT {
           lane.owner = new Authority(live.head(), live.ownerEpoch() + 1, id("other-writer"),
               live.nextPositions(), live.stateFormat(), null);
           assertThrows(SecurityException.class, () -> stage.advance(through));
+          assertThrows(SecurityException.class, () -> lane.journal.readAfter(null, null));
           lane.owner = live;
           if (first && name.equals("period")) {
             for (int i = 0; i < 3; i++) assertTrue(stage.advance(through).isPresent());
@@ -528,6 +529,7 @@ class RuntimeSamplingGraphKafkaIT {
           int leases = checkedLeases;
           lane.revoked = true;
           assertThrows(SecurityException.class, () -> stage.advance(through));
+          assertThrows(SecurityException.class, () -> lane.journal.readAfter(null, null));
           if (lane.receipts != null)
             assertThrows(SecurityException.class, () -> lane.binding.delivery().poll(lane.target, SEND));
           assertEquals(leases, checkedLeases);

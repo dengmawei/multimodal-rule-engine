@@ -161,8 +161,33 @@ public final class RuntimeJournal implements AutoCloseable {
     return ref;
   }
 
+  /** 上界只限制本次扫描范围。提交证明描述这一帧，不能代替下一次读取或转交的核权。 */
+  public record Read(Boundary through, Lookup proof, RuntimeCommit frame) {}
+
+  /** 每次最多一帧。持同一把分区锁核权、截取上界、查精确引用并核对归档，不在锁内调用下游。 */
+  public synchronized Optional<Read> readAfter(Boundary cursor, Boundary through) {
+    var head = current().head();
+    var end = through == null ? head : through;
+    long position = cursor == null ? start.commitSeq() : cursor.commitSeq();
+    if (cursor != null && !cursor.equals(index.get(position))
+        || !end.equals(head) && !end.equals(index.get(end.commitSeq()))
+        || position > end.commitSeq() || end.commitSeq() > head.commitSeq())
+      throw new IllegalStateException("JOURNAL_PREFIX_MISMATCH");
+    if (position == end.commitSeq()) return Optional.empty();
+
+    var ref = index.get(position + 1);
+    if (ref == null || !ref.partition().equals(head.partition()) || ref.commitSeq() != position + 1)
+      throw new IllegalStateException("JOURNAL_COMMIT_MISSING");
+    var frame = readFrame(ref);
+    return Optional.of(new Read(end, new Lookup(2, ref, Outcome.COMMITTED), frame));
+  }
+
   public synchronized RuntimeCommit committed(Boundary ref) {
     if (lookup(ref).outcome() != Outcome.COMMITTED) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+    return readFrame(ref);
+  }
+
+  private RuntimeCommit readFrame(Boundary ref) {
     var frame = codec.read(new String(archive.read(ref.frameDigest()), UTF_8), RuntimeCommit.class);
     if (!codec.reference(frame).equals(ref)) throw new IllegalStateException("JOURNAL_CONTENT_MISMATCH");
     return frame;
