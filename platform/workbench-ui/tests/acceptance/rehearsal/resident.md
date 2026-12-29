@@ -2,7 +2,9 @@
 
 ## 候选和范围
 
-本轮从 `31f847a4a76f99f3f1d8a2941d404b78d06be956` 合入固定后端 `d4b89b8e6d6da731efee34ad445058fbbc37ffca`，双亲依此顺序，合并提交 `c0b45c003fa29a78bbabe320e38cdecd23645920`，树 `8b883ad1596b3ef1232e80a90ae32b6e1af54195`。本轮只做轻量离线检查。所有常驻实机格、浏览器、正式签发和时钟互通均未验。
+首轮从 `31f847a4a76f99f3f1d8a2941d404b78d06be956` 合入固定后端 `d4b89b8e6d6da731efee34ad445058fbbc37ffca`，双亲依此顺序，合并提交 `c0b45c003fa29a78bbabe320e38cdecd23645920`，树 `8b883ad1596b3ef1232e80a90ae32b6e1af54195`。
+
+成本与失败账复核从 `4822df9cb17fa997820d4567cd4f82861fccbf90` 合入固定后端 `6fe36922e96d82679f0b20b5935561ae624999f5`，双亲依此顺序，合并提交 `a466abc858dbce4f00c18ac6e6a220d0758f328f`，树 `d5844d4a4ab417f29a23cd64bed6c95850dbffa7`。本轮只做轻量离线检查。所有常驻实机格、浏览器、正式签发和时钟互通均未验。
 
 [入口](live.py) 的 `--resident` 和 `--segments` 互斥。不指定时仍走原单次通道。仅 PRESSURE 与 REALTIME 支持常驻，`--fault` 选择故障轮，`--validity` 仅用于常驻 REALTIME。local、hybrid 选择独立目录、混合目录。hybrid 的外部目录仍为本机受控对端。每轮独立批准一个运行，仅本机回环。
 
@@ -25,11 +27,13 @@ $dir = 'workbench-ui/tests/acceptance/rehearsal'
 $backend = 'control-service/src/test/scenarios/runtime-resident'
 & $py -B -X utf8 "$dir/test_resident_proxy.py" -v
 if ($LASTEXITCODE) { throw '代理反例' }
+& $py -B -X utf8 "$dir/test_resident_failures.py" -v
+if ($LASTEXITCODE) { throw '成本和失败账反例' }
 & $py -B -X utf8 -m unittest discover -s $backend -p 'test_*.py'
 if ($LASTEXITCODE) { throw '后端反例' }
 ~~~
 
-已验证 9 项代理测试、10 项固定后端测试。原分段、追踪、预演、两类 wire、四点、同源与 v2 参照测试共 76 项通过，合计 95 项。另复算原十格归档及两分钟参照 local、external 各 116 行。故障查证、错代、停稳头变化、网关错配、失效证明复用、跨截止、重复 UNKNOWN、边界漏记和哨兵混入均有受控检查。
+已验证 9 项原代理测试、13 项成本与失败账测试、12 项固定后端测试。原分段、追踪、预演、两类 wire、四点、同源与 v2 参照测试共 76 项通过，合计 110 项。另复算原十格归档及两分钟参照 local、external 各 116 行。故障查证、错代、停稳头变化、网关错配、失效证明复用、跨截止、重复 UNKNOWN、边界漏记和哨兵混入均有受控检查。
 
 **以下仅在重任务放行后执行。** 按[本机工具及制品准备](README.md)和[固定后端要求](../../../../control-service/src/test/scenarios/runtime-resident/README.md)在同一候选重建四服务、算子和页面。设置 MYSQLD、GEWU_JOURNAL_KAFKA_LIBS、NACOS_JAR、MINIO_EXE、LOOPBACK_JAR、NGINX、PYTHON、CATALOG_PEER_PYTHON，保留原 JVM 配置和时限。报告只能写入 platform/target 下全新目录。以下共十二轮，每轮独占，逐轮检查退出码，失败不覆盖。
 
@@ -55,7 +59,27 @@ foreach ($mode in 'local','hybrid') {
 }
 ~~~
 
-[代理复算](resident_check.py) 直接调用 [audit_resident.audit](../../../../control-service/src/test/scenarios/runtime-resident/audit_resident.py)。在线成功路径额外生成 proxy-ledger.json。离线重读只打印摘要，不改原件。后端 CLI 另写一次 resident.ledger.json，拒绝覆盖。核对两份 metrics、timedHttp、expiry 和 readCosts。若代理失败且保留有 resident.json 与 resident.private.json，可单独执行最后一条诊断，后端终局不能消除代理失败。全部原件仅留本机 target，不提交或上传。
+[代理复算](resident_check.py) 直接调用 [audit_resident.audit](../../../../control-service/src/test/scenarios/runtime-resident/audit_resident.py)。宿主在退出前采集私有原件，关闭环境后收集日志。执行、采集、清理、网关任一步失败都留存异常类型，仍尝试生成 proxy-ledger.json 并抛回首个异常。离线重读默认不写文件。后端 CLI 另写一次 resident.ledger.json。全部原件仅留本机 target，不提交或上传。
+
+失败诊断时将 `$folder` 指向该轮原目录，单独执行下列命令，保留非零退出码。两个账本均拒绝覆盖。若已有账本，直接读原件。旧候选缺耗时和布局原件时不可补填或据此判成功。
+
+~~~powershell
+if (!(Test-Path "$folder/proxy-ledger.json")) {
+  & $py -B -X utf8 "$dir/resident_check.py" $folder --save-ledger
+  Write-Output "proxy exit $LASTEXITCODE"
+}
+if (!(Test-Path "$folder/resident.ledger.json")) {
+  & $py -B -X utf8 "$backend/audit_resident.py" "$folder/resident.json"
+  Write-Output "backend exit $LASTEXITCODE"
+}
+~~~
+
+## 成本与差额
+
+- resident.json 的 planningTimings 复用后端 planning_costs，跨文件按原日志 at 排序。核对 sampling-plan 的原修订、计划指纹、预检和扩图规模与耗时，sampling-ready 的签发重验耗时，以及 sampling-recheck 的审批摘要、节点、阶段、ISOLATED 或 REUSED、发现与内容摘要和分段耗时。只对获准的固定包记录重验。仅在能对应同一规划结果且节点和阶段齐全时才可比较整组，跨服务仅凭时刻相近或两种阶段均出现不能归为一组。
+- timing 保留 resident-cost 原行。每代结束后按原请求、代次、来源分区核计算线程及各目标交付线程，核阶段、分区、目标与修订。耗时有重叠，不能相加作端到端延迟。线程未退出或日志不齐时保留已见内容，缺项、重复、跨代及 RESIDENT_FAILED 均不通过。
+- 对照两份账本的 layout、rows、metrics、gaps 及适用的 observedPoints、timedHttp、expiry、readCosts。布局由签发原头和计划核出，另核原头、各批的实际分区。受控压差样本中点、订阅、入口依次在 10、11、12。原报、时序及哨兵齐全后才建分母。压差每目标 67 笔，普通均温 66 笔，定时均温 49 笔。缺原件时仅保留已核字段，空差额不表示已清账。后端终局不能消除代理或取证失败。
+- [受控反例](test_resident_failures.py) 在完整 67 笔及哨兵上仅接管前三笔，代理失败账与后端 CLI 逐字段相等。按已确认、接管未结、未接管顺序，A 为 0、3、64，dp 为 1、2、64。dp 位点 1 的 NOT_APPLIED 属于未结子集 expiredNotApplied。expiredOriginal.pointCommit 只定位迟到历史，保留原尝试、checkedAt 和更新标识，无行级 pointCommit、确认或延迟。不得重投或追加确认，未知时仅查原尝试。错置原头或批次、伪造确认或改写 finding、重复发送、缺哨兵均失败。这些数字仅来自离线受控样本。
 
 ## 核对顺序与失败边界
 

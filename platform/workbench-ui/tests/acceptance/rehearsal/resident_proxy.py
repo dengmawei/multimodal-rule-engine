@@ -101,57 +101,72 @@ def collect(env, report):
         )
 
 
-def save(env, report):
+def collect_timings(env):
+    # 服务会重启，文件枚举顺序不代表事件顺序。只复用后端允许输出的规划字段。
     facts = env.facts
+    planning = facts["planningTimings"] = []
     for log in env.root.glob("*.log"):
         text = log.read_text(encoding="utf8", errors="ignore")
+        planning.extend(resident.planning_costs(text))
         for name, pattern in (
             ("revisionTimings", r"resident-validity-check [^\r\n]+"),
-            ("timing", r"(?:RESIDENT_FAILED|resident-(?:cut|ready|ingress|stage|delivery|http|point|validity|validity-unknown)) [^\r\n]+"),
+            ("timing", r"(?:RESIDENT_FAILED|resident-(?:cut|ready|ingress|stage|delivery|http|point|validity|validity-unknown|cost)) [^\r\n]+"),
         ):
             facts.setdefault(name, []).extend(re.findall(pattern, text))
+    planning.sort(key=lambda row: row["at"])
+
+
+def save(env, report):
+    collect_timings(env)
     for original in (env.root / "A" / EVENTS, env.root / "gateway/logs/routes.log"):
         if original.is_file():
             copyfile(original, report.parent / original.name)
-    try:
-        trace = env.trace.finish(env.root, env.id)
-        require(trace["aligned"] and trace["settled"], "publication exchange mismatch")
-        env.audit()
-    except Exception as error:
-        facts["gatewayFailure"] = type(error).__name__
-        raise
-    finally:
-        with report.open("x", encoding="utf8") as output:
-            json.dump(facts, output, ensure_ascii=False, indent=2)
+    trace = env.trace.finish(env.root, env.id)
+    require(trace["aligned"] and trace["settled"], "publication exchange mismatch")
+    env.audit()
+
+
+def service_digests():
+    return {
+        name: resident.digest((resident.PLATFORM / (name + "-service") / "target" /
+                               (name + "-service-0.1.0-SNAPSHOT.jar")).read_bytes())
+        for name in ("control", "worker", "workbench", "package")
+    }
 
 
 def run_resident(env):
     report = env.tools.output / "resident.json"
     facts = env.facts
+    failures = []
     try:
-        facts["services"] = {
-            name: resident.digest((resident.PLATFORM / (name + "-service") / "target" /
-                                   (name + "-service-0.1.0-SNAPSHOT.jar")).read_bytes())
-            for name in ("control", "worker", "workbench", "package")
-        }
+        facts["services"] = service_digests()
         exercise(env)
     except Exception as error:
+        failures.append(error)
         facts["failure"] = type(error).__name__
         if isinstance(error, resident.service.ApiFailure):
             facts["http"] = [error.status, error.code]
-        raise
     finally:
-        try:
-            collect(env, report)
-        except Exception as error:
-            facts["captureFailure"] = type(error).__name__
-            raise
-        finally:
+        # 现场失败仍要先采原件、再停进程。后续取证异常不能覆盖首个失败，也不能阻止离线算差额。
+        for name, action in (
+            ("captureFailure", lambda: collect(env, report)),
+            ("cleanupFailure", env.close),
+            ("gatewayFailure", lambda: save(env, report)),
+        ):
             try:
-                env.close()
+                action()
             except Exception as error:
-                facts["cleanupFailure"] = type(error).__name__
-                raise
-            finally:
-                save(env, report)
-    print(replay(report.parent, save_ledger=True))
+                facts[name] = type(error).__name__
+                failures.append(error)
+        with report.open("x", encoding="utf8") as output:
+            json.dump(facts, output, ensure_ascii=False, indent=2)
+
+    try:
+        result = replay(report.parent, save_ledger=True)
+    except Exception as error:
+        if failures:
+            raise failures[0] from error
+        raise
+    if failures:
+        raise failures[0]
+    print(result)

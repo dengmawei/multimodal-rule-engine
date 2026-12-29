@@ -253,6 +253,55 @@ def check_expiry(data, expiry):
     )
 
 
+def check_costs(data):
+    """只对成功轮要求完整关账。计算和交付是并行线程，各自的耗时不相加。"""
+    planning = data["planningTimings"]
+    require(planning == sorted(planning, key=lambda row: row["at"]), "planning order")
+    required = {
+        "sampling-plan": ("draftDiscover", "draftResolve", "draftUs", "expandedPairs", "expandedUs"),
+        "sampling-ready": ("graphAndPackagesUs", "sessionUs"),
+        "sampling-recheck": ("readUs", "validationUs", "unpackAndPlanUs"),
+    }
+    require({r["kind"] for r in planning} == required.keys(), "missing planning evidence")
+    plan = data["runtimePlan"]
+    phases = set()
+    for row in planning:
+        require(row["at"] and all(row.get(k, "").isdecimal() for k in required[row["kind"]]), "planning cost")
+        if row["kind"] == "sampling-plan":
+            require((row["revision"], row["plan"]) == (str(plan["graphRevision"]), plan["planFingerprint"]),
+                    "foreign planning result")
+        if row["kind"] == "sampling-recheck":
+            require(row["source"] in ("ISOLATED", "REUSED")
+                    and all(row.get(k) for k in ("approval", "node", "discovery", "content")), "recheck evidence")
+            phases.add(row["phase"])
+    # 仅审核过的固定包记录重验。不把各服务分散的节点记录拼成一次完整规划。
+    require(phases == {"DISCOVER", "RESOLVE"}, "missing recheck phase")
+
+    generations = [data["ready"]] + ([data["restored"]] if data["mode"] == "fault" else [])
+    lanes = {}
+    for view in generations:
+        identity = (view["request"]["value"], view["generation"])
+        lanes[identity] = {("compute",)} | {("delivery", *key) for key in targets(view)}
+    stages = {stage["stageId"] for stage in plan["stages"]}
+    for line in data["timing"]:
+        require(not line.startswith("RESIDENT_FAILED "), "worker failure")
+        if not line.startswith("resident-cost "):
+            continue
+        fields = dict(re.findall(r"(\w+)=([^ ]+)", line))
+        identity = (fields["request"], int(fields["generation"]))
+        key = (fields["lane"],)
+        if fields["lane"] == "delivery":
+            require(fields["partition"] == "p0" and fields["stage"] in stages, "cost stage")
+            key += (fields["target"], fields["revision"])
+        require(
+            key in lanes.get(identity, ()) and fields["sourcePartition"] == "0"
+            and all(fields[k].isdecimal() for k in ("elapsedUs", "calls", "callbackUs")),
+            "foreign or repeated resident cost",
+        )
+        lanes[identity].remove(key)
+    require(not any(lanes.values()), "missing resident cost")
+
+
 def replay(folder, save_ledger=False):
     folder = folder.resolve(strict=True)
     require(folder.is_relative_to(PLATFORM / "target"), "private target required")
@@ -261,11 +310,11 @@ def replay(folder, save_ledger=False):
         return json.loads((folder / name).read_bytes())
 
     data = read("resident.json")
-    raw = read("resident.private.json")
     ledger = {}
     try:
+        raw = read("resident.private.json")
         audit_resident.audit(data, raw, ledger)
-        require(not any(k.endswith("Failure") for k in data), "failed resident round")
+        require("failure" not in data and not any(k.endswith("Failure") for k in data), "failed resident round")
         mode, scenario = data["directoryMode"], data["activation"]["scenario"]
         require(mode in ("local", "hybrid") and scenario in ("PRESSURE", "REALTIME")
                 and data["mode"] in ("normal", "fault"), "foreign scenario")
@@ -280,6 +329,7 @@ def replay(folder, save_ledger=False):
         check_ready(data, data["ready"])
         check_session(data)
         check_ready_logs(data)
+        check_costs(data)
         check_managed(data, routes)
         if data["validity"]:
             check_expiry(data, ledger["expiry"])
@@ -291,16 +341,20 @@ def replay(folder, save_ledger=False):
             ledger["timedHttp"] = audit_resident.timed_http(ledger["rows"])
         raise
     finally:
+        # 只用后端从完整原报建立的分母。未取齐时不按已见目标、计数或计划推造行。
         rows = ledger.get("rows", [])
-        ledger["metrics"] = {k: audit_resident.metric([r for r in rows if r["target"] == k])
-                             for k in sorted({r["target"] for r in rows})}
+        groups = {k: [r for r in rows if r["target"] == k] for k in sorted({r["target"] for r in rows})}
+        ledger["metrics"] = {k: audit_resident.metric(group) for k, group in groups.items()}
+        ledger["gaps"] = {k: audit_resident.gaps(group, ledger["source"]) for k, group in groups.items()}
         if save_ledger:
             with (folder / "proxy-ledger.json").open("x", encoding="utf8") as output:
                 json.dump(ledger, output, indent=2, ensure_ascii=False)
-    return {k: ledger[k] for k in ("reconciled", "metrics", "timedHttp", "expiry") if k in ledger}
+    return {k: ledger[k] for k in ("reconciled", "layout", "metrics", "gaps", "timedHttp", "expiry") if k in ledger}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    print(json.dumps(replay(parser.parse_args().folder)))
+    parser.add_argument("--save-ledger", action="store_true", help="仅补算尚无 proxy-ledger.json 的独占原件目录")
+    args = parser.parse_args()
+    print(json.dumps(replay(args.folder, args.save_ledger)))
