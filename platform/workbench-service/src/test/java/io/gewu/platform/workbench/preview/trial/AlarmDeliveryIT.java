@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 class AlarmDeliveryIT {
   @TempDir Path root;
 
-  private static String directory(String revision, List<String> members) {
+  static String directory(String revision, List<String> members) {
     var fields = new TreeMap<String, Object>();
     AlarmPlan.deliveryContract().fields().forEach((key, field) ->
         fields.put(key, Map.of("type", ((ValueType.Primitive) field.type()).name())));
@@ -36,7 +36,7 @@ class AlarmDeliveryIT {
   }
 
   /** 仅夹具按已保存修订安装只读材料。目标来自该修订的原图，脚本没有任何目标配置。 */
-  private void install(GraphRef ref, PreparedGraphSnapshot draft, String snapshot, TrialReplay.Script script) {
+  static void install(Path root, GraphRef ref, PreparedGraphSnapshot draft, String snapshot, TrialReplay.Script script) {
     var delivery = read(draft.graphJson()).get("alarmDelivery");
     var material = write(Map.of("graphDigest", PackageDigest.ofBytes(draft.graphJson().getBytes(UTF_8)).value(),
         "snapshotDigest", snapshot, "validMillis", 45000,
@@ -50,11 +50,25 @@ class AlarmDeliveryIT {
     }
   }
 
-  @Test void originalAuditAndExplicitDeliveryAreSeparateRevisions() throws Exception {
-    try (var packages = WindowTrialPackages.alarm(root)) {
-      var rows = new WindowTrialRows();
-      var authority = new GraphSaveCoordinator(rows.saves, packages, Clock.systemUTC());
-      var data = ScenarioPlanningTest.temperatureInput(ScenarioForms.Kind.ALARM, packages.digests(), "0");
+  /** 两套用例复用同一受控来源、成员和目录。数据库换池时只重建依赖存储的服务。 */
+  static final class Directory {
+    final ScenarioPlanningTest.WindowInput data;
+    final AtomicReference<String> source;
+    final AtomicReference<String> outputs = new AtomicReference<>(directory("8", List.of("P101", "P102")));
+    final AtomicReference<String> approvals = new AtomicReference<>("[]");
+
+    Directory(WindowTrialPackages packages) throws InterruptedException {
+      data = ScenarioPlanningTest.temperatureInput(ScenarioForms.Kind.ALARM, packages.digests(), "0");
+      var snap = data.snapshot().ref();
+      var grant = new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), "plant", ACTOR.actorId(),
+          "U01", "1", data.digest(), snap.revision().value(), snap.contentDigest().value(),
+          packages.source().digest(), 1, snap.contentDigest().value(), Long.MAX_VALUE);
+      source = new AtomicReference<>(write(List.of(grant)));
+    }
+
+    GraphWorkbenchService workbench(WindowTrialPackages packages, GraphDraftStore drafts, GraphSaveStore saves,
+                                    GraphRunPreparation preparation) {
+      var authority = new GraphSaveCoordinator(saves, packages, Clock.systemUTC());
       var snap = data.snapshot().ref();
       var assets = new GraphPointBindings.Reader() {
         public JsonNode directory(String bearer, Identity space) {
@@ -64,23 +78,30 @@ class AlarmDeliveryIT {
           return AUTH.equals(bearer) && ref.equals(snap) ? data.snapshot() : null;
         }
       };
-      var grant = new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), "plant", ACTOR.actorId(),
-          "U01", "1", data.digest(), snap.revision().value(), snap.contentDigest().value(),
-          packages.source().digest(), 1, snap.contentDigest().value(), Long.MAX_VALUE);
-      var source = new AtomicReference<>(write(List.of(grant)));
       var sources = new WindowSourceDirectory(authority, () -> "[]", source::get, () -> "[]");
-      var members = List.of("P101", "P102");
-      var original = directory("7", members);
-      var current = directory("8", members);
-      var outputs = new AtomicReference<>(original);
-      var approvals = new AtomicReference<>("[]");
-      var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
-      var service = new GraphWorkbenchService(rows.drafts, rows.saves, authority, packages.client,
+      return new GraphWorkbenchService(drafts, saves, authority, packages.client,
           new GraphSemanticAnalyzer(), new StagePlanner(), null, Duration.ofSeconds(75),
           new GraphPointBindings(assets, () -> "", outputs::get), null,
           () -> write(List.of(Map.of("spaceId", "plant", "bindingDigest", data.digest(), "progress", "VERIFIED_MARKER",
               "reliableCutoff", false, "capabilities", WindowTrialPackages.ALARM_CAPS))), Optional.of(sources), null,
           new WindowPublication(() -> "[]", approvals::get, () -> "[]", preparation));
+    }
+  }
+
+  @Test void originalAuditAndExplicitDeliveryAreSeparateRevisions() throws Exception {
+    try (var packages = WindowTrialPackages.alarm(root)) {
+      var rows = new WindowTrialRows();
+      var fixture = new Directory(packages);
+      var data = fixture.data;
+      var snap = data.snapshot().ref();
+      var source = fixture.source;
+      var outputs = fixture.outputs;
+      var current = outputs.get();
+      var original = directory("7", List.of("P101", "P102"));
+      outputs.set(original);
+      var approvals = fixture.approvals;
+      var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
+      var service = fixture.workbench(packages, rows.drafts, rows.saves, preparation);
       var reports = new TrialReplayIT();
       when(reports.permissions.authorizeDebug(AUTH, "plant", true)).thenReturn(ACTOR);
       var catalog = new TrialCatalog(root, preparation, rows.drafts, Optional.of(service));
@@ -102,7 +123,7 @@ class AlarmDeliveryIT {
           reports.revision = draft.revision();
           var ref = new GraphRef("plant", graph.get(), draft.revision());
           if (enrolled.add(ref)) {
-            install(ref, draft.snapshot(), snap.contentDigest().value(), script);
+            install(root, ref, draft.snapshot(), snap.contentDigest().value(), script);
             before.set(draft.snapshot());
             pins.set(Map.copyOf(packages.held));
           }
