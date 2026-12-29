@@ -29,7 +29,7 @@
 3. 以 `PowerSource.connector()` 冻结快照摘要和来源承诺，使用精确包解析回执、已授权快照与目标能力执行 `PowerPlan.power` 和 `PowerPlan.compile`。订阅取 `PowerSource.branches`，目前限单个物理来源分区。每台设备单独推进 STRICT / VERIFIED_MARKER，分支有效期来自积分配置。
 4. Worker 经 `PassiveOperatorLoader` 取材，`EventPackages.powerHost` 复核命令、分区和订阅后绑定受管宿主。分钟通道由 `PowerIngress` 按原位置和逐设备凭据重建接管前缀。宿主按原报恢复采样组、触发身份和来源，以 CLOSE_INTERVAL 先结旧窗。返回值须随分区原批提交。
 
-[双来源功能回归](verify/minute-power.md)记录独立输入与预期。[正式发布与控制签发](verify/minute-power-publication.md)说明原图和预留条件。具备独立授权、可信进度和持久日志时，固定会话可[推进和查证分钟功率原批](verify/minute-power-channel.md)。当前审计终点只证明计算提交，未交付独立目标。
+[双来源功能回归](verify/minute-power.md)记录独立输入与预期。[正式发布与控制签发](verify/minute-power-publication.md)说明原图和预留条件。具备独立授权、可信进度和持久日志时，固定会话可[推进和查证分钟功率原批](verify/minute-power-channel.md)。原审计终点只证明计算提交，始终零外发。新修订可[显式绑定 HTTP 回执目标](verify/power-http-terminal.md)，另行核验[实际交付与原尝试查证](verify/minute-power-http.md)。
 
 ## 计算和交接
 
