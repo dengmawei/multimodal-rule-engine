@@ -1,5 +1,7 @@
 # 正式服务候选联验记录
 
+新增 [同组四服务五图六次运行与独立试算](assembly.md)，对应合并候选 `c3e93f38`。下文保留原轮次、失败和适用范围。
+
 基线为 origin/main 的 84d72325f7fc3bacd380b3ab6f8ef49f317ab24d。按 [复跑入口](README.md) 逐次重建隔离环境。交付分支 dengmawei/m3-c103-service-smoke。版本按下表区分，证据版本可用 git log -1 -- platform/docs/managed-services/samples 回读。此处没有写入主线，主线集成提交与回归由集成端补录。
 
 | 直接前置 | 使用位置与核对内容 |

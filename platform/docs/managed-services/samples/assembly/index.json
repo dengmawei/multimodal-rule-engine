@@ -1,0 +1,151 @@
+{
+  "merge": "c3e93f381a1938a58dc85ef8e27e890b50784dec",
+  "parents": [
+    "eaa0c91399e74c3b6274432f3d1b1cf483a0e38d",
+    "c5ba48ea4818bbac46a87b6e891a3c037337de64"
+  ],
+  "tree": "8958625442a4869c91539cadee784b526e67b035",
+  "product": "6dc515f7a0163679da8509f65e33938793141cd2",
+  "jars": {
+    "package-service": "0e441571199ecb34281d105fbf9aac5fc4f0bf6ecb91f97813fed764370d07e7",
+    "worker-service": "183d684c1c028291a2332317f07b3149094dda317f7551c7fa917c85e859435f",
+    "control-service": "aa05c430bf6829330a54f504a97156d72524bd6d940e223ad5c70d9c86d48322",
+    "workbench-service": "2f7e8d85604071e701d368101eeac2447d320f97650790e57dc25f2949f20ab5"
+  },
+  "liveSha256": "2f5972a07c205a741d882c0522bdb4d9c1e6fbe5d1fba1679d49e1ca14abb47e",
+  "computeParent": {
+    "operationId": "run-adb0f3ba-739a-483f-a408-85b27a003113",
+    "runScope": "run-adb0f3ba-739a-483f-a408-85b27a003113",
+    "graphId": "f697f533-99f1-4a3c-9b12-9c2c9a67544b",
+    "title": "f697f533-99f1-4a3c-9b12-9c2c9a67544b",
+    "groupId": "G1",
+    "version": "V1",
+    "latestVersion": "V1",
+    "ownerEpoch": "1",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "observedAt": "2026-12-28T17:39:45.533294600Z",
+    "actions": [
+      "STOP"
+    ],
+    "calculation": "INTERRUPTED",
+    "cause": "MANAGED_INTERRUPTED",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "changes": [],
+    "history": [],
+    "nodes": [],
+    "edges": [],
+    "members": [],
+    "queues": [],
+    "sources": [],
+    "deliveries": [],
+    "frames": [],
+    "recovery": [],
+    "graphRevision": "1",
+    "planFingerprint": "sha256:813bfb62461e78c4d4c4a4a22982d88ccfce151859dbd0d488fa4f841b5b512b",
+    "managedRevision": "2"
+  },
+  "runs": {
+    "realtime": {
+      "graph": "f697f533-99f1-4a3c-9b12-9c2c9a67544b",
+      "round": "f8c95acf61aa",
+      "operation": "run-adb0f3ba-739a-483f-a408-85b27a003113",
+      "commits": [
+        4,
+        4,
+        4,
+        3
+      ],
+      "source": "stage-live.json#compute5",
+      "firstObservedWaitMs": 70
+    },
+    "window": {
+      "round": "f65cc0591706",
+      "graph": "e7eee8e5-2eb7-4cd8-983d-5cad2d01e8f6",
+      "operation": "run-a784642a-55ca-4a66-bd10-02ab480efaa7",
+      "commits": [
+        6,
+        6,
+        2
+      ],
+      "sha256": "be1dece0676bf0f0943be625e88e06aa05e3d41d44d9ebf818bd6b4c22388728"
+    },
+    "alarm": {
+      "round": "a66c5879867e",
+      "graph": "b3eac0c3-1636-4b4f-b343-b106078a70a4",
+      "operation": "run-9065f447-7f28-40d9-a650-13da6bd00e93",
+      "commits": [
+        37,
+        11,
+        11,
+        11,
+        11
+      ],
+      "sha256": "c75e498a94eb7f15d3bffe5184dc04def0761cba7008ad260b5f3ae878e75330"
+    },
+    "meter": {
+      "round": "616975f7b1d0",
+      "graph": "61b0387c-415e-4074-90bc-e86f4f5f18ac",
+      "operation": "run-0d937dad-4664-47d4-97fd-cfe604f71923",
+      "commits": [
+        9,
+        9,
+        13,
+        11
+      ],
+      "sha256": "11fec8f499e408884051eb9028c2199e4e54617b9f7ab712661233b93c9fb273"
+    },
+    "meter_timely": {
+      "round": "04a2d66a46c3",
+      "graph": "78e48db6-cc54-4543-80e0-d88cdb28e067",
+      "operation": "run-5c08f59a-cd17-49ca-baf0-bf793bae08b5",
+      "commits": [
+        5,
+        5,
+        7,
+        7
+      ],
+      "sha256": "ea73858dfe0a46baf07bddbf94e02ada826d8200d1212ad8971fa13c6e37cf1e"
+    },
+    "pressure": {
+      "round": "2a71decceaca",
+      "graph": "470b5557-b64b-42d9-a60b-97491d0cfec9",
+      "operation": "run-782c2fd0-5e4b-4350-a0b0-a114ee394b51",
+      "commits": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "sha256": "b813b2ba1c4ab0ef544a4aad438f40d166909f2a32f2738443f0aa6787d05d95",
+      "targetElapsedNanos": {
+        "A": 334511900,
+        "dp": 710804300
+      }
+    }
+  },
+  "configSource": "joint/build.json#configSha256",
+  "previousBuildSha256": "2065cbf5a3adfd4b6f28ffd56f07592e1ebb6641305be5d39ecd93ed58b5dcbf",
+  "acceptance": {
+    "sampling_services": "681cffd9bc3d55ddb56a14601fe5e8580fe50fa4f608efe9deb0db7c3379bb69",
+    "window_services": "aa579a146f0298542bbf23ffe62ab837f50fc642537982084af582bc3effc6d7",
+    "alarm_services": "71fec7535a7998338817bedf0fcc25e54897c27e1f19e50234c6fe346b9d9ad6",
+    "meter_services": "11ee5991111c329d3db4ca2ed4d8c81d2484b297016ad1d7e9e754c19c4d33ee",
+    "managed_services": "60595252d8661d62d1b1276da86ade1b9f5f31779397dac3268e4549f63eb3f4",
+    "storage": "380eb657ea64411b4c13b9546587930403477b3fca087eb1f23d6c9ae7bac170"
+  },
+  "archiveDDL": "9242efb7a7afedf2685c524f7db295e820931196aacd800e4d272eca085fd886",
+  "meterProxyJars": {
+    "package-service": "1eadd592cfa70fd217780d3665e26463ff549b8d3deaf5329e3f9185b10b4f9f",
+    "worker-service": "da63289adcf3b80bc81cf4a36a4ed7ac02aa30c69a021ca6242bbc6358091acf",
+    "control-service": "de1a2537deef250d0bcf0eb78f028ebe86482aa3549f8237408a98bfebad46cc",
+    "workbench-service": "e6a7e0d38048eee4aaea698dfb580a90cf14511d81564df67d8e086bfbe44fd7"
+  },
+  "trial": {
+    "round": "e40d13faffb2",
+    "graph": "a448f4c2-7747-458e-b0fc-5b41ded35436",
+    "sha256": "b81cc657826b9467c1263e6bf0f0f0d49426ca45a4707d367a69f0a02942c843"
+  }
+}
