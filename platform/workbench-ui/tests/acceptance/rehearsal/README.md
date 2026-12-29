@@ -33,6 +33,8 @@ java -cp 'contracts/target/classes;execution-plan/target/classes' "$dir/ChannelA
 
 各命令逐一检查退出码，任一步失败保留原件，处理后用新目录复跑。`handoff.mjs` 不带参数时只复算旧索引，旧六路径当版实机另按 [joint.md](../proxy-review/joint.md) 逐模式执行四链。C96 复算使用原先的协议、分区与目标。
 
+旧链使用仓库外本轮独占的 `$private`。保留两种模式各自的 batch、transfer、subscriptions、diagnosis 完整目录。失败复测不得在旧目录上覆盖，按 joint.md 选择同一制品下完整成功轮。十格复算后另执行 `& $py -B -X utf8 "$dir/legacy.py" $private $out`。此命令比对原始部署、目录身份、Nginx 状态、原命令及各链关键业务读数，核对与十格相同的四服务和页面入口，在新文件 legacy.json 留摘录和原件摘要。不会自动判定其他专项、录像解码或人工体验通过。
+
 ~~~powershell
 foreach ($mode in 'local','hybrid') {
   foreach ($scenario in 'PRESSURE','REALTIME','WINDOW','ALARM','METER') {

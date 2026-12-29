@@ -1,0 +1,30 @@
+{
+  "local": {
+    "stage": "transfer-reverse",
+    "expected": "4 · 仅更新状态",
+    "observed": "Received string:    \"版本交接已交接 V3 → V4 展开运维详情回退版本 · V4 → V3 · 移除目标 B上游依赖与状态格式兼容。保留已提交的状态",
+    "version": "V4",
+    "ownerEpoch": "5",
+    "sha256": {
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "3d5413ca8e83001630cb395cf639e25c20f2aac769371b6c3bb850ab3429efa6",
+      "failure-transfer-reverse.png": "8de5e8d729a155ada23e1ff769f19aa2f47f3596c7eb2b7c9a0288c158fa7ee4",
+      "transfer-again.json": "d51db3608052ca3fb560628ada33c30a69f722183be6cb0abf530dd0ef409747",
+      "transfer-reverse.webm": "6d1b28ddef58ea6c79a8a301ce59d5921bebb6a5a9ce7c6788433f7fb68b5385"
+    }
+  },
+  "hybrid": {
+    "stage": "transfer-reverse",
+    "expected": "4 · 仅更新状态",
+    "observed": "Received string:    \"版本交接已交接 V3 → V4 展开运维详情回退版本 · V4 → V3 · 移除目标 B上游依赖与状态格式兼容。保留已提交的状态",
+    "version": "V4",
+    "ownerEpoch": "5",
+    "sha256": {
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "ed14c3f0905b74f10bd7eb7aedeb0684b742cbdf00abef3aafcda24a230bf72a",
+      "failure-transfer-reverse.png": "6bf6e2821836e0ad66f23b1e8faa1c7a3e01ffa100bc4bc784957518c457c11e",
+      "transfer-again.json": "1683b90b951ecf505fca0d5a8996c0ba2008857f2f7a954ffc400d8e2dc678f9",
+      "transfer-reverse.webm": "d37f8fcf28ab550f44d1498e5f67b96a8f3095c8311b5d4b70f0d294a3ef6554"
+    }
+  }
+}
