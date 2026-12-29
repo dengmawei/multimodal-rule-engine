@@ -14,6 +14,7 @@ from fixture import Environment, HOST, PLATFORM, check, digest, write
 from storage import start_mysql
 from upgrade_rehearsal import apply
 from samples import PENDING, RowMismatch, insert, legacy, verify
+import alarm_delivery
 
 # M2 b47cce4 末版、当前末版、当前表数。新增迁移必须先补齐旧数据及回退预期。
 BOUNDARIES = {
@@ -31,10 +32,12 @@ M2_DDL = {
 }
 
 
-def migrations(role):
+def migrations(role, *, stage=None):
     folder = PLATFORM / (role + "-service") / "src/main/resources/db/migration"
     files = sorted(folder.glob("*.sql"))
-    check(len(files) == BOUNDARIES[role][1] and all(
+    if role == "control":
+        files = alarm_delivery.control_paths(files, stage=stage)
+    check((role == "control" or len(files) == BOUNDARIES[role][1]) and all(
         path.name.startswith(f"V{i:03}__") for i, path in enumerate(files, 1)), "migration sequence: " + role)
     original = files[:BOUNDARIES[role][0]]
     fingerprint = digest(b"".join((p.name + "\0" + p.read_text(encoding="utf-8") + "\0").encode()
@@ -124,9 +127,11 @@ def check_protection(cursor, role):
         raise AssertionError("duplicate trial accepted")
 
 
-def exercise(cursor, backups, role):
+def exercise(cursor, backups, role, paths):
     end, _, tables = BOUNDARIES[role]
-    paths = migrations(role)
+    alarm = role == "control" and len(paths) == 48
+    if alarm:
+        tables = 80
     changes = paths[end:]
     source = role + "_source"
     create(cursor, source)
@@ -139,7 +144,14 @@ def exercise(cursor, backups, role):
 
     verify(cursor, role, upgraded=False)
     before = backups.capture(cursor, source)
-    apply(cursor, changes)
+    details = {}
+    if alarm:
+        apply(cursor, changes[:-1])
+        verify(cursor, role, upgraded=True)
+        details["alarmDelivery"] = alarm_delivery.exercise(cursor, backups, source, paths[-1])
+        apply(cursor, changes[-1:])
+    else:
+        apply(cursor, changes)
     verify(cursor, role, upgraded=True)
     cursor.execute("SELECT COUNT(*), SUM(engine='InnoDB') FROM information_schema.tables "
                    "WHERE table_schema=DATABASE()")
@@ -179,10 +191,13 @@ def exercise(cursor, backups, role):
     return dict(m2=end, migrations=[path.name for path in changes], tables=tables,
                 legacyRows=len(seeds), before=before[1], upgraded=upgraded[1], retained=retained[1],
                 replay=behavior, restoredBoth=True, repeatFromBackup=repeated,
-                staleBackupRejectedFor=PENDING[role][0], **({"guard": protection} if protection else {}))
+                staleBackupRejectedFor=PENDING[role][0], **details, **({"guard": protection} if protection else {}))
 
 
 def run(env):
+    # 先固定全部输入再初始化临时实例。外部版本只接受指定提交，绝不向仓库迁移目录写入。
+    stage = env.root if env.tools.control_revision else None
+    plans = {role: migrations(role, stage=stage) for role in BOUNDARIES}
     number, password, connect = start_mysql(env)
     backups = Backups(env, number, password)
     with connect("root", password) as db, db.cursor() as cursor:
@@ -190,12 +205,19 @@ def run(env):
         version, directory = cursor.fetchone()
         check(version.startswith("8.0.") and Path(directory).samefile(env.root / "mysql"),
               "expected private MySQL 8.0")
-        return {"mysql": version, "schemas": {role: exercise(cursor, backups, role) for role in BOUNDARIES}}
+        report = {"mysql": version, "schemas": {role: exercise(cursor, backups, role, paths)
+                                                for role, paths in plans.items()}}
+        if len(plans["control"]) == 48:
+            report["controlInput"] = dict(source=env.tools.control_revision or "local",
+                                          prefix=alarm_delivery.PREFIX_SHA256, migration=alarm_delivery.SHA256)
+        return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mysql", required=True, type=lambda value: Path(value).resolve(strict=True))
+    parser.add_argument("--control-revision", choices=[alarm_delivery.REVISION],
+                        help="只从这个已核提交读取 V048。省略时严格核对本地迁移目录与已跟踪版本。")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="management-upgrade-") as root:
         lab = Environment(Path(root), args)
