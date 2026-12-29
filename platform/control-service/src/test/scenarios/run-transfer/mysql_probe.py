@@ -121,28 +121,40 @@ def prepare_lease(root, dependencies):
     return work, args
 
 
-def run_lease(env, work, args):
+def prepare_alarm(root, dependencies):
+    # 本模式只接入本次编译的控制模块，不能借 Worker 测试类或旧报告提供控制端原件。
+    entries = [service / "target/test-classes", service / "target/classes"]
+    entries.extend(Path(item) for item in Path(dependencies).read_text(encoding="utf-8").strip().split(os.pathsep))
+    if any(not entry.is_absolute() or not entry.exists() for entry in entries):
+        raise RuntimeError("current control test classpath required")
+    cp = os.pathsep.join(entry.as_posix() for entry in entries)
+    args = root / "alarm.args"
+    args.write_text(f'-cp "{cp}"', encoding="utf-8")
+    return args
+
+
+def run_probe(env, work, args, case, prefix):
     # 只转发本探针的合成证据。异常只保留类型和用例位置，不转发运行配置或授权原件。
-    case = "io.gewu.platform.worker.commit.DeliveryLeaseRecovery"
     child = subprocess.run(["java", "-Xmx256m", "-Dfile.encoding=UTF-8", "@" + str(args), case],
                            cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines = child.stdout.decode("utf-8", errors="replace").splitlines()
     for line in lines:
-        if re.fullmatch(r"lease [a-zA-Z0-9,._:= -]+", line):
+        if re.fullmatch(prefix + r" [a-zA-Z0-9,._:= -]+", line):
             print(line, flush=True)
-    if child.returncode or lines.count("lease verified") != 1:
+    if child.returncode or lines.count(prefix + " verified") != 1:
         for line in lines:
-            location = re.search(r"DeliveryLease(?:Probe|Recovery)\.java:\d+", line)
+            location = re.search(r"(?:DeliveryLease(?:Probe|Recovery)|AlarmLedgerMysqlProbe|AlarmMysqlSample)\.java:\d+", line)
             failure = re.search(r"\b[A-Za-z]+(?:Exception|Error)\b", line)
             if location or failure:
-                print("lease failure", (location or failure).group())
-        raise RuntimeError("delivery lease verification incomplete")
+                print(prefix, "failure", (location or failure).group())
+        raise RuntimeError(prefix + " verification incomplete")
 
 
 lease = len(sys.argv) == 4 and sys.argv[1] == "--delivery-lease"
-if not lease and sys.argv[1:] not in ([], ["--worker"], ["--partition-restart"], ["--partition-interrupt"]):
+alarm = len(sys.argv) == 3 and sys.argv[1] == "--alarm-ledger"
+if not (lease or alarm) and sys.argv[1:] not in ([], ["--worker"], ["--partition-restart"], ["--partition-interrupt"]):
     raise ValueError("expected no arguments, --worker, --partition-restart, --partition-interrupt "
-                     "or --delivery-lease CONTROL_DEPS WORKER_DEPS")
+                     "--alarm-ledger CONTROL_DEPS or --delivery-lease CONTROL_DEPS WORKER_DEPS")
 with_worker = sys.argv[1:] == ["--worker"]
 restart = sys.argv[1:] == ["--partition-restart"]
 interrupt = sys.argv[1:] == ["--partition-interrupt"]
@@ -156,18 +168,20 @@ with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
     port = listener.getsockname()[1]
 
-parent = (service.parent if lease else service) / "target"
+parent = (service.parent if lease or alarm else service) / "target"
 parent.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=parent) as temp:
     root = Path(temp)
     if lease:
         work, args = prepare_lease(root, sys.argv[2:])
+    elif alarm:
+        args = prepare_alarm(root, sys.argv[2])
     secret = secrets.token_hex(24)
     admin_secret = secrets.token_hex(24)
     command = [server, "--no-defaults", "--no-monitor", "--mysqlx=OFF", "--console",
                "--innodb-buffer-pool-size=64M", f"--basedir={server.parents[1]}",
                f"--datadir={root / 'data'}"]
-    if restart or interrupt or lease:
+    if restart or interrupt or lease or alarm:
         command.extend([f"--tmpdir={root}", "--secure-file-priv=NULL"])
     subprocess.run(command + ["--initialize-insecure"], check=True)
     init = root / "init.sql"
@@ -188,8 +202,12 @@ with tempfile.TemporaryDirectory(dir=parent) as temp:
         subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
                        input=ddl.with_name("V047__managed_partition_authority.sql").read_bytes(), check=True)
         env = dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret)
-        if lease:
-            run_lease(env, work, args)
+        if alarm:
+            subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
+                           input=ddl.with_name("V048__managed_alarm_delivery.sql").read_bytes(), check=True)
+            run_probe(env, root, args, "io.gewu.platform.control.application.AlarmLedgerMysqlProbe", "alarm")
+        elif lease:
+            run_probe(env, work, args, "io.gewu.platform.worker.commit.DeliveryLeaseRecovery", "lease")
         elif interrupt:
             identity = (root / "data/auto.cnf").read_bytes()
             partition_restart(env, root, ("register", "before-commit", "verify-rollback", "after-commit"))

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.application.AlarmLedgerMysqlProbe$Rows">
+  <!-- 第二条连接只尝试锁同一运行行，不靠等待时长猜测锁是否存在。 -->
+  <select id="available" resultType="string" useCache="false" flushCache="true">
+    SELECT run_id FROM managed_run_control
+    WHERE space_id=#{scope.space.value} AND run_id=#{scope.run.value} AND rule_id=#{scope.rules.value}
+    FOR UPDATE SKIP LOCKED
+  </select>
+</mapper>
