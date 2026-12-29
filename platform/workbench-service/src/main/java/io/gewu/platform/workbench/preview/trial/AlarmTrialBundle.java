@@ -27,7 +27,8 @@ final class AlarmTrialBundle {
       ScenarioWindowSource.Checked checked, GraphRunPreparation preparation, String raw) {
     var input = GraphDocuments.decode(raw, Inputs.class);
     var digest = PackageDigest.ofBytes(draft.graphJson().getBytes(UTF_8));
-    var snapshot = checked.snapshot;
+    if (!(checked.snapshot instanceof AssetBindingSnapshot snapshot))
+      throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
     var ref = snapshot.ref();
     require(input.graphDigest().equals(digest.value()) && input.snapshotDigest().equals(ref.contentDigest().value())
         && input.validMillis() > 0 && !input.scripts().isEmpty(), "TRIAL_LAYOUT_MISMATCH");
