@@ -62,7 +62,7 @@ function repair(index,row){
 function apply(){
   if(blocked.value||invalid.value)return;
   try{
-    const next=withTargets(editor,port.value,items.value,directory.value);
+    const next=withTargets(editor,port.value,items.value,directory.value,snapshot.graph);
     emit('apply',{snapshot,analysis:props.analysis,editor:next});
   }catch(e){error.value=e.message;}
 }

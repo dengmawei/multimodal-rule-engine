@@ -1,6 +1,8 @@
 package io.gewu.platform.plan;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.json.PlanningFingerprint;
+import io.gewu.platform.json.WorkbenchMessages;
 import io.gewu.platform.plan.OperatorPlanAdmission.*;
 import java.util.*;
 
@@ -11,6 +13,51 @@ public record AlarmAdmission(Map<String, SamplingAdmission.Receipt> receipts) {
   public Compiled compile(ExecutionPlan plan, AssetBindingSnapshot snapshot, Target target,
                           SamplingAdmission.Capacity capacity) {
     AlarmPlan.verify(plan);
+    var input = prepare(plan, snapshot, target, capacity);
+    return OperatorPlanAdmission.compile(plan, input.proofs(), target, input.assets(), input.request(),
+        PartitionPlanner.Strategy.STABLE);
+  }
+
+  /** 旁路保留在原计划中。隔离回放只能读取本次校验结果，不产生正式准入或交付授权。 */
+  public static final class IsolatedAlarm implements PlanView {
+    private final Identity space;
+    private final ExecutionPlan graph;
+    private final LogicalPartitionPlan partitions;
+    private final PackageDigest fingerprint;
+    private final List<Detail> details;
+
+    private IsolatedAlarm(Identity space, ExecutionPlan graph, Validation verified) {
+      this.space = space;
+      this.graph = graph;
+      partitions = verified.partitions();
+      fingerprint = PlanningFingerprint.of("isolated-alarm-admission-v1", verified.basis());
+      details = verified.details();
+    }
+
+    public Identity space() { return space; }
+    public ExecutionPlan graph() { return graph; }
+    public LogicalPartitionPlan partitions() { return partitions; }
+    public PackageDigest fingerprint() { return fingerprint; }
+    public WorkbenchMessages.Plan preview(WorkbenchMessages.GraphRef ref, String previewId, long editSequence,
+                                          Identity node, String snapshotId) {
+      return OperatorPlanAdmission.explain(this, details, ref, previewId, editSequence, node, snapshotId);
+    }
+  }
+
+  public IsolatedAlarm compileIsolated(ExecutionPlan plan, AssetBindingSnapshot snapshot, Target target,
+                                       SamplingAdmission.Capacity capacity) {
+    AlarmPlan.verifyStored(plan);
+    if (plan.alarmDelivery() == null) throw new IllegalArgumentException("ALARM_DELIVERY_REQUIRED");
+    var input = prepare(plan, snapshot, target, capacity);
+    var verified = OperatorPlanAdmission.validate(plan, input.proofs(), target, input.assets(), input.request(),
+        PartitionPlanner.Strategy.STABLE);
+    return new IsolatedAlarm(input.assets().access().spaceId(), plan, verified);
+  }
+
+  private record Inputs(Map<Identity, Proof> proofs, Assets assets, PartitionPlanner.Request request) {}
+
+  private Inputs prepare(ExecutionPlan plan, AssetBindingSnapshot snapshot, Target target,
+                         SamplingAdmission.Capacity capacity) {
     GroupTemperatureSnapshot.requireSource(snapshot);
     var ref = snapshot.ref();
     if (!plan.nodes().get(0).connector().descriptorDigest().equals(ref.contentDigest())
@@ -39,6 +86,6 @@ public record AlarmAdmission(Map<String, SamplingAdmission.Receipt> receipts) {
         capacity.computeConcurrency(), capacity.commitConcurrency(), stages, exchanges);
     var assets = new Assets(new AssetResourceRef.ReadScope(ref.spaceId(), Set.of()), Map.of(),
         Map.of(ref.contentDigest(), snapshot));
-    return OperatorPlanAdmission.compile(plan, proofs, target, assets, request, PartitionPlanner.Strategy.STABLE);
+    return new Inputs(proofs, assets, request);
   }
 }

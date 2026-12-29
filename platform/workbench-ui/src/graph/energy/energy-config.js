@@ -1,4 +1,5 @@
 import {configForPage} from '../configuration-wire.js';
+import {validAttachment} from '../scenario-plan.js';
 import {checkTotal} from '../../assets/metering-scope.js';
 import {calendarKind,scopeKind,meteringResources} from '../../assets/metering-resources.js';
 import {requireField} from '../../assets/resource-fields.js';
@@ -9,7 +10,7 @@ const operators={
   METER:{delta:'gewu.industrial.meter-delta',shift:report,day:report},
   POWER:{integral:'gewu.industrial.power-integral'}
 };
-export const names={delta:'表计差值',shift:'班报',day:'自然日报',integral:'功率积分'};
+export const names={source:'工作台来源',delta:'表计差值',shift:'班报',day:'自然日报',integral:'功率积分'};
 export const labels={maxGapMillis:'最大可比间隔',shiftWait:'班报截止延迟',dayWait:'日报截止延迟',
   periodMillis:'固定周期',offsetMillis:'纪元偏移',validForMillis:'采样有效期'};
 
@@ -29,22 +30,27 @@ export function energyBinding(panel){
   const roster=new Set(members);
   if(points.some(p=>!p||!roster.has(p.member)||p.stream?.spaceId!==base.space||
       p.unit!==(meter?'kWh':'kW')||p.role!==(meter?'reading':'power')))return null;
-  if(graph.nodes.length!==Object.keys(types).length||graph.terminals?.length)return null;
+  const attached=validAttachment(selection.kind,graph,scope);
+  if(!attached&&(graph.nodes.length!==Object.keys(types).length||graph.terminals?.length))return null;
   const configs={};
   try{
     for(const node of graph.nodes){
       const id=node.nodeId;
-      if(!Object.hasOwn(types,id)||node.operatorType!==types[id]||configs[id])return null;
       const resolved=analysis.nodes?.find(n=>n.nodeId===id);
       if(!resolved||resolved.packageDigest!==node.packageDigest||resolved.catalogGeneration!==node.catalogGeneration||
-          !resolved.validationAttempt||clocks?.[id]!==(types[id]===report?'RUNTIME_CLOCK':'EVENT_TIME'))return null;
+          !resolved.validationAttempt)return null;
+      // 来源包同样需要本次解析证明，但其配置归工作台，不参与计量业务参数编辑。
+      if(attached&&id==='source')continue;
+      if(!Object.hasOwn(types,id)||node.operatorType!==types[id]||configs[id]||
+          clocks?.[id]!==(types[id]===report?'RUNTIME_CLOCK':'EVENT_TIME'))return null;
       const c=configForPage(node.configJson);
       if(c.direction!=='IMPORT'||c.field!==(meter?'reading':'power'))return null;
       configs[id]=c;
     }
     if(!meter){
+      if(attached&&canonicalWireValue(scope.targets)!==canonicalWireValue(scenario.targets))return null;
       if(calendar!==null||scenario.calendar!==null||selection.scopeId!==null||selection.scopeVersion!==null||
-          graph.edges.length||periods?.length!==0)return null;
+          graph.edges.length!==(attached?1:0)||periods?.length!==0)return null;
       return configs;
     }
 
@@ -54,7 +60,7 @@ export function energyBinding(panel){
     revision(calendar.publishedVersion);
     if(calendar.spaceId!==base.space||calendar.origin!=='ASSET_INHERITED'||
         canonicalWireValue(calendar)!==canonicalWireValue(scenario.calendar)||
-        !periods?.length||graph.edges.length!==2||configs.delta.multiplierOwner!=='SOURCE')return null;
+        !periods?.length||graph.edges.length!==(attached?3:2)||configs.delta.multiplierOwner!=='SOURCE')return null;
     for(const [id,c] of Object.entries(configs)){
       if(c.spaceId!==base.space||c.scopeId!==selection.scopeId||c.scopeVersion!==selection.scopeVersion||
           c.unit!=='kWh')return null;

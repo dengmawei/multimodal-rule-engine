@@ -63,7 +63,25 @@ export function writeTemplateDraft(client, space, input, checking) {
     check(sameRevision(row,{...input,spaceId:space}) && row.requestId === input.requestId &&
       row.reviewId === input.reviewId && row.reportId === input.reportId && row.state === 'DRAFT');
     identity(row.templateId);
-    revision(row.revision);
+    check(row.revision === '0');
+    return row;
+  });
+}
+
+// 首次发布只允许把这张草稿登记为新目录项。原图、报告与现场绑定都不进入发布请求。
+export function publishNewTemplate(client, space, draft, requestId, checking) {
+  check(draft.spaceId === space && draft.state === 'DRAFT' && draft.revision === '0');
+  const base = '/api/workbench/spaces/' + identity(space);
+  const templateId = identity(draft.templateId);
+  identity(requestId);
+  const call = checking
+    ? client.call(base + '/scenario-publish-requests/' + requestId)
+    : client.call(base + '/scenario-template-drafts/' + templateId + '/publish', 'POST',
+      {requestId,templateId,currentRevision:draft.revision});
+  return client.checked(call, row => {
+    exactFields(row, ['spaceId','requestId','templateId','revision','state']);
+    check(row.spaceId === space && row.requestId === requestId && row.templateId === templateId &&
+      row.state === 'ACTIVE' && row.revision === '1');
     return row;
   });
 }

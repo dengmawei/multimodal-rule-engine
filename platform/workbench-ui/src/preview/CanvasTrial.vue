@@ -3,7 +3,9 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {draftRevision} from '../graph/form-model.js';
 import {openSavedTrial,savedTrialPlan} from './saved-trial.js';
 import {createTrialSession} from './trial-session.js';
-import {windowMaterial} from './window-script.js';
+import {scenarioMaterial} from './window-script.js';
+import {powerAttachment} from '../graph/energy/power-target.js';
+import {alarmAttachment} from '../graph/alarm/delivery.js';
 import IsolatedTrial from './IsolatedTrial.vue';
 
 const props=defineProps({state:Object,space:String,client:Object,active:Boolean});
@@ -12,7 +14,10 @@ const base=computed(()=>draftRevision(props.space,props.state));
 const ready=computed(()=>{
   const s=props.state;
   return props.active&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
-    &&s.scenario?.status==='PRECHECKED'&&s.scenario.kind==='WINDOW'
+    &&(!Object.hasOwn(s.draft.graph,'alarmDelivery')||s.scenario?.kind==='ALARM'
+      &&alarmAttachment(s.draft.graph,s.draft.editor.scenarioPlan))
+    &&s.scenario?.status==='PRECHECKED'&&(['WINDOW','ALARM','METER'].includes(s.scenario.kind)
+      ||s.scenario.kind==='POWER'&&powerAttachment(s.draft.graph,s.draft.editor.scenarioPlan))
     &&s.analysis?.status==='PARTIAL'&&!s.analysis.plan;
 });
 const missing=computed(()=>props.state.analysis?.diagnostics?.find(d=>d.code==='SCENARIO_TRIAL_SOURCE_REQUIRED'));
@@ -58,7 +63,7 @@ async function verify(file){
       if(!signal.aborted)plan.value=result;
       return;
     }
-    const material=await windowMaterial(file,approved.plan,state.draft.graph,state.scenario);
+    const material=await scenarioMaterial(file,approved.plan,state.draft.graph,state.scenario,state.draft.editor.scenarioPlan);
     if(signal.aborted)return;
     const context={base:revision,saved:true,authorized:true};
     const service=await openSavedTrial({client,context,material,signal});
@@ -72,7 +77,9 @@ async function verify(file){
   }catch(e){
     if(signal.aborted)return;
     if([401,403].includes(e.status))return denied();
-    if(e.status===409)error.value='隔离准入被拒绝（409 · '+e.code+'），请核对来源、修订和离线材料。';
+    if(e.code==='GRAPH_PLAN_NOT_VALID'&&state.scenario?.kind==='POWER')
+      error.value='当前修订缺少功率隔离试算依据。请按分钟配置重新保存并核验，发布依据不能用于试算。';
+    else if(e.status===409)error.value='隔离准入被拒绝（409 · '+e.code+'），请核对来源、修订和离线材料。';
     else if(e.status||!file)error.value='隔离计划未能核验，请检查接口与当前修订。';
     else error.value='脚本格式、来源或计划与当前修订不匹配，未提交。';
   }finally{
@@ -87,7 +94,8 @@ function load(event){
 </script>
 
 <template>
-  <section class="canvas-trial" aria-label="同窗隔离核验">
+  <section class="canvas-trial" :aria-label="({ALARM:'告警与计数隔离核验',METER:'表计班次与自然日隔离核验',
+      POWER:'功率分钟积分隔离核验'})[state.draft.editor.scenarioPlan.selection.kind]??'同窗隔离核验'">
     <header>
       <strong>隔离试算 · 修订 {{base.revision}}</strong>
       <button class="secondary" :disabled="!ready||busy||pending" @click="verify(null)">核验隔离计划</button>
@@ -95,6 +103,8 @@ function load(event){
       <span v-else-if="!ready">请保存草稿并完成当前修订的场景预检。</span>
     </header>
     <p v-if="error" role="alert">{{error}}</p>
+    <p v-if="state.draft.graph.alarmDelivery">保留告警目标、事件映射和计数审计，仅收集隔离结果，不发送 HTTP 请求。当前不可正式运行。</p>
+    <p v-if="state.scenario?.kind==='POWER'">仅回放带工作台来源的分钟积分图。按设备分别核对可信进度，保留原终点，只收集试算结果，不向 HTTP 发送。</p>
     <button v-if="missing" class="text-button" @click="$emit('locate',{nodeId:missing.nodeId,focusPort:missing.portId})">
       缺少受信来源 · 定位 {{missing.nodeId}} / {{missing.portId}}　{{missing.fieldPath}}
     </button>

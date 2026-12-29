@@ -22,9 +22,9 @@ import static io.gewu.platform.workbench.graph.application.GraphDocuments.write;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 仅接纳本次构建的三个测试制品。目录和用途存在内存中，验证和两阶段规划都在 SDK 子进程完成。 */
+/** 仅接纳本次构建的场景制品。目录和用途存在内存中，验证和两阶段规划都在 SDK 子进程完成。 */
 final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
-  private static final Identity SPACE = new Identity("plant");
+  private final GraphActor actor;
   private static final String SERVICE = "s".repeat(40);
   private static final Duration LIMIT = Duration.ofSeconds(20);
   private final Path root;
@@ -33,6 +33,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   private final HttpServer server;
   final HttpPackagePlanningClient client;
   private final Map<String, Installed> installed = new TreeMap<>();
+  private final Map<String, PortShape> fixedPorts = new HashMap<>();
   private final Map<String, Discovery> discoveries = new HashMap<>();
   final Map<String, TrialCatalog.ProofPair> proofs = new ConcurrentHashMap<>();
   final Map<String, GraphReferenceProof> held = new HashMap<>();
@@ -48,15 +49,58 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory) throws Exception {
+    this(root, installedSource, powerDirectory, null);
+  }
+
+  static WindowTrialPackages alarm(Path root) throws Exception {
+    return new WindowTrialPackages(root, true, null, ScenarioForms.Kind.ALARM);
+  }
+
+  static WindowTrialPackages meter(Path root) throws Exception {
+    return new WindowTrialPackages(root, true, null, ScenarioForms.Kind.METER);
+  }
+
+  static WindowTrialPackages temperature(Path root) throws Exception {
+    return new WindowTrialPackages(root, true, null, ScenarioForms.Kind.REALTIME);
+  }
+
+  GraphActor actor() { return actor; }
+
+  static final Set<String> METER_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE.MAP", "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE.MAP");
+
+  static final Set<String> ALARM_CAPS = Set.of("KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1", "PORT_DISCOVERY_V1",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME", "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE",
+      "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.WINDOW.MAP");
+
+  private WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory, ScenarioForms.Kind kind) throws Exception {
     this.root = root;
-    if (powerDirectory != null) {
+    actor = kind == ScenarioForms.Kind.REALTIME
+        ? new GraphActor("tenant", "org", "plant-a", "tester", "service", Long.MAX_VALUE, true) : ACTOR;
+    if (kind == ScenarioForms.Kind.REALTIME) {
+      for (var name : List.of("point-input", "member-association", "set-mean", "result-output"))
+        install(Path.of("../operator-examples/group-temperature/target/packages", name + "-1.0.0.zip"),
+            "gewu." + name.replace('-', '.'));
+    } else if (kind == ScenarioForms.Kind.METER) {
+      for (var name : List.of("counter-source", "meter-delta", "interval-report")) {
+        var module = name.equals("interval-report") ? "meter-shift" : "measurement-change";
+        install(Path.of("../operator-examples", module, "target/packages", "gewu-" + name + "-1.0.0.zip"),
+            "gewu.industrial." + name);
+      }
+    } else if (kind == ScenarioForms.Kind.ALARM) {
+      var modules = List.of("sustained-alarm", "condition-routing", "sustained-alarm", "event-count", "event-count");
+      var names = List.of("group-temperature-snapshot", "named-condition", "sustained-alarm", "alarm-event-mapping", "event-count");
+      for (int i = 0; i < names.size(); i++)
+        install(Path.of("../operator-examples", modules.get(i), "target/packages", names.get(i) + "-1.0.0.zip"),
+            io.gewu.platform.plan.AlarmPlan.TYPES.get(i));
+    } else if (powerDirectory != null) {
       for (var name : List.of("power-reading", "power-integral"))
         install(powerDirectory.resolve("gewu-" + name + "-1.0.0.zip"), "gewu.industrial." + name);
     } else {
       installWindow(installedSource);
     }
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/internal/package-planning/spaces/plant/nodes", this::reply);
+    server.createContext("/internal/package-planning/spaces/" + actor.spaceId() + "/nodes", this::reply);
     var settings = new Properties();
     settings.setProperty("package-service-url", "http://127.0.0.1:" + server.getAddress().getPort());
     client = new HttpPackagePlanningClient(new PackageServiceLocator(settings, null), SERVICE, Duration.ofSeconds(30));
@@ -117,7 +161,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   private VerificationRequest stage(Path dir, Manifest manifest, PackageDigest digest, byte[] jar, Identity attempt)
       throws IOException {
     Files.write(dir.resolve("plugin.jar"), jar);
-    return new VerificationRequest(attempt, SPACE, digest, process.sdkDigest(),
+    return new VerificationRequest(attempt, new Identity(actor.spaceId()), digest, process.sdkDigest(),
         PackageDigest.ofBytes(VerificationRequest.PROFILE_ID.getBytes(UTF_8)), manifest.backend().plannerClass(),
         manifest.backend().factoryClass(), List.of(new VerificationRequest.Jar("plugin.jar", PackageDigest.ofBytes(jar),
             jar.length)));
@@ -132,6 +176,10 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
       var manifest = new ManifestJsonCodec().read(new String(zip.getInputStream(zip.getEntry("manifest.json"))
           .readAllBytes(), UTF_8));
       assertEquals(type, manifest.operatorType());
+      if (!manifest.providedCapabilities().contains("PORT_DISCOVERY_V1")) {
+        var definition = zip.getInputStream(zip.getEntry(manifest.definition().value())).readAllBytes();
+        fixedPorts.put(type, new PlanningDefinitionCodec().read(new String(definition, UTF_8), type, false).fixedPorts());
+      }
       var jar = zip.getInputStream(zip.getEntry(manifest.backend().entryJar().value())).readAllBytes();
       var dir = Files.createTempDirectory(root, "verify");
       var request = stage(dir, manifest, digest, jar, nextId());
@@ -157,7 +205,18 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     return result;
   }
 
+  /** 测试目录只投影已验证的原包，页面重读使用同一安装身份和代次。 */
+  List<Map<String, String>> catalog() {
+    return installed.values().stream().map(item -> Map.of(
+        "packageId", item.manifest().packageId(), "packageVersion", item.manifest().packageVersion(),
+        "operatorType", item.manifest().operatorType(), "packageDigest", item.binding().digest(),
+        "operationId", item.upload(), "catalogGeneration", Long.toString(item.binding().generation()),
+        "state", "AVAILABLE", "selection", "LISTED")).toList();
+  }
+
   GraphPackageBinding source() {
+    if (installed.containsKey("gewu.industrial.counter-source")) return installed.get("gewu.industrial.counter-source").binding();
+    if (installed.containsKey("alarm.sustained")) return installed.get("gewu.industrial.group-temperature-snapshot").binding();
     return installed.getOrDefault(WindowSourceDirectory.TYPE, installed.get(WindowReadingSource.TYPE)).binding();
   }
 
@@ -170,7 +229,7 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
 
   private void reply(HttpExchange http) throws IOException {
     try (http) {
-      authorize(http.getRequestHeaders().getFirst("Authorization"), SPACE.value());
+      authorize(http.getRequestHeaders().getFirst("Authorization"), actor.spaceId());
       assertEquals("Bearer " + SERVICE, http.getRequestHeaders().getFirst("X-Gewu-Service-Authorization"));
       var raw = new String(http.getRequestBody().readAllBytes(), UTF_8);
       var body = plan(raw).getBytes(UTF_8);
@@ -186,17 +245,19 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   private String plan(String raw) throws Exception {
     var request = PackagePlanningWire.request(raw);
     var node = request.node();
-    assertEquals(SPACE, node.spaceId());
+    assertEquals(actor.spaceId(), node.spaceId().value());
     var key = node.nodeId().value();
     var material = exact(new GraphPackageBinding(node.packageDigest().value(), node.operatorType(),
         Long.parseLong(node.catalogGeneration().value())));
     var config = new ConfigurationJsonCodec().canonicalize(node.configJson());
-    var available = new HashSet<>(TrialPlan.CAPS);
+    var available = new HashSet<>(installed.containsKey("gewu.industrial.counter-source") ? METER_CAPS
+        : installed.containsKey("alarm.sustained") ? ALARM_CAPS : TrialPlan.CAPS);
     available.removeIf(cap -> cap.startsWith(ManagedProfile.PREFIX)
         && !material.manifest().providedCapabilities().contains(cap));
     var context = new ResolveContext(node.nodeId(), node.context().revision(), node.context().resources(), available);
     var attempt = nextId();
-    var command = PlanningWire.Request.discover(attempt, node.packageDigest(), node.operatorType(), config, context, null);
+    var command = PlanningWire.Request.discover(attempt, node.packageDigest(), node.operatorType(), config, context,
+        fixedPorts.get(node.operatorType()));
     var discover = request.phase() == PlanningWire.Phase.DISCOVER;
     var first = discoveries.get(key);
     if (!discover) {
@@ -219,11 +280,11 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     return reply;
   }
 
-  public String serviceActor() { return ACTOR.serviceActor(); }
+  public String serviceActor() { return actor.serviceActor(); }
 
   public GraphActor authorize(String bearer, String space) {
-    if (!AUTH.equals(bearer) || !ACTOR.spaceId().equals(space)) throw new GraphException("ACCESS_DENIED", 403);
-    return ACTOR;
+    if (!AUTH.equals(bearer) || !actor.spaceId().equals(space)) throw new GraphException("ACCESS_DENIED", 403);
+    return actor;
   }
 
   public GraphReferenceProof acquire(String bearer, GraphSaveIntent intent, GraphSaveReference ref) {

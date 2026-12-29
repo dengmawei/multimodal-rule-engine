@@ -2,6 +2,9 @@ package io.gewu.platform.workbench.preview.trial;
 
 import io.gewu.platform.json.WorkbenchMessages.*;
 import io.gewu.platform.workbench.graph.api.IsolatedTrialController;
+import io.gewu.platform.workbench.graph.application.GraphDocuments;
+import io.gewu.platform.workbench.graph.application.GraphRunPreparation;
+import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.workbench.graph.domain.*;
 import io.gewu.platform.workbench.preview.trial.TrialPlan.Impact;
 import java.util.*;
@@ -22,6 +25,23 @@ class IsolatedTrialTest {
   final Impact base = new Impact("inputs","time","formula","alarm","1","layout","title");
   final IsolatedTrials.Evidence evidence = new IsolatedTrials.Evidence(
       new Report(command,"original","output",true), base, null, digest);
+
+  @Test void publicationOnlyCannotEnterTrialOrLegacyFallback(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) {
+    var drafts = mock(GraphDraftStore.class);
+    var preparation = mock(GraphRunPreparation.class);
+    var workbench = mock(GraphWorkbenchService.class);
+    var catalog = new TrialCatalog(root, preparation, drafts, Optional.of(workbench));
+    for (var kind : List.of("METER", "ALARM", "POWER")) {
+      var editor = GraphDocuments.write(Map.of("scenarioPlan", Map.of("selection", Map.of("kind", kind))));
+      var report = GraphDocuments.write(Map.of(kind.toLowerCase(Locale.ROOT) + "PublicationFingerprint", digest,
+          "diagnostics", List.of(Map.of("code", "STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED"))));
+      var snapshot = new PreparedGraphSnapshot("旧修订", "{}", editor, report, "PARTIAL");
+      when(drafts.get(ACTOR, "g")).thenReturn(new GraphDraft("g", ACTOR.tenantId(), ACTOR.orgId(), "plant", "1", snapshot));
+      assertEquals("GRAPH_PLAN_NOT_VALID", assertThrows(GraphException.class, () ->
+          catalog.current(AUTH, ACTOR, GRAPH)).code());
+    }
+    verifyNoInteractions(preparation, workbench);
+  }
 
   @Test void onlyPresentationRetainsPassingEvidence() {
     var display = new Impact("inputs","time","formula","alarm","1","layout2","title2");

@@ -140,8 +140,34 @@ class AlarmDeliveryPlanTest {
         () -> new AlarmAdmission(Map.of()).compile(plan, null, null, null)).getMessage());
     assertEquals(BLOCKED, assertThrows(IllegalArgumentException.class,
         () -> OperatorPlanAdmission.compile(plan, Map.of(), null, null, null, null)).getMessage());
+    assertEquals(BLOCKED, assertThrows(IllegalArgumentException.class, () ->
+        new OperatorPlanAdmission.Compiled(id("plant"), plan, null, plan.planFingerprint(), List.of())).getMessage());
     assertEquals(BLOCKED, assertThrows(IllegalArgumentException.class,
         () -> ExecutionPlanVerifier.verify(plan, nodes, List.of(), plan.terminals(), Map.of(), Set.of())).getMessage());
+  }
+
+  @Test void isolatedEntryRequiresTheOriginalReceiptAndCannotReturnRuntimeAdmission() {
+    var admission = new AlarmAdmission(Map.of());
+    var plan = AlarmPlan.alarm(graph, nodes, target);
+    assertEquals("ALARM_DELIVERY_REQUIRED", assertThrows(IllegalArgumentException.class,
+        () -> admission.compileIsolated(AlarmPlan.alarm(graph, nodes), null, null, null)).getMessage());
+    // 原图指纹不变时，摘掉目标或替换其版本都要在读取宿主材料前拒绝。
+    for (var altered : Arrays.asList(null, new HttpReceipt(target.targetId(), new Revision("2"), target.resourceDigest()))) {
+      var stale = new ExecutionPlan(plan.rules(), graph, plan.planningInputFingerprint(), plan.planFingerprint(),
+          nodes, plan.stages(), plan.exchanges(), plan.terminals(), altered);
+      assertEquals("ALARM_PLAN_MISMATCH", assertThrows(IllegalArgumentException.class,
+          () -> admission.compileIsolated(stale, null, null, null)).getMessage());
+      var code = altered == null ? "ALARM_PLAN_MISMATCH" : BLOCKED;
+      assertEquals(code, assertThrows(IllegalArgumentException.class, () ->
+          new OperatorPlanAdmission.Compiled(id("plant"), stale, null, plan.planFingerprint(), List.of())).getMessage());
+      assertEquals(code, assertThrows(IllegalArgumentException.class,
+          () -> OperatorPlanAdmission.compile(stale, Map.of(), null, null, null, null)).getMessage());
+    }
+    assertTrue(OperatorPlanAdmission.PlanView.class.isSealed());
+    assertEquals(Set.of(OperatorPlanAdmission.Compiled.class, AlarmAdmission.IsolatedAlarm.class),
+        Set.of(OperatorPlanAdmission.PlanView.class.getPermittedSubclasses()));
+    assertEquals(0, AlarmAdmission.IsolatedAlarm.class.getConstructors().length);
+    assertFalse(OperatorPlanAdmission.Compiled.class.isAssignableFrom(AlarmAdmission.IsolatedAlarm.class));
   }
 
   private static void reject(String payload) {

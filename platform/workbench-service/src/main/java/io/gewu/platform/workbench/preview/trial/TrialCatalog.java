@@ -64,16 +64,31 @@ public final class TrialCatalog {
     var draft = drafts.get(actor, graph.graphId());
     require(actor.spaceId().equals(graph.spaceId()) && draft.revision().equals(graph.graphRevision()),
         "GRAPH_REVISION_CONFLICT");
-    // 仅服务端保存的完整窗口原图可以请求额外核验。普通预检和无来源草稿仍拒绝。
+    // 只受理新保存的完整场景原图。旧发布证明、缺少分支的草稿都不能回退为三节点试算。
+    var analysis = GraphDocuments.read(draft.snapshot().analysisJson());
+    var kind = GraphDocuments.read(draft.snapshot().editorStateJson()).path("scenarioPlan")
+        .path("selection").path("kind").asString("");
+    var scenarios = Map.of("METER", "meter", "ALARM", "alarm", "POWER", "power");
+    scenarios.forEach((name, prefix) -> require(name.equals(kind) || !analysis.hasNonNull(prefix + "TrialFingerprint")
+        && !analysis.hasNonNull(prefix + "PublicationFingerprint"), "GRAPH_PLAN_NOT_VALID"));
+    if (scenarios.containsKey(kind)) {
+      require("PARTIAL".equals(draft.snapshot().analysisState())
+          && analysis.hasNonNull(scenarios.get(kind) + "TrialFingerprint")
+          && bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
+      var checked = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
+          new Revision(graph.graphRevision()), draft.snapshot());
+      var raw = new String(TrialPackages.read(root.resolve(file(actor, graph)), GraphDocuments.MAX_BYTES), UTF_8);
+      return ScenarioTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw);
+    }
     ScenarioWindowSource.Checked window = null;
     if (draft.snapshot().analysisState().equals("PARTIAL")
-        && GraphDocuments.read(draft.snapshot().analysisJson()).hasNonNull("scenarioTrialFingerprint")) {
+        && analysis.hasNonNull("scenarioTrialFingerprint")) {
       require(bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
       window = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
           new Revision(graph.graphRevision()), draft.snapshot());
     } else if (!draft.snapshot().analysisState().equals("VALID")) {
       // 旧运行宿主只允许重新审定阶段形状差异，其他阻断不能被忽略。
-      var issues = GraphDocuments.read(draft.snapshot().analysisJson()).path("diagnostics");
+      var issues = analysis.path("diagnostics");
       require(issues.isArray() && !issues.isEmpty() && issues.valueStream().allMatch(issue ->
           "STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED".equals(issue.path("code").asString(""))), "GRAPH_PLAN_NOT_VALID");
     }
@@ -176,15 +191,51 @@ public final class TrialCatalog {
         nodes, stages, exchanges, draft.terminals());
   }
 
+  /** 带旁路的报告只对仍获准的原修订和目录有效。原号查证只复核证据，绝不再次执行回调。 */
+  void recheckDelivery(String bearer, GraphActor actor, IsolatedTrials.Evidence evidence) {
+    if (evidence.impact().alarm().isEmpty()) return;
+    var trial = evidence.report().trial();
+    var ref = trial.plan().graph();
+    var saved = drafts.snapshot(actor, ref.graphId(), new Revision(ref.graphRevision()));
+    if (!GraphDocuments.read(saved.graphJson()).has("alarmDelivery")) return;
+
+    try {
+      var candidate = current(bearer, actor, ref);
+      require(candidate.plan().ref().equals(trial.plan()), "TRIAL_PLAN_MISMATCH");
+      var script = candidate.script(trial);
+      require(PackageDigest.ofBytes(GraphDocuments.write(script).getBytes(UTF_8)).value().equals(evidence.scriptDigest()),
+          "TRIAL_SCRIPT_CHANGED");
+    } catch (IOException unreadable) {
+      throw new GraphException("TRIAL_UNAVAILABLE", 503);
+    }
+  }
+
   TrialReplay.Result execute(TrialPlan plan, TrialReplay.Script script) throws IOException {
     try (var packages = new TrialPackages()) {
       var factories = new ArrayList<OperatorFactory>();
-      for (var spec : plan.chain().subList(1, 3)) {
+      for (var spec : plan.chain().subList(plan.binding() == null ? 1 : 0, plan.chain().size())) {
         var node = spec.resolved();
         factories.add(packages.load(root, node.packageDigest(), node.operatorType()));
       }
-      try (var replay = new TrialReplay(plan, factories)) {
-        return replay.replay(script);
+      try {
+        if (plan.power()) {
+          try (var replay = new PowerTrialReplay(plan, factories)) {
+            return replay.replay(script);
+          }
+        }
+        if (plan.meter()) {
+          try (var replay = new MeterTrialReplay(plan, factories)) {
+            return replay.replay(script);
+          }
+        }
+        if (plan.binding() instanceof AssetBindingSnapshot) {
+          try (var replay = new AlarmTrialReplay(plan, factories)) {
+            return replay.replay(script);
+          }
+        }
+        try (var replay = new TrialReplay(plan, factories)) {
+          return replay.replay(script);
+        }
       } catch (IllegalStateException failure) {
         if ("MANAGED_STATE_BYTES_EXCEEDED".equals(failure.getMessage()))
           throw new GraphException("TRIAL_STATE_LIMIT", 413);

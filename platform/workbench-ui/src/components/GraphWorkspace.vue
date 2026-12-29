@@ -8,6 +8,8 @@ import PointPreview from '../graph/PointPreview.vue';
 import SamplingTrial from '../graph/SamplingTrial.vue';
 import TemplateDraft from '../graph/TemplateDraft.vue';
 import ScenarioForm from '../graph/ScenarioForm.vue';
+import {powerAttachment,rebindPower} from '../graph/energy/power-target.js';
+import {alarmAttachment,managedAlarm,rebindAlarm} from '../graph/alarm/delivery.js';
 import {numberedChange,patchConfigs,strictNodes,checkStrict,managedSource,scenarioWire} from '../graph/scenario-plan.js';
 import RuleForm from '../graph/RuleForm.vue';
 import BranchTimeForm from '../graph/BranchTimeForm.vue';
@@ -203,12 +205,15 @@ function syncHistory(){
   canUndo.value=history.length>0;canRedo.value=future.length>0;
 }
 const scenarioBusy=ref(false);
+const visibleError=computed(()=>['POWER_TARGET_UNAPPROVED','POWER_TARGET_VERSION_CHANGED','POWER_BINDING_CHANGED',
+  'ALARM_TARGET_UNAPPROVED','ALARM_TARGET_VERSION_CHANGED','ALARM_BINDING_CHANGED']
+  .includes(localError.value)?localError.value:state.value.error||localError.value);
 const canPlan=computed(()=>writable.value&&props.active&&!state.value.pending&&!state.value.conflict&&!state.value.saving);
 
 // 生成表单和切换完整策略都先校验候选原文。只有当前草稿、目录和授权仍匹配，才进入同一条撤销历史。
-async function scenarioChange(request=null,changes=null){
-  if(changes&&Object.hasOwn(changes,'source')&&draft.value.editor.scenarioPlan?.selection.kind==='WINDOW')return;
-  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty)return;
+async function scenarioChange(request=null,changes=null,retarget=false){
+  if(changes&&Object.hasOwn(changes,'source')&&fromService({nodeId:'source'}))return;
+  if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty&&!retarget)return;
   const snapshot=draft.value,page=navigation,analysis=currentAnalysis.value;
   const current=()=>canPlan.value&&draft.value===snapshot&&navigation===page&&analysis===currentAnalysis.value;
   scenarioBusy.value=true;localError.value='';
@@ -220,8 +225,18 @@ async function scenarioChange(request=null,changes=null){
       if(items.some(item=>!item))throw new Error('未找到可用的精确算子包');
       if(!await confirmPackages(items)||!current())return;
       const result=await api.generate(snapshot.graphId,request);
-      if(!result.change)throw new Error(result.diagnostics.map(d=>[d.code,d.nodeId,d.fieldPath].join(' ')).join('、'));
-      change=result.change;
+      // 缺绑时服务仍可能返回不带来源的候选图。保留原画布与表单，避免用户必须先保存错误图才能修正。
+      if(!result.change||result.diagnostics.some(d=>d.severity==='ERROR')){
+        const details=result.diagnostics.map(d=>[diagnosticLabels[d.code],d.code,d.nodeId,d.portId,d.fieldPath]
+          .filter(Boolean).join(' '));
+        throw new Error('未替换画布，请核对机组 '+request.selection.groupId+' 的绑定和范围。'+details.join('、'));
+      }
+      if(request.selection.kind==='POWER'&&powerAttachment(snapshot.graph,snapshot.editor.scenarioPlan)&&
+          !powerAttachment(result.change.graph,result.change.editor.scenarioPlan))throw new Error('POWER_BINDING_CHANGED');
+      if(request.selection.kind==='ALARM'&&managedAlarm(snapshot.graph,snapshot.editor.scenarioPlan)&&
+          !managedAlarm(result.change.graph,result.change.editor.scenarioPlan))throw new Error('ALARM_BINDING_CHANGED');
+      const rebind=request.selection.kind==='ALARM'?rebindAlarm:rebindPower;
+      change=retarget?rebind(snapshot,result.change):result.change;
     }else{
       change={graph:patchConfigs(snapshot.graph,changes)};
     }
@@ -236,7 +251,7 @@ async function scenarioChange(request=null,changes=null){
       }
     }
     const scope=(change.editor??snapshot.editor).scenarioPlan;
-    if(!current()||change.graph.nodes.some(n=>!managedSource(scope,n)&&!exactPackage(n)))throw new Error('STALE_NODE_CONFIG');
+    if(!current()||change.graph.nodes.some(n=>!managedSource(scope,n)&&!catalogBinding(n)))throw new Error('STALE_NODE_CONFIG');
     if(edit(change,true,true)){
       if(request){selected.value='';config.value?.close();pendingPort.value=null;}
       explicitPreview();
@@ -244,7 +259,8 @@ async function scenarioChange(request=null,changes=null){
   }catch(error){
     if(!current())return;
     localError.value=error.code??error.message;
-    if(error.status===409)editor.publish({conflict:true,scenario:null,analysisCurrent:false});
+    if(error.status===409&&!['POWER_TARGET_VERSION_CHANGED','ALARM_TARGET_VERSION_CHANGED'].includes(error.code))
+      editor.publish({conflict:true,scenario:null,analysisCurrent:false});
   }finally{scenarioBusy.value=false;}
 }
 function windowPolicy(policy){
@@ -252,6 +268,9 @@ function windowPolicy(policy){
 }
 // 目标编辑仅更新本次原稿的编辑意图，沿用公共撤销、序号和服务端重检。
 function applyTargets({snapshot,analysis,editor}){
+  if(managedAlarm(snapshot.graph,snapshot.editor.scenarioPlan)){
+    localError.value='请通过重选告警目标同步变更告警事件和机组绑定。';return;
+  }
   if(!canPlan.value||scenarioBusy.value||state.value.analyzing||!analysis||
       snapshot!==draft.value||analysis!==currentAnalysis.value){
     localError.value='STALE_NODE_CONFIG';return;
@@ -260,6 +279,15 @@ function applyTargets({snapshot,analysis,editor}){
 }
 function edit(change,preview=true,checked=false){
   if(!writable.value||!draft.value)return;
+  const nextGraph=change.graph??graph.value;
+  if(!checked&&graph.value.alarmDelivery&&(!nextGraph.alarmDelivery||
+      !alarmAttachment(nextGraph,(change.editor??draft.value.editor).scenarioPlan))){
+    localError.value='请通过重选告警目标或换组重建，保留原告警事件、映射和计数审计。';return;
+  }
+  if(!checked&&powerAttachment(graph.value,draft.value.editor.scenarioPlan)&&
+      !powerAttachment(change.graph??graph.value,(change.editor??draft.value.editor).scenarioPlan)){
+    localError.value='请通过重选功率终点或换组重建，保留来源连线及唯一终点。';return;
+  }
   if(change.graph&&draft.value.editor.scenarioPlan&&!checked){
     for(const node of change.graph.nodes){
       const old=graph.value.nodes.find(n=>n.nodeId===node.nodeId);
@@ -324,12 +352,21 @@ function save(){
 
 const statusLabels={PARTIAL:'待补充',INVALID:'需修复',VALID:'校验通过',FAILED:'校验暂不可用'};
 const diagnosticLabels={
+  POWER_MINUTE_REQUIRED:'请核对一分钟积分周期、零偏移和来源授权的功率时效。',
+  POWER_TARGET_UNAPPROVED:'功率终点未获准，请按当前机组重新选择 HTTP 目标。',
+  ALARM_TARGET_UNAPPROVED:'告警目标未获准，请按当前机组重新选择 HTTP 目标。',
+  ALARM_DELIVERY_CONTRACT_MISMATCH:'请核对持续告警的完整原事件字段和机组契约。',
+  POWER_PACKAGE_MISMATCH:'请核对功率来源批准的积分包及代次。',
   SCENARIO_TRIAL_SOURCE_REQUIRED:'窗口缺少受信来源包，请核对来源授权后重建。',
   WINDOW_MISMATCH:'窗口统计与关联的定义不同，请核对两端参数。',
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
   SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
-  SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',
-  SCENARIO_TERMINAL_INVALID:'同窗汇总需要唯一的审计终端。',
+  SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前告警图缺少受信来源，无法核验整图试算。请保留映射和计数。',
+  SCENARIO_TERMINAL_INVALID:'请核对场景审计终端，班报和日报各需一个终端。',
+  POINT_MISSING:'成员缺少测点绑定，请核对点码或在业务资产中补绑。',
+  POINT_TYPE_OR_UNIT_MISMATCH:'测点类型或单位不符，请按角色要求重选。',
+  SAMPLING_SNAPSHOT_MISMATCH:'授权快照与成员或测点不符，请重新选择。',
+  CALENDAR_VERSION_MISSING:'当前机组未取得已发布的日历，请先核对日历继承。',
   BRANCH_TIME_INVALID:'分支时间需核对',
   TRUSTED_PROGRESS_REQUIRED:'来源无法证明进度，请核对输入或改选按截止已收。',
   FIELD_REFERENCE_INVALID:'原字段或单位已变化，请重新选择。',
@@ -361,6 +398,13 @@ const diagnostics=computed(()=>graph.value?graphDiagnostics(findings.value,graph
 const firstIssue=computed(()=>graph.value&&firstProblem(diagnostics.value,graph.value));
 const errorLabels={PREVIEW_UNAVAILABLE:'实时校验暂不可用。保留上次通过校验的端口和字段，请稍后重试。',GRAPH_REVISION_CONFLICT:'草稿已被更新。打开最新修订后再预览。',CAS_CONFLICT:'保存未提交，服务端已有更新的修订。',
   GRAPH_READBACK_MISMATCH:'保存修订与提交的场景内容不符，请重新打开原件核对。',
+  POWER_TARGET_UNAPPROVED:'POWER_TARGET_UNAPPROVED · integral /targets 未获授权，请核对来源、机组和字段后重读 HTTP 目标。',
+  POWER_TARGET_VERSION_CHANGED:'POWER_TARGET_VERSION_CHANGED · integral /targets 绑定修订已变化，请重读 HTTP 目标并选择当前版本。',
+  POWER_BINDING_CHANGED:'原组绑定、来源或算子已变化，未替换终点。请核对当前修订与目录。',
+  ALARM_TARGET_UNAPPROVED:'ALARM_TARGET_UNAPPROVED · sustained-alarm.out 未获授权，请核对机组、来源和原事件字段。',
+  ALARM_TARGET_VERSION_CHANGED:'ALARM_TARGET_VERSION_CHANGED · sustained-alarm.out 目标修订已变化，请重读目录并选择当前版本。',
+  ALARM_BINDING_CHANGED:'机组绑定、来源或算子已变化，未替换告警目标。请核对原图与目录。',
+  ALARM_TARGET_MISMATCH:'ALARM_TARGET_MISMATCH · 请在告警场景表单重选目标，不能单独修改输出面板。',
   GRAPH_TARGET_STALE:'链接中的修订或节点已失效。请核对空间规则后重新选择。',
   FORBIDDEN:'当前账户无权查看此规则。',
   UNSAVED_GRAPH_CHANGES:'当前草稿有未保存修改。可先保存，或明确放弃修改后打开其他修订。',
@@ -381,8 +425,9 @@ function titleOf(node){
   return name+' · '+node.nodeId.slice(0,length);
 }
 const fromService=node=>managedSource(draft.value?.editor.scenarioPlan,node);
-const exactPackage=node=>!fromService(node)&&props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
+const catalogBinding=node=>props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
   &&item.selection!=='PENDING_REVIEW');
+const exactPackage=node=>!fromService(node)&&catalogBinding(node);
 const analysisNode=node=>resolvedNode(node,state.value.analysis);
 
 // 草稿协议仅保存摘要、类型、代次。精确命中过的版本在本次打开期间保留，刷新目录不能改写原引用。
@@ -546,7 +591,9 @@ const missingAlarmEdge=computed(()=>draft.value?.editor.scenarioPlan?.selection.
   ?alarmRepair(graph.value,currentAnalysis.value):null);
 function restoreAlarmEdge(issue){
   if(!issue||issue!==missingAlarmEdge.value||!alarmWritable.value||scenarioBusy.value||state.value.analyzing
-    ||graph.value.nodes.some(n=>restriction(exactPackage(n))))return;
+    ||graph.value.nodes.some(n=>fromService(n)
+      ?!resolvedNode(n,currentAnalysis.value)?.validationAttempt
+      :restriction(exactPackage(n))))return;
   pendingPort.value=null;
   if(changeGraph({edges:issue.edges}))explicitPreview();
 }
@@ -1000,7 +1047,14 @@ onBeforeUnmount(()=>editor.discardPreview());
         <button class="text-button" :disabled="state.pending" @click="editor.recoverSave('cancel')">取消原保存</button>
       </template>
     </div>
-    <p v-if="state.error||localError" class="error graph-notice" role="alert">{{ errorLabels[state.error||localError]||state.error||localError }}</p>
+    <p v-if="visibleError" class="error graph-notice" role="alert">{{errorLabels[visibleError]||visibleError}}
+      <template v-if="state.error==='GRAPH_CONFIGURATION_NOT_ADMITTED'&&draft?.editor.scenarioPlan?.selection.kind==='POWER'">
+        请重新预检 integral 的时间参数与 /targets。若目录已变化，可直接重选功率终点，保留当前编辑。
+      </template>
+      <template v-if="state.error==='GRAPH_CONFIGURATION_NOT_ADMITTED'&&draft?.graph.alarmDelivery">
+        GRAPH_CONFIGURATION_NOT_ADMITTED · 请核对预检诊断、sustained-alarm.out 和 /alarmDelivery。若目录已变化，可重选告警目标，保留当前编辑。
+      </template>
+    </p>
     <div v-if="state.conflict&&!state.saving" class="notice graph-notice">
       服务端修订已变化，本地修改仍保留。请对比修订，或放弃本地修改后打开最新版本。
       <button class="text-button" :disabled="state.pending" @click="editor.load(draft.graphId,{discard:true})">放弃本地修改并读取最新修订</button>
@@ -1032,11 +1086,13 @@ onBeforeUnmount(()=>editor.discardPreview());
       </div>
     </div>
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
-      :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
-      @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
-    <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
+      :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
+      :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
+      @generate="scenarioChange" @retarget="scenarioChange($event,null,true)" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <CanvasTrial v-if="['WINDOW','ALARM','METER','POWER'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
-    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
+    <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan&&draft.editor.scenarioPlan.selection.kind!=='POWER'
+        &&!managedAlarm(draft.graph,draft.editor.scenarioPlan)"
       :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"
       :draft="draft" :api="api" :analysis="currentAnalysis" :scenario="state.scenario"
       :writable="canPlan&&!scenarioBusy&&!state.analyzing" @apply="applyTargets" @locate="locate"/>
@@ -1131,7 +1187,7 @@ onBeforeUnmount(()=>editor.discardPreview());
             <BranchTimeForm v-if="selectedTime" :context="selectedTime" :value="selectedConfig.branchTime"
               :writable="editable" :title-of="titleOf" :graph="graph" @locate="locate" @apply="panel.apply({branchTime:$event})"/>
             <p v-else-if="selectedConfig.branchTime" class="approval-hint">保留原分支时间，待当前修订确认能力。</p>
-            <template v-if="!view||view==='business'||view==='canvas'">
+            <template v-if="!fromService(selectedNode)&&(!view||view==='business'||view==='canvas')">
               <slot name="window" v-bind="panel"/>
               <slot name="alarm" v-bind="panel" :repair="missingAlarmEdge" :restore-edge="restoreAlarmEdge"
                 :ready="alarmWritable&&!scenarioBusy&&!state.analyzing"/>
@@ -1163,7 +1219,7 @@ onBeforeUnmount(()=>editor.discardPreview());
           </template>
           <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending || !inputConfig?.snapshot"
             @click="repairInput(selectedNode)">核对成员与补绑</button>
-          <p v-if="fromService(selectedNode)" class="notice">窗口来源由工作台管理，预检和保存时重新核权。</p>
+          <p v-if="fromService(selectedNode)" class="notice">场景来源由工作台管理，预检和保存时重新核权。</p>
           <p v-else-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
           <div v-if="inherited.length" class="field-list" aria-label="字段继承">
             <h3>字段继承</h3>

@@ -23,12 +23,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrialStoreIT {
   @TempDir Path root;
 
-  @Test void originalReportSurvivesNewSessionAndRevisionChange() throws Exception {
+  static Properties connection(boolean reader) {
     var properties = new Properties();
     int port = Integer.parseInt(System.getenv("TRIAL_TEST_PORT"));
     properties.setProperty("jdbc.url", "jdbc:mysql://127.0.0.1:" + port + "/gewuworkbench?serverTimezone=UTC");
-    properties.setProperty("jdbc.username", "trial");
-    properties.setProperty("jdbc.password", System.getenv("TRIAL_TEST_PASSWORD"));
+    properties.setProperty("jdbc.username", reader ? "trial_reader" : "trial");
+    properties.setProperty("jdbc.password", System.getenv(reader ? "TRIAL_READER_PASSWORD" : "TRIAL_TEST_PASSWORD"));
+    return properties;
+  }
+
+  @Test void originalReportSurvivesNewSessionAndRevisionChange() throws Exception {
+    var properties = connection(false);
     var clock = Clock.systemUTC();
     var sample = script(true, true, true, true);
     var fixture = new TrialFixture(root, true, true, List.of(sample));

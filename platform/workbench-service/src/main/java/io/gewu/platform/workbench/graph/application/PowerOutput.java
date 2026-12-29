@@ -32,23 +32,8 @@ public final class PowerOutput {
     return target;
   }
 
-  /** 只从服务端已授权目录重建，不采信原图自报的资源摘要。 */
   private static HttpReceipt resolve(JsonNode row, String group, Collection<String> members) {
-    if (row == null || !"HTTP".equals(string(row, "kind")) || !group.equals(string(row, "objectId"))
-        || !FIELDS.equals(row.get("fields")) || row.has("minIntervalMillis") || row.has("maxBytes")
-        || row.has("maxMembers") || row.path("acceptsMembers").asBoolean(false))
-      return null;
-    if (row.has("memberIds")) {
-      var selected = new HashSet<String>();
-      row.path("memberIds").forEach(item -> selected.add(item.stringValue()));
-      if (!selected.equals(Set.copyOf(members))) return null;
-    }
-    var id = string(row, "id");
-    var version = string(row, "bindingRevision");
-    var config = read(write(Map.of("target", id, "kind", "HTTP", "bindingRevision", version)));
-    var resource = OutputTargets.resolve(Map.of(id, row), config);
-    if (resource == null || !resource.permittedActions().equals(Set.of("result.publish"))) return null;
-    return new HttpReceipt(resource.resourceId(), new Revision(version), resource.contentDigest());
+    return OutputTargets.fullEvent(row, group, members, FIELDS);
   }
 
   static boolean approved(DraftInput input, ScenarioForms.Scope scope, ScenarioAssets assets,

@@ -1,6 +1,6 @@
 import {configForPage} from '../configuration-wire.js';
 import {sameEnd} from '../port-contract.js';
-import {removeParameter} from '../scenario-plan.js';
+import {removeParameter,validAttachment} from '../scenario-plan.js';
 
 const operators = {
   condition:'condition.evaluate', 'sustained-alarm':'alarm.sustained',
@@ -10,7 +10,7 @@ const sequence = Object.keys(operators);
 const maximum = 2147483647;
 
 export function alarmNodes(graph) {
-  if (graph.nodes.length !== sequence.length) return null;
+  if (graph.nodes.length !== sequence.length && !validAttachment('ALARM',graph)) return null;
   const nodes = Object.fromEntries(graph.nodes.map(n => [n.nodeId,n]));
   return sequence.every(id => nodes[id]?.operatorType === operators[id]) ? nodes : null;
 }

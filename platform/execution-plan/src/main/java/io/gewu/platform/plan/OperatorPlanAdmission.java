@@ -70,23 +70,42 @@ public final class OperatorPlanAdmission {
   public record Detail(Identity node, PackageDigest digest, Identity keyDomain, String clock,
                        long stateBytes, long timers, String scope, List<String> capabilities) {}
 
+  /** 仅供读取已核验的图、分区和解释。正式调用仍只接受 Compiled，不接受隔离结果。 */
+  public sealed interface PlanView permits Compiled, AlarmAdmission.IsolatedAlarm {
+    Identity space();
+    ExecutionPlan graph();
+    LogicalPartitionPlan partitions();
+    PackageDigest fingerprint();
+    WorkbenchMessages.Plan preview(WorkbenchMessages.GraphRef ref, String previewId, long editSequence,
+                                   Identity node, String snapshotId);
+  }
+
   public record Compiled(Identity space, ExecutionPlan graph, LogicalPartitionPlan partitions, PackageDigest fingerprint,
-                         List<Detail> details) {
-    public Compiled { details = List.copyOf(details); }
+                         List<Detail> details) implements PlanView {
+    public Compiled {
+      // 公开构造器也是正式边界，不能用隔离视图的字段拼出带告警旁路的运行材料。
+      requireRuntime(graph);
+      details = List.copyOf(details);
+    }
 
     /** 页面协议每次解释选中的一个精确包，计划指纹始终包含全图与分区。 */
     public WorkbenchMessages.Plan preview(WorkbenchMessages.GraphRef ref, String previewId, long editSequence,
                                           Identity node, String snapshotId) {
-      check(ref.spaceId().equals(space.value()), "SPACE_MISMATCH", "/graph/spaceId");
-      var detail = details.stream().filter(d -> d.node().equals(node)).findFirst().orElseThrow();
-      var plan = new WorkbenchMessages.PlanRef(ref, fingerprint.value(), detail.digest().value(), snapshotId);
-      var caps = details.stream().flatMap(d -> d.capabilities().stream()).distinct().sorted().toList();
-      String key = detail.keyDomain() == null ? "无键" : detail.keyDomain().value();
-      return new WorkbenchMessages.Plan(previewId, editSequence, plan, key, caps,
-          "按 " + key + " 计算，" + detail.clock() + "，每键状态 " + detail.stateBytes()
-              + " 字节，动作上限 " + detail.timers() + "，" + detail.scope()
-              + "，分区策略 " + partitions.selected().strategy());
+      return explain(this, details, ref, previewId, editSequence, node, snapshotId);
     }
+  }
+
+  static WorkbenchMessages.Plan explain(PlanView view, List<Detail> details, WorkbenchMessages.GraphRef ref,
+      String previewId, long editSequence, Identity node, String snapshotId) {
+    check(ref.spaceId().equals(view.space().value()), "SPACE_MISMATCH", "/graph/spaceId");
+    var detail = details.stream().filter(d -> d.node().equals(node)).findFirst().orElseThrow();
+    var plan = new WorkbenchMessages.PlanRef(ref, view.fingerprint().value(), detail.digest().value(), snapshotId);
+    var caps = details.stream().flatMap(d -> d.capabilities().stream()).distinct().sorted().toList();
+    String key = detail.keyDomain() == null ? "无键" : detail.keyDomain().value();
+    return new WorkbenchMessages.Plan(previewId, editSequence, plan, key, caps,
+        "按 " + key + " 计算，" + detail.clock() + "，每键状态 " + detail.stateBytes()
+            + " 字节，动作上限 " + detail.timers() + "，" + detail.scope()
+            + "，分区策略 " + view.partitions().selected().strategy());
   }
 
   public static final class Rejected extends IllegalArgumentException {
@@ -106,9 +125,25 @@ public final class OperatorPlanAdmission {
 
   static String path(Identity id) { return "/nodes/" + id.value(); }
 
+  private static void requireRuntime(ExecutionPlan plan) {
+    AlarmPlan.requireRuntime(plan);
+    // 即使有人摘掉旁路，也不能让原来的带目标指纹变成无目标计划。
+    if (AlarmPlan.uses(plan)) AlarmPlan.verifyStored(plan);
+  }
+
   public static Compiled compile(ExecutionPlan plan, Map<Identity, Proof> proofs, Target target,
                                  Assets assets, PartitionPlanner.Request request, PartitionPlanner.Strategy strategy) {
-    AlarmPlan.requireRuntime(plan);
+    requireRuntime(plan);
+    var verified = validate(plan, proofs, target, assets, request, strategy);
+    return new Compiled(assets.access().spaceId(), plan, verified.partitions(),
+        PlanningFingerprint.of("operator-admission-v1", verified.basis()), verified.details());
+  }
+
+  /** 内部校验结果不携带运行许可。各入口用独立用途的指纹和结果类型，不能由请求指定准入方式。 */
+  record Validation(LogicalPartitionPlan partitions, List<Object> basis, List<Detail> details) {}
+
+  static Validation validate(ExecutionPlan plan, Map<Identity, Proof> proofs, Target target,
+                             Assets assets, PartitionPlanner.Request request, PartitionPlanner.Strategy strategy) {
     var nodes = new LinkedHashMap<Identity, NodeSpec>();
     var inputs = new HashMap<Identity, InputContracts>();
     var details = new LinkedHashMap<Identity, Detail>();
@@ -129,9 +164,8 @@ public final class OperatorPlanAdmission {
 
     verifyEdges(plan, nodes, inputs, windows);
     var partitions = partitions(plan, details, request, strategy, assets, meterKeys);
-    var fingerprint = PlanningFingerprint.of("operator-admission-v1",
-        List.of(plan.planFingerprint(), bindings, partitions.digest()));
-    return new Compiled(assets.access().spaceId(), plan, partitions, fingerprint, List.copyOf(details.values()));
+    return new Validation(partitions, List.of(plan.planFingerprint(), List.copyOf(bindings), partitions.digest()),
+        List.copyOf(details.values()));
   }
 
   private static InputContracts verifyBinding(NodeSpec spec, Proof proof, Identity space) {
@@ -287,7 +321,8 @@ public final class OperatorPlanAdmission {
       }
     }
     try {
-      ExecutionPlanVerifier.verify(plan, plan.nodes(), edges, plan.terminals(), routes, inline);
+      // 此处只核交换、端口与归属。正式准入在 compile 入口和 Compiled 构造时分别把关。
+      ExecutionPlanVerifier.verifyStored(plan, plan.nodes(), edges, plan.terminals(), routes, inline);
     } catch (IllegalArgumentException invalid) {
       throw new Rejected(invalid.getMessage(), "/edges");
     }

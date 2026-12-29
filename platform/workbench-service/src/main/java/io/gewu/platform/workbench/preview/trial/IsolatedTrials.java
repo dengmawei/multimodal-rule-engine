@@ -69,8 +69,10 @@ public final class IsolatedTrials {
     require(ref.graphId().equals(graph) && ref.spaceId().equals(space), "TRIAL_GRAPH_MISMATCH");
     var existing = store.find(actor, trial.request().requestId());
     if (existing != null) {
+      var accepted = original(trial, existing);
+      catalog.recheckDelivery(bearer, actor, accepted);
       valid(actor);
-      return original(trial, existing).report();
+      return accepted.report();
     }
 
     if (!slots.tryAcquire()) throw new GraphException("TRIAL_BUSY", 429);
@@ -97,6 +99,7 @@ public final class IsolatedTrials {
     var actor = authorize(bearer, space);
     var evidence = store.find(actor, new Identity(requestId).value());
     if (evidence == null) throw new GraphException("TRIAL_NOT_FOUND", 404);
+    catalog.recheckDelivery(bearer, actor, evidence);
     var graph = evidence.report().trial().plan().graph();
     var revision = store.revision(actor, graph.graphId());
     if (revision == null) throw new GraphException("TRIAL_NOT_FOUND", 404);
@@ -110,7 +113,7 @@ public final class IsolatedTrials {
     var actor = authorize(bearer, space);
     var plan = catalog.current(bearer, actor, graph).plan();
     valid(actor);
-    return plan.compiled().preview(graph, "trial", 0, plan.chain().get(2).resolved().nodeId(), plan.ref().resourceSnapshotId());
+    return plan.preview();
   }
 
   public Review review(String bearer, String space, String graph, PlanRef candidate, String reportId) throws IOException {

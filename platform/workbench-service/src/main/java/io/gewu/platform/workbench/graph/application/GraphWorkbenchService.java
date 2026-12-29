@@ -323,6 +323,9 @@ public final class GraphWorkbenchService {
     if (request.has("powerTarget"))
       GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
           "powerTarget");
+    else if (request.has("alarmTarget"))
+      GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
+          "alarmTarget");
     else GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
     var expected = new Revision(GraphDocuments.string(request, "expectedRevision"));
     current(actor, graph, expected);
@@ -377,7 +380,7 @@ public final class GraphWorkbenchService {
 
   public Preview preview(String bearer,String space,String graph,DraftInput input) throws InterruptedException {
     var actor = saves.authorize(bearer,space,true);
-    current(actor,graph,input.expected());
+    AlarmOutput.checkEdit(input, current(actor,graph,input.expected()).snapshot());
     var result = analyzeDraft(bearer, space, input, true);
     // 规划期间允许其他编辑者保存。不让迟到的分析继续声称基于当前修订。
     current(actor,graph,input.expected());
@@ -390,6 +393,7 @@ public final class GraphWorkbenchService {
     var actor = saves.authorize(bearer, space, true);
     var base = current(actor, graph, input.expected()).snapshot();
 
+    AlarmOutput.checkEdit(input, base);
     var compiled = analyzeDraft(bearer, space, input, true);
     var scope = points.pressureScope(bearer, new Identity(space), input.editorStateJson());
     var result = GraphExplanation.compare(preview(graph, input, compiled), input, base,
@@ -593,6 +597,7 @@ public final class GraphWorkbenchService {
     var source = GraphDocuments.read(base.snapshot().analysisJson()).get("templateSource");
     var editor = GraphDocuments.read(input.editorStateJson());
     var previousEditor = GraphDocuments.read(base.snapshot().editorStateJson());
+    AlarmOutput.checkEdit(input, base.snapshot());
     boolean pressure = editor.has("pressureScope") || previousEditor.has("pressureScope");
     boolean upgrade = editor.has("parameterUpgrade") || previousEditor.has("parameterUpgrade");
     if ((pressure || upgrade) && !base.revision().equals(input.expected().value()))
@@ -623,6 +628,12 @@ public final class GraphWorkbenchService {
           && "PRECHECKED".equals(analysis.scenario().status())
           && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
         document.put(eventFingerprint(analysis.scenario().kind()), analysis.scenario().fingerprint());
+        // 完整告警、表底和功率图只受理新保存的试算证明。单独绑定空间、图和结果修订，发布许可不授予试算权。
+        var trialKey = trialFingerprint(analysis.scenario().kind());
+        if (trialKey != null) {
+          var next = new java.math.BigInteger(input.expected().value()).add(java.math.BigInteger.ONE);
+          document.put(trialKey, scenarioTrialProof(space, graph, next.toString(), analysis.scenario()));
+        }
       }
       if (source != null) document.set("templateSource",source);
       prepared = input.withAnalysis(analysis.view().status(),document);
@@ -689,7 +700,30 @@ public final class GraphWorkbenchService {
   /** 隔离宿主已取得调试权限。这里重新读取同一主体的图、资产、精确包和时间许可，不发放运行许可。 */
   public ScenarioWindowSource.Checked recheckScenarioTrial(String bearer, GraphActor actor, String graph,
       Revision revision, PreparedGraphSnapshot original) {
+    var scope = ScenarioForms.scope(original.editorStateJson());
+    if (scope != null && trialFingerprint(scope.selection().kind()) != null)
+      return recheckEvent(bearer, actor, graph, revision, original, scope.selection().kind(), true);
     return recheckEvent(bearer, actor, graph, revision, original, ScenarioForms.Kind.WINDOW);
+  }
+
+  private static String trialFingerprint(ScenarioForms.Kind kind) {
+    return switch (kind) {
+      case ALARM -> "alarmTrialFingerprint";
+      case METER -> "meterTrialFingerprint";
+      case POWER -> "powerTrialFingerprint";
+      default -> null;
+    };
+  }
+
+  private static String scenarioTrialProof(String space, String graph, String revision, ScenarioPlanning.Projection projection) {
+    var domain = switch (projection.kind()) {
+      case METER -> "isolated-meter-revision-v1";
+      case ALARM -> "isolated-alarm-revision-v1";
+      case POWER -> "isolated-power-revision-v1";
+      default -> throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
+    };
+    return io.gewu.platform.json.PlanningFingerprint.of(domain,
+        List.of(space, graph, revision, projection.fingerprint())).value();
   }
 
   private static String eventFingerprint(ScenarioForms.Kind kind) {
@@ -700,17 +734,23 @@ public final class GraphWorkbenchService {
 
   private ScenarioWindowSource.Checked recheckEvent(String bearer, GraphActor actor, String graph,
       Revision revision, PreparedGraphSnapshot original, ScenarioForms.Kind kind) {
+    return recheckEvent(bearer, actor, graph, revision, original, kind, false);
+  }
+
+  private ScenarioWindowSource.Checked recheckEvent(String bearer, GraphActor actor, String graph,
+      Revision revision, PreparedGraphSnapshot original, ScenarioForms.Kind kind, boolean isolated) {
     var reader = saves.authorize(bearer, actor.spaceId(), false);
     if (!reader.tenantId().equals(actor.tenantId()) || !reader.orgId().equals(actor.orgId())
         || !reader.spaceId().equals(actor.spaceId()) || !reader.actorId().equals(actor.actorId())
-        || kind == ScenarioForms.Kind.POWER && !reader.serviceActor().equals(actor.serviceActor()))
+        || (isolated || kind == ScenarioForms.Kind.POWER) && !reader.serviceActor().equals(actor.serviceActor()))
       throw new GraphException("ACCESS_DENIED", 403);
     if (!current(reader, graph, revision).snapshot().equals(original))
       throw new GraphException("GRAPH_REVISION_CONFLICT", 409);
     var scope = ScenarioForms.scope(original.editorStateJson());
     var report = GraphDocuments.read(original.analysisJson());
+    var proofField = isolated ? trialFingerprint(kind) : eventFingerprint(kind);
     if (scope == null || scope.selection().kind() != kind
-        || !"PARTIAL".equals(original.analysisState()) || !report.hasNonNull(eventFingerprint(kind)))
+        || !"PARTIAL".equals(original.analysisState()) || !report.hasNonNull(proofField))
       throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
 
     var input = GraphDocuments.input("trial", revision.value(), original.title(), original.graphJson(),
@@ -721,8 +761,11 @@ public final class GraphWorkbenchService {
       if (result.issues().stream().anyMatch(issue -> "NODE_DISCOVERY_UNAVAILABLE".equals(issue.code())
           || "NODE_RESOLUTION_UNAVAILABLE".equals(issue.code())))
         throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
-      if (result.source() == null || !"PRECHECKED".equals(result.projection().status())
-          || !GraphDocuments.string(report, eventFingerprint(kind)).equals(result.projection().fingerprint()))
+      if (result.source() == null || !"PRECHECKED".equals(result.projection().status()))
+        throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);
+      var verified = isolated ? scenarioTrialProof(actor.spaceId(), graph, revision.value(), result.projection())
+          : result.projection().fingerprint();
+      if (!GraphDocuments.string(report, proofField).equals(verified))
         throw new GraphException("SCENARIO_TRIAL_PLAN_CHANGED", 409);
       current(reader, graph, revision);
       return new ScenarioWindowSource.Checked(result.source(), result.semantic(), capture);

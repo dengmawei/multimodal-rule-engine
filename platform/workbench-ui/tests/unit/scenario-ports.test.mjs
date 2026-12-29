@@ -4,11 +4,73 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {GraphApi} from '../../src/api/graph-api.js';
 import {GraphEditor} from '../../src/graph/graph-editor.js';
+import {scenarioForm} from '../fixtures/scenario-form.mjs';
+import {alarmConfig,alarmRepair} from '../../src/graph/alarm/scenario.js';
+import {energyBinding} from '../../src/graph/energy/energy-config.js';
 import {checkStrict,patchConfigs,scenarios,managedSource,scenarioWire} from '../../src/graph/scenario-plan.js';
 
 const sample=kind=>JSON.parse(readFileSync(new URL('../../../workbench-service/src/test/scenarios/scenario-planning/'+kind+'.json',import.meta.url)));
 const api=handler=>new GraphApi({call:handler,checked:async(work,parse)=>parse(await work)},'plant');
 const graphId='graph';
+for(const kind of ['METER','ALARM','WINDOW'])test(kind+' 工作台来源、专用边和全部审计终端须一并保留',async()=>{
+  const s=scenarioForm(kind,true);
+  const client=api(()=>({diagnostics:[],edit:s.edit}));
+  const {change}=await client.generate(graphId,s.request);
+  const scope=change.editor.scenarioPlan;
+  const source=change.graph.nodes.find(n=>n.nodeId==='source');
+  assert.ok(managedSource(scope,source));
+  assert.equal(managedSource({selection:{kind:'PRESSURE'}},source),false);
+  assert.deepEqual(change.graph,JSON.parse(s.edit.graphJson));
+  for(const damage of [
+    g=>g.edges.pop(),g=>g.edges.at(-1).from.portId='other',g=>g.edges.at(-1).to.nodeId='source',
+    g=>g.terminals.pop(),g=>g.terminals[0].nodeId='source',g=>g.terminals.push(g.terminals[0]),
+    g=>g.nodes.pop(),g=>g.nodes[0].packageDigest=source.packageDigest
+  ]){
+    const graph=structuredClone(change.graph);
+    damage(graph);
+    s.edit.graphJson=JSON.stringify(graph);
+    await assert.rejects(client.generate(graphId,s.request),/RESPONSE_INVALID/);
+  }
+});
+
+test('换组回包不能在新选择下夹带旧组范围、日历、采样快照或目标设置',async()=>{
+  for(const [kind,id,patch] of [
+    ['METER','day',{calendarVersion:'2'}],['METER','delta',{scopeId:'old'}],
+    ['METER','shift',{scopeVersion:'2'}],['PRESSURE','source',{snapshot:'old'}],
+    ['REALTIME','source',{snapshot:'old'}]
+  ]){
+    const {request,edit}=scenarioForm(kind);
+    const graph=patchConfigs(JSON.parse(edit.graphJson),{[id]:patch});
+    const client=api(()=>({diagnostics:[],edit:{...edit,graphJson:JSON.stringify(graph)}}));
+    await assert.rejects(client.generate(graphId,request),/RESPONSE_INVALID/);
+  }
+  const {request,edit}=scenarioForm('WINDOW',true);
+  const editor=JSON.parse(edit.editorStateJson);
+  const client=api(()=>({diagnostics:[],edit:{...edit,editorStateJson:JSON.stringify(editor)}}));
+  editor.publicationPanel={nodeId:'equal',portId:'out',selections:[]};
+  await assert.rejects(client.generate(graphId,request),/RESPONSE_INVALID/);
+  delete editor.publicationPanel;
+  editor.scenarioPlan.targets.push({id:'old',bindingRevision:'1'});
+  await assert.rejects(client.generate(graphId,request),/RESPONSE_INVALID/);
+});
+
+test('带来源的表计保持原范围、节点验证尝试及日历约束，告警仍能按诊断补回计数边',()=>{
+  const {edit,scenario}=scenarioForm('METER',true);
+  const graph=JSON.parse(edit.graphJson);
+  const panel={graph,scope:JSON.parse(edit.editorStateJson).scenarioPlan,base:{space:'plant'},scenario,
+    analysis:{status:'PARTIAL',nodes:graph.nodes.map(n=>({...n,validationAttempt:'checked'}))}};
+  assert.equal(energyBinding(panel)?.delta.scopeId,'meters');
+  panel.analysis.nodes.at(-1).packageDigest='changed';
+  assert.equal(energyBinding(panel),null);
+  const alarm=JSON.parse(scenarioForm('ALARM',true).edit.graphJson);
+  assert.equal(alarmConfig(alarm)?.linked,true);
+  alarm.edges=alarm.edges.filter(e=>e.to.nodeId!=='count');
+  const repair=alarmRepair(alarm,{diagnostics:[{code:'SCENARIO_EDGE_MISSING',severity:'ERROR',nodeId:'count',portId:'in'}]});
+  assert.equal(repair.edges.length,4);
+  assert.deepEqual(repair.edges.slice(0,-1),alarm.edges);
+  alarm.terminals=[];
+  assert.equal(alarmConfig(alarm),null);
+});
 function projected(input,snapshot){
   const {editSequence}=JSON.parse(input.editorStateJson).scenarioPlan;
   const raw=[graphId,input.expectedRevision,input.title,input.graphJson,input.editorStateJson].map(s=>s.length+':'+s).join('');

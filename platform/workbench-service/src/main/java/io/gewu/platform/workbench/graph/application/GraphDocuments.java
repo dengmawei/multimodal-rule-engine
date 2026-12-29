@@ -26,7 +26,12 @@ public final class GraphDocuments {
   private GraphDocuments() {}
 
   public record DraftInput(String saveId, Revision expected, String title, String graphJson, String editorStateJson,
-      LogicalGraph graph, List<TerminalSpec> terminals) {
+      LogicalGraph graph, List<TerminalSpec> terminals, HttpReceipt alarmDelivery) {
+    public DraftInput(String saveId, Revision expected, String title, String graphJson, String editorStateJson,
+                      LogicalGraph graph, List<TerminalSpec> terminals) {
+      this(saveId, expected, title, graphJson, editorStateJson, graph, terminals, null);
+    }
+
     public DraftInput {
       new Identity(saveId);
       Objects.requireNonNull(expected);
@@ -47,7 +52,8 @@ public final class GraphDocuments {
   public static DraftInput input(String saveId, String revision, String title, String graphJson, String editorStateJson) {
     var graph = read(graphJson);
     var fields = graph.isObject() ? new HashSet<>(graph.propertyNames()) : Set.<String>of();
-    if (!(fields.equals(Set.of("nodes","edges")) || fields.equals(Set.of("nodes","edges","terminals"))))
+    if (!(fields.equals(Set.of("nodes","edges")) || fields.equals(Set.of("nodes","edges","terminals"))
+        || fields.equals(Set.of("nodes","edges","terminals","alarmDelivery"))))
       throw new IllegalArgumentException("unexpected graph fields");
     var configs = new ConfigurationJsonCodec();
     var nodes = new ArrayList<LogicalGraph.Node>();
@@ -97,9 +103,20 @@ public final class GraphDocuments {
         }
       }
     }
-    var canonical = write(Map.of("nodes",nodeJson,"edges",edges,"terminals",terminalJson));
+    var logical = new LogicalGraph(nodes, edges);
+    var document = new TreeMap<String, Object>();
+    document.put("nodes", nodeJson);
+    document.put("edges", edges);
+    document.put("terminals", terminalJson);
+    // 旧图保持原三字段及摘要。告警外发是中间端口的额外责任，不替换计数终点或映射连线。
+    HttpReceipt delivery = null;
+    if (graph.has("alarmDelivery")) {
+      delivery = AlarmOutput.readDelivery(graph.get("alarmDelivery"), logical, terminals, editorStateJson);
+      document.put("alarmDelivery", AlarmOutput.document(delivery));
+    }
+    var canonical = write(document);
     return new DraftInput(saveId,new Revision(revision),title,canonical,configs.canonicalize(editorStateJson).json(),
-        new LogicalGraph(nodes,edges),terminals);
+        logical,terminals,delivery);
   }
 
   private static LogicalGraph.Endpoint endpoint(JsonNode endpoint) {

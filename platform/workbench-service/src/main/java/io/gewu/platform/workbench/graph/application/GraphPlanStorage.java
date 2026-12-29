@@ -37,6 +37,13 @@ final class GraphPlanStorage {
     if (document instanceof ObjectNode object) {
       object.remove(EXECUTION);
       object.remove("scenarioTrialFingerprint");
+      object.remove("alarmTrialFingerprint");
+      object.remove("alarmPublicationFingerprint");
+      object.remove("meterTrialFingerprint");
+      object.remove("meterPublicationFingerprint");
+      // 功率发布依据仅供工作台复核原修订，不能交给画布充当本次预检或试算证明。
+      object.remove("powerPublicationFingerprint");
+      object.remove("powerTrialFingerprint");
       object.remove("templateSource");
     }
     return document;

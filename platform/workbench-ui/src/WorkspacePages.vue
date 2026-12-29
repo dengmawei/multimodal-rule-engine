@@ -401,7 +401,7 @@ onBeforeUnmount(()=>{++selection;++catalogRead;clearInterval(refreshTimer);pane.
   </main>
   <ScenarioTemplates :editor="graphView" @locate="locate('scenarios',$event)"/>
   <RuleViews v-if="section==='graph'&&binding" v-model="ruleTab" :binding="binding">
-    <template #trial><p class="muted">同窗均温场景可在下方核验隔离计划。试算报告不授予正式运行资格。</p></template>
+    <template #trial><p class="muted">同窗均温、持续告警与计数、表计班次与自然日、功率分钟积分可在下方核验隔离计划。试算报告不授予正式运行资格。</p></template>
     <template #output><p class="muted">场景图请在下方核对发布目标。已有输出算子请在画布选择节点配置。</p></template>
     <template #business>
       <div class="business-nodes">

@@ -217,8 +217,8 @@ public final class TrialReplay implements ManagedCallbacks.Host, AutoCloseable {
     }
   }
 
-  /** 无状态具名判断没有状态、时间和异步访问权。 */
-  private record ConditionContext(ResolvedNode node, Identity runScope) implements OperatorContext {
+  /** 无状态快照入口和具名判断没有状态、时间和异步访问权。 */
+  record ConditionContext(ResolvedNode node, Identity runScope) implements OperatorContext {
     public Identity nodeId() { return node.nodeId(); }
     public PackageDigest packageDigest() { return node.packageDigest(); }
     public ConfigView config() { return node.canonicalConfig(); }

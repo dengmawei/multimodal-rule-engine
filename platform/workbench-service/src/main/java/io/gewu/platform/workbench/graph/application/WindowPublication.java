@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 import static io.gewu.platform.workbench.graph.application.GraphDocuments.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** 正式发布按原修订核验来源和完整成员。仅功率图可按原图显式声明单一 HTTP 回执终点。 */
+/** 发布候选按原修订核验来源和完整成员。告警旁路不替换计数审计，候选不授予运行或外发权限。 */
 public final class WindowPublication {
   public record Grant(String tenantId, String orgId, String spaceId, String actorId, String graphId,
                       String graphRevision, String bindingDigest, String snapshotDigest,
@@ -104,7 +104,7 @@ public final class WindowPublication {
     var plan = switch (kind) {
       case METER -> MeterPlan.meter(digest, specs);
       case POWER -> PowerPlan.power(digest, specs, draft.terminals().get(0).receipt());
-      case ALARM -> AlarmPlan.alarm(digest, specs);
+      case ALARM -> AlarmPlan.alarm(digest, specs, draft.alarmDelivery());
       default -> EventPlan.window(digest, specs);
     };
     if (plan.terminals().size() != draft.terminals().size()
