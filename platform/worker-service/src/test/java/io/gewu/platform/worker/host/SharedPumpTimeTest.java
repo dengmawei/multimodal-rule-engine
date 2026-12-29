@@ -12,6 +12,7 @@ import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
 import static io.gewu.platform.worker.ingress.PumpTestTimeline.STOPS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,35 +30,69 @@ class SharedPumpTimeTest {
     try (var owner = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory(root, "time-"))) {
       var ops = new PumpTimeOperators(input, timeline, root, owner);
       try (var windows = ops.windows(); var alarms = ops.alarms()) {
-        exercise(input, timeline, ops, windows, alarms);
+        var prefix = buffer(input, timeline, ops, windows, alarms);
+        finish(input, timeline, ops, windows, alarms, prefix);
       }
     }
   }
 
-  private void exercise(OriginalPumpReports input, PumpTestTimeline timeline,
-                        PumpTimeOperators ops, Stage windows, Stage alarms) {
-    int order = 0, reports = 0;
+  /** 第 55 秒两泵都已接管。返回入口原件，不能将缓冲区或测试断言当成提交证明。 */
+  static List<Frame> buffer(OriginalPumpReports input, PumpTestTimeline timeline,
+                            PumpTimeOperators ops, Stage windows, Stage alarms) {
+    var prefix = new ArrayList<Frame>();
+    for (int index = 0; index < 24; index++) {
+      var row = input.sample.required("actions").get(index);
+      assertEquals(index + 1, row.required("order").intValue());
+      assertFalse(row.has("action"));
+      assertTrue(alarms.outputs.isEmpty());
+      assertTrue(ops.groups.isEmpty());
+      prefix.add(accept(input, timeline, windows, alarms, index + 1, row));
+    }
+    return List.copyOf(prefix);
+  }
+
+  private static Frame accept(OriginalPumpReports input, PumpTestTimeline timeline, Stage windows, Stage alarms,
+                              int number, JsonNode row) {
+    assertEquals("s" + number, row.required("id").stringValue());
+    var frames = timeline.sample(input.original(row), input.base + row.required("at").longValue() * 1000);
+    Frame member = null;
+    for (var frame : frames) {
+      if (timeline.alarm.branchId().equals(frame.branchId())) {
+        alarms.accept(frame);
+      } else {
+        assertNull(member);
+        member = frame;
+        windows.accept(frame);
+      }
+    }
+    return Objects.requireNonNull(member);
+  }
+
+  private static void remember(Map<Identity, List<TextValue>> ids, Frame member) {
+    var id = SamplingEventJsonCodec.sampleGroupId(member.sample());
+    ids.computeIfAbsent(member.subject(), ignored -> new ArrayList<>()).add(new TextValue(id.value()));
+  }
+
+  /** 重开组只从反序列化的原件取采样身份。两组都从第 25 行开始读取控制和余下输入。 */
+  static void finish(OriginalPumpReports input, PumpTestTimeline timeline, PumpTimeOperators ops,
+                     Stage windows, Stage alarms, List<Frame> prefix) {
+    assertEquals(24, prefix.size());
+    int order = prefix.size(), reports = prefix.size();
     var ids = new HashMap<Identity, List<TextValue>>();
+    prefix.forEach(frame -> remember(ids, frame));
     List<Frame> queued = List.of();
-    for (var row : input.sample.required("actions")) {
+    var actions = input.sample.required("actions");
+    while (order < actions.size()) {
+      var row = actions.get(order);
       assertEquals(++order, row.required("order").intValue());
       long at = row.required("at").longValue();
       if (!row.has("action")) {
         assertTrue(queued.isEmpty());
-        assertEquals("s" + ++reports, row.required("id").stringValue());
+        reports++;
         // 输入前检查已经实际发出的结果。只核对末态会漏掉同刻输入先覆盖旧证据的错误。
-        assertEquals(reports <= 24 ? 0 : reports <= 42 ? 1 : 2, alarms.outputs.size());
-        assertEquals(reports <= 24 ? 0 : reports <= 48 ? 1 : 2, ops.groups.size());
-        var frames = timeline.sample(input.original(row), input.base + at * 1000);
-        for (var frame : frames) {
-          if (timeline.alarm.branchId().equals(frame.branchId())) {
-            alarms.accept(frame);
-          } else {
-            windows.accept(frame);
-            var id = SamplingEventJsonCodec.sampleGroupId(frame.sample());
-            ids.computeIfAbsent(frame.subject(), ignored -> new ArrayList<>()).add(new TextValue(id.value()));
-          }
-        }
+        assertEquals(reports <= 42 ? 1 : 2, alarms.outputs.size());
+        assertEquals(reports <= 48 ? 1 : 2, ops.groups.size());
+        remember(ids, accept(input, timeline, windows, alarms, reports, row));
         continue;
       }
 

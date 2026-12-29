@@ -5,6 +5,7 @@ import io.gewu.platform.contracts.RuntimeWindow.*;
 import io.gewu.platform.plan.IngressBranch;
 import io.gewu.platform.plan.IngressBranch.Lane;
 import io.gewu.platform.plan.PartitionCommit;
+import io.gewu.platform.plan.PartitionUpdate;
 import io.gewu.platform.worker.ingress.BranchTimeline.*;
 import io.gewu.platform.worker.ingress.SharedIngress.*;
 import java.util.*;
@@ -25,6 +26,7 @@ public final class PumpTestTimeline {
   private long clock;
   private long next;
   private int stopped;
+  private boolean reopened;
   public final List<IngressBranch> windows;
   public final IngressBranch alarm;
 
@@ -59,10 +61,15 @@ public final class PumpTestTimeline {
 
   /** 每个物理位置只接管一遍。控制记录可能使同刻采样稍后才接管，初收和事件时间保持原值。 */
   public List<Frame> sample(SourceCatalog.RawRecord original, long received) {
+    return sample(original, received, Math.max(clock, received));
+  }
+
+  private List<Frame> sample(SourceCatalog.RawRecord original, long received, long taken) {
     assertEquals(new SourceCatalog.Offset(SourceCatalog.Source.of(key.stream().ref()), partition, next),
         original.offset());
     var read = new Read(new Cursor(key, partition, next), next, original.payload(), received);
-    clock = Math.max(clock, received);
+    assertTrue(taken >= clock && taken >= received);
+    clock = taken;
     var candidate = timeline.data(read, ++sequence, clock);
     assertEquals(2, candidate.messages().size());
     var frames = candidate.messages().stream().map(Dispatch::frame).toList();
@@ -78,12 +85,40 @@ public final class PumpTestTimeline {
     return frames;
   }
 
+  /** 仅重建控制前的入口时间线，保留原位置、初收和接管顺序。不能把恢复时钟写进历史报文。 */
+  public List<Frame> restore(EventIngress.Taken original) {
+    var member = original.frame();
+    if (original.proof() != null || member.action() != Action.DATA || member.takeoverSeq() != sequence + 1
+        || member.reading().report().position().position() != next)
+      throw new IllegalStateException("INGRESS_PREFIX_MISMATCH");
+    var reading = member.reading();
+    var raw = new SourceCatalog.RawRecord(1, reading.report().offset(),
+        KafkaPointReader.decode(PartitionUpdate.decode(member.source())));
+    var frames = sample(raw, reading.firstReceivedAtMillis(), member.recordedAtMillis());
+    if (!frames.contains(member)) throw new IllegalStateException("INGRESS_REPORT_CONFLICT");
+    return frames;
+  }
+
+  /** 仅移动测试时钟。没有截止和第二台设备的独立进度时，跨过第 60 秒不能排空队列。 */
+  public void reopenAfterFirstDeadline() {
+    assertEquals(24, sequence);
+    assertEquals(first + 24, next);
+    assertEquals(base + 55000, clock);
+    assertEquals(0, stopped);
+    reopened = true;
+    clock = base + 61000;
+    var status = timeline.status(alarm.branchId(), Map.of(partition, next));
+    assertNull(status.closedThrough());
+    assertTrue(status.positions().stream().allMatch(p -> p.next() == next
+        && p.progressMillis() == null && p.sequence() == 0));
+  }
+
   /** 固定表独立于报文时间与轮询结果。少一个设备、错误位置、倒退或重复都不得推动全组。 */
   public List<Frame> progress(Stop stop) {
     assertEquals(STOPS.get(stopped), stop);
     assertEquals(first + stop.count(), next);
     long through = base + stop.seconds() * 1000;
-    long recorded = through + 2;
+    long recorded = Math.max(clock, through + 2);
     var frames = new ArrayList<Frame>();
     for (var input : alarm.inputs()) {
       var lane = input.lane();
@@ -132,10 +167,11 @@ public final class PumpTestTimeline {
     long end = base + stop.seconds() * 1000;
     var control = new Control(alarm.stream(), Action.CUTOFF, List.of(), member, end, end + 4);
     reject(control, end + 3, "INGRESS_CUTOFF_ORDER");
-    var frame = install(control, end + 7);
+    long recorded = Math.max(clock, end + 7);
+    var frame = install(control, recorded);
     assertEquals(end, frame.closedThrough().longValue());
     assertEquals(end + 4, frame.marker().cutoffMillis().longValue());
-    assertEquals(end + 7, frame.recordedAtMillis());
+    assertEquals(reopened && stop.count() == 24 ? base + 61001 : end + 7, frame.recordedAtMillis());
     reject(control, clock, "INGRESS_CUTOFF_ORDER");
     return frame;
   }

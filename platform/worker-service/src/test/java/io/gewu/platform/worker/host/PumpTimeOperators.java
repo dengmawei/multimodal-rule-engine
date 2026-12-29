@@ -29,6 +29,7 @@ final class PumpTimeOperators {
   final List<EventRecord> snapshots = new ArrayList<>();
   final List<EventRecord> conditions = new ArrayList<>();
   final List<OutputRecord> groups = new ArrayList<>();
+  final PackageDigest fixture;
   private final Stateless reading, capture, condition;
   private final Unit window, equal, alarm;
   private final ManagedCallbacks callbacks;
@@ -61,6 +62,13 @@ final class PumpTimeOperators {
         forms.get(0).required("config").toString(), null, "source"));
     alarm = load(alarms, "sustained-alarm", "sustained-alarm", "sustained-alarm",
         forms.get(1).required("config").toString(), null, "condition");
+
+    // 隔离用例绑定两组实际包及配置，防止新宿主换版接手。该摘要不代表生产计划或运行许可。
+    var materials = List.of(reading.unit, window, equal, capture.unit, condition.unit, alarm).stream()
+        .map(u -> List.of(u.node().nodeId(), u.node().operatorType(), u.node().packageDigest(),
+            u.node().configFingerprint(), u.spec.resourceContextFingerprint())).toList();
+    fixture = EventStateCodec.digest(List.of("pump-time-test-v1", RUN, assets.ref(), input.partition,
+        input.ttl, materials));
 
     // 同窗关联只接收真实成员输出，直接调用 SDK 单键回调，不冒充跨分区提交。
     callbacks = new ManagedCallbacks(equal.partition(), equal.node(), EventGraphFixture.AVAILABLE,
@@ -170,14 +178,19 @@ final class PumpTimeOperators {
     });
   }
 
-  /** 每个阶段从头到尾只建立一次。延迟封口时按逻辑截止排空，不能把记录时钟当事件进度。 */
+  /** 同一宿主跨窗持有状态。重开测试销毁宿主后只从编码正文恢复，记录时钟不充当事件进度。 */
   final class Stage implements AutoCloseable {
     private final ManagedTimeHost host;
+    private final Unit unit;
     ManagedTimeHost.Snapshot current;
     final List<OutputRecord> outputs = new ArrayList<>();
+    final List<ManagedTimeHost.Emission> emissions = new ArrayList<>();
+    final List<List<RuntimeCommit.Action>> actions = new ArrayList<>();
+    final List<Long> recorded = new ArrayList<>();
 
     Stage(Unit unit, Unit prior, List<IngressBranch> branches, Set<String> capabilities,
           Function<Frame, EventRecord> decode) {
+      this.unit = unit;
       var binding = new ManagedTimeHost.Binding(unit.node(), unit.factory, unit.spec.resourceSnapshots(),
           Map.of("in", prior.out()), frame -> List.of(new InputEvent("in", decode.apply(frame))),
           action -> RuntimeWindow.Phase.CLOSE_INTERVAL, d -> { throw new AssertionError(d.code()); });
@@ -192,18 +205,58 @@ final class PumpTimeOperators {
       current = host.empty();
     }
 
-    List<ManagedTimeHost.Emission> accept(Frame frame) {
+    private PartitionScheduler.Event event(Frame frame) {
       boolean data = frame.action() == Action.DATA;
       long offset = data ? frame.reading().report().position().position() : frame.takeoverSeq();
       var item = data ? SamplingEventJsonCodec.sampleGroupId(frame.sample()) : id("control-" + frame.takeoverSeq());
       var trigger = new ResultDelivery.Trigger(input.stream.ref().sourceInstanceId(), input.partition, offset,
           item, frame.subject());
-      var event = new PartitionScheduler.Event(frame.takeoverSeq(), PartitionBatch.Kind.INPUT,
+      return new PartitionScheduler.Event(frame.takeoverSeq(), PartitionBatch.Kind.INPUT,
           trigger, PartitionUpdate.encode(EventStateCodec.bytes(frame)));
-      var result = host.apply(current, event);
+    }
+
+    /** 只支持第一条控制前的缓冲切点，不允许通过空输出列表丢弃已算结果。 */
+    byte[] bufferedImage() {
+      assertTrue(outputs.isEmpty());
+      assertTrue(emissions.isEmpty());
+      assertTrue(recorded.isEmpty());
+      assertEquals(0, current.timers());
+      return EventStateCodec.bytes(EventStateCodec.of(fixture, current, 0, List.of()));
+    }
+
+    ManagedTimeHost.Snapshot decodeBuffer(byte[] encoded, List<Frame> originals) {
+      assertEquals(host.empty(), current);
+      var image = EventStateCodec.read(encoded);
+      if (!image.graph().equals(fixture) || !image.partition().equals(unit.partition())
+          || !image.actions().isEmpty() || !image.outputs().isEmpty() || image.late() != 0 || image.clock() != null)
+        throw new IllegalStateException("EVENT_STATE_CONFLICT");
+      var candidate = image.restore(unit.node(), unit == alarm ? input.temperature.ref().groupId() : null);
+      if (candidate.items() != originals.size()
+          || candidate.branches().size() != originals.stream().map(Frame::branchId).distinct().count())
+        throw new IllegalStateException("EVENT_INPUT_GAP");
+      for (var frame : originals) {
+        var branch = candidate.branches().get(frame.branchId());
+        var expected = new ManagedTimeHost.Pending(frame, event(frame).bytes());
+        if (branch == null || branch.closedThrough() != null || branch.lastTransition() != null
+            || !branch.frames().isEmpty() || branch.nextClock() != null || branch.pending().isEmpty()
+            || branch.sequence() != branch.pending().lastKey().takeoverSeq()
+            || !expected.equals(branch.pending().get(frame.reading().order())))
+          throw new IllegalStateException("EVENT_STATE_CONFLICT");
+      }
+      return candidate;
+    }
+
+    List<ManagedTimeHost.Emission> accept(Frame frame) {
+      boolean data = frame.action() == Action.DATA;
+      var result = host.apply(current, event(frame));
       assertEquals(data ? ManagedTimeHost.Decision.BUFFERED : ManagedTimeHost.Decision.CONTROL, result.decision());
       if (frame.marker() == null) assertTrue(result.outputs().isEmpty());
       current = result.state();
+      if (!data) {
+        recorded.add(frame.recordedAtMillis());
+        actions.add(EventStateCodec.of(fixture, current, 0, List.of()).actions());
+      }
+      emissions.addAll(result.outputs());
       result.outputs().forEach(row -> {
         assertEquals("out", row.port());
         outputs.add(row.value());
