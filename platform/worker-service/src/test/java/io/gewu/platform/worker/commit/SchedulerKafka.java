@@ -28,6 +28,11 @@ public final class SchedulerKafka implements AutoCloseable {
 
   public Map<String, Object> settings() { return settings; }
 
+  /** 子进程仅获得本夹具的回环端口和冻结日志绑定，broker 生命周期留在父进程。 */
+  int crashWriter(Binding binding, Class<?> writer, List<String> args) throws Exception {
+    return broker.crashWriter(binding, writer, args);
+  }
+
   public Binding newLog() throws Exception {
     var topic = "gewu-scheduler-" + UUID.randomUUID();
     try (var admin = Admin.create(settings)) {
