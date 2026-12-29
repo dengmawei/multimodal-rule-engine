@@ -67,6 +67,11 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     send("event", WorkerPreparationCodec.write(start));
   }
 
+  @Override public void power(io.gewu.platform.plan.PowerChannel.Start start) {
+    if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    send("power", WorkerPreparationCodec.write(start));
+  }
+
   @Override public void alarm(io.gewu.platform.plan.AlarmChannel.Start start) {
     if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
     send("alarm", WorkerPreparationCodec.write(start));

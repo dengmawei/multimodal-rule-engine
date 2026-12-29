@@ -187,6 +187,11 @@ final class EventPartition implements AutoCloseable {
   }
 
   void meterSource(byte[] raw, Calculation cause, EventRecord event) {
+    forwardSource(raw, cause, event);
+  }
+
+  /** 一对一来源交接，事件保留原编码，进度交接保留经核实的控制原件。 */
+  void forwardSource(byte[] raw, Calculation cause, EventRecord event) {
     var encoded = event == null ? null : EVENTS.encode(event);
     var payload = encoded == null ? raw : encoded.getBytes(UTF_8);
     var handoff = layout.handoff(part, List.of(cause), 0, destination, retain(payload));
@@ -209,8 +214,10 @@ final class EventPartition implements AutoCloseable {
 
   /** 供单节点分区复用。调用方校验获准来源和负载，宿主统一处理原报、可信控制、动作与迟到。 */
   void receive(ManagedTimeHost host, Message message, Identity source, int sourcePartition) {
-    var frame = message.payload().source().frame();
-    var proof = message.proof();
+    receive(host, message.payload().source().frame(), message.proof(), source, sourcePartition);
+  }
+
+  void receive(ManagedTimeHost host, BranchTimeline.Frame frame, Transfer proof, Identity source, int sourcePartition) {
     var key = proof.route().destinationKey();
     var data = frame.action() == BranchTimeline.Action.DATA;
     if (!key.value().equals(frame.subject()) || !proof.originalKey().equals(key))
@@ -223,7 +230,7 @@ final class EventPartition implements AutoCloseable {
     if (!proof.triggerId().equals(cause.triggerId())) throw new SecurityException("MANAGED_TRANSFER_MISMATCH");
 
     check();
-    managed(message.identity(), cause, host.apply(state, event), frame.recordedAtMillis());
+    managed(CODEC.write(proof).getBytes(UTF_8), cause, host.apply(state, event), frame.recordedAtMillis());
   }
 
   /** 同一回调允许多个输出；动作触发独立于推进截止的输入。末端只有审计原件，没有外发责任。 */

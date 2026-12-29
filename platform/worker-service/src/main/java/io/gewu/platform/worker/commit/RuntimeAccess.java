@@ -20,6 +20,10 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
   }
 
   public interface Control {
+    default void power(io.gewu.platform.plan.PowerChannel.Start start) {
+      throw new SecurityException("POWER_CONTROL_REQUIRED");
+    }
+
     /** 只认控制端核实的整份接管计划，只有分区许可不能推进截止。 */
     default void event(io.gewu.platform.plan.EventChannel.Start start) {
       throw new SecurityException("EVENT_CONTROL_REQUIRED");

@@ -98,6 +98,8 @@ public final class RuntimeEventSession {
     AlarmChannel.Result alarmResult;
     MeterChannel.Start meterDispatched;
     MeterChannel.Result meterResult;
+    PowerChannel.Start powerDispatched;
+    boolean powerCommitted;
 
     Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
@@ -263,6 +265,35 @@ public final class RuntimeEventSession {
       item.dispatched = start;
       item.result = pump.run();
       return item.result;
+    }
+  }
+
+  /** 同一槽只接受完全相同的派发。只读查证不接管日志，未知原提交只在显式同号推进时恢复。 */
+  public PowerChannel.Result power(PowerChannel.Start start, SamplingPump.Local local, boolean execute) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      if (item.request.power() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until()) throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      if (item.powerDispatched != null && !start.equals(item.powerDispatched))
+        throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+      if (!execute && item.powerDispatched == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+      boolean advance = execute && !item.powerCommitted;
+      var pump = new PowerPump(workspace, item.request.power(), item.compiled, item.packages, item.read(),
+          start, local, control, live, advance);
+      if (advance) {
+        item.powerDispatched = start;
+        pump.advance();
+      }
+      var result = pump.lookup();
+      if (advance) item.powerCommitted = true;
+      return result;
     }
   }
 

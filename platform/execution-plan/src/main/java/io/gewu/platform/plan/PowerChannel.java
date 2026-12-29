@@ -6,7 +6,7 @@ import io.gewu.platform.plan.OperatorPlanAdmission.*;
 import io.gewu.platform.plan.WorkerPreparation.*;
 import java.util.*;
 
-/** 正式功率图的被动预留。控制和固定 Worker 各自读取原计划及两阶段回执，不能接收进度值或写权。 */
+/** 正式功率图的预留与派发。预留只核原图，逐设备证明和两阶段写权仅在控制签发后生效。 */
 public final class PowerChannel {
   private PowerChannel() {}
 
@@ -24,6 +24,94 @@ public final class PowerChannel {
     var strict = new Target(target.capabilities(), target.formats(), target.resourceClasses(),
         Map.of(PowerPlan.INTEGRAL, RuntimeWindow.ProgressSource.VERIFIED_MARKER), Set.of(), target.atomicRecovery());
     return PowerPlan.compile(plan, source, proofs, strict, capacity);
+  }
+
+  /** 独立功率通道的完整授权范围。原采样通道的限额不变，整段前缀必须能由本次特批额度覆盖。 */
+  public record Route(String spaceId, String operationId, String planFingerprint, String snapshotDigest,
+                      String clusterId, String sourceTopic, String sourceTopicId, int sourcePartition,
+                      long startOffset, long nextOffset, String journalTopic, String journalId,
+                      long validMillis, int maxRecords, long reserveBytes) {
+    public Route {
+      List.of(new Identity(spaceId), new Identity(operationId), new PackageDigest(planFingerprint),
+          new PackageDigest(snapshotDigest), clusterId, sourceTopic, sourceTopicId, journalTopic, journalId);
+      if (clusterId.isBlank() || sourceTopic.isBlank() || sourceTopicId.isBlank() || journalTopic.isBlank()
+          || journalId.isBlank() || sourceTopic.equals(journalTopic) || sourceTopicId.equals(journalId)
+          || sourcePartition < 0 || startOffset < 0 || nextOffset <= startOffset || validMillis <= 0
+          || maxRecords < 1 || maxRecords > 64 || nextOffset - startOffset > maxRecords || reserveBytes < 1048576)
+        throw new IllegalArgumentException("INVALID_POWER_CHANNEL");
+    }
+  }
+
+  public record Mark(String member, String device, int partition, long nextOffset, long throughMillis,
+                     String issuer, String proofId) {
+    public Mark {
+      List.of(new Identity(member), new Identity(device), new Identity(issuer), new Identity(proofId));
+      if (partition < 0 || nextOffset < 0 || throughMillis < 0) throw new IllegalArgumentException("INVALID_MARKER");
+    }
+  }
+
+  /** 由控制端在 START 原号下冻结。进度来自各设备已核权的来源证明，读数时间不能代替证明。 */
+  public record Start(IdentityProof host, Receipt receipt, String requestId, Route route,
+                      List<SamplingChannel.Writer> writers, List<Mark> marks, long until) {
+    public Start {
+      new Identity(requestId);
+      writers = List.copyOf(writers);
+      marks = List.copyOf(marks);
+      if (!host.workerId().equals(receipt.workerId()) || !host.sessionId().equals(receipt.sessionId())
+          || writers.size() != PowerPlan.IDS.size() || marks.isEmpty() || marks.size() > 128 || until <= 0)
+        throw new IllegalArgumentException("INVALID_POWER_CHANNEL");
+      var ids = new HashSet<String>();
+      var progress = new HashMap<String, Long>();
+      long previous = route.startOffset();
+      for (var mark : marks) {
+        if (mark.partition() != route.sourcePartition() || mark.nextOffset() <= route.startOffset()
+            || mark.nextOffset() < previous || mark.nextOffset() > route.nextOffset() || !ids.add(mark.proofId())
+            || mark.throughMillis() <= progress.getOrDefault(mark.member(), -1L))
+          throw new IllegalArgumentException("INVALID_MARKER");
+        previous = mark.nextOffset();
+        progress.put(mark.member(), mark.throughMillis());
+      }
+    }
+
+    public PowerSource requireSource(Command command, MultiRoleSnapshot snapshot) {
+      receipt.require(command);
+      var plan = command.plan();
+      var source = PowerSource.restore(plan, snapshot);
+      var ref = source.stream().ref();
+      if (!command.spaceId().equals(route.spaceId()) || !route.operationId().equals(command.runScope())
+          || !plan.planFingerprint().value().equals(route.planFingerprint())
+          || !ref.spaceId().value().equals(route.spaceId())
+          || !snapshot.ref().contentDigest().value().equals(route.snapshotDigest())
+          || !ref.sourceInstanceId().value().equals("kafka." + route.clusterId() + "." + route.sourceTopicId()))
+        throw new SecurityException("POWER_SOURCE_MISMATCH");
+      var pending = new HashSet<>(snapshot.content().members().keySet());
+      for (var mark : marks) {
+        var member = new Identity(mark.member());
+        var bindings = snapshot.content().bindings().get(member);
+        if (bindings == null || !bindings.get(new Identity("power")).point().deviceId().value().equals(mark.device()))
+          throw new SecurityException("MARKER_DEVICE_MISMATCH");
+        if (mark.nextOffset() == route.nextOffset()) pending.remove(member);
+      }
+      if (!pending.isEmpty()) throw new SecurityException("TRUSTED_PROGRESS_REQUIRED");
+      var ttl = (PublicValue.DecimalValue) plan.nodes().get(1).resolved().canonicalConfig().value()
+          .values().get("validForMillis");
+      if (route.validMillis() != ttl.value().longValueExact()) throw new SecurityException("POWER_VALIDITY_MISMATCH");
+      return source;
+    }
+
+    public PackageDigest digest() {
+      return PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+  }
+
+  /** 只报告已提交的计算原件，不携带目标交付回执。 */
+  public record Result(PackageDigest request, long nextOffset, List<SamplingChannel.Stage> stages,
+                       List<SamplingChannel.Lane> lanes, List<String> values, long late) {
+    public Result {
+      stages = List.copyOf(stages);
+      lanes = List.copyOf(lanes);
+      values = List.copyOf(values);
+    }
   }
 
   public record Reserve(IdentityProof host, Command command, Identity version, CodecRef format,
