@@ -54,8 +54,7 @@ final class EventPump {
     var window = (ObjectValue) packages.node(1).canonicalConfig().value().values().get("window");
     begin = Long.parseLong(((TextValue) window.values().get("startMillis")).value());
     end = Long.parseLong(((TextValue) window.values().get("endMillis")).value());
-    if (start.marks().stream().anyMatch(mark -> mark.throughMillis() != end))
-      throw new SecurityException("INVALID_CUTOFF_PROOF");
+    start.requireWindows(begin, end);
 
     for (int index = 0; index < start.writers().size(); index++) {
       var writer = start.writers().get(index);
@@ -104,8 +103,13 @@ final class EventPump {
     var limits = new ManagedTimeHost.Limits(assets.members().size(), storage.maxRecords(), capacity.partitionBytes(),
         end - begin, Math.toIntExact(Math.min(Integer.MAX_VALUE, capacity.partitionTimers())), 4096, 1024);
     var routes = ingress.branches().stream().map(branch -> new ManagedTimeHost.Route(branch,
-        ManagedTimeHost.Mode.ORDERED, List.of(partition.node.nodeId()), at -> new RuntimeWindow(2,
-        branch.branchId(), begin, end, branch.policy(), branch.progress(), null, null))).toList();
+        ManagedTimeHost.Mode.ORDERED, List.of(partition.node.nodeId()), at -> {
+          long width = end - begin;
+          long from = start.continueAt() == null ? begin
+              : Math.subtractExact(at, Math.floorMod(Math.subtractExact(at, begin), width));
+          return new RuntimeWindow(2, branch.branchId(), from, Math.addExact(from, width),
+              branch.policy(), branch.progress(), null, null);
+        })).toList();
     return new ManagedTimeHost(partition.part, limits, request.target().capabilities(),
         List.of(packages.binding(1, assets)), routes);
   }
@@ -127,6 +131,15 @@ final class EventPump {
       for (var message : equal.remaining(window)) associate(equal, association, message);
 
       while (!ingress.complete()) {
+        if (ingress.atContinuation()) {
+          // 截止与首窗关联已随原日志提交，后段仍使用原三阶段的头、状态和输入位置。
+          control.event(start);
+          source.check();
+          window.check();
+          equal.check();
+          if (!window.remaining(source).isEmpty() || !equal.remaining(window).isEmpty())
+            throw new IllegalStateException("EVENT_INPUT_GAP");
+        }
         var step = ingress.take(source.size() + 1L);
         guard();
         control.event(start);

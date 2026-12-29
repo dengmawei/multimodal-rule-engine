@@ -39,7 +39,16 @@ public final class AlarmDispatch {
                          String sourceTopicId, long nextOffset, Map<String, String> deviceIssuers,
                          List<AlarmChannel.Mark> marks, long expiresAtMillis,
                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                         DeliveryApproval delivery) {
+                         DeliveryApproval delivery,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                         Long continueAt) {
+    public Approval(String spaceId, String operationId, String fingerprint, String snapshotDigest,
+                    String sourceTopicId, long nextOffset, Map<String, String> deviceIssuers,
+                    List<AlarmChannel.Mark> marks, long expiresAtMillis, DeliveryApproval delivery) {
+      this(spaceId, operationId, fingerprint, snapshotDigest, sourceTopicId, nextOffset, deviceIssuers, marks,
+          expiresAtMillis, delivery, null);
+    }
+
     public Approval(String spaceId, String operationId, String fingerprint, String snapshotDigest,
                     String sourceTopicId, long nextOffset, Map<String, String> deviceIssuers,
                     List<AlarmChannel.Mark> marks, long expiresAtMillis) {
@@ -93,7 +102,7 @@ public final class AlarmDispatch {
     }
     var start = new AlarmChannel.Start(ready.worker().identity(), receipt, EventDispatch.storage(command, route),
         writers, Math.min(until, approval.expiresAtMillis()), approval.sourceTopicId(), approval.nextOffset(),
-        approval.marks(), grant == null ? null : grant.binding());
+        approval.marks(), grant == null ? null : grant.binding(), approval.continueAt());
     start.requirePlan(command, snapshot);
     return start;
   }

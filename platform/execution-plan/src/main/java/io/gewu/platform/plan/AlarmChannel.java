@@ -72,7 +72,15 @@ public final class AlarmChannel {
                       List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
                       long nextOffset, List<Mark> marks,
                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                      Delivery delivery) {
+                      Delivery delivery,
+                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                      Long continueAt) {
+    public Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
+                 List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
+                 long nextOffset, List<Mark> marks, Delivery delivery) {
+      this(host, receipt, storage, writers, until, sourceTopicId, nextOffset, marks, delivery, null);
+    }
+
     public Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
                  List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
                  long nextOffset, List<Mark> marks) {
@@ -85,7 +93,7 @@ public final class AlarmChannel {
       if (!host.workerId().equals(receipt.workerId()) || !host.sessionId().equals(receipt.sessionId())
           || !storage.runId().equals(receipt.runId()) || sourceTopicId.isBlank()
           || storage.subscriber() != null || writers.size() != AlarmPlan.IDS.size() || marks.isEmpty()
-          || nextOffset <= storage.startOffset() || nextOffset - storage.startOffset() > storage.maxRecords())
+          || !EventChannel.approvedRange(storage, continueAt, nextOffset))
         throw new IllegalArgumentException("INVALID_ALARM_CHANNEL");
       for (int index = 0; index < writers.size(); index++) {
         var writer = writers.get(index);
@@ -122,21 +130,24 @@ public final class AlarmChannel {
           "kafka." + storage.clusterId() + "." + sourceTopicId))
         throw new SecurityException("ALARM_SOURCE_MISMATCH");
       var members = new HashSet<>(snapshot.members());
+      var boundary = new HashSet<>(members);
       for (var mark : marks) {
         var member = new Identity(mark.member());
         var binding = snapshot.bindings().get(member);
         if (binding == null || !binding.deviceId().value().equals(mark.device()))
           throw new SecurityException("MARKER_DEVICE_MISMATCH");
-        if (delivery == null || mark.nextOffset() == nextOffset) members.remove(member);
+        if (continueAt != null && mark.nextOffset() == continueAt) boundary.remove(member);
+        if (delivery == null && continueAt == null || mark.nextOffset() == nextOffset) members.remove(member);
       }
-      if (!members.isEmpty()) throw new SecurityException("TRUSTED_PROGRESS_REQUIRED");
+      // 分段只承认全部设备在交接位置和末端的原证明，时间前沿仍由各设备独立决定。
+      if (!members.isEmpty() || continueAt != null && !boundary.isEmpty()) throw new SecurityException("TRUSTED_PROGRESS_REQUIRED");
     }
 
     public PackageDigest digest() {
       return PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(UTF_8));
     }
 
-    /** 不绕开包预留门禁。将来开放后仍逐项核对原命令和快照，旧图不能借新审批取得交付权。 */
+    /** 按原包预留逐项核对命令、目标与快照，旧图不能借新审批取得交付权。 */
     public void requirePlan(Command command, AssetBindingSnapshot snapshot) {
       receipt.require(command);
       var plan = command.plan();

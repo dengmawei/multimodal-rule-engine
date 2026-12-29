@@ -48,6 +48,14 @@ public final class EventChannel {
                        PackageDigest inbox, PackageDigest delivery, List<Cell> cells) {}
   public record Prepared(Receipt receipt, Reservation reservation, List<Origin> origins, long restoreBytes) {}
 
+  /** 续段与首段共用一次签发、原分区和写者。缺省仍是单段，每段均不得超过原授权。 */
+  static boolean approvedRange(SamplingChannel.Storage storage, Long continueAt, long end) {
+    long from = storage.startOffset();
+    if (continueAt == null) return end > from && end - from <= storage.maxRecords();
+    return storage.endOffsetExclusive() == null && continueAt > from && continueAt - from <= storage.maxRecords()
+        && end > continueAt && end - continueAt <= storage.maxRecords();
+  }
+
   public record Mark(String member, long nextOffset, long throughMillis, long plannedMillis, String proofId) {
     public Mark {
       new Identity(member);
@@ -59,24 +67,48 @@ public final class EventChannel {
 
   public record Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
                       List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
-                      long nextOffset, List<Mark> marks) {
+                      long nextOffset, List<Mark> marks,
+                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                      Long continueAt) {
+    public Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
+                 List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
+                 long nextOffset, List<Mark> marks) {
+      this(host, receipt, storage, writers, until, sourceTopicId, nextOffset, marks, null);
+    }
+
     public Start {
       writers = List.copyOf(writers);
       marks = List.copyOf(marks);
       if (!host.workerId().equals(receipt.workerId()) || !host.sessionId().equals(receipt.sessionId())
           || !storage.runId().equals(receipt.runId()) || sourceTopicId.isBlank()
           || storage.subscriber() != null || writers.size() != 3 || marks.isEmpty()
-          || nextOffset <= storage.startOffset() || nextOffset - storage.startOffset() > storage.maxRecords())
+          || !approvedRange(storage, continueAt, nextOffset))
         throw new IllegalArgumentException("INVALID_EVENT_CHANNEL");
 
       var proofs = new HashSet<String>();
       var members = new HashSet<String>();
+      var second = new HashSet<String>();
       long previous = storage.startOffset();
       for (var mark : marks) {
-        if (!proofs.add(mark.proofId()) || !members.add(mark.member()) || mark.plannedMillis() >= until
+        var group = continueAt != null && mark.nextOffset() > continueAt ? second : members;
+        if (!proofs.add(mark.proofId()) || !group.add(mark.member()) || mark.plannedMillis() >= until
             || mark.nextOffset() < previous || mark.nextOffset() > nextOffset)
           throw new IllegalArgumentException("INVALID_CUTOFF_PROOF");
         previous = mark.nextOffset();
+      }
+      long finalCut = marks.get(marks.size() - 1).nextOffset();
+      if (continueAt != null && (!members.equals(second)
+          || marks.stream().anyMatch(m -> m.nextOffset() != continueAt && m.nextOffset() != finalCut)))
+        throw new IllegalArgumentException("INVALID_CUTOFF_PROOF");
+    }
+
+    /** 第一段必须在完整首窗截止处交接。末窗可在尾部边界报之前封口，不能用尾报代签截止。 */
+    public void requireWindows(long begin, long end) {
+      if (end <= begin) throw new IllegalArgumentException("INVALID_CUTOFF_PROOF");
+      long last = continueAt == null ? end : Math.addExact(end, Math.subtractExact(end, begin));
+      for (var mark : marks) {
+        long expected = continueAt != null && mark.nextOffset() > continueAt ? last : end;
+        if (mark.throughMillis() != expected) throw new IllegalArgumentException("INVALID_CUTOFF_PROOF");
       }
     }
 

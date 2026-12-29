@@ -13,12 +13,16 @@ gewu.managed-runs.sampling-enabled=false
 # 不接受请求自报，变更须重新审批。需在入口之后另预留一个独占日志分区，validMillis 必须与冻结 ageMs 相同。
 gewu.managed-runs.sampling-channels=[]
 # Nacos 逐运行、原主题与成员的及时窗口截止凭据，需与独占通道及计划指纹同时匹配。默认空，不推进。
+# 可选 continueAt 为原 Kafka 分区的绝对续读位点，缺省单段。两段均受 maxRecords 限制，各自不超过 32 报。
+# 续段须提供每个成员的两次截止，首窗在 continueAt，次窗在同一后续位置，时间按原窗宽连续推进。
 gewu.managed-runs.event-cutoffs=[]
 # Nacos 受信进度签发方仅为指定运行和冻结来源登记逐设备已确认前缀与时间证明。严格告警必需。
 # 默认空即禁止推进。原报、空轮询、工作台请求和本机时间都不能产生证明。
-# 仅新修订告警旁路需同条审批显式包含 delivery，审计图禁配。缺省不授交付权，当前执行入口仍关闭。
+# 仅新修订告警旁路需同条审批显式包含 delivery，审计图禁配。缺省不授交付权，仅允许新启动的活跃会话在独占空日志上首次派发。
 # delivery 绑定 tenantId、orgId、serviceActor、actorId，binding 限定 requestId、graphId、graphRevision、
 # groupId、target（目标身份、绑定修订和资源摘要）及 endpointDigest。不得填写网络地址或凭据。
+# 可选 continueAt 与窗口同为原分区绝对续读位点，缺省单段。每段独立受 maxRecords 限制。
+# 续段要求所有设备在 continueAt 和 nextOffset 均有已签发进度，沿用原运行、写者和日志。
 gewu.managed-runs.alarm-markers=[]
 # Nacos 独立计量进度授权，表底运行必需。默认空即拒绝。逐设备前缀与班、日截止分别登记。
 # 截止仅在冻结日历有效期内按原分支时间签发，不能覆盖首次接管时刻。

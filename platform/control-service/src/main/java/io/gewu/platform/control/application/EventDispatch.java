@@ -12,7 +12,14 @@ public final class EventDispatch {
   private EventDispatch() {}
 
   public record Approval(String spaceId, String operationId, String fingerprint, String sourceTopicId,
-                         long nextOffset, List<EventChannel.Mark> marks, long expiresAtMillis) {
+                         long nextOffset, List<EventChannel.Mark> marks, long expiresAtMillis,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                         Long continueAt) {
+    public Approval(String spaceId, String operationId, String fingerprint, String sourceTopicId,
+                    long nextOffset, List<EventChannel.Mark> marks, long expiresAtMillis) {
+      this(spaceId, operationId, fingerprint, sourceTopicId, nextOffset, marks, expiresAtMillis, null);
+    }
+
     public Approval { marks = List.copyOf(marks); }
   }
 
@@ -34,14 +41,23 @@ public final class EventDispatch {
         && command.plan().planFingerprint().value().equals(route.planFingerprint())
         && source.equals(stream.sourceInstanceId().value()), "EVENT_SOURCE_MISMATCH");
 
+    var start = new EventChannel.Start(ready.worker().identity(), receipt, storage(command, route), writers(ready, state),
+        Math.min(until, approval.expiresAtMillis()), approval.sourceTopicId(), approval.nextOffset(), approval.marks(),
+        approval.continueAt());
+    // 每个截止都必须覆盖原快照，不能从本机时钟、空闲或后续报文推定。
     var members = new HashSet<>(snapshot.members());
-    for (var mark : approval.marks())
-      require(members.remove(new Identity(mark.member())) && mark.plannedMillis() <= System.currentTimeMillis(),
-          "EVENT_CUTOFF_INVALID");
+    for (var mark : start.marks()) {
+      require(mark.plannedMillis() <= System.currentTimeMillis(), "EVENT_CUTOFF_INVALID");
+      if (start.continueAt() == null || mark.nextOffset() == start.continueAt())
+        require(members.remove(new Identity(mark.member())), "EVENT_CUTOFF_INVALID");
+    }
     require(members.isEmpty(), "EVENT_MEMBER_MISSING");
 
-    return new EventChannel.Start(ready.worker().identity(), receipt, storage(command, route), writers(ready, state),
-        Math.min(until, approval.expiresAtMillis()), approval.sourceTopicId(), approval.nextOffset(), approval.marks());
+    var config = command.plan().nodes().get(1).resolved().canonicalConfig().value();
+    var window = (PublicValue.ObjectValue) config.values().get("window");
+    start.requireWindows(Long.parseLong(((PublicValue.TextValue) window.values().get("startMillis")).value()),
+        Long.parseLong(((PublicValue.TextValue) window.values().get("endMillis")).value()));
+    return start;
   }
 
   static SamplingChannel.Storage storage(WorkerPreparation.Command command, SamplingChannel.Storage route) {

@@ -55,6 +55,11 @@ public final class EventIngress implements AutoCloseable {
   public long next() { return next; }
   public boolean complete() { return next == start.nextOffset() && marks == start.marks().size(); }
 
+  /** 只有前段全部证明随原输入提交后才到达续段。恢复时由原件重建同一游标。 */
+  public boolean atContinuation() {
+    return start.continueAt() != null && next == start.continueAt() && cutoff() == null;
+  }
+
   private Cursor cursor() { return new Cursor(plan.key(), partition, next); }
   private Mark cutoff() {
     if (marks == start.marks().size()) return null;

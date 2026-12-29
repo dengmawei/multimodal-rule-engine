@@ -132,6 +132,7 @@ final class AlarmDeliveryLedger {
           && witness.actor().value().equals(grant.actorId())
           && WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(start.receipt().state())
           && approval.sourceTopicId().equals(start.sourceTopicId())
+          && Objects.equals(approval.continueAt(), start.continueAt())
           && approval.nextOffset() == start.nextOffset() && approval.marks().equals(start.marks())
           && approval.fingerprint().equals(start.storage().planFingerprint())
           && approval.spaceId().equals(cmd.scope().space().value())

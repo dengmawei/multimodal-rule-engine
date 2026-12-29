@@ -49,7 +49,8 @@ public final class KafkaAlarmDeliverySource implements Source {
 
     var approval = AlarmDispatch.approved(settings.approvals().get(), scope, route);
     require(approval.delivery() != null && approval.delivery().binding().equals(start.delivery())
-        && approval.sourceTopicId().equals(start.sourceTopicId()) && approval.nextOffset() == start.nextOffset()
+        && approval.sourceTopicId().equals(start.sourceTopicId())
+        && Objects.equals(approval.continueAt(), start.continueAt()) && approval.nextOffset() == start.nextOffset()
         && approval.marks().equals(start.marks()) && start.until() <= approval.expiresAtMillis()
         && clock.millis() < start.until(), INVALID);
     return approval;

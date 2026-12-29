@@ -163,6 +163,13 @@ final class AlarmPump {
       for (var marker : markers) forward(partitions, hosts, marker, steps++);
 
       while (!ingress.complete()) {
+        if (ingress.atContinuation()) {
+          // 原分区内继续，不能在前缀未交接完或原许可失效时读取后段。
+          authorize();
+          for (var partition : partitions) partition.check();
+          for (var partition : partitions.subList(1, partitions.size()))
+            if (partition.size() != steps) throw new IllegalStateException("EVENT_INPUT_GAP");
+        }
         var step = ingress.take(source.size() + 1L);
         authorize();
         parser.take(step.input(), false);
