@@ -148,7 +148,11 @@ try{
   else {
     if(name==='reverse'){
       const region=panel.getByRole('region',{name:'版本交接'});
+      // 业务页默认折叠分区进度。回退前核对同一交接记录的最近提交与下一计算位置。
+      await region.getByRole('button',{name:'展开运维详情',exact:true}).click();
+      await expect(region.getByRole('button',{name:'收起运维详情',exact:true})).toHaveAttribute('aria-expanded','true');
       await expect(region).toContainText('4 · 仅更新状态');
+      await expect(region.locator('[data-label="下一计算"]')).toHaveText('5');
       await expect(region).toContainText('移除目标 B');
       await shot('state-only',region);
     }
