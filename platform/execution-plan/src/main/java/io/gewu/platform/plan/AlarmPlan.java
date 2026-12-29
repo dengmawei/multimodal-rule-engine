@@ -122,13 +122,14 @@ public final class AlarmPlan {
       throw new IllegalArgumentException("ALARM_PLAN_MISMATCH");
   }
 
-  /** 旧执行链既无同批责任也无交付租约。即使冻结计划已通过完整性校验，仍不得按审计图运行。 */
+  /** 只有完整绑定的五阶段告警图可以声明事件交付。计划不能代替控制端的租约和首次发送核验。 */
   static void requireRuntime(ExecutionPlan plan) {
-    if (plan.alarmDelivery() != null) throw new IllegalArgumentException("ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
+    if (plan.alarmDelivery() == null) return;
+    if (!uses(plan)) throw new IllegalArgumentException("ALARM_DELIVERY_DENIED");
+    verifyStored(plan);
   }
 
   public static void verify(ExecutionPlan plan) {
     verifyStored(plan);
-    requireRuntime(plan);
   }
 }

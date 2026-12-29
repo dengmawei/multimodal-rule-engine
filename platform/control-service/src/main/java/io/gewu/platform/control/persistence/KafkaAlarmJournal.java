@@ -63,6 +63,39 @@ public final class KafkaAlarmJournal {
     }
   }
 
+  /** 仅用于新运行派发前。没有授代前，不允许把旧运行的未决事务或截短日志解释为空。 */
+  public void requireUnused(Properties broker) {
+    var settings = new Properties();
+    settings.putAll(broker);
+    settings.setProperty("isolation.level", "read_committed");
+    settings.setProperty("enable.auto.commit", "false");
+    settings.setProperty("auto.offset.reset", "none");
+    settings.setProperty("allow.auto.create.topics", "false");
+
+    try (var admin = Admin.create(broker);
+         var consumer = new KafkaConsumer<>(settings, new ByteArrayDeserializer(), new ByteArrayDeserializer())) {
+      requireBinding(admin);
+      var partitions = new ArrayList<TopicPartition>();
+      var request = new HashMap<TopicPartition, OffsetSpec>();
+      for (var writer : start.writers()) {
+        partitions.add(new TopicPartition(compute.topic(), writer.index() * 2));
+        if (writer.deliveryEpoch() > 0) partitions.add(delivery);
+      }
+      for (var log : partitions) request.put(log, OffsetSpec.latest());
+      var high = admin.listOffsets(request).all().get(5, SECONDS);
+      var first = consumer.beginningOffsets(partitions, Duration.ofSeconds(5));
+      var stable = consumer.endOffsets(partitions, Duration.ofSeconds(5));
+      for (var log : partitions)
+        check(first.get(log) == 0 && stable.get(log) == 0 && high.get(log).offset() == 0);
+      requireBinding(admin);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("ALARM_JOURNAL_INTERRUPTED");
+    } catch (ExecutionException | TimeoutException unavailable) {
+      throw new IllegalStateException("ALARM_JOURNAL_UNAVAILABLE");
+    }
+  }
+
   private void requireBinding(Admin admin) throws InterruptedException, ExecutionException, TimeoutException {
     var storage = start.storage();
     check(storage.clusterId().equals(admin.describeCluster().clusterId().get(5, SECONDS)));

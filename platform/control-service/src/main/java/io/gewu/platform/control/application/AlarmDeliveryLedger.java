@@ -110,6 +110,15 @@ final class AlarmDeliveryLedger {
     return new AlarmEntry(0, null, null, "HEAD", revision, null, null, null, write(header));
   }
 
+  /** 新 START 的提交见证、完整日志读权与原物理空头缺一不可。预检不签发任何发送许可。 */
+  void requireFresh(Start start) {
+    var witness = original(start);
+    require(witness.head() == null && source instanceof KafkaAlarmDeliverySource,
+        "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
+    ((KafkaAlarmDeliverySource) source).requireFresh(start, witness.command().scope());
+    require(observed.get() == witness, LOST);
+  }
+
   void issue(Start start, AlarmDispatch.Approval approval, ManagedRunHost.Policy policy) {
     var witness = original(start);
     var cmd = witness.command();

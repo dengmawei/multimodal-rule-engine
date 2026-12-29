@@ -788,6 +788,9 @@ public final class SamplingRuntimeSessions {
         require(storage.equals(storage(scope)) && approval.equals(AlarmDispatch.approved(markers.get(), scope, storage))
             && decisions.get(scope) == signed && live(active), "CHANNEL_APPROVAL_CHANGED");
         require(signed.alarmLedger() != null, "ALARM_LEDGER_UNPROVEN");
+        signed.alarmLedger().requireFresh(start);
+        require(decisions.get(scope) == signed && live(active) && storage.equals(storage(scope))
+            && approval.equals(AlarmDispatch.approved(markers.get(), scope, storage)), "CHANNEL_APPROVAL_CHANGED");
         signed.alarmLedger().issue(start, approval, host.policy(scope, active.actor()));
       }
       event = new AlarmRun(storage, approval, start);
@@ -795,13 +798,30 @@ public final class SamplingRuntimeSessions {
     }
     var start = event.start();
     checkAlarm(start, start.digest());
-    // 逐笔回调不是派发许可。缺少正式独立读证和最新见证时，隔离试算不能启动旁路。
-    require(start.delivery() == null, "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
+    // 仅允许同一活跃新 START 首次推进。已登记的同号请求由 requireAdvance 阻止再次进入。
+    if (start.delivery() != null) {
+      var original = boundAlarm(start).inspect(start, decisions.get(scope).request());
+      require(original.revision() == 1 && original.latest() == null && original.candidates() == 0
+          && original.compute().equals(start.deliveryWriter().origin())
+          && original.leaseEpoch() == start.deliveryWriter().deliveryEpoch()
+          && original.notSent() == 0 && original.unknown() == 0 && original.confirmed() == 0,
+          "ALARM_LEDGER_UNPROVEN");
+    }
     var result = worker.advance(start);
     require(live(active), "RUN_PREPARATION_EXPIRED");
     require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
         && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
     verifyHeads(scope, start.host(), start.writers(), result.stages());
+    // 计算头完整仍可能有未决外发。必须按控制账原件逐笔确认后才允许返回完成。
+    if (start.delivery() != null) {
+      var evidence = boundAlarm(start).inspect(start, decisions.get(scope).request());
+      var head = result.stages().stream().map(SamplingChannel.Stage::head)
+          .filter(row -> row.partition().equals(start.deliveryWriter().origin().partition()))
+          .findFirst().orElseThrow(() -> new Refused("CHANNEL_RECEIPT_MISMATCH"));
+      require(evidence.compute().equals(head) && evidence.leaseEpoch() == start.deliveryWriter().deliveryEpoch()
+          && evidence.candidates() == 0 && evidence.notSent() == 0 && evidence.unknown() == 0
+          && evidence.confirmed() == result.alarms().size(), "CHANNEL_RESULT_UNKNOWN");
+    }
     var summary = new AlarmChannel.Result(result.request(), result.nextOffset(),
         result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
         List.of(), result.alarms().stream().map(fields::projectPayload).toList(),

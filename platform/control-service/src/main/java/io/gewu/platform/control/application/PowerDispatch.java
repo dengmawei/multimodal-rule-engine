@@ -114,7 +114,7 @@ public final class PowerDispatch {
     var start = prepare(approval, request, ready, receipt, state, until);
     if (start.delivery() != null) {
       // 仅显式推进可首次签租约。摘要覆盖原图、端点、逐设备证明、固定会话和交付代次。
-      var writer = writers.get(1);
+      var writer = start.writers().get(1);
       partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(start.host(),
           writer.deliveryEpoch(), start.until(), start.digest()));
     }

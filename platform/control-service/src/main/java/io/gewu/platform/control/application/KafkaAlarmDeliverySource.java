@@ -55,6 +55,20 @@ public final class KafkaAlarmDeliverySource implements Source {
     return approval;
   }
 
+  /** 只允许授权内首次使用的日志。空日志仅证明可以启动，不是接管旧会话的证据。 */
+  synchronized void requireFresh(Start start, RunTransfer.Scope scope) {
+    require(!TransactionSynchronizationManager.isActualTransactionActive() && observed == null, INVALID);
+    try {
+      var approval = authorize(start, scope);
+      new KafkaAlarmJournal(start).requireUnused(settings.broker().get());
+      require(approval.equals(authorize(start, scope)), INVALID);
+    } catch (RunTransfer.Refused denied) {
+      throw denied;
+    } catch (RuntimeException unavailable) {
+      throw new RunTransfer.Refused("ALARM_JOURNAL_UNAVAILABLE");
+    }
+  }
+
   @Override public synchronized Proof committed(Start start, Request request, Kind kind) {
     require(!TransactionSynchronizationManager.isActualTransactionActive(), INVALID);
     try {
