@@ -112,6 +112,8 @@ public final class WorkerPreparation {
 
     /** 阶段副本共享原冻结图和算子摘要，但只保管该阶段需要的包引用。 */
     public List<ExecutionPlan.NodeSpec> nodesForPreparation(ExecutionPlan plan) {
+      // 包括缓存命中和按阶段预留，不能让旧宿主忽略告警交付责任。
+      AlarmPlan.requireRuntime(plan);
       return selectedStage(plan).map(stage -> {
         var ids = Set.copyOf(stage.nodeIds());
         return plan.nodes().stream().filter(node -> ids.contains(node.resolved().nodeId())).toList();

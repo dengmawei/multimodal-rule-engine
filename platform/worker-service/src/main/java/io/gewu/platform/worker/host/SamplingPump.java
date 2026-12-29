@@ -32,6 +32,7 @@ public final class SamplingPump implements AutoCloseable {
   private final Storage storage;
   private final PartitionRoutes routes;
   private final MultiRoleSnapshot snapshot;
+  private final ExecutionPlan.NodeSpec sourceNode;
   private final SamplingPlan.Description graph;
   private final Map<Partition, Binding> lanes = new LinkedHashMap<>();
   private final Map<Partition, DeliveryJournal.Binding> sinks = new LinkedHashMap<>();
@@ -66,6 +67,7 @@ public final class SamplingPump implements AutoCloseable {
       throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
 
     graph = SamplingPlan.compile(command.plan());
+    sourceNode = SamplingSelection.source(command.plan());
     var ref = prepared.ref();
     var scope = new AssetBindingSnapshot.ReadScope(space, Set.of(ref.groupId()));
     snapshot = (MultiRoleSnapshot) new AssetBindingSnapshotJsonCodec().readAny(prepared.snapshot(), ref, scope);
@@ -249,21 +251,7 @@ public final class SamplingPump implements AutoCloseable {
     var content = snapshot.content();
     if (content.streams().size() != 1) throw new IllegalArgumentException("SINGLE_STREAM_REQUIRED");
     var stream = content.streams().iterator().next();
-    var branches = new ArrayList<IngressBranch>();
-    var members = new ArrayList<>(content.members().keySet());
-    members.sort(Comparator.comparing(Identity::value));
-    for (var asset : members) {
-      var devices = new TreeMap<String, List<Identity>>();
-      content.bindings().get(asset).forEach((role, binding) -> {
-        if (!stream.ref().equals(binding.stream())) throw new IllegalArgumentException("STREAM_MISMATCH");
-        devices.computeIfAbsent(binding.point().deviceId().value(), id -> new ArrayList<>())
-            .add(content.componentRoles().get(role).pointCode());
-      });
-      var inputs = devices.entrySet().stream().map(entry -> new IngressBranch.Input(
-          new IngressBranch.Lane(storage.sourcePartition(), new Identity(entry.getKey())), entry.getValue())).toList();
-      branches.add(new IngressBranch(stream.ref(), asset, asset, RuntimeWindow.Policy.TIMELY,
-          RuntimeWindow.ProgressSource.NONE, 0, storage.validMillis(), inputs));
-    }
+    var branches = SamplingSelection.branches(sourceNode, snapshot, storage.sourcePartition(), storage.validMillis());
     var ingress = new Partition(space, run, version, new Identity("channel-ingress"), source.partitionId());
     return SharedIngress.Subscription.timed(new SharedIngress.Key(stream, snapshot.ref().contentDigest(), run),
         ingress, Map.of(storage.sourcePartition(), storage.startOffset()), source.stageId(), branches);

@@ -20,6 +20,7 @@ public final class ExecutionPlanCodec {
   private static final String POWER_FORMAT = "execution-plan-storage-power-v1";
   private static final String POWER_HTTP_FORMAT = "execution-plan-storage-power-http-v1";
   private static final String ALARM_FORMAT = "execution-plan-storage-group-alarm-v1";
+  private static final String ALARM_HTTP_FORMAT = "execution-plan-storage-group-alarm-http-v1";
   private static final String LEGACY_FORMAT = "execution-plan-storage-v1";
   private static final String POINT_TIME_FORMAT = "execution-plan-storage-point-time-v1";
   private static final String CONTINUOUS_POINT_TIME_FORMAT = "execution-plan-storage-continuous-point-time-v1";
@@ -51,7 +52,9 @@ public final class ExecutionPlanCodec {
   private record VerifiedPlan(Frozen frozen, ExecutionPlan plan) {}
 
   private record Wire(String format,String rules,String graphFingerprint,String planningInputFingerprint,String planFingerprint,
-      List<NodeWire> nodes,List<StageWire> stages,List<ExchangeWire> exchanges,List<TerminalSpec> terminals) {}
+      List<NodeWire> nodes,List<StageWire> stages,List<ExchangeWire> exchanges,List<TerminalSpec> terminals,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      HttpReceipt alarmDelivery) {}
   private record NodeWire(String resolved,Revision catalogGeneration,Identity validationAttempt,Role role,Connector connector,
       PackageDigest resourceContextFingerprint) {}
   private record EdgeWire(Identity edgeId,PortRef from,PortRef to) {
@@ -79,7 +82,7 @@ public final class ExecutionPlanCodec {
             stage.outputPorts(),stage.internalEdges().stream().map(EdgeWire::of).toList())).toList(),
         plan.exchanges().stream().map(exchange -> new ExchangeWire(exchange.exchangeId(),EdgeWire.of(exchange.edge()),
             exchange.fromStage(),exchange.toStage(),exchange.outputStagePort(),exchange.inputStagePort(),exchange.mode())).toList(),
-        plan.terminals());
+        plan.terminals(),plan.alarmDelivery());
     String payload = JSON.writeValueAsString(wire);
     return new Frozen(PackageDigest.ofBytes(bytes(payload)),payload);
   }
@@ -115,6 +118,8 @@ public final class ExecutionPlanCodec {
 
   private static ExecutionPlan readCanonical(Frozen frozen) {
     var wire = JSON.readValue(frozen.payload(),Wire.class);
+    if (ALARM_HTTP_FORMAT.equals(wire.format()) != (wire.alarmDelivery() != null))
+      throw new IllegalArgumentException("PLAN_STORAGE_FORMAT_PROFILE_MISMATCH");
     if (!LEGACY_FORMAT.equals(wire.format()) && !POINT_TIME_FORMAT.equals(wire.format())
         && !CONTINUOUS_POINT_TIME_FORMAT.equals(wire.format()) && !storesStageResources(wire.format())) {
       throw new IllegalArgumentException("PLAN_STORAGE_FORMAT_UNSUPPORTED");
@@ -140,7 +145,7 @@ public final class ExecutionPlanCodec {
     }).toList();
     var plan = new ExecutionPlan(new Identity(wire.rules()),new PackageDigest(wire.graphFingerprint()),
         new PackageDigest(wire.planningInputFingerprint()),new PackageDigest(wire.planFingerprint()),
-        List.copyOf(nodes.values()),List.copyOf(stages.values()),exchanges,wire.terminals());
+        List.copyOf(nodes.values()),List.copyOf(stages.values()),exchanges,wire.terminals(),wire.alarmDelivery());
     if (!formatFor(plan).equals(wire.format())) {
       throw new IllegalArgumentException("PLAN_STORAGE_FORMAT_PROFILE_MISMATCH");
     }
@@ -151,7 +156,7 @@ public final class ExecutionPlanCodec {
 
   private static String formatFor(ExecutionPlan plan) {
     if (EventPlan.uses(plan)) return EVENT_FORMAT;
-    if (AlarmPlan.uses(plan)) return ALARM_FORMAT;
+    if (AlarmPlan.uses(plan)) return plan.alarmDelivery() == null ? ALARM_FORMAT : ALARM_HTTP_FORMAT;
     if (MeterPlan.uses(plan)) return METER_FORMAT;
     if (PowerPlan.uses(plan)) return PowerPlan.receipt(plan) == null ? POWER_FORMAT : POWER_HTTP_FORMAT;
     if (SamplingPlan.uses(plan)) return SAMPLING_FORMAT;
@@ -171,7 +176,8 @@ public final class ExecutionPlanCodec {
 
   private static boolean storesStageResources(String format) {
     if (POWER_FORMAT.equals(format) || POWER_HTTP_FORMAT.equals(format)) return true;
-    if (EVENT_FORMAT.equals(format) || ALARM_FORMAT.equals(format) || METER_FORMAT.equals(format)) return true;
+    if (EVENT_FORMAT.equals(format) || ALARM_FORMAT.equals(format) || ALARM_HTTP_FORMAT.equals(format)
+        || METER_FORMAT.equals(format)) return true;
     return SAMPLING_FORMAT.equals(format) || STAGE_EXCHANGE_TIME_FORMAT.equals(format) || BOUNDED_STAGE_TIME_FORMAT.equals(format)
         || MODE_COVERAGE_FORMAT.equals(format) || STRICT_ASYNC_FORMAT.equals(format);
   }
@@ -200,7 +206,7 @@ public final class ExecutionPlanCodec {
       throw new IllegalArgumentException("PLAN_NODE_OR_STAGE_LIMIT");
     SamplePlanAdmission.verifyContinuousTimeRequirements(plan);
     if (EventPlan.uses(plan)) EventPlan.verify(plan);
-    else if (AlarmPlan.uses(plan)) AlarmPlan.verify(plan);
+    else if (AlarmPlan.uses(plan)) AlarmPlan.verifyStored(plan);
     else if (MeterPlan.uses(plan)) MeterPlan.verify(plan);
     else if (PowerPlan.uses(plan)) PowerPlan.verify(plan);
     else if (StrictAsyncPlan.uses(plan)) StrictAsyncPlan.verify(plan);
@@ -227,7 +233,7 @@ public final class ExecutionPlanCodec {
       unique(routes,exchange.edge().edgeId(),exchange.mode());
     }
     if (edges.size()>128) throw new IllegalArgumentException("PLAN_EDGE_LIMIT");
-    ExecutionPlanVerifier.verify(plan,plan.nodes(),edges,plan.terminals(),routes,inline);
+    ExecutionPlanVerifier.verifyStored(plan,plan.nodes(),edges,plan.terminals(),routes,inline);
     if (SamplingPlan.uses(plan)) SamplingPlan.compile(plan);
   }
 

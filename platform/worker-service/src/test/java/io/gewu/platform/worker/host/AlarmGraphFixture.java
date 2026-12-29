@@ -31,8 +31,10 @@ public final class AlarmGraphFixture implements AutoCloseable {
   public final Reserve request;
 
   public AlarmGraphFixture(Path root, Identity origin, String run) throws Exception {
-    this.root = root;
-    catalog = new FixtureCatalog(root, AVAILABLE, "group-temperature-snapshot");
+    this(root, sample(origin), run);
+  }
+
+  private static AssetBindingSnapshot sample(Identity origin) {
     var point = new PointField("properties.de", id("de"), ValueType.Primitive.FLOAT64, "℃");
     var fields = List.of(point, new PointField("properties.nde", id("nde"), ValueType.Primitive.FLOAT64, "℃"));
     var stream = new DataStreamContract(1, new StreamRef(SPACE, origin, id("pumps"), REV, REV), fields);
@@ -41,8 +43,15 @@ public final class AlarmGraphFixture implements AutoCloseable {
     var links = new HashMap<Identity, AssetBindingSnapshot.Binding>();
     for (int i = 0; i < keys.size(); i++) links.put(keys.get(i), new AssetBindingSnapshot.Binding(
         id("raw-" + i), id("D" + (i + 101)), point.fieldPath(), id("point-" + i), REV));
+    return new AssetBindingSnapshotJsonCodec().freeze(id("G1"), REV, stream, template, keys, links);
+  }
+
+  /** 只换用清单独立冻结的单角色来源。沿用原五包、计数审计终点与规划校验。 */
+  AlarmGraphFixture(Path root, AssetBindingSnapshot assets, String run) throws Exception {
+    this.root = root;
+    this.assets = assets;
+    catalog = new FixtureCatalog(root, AVAILABLE, "group-temperature-snapshot");
     var codec = new AssetBindingSnapshotJsonCodec();
-    assets = codec.freeze(id("G1"), REV, stream, template, keys, links);
     var file = Path.of("../workbench-service/src/main/resources/graph/scenario-forms.json");
     var forms = tools.jackson.databind.json.JsonMapper.builder().build().readTree(Files.readString(file)).get("ALARM");
     var alarm = EXAMPLES.resolve("sustained-alarm/target/packages");

@@ -18,6 +18,11 @@ public final class AlarmPlan {
   public static boolean uses(ExecutionPlan plan) { return RULE.equals(plan.rules()); }
 
   public static ExecutionPlan alarm(PackageDigest graphFingerprint, List<NodeSpec> nodes) {
+    return alarm(graphFingerprint, nodes, null);
+  }
+
+  /** 只描述独立的逐条交付责任。授权、端点和租约均不从目录或计数终点推断。 */
+  public static ExecutionPlan alarm(PackageDigest graphFingerprint, List<NodeSpec> nodes, HttpReceipt alarmDelivery) {
     if (nodes.size() != IDS.size()) throw new IllegalArgumentException("ALARM_CHAIN_REQUIRED");
     var stages = new ArrayList<StageSpec>();
     var exchanges = new ArrayList<ExchangeSpec>();
@@ -68,11 +73,62 @@ public final class AlarmPlan {
       throw new IllegalArgumentException("ALARM_SOURCE_MISMATCH");
     var fingerprint = PlanningFingerprint.of(RULE.value(),
         List.of(graphFingerprint, basis, source.profile(), source.descriptorDigest()));
-    return new ExecutionPlan(RULE, graphFingerprint, basis, fingerprint, nodes, stages, exchanges, List.of(terminal));
+    if (alarmDelivery != null) {
+      var contract = deliveryContract();
+      requireDeliveryChain(nodes, contract);
+      fingerprint = PlanningFingerprint.of("group-alarm-http-receipt-v1",
+          List.of(fingerprint, nodes.get(2).resolved().nodeId(), out, contract, alarmDelivery.targetId(),
+              alarmDelivery.bindingRevision(), alarmDelivery.resourceDigest()));
+    }
+    return new ExecutionPlan(RULE, graphFingerprint, basis, fingerprint, nodes, stages, exchanges,
+        List.of(terminal), alarmDelivery);
+  }
+
+  private static void requireDeliveryChain(List<NodeSpec> nodes, EventContract contract) {
+    var outputs = List.of("group-temperature-snapshot", "named-condition", "alarm-event", "business-event",
+        "event-count");
+    for (int index = 0; index < nodes.size(); index++) {
+      var node = nodes.get(index).resolved();
+      var output = node.outputContracts().get("out");
+      if (output == null || node.outputContracts().size() != 1 || !node.diagnostics().isEmpty()
+          || !output.contractId().value().equals(outputs.get(index))
+          || !output.keySemantics().equals(contract.keySemantics())
+          || !node.requirements().partition().keySemantics().equals(contract.keySemantics())
+          || !node.requirements().orderingProfile().value().equals("ordered"))
+        throw new IllegalArgumentException("ALARM_DELIVERY_CONTRACT_MISMATCH");
+    }
+    if (!nodes.get(0).resolved().outputContracts().get("out").equals(GroupTemperatureSnapshot.contract())
+        || !nodes.get(2).resolved().outputContracts().get("out").equals(contract))
+      throw new IllegalArgumentException("ALARM_DELIVERY_CONTRACT_MISMATCH");
+  }
+
+  /** 固定非窗口机组事件的完整契约，拒绝用统计、旧温度告警或缺少证据的投影替代。 */
+  public static EventContract deliveryContract() {
+    var fields = new TreeMap<String, EventContract.Field>();
+    for (var name : List.of("runScope", "definitionId", "definitionVersion", "ruleVersion", "episodeId",
+        "eventId", "transition", "condition", "evidenceId", "policy"))
+      fields.put(name, new EventContract.Field(ValueType.Primitive.STRING, true, null, null));
+    for (var name : List.of("conditionSince", "triggeredAt", "effectiveTime", "evidenceTime"))
+      fields.put(name, new EventContract.Field(ValueType.Primitive.TIMESTAMP, true, null, null));
+    return new EventContract(new Identity("alarm-event"), Set.of("alarm-event"), fields,
+        GroupTemperatureSnapshot.contract().keySemantics(),
+        new EventContract.TimeSemantics(EventContract.TimeDomain.EVENT_TIME, "eventTime", 1_000_000,
+            Map.of("effective", "effectiveTime")),
+        new EventContract.ChangeSemantics(Set.of(EventContract.ChangeMode.APPEND), List.of(), true), Set.of("DERIVED"));
+  }
+
+  static void verifyStored(ExecutionPlan plan) {
+    if (!alarm(plan.graphFingerprint(), plan.nodes(), plan.alarmDelivery()).equals(plan))
+      throw new IllegalArgumentException("ALARM_PLAN_MISMATCH");
+  }
+
+  /** 旧执行链既无同批责任也无交付租约。即使冻结计划已通过完整性校验，仍不得按审计图运行。 */
+  static void requireRuntime(ExecutionPlan plan) {
+    if (plan.alarmDelivery() != null) throw new IllegalArgumentException("ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
   }
 
   public static void verify(ExecutionPlan plan) {
-    if (!alarm(plan.graphFingerprint(), plan.nodes()).equals(plan))
-      throw new IllegalArgumentException("ALARM_PLAN_MISMATCH");
+    verifyStored(plan);
+    requireRuntime(plan);
   }
 }
