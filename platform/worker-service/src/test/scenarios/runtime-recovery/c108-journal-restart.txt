@@ -1,0 +1,36 @@
+case RuntimeJournalRestartIT availableMiB 4960
+JUnit pid 10388
+child pid 34028
+child pid 18560
+child pid 32936
+child pid 26296
+child pid 34712
+child pid 21872
+child pid 632
+child pid 33144
+child pid 5380
+restart compute=Binding[clusterId=N0VvRm1wQEy-DUGVCZVC7A, topicId=2DBzCNlzSbK5YQShI-XbbA, log=gewu-scheduler-4307d6a9-2788-4a75-98be-7c887b731f0e-0] delivery=Binding[clusterId=N0VvRm1wQEy-DUGVCZVC7A, topicId=IeilNToMTg6RYe35oZsPuw, log=gewu-scheduler-2a5f8239-a4e1-4a5e-9e94-ce0274ef5d28-0]
+restart base seq=1 input=1 checkpoint=sha256:b382d100f16c4426017b38499943f134dea8661d002ac6bdf2b3d05dc9b5c80e
+restart AFTER_SEND pid=21872 epoch=1 seq=2 digest=sha256:a7f5d32fe29ea3be82c82a39c537119d585172c00b282deab70af5ab9a530238 exit=75 intent=UNKNOWN state=sha256:046977fe25d893edf85927c4a038248b161c4b13431d0b5b9489e8bf179d89ae
+restart resolved=NOT_COMMITTED seq=1 input=1
+restart read_uncommitted offset=0 seq=1 epoch=1 digest=sha256:cf662c971d78e070970686c4525c60095b409ce9e97395811f12ed0bcc7308f6
+restart read_uncommitted offset=2 seq=2 epoch=1 digest=sha256:a7f5d32fe29ea3be82c82a39c537119d585172c00b282deab70af5ab9a530238
+restart read_uncommitted end=4 frames=2
+restart read_committed offset=0 seq=1 epoch=1 digest=sha256:cf662c971d78e070970686c4525c60095b409ce9e97395811f12ed0bcc7308f6
+restart read_committed end=4 frames=1
+restart AFTER_COMMIT pid=33144 epoch=2 seq=2 digest=sha256:9ae49c3fb2afdae40083cd238030f53469296fba425963e903717da16342f93d exit=76 intent=UNKNOWN state=sha256:046977fe25d893edf85927c4a038248b161c4b13431d0b5b9489e8bf179d89ae
+restart resolved=COMMITTED seq=2 input=2 duplicate=PREDECESSOR_MISMATCH
+restart epoch=3 staleFrame=FENCED_WRITER broker=InvalidProducerEpochException
+restart recovered seq=2 input=2 timerGeneration=2 state=sha256:046977fe25d893edf85927c4a038248b161c4b13431d0b5b9489e8bf179d89ae checkpoint=sha256:43c548e46454be852cf734dd6169e3cf5d2da03d14cc15c84c75d24721c1b3b7
+restart read_uncommitted offset=0 seq=1 epoch=1 digest=sha256:cf662c971d78e070970686c4525c60095b409ce9e97395811f12ed0bcc7308f6
+restart read_uncommitted offset=2 seq=2 epoch=1 digest=sha256:a7f5d32fe29ea3be82c82a39c537119d585172c00b282deab70af5ab9a530238
+restart read_uncommitted offset=4 seq=2 epoch=2 digest=sha256:9ae49c3fb2afdae40083cd238030f53469296fba425963e903717da16342f93d
+restart read_uncommitted end=6 frames=3
+restart read_committed offset=0 seq=1 epoch=1 digest=sha256:cf662c971d78e070970686c4525c60095b409ce9e97395811f12ed0bcc7308f6
+restart read_committed offset=4 seq=2 epoch=2 digest=sha256:9ae49c3fb2afdae40083cd238030f53469296fba425963e903717da16342f93d
+restart read_committed end=6 frames=2
+TEST found=1 succeeded=1 failed=0 skipped=0 aborted=0
+ports [62822, 62823]
+all processes exited True
+instance removed True
+lab exit 0

@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 import static io.gewu.platform.workbench.graph.application.GraphDocuments.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** 正式窗口、告警和计量发布需要独立的原修订许可。只允许同一获准来源、完整成员和审计终点，不接受试算脚本。 */
+/** 正式发布按原修订核验来源和完整成员。仅功率图可按原图显式声明单一 HTTP 回执终点。 */
 public final class WindowPublication {
   public record Grant(String tenantId, String orgId, String spaceId, String actorId, String graphId,
                       String graphRevision, String bindingDigest, String snapshotDigest,
@@ -20,6 +20,7 @@ public final class WindowPublication {
   private final Supplier<String> approvals;
   private final Supplier<String> alarms;
   private final Supplier<String> meters;
+  private final Supplier<String> powers;
   private final GraphRunPreparation preparation;
 
   public WindowPublication(Supplier<String> approvals, GraphRunPreparation preparation) {
@@ -28,6 +29,12 @@ public final class WindowPublication {
 
   public WindowPublication(Supplier<String> approvals, Supplier<String> alarms,
                            Supplier<String> meters, GraphRunPreparation preparation) {
+    this(approvals, alarms, meters, () -> "[]", preparation);
+  }
+
+  public WindowPublication(Supplier<String> approvals, Supplier<String> alarms,
+                           Supplier<String> meters, Supplier<String> powers, GraphRunPreparation preparation) {
+    this.powers = powers;
     this.meters = meters;
     this.alarms = alarms;
     this.approvals = approvals;
@@ -40,6 +47,7 @@ public final class WindowPublication {
     var directory = switch (kind) {
       case ALARM -> alarms;
       case METER -> meters;
+      case POWER -> powers;
       case WINDOW -> approvals;
       default -> throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
     };
@@ -61,6 +69,7 @@ public final class WindowPublication {
     edges.add(ScenarioForms.sourceEdge(kind));
     var order = switch (kind) {
       case METER -> MeterPlan.IDS;
+      case POWER -> PowerPlan.IDS;
       case ALARM -> AlarmPlan.IDS;
       default -> List.of("source", "window", "equal");
     };
@@ -90,8 +99,11 @@ public final class WindowPublication {
           PlanningFingerprint.of("node-resource-context-v1", pin.context()), resources));
     }
 
+    if (kind == ScenarioForms.Kind.POWER && draft.terminals().size() != 1)
+      throw new GraphException("POWER_TARGET_UNAPPROVED", 409);
     var plan = switch (kind) {
       case METER -> MeterPlan.meter(digest, specs);
+      case POWER -> PowerPlan.power(digest, specs, draft.terminals().get(0).receipt());
       case ALARM -> AlarmPlan.alarm(digest, specs);
       default -> EventPlan.window(digest, specs);
     };

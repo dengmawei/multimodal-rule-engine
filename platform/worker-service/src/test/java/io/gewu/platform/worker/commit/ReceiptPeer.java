@@ -56,6 +56,12 @@ final class ReceiptPeer implements AutoCloseable {
         Duration.ofMillis(timeoutMillis), capability, attempts);
   }
 
+  /** 只通过子进程的标准输入交接回环地址和临时凭据，避免进入命令行和落盘样本。 */
+  void connectChild(java.io.DataOutputStream pipe) throws IOException {
+    pipe.writeInt(server.getAddress().getPort());
+    pipe.writeUTF(token);
+  }
+
   HttpDelivery.Route route(int count) {
     return new HttpDelivery.Route(client(Capability.LOOKUP, 1, 3000), count, 1024);
   }

@@ -53,7 +53,10 @@ final class AlarmPump {
         || !request.host().equals(start.host()) || !prepared.receipt().equals(start.receipt()))
       throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
 
-    start.requireSource(assets);
+    start.requirePlan(command, assets);
+    // 独立持有者由控制端提供，不能从本地日志或目录猜测。当前正式会话不提供该能力。
+    if (start.delivery() != null && !(control instanceof AlarmFence.Holder))
+      throw new SecurityException("ALARM_HOLDER_REQUIRED");
     group = new BusinessKey(new Identity("groups"), assets.ref().groupId());
     var config = packages.node(4).canonicalConfig().value().values();
     branch = new Identity(((TextValue) config.get("branch")).value());
@@ -63,7 +66,8 @@ final class AlarmPump {
 
     for (int index = 0; index < start.writers().size(); index++) {
       var writer = start.writers().get(index);
-      if (writer.index() != index || writer.deliveryEpoch() != 0 || !writer.format().equals(request.format())
+      if (writer.index() != index || !writer.format().equals(request.format())
+          || writer.deliveryEpoch() != 0 && !writer.equals(start.deliveryWriter())
           || !prepared.origins().get(index).head().equals(writer.origin()))
         throw new SecurityException("PARTITION_DENIED");
       control.check(start.receipt(), writer.authority());
@@ -94,11 +98,23 @@ final class AlarmPump {
     var log = new KafkaBatchLog.Binding(storage.clusterId(), Uuid.fromString(storage.journalId()),
         new TopicPartition(storage.journalTopic(), writer.index() * 2));
     var journal = access.open(local.kafka(), log, archive, writer.origin());
+    AlarmOutbox delivery = null;
     try {
       var next = index == 4 ? null : packages.node(index + 1).nodeId();
-      return new EventPartition(journal, archive, layout, request.fingerprint(), packages.node(index), next, group.value());
+      if (start.delivery() != null && writer.equals(start.deliveryWriter())) {
+        var receipts = new KafkaBatchLog.Binding(storage.clusterId(), Uuid.fromString(storage.journalId()),
+            new TopicPartition(storage.journalTopic(), writer.index() * 2 + 1));
+        delivery = AlarmOutbox.bind(start, request.fingerprint(), packages.node(index), local, receipts, archive,
+            journal, access, control, (AlarmFence.Holder) control);
+      }
+      return new EventPartition(journal, archive, layout, request.fingerprint(), packages.node(index), next,
+          group.value(), null, delivery);
     } catch (RuntimeException | Error failure) {
-      journal.close();
+      try {
+        if (delivery != null) delivery.close();
+      } finally {
+        journal.close();
+      }
       throw failure;
     }
   }

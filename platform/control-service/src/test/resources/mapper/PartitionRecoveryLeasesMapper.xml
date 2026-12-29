@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.application.PartitionRestartMysqlProbe$Ledger">
+  <!-- 仅用于本轮单运行、单分区独占临时库，核对全部记录以发现重复或残留。 -->
+  <select id="leases" resultType="long">
+    SELECT lease_epoch FROM managed_delivery_lease ORDER BY lease_epoch
+  </select>
+</mapper>

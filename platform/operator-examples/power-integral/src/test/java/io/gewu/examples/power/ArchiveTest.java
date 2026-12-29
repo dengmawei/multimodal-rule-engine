@@ -27,6 +27,26 @@ public class ArchiveTest {
   @Test void longValidity() throws Exception { verify(900000); }
   @Test void shortValidity() throws Exception { verify(600000); }
 
+  @Test void powerSource() throws Exception {
+    var path = assemble(true);
+    var digest = PackageDigest.ofBytes(Files.readAllBytes(path));
+    try (var zip = new ZipFile(path.toFile())) {
+      var manifest = new ManifestJsonCodec().read(new String(
+          zip.getInputStream(zip.getEntry("manifest.json")).readAllBytes(), UTF_8));
+      var jar = zip.getInputStream(zip.getEntry("backend/operator.jar")).readAllBytes();
+      var process = PlanningProcess.currentExplodedOrPlainJars();
+      var config = new ConfigurationJsonCodec().canonicalize("{}");
+      var context = new ResolveContext(id("source"), new Revision("1"), Map.of(), AVAILABLE);
+      var request = PlanningWire.Request.discover(id("discover"), digest, manifest.operatorType(), config, context, null);
+      var ports = run(process, manifest.backend(), jar, request);
+      assertEquals("OK", ports.code());
+      var result = run(process, manifest.backend(), jar,
+          request.resolve(id("resolve"), ports.ports(), new InputContracts(Map.of())));
+      assertEquals("OK", result.code());
+      assertEquals(Map.of("out", input()), result.resolved().outputContracts());
+    }
+  }
+
   public interface Replay {
     void run(ResolvedNode node, OperatorFactory factory, Set<String> capabilities) throws Exception;
   }

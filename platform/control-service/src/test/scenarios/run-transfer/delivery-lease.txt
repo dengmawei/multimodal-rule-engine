@@ -1,0 +1,47 @@
+probe pid 12792
+child pid 12320 conhost.exe
+child pid 27908 jar.exe
+child pid 22784 jar.exe
+child pid 23644 javac.exe
+child pid 9500 mysqld.exe
+child pid 6904 mysqld.exe
+child pid 13120 mysql.exe
+child pid 17568 mysql.exe
+child pid 31320 java.exe
+child pid 21384 java.exe
+child pid 20612 conhost.exe
+child pid 21364 java.exe
+child pid 4444 conhost.exe
+child pid 31536 mysqladmin.exe
+lease cluster=S8YjgsEPR5WjyZpd9vbCdQ compute=bXZD540yQemGk3mmpckdyA delivery=BLE5YgxjRpCGdY3gJdNyDw peer=49499
+lease mysql owner=1 frame=sha256:f9ede0abdf6e47512e3ea7a04737657876db0aeb0155eeb9c69da948933a5e88 bindings=sha256:f20ec8183a5e7fd9cfa8b1ac863ef0923344cc40f265af2d04ac60c78804733b count=1 latest=7
+lease diskReceipt=stored-cb046299-a402-4015-a022-87a2877f3ef2 attempt=attempt-67472178527e83c797ac8606e1d9e9f05281d638792315a0ad9b72b2bb4074e9
+lease old=7 current=8 owner=1 DELIVERY_LEASE_DENIED anchor=4 release=0
+lease mysql owner=1 frame=sha256:f9ede0abdf6e47512e3ea7a04737657876db0aeb0155eeb9c69da948933a5e88 bindings=sha256:f20ec8183a5e7fd9cfa8b1ac863ef0923344cc40f265af2d04ac60c78804733b count=2 latest=8
+lease reopened partition=p0 frame=sha256:f9ede0abdf6e47512e3ea7a04737657876db0aeb0155eeb9c69da948933a5e88 binding=sha256:f20ec8183a5e7fd9cfa8b1ac863ef0923344cc40f265af2d04ac60c78804733b oldDenied=true wrongBindingDenied=true
+lease new=8 target=http effect=effect-86c002e483634426d579b03051cc439f355da12309af9b748d0762d0ddbb7094 attempt=attempt-67472178527e83c797ac8606e1d9e9f05281d638792315a0ad9b72b2bb4074e9 digest=sha256:f6a214f7a5fcda0c2cee9660b7fc29f5649e3c68aad48e20e950137c98913a68 unknownRelease=0 release=1
+lease read_uncommitted offset=0 epoch=7 seq=1 GRANT
+lease read_uncommitted offset=2 epoch=7 seq=2 SCAN
+lease read_uncommitted offset=4 epoch=7 seq=3 SCAN
+lease read_uncommitted offset=6 epoch=7 seq=4 RESERVE
+lease read_uncommitted offset=8 epoch=7 seq=5 CONFIRM
+lease read_uncommitted offset=10 epoch=8 seq=5 GRANT
+lease read_uncommitted offset=12 epoch=8 seq=6 CONFIRM
+lease read_committed offset=0 epoch=7 seq=1 GRANT
+lease read_committed offset=2 epoch=7 seq=2 SCAN
+lease read_committed offset=4 epoch=7 seq=3 SCAN
+lease read_committed offset=6 epoch=7 seq=4 RESERVE
+lease read_committed offset=10 epoch=8 seq=5 GRANT
+lease read_committed offset=12 epoch=8 seq=6 CONFIRM
+lease proofEpoch=7 seq=5 attempt=attempt-67472178527e83c797ac8606e1d9e9f05281d638792315a0ad9b72b2bb4074e9 receipt=stored-cb046299-a402-4015-a022-87a2877f3ef2
+lease proofEpoch=8 seq=6 attempt=attempt-67472178527e83c797ac8606e1d9e9f05281d638792315a0ad9b72b2bb4074e9 receipt=stored-cb046299-a402-4015-a022-87a2877f3ef2
+lease method=PUT status=204 bytes=6
+lease method=GET status=200 bytes=0
+lease method=GET status=503 bytes=0
+lease method=GET status=200 bytes=0
+lease verified
+probe exit 0
+ports [49497, 49498, 49499, 51980]
+all processes exited True
+temp roots 1 remaining 0
+lab exit 0

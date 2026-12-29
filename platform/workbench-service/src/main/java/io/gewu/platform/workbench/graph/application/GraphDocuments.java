@@ -72,11 +72,29 @@ public final class GraphDocuments {
     var terminalJson = new ArrayList<Map<String,String>>();
     if (graph.has("terminals")) {
       for (var terminal : array(graph.get("terminals"),32)) {
-        exact(terminal,"nodeId","portId","mode");
         String node = string(terminal,"nodeId"), port = string(terminal,"portId");
         var mode = TerminalMode.valueOf(string(terminal,"mode"));
-        terminals.add(new TerminalSpec(new PortRef(new Identity(node),new Identity(port)),mode));
-        terminalJson.add(Map.of("nodeId",node,"portId",port,"mode",mode.name()));
+        var output = new PortRef(new Identity(node), new Identity(port));
+        if (mode == TerminalMode.HTTP_RECEIPT) {
+          // HTTP 仅用于显式保存的功率原图。通用图、其他场景和混合终点不进入资源解析。
+          exact(terminal,"nodeId","portId","mode","targetId","bindingRevision","resourceDigest");
+          var receipt = new HttpReceipt(new Identity(string(terminal, "targetId")),
+              new Revision(string(terminal, "bindingRevision")), new PackageDigest(string(terminal, "resourceDigest")));
+          var scope = ScenarioForms.scope(editorStateJson);
+          if (graph.get("terminals").size() != 1 || !"integral".equals(node) || !"out".equals(port)
+              || scope == null || scope.selection().kind() != ScenarioForms.Kind.POWER
+              || !scope.targets().equals(List.of(new ScenarioForms.Target(receipt.targetId().value(),
+                  receipt.bindingRevision().value()))))
+            throw new IllegalArgumentException("POWER_TARGET_MISMATCH");
+          terminals.add(new TerminalSpec(output, mode, receipt));
+          terminalJson.add(Map.of("nodeId",node,"portId",port,"mode",mode.name(),
+              "targetId",receipt.targetId().value(),"bindingRevision",receipt.bindingRevision().value(),
+              "resourceDigest",receipt.resourceDigest().value()));
+        } else {
+          exact(terminal,"nodeId","portId","mode");
+          terminals.add(new TerminalSpec(output,mode));
+          terminalJson.add(Map.of("nodeId",node,"portId",port,"mode",mode.name()));
+        }
       }
     }
     var canonical = write(Map.of("nodes",nodeJson,"edges",edges,"terminals",terminalJson));

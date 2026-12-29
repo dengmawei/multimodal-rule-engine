@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 仅供隔离临时库管理宿主使用。统计同一表可见的全部行，不过滤异常来源或返回原文。 -->
+<mapper namespace="RawMergeObservation">
+  <select id="physicalRows">
+    SELECT count(), uniqExact(tuple(space_id, source_instance_id, kafka_partition)),
+           countIf(kafka_offset = 0), countIf(kafka_offset = 1),
+           countIf(kafka_offset = 2), countIf(kafka_offset = 3),
+           countIf(kafka_offset = 4 AND payload_base64 = 'QQ=='),
+           countIf(kafka_offset = 4 AND payload_base64 = 'Qg=='),
+           countIf(kafka_offset = 5)
+    FROM raw_kafka_message
+    FORMAT TabSeparated
+  </select>
+</mapper>

@@ -3,6 +3,7 @@ package io.gewu.platform.control.client;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.PowerChannel;
 
 import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
@@ -60,9 +61,25 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
   }
 
   private String eventPath(EventChannel.Key key, String action) {
+    if (io.gewu.platform.plan.PowerPlan.uses(key.command().plan())) return "/internal/worker/power/" + action;
     if (io.gewu.platform.plan.MeterPlan.uses(key.command().plan())) return "/internal/worker/meter/" + action;
     return (io.gewu.platform.plan.AlarmPlan.uses(key.command().plan())
         ? "/internal/worker/alarm/" : "/internal/worker/event/") + action;
+  }
+
+  @Override public PowerChannel.Result advance(PowerChannel.Start start) {
+    return exchange("POST", "/internal/worker/power/advance", WorkerPreparationCodec.write(start),
+        PowerChannel.Result.class);
+  }
+
+  @Override public PowerChannel.Result original(PowerChannel.Start start) {
+    return exchange("POST", "/internal/worker/power/original", WorkerPreparationCodec.write(start),
+        PowerChannel.Result.class);
+  }
+
+  @Override public EventChannel.Prepared reserve(PowerChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/power/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
   }
 
   @Override public EventChannel.Prepared reserve(MeterChannel.Reserve request) {
@@ -254,7 +271,7 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
       // 同一 Worker 会话的命令必须投递到明确地址，任何失联都由控制面按原会话判断。
       int limit = type == SampleRound.Result.class ? SampleRound.MAX_REQUEST_BYTES
           : type == SamplingRuntimeWire.Prepared.class || type == io.gewu.platform.plan.SamplingChannel.Result.class
-              || type == ExecutionFrame.class
+              || type == PowerChannel.Result.class || type == ExecutionFrame.class
               || type == TimeDataBatch.Result.class || type == StartFrame.class
               || type == Outcome.class || type == EndFrame.class || type == TimerFrame.class
           ? WorkerPreparationCodec.MAX_BYTES : 65536;

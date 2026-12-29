@@ -108,7 +108,7 @@ public class DeliveryJournalIT {
     }
   }
 
-  private List<Event> read(Map<String, Object> settings, TopicPartition log, String isolation, List<String> trace) {
+  static List<Event> read(Map<String, Object> settings, TopicPartition log, String isolation, List<String> trace) {
     var config = new HashMap<>(settings);
     config.put("isolation.level", isolation);
     config.put("enable.auto.commit", false);

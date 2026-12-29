@@ -1,0 +1,61 @@
+case RawBackupGroupIT availableMiB 5270
+guest pid 32460 loopback 65044
+verified ClickHouse 25.3.6.56 new database original DDL
+empty rows sources offsets0to3 offset4A offset4B offset5 [0, 0, 0, 0, 0, 0, 0, 0, 0]
+empty active parts (rows,level) []
+host session setting async_insert 0
+host session setting final 0
+host session setting insert_deduplicate 1
+host session setting optimize_on_insert 1
+table raw_kafka_message SYSTEM STOP MERGES OK
+before JUnit availableMiB 2988
+JUnit pid 24452
+child pid 33368
+child pid 13228
+child pid 25384
+child pid 25196
+child pid 23396
+archive-check initial backupNext=1 ingressNext=0 physicalRows=1
+archive-check unavailable backupNext=1 ingressNext=3 physicalRows=1
+archive-check reopened backupNext=1 ingressNext=3 physicalRows=1
+archive-check reply-interrupted backupNext=1 ingressNext=3 physicalRows=2
+archive-check caught-up backupNext=4 ingressNext=3 physicalRows=4
+archive-diff total=6 firstFour=[true, true, true, true] offset4A=1 offset4B=1 unexpectedPositions=0 foreignRows=0 malformed=0 firstDifference=PAYLOAD
+TEST found=1 succeeded=0 failed=1 skipped=0 aborted=0
+FAILURE AssertionFailedError
+AT RawArchiveFixture.java assertRows 45
+AT RawBackupGroupIT.java check 198
+AT RawBackupGroupIT.java conflict 162
+AT RawBackupGroupIT.java compareGroupAndIngressAcrossArchivePauseAndLostReply 65
+REASON RAW_ARCHIVE_ROWS_MISMATCH
+stopped rows sources offsets0to3 offset4A offset4B offset5 [6, 1, 1, 1, 1, 1, 1, 1, 0]
+stopped active parts (rows,level) [(1, 1), (1, 1), (2, 1), (2, 1)]
+table raw_kafka_message SYSTEM START MERGES OK
+table raw_kafka_message OPTIMIZE TABLE OK
+merged rows sources offsets0to3 offset4A offset4B offset5 [6, 1, 1, 1, 1, 1, 1, 1, 0]
+merged active parts (rows,level) [(6, 2)]
+isolated contrast one-block
+table raw_kafka_message SYSTEM STOP MERGES OK
+contrast HTTP written_rows 3
+contrast-stopped rows sources offsets0to3 offset4A offset4B offset5 [2, 1, 0, 0, 0, 0, 1, 1, 0]
+contrast-stopped active parts (rows,level) [(2, 1)]
+table raw_kafka_message SYSTEM START MERGES OK
+table raw_kafka_message OPTIMIZE TABLE OK
+contrast-merged rows sources offsets0to3 offset4A offset4B offset5 [2, 1, 0, 0, 0, 0, 1, 1, 0]
+contrast-merged active parts (rows,level) [(2, 2)]
+isolated contrast separate
+table raw_kafka_message SYSTEM STOP MERGES OK
+contrast HTTP written_rows 1
+contrast HTTP written_rows 1
+contrast HTTP written_rows 1
+contrast-stopped rows sources offsets0to3 offset4A offset4B offset5 [3, 1, 0, 0, 0, 0, 2, 1, 0]
+contrast-stopped active parts (rows,level) [(1, 1), (1, 1), (1, 1)]
+table raw_kafka_message SYSTEM START MERGES OK
+table raw_kafka_message OPTIMIZE TABLE OK
+contrast-merged rows sources offsets0to3 offset4A offset4B offset5 [2, 1, 0, 0, 0, 0, 1, 1, 0]
+contrast-merged active parts (rows,level) [(2, 2)]
+merge comparison unmet
+ports [65044, 53110, 53111]
+all processes exited True
+instance removed True
+lab exit 27

@@ -17,10 +17,17 @@ public final class PackageTestSupport {
   static final String PREFIX = "io.gewu.examples.power.";
 
   public static Path assemble() throws IOException {
-    String slug = "power-integral";
-    String entry = "PowerIntegral";
-    String title = "功率时间积分";
-    String summary = "按原采样有效期保持前值，累计 kW × 毫秒后除以 3600000 得 kWh。覆盖不足时完整量为空。";
+    return assemble(false);
+  }
+
+  public static Path assemble(boolean source) throws IOException {
+    String slug = source ? "power-reading" : "power-integral";
+    String entry = source ? "PowerReading" : "PowerIntegral";
+    String title = source ? "瞬时功率来源" : "功率时间积分";
+    String summary = source ? "按冻结的资产绑定转交原报功率、实测标志和质量。"
+        : "按原采样有效期保持前值，累计 kW × 毫秒后除以 3600000 得 kWh。覆盖不足时完整量为空。";
+    String capabilities = source ? "\"requiredCapabilities\":[],\"providedCapabilities\":[\"PORT_DISCOVERY_V1\"]"
+        : "\"requiredCapabilities\":[\"KEYED_STATE_V1\"],\"providedCapabilities\":[\"PORT_DISCOVERY_V1\",\"" + TOKEN + "\"]";
     String type = "gewu.industrial." + slug;
     String manifest = """
         {
@@ -29,13 +36,14 @@ public final class PackageTestSupport {
           "configSchema":"schemas/config.schema.json",
           "compatibility":{"backendSdkMajor":1,"frontendBridgeMajor":1,"javaRelease":17,
                            "contractProfile":"wp01-candidate-1"},
-          "requiredCapabilities":["KEYED_STATE_V1"],"providedCapabilities":["PORT_DISCOVERY_V1","%s"],
+          %s,
           "backend":{"mode":"java-plugin","entryJar":"backend/operator.jar",
-                     "plannerClass":"%sPlanner","factoryClass":"%s$Factory"},
+                     "plannerClass":"%s","factoryClass":"%s"},
           "frontend":{"mode":"iframe","entry":"frontend/index.html","previewContextProfile":"PACKAGE_PREVIEW_V1",
                       "requestedCapabilities":["config.validate"]}
         }
-        """.formatted(slug, type, title, TOKEN, PREFIX + "Power", PREFIX + entry);
+        """.formatted(slug, type, title, capabilities, PREFIX + (source ? entry : "PowerPlanner"),
+            PREFIX + entry + (source ? "" : "$Factory"));
     String schema = Files.readString(Path.of("package", slug + ".schema.json")).replace("\r\n", "\n");
     var form = new StringBuilder();
     JSON.readTree(schema).get("properties").properties().forEach(property -> {

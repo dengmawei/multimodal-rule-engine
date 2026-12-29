@@ -9,10 +9,33 @@ import io.gewu.platform.sdk.ManagedFrame;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.function.Consumer;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 上游 42 号固定帧，追加双输入零输出和无输入定时批。工作集由测试宿主按原引用保管。 */
 class RecoverySamples extends DeliverySamples implements RuntimeRecovery.Access {
+  static class Leased extends RecoverySamples {
+    long lease = 1;
+
+    Leased() throws IOException {}
+
+    @Override public void requireWriter(long epoch) {
+      if (epoch != lease) throw new SecurityException("DELIVERY_LEASE_DENIED");
+    }
+  }
+
+  /** 仅模拟交付已提交前缀。换代后旧会话仍在内存中，授权由宿主另行复核。 */
+  static final class Prefix implements DeliveryJournal.Log {
+    final List<DeliveryJournal.Event> events = new ArrayList<>();
+
+    @Override public void fenceAndReplay(Consumer<DeliveryJournal.Event> reader) { events.forEach(reader); }
+    @Override public void append(DeliveryJournal.Event event, Runnable recheck) {
+      recheck.run();
+      events.add(event);
+    }
+    @Override public void close() {}
+  }
+
   final byte[] baseState;
   final byte[] inputState = "{\"lastD1\":35,\"lastD2\":42}".getBytes(UTF_8);
   final byte[] timerState = "{\"lastD1\":35,\"lastD2\":42,\"published\":true}".getBytes(UTF_8);

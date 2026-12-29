@@ -7,9 +7,20 @@ import java.util.*;
 /** 固定逻辑计划供工作台、控制面和执行器使用。物理副本和当前归属不进入快照。 */
 public record ExecutionPlan(Identity rules, PackageDigest graphFingerprint, PackageDigest planningInputFingerprint,
     PackageDigest planFingerprint, List<NodeSpec> nodes, List<StageSpec> stages, List<ExchangeSpec> exchanges,
-    List<TerminalSpec> terminals) {
+    List<TerminalSpec> terminals,
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    HttpReceipt alarmDelivery) {
+  /** 旧构造没有旁路。连接到 mapping 的告警端口不参与通用终点分配。 */
+  public ExecutionPlan(Identity rules, PackageDigest graphFingerprint, PackageDigest planningInputFingerprint,
+                       PackageDigest planFingerprint, List<NodeSpec> nodes, List<StageSpec> stages,
+                       List<ExchangeSpec> exchanges, List<TerminalSpec> terminals) {
+    this(rules, graphFingerprint, planningInputFingerprint, planFingerprint, nodes, stages, exchanges, terminals, null);
+  }
+
   public ExecutionPlan {
     Objects.requireNonNull(rules);
+    if (alarmDelivery != null && !AlarmPlan.RULE.equals(rules))
+      throw new IllegalArgumentException("ALARM_DELIVERY_SCOPE_MISMATCH");
     Objects.requireNonNull(graphFingerprint);
     Objects.requireNonNull(planningInputFingerprint);
     Objects.requireNonNull(planFingerprint);
@@ -21,7 +32,7 @@ public record ExecutionPlan(Identity rules, PackageDigest graphFingerprint, Pack
 
   public enum Role { SOURCE, OPERATOR, SINK }
   public enum Mode { FORWARD, KEY_BY, REBALANCE }
-  public enum TerminalMode { DISCARD_AUDITED }
+  public enum TerminalMode { DISCARD_AUDITED, HTTP_RECEIPT }
 
   public record Connector(Identity profile, PackageDigest descriptorDigest) {
     public Connector {
@@ -62,10 +73,21 @@ public record ExecutionPlan(Identity rules, PackageDigest graphFingerprint, Pack
       Identity outputStagePort, Identity inputStagePort, Mode mode, NodeRequirements.Partition targetPartition,
       Identity orderingProfile) {}
 
-  public record TerminalSpec(PortRef output, TerminalMode mode) {
+  /** 只公开目录定位与不可变资源摘要。网络位置、凭据和当前租约由宿主持有。 */
+  public record HttpReceipt(Identity targetId, Revision bindingRevision, PackageDigest resourceDigest) {
+    public HttpReceipt { List.of(targetId, bindingRevision, resourceDigest); }
+  }
+
+  public record TerminalSpec(PortRef output, TerminalMode mode,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      HttpReceipt receipt) {
+    public TerminalSpec(PortRef output, TerminalMode mode) { this(output, mode, null); }
+
     public TerminalSpec {
       Objects.requireNonNull(output);
       Objects.requireNonNull(mode);
+      if ((mode == TerminalMode.HTTP_RECEIPT) != (receipt != null))
+        throw new IllegalArgumentException("PLAN_TERMINAL_BINDING_MISMATCH");
     }
   }
 }

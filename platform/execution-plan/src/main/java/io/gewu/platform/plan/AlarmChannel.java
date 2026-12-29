@@ -59,9 +59,26 @@ public final class AlarmChannel {
     }
   }
 
+  /** 固定命令、机组、图修订和经目录审批的单个回执端点。地址和凭据不进入签发消息。 */
+  public record Delivery(String requestId, String graphId, String graphRevision, Identity groupId,
+                         ExecutionPlan.HttpReceipt target, PackageDigest endpointDigest) {
+    public Delivery {
+      List.of(new Identity(requestId), new Identity(graphId), new Revision(graphRevision), groupId, target,
+          endpointDigest);
+    }
+  }
+
   public record Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
                       List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
-                      long nextOffset, List<Mark> marks) {
+                      long nextOffset, List<Mark> marks,
+                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                      Delivery delivery) {
+    public Start(IdentityProof host, Receipt receipt, SamplingChannel.Storage storage,
+                 List<SamplingChannel.Writer> writers, long until, String sourceTopicId,
+                 long nextOffset, List<Mark> marks) {
+      this(host, receipt, storage, writers, until, sourceTopicId, nextOffset, marks, null);
+    }
+
     public Start {
       writers = List.copyOf(writers);
       marks = List.copyOf(marks);
@@ -70,6 +87,21 @@ public final class AlarmChannel {
           || storage.subscriber() != null || writers.size() != AlarmPlan.IDS.size() || marks.isEmpty()
           || nextOffset <= storage.startOffset() || nextOffset - storage.startOffset() > storage.maxRecords())
         throw new IllegalArgumentException("INVALID_ALARM_CHANNEL");
+      for (int index = 0; index < writers.size(); index++) {
+        var writer = writers.get(index);
+        if (delivery == null) {
+          if (writer.deliveryEpoch() != 0) throw new SecurityException("ALARM_DELIVERY_DENIED");
+          continue;
+        }
+        var part = writer.origin().partition();
+        var origin = writers.get(0).origin().partition();
+        if (writer.index() != index || writer.permit() == null || writer.epoch() <= 0 || writer.origin().commitSeq() != 0
+            || !part.spaceId().value().equals(storage.spaceId()) || !part.runScope().equals(origin.runScope())
+            || !part.version().equals(origin.version()) || !part.partitionId().value().equals("p0")
+            || !part.stageId().value().equals(AlarmPlan.IDS.get(index))
+            || (index == 2 ? writer.deliveryEpoch() <= 0 : writer.deliveryEpoch() != 0))
+          throw new SecurityException("ALARM_DELIVERY_DENIED");
+      }
       var proofs = new HashSet<String>();
       var clocks = new HashMap<String, Long>();
       long previous = storage.startOffset();
@@ -95,13 +127,66 @@ public final class AlarmChannel {
         var binding = snapshot.bindings().get(member);
         if (binding == null || !binding.deviceId().value().equals(mark.device()))
           throw new SecurityException("MARKER_DEVICE_MISMATCH");
-        members.remove(member);
+        if (delivery == null || mark.nextOffset() == nextOffset) members.remove(member);
       }
       if (!members.isEmpty()) throw new SecurityException("TRUSTED_PROGRESS_REQUIRED");
     }
 
     public PackageDigest digest() {
       return PackageDigest.ofBytes(WorkerPreparationCodec.write(this).getBytes(UTF_8));
+    }
+
+    /** 不绕开包预留门禁。将来开放后仍逐项核对原命令和快照，旧图不能借新审批取得交付权。 */
+    public void requirePlan(Command command, AssetBindingSnapshot snapshot) {
+      receipt.require(command);
+      var plan = command.plan();
+      if (!AlarmPlan.uses(plan) || !command.spaceId().equals(storage.spaceId())
+          || !plan.planFingerprint().value().equals(storage.planFingerprint())
+          || !plan.nodes().get(0).connector().descriptorDigest().equals(snapshot.ref().contentDigest())
+          || !Objects.equals(plan.alarmDelivery(), delivery == null ? null : delivery.target())
+          || delivery != null && (!command.graphId().equals(delivery.graphId())
+              || !command.graphRevision().equals(delivery.graphRevision())
+              || !command.runScope().equals(deliveryWriter().origin().partition().runScope().value())
+              || !snapshot.ref().groupId().equals(delivery.groupId())
+              || !Receipt.OPERATORS_PREPARED.equals(receipt.state())))
+        throw new SecurityException("ALARM_DELIVERY_DENIED");
+      requireSource(snapshot);
+    }
+
+    public SamplingChannel.Writer deliveryWriter() {
+      if (delivery == null) throw new SecurityException("ALARM_DELIVERY_DENIED");
+      return writers.get(2);
+    }
+
+    /** 按原交接序号逐笔绑定同批正文。信封键留给 mapping，payloadRef 单独标识载荷中的业务事件。 */
+    public void requireTargets(RuntimeCommit frame) {
+      var partition = frame.predecessor().partition();
+      boolean publish = delivery != null && partition.equals(deliveryWriter().origin().partition());
+      int ordinal = 0;
+      var events = new HashSet<Identity>();
+      for (int i = 0; i < frame.calculations().size(); i++) {
+        var calculation = frame.calculations().get(i);
+        for (var row : calculation.results()) {
+          if (!publish) {
+            if (!row.targets().isEmpty()) throw new SecurityException("ALARM_DELIVERY_DENIED");
+            continue;
+          }
+          if (!row.nodeId().equals(partition.stageId()) || !row.portId().value().equals("out")
+              || !row.revision().value().equals("1") || row.targets().size() != 1
+              || !calculation.key().equals(new RuntimeCommit.BusinessKey(new Identity("groups"), delivery.groupId()))
+              || ordinal >= frame.handoffs().size()) throw new SecurityException("ALARM_DELIVERY_DENIED");
+          var target = row.targets().get(0);
+          var route = frame.handoffs().get(ordinal++);
+          if (!delivery.target().targetId().equals(target.targetId())
+              || !delivery.target().bindingRevision().equals(target.bindingVersion())
+              || !events.add(target.payloadRef()) || !target.payloadRef().value().matches("sha256:[0-9a-f]{64}")
+              || route.calculationIndex() != i || !route.destinationStage().value().equals("mapping")
+              || !route.destinationPartition().equals(partition.partitionId())
+              || !route.destinationKey().equals(calculation.key()) || !route.payloadDigest().equals(target.payloadDigest()))
+            throw new SecurityException("ALARM_DELIVERY_DENIED");
+        }
+      }
+      if (publish && ordinal != frame.handoffs().size()) throw new SecurityException("ALARM_DELIVERY_DENIED");
     }
   }
 

@@ -49,7 +49,9 @@ public record RuntimeCheckpoint(
                                           DeliveryJournal journal) {
     if (cut.head().commitSeq() == 0 && committed == null)
       return assemble(cut, state, List.of(), journal);
+    // 基点不保存许可，且可能没有后续回放帧。趁原帧仍在核对同代许可，换代仍可继承旧提交。
     if (committed == null || !cut.head().equals(new RuntimeJsonCodec().reference(committed))
+        || cut.ownerEpoch() == committed.ownerEpoch() && !committed.permitId().equals(cut.permitId())
         || !cut.stateFormat().equals(committed.stateFormat())
         || !committed.stateDigest().equals(PackageDigest.ofBytes(state))
         || committed.inputs().stream().anyMatch(input ->

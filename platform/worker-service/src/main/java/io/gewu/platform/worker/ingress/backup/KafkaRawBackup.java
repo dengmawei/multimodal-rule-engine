@@ -73,21 +73,7 @@ public final class KafkaRawBackup implements Runnable {
     while (!Thread.currentThread().isInterrupted()) {
       try (var admin = Admin.create(broker);
            var consumer = new KafkaConsumer<>(settings(), new ByteArrayDeserializer(), new ByteArrayDeserializer())) {
-        requireOrigin(admin);
-        subscribe(consumer);
-        while (!Thread.currentThread().isInterrupted()) {
-          var records = consumer.poll(Duration.ofSeconds(1));
-          if (records.isEmpty()) continue;
-
-          requireOrigin(admin);
-          store(records);
-          requireOrigin(admin);
-
-          var confirmed = confirmedOffsets(records);
-          consumer.commitSync(confirmed, TIMEOUT);
-          progress = new Progress(State.ENABLED, System.currentTimeMillis());
-          LOG.debug("RAW_BACKUP_COMMITTED group={} next={}", groupId(source), confirmed);
-        }
+        consume(admin, consumer);
       } catch (RawArchive.Conflict conflict) {
         progress = new Progress(State.CONFLICT, progress.committedAt());
         LOG.error("RAW_BACKUP_STOPPED group={} {}", groupId(source), conflict.getMessage());
@@ -105,6 +91,25 @@ public final class KafkaRawBackup implements Runnable {
           Thread.currentThread().interrupt();
         }
       }
+    }
+  }
+
+  /** 一个消费会话只使用本次分配的组位点。核账或提交失败直接退出，由外层关闭客户端后重开。 */
+  void consume(Admin admin, Consumer<byte[], byte[]> consumer) {
+    requireOrigin(admin);
+    subscribe(consumer);
+    while (!Thread.currentThread().isInterrupted()) {
+      var records = consumer.poll(Duration.ofSeconds(1));
+      if (records.isEmpty()) continue;
+
+      requireOrigin(admin);
+      store(records);
+      requireOrigin(admin);
+
+      var confirmed = confirmedOffsets(records);
+      consumer.commitSync(confirmed, TIMEOUT);
+      progress = new Progress(State.ENABLED, System.currentTimeMillis());
+      LOG.debug("RAW_BACKUP_COMMITTED group={} next={}", groupId(source), confirmed);
     }
   }
 

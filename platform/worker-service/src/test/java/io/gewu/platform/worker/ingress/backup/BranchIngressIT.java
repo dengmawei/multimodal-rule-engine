@@ -38,7 +38,7 @@ class BranchIngressIT {
   private static final Lane A = new Lane(0, id("D1"));
   private static final List<Identity> POINTS = List.of(id("inlet"), id("outlet"));
 
-  private static Subscription plan(Identity source, String run) {
+  static Subscription plan(Identity source, String run) {
     var ref = new StreamRef(SPACE, source, id("pump"), new Revision("1"), new Revision("2"));
     var stream = new DataStreamContract(1, ref, POINTS.stream()
         .map(p -> new PointField("properties." + p.value(), p, ValueType.Primitive.FLOAT64, "MPa")).toList());
@@ -50,16 +50,16 @@ class BranchIngressIT {
         new IngressBranch(ref, FULL, id("P101"), Policy.STRICT, ProgressSource.VERIFIED_MARKER, 0, 15000, inputs)));
   }
 
-  private static Permit owner(Subscription plan, int epoch) {
+  static Permit owner(Subscription plan, int epoch) {
     return new Permit(plan.ingress(), epoch, id("p" + epoch));
   }
 
-  private static IngressRun open(Subscription plan, int epoch, PartitionJournal journal) {
+  static IngressRun open(Subscription plan, int epoch, PartitionJournal journal) {
     return new IngressRun(plan, (space, run, version, stage, key) -> key,
         (s, p) -> {}, owner(plan, epoch), journal, (s, p, c) -> {}, Clock.systemUTC());
   }
 
-  private static List<Handoff> poll(SharedKafkaReader reader, Request... requests) {
+  static List<Handoff> poll(SharedKafkaReader reader, Request... requests) {
     long deadline = System.nanoTime() + SECONDS.toNanos(20);
     while (System.nanoTime() < deadline) {
       var batch = reader.pollGroup(List.of(requests), Duration.ofMillis(500));

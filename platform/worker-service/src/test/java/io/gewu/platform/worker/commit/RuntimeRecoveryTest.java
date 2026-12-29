@@ -8,21 +8,12 @@ import io.gewu.platform.worker.commit.DeliveryJournal.*;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class RuntimeRecoveryTest {
   private final RecoverySamples source = new RecoverySamples();
-  private final List<Event> events = new ArrayList<>();
-  private final Log log = new Log() {
-    @Override public void fenceAndReplay(Consumer<Event> reader) { events.forEach(reader); }
-    @Override public void append(Event event, Runnable recheck) {
-      recheck.run();
-      events.add(event);
-    }
-    @Override public void close() {}
-  };
+  private final RecoverySamples.Prefix log = new RecoverySamples.Prefix();
   private final DeliveryJournal delivery = new DeliveryJournal(source.start, 1, source, log);
   private final RuntimeCheckpoint base = source.base(delivery);
 
@@ -124,6 +115,49 @@ class RuntimeRecoveryTest {
     }));
   }
 
+  @Test void deliveryRevocationDuringReplayInvalidatesAnUnchangedLocalAnchor() throws IOException {
+    var leased = new RecoverySamples.Leased();
+    leased.lease = 2;
+    try (var journal = new DeliveryJournal(source.start, 2, leased, log, base.delivery())) {
+      var frozen = journal.anchor();
+      assertEquals("DELIVERY_LEASE_DENIED", assertThrows(SecurityException.class, () ->
+          RuntimeRecovery.recover(base, journal, source, reader -> {
+            reader.accept(source.input);
+            reader.accept(source.timer);
+            leased.lease++;
+          })).getMessage());
+      // 已撤权的旧日志不能再启动新一轮原批查证或读取工作集。
+      int lookups = source.queries.size();
+      assertEquals("DELIVERY_LEASE_DENIED", assertThrows(SecurityException.class, () ->
+          RuntimeRecovery.recover(base, journal, source, reader -> fail("REPLAY_AFTER_REVOCATION"))).getMessage());
+      assertEquals(lookups, source.queries.size());
+      assertEquals(frozen, journal.anchor());
+      assertEquals(List.of(new Attempt(source.b, null)), journal.item(source.b.effectId()).attempts());
+    }
+  }
+
+  @Test void deliveryCanChangeWhileTheHostRechecksComputeAuthority() throws IOException {
+    var leased = new RecoverySamples.Leased() {
+      boolean handover;
+
+      @Override public Authority current() {
+        if (handover) lease = 2;
+        return super.current();
+      }
+    };
+    try (var journal = new DeliveryJournal(leased.start, 1, leased, new RecoverySamples.Prefix())) {
+      var checkpoint = leased.base(journal);
+      var cut = RuntimeRecovery.recover(checkpoint, journal, leased, reader -> {
+        reader.accept(leased.input);
+        reader.accept(leased.timer);
+      });
+
+      leased.handover = true;
+      assertEquals("DELIVERY_LEASE_DENIED", assertThrows(SecurityException.class, cut::recheck).getMessage());
+      assertEquals(checkpoint.delivery(), journal.anchor());
+    }
+  }
+
   @Test void rejectsAnotherPermitOrDifferentDeadlineInSameGeneration() {
     var original = source.frame.pendingActions().get(0);
     var changed = new Action(original.nodeId(), original.key(), original.slot(), original.domain(),
@@ -139,7 +173,33 @@ class RuntimeRecoveryTest {
         assertThrows(IllegalStateException.class, () -> replay(source.frame, wrong)).getMessage());
   }
 
+  @Test void aConsistentReplayStillNeedsTheCurrentPermitWithinTheSameEpoch() {
+    // 回放内部是同一许可的连续真帧，但控制侧给出的同代许可不匹配，不能发布恢复结果。
+    source.live = source.authority(8, null);
+    var pending = delivery.anchor();
+    assertEquals("RECOVERY_PERMIT_CONFLICT", assertThrows(IllegalStateException.class,
+        () -> replay(source.input, source.timer)).getMessage());
+    assertEquals(pending, delivery.anchor());
+
+    source.live = new Authority(source.head, 8, source.frame.permitId(), source.live.nextPositions(),
+        source.frame.stateFormat(), null);
+    assertEquals(source.head, replay(source.input, source.timer).checkpoint().at());
+    source.live = source.authority(9, null);
+    assertEquals(source.head, replay(source.input, source.timer).checkpoint().at());
+  }
+
+  @Test void checkpointCannotHideAConflictingPermitWhenThereIsNoReplayTail() {
+    var wrong = source.authority(8, null);
+    assertEquals("CHECKPOINT_SOURCE_MISMATCH", assertThrows(IllegalStateException.class,
+        () -> RuntimeCheckpoint.capture(wrong, source.timer, source.timerState, delivery)).getMessage());
+
+    source.live = source.authority(9, null);
+    var inherited = RuntimeCheckpoint.capture(source.live, source.timer, source.timerState, delivery);
+    assertEquals(inherited, RuntimeRecovery.recover(inherited, delivery, source, reader -> {}).checkpoint());
+  }
+
   @Test void missingOrSubstitutedLastAttemptIsRejectedBeforeGrant() {
+    var events = log.events;
     int size = events.size();
     var last = events.remove(size - 1);
     assertEquals("DELIVERY_ANCHOR_MISSING", assertThrows(IllegalStateException.class,

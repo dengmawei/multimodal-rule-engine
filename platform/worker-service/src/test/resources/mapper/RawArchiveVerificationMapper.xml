@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 仅在本轮独占空库逐行核对。保留物理重复，不使用生产查询的去重与位置过滤。 -->
+<mapper namespace="io.gewu.platform.worker.ingress.backup.ClickHouseArchiveIT">
+  <select id="storedBytes">
+    SELECT space_id, source_instance_id, kafka_partition, kafka_offset,
+           isNull(payload_base64), hex(base64Decode(ifNull(payload_base64, ''))) AS original_hex
+    FROM raw_kafka_message
+    ORDER BY kafka_partition, kafka_offset, original_hex
+    FORMAT TabSeparated
+  </select>
+</mapper>

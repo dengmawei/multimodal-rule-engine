@@ -10,7 +10,8 @@ import io.gewu.platform.json.*;
 import java.net.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.IntFunction;
 import org.apache.kafka.clients.consumer.*;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
@@ -65,79 +66,130 @@ class KafkaRawBackupTest {
     assertEquals("\\N", saved.get(new Offset(SOURCE, 0, 105)));
   }
 
-  @Test void readBeforeRetryAndConflictNeverOverwriteStoredBytes() throws Exception {
-    var requests = new AtomicInteger();
-    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/", exchange -> {
-      try (exchange) {
-        exchange.getRequestBody().readAllBytes();
-        requests.incrementAndGet();
-        var result = "0\t100\tYQ==\n".getBytes(UTF_8);
-        exchange.sendResponseHeaders(200, result.length);
-        exchange.getResponseBody().write(result);
-      }
-    });
-    server.start();
-    try {
-      var archive = new ClickHouseArchive(SOURCE, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+  static String compact(String... rows) {
+    return """
+        {"meta":[{"name":"kafka_partition","type":"Int32"},
+                 {"name":"kafka_offset","type":"Int64"},
+                 {"name":"payload_base64","type":"Nullable(String)"}],
+         "data":[
+        """ + String.join(",\n", rows) + "\n],\"rows\":" + rows.length + "}\n";
+  }
+
+  /** 独占回环端点按请求顺序返回样本，保留请求以核对是否误补写。 */
+  private static final class Endpoint implements AutoCloseable {
+    final List<String> requests = new CopyOnWriteArrayList<>();
+    final HttpServer server;
+    final ClickHouseArchive archive;
+
+    Endpoint(IntFunction<String> reply) throws Exception {
+      server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+      server.createContext("/", exchange -> {
+        try (exchange) {
+          requests.add(new String(exchange.getRequestBody().readAllBytes(), UTF_8));
+          var bytes = reply.apply(requests.size()).getBytes(UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+        }
+      });
+      server.start();
+      archive = new ClickHouseArchive(SOURCE, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
           "test", "test", "test");
+    }
+
+    @Override public void close() { server.stop(0); }
+  }
+
+  @Test void readBeforeRetryAndConflictNeverOverwriteStoredBytes() throws Exception {
+    try (var endpoint = new Endpoint(i -> compact("[0,\"100\",\"YQ==\"]"))) {
       var key = new Offset(SOURCE, 0, 100);
-      archive.save(Map.of(key, "YQ=="));
-      assertThrows(RawArchive.Conflict.class, () -> archive.save(Map.of(key, "Yg==")));
+      endpoint.archive.save(Map.of(key, "YQ=="));
+      assertThrows(RawArchive.Conflict.class, () -> endpoint.archive.save(Map.of(key, "Yg==")));
       var foreign = new Source(new Identity("plant-b"), SOURCE.sourceInstanceId());
-      assertThrows(SecurityException.class, () -> archive.save(Map.of(new Offset(foreign, 0, 100), "YQ==")));
-      assertEquals(2, requests.get());
-    } finally {
-      server.stop(0);
+      assertThrows(SecurityException.class, () -> endpoint.archive.save(Map.of(new Offset(foreign, 0, 100), "YQ==")));
+      assertEquals(2, endpoint.requests.size());
     }
   }
 
   @Test void successWithoutDurableReadbackCannotConfirmTheBatch() throws Exception {
-    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/", exchange -> {
-      try (exchange) {
-        exchange.getRequestBody().readAllBytes();
-        exchange.sendResponseHeaders(200, -1);
-      }
-    });
-    server.start();
-    try {
-      var archive = new ClickHouseArchive(SOURCE, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-          "test", "test", "test");
+    try (var endpoint = new Endpoint(i -> i == 2 ? "" : compact())) {
       var error = assertThrows(IllegalStateException.class,
-          () -> archive.save(Map.of(new Offset(SOURCE, 1, Long.MAX_VALUE), "")));
+          () -> endpoint.archive.save(Map.of(new Offset(SOURCE, 1, Long.MAX_VALUE), "")));
       assertEquals("RAW_WRITE_UNCONFIRMED", error.getMessage());
-    } finally {
-      server.stop(0);
+      assertEquals(3, endpoint.requests.size());
+    }
+  }
+
+  @Test void truncatedRowCannotProveMatchingBytesOrAConflict() throws Exception {
+    var reply = compact("[0,\"100\",\"YWFhYg==\"]");
+    try (var endpoint = new Endpoint(i -> reply.substring(0, reply.indexOf("Yg==")))) {
+      for (var value : List.of("YWFh", "YWFhYg==")) {
+        var failure = assertThrows(IllegalStateException.class,
+            () -> endpoint.archive.save(Map.of(new Offset(SOURCE, 0, 100), value)));
+        assertEquals("INVALID_ARCHIVE_RESPONSE", failure.getMessage());
+      }
+      assertEquals(2, endpoint.requests.size());
     }
   }
 
   @Test void partialWriteIsReconciledByPositionEvenWithGaps() throws Exception {
-    var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
-    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/", exchange -> {
-      try (exchange) {
-        requests.add(new String(exchange.getRequestBody().readAllBytes(), UTF_8));
-        var response = switch (requests.size()) {
-          case 1 -> "0\t109\tYQ==\n";
-          case 2 -> "";
-          default -> "0\t109\tYQ==\n0\t100\tYg==\n";
-        };
-        var bytes = response.getBytes(UTF_8);
-        exchange.sendResponseHeaders(200, bytes.length);
-        exchange.getResponseBody().write(bytes);
+    try (var endpoint = new Endpoint(i -> switch (i) {
+      case 1 -> compact("[0,\"109\",\"YQ==\"]");
+      case 2 -> "";
+      default -> compact("[0,\"109\",\"YQ==\"]", "[0,100,\"Yg==\"]");
+    })) {
+      endpoint.archive.save(Map.of(new Offset(SOURCE, 0, 109), "YQ==", new Offset(SOURCE, 0, 100), "Yg=="));
+      assertEquals(3, endpoint.requests.size());
+      assertTrue(endpoint.requests.get(0).endsWith("FORMAT JSONCompact"));
+      assertTrue(endpoint.requests.get(1).contains("FORMAT TabSeparated\n"));
+      assertTrue(endpoint.requests.get(1).endsWith("\t0\t100\tYg==\n"));
+      assertFalse(endpoint.requests.get(1).contains("YQ=="));
+      assertEquals(endpoint.requests.get(0), endpoint.requests.get(2));
+    }
+  }
+
+  @Test void emptyBytesAndTombstonesRemainDistinctAtExactInt64Positions() throws Exception {
+    var empty = new Offset(SOURCE, 0, 9007199254740993L);
+    var tombstone = new Offset(SOURCE, 1, Long.MAX_VALUE);
+    try (var endpoint = new Endpoint(i -> switch (i) {
+      case 1 -> compact();
+      case 2 -> "";
+      default -> compact("[1,\"9223372036854775807\",null]", "[0,9007199254740993,\"\"]");
+    })) {
+      var values = Map.of(empty, "", tombstone, "\\N");
+      endpoint.archive.save(values);
+      endpoint.archive.save(values);
+      assertThrows(RawArchive.Conflict.class, () -> endpoint.archive.save(Map.of(empty, "", tombstone, "")));
+      assertThrows(RawArchive.Conflict.class, () -> endpoint.archive.save(Map.of(empty, "\\N", tombstone, "\\N")));
+      assertEquals(6, endpoint.requests.size());
+      var insert = endpoint.requests.get(1);
+      assertTrue(insert.contains("\t0\t9007199254740993\t\n"));
+      assertTrue(insert.contains("\t1\t9223372036854775807\t\\N\n"));
+    }
+    try (var endpoint = new Endpoint(i -> compact("[1,\"9223372036854775807\",\"\\\\N\"]"))) {
+      assertThrows(RawArchive.Conflict.class, () -> endpoint.archive.save(Map.of(tombstone, "\\N")));
+    }
+  }
+
+  @Test void invalidEnvelopeOrLossyNumbersNeverProveAbsenceOrConflict() throws Exception {
+    var empty = compact();
+    var replies = List.of("", " ", "{}", empty + "{}", empty + "error",
+        empty.replace("\"rows\":0", "\"rows\":0,\"rows\":0"),
+        empty.replace("\"rows\":0", "\"exception\":\"failed\",\"rows\":0"),
+        empty.replace("\"rows\":0", "\"rows\":1"),
+        empty.replace("\"rows\":0", "\"rows\":0.0"),
+        empty.replace("kafka_offset", "other"), empty.replace("Int64", "Float64"),
+        compact("[0,0,\"Yg==\"]").replace("\"rows\":1", "\"rows\":0"),
+        compact("[0,0]"), compact("[0,0,1]"), compact("[0.0,0,\"\"]"),
+        compact("[0,0.0,\"\"]"), compact("[0,9223372036854775808,\"\"]"),
+        compact("[0,\"9223372036854775808\",\"\"]"), compact("[0,\"+0\",\"\"]"));
+    try (var endpoint = new Endpoint(i -> replies.get(i - 1))) {
+      for (int i = 0; i < replies.size(); i++) {
+        var failure = assertThrows(IllegalStateException.class,
+            () -> endpoint.archive.save(Map.of(new Offset(SOURCE, 0, 0), "")));
+        assertEquals("INVALID_ARCHIVE_RESPONSE", failure.getMessage(), "case " + i);
+        assertNull(failure.getCause());
+        assertEquals(i + 1, endpoint.requests.size());
       }
-    });
-    server.start();
-    try {
-      var archive = new ClickHouseArchive(SOURCE, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-          "test", "test", "test");
-      archive.save(Map.of(new Offset(SOURCE, 0, 109), "YQ==", new Offset(SOURCE, 0, 100), "Yg=="));
-      assertEquals(3, requests.size());
-      assertTrue(requests.get(1).endsWith("\t0\t100\tYg==\n"));
-      assertFalse(requests.get(1).contains("YQ=="));
-    } finally {
-      server.stop(0);
     }
   }
 }
