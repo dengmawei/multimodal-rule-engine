@@ -1,0 +1,101 @@
+{
+  "source": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "sourceInstanceId": "kafka.V8rSFZcISvi0vgZawMAKvg.mG_Wnz1VRUyzjw8kOZ8lAw",
+    "streamId": "pump-four-points",
+    "streamRevision": "1",
+    "parserRevision": "1",
+    "clusterId": "V8rSFZcISvi0vgZawMAKvg",
+    "topicId": "mG_Wnz1VRUyzjw8kOZ8lAw",
+    "topic": "pumps-4d2b23a0ceea",
+    "batch": "4d2b23a0ceea",
+    "partition": 0,
+    "startOffset": 0,
+    "endOffsetExclusive": 50,
+    "wireFormat": "device-properties-v1",
+    "captureProtocol": "isolated-source-v1",
+    "directoryMode": "local",
+    "groupId": "G1",
+    "groupRevision": "1",
+    "snapshotRevision": "1",
+    "directoryRevision": "12",
+    "snapshotDigest": "sha256:881ab4c650b0c33c08ffb76c9f0ce11a2fed7414f5860a382d9c2bdd21a5beb4",
+    "registrationSha256": "0754d7372a075f56e0fc697632fb7a2977d8f2f75ff726a37bb532382440faf9",
+    "referenceSha256": "998ffa5eda17402bb343417524cb3b96b9d63066265eaa53827fc6cdef05d01f",
+    "anchorMs": 1798522320000
+  },
+  "rows": [
+    {
+      "order": 1,
+      "id": "s1",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        1
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522320000,
+      "v2Sha256": "bc906e5127cd5a5ba2da4032cde1873089b0fea8c15fa7cbde6344a9354c1463",
+      "sha256": "31f701bb59105e621c3c0ef7ec6ae128bda8976db0f601750d741e658638e890",
+      "offset": 0,
+      "appendMs": 1798522320027
+    },
+    {
+      "order": 2,
+      "id": "s2",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        2
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522320000,
+      "v2Sha256": "06647c4790ad19e1cc833d0ffcdf09b677c5e5ded087ad3e262df4109a6e69bc",
+      "sha256": "9872d4250b3571eafa1cdc6be78343b6c0924863f4ff3eb108c1881aef830252",
+      "offset": 1,
+      "appendMs": 1798522320039
+    },
+    {
+      "order": 3,
+      "id": "s3",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        3
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522325000,
+      "v2Sha256": "8cecbbc2ce07c40e2850c381c46370560bb997ea3a05c50a1d08737c00548be5",
+      "sha256": "9dc6d694b582e216f32afb5caa9857320af948a865c2fa658072ca2ae313d35b",
+      "offset": 2,
+      "appendMs": 1798522325003
+    },
+    {
+      "order": 4,
+      "id": "s4",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        4
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522325000,
+      "v2Sha256": "b8d7cad912f8174c01d9a180bdcdfcdf65849ba6c7d7168a087609af744b7e30",
+      "sha256": "17abca335a9328469903e12715072731dc07b2f605b1cdb02e0555676b7c6afd",
+      "offset": 3,
+      "appendMs": 1798522325006
+    }
+  ]
+}

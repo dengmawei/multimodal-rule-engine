@@ -1,0 +1,437 @@
+{
+  "routes": 339,
+  "switchSecondGetAfterMs": 227,
+  "race": {
+    "elapsed": 11.28,
+    "instance": "STOPPED",
+    "epoch": "1",
+    "key": "0e3601d26b821b85bf51847efb9f4cc9e6eb2e8f75a46220559e36cb656dc769",
+    "phase": "REJECTED",
+    "reason": "CONTROL_REVISION_CONFLICT"
+  },
+  "commands": [
+    {
+      "line": 83,
+      "end": "1798525988.449",
+      "method": "POST",
+      "key": "20b22ae22214786c4a51a86423e74195828ad659093f01208bfce979855bd827",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "e556675d5fcb4d89aebf47c5a163adbd"
+    },
+    {
+      "line": 84,
+      "end": "1798525988.480",
+      "method": "GET",
+      "key": "20b22ae22214786c4a51a86423e74195828ad659093f01208bfce979855bd827",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "db71fe51071f4016800d4a9cc3926949"
+    },
+    {
+      "line": 89,
+      "end": "1798526015.869",
+      "method": "POST",
+      "key": "b0fc7389e4b22e678d209bbdbe1ab0431c3588eab9b0be2fcbd85cd0b83c2b30",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "3f6fe0f7635e46e586161c4412bd6bd6"
+    },
+    {
+      "line": 90,
+      "end": "1798526015.886",
+      "method": "GET",
+      "key": "b0fc7389e4b22e678d209bbdbe1ab0431c3588eab9b0be2fcbd85cd0b83c2b30",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "f936b9305f124d96b7cfeed0d87b23c3"
+    },
+    {
+      "line": 111,
+      "end": "1798526094.997",
+      "method": "POST",
+      "key": "6ed9868b4da35e4d733dc261740e45391e16c2ba37b5a95e6dccbd52ea8f91f2",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "7174352ebe274f4ea8641d141833dff1"
+    },
+    {
+      "line": 112,
+      "end": "1798526095.024",
+      "method": "GET",
+      "key": "6ed9868b4da35e4d733dc261740e45391e16c2ba37b5a95e6dccbd52ea8f91f2",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "502ba927fe86468a99a251a1a54626f2"
+    },
+    {
+      "line": 122,
+      "end": "1798526105.395",
+      "method": "POST",
+      "key": "d461c798968a8d9f12789fc76e0bd08c728eea7a3782bcab42da7269f2c722f0",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "aeede73934e2403f8210f783df710393"
+    },
+    {
+      "line": 123,
+      "end": "1798526105.445",
+      "method": "GET",
+      "key": "d461c798968a8d9f12789fc76e0bd08c728eea7a3782bcab42da7269f2c722f0",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "abd7716b1cd1408f98c94059bf5f6db0"
+    },
+    {
+      "line": 143,
+      "end": "1798526181.259",
+      "method": "POST",
+      "key": "947ef32aa5d5777308f28756ec69a6d831e9581c996b727cdadfcf2dbbba2282",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "d7fa00f621454ae28c2e8380283ed105"
+    },
+    {
+      "line": 144,
+      "end": "1798526181.285",
+      "method": "GET",
+      "key": "947ef32aa5d5777308f28756ec69a6d831e9581c996b727cdadfcf2dbbba2282",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "89bc7aba5eb4488396aa32f3aa5d0ab9"
+    },
+    {
+      "line": 154,
+      "end": "1798526192.884",
+      "method": "GET",
+      "key": "21ff082f3e3bcbf75df04bdec5c4055fa788869d0dc0806689b6d96a16da7d47",
+      "status": 202,
+      "upstream": 202,
+      "traceId": "09ae78c5ec61452fa6311e0f2e16edd6"
+    },
+    {
+      "line": 158,
+      "end": "1798526237.992",
+      "method": "POST",
+      "key": "21ff082f3e3bcbf75df04bdec5c4055fa788869d0dc0806689b6d96a16da7d47",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "bc7e6757c9654e4aa469d2d65db4d7f4"
+    },
+    {
+      "line": 159,
+      "end": "1798526238.021",
+      "method": "GET",
+      "key": "21ff082f3e3bcbf75df04bdec5c4055fa788869d0dc0806689b6d96a16da7d47",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "a12da4b56dbe4d84a28c8370b0deb536"
+    },
+    {
+      "line": 162,
+      "end": "1798526247.123",
+      "method": "GET",
+      "key": "21ff082f3e3bcbf75df04bdec5c4055fa788869d0dc0806689b6d96a16da7d47",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "5ed2085baa1142d5b3954e5886cdc33f"
+    },
+    {
+      "line": 170,
+      "end": "1798526266.022",
+      "method": "POST",
+      "key": "ead1c211982a081638c4fe504c7c76a8d0bb5d79bfdbb1872173a2aec5204b2f",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "de61ce092c9c4b39ae55769c1b2a023b"
+    },
+    {
+      "line": 171,
+      "end": "1798526266.065",
+      "method": "GET",
+      "key": "ead1c211982a081638c4fe504c7c76a8d0bb5d79bfdbb1872173a2aec5204b2f",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "af42b9051982438cb2c4ab6a35c1895b"
+    },
+    {
+      "line": 172,
+      "end": "1798526266.292",
+      "method": "GET",
+      "key": "ead1c211982a081638c4fe504c7c76a8d0bb5d79bfdbb1872173a2aec5204b2f",
+      "status": 200,
+      "upstream": 200,
+      "traceId": null
+    },
+    {
+      "line": 179,
+      "end": "1798526290.207",
+      "method": "POST",
+      "key": "4159208e966364ab30c13d4ddfa00073027e3939a7a59363612c2a0007a28c7e",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "0f6a613505b9451e8ef11a5d2ccd715b"
+    },
+    {
+      "line": 188,
+      "end": "1798526301.880",
+      "method": "POST",
+      "key": "0da8aec6728f19677d2205bfaf8e5c8c740964ff234ea9637490ccfcee329f75",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "a3ce6cca8c8347cab748ad114ce82030"
+    },
+    {
+      "line": 189,
+      "end": "1798526301.916",
+      "method": "GET",
+      "key": "0da8aec6728f19677d2205bfaf8e5c8c740964ff234ea9637490ccfcee329f75",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "047a7ac272d84a9daaf029405276db45"
+    },
+    {
+      "line": 196,
+      "end": "1798526320.690",
+      "method": "POST",
+      "key": "6a0312926674ec0193cae99d9112676d3ae83f2aee59d22c4700b549b4bb8e05",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "a1891c548ec344acba7c502c15d23879"
+    },
+    {
+      "line": 197,
+      "end": "1798526320.717",
+      "method": "GET",
+      "key": "6a0312926674ec0193cae99d9112676d3ae83f2aee59d22c4700b549b4bb8e05",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "86558aca2dc3408e94bd206d5a9b1bbf"
+    },
+    {
+      "line": 208,
+      "end": "1798526342.622",
+      "method": "POST",
+      "key": "2f7bbbb6a565bca66fa40ee6c5df6869456147761878ea2a4dae65f6b8421da7",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "cf01fe2b1ccb4ff2af8edf984b7a809f"
+    },
+    {
+      "line": 209,
+      "end": "1798526342.652",
+      "method": "GET",
+      "key": "2f7bbbb6a565bca66fa40ee6c5df6869456147761878ea2a4dae65f6b8421da7",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "b1121075017849f1acc02578a56717a0"
+    },
+    {
+      "line": 218,
+      "end": "1798526363.658",
+      "method": "POST",
+      "key": "921d2e91056c11093c95b51b0e6d8e844d575f14ba4d6b07ef8e74e55e0d7b9d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "5ff81e9a68354eedbb89227280afba73"
+    },
+    {
+      "line": 219,
+      "end": "1798526363.685",
+      "method": "GET",
+      "key": "921d2e91056c11093c95b51b0e6d8e844d575f14ba4d6b07ef8e74e55e0d7b9d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "ed2b536c30d6456da1688cf3a138687b"
+    },
+    {
+      "line": 232,
+      "end": "1798526385.502",
+      "method": "POST",
+      "key": "d724aa04a40034c13eaac9cdf7acac3cebbe01c9beec0c256bac8bf21ec4f643",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "1c72f7d8555a47e48bfb277cf26765da"
+    },
+    {
+      "line": 233,
+      "end": "1798526385.525",
+      "method": "GET",
+      "key": "d724aa04a40034c13eaac9cdf7acac3cebbe01c9beec0c256bac8bf21ec4f643",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "a4a122d0d7c94da98f7531dcfc080684"
+    },
+    {
+      "line": 240,
+      "end": "1798526392.122",
+      "method": "POST",
+      "key": "f6bb8267882f1ae55f0bee8ad6c8fd06d3314e4a5e416363cb06f9517b9a2af4",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "fad7d69eb025436892753ffefccb0db5"
+    },
+    {
+      "line": 241,
+      "end": "1798526392.158",
+      "method": "GET",
+      "key": "f6bb8267882f1ae55f0bee8ad6c8fd06d3314e4a5e416363cb06f9517b9a2af4",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "933504f0887a4aec9af6f62a55343d52"
+    },
+    {
+      "line": 252,
+      "end": "1798526430.243",
+      "method": "POST",
+      "key": "ce10f647c633f7f538c4d9b4afc7a08ff1f3c91964de4c5108c6848e3d2b5ba4",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "147a80ee58504736961804d34f66ea5f"
+    },
+    {
+      "line": 253,
+      "end": "1798526430.266",
+      "method": "GET",
+      "key": "ce10f647c633f7f538c4d9b4afc7a08ff1f3c91964de4c5108c6848e3d2b5ba4",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "e19f9c65756b4e39b3782b7250860e37"
+    },
+    {
+      "line": 278,
+      "end": "1798526529.338",
+      "method": "POST",
+      "key": "3f8c8a6a58ba632dd2d9fed16499d5e8f8c606745ecff7a89e1258267b270fd8",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "4a84335144ac4b1f8950cd435d23ba0f"
+    },
+    {
+      "line": 279,
+      "end": "1798526529.363",
+      "method": "GET",
+      "key": "3f8c8a6a58ba632dd2d9fed16499d5e8f8c606745ecff7a89e1258267b270fd8",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "606af195fbe247e89bd53cc73e240cc0"
+    },
+    {
+      "line": 282,
+      "end": "1798526534.783",
+      "method": "POST",
+      "key": "234e93013d35ae4f6aa89937fee33ad79eb7536f485b8014f98cc0ccc101c08f",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "9dee6bae3de347d19fe300ee1086007e"
+    },
+    {
+      "line": 286,
+      "end": "1798526538.756",
+      "method": "POST",
+      "key": "26e1ea58d998faaa6c9e16cea7ebaa7f8b6bafc188a8942bfa88dd50c8a1a137",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "be5d8056ab854179b14207576ea0c099"
+    },
+    {
+      "line": 287,
+      "end": "1798526538.793",
+      "method": "GET",
+      "key": "26e1ea58d998faaa6c9e16cea7ebaa7f8b6bafc188a8942bfa88dd50c8a1a137",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "81a91d4743d14bec807c9af64d574faa"
+    },
+    {
+      "line": 298,
+      "end": "1798526569.827",
+      "method": "POST",
+      "key": "af2664855342f2180a9d659a60ff15ce032bdec16737d749f9e29cea36362473",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "b13cce1a502b48bd8f144f9e4894553b"
+    },
+    {
+      "line": 299,
+      "end": "1798526569.851",
+      "method": "GET",
+      "key": "af2664855342f2180a9d659a60ff15ce032bdec16737d749f9e29cea36362473",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "fc3dae48aa5b483e9d9a4fe540591d7d"
+    },
+    {
+      "line": 317,
+      "end": "1798526646.353",
+      "method": "POST",
+      "key": "a4d3c6a7313a5cf4830db4ef636affd00d9c5a72e2854dfde511d4b8b7c76e2d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "a4420cd3251b4f2b9950e3d7d799b9ec"
+    },
+    {
+      "line": 318,
+      "end": "1798526646.377",
+      "method": "GET",
+      "key": "a4d3c6a7313a5cf4830db4ef636affd00d9c5a72e2854dfde511d4b8b7c76e2d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "c371d575259d4b4bb0ea2cebe9052b38"
+    },
+    {
+      "line": 328,
+      "end": "1798526656.223",
+      "method": "GET",
+      "key": "0e3601d26b821b85bf51847efb9f4cc9e6eb2e8f75a46220559e36cb656dc769",
+      "status": 202,
+      "upstream": 202,
+      "traceId": "c22c4f12d56d41699c1591246e66ef4f"
+    },
+    {
+      "line": 331,
+      "end": "1798526659.653",
+      "method": "POST",
+      "key": "e1034da7173cbcd230f4835020854d855d644d7160037fe532342441dfe56e3d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "53d585bfbae14073954640b8cc7aac22"
+    },
+    {
+      "line": 332,
+      "end": "1798526659.695",
+      "method": "GET",
+      "key": "e1034da7173cbcd230f4835020854d855d644d7160037fe532342441dfe56e3d",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "76b5ed3a5f8946008305fb16211b4c8e"
+    },
+    {
+      "line": 335,
+      "end": "1798526661.050",
+      "method": "POST",
+      "key": "0e3601d26b821b85bf51847efb9f4cc9e6eb2e8f75a46220559e36cb656dc769",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "f902ea35e200407ba69d6a2b55d02939"
+    },
+    {
+      "line": 336,
+      "end": "1798526661.080",
+      "method": "GET",
+      "key": "0e3601d26b821b85bf51847efb9f4cc9e6eb2e8f75a46220559e36cb656dc769",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "cd32f93d961542a89cd6d1a4407e38ae"
+    },
+    {
+      "line": 339,
+      "end": "1798526662.994",
+      "method": "GET",
+      "key": "0e3601d26b821b85bf51847efb9f4cc9e6eb2e8f75a46220559e36cb656dc769",
+      "status": 200,
+      "upstream": 200,
+      "traceId": "310fcd1bc9984f7697c1cad98bcf6ec6"
+    }
+  ]
+}

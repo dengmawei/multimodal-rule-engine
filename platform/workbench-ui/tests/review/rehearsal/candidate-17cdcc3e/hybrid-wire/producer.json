@@ -1,0 +1,929 @@
+{
+  "source": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+    "streamId": "pump-four-points",
+    "streamRevision": "1",
+    "parserRevision": "2",
+    "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+    "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+    "topic": "pumps-e8a6a38b242f",
+    "batch": "e8a6a38b242f",
+    "partition": 0,
+    "startOffset": 0,
+    "endOffsetExclusive": 50,
+    "wireFormat": "device-properties-v1",
+    "captureProtocol": "isolated-source-v1",
+    "directoryMode": "hybrid",
+    "groupId": "G1",
+    "groupRevision": "1",
+    "snapshotRevision": "1",
+    "directoryRevision": "12",
+    "snapshotDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1",
+    "registrationSha256": "1f49600eac8b23d6bee1363b00dc5908d5a6d5dbee397650e11e5403efa94038",
+    "referenceSha256": "42ef75dec1cb4603b05e8e29c28caab8be2338932fc392abadf4ea279ebb6ada",
+    "anchorMs": 1798522740000
+  },
+  "rows": [
+    {
+      "order": 1,
+      "id": "s1",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        801
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522740000,
+      "v2Sha256": "41b2b9d01d07d6de53764b0ce9ca57b9d5f2ad26e152a724e2831438a90b8588",
+      "sha256": "f7fd73b12e671be115050c11a1ec094020410d14b3a86bc7050575475096a669",
+      "offset": 0,
+      "appendMs": 1798522740013
+    },
+    {
+      "order": 2,
+      "id": "s2",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        802
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522740000,
+      "v2Sha256": "18ea68a272b0693c87027ef7ee7e16e1e99ce60ef803e9c80a285f39346672a8",
+      "sha256": "a27a4e5ac8c04211a61945291917dec1951f0b796059f125963f1c7631fb80af",
+      "offset": 1,
+      "appendMs": 1798522740026
+    },
+    {
+      "order": 3,
+      "id": "s3",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        803
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522745000,
+      "v2Sha256": "6ffda80895913046cc8429197b3d223c7fdaf3da938231d646e7a0f94c8f4810",
+      "sha256": "832f5484fd7a4c5d6526855ce6a718e3261441b020938f7cca3968a683dba70c",
+      "offset": 2,
+      "appendMs": 1798522745006
+    },
+    {
+      "order": 4,
+      "id": "s4",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        804
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522745000,
+      "v2Sha256": "8a59919be98ac777d2c44599cc964a2884132b535ed569af060167bfde4eba96",
+      "sha256": "d6ed5f0a09140d819768c7888ad158781ebab4efb50b28b2bc9fb75d5465567d",
+      "offset": 3,
+      "appendMs": 1798522745008
+    },
+    {
+      "order": 5,
+      "id": "s5",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        805
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522750000,
+      "v2Sha256": "2cdcbcddc64ee5b398ade4fea45036a219d079ac2650e8d71367753de2a0e647",
+      "sha256": "35b2fd40d5b30222c6af30dccb8c6d424d9a772448b1e31a36b65fd2299f7447",
+      "offset": 4,
+      "appendMs": 1798522750002
+    },
+    {
+      "order": 6,
+      "id": "s6",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        806
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522750000,
+      "v2Sha256": "b56164a47067835bf24b5acd8a4407e214eb19bae6d6cbc6af2f15352dfbc9a7",
+      "sha256": "422941a3ad543e32bce3f807f8dccb40750f2c4b655cb045f187c4077ebc146a",
+      "offset": 5,
+      "appendMs": 1798522750004
+    },
+    {
+      "order": 7,
+      "id": "s7",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        807
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522755000,
+      "v2Sha256": "2408e641e9592074540aeaba08ff534a41bc22e47de5250d261f72e9de5d73bd",
+      "sha256": "3f4df28b5f884838f3d331d10d084238ee0dcaaac3d0a4c5c71692f29d5208a4",
+      "offset": 6,
+      "appendMs": 1798522755001
+    },
+    {
+      "order": 8,
+      "id": "s8",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        808
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522755000,
+      "v2Sha256": "bcdf2196a0ea04e85fca8ed827216907be96314df43c634a2ee1d0930af1b553",
+      "sha256": "7560e82e8e0801953eab6a9d951a628760bd0c6a6ba2746a0446e6c304d3e179",
+      "offset": 7,
+      "appendMs": 1798522755003
+    },
+    {
+      "order": 9,
+      "id": "s9",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        809
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522760000,
+      "v2Sha256": "186c9e60d823f1593b482bdf5ce201255d4884834de6049fbde5692a119fd918",
+      "sha256": "bba0547e88f72751798274a10d842000328dfbb24596c7a16daabe634346c906",
+      "offset": 8,
+      "appendMs": 1798522760001
+    },
+    {
+      "order": 10,
+      "id": "s10",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        810
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522760000,
+      "v2Sha256": "41bde35a85bdf986295d15376a9d02ff881197b6a3097ee563a00ea29204ba4a",
+      "sha256": "e9a947c8c0a1317686487106b687bc554186963af334a6d1fa70e3b543fb2009",
+      "offset": 9,
+      "appendMs": 1798522760003
+    },
+    {
+      "order": 11,
+      "id": "s11",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        811
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522765000,
+      "v2Sha256": "b7d4b7e622891847f21c91cd703b80f6821622f411089a6bb584d0ac696039bd",
+      "sha256": "beb48584991c1a175b4bcc6fae7eeafece0a933c7e9efd509143ab4c83d29258",
+      "offset": 10,
+      "appendMs": 1798522765002
+    },
+    {
+      "order": 12,
+      "id": "s12",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        812
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522765000,
+      "v2Sha256": "68471a12025c808337ae6d6206ed0dfa03df14105b282912bd63a8a84bc6837d",
+      "sha256": "d736b5291de405a518db04174351f1990125b3c18372f030d26649d03c010922",
+      "offset": 11,
+      "appendMs": 1798522765003
+    },
+    {
+      "order": 13,
+      "id": "s13",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        813
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522770000,
+      "v2Sha256": "3b9d5676bc8fae47cac86858c71f2d42cfecc2d6d3855f16057daa0cedab2965",
+      "sha256": "b28f3b729d92212904781b7b833d6f7f581f81ffe393a72a4a0c2d5741cae4ef",
+      "offset": 12,
+      "appendMs": 1798522770001
+    },
+    {
+      "order": 14,
+      "id": "s14",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        814
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522770000,
+      "v2Sha256": "fe0351d843a56a1ac8af0cbf08db908a3dc94bef78219a50c9ef146f37261283",
+      "sha256": "345cdc0e035ab7066a391e049252979c7f29f5efa8447f4f3f8d380c6ee2c9e6",
+      "offset": 13,
+      "appendMs": 1798522770004
+    },
+    {
+      "order": 15,
+      "id": "s15",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        815
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522775000,
+      "v2Sha256": "41c42905951e14be4573e6296e20eb200a4e35ce60893e6ec5e6858967fe5406",
+      "sha256": "069c12fd6d098d84e74a5becc238c7b708eca714f920f6ef381ebad3921d1497",
+      "offset": 14,
+      "appendMs": 1798522775002
+    },
+    {
+      "order": 16,
+      "id": "s16",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        816
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522775000,
+      "v2Sha256": "c1480f50c6f671e84289b0257b47924dfc45e6b63d65b77935a6c1684a26b108",
+      "sha256": "ecefe82148992265d9ce07cb0e2a91eda15a304bb92f9a4ce4abf21cfd039f31",
+      "offset": 15,
+      "appendMs": 1798522775003
+    },
+    {
+      "order": 17,
+      "id": "s17",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        817
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522780000,
+      "v2Sha256": "7c6e7da717a48cdcbb9bdb604f62ae82abefc9128b228ce4e29925567c6d575b",
+      "sha256": "7520ac150599ebebf3fe619becc26c596d9564a9551fc094beb3bd3233956b7a",
+      "offset": 16,
+      "appendMs": 1798522780001
+    },
+    {
+      "order": 18,
+      "id": "s18",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        818
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522780000,
+      "v2Sha256": "8388b6a6c4a18063c81d0e1f3e69a0b391b6da4529c10b5ab9260de7af79164e",
+      "sha256": "ee192f89a3a4526319eba0539e6d9152d2274fd86988ce47d95f0b24cc2b9f3c",
+      "offset": 17,
+      "appendMs": 1798522780003
+    },
+    {
+      "order": 19,
+      "id": "s19",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        819
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522785000,
+      "v2Sha256": "559c58849efa27a2587bfa21185536ad1b01dbc13b93e7d0da4d98fab19ee0a3",
+      "sha256": "86670de181e0d577a5cb6ecfba5604189361dc21c8ebe40b9e530c0eda80f429",
+      "offset": 18,
+      "appendMs": 1798522785001
+    },
+    {
+      "order": 20,
+      "id": "s20",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        820
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522785000,
+      "v2Sha256": "1c9bc782a4701206a2158b54af4915fbce00f727cbbaddbe91b29533e3b150c0",
+      "sha256": "bf0048276d3492e771cc21e98bd8a5bd9ae517794e0122dc07cffbcbf9d7e7da",
+      "offset": 19,
+      "appendMs": 1798522785003
+    },
+    {
+      "order": 21,
+      "id": "s21",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        821
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522790000,
+      "v2Sha256": "cfc1bf7d98815dfb968b474b3f43dc54dbfa4513e2e82ab5794235d34dc4c3b7",
+      "sha256": "3a5d2ec00cdeccd435371d9ec548433fc37c8a347f8b61715d93a67904f2d11a",
+      "offset": 20,
+      "appendMs": 1798522790001
+    },
+    {
+      "order": 22,
+      "id": "s22",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        822
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522790000,
+      "v2Sha256": "73a68a16dfd25759810c1074f446566b0723b8977f3d36d69d909663aab2392c",
+      "sha256": "e7cc821a52de3317ca2d4782e51f450c967be095612d1ca283ef9ea93423dc30",
+      "offset": 21,
+      "appendMs": 1798522790004
+    },
+    {
+      "order": 23,
+      "id": "s23",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        823
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522795000,
+      "v2Sha256": "0f1abef2d6de5fb3c24b87cae30d904eaf259df737407ab27ffcb2eef026ca3e",
+      "sha256": "1f77cab6b4f28f7e9b0a8b63399056656dbfc1fe4c96e6c5f91eb4a5da24bc11",
+      "offset": 22,
+      "appendMs": 1798522795002
+    },
+    {
+      "order": 24,
+      "id": "s24",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        824
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522795000,
+      "v2Sha256": "2089795526b047be98380d34cdae41fcd6ea09f1cc490cd5d5f897aed5a051e6",
+      "sha256": "b409bbcef67c3975f1fb392add4c484c1c9973555bd670fcaa98ea1bd4728d95",
+      "offset": 23,
+      "appendMs": 1798522795005
+    },
+    {
+      "order": 28,
+      "id": "s25",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        825
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522800000,
+      "v2Sha256": "3c4af10c1039c76ae5fd6d350c4f228e7da5e04871d27104d97ebc7b7314f921",
+      "sha256": "842069f0081b8851590e8d48f7d3fe43331cc7442a5907c07d096ff7449343d4",
+      "offset": 24,
+      "appendMs": 1798522800000
+    },
+    {
+      "order": 29,
+      "id": "s26",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        826
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522800000,
+      "v2Sha256": "9715bd539546e00abf0265fb2f04eb1a467ea21567c7efe1e07b18d95d4b2c61",
+      "sha256": "64487423f0cf434d15d367bc7dd25a5c95b06494f401ba8a95e39be9321d81d5",
+      "offset": 25,
+      "appendMs": 1798522800003
+    },
+    {
+      "order": 30,
+      "id": "s27",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        827
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522805000,
+      "v2Sha256": "1a50c0e0b39fcf0825e53313a48da03c5be6afacfc6a8924615aa2e4859326b3",
+      "sha256": "3c01831d4b11ae97857de39193d6a438d59ee77fdf7762929e9e5495bf5682dc",
+      "offset": 26,
+      "appendMs": 1798522805002
+    },
+    {
+      "order": 31,
+      "id": "s28",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        828
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522805000,
+      "v2Sha256": "9be24fc9e20de227dca9f03db8f2dc7317eb1eb9731d16a00136002da619d9ec",
+      "sha256": "490e246019f77d92e3b9923e30545be555555d211e53b601e611dc42925d253a",
+      "offset": 27,
+      "appendMs": 1798522805005
+    },
+    {
+      "order": 32,
+      "id": "s29",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        829
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522810000,
+      "v2Sha256": "16c448bb207fcdcd7bcd4e8b73a2a39bb86a1a797e2be5e8c2b0bab4a99a81af",
+      "sha256": "db09fdca29ced681143063a53bb89b00cf3ae4e5c556af55bb3e5067b803d227",
+      "offset": 28,
+      "appendMs": 1798522810001
+    },
+    {
+      "order": 33,
+      "id": "s30",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        830
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522810000,
+      "v2Sha256": "871da14edd3c957ee3648c855a22b5b6552cd39addcefc1cb57e2117e292dda0",
+      "sha256": "10af01bbd3b2900fbe5c22974adca6fd17001253cd68795e136002053c57aeac",
+      "offset": 29,
+      "appendMs": 1798522810003
+    },
+    {
+      "order": 34,
+      "id": "s31",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        831
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522815000,
+      "v2Sha256": "e1c6aac9eac7d66e5d5758be58e1702394958ad9e9937d49cf0370b259a3f699",
+      "sha256": "c5e82207b55285693fccf584336553dfe3253e3be3f53ee2f56b77596c65659f",
+      "offset": 30,
+      "appendMs": 1798522815003
+    },
+    {
+      "order": 35,
+      "id": "s32",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        832
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522815000,
+      "v2Sha256": "8be44bc3057405becd6476096f9726191ef251abb3618f40fe18f97662775ce6",
+      "sha256": "95f168196c8c522198103da6bf31b125c3b229657fde264e25422a4ed511d394",
+      "offset": 31,
+      "appendMs": 1798522815005
+    },
+    {
+      "order": 36,
+      "id": "s33",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        833
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522820000,
+      "v2Sha256": "f24804c65393d28fffbe7e41f1fe5f818d66a91416b8358c9b5ababdf586595d",
+      "sha256": "727d0deaa0381f32ad1d9981196215375073b4390df56b91356155748e200a80",
+      "offset": 32,
+      "appendMs": 1798522820001
+    },
+    {
+      "order": 37,
+      "id": "s34",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        834
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522820000,
+      "v2Sha256": "6d60378fd0fb58c719b732cdbb92b173d3ccc92c0ee25f721279302942f653e2",
+      "sha256": "dcd964fd14496ced4aa7ac1967d730ba2f929d64a699b9a24671fe9417fd808c",
+      "offset": 33,
+      "appendMs": 1798522820002
+    },
+    {
+      "order": 38,
+      "id": "s35",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        835
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522825000,
+      "v2Sha256": "1c15290880a89ea0ec31760b3a8c2b31fc3f28e7c4d724119b9767d5902c045f",
+      "sha256": "44b4227b562b879dc80e772fd14785008a11a439908b9fc2a929306c4d31a4ae",
+      "offset": 34,
+      "appendMs": 1798522825003
+    },
+    {
+      "order": 39,
+      "id": "s36",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        836
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522825000,
+      "v2Sha256": "7bf560e8d49ab5ccba17411eb445efa1ce177bab9b0e46f061d36e7b3e874557",
+      "sha256": "d87bab7830dc90901e79d0da094daae98d22fc1095612835802bdcffd38a3cef",
+      "offset": 35,
+      "appendMs": 1798522825005
+    },
+    {
+      "order": 40,
+      "id": "s37",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        837
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522830000,
+      "v2Sha256": "1bf5a15bb53bf23fa06a8dd4ccb6893d5ab5867011cd21e397b1d0bf2a59cd3a",
+      "sha256": "20af9b50d51ee95d1e6ee2070d839d86b0fbd54140f91bcaab13923a601e6797",
+      "offset": 36,
+      "appendMs": 1798522830001
+    },
+    {
+      "order": 41,
+      "id": "s38",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        838
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522830000,
+      "v2Sha256": "d9fffed356cb80278be63bf1fb4517d2cff700267852cb23b4f9dc2c38c931f8",
+      "sha256": "d915445861236c874b9d3c8f449a59339ee6b9039a200d2cbc4bda8317701469",
+      "offset": 37,
+      "appendMs": 1798522830003
+    },
+    {
+      "order": 42,
+      "id": "s39",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        839
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522835000,
+      "v2Sha256": "b53b2dfc474a0f9dd3ad12f4c2216676b7ad208e873d9d02e81a2f40598c1919",
+      "sha256": "1b995d184feb6bbd759f2604f3fa2b34110fe11d2339f978327c37e4fc9a2c17",
+      "offset": 38,
+      "appendMs": 1798522835001
+    },
+    {
+      "order": 43,
+      "id": "s40",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        840
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522835000,
+      "v2Sha256": "e5bf074f66401dfb2c4194a7cf76570d71cfef00d419537b578652b6a412753e",
+      "sha256": "4fda918a60e712f533f28a3efa66ea070e34cb9278231e8187309bf973ce07b5",
+      "offset": 39,
+      "appendMs": 1798522835003
+    },
+    {
+      "order": 44,
+      "id": "s41",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        841
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522840000,
+      "v2Sha256": "b1e4e0dfb27f79cc854ed72b8257c38ca8974e1e923557ce92c7037334084d67",
+      "sha256": "ca20b98b6e0203d32607672bc0220dab7a49d67bba7d394e41af0500866a708e",
+      "offset": 40,
+      "appendMs": 1798522840001
+    },
+    {
+      "order": 45,
+      "id": "s42",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        842
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522840000,
+      "v2Sha256": "8e5e003fba875d3792191ec6a4b526c75b203addb0c605c732eead8d98b0d086",
+      "sha256": "5eb0a9242a00ca4d1858114b3a3e42f7f119942c5f273ab41a763f52b6ab27ff",
+      "offset": 41,
+      "appendMs": 1798522840003
+    },
+    {
+      "order": 47,
+      "id": "s43",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        843
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522845000,
+      "v2Sha256": "c4e44f63f3601b5dbb987b1aa97784e60677d0221148701f8f8c764822cb309b",
+      "sha256": "5d3cc8791c1455b28efe053bb172fc8994ef368d8264e503b12f8a069fd54287",
+      "offset": 42,
+      "appendMs": 1798522845002
+    },
+    {
+      "order": 48,
+      "id": "s44",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        844
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522845000,
+      "v2Sha256": "b9284385edbf4b670f262ffb118b44671d317c79dc21b4fdccb02ce76d667310",
+      "sha256": "3aebed8f88b877051c2030cdd05e13c202f4f697d2759974d76db67cc87d5778",
+      "offset": 43,
+      "appendMs": 1798522845004
+    },
+    {
+      "order": 49,
+      "id": "s45",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        845
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522850000,
+      "v2Sha256": "40d861738f7c455bfd7c5cbb60f9478861ef999a3a7905130f6a32dbc06fbd58",
+      "sha256": "30128f38c3d137506417b8538b67ccd3ba78c29bc2125de2dffc78556ab48a5e",
+      "offset": 44,
+      "appendMs": 1798522850001
+    },
+    {
+      "order": 50,
+      "id": "s46",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        846
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522850000,
+      "v2Sha256": "1b11129d3e2efaac85ea690ca89680f2e08d24f4f7cb3c4675ea5e42fcb34c4a",
+      "sha256": "bd38ed86ec0475735a975818907b55e799c2d696e27aedacd1e8a2dc7de01b72",
+      "offset": 45,
+      "appendMs": 1798522850003
+    },
+    {
+      "order": 51,
+      "id": "s47",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        847
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522855000,
+      "v2Sha256": "803c3241f211627ede6cb0848637f6030bc12c958854c38a319ebd9aa4c97b6c",
+      "sha256": "fc9797df67aa6d1541c8be0a8dee4dcad0f2e72813314fb51e267ac6b4d8d9d8",
+      "offset": 46,
+      "appendMs": 1798522855002
+    },
+    {
+      "order": 52,
+      "id": "s48",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        848
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522855000,
+      "v2Sha256": "a53f2839d192ea1800d0d89395377ca61929be60f3980fce0a8edde2a8bcef29",
+      "sha256": "944464145bacda92ff94aefb4d24dc7c897a619400bc056d548010ae853439db",
+      "offset": 47,
+      "appendMs": 1798522855005
+    },
+    {
+      "order": 55,
+      "id": "s49",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        849
+      ],
+      "sampleDevice": "iot-801",
+      "object": "P101",
+      "deviceId": "gateway-1",
+      "sampleMs": 1798522860000,
+      "v2Sha256": "df749bede7472c07ad070426aacde7dd220ef6f7f0fcd183a35de5b9bfb30b77",
+      "sha256": "db856804b3947581f40967c0334771c32d1dea796d71dec5a1bc438f4c0edce4",
+      "offset": 48,
+      "appendMs": 1798522860002
+    },
+    {
+      "order": 56,
+      "id": "s50",
+      "position": [
+        "readonly/factory-a",
+        "two-minutes",
+        2,
+        850
+      ],
+      "sampleDevice": "iot-802",
+      "object": "P102",
+      "deviceId": "gateway-2",
+      "sampleMs": 1798522860000,
+      "v2Sha256": "67be5930fd268b042ab727e057e279a0be86a15eaf34c0593cac2af73ecb8078",
+      "sha256": "8cd9a5e9fe9a67022bbbebe5bf640227a0fa54963059b8f908cb93641f295a85",
+      "offset": 49,
+      "appendMs": 1798522860004
+    }
+  ]
+}

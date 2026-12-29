@@ -1,0 +1,2502 @@
+{
+  "events": [
+    {
+      "order": 1,
+      "send": [
+        1798522740001,
+        23997156000000
+      ],
+      "sha256": "f7fd73b12e671be115050c11a1ec094020410d14b3a86bc7050575475096a669",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522740000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522740026,
+        23997171000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 0,
+      "appendMs": 1798522740013,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 2,
+      "send": [
+        1798522740026,
+        23997171000000
+      ],
+      "sha256": "a27a4e5ac8c04211a61945291917dec1951f0b796059f125963f1c7631fb80af",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522740000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522740029,
+        23997171000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 1,
+      "appendMs": 1798522740026,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 3,
+      "send": [
+        1798522745004,
+        24002156000000
+      ],
+      "sha256": "832f5484fd7a4c5d6526855ce6a718e3261441b020938f7cca3968a683dba70c",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522745000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522745007,
+        24002156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 2,
+      "appendMs": 1798522745006,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 4,
+      "send": [
+        1798522745007,
+        24002156000000
+      ],
+      "sha256": "d6ed5f0a09140d819768c7888ad158781ebab4efb50b28b2bc9fb75d5465567d",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522745000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522745015,
+        24002171000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 3,
+      "appendMs": 1798522745008,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 5,
+      "send": [
+        1798522750001,
+        24007156000000
+      ],
+      "sha256": "35b2fd40d5b30222c6af30dccb8c6d424d9a772448b1e31a36b65fd2299f7447",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522750000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522750003,
+        24007156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 4,
+      "appendMs": 1798522750002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 6,
+      "send": [
+        1798522750003,
+        24007156000000
+      ],
+      "sha256": "422941a3ad543e32bce3f807f8dccb40750f2c4b655cb045f187c4077ebc146a",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522750000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522750006,
+        24007156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 5,
+      "appendMs": 1798522750004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 7,
+      "send": [
+        1798522755000,
+        24012156000000
+      ],
+      "sha256": "3f4df28b5f884838f3d331d10d084238ee0dcaaac3d0a4c5c71692f29d5208a4",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522755000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522755003,
+        24012156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 6,
+      "appendMs": 1798522755001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 8,
+      "send": [
+        1798522755003,
+        24012156000000
+      ],
+      "sha256": "7560e82e8e0801953eab6a9d951a628760bd0c6a6ba2746a0446e6c304d3e179",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522755000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522755004,
+        24012156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 7,
+      "appendMs": 1798522755003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 9,
+      "send": [
+        1798522760000,
+        24017156000000
+      ],
+      "sha256": "bba0547e88f72751798274a10d842000328dfbb24596c7a16daabe634346c906",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522760000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522760002,
+        24017156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 8,
+      "appendMs": 1798522760001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 10,
+      "send": [
+        1798522760003,
+        24017156000000
+      ],
+      "sha256": "e9a947c8c0a1317686487106b687bc554186963af334a6d1fa70e3b543fb2009",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522760000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522760004,
+        24017156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 9,
+      "appendMs": 1798522760003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 11,
+      "send": [
+        1798522765001,
+        24022156000000
+      ],
+      "sha256": "beb48584991c1a175b4bcc6fae7eeafece0a933c7e9efd509143ab4c83d29258",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522765000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522765002,
+        24022156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 10,
+      "appendMs": 1798522765002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 12,
+      "send": [
+        1798522765003,
+        24022156000000
+      ],
+      "sha256": "d736b5291de405a518db04174351f1990125b3c18372f030d26649d03c010922",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522765000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522765004,
+        24022156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 11,
+      "appendMs": 1798522765003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 13,
+      "send": [
+        1798522770001,
+        24027156000000
+      ],
+      "sha256": "b28f3b729d92212904781b7b833d6f7f581f81ffe393a72a4a0c2d5741cae4ef",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522770000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522770003,
+        24027156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 12,
+      "appendMs": 1798522770001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 14,
+      "send": [
+        1798522770003,
+        24027156000000
+      ],
+      "sha256": "345cdc0e035ab7066a391e049252979c7f29f5efa8447f4f3f8d380c6ee2c9e6",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522770000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522770005,
+        24027156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 13,
+      "appendMs": 1798522770004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 15,
+      "send": [
+        1798522775001,
+        24032156000000
+      ],
+      "sha256": "069c12fd6d098d84e74a5becc238c7b708eca714f920f6ef381ebad3921d1497",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522775000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522775003,
+        24032156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 14,
+      "appendMs": 1798522775002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 16,
+      "send": [
+        1798522775003,
+        24032156000000
+      ],
+      "sha256": "ecefe82148992265d9ce07cb0e2a91eda15a304bb92f9a4ce4abf21cfd039f31",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522775000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522775004,
+        24032156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 15,
+      "appendMs": 1798522775003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 17,
+      "send": [
+        1798522780001,
+        24037156000000
+      ],
+      "sha256": "7520ac150599ebebf3fe619becc26c596d9564a9551fc094beb3bd3233956b7a",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522780000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522780002,
+        24037156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 16,
+      "appendMs": 1798522780001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 18,
+      "send": [
+        1798522780002,
+        24037156000000
+      ],
+      "sha256": "ee192f89a3a4526319eba0539e6d9152d2274fd86988ce47d95f0b24cc2b9f3c",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522780000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522780005,
+        24037156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 17,
+      "appendMs": 1798522780003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 19,
+      "send": [
+        1798522785000,
+        24042156000000
+      ],
+      "sha256": "86670de181e0d577a5cb6ecfba5604189361dc21c8ebe40b9e530c0eda80f429",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522785000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522785003,
+        24042156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 18,
+      "appendMs": 1798522785001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 20,
+      "send": [
+        1798522785003,
+        24042156000000
+      ],
+      "sha256": "bf0048276d3492e771cc21e98bd8a5bd9ae517794e0122dc07cffbcbf9d7e7da",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522785000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522785004,
+        24042156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 19,
+      "appendMs": 1798522785003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 21,
+      "send": [
+        1798522790001,
+        24047156000000
+      ],
+      "sha256": "3a5d2ec00cdeccd435371d9ec548433fc37c8a347f8b61715d93a67904f2d11a",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522790000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522790002,
+        24047156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 20,
+      "appendMs": 1798522790001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 22,
+      "send": [
+        1798522790002,
+        24047156000000
+      ],
+      "sha256": "e7cc821a52de3317ca2d4782e51f450c967be095612d1ca283ef9ea93423dc30",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522790000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522790005,
+        24047156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 21,
+      "appendMs": 1798522790004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 23,
+      "send": [
+        1798522795001,
+        24052156000000
+      ],
+      "sha256": "1f77cab6b4f28f7e9b0a8b63399056656dbfc1fe4c96e6c5f91eb4a5da24bc11",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522795000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522795004,
+        24052156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 22,
+      "appendMs": 1798522795002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 24,
+      "send": [
+        1798522795004,
+        24052156000000
+      ],
+      "sha256": "b409bbcef67c3975f1fb392add4c484c1c9973555bd670fcaa98ea1bd4728d95",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522795000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522795006,
+        24052156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 23,
+      "appendMs": 1798522795005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 28,
+      "send": [
+        1798522800000,
+        24057156000000
+      ],
+      "sha256": "842069f0081b8851590e8d48f7d3fe43331cc7442a5907c07d096ff7449343d4",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522800000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522800002,
+        24057156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 24,
+      "appendMs": 1798522800000,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 29,
+      "send": [
+        1798522800002,
+        24057156000000
+      ],
+      "sha256": "64487423f0cf434d15d367bc7dd25a5c95b06494f401ba8a95e39be9321d81d5",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522800000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522800004,
+        24057156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 25,
+      "appendMs": 1798522800003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 30,
+      "send": [
+        1798522805001,
+        24062156000000
+      ],
+      "sha256": "3c01831d4b11ae97857de39193d6a438d59ee77fdf7762929e9e5495bf5682dc",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522805000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522805004,
+        24062156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 26,
+      "appendMs": 1798522805002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 31,
+      "send": [
+        1798522805004,
+        24062156000000
+      ],
+      "sha256": "490e246019f77d92e3b9923e30545be555555d211e53b601e611dc42925d253a",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522805000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522805006,
+        24062156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 27,
+      "appendMs": 1798522805005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 32,
+      "send": [
+        1798522810001,
+        24067156000000
+      ],
+      "sha256": "db09fdca29ced681143063a53bb89b00cf3ae4e5c556af55bb3e5067b803d227",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522810000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522810003,
+        24067156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 28,
+      "appendMs": 1798522810001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 33,
+      "send": [
+        1798522810003,
+        24067156000000
+      ],
+      "sha256": "10af01bbd3b2900fbe5c22974adca6fd17001253cd68795e136002053c57aeac",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522810000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "ack": [
+        1798522810004,
+        24067156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 29,
+      "appendMs": 1798522810003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 34,
+      "send": [
+        1798522815001,
+        24072156000000
+      ],
+      "sha256": "c5e82207b55285693fccf584336553dfe3253e3be3f53ee2f56b77596c65659f",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522815000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522815003,
+        24072156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 30,
+      "appendMs": 1798522815003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 35,
+      "send": [
+        1798522815003,
+        24072156000000
+      ],
+      "sha256": "95f168196c8c522198103da6bf31b125c3b229657fde264e25422a4ed511d394",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522815000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522815007,
+        24072156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 31,
+      "appendMs": 1798522815005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 36,
+      "send": [
+        1798522820000,
+        24077156000000
+      ],
+      "sha256": "727d0deaa0381f32ad1d9981196215375073b4390df56b91356155748e200a80",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522820000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522820002,
+        24077156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 32,
+      "appendMs": 1798522820001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 37,
+      "send": [
+        1798522820002,
+        24077156000000
+      ],
+      "sha256": "dcd964fd14496ced4aa7ac1967d730ba2f929d64a699b9a24671fe9417fd808c",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522820000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522820003,
+        24077156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 33,
+      "appendMs": 1798522820002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 38,
+      "send": [
+        1798522825002,
+        24082156000000
+      ],
+      "sha256": "44b4227b562b879dc80e772fd14785008a11a439908b9fc2a929306c4d31a4ae",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522825000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522825004,
+        24082156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 34,
+      "appendMs": 1798522825003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 39,
+      "send": [
+        1798522825004,
+        24082156000000
+      ],
+      "sha256": "d87bab7830dc90901e79d0da094daae98d22fc1095612835802bdcffd38a3cef",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522825000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522825006,
+        24082156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 35,
+      "appendMs": 1798522825005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 40,
+      "send": [
+        1798522830000,
+        24087156000000
+      ],
+      "sha256": "20af9b50d51ee95d1e6ee2070d839d86b0fbd54140f91bcaab13923a601e6797",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522830000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522830002,
+        24087156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 36,
+      "appendMs": 1798522830001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 41,
+      "send": [
+        1798522830002,
+        24087156000000
+      ],
+      "sha256": "d915445861236c874b9d3c8f449a59339ee6b9039a200d2cbc4bda8317701469",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522830000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522830004,
+        24087156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 37,
+      "appendMs": 1798522830003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 42,
+      "send": [
+        1798522835000,
+        24092156000000
+      ],
+      "sha256": "1b995d184feb6bbd759f2604f3fa2b34110fe11d2339f978327c37e4fc9a2c17",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522835000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522835002,
+        24092156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 38,
+      "appendMs": 1798522835001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 43,
+      "send": [
+        1798522835002,
+        24092156000000
+      ],
+      "sha256": "4fda918a60e712f533f28a3efa66ea070e34cb9278231e8187309bf973ce07b5",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522835000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522835004,
+        24092156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 39,
+      "appendMs": 1798522835003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 44,
+      "send": [
+        1798522840000,
+        24097156000000
+      ],
+      "sha256": "ca20b98b6e0203d32607672bc0220dab7a49d67bba7d394e41af0500866a708e",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522840000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522840002,
+        24097156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 40,
+      "appendMs": 1798522840001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 45,
+      "send": [
+        1798522840002,
+        24097156000000
+      ],
+      "sha256": "5eb0a9242a00ca4d1858114b3a3e42f7f119942c5f273ab41a763f52b6ab27ff",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522840000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522840004,
+        24097156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 41,
+      "appendMs": 1798522840003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 47,
+      "send": [
+        1798522845001,
+        24102156000000
+      ],
+      "sha256": "5d3cc8791c1455b28efe053bb172fc8994ef368d8264e503b12f8a069fd54287",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522845000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522845003,
+        24102156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 42,
+      "appendMs": 1798522845002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 48,
+      "send": [
+        1798522845003,
+        24102156000000
+      ],
+      "sha256": "3aebed8f88b877051c2030cdd05e13c202f4f697d2759974d76db67cc87d5778",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522845000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522845006,
+        24102156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 43,
+      "appendMs": 1798522845004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 49,
+      "send": [
+        1798522850000,
+        24107156000000
+      ],
+      "sha256": "30128f38c3d137506417b8538b67ccd3ba78c29bc2125de2dffc78556ab48a5e",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522850000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522850002,
+        24107156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 44,
+      "appendMs": 1798522850001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 50,
+      "send": [
+        1798522850002,
+        24107156000000
+      ],
+      "sha256": "bd38ed86ec0475735a975818907b55e799c2d696e27aedacd1e8a2dc7de01b72",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522850000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522850004,
+        24107156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 45,
+      "appendMs": 1798522850003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 51,
+      "send": [
+        1798522855001,
+        24112156000000
+      ],
+      "sha256": "fc9797df67aa6d1541c8be0a8dee4dcad0f2e72813314fb51e267ac6b4d8d9d8",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522855000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522855004,
+        24112156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 46,
+      "appendMs": 1798522855002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 52,
+      "send": [
+        1798522855004,
+        24112156000000
+      ],
+      "sha256": "944464145bacda92ff94aefb4d24dc7c897a619400bc056d548010ae853439db",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522855000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522855005,
+        24112156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 47,
+      "appendMs": 1798522855005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 55,
+      "send": [
+        1798522860001,
+        24117156000000
+      ],
+      "sha256": "db856804b3947581f40967c0334771c32d1dea796d71dec5a1bc438f4c0edce4",
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522860000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522860003,
+        24117156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 48,
+      "appendMs": 1798522860002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "order": 56,
+      "send": [
+        1798522860003,
+        24117156000000
+      ],
+      "sha256": "8cd9a5e9fe9a67022bbbebe5bf640227a0fa54963059b8f908cb93641f295a85",
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522860000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "ack": [
+        1798522860005,
+        24117156000000
+      ],
+      "topic": "pumps-e8a6a38b242f",
+      "partition": 0,
+      "offset": 49,
+      "appendMs": 1798522860004,
+      "timestampType": "LogAppendTime"
+    }
+  ],
+  "mapping": {
+    "mode": "hybrid",
+    "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+    "version": "7",
+    "reads": [
+      [
+        1,
+        200
+      ],
+      [
+        2,
+        503
+      ],
+      [
+        2,
+        503
+      ],
+      [
+        1,
+        200
+      ],
+      [
+        2,
+        200
+      ],
+      [
+        3,
+        200
+      ]
+    ],
+    "devices": [
+      {
+        "deviceId": "gateway-1",
+        "points": [
+          {
+            "fieldPath": "properties.p_in",
+            "acquisitionPointId": "gateway-1.inlet"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "gateway-1.outlet"
+          },
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "gateway-1.temp"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "acquisitionPointId": "gateway-1.power"
+          }
+        ]
+      },
+      {
+        "deviceId": "gateway-2",
+        "points": [
+          {
+            "fieldPath": "properties.p_in",
+            "acquisitionPointId": "gateway-2.inlet"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "gateway-2.outlet"
+          },
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "gateway-2.temp"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "acquisitionPointId": "gateway-2.power"
+          }
+        ]
+      }
+    ]
+  },
+  "registered": {
+    "devices": [
+      {
+        "deviceId": "gateway-1",
+        "points": [
+          {
+            "fieldPath": "properties.p_in",
+            "acquisitionPointId": "gateway-1.inlet"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "gateway-1.outlet"
+          },
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "gateway-1.temp"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "acquisitionPointId": "gateway-1.power"
+          }
+        ]
+      },
+      {
+        "deviceId": "gateway-2",
+        "points": [
+          {
+            "fieldPath": "properties.p_in",
+            "acquisitionPointId": "gateway-2.inlet"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "acquisitionPointId": "gateway-2.outlet"
+          },
+          {
+            "fieldPath": "properties.de",
+            "acquisitionPointId": "gateway-2.temp"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "acquisitionPointId": "gateway-2.power"
+          }
+        ]
+      }
+    ],
+    "stream": {
+      "formatVersion": 1,
+      "ref": {
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+        "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+        "streamId": "pump-four-points",
+        "streamRevision": "1",
+        "parserRevision": "2"
+      },
+      "fields": [
+        {
+          "fieldPath": "properties.p_in",
+          "pointCode": "inlet",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "MPa"
+        },
+        {
+          "fieldPath": "properties.p_out",
+          "pointCode": "outlet",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "MPa"
+        },
+        {
+          "fieldPath": "properties.de",
+          "pointCode": "temp",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "℃"
+        },
+        {
+          "fieldPath": "properties.kw",
+          "pointCode": "power",
+          "type": {
+            "kind": "primitive",
+            "data": "FLOAT64"
+          },
+          "unit": "kW"
+        }
+      ]
+    }
+  },
+  "ref": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "groupId": "G1",
+    "revision": "1",
+    "contentDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1"
+  },
+  "before": {
+    "origin": {
+      "topic": "pumps-e8a6a38b242f",
+      "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+      "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+      "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+      "partitions": [
+        0,
+        1
+      ]
+    },
+    "catalog": {
+      "stream": {
+        "formatVersion": 1,
+        "ref": {
+          "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+          "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+          "streamId": "pump-four-points",
+          "streamRevision": "1",
+          "parserRevision": "2"
+        },
+        "fields": [
+          {
+            "fieldPath": "properties.p_in",
+            "pointCode": "inlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "pointCode": "outlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.de",
+            "pointCode": "temp",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "pointCode": "power",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "kW"
+          }
+        ]
+      },
+      "points": [
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-1.temp"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-1.power"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-1.inlet"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-1.outlet"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-2.temp"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-2.power"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-2.inlet"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-2.outlet"
+        }
+      ],
+      "nextAfter": null
+    },
+    "directory": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "writable": false,
+      "templates": [
+        {
+          "templateId": "pump",
+          "name": "pump",
+          "revision": "1",
+          "points": [
+            {
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa"
+            },
+            {
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa"
+            },
+            {
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃"
+            },
+            {
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "assetId": "P101",
+          "name": "P101",
+          "templateId": "pump",
+          "revision": "5",
+          "points": [
+            {
+              "businessPointId": "P101.inlet",
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.inlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_in",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.outlet",
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.outlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_out",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.temp",
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.temp",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.de",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.power",
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.power",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.kw",
+                "bindingRevision": "1"
+              }
+            }
+          ]
+        },
+        {
+          "assetId": "P102",
+          "name": "P102",
+          "templateId": "pump",
+          "revision": "5",
+          "points": [
+            {
+              "businessPointId": "P102.inlet",
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.inlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_in",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.outlet",
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.outlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_out",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.temp",
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.temp",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.de",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.power",
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.power",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.kw",
+                "bindingRevision": "1"
+              }
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "groupId": "G1",
+          "revision": "1",
+          "members": [
+            "P101",
+            "P102"
+          ],
+          "snapshots": []
+        }
+      ],
+      "inheritedRevisions": {
+        "P101": "1",
+        "P102": "1"
+      },
+      "versions": [
+        {
+          "templateId": "pump",
+          "revision": "1",
+          "pointCount": 4,
+          "allowExtensions": true,
+          "attributes": []
+        }
+      ],
+      "attributes": {},
+      "directoryRevision": "12"
+    },
+    "snapshot": {
+      "content": {
+        "attributeSpecs": {},
+        "bindings": {
+          "P101": {
+            "inlet": {
+              "point": {
+                "acquisitionPointId": "gateway-1.inlet",
+                "bindingRevision": "1",
+                "businessPointId": "P101.inlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_in"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "outlet": {
+              "point": {
+                "acquisitionPointId": "gateway-1.outlet",
+                "bindingRevision": "1",
+                "businessPointId": "P101.outlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_out"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "power": {
+              "point": {
+                "acquisitionPointId": "gateway-1.power",
+                "bindingRevision": "1",
+                "businessPointId": "P101.power",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.kw"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "temp": {
+              "point": {
+                "acquisitionPointId": "gateway-1.temp",
+                "bindingRevision": "1",
+                "businessPointId": "P101.temp",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.de"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            }
+          },
+          "P102": {
+            "inlet": {
+              "point": {
+                "acquisitionPointId": "gateway-2.inlet",
+                "bindingRevision": "1",
+                "businessPointId": "P102.inlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_in"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "outlet": {
+              "point": {
+                "acquisitionPointId": "gateway-2.outlet",
+                "bindingRevision": "1",
+                "businessPointId": "P102.outlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_out"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "power": {
+              "point": {
+                "acquisitionPointId": "gateway-2.power",
+                "bindingRevision": "1",
+                "businessPointId": "P102.power",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.kw"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "temp": {
+              "point": {
+                "acquisitionPointId": "gateway-2.temp",
+                "bindingRevision": "1",
+                "businessPointId": "P102.temp",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.de"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            }
+          }
+        },
+        "componentRoles": {
+          "inlet": {
+            "pointCode": "inlet",
+            "templatePointId": "pump.inlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          "outlet": {
+            "pointCode": "outlet",
+            "templatePointId": "pump.outlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          "power": {
+            "pointCode": "power",
+            "templatePointId": "pump.power",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "kW"
+          },
+          "temp": {
+            "pointCode": "temp",
+            "templatePointId": "pump.temp",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          }
+        },
+        "members": {
+          "P101": {
+            "attributes": {},
+            "memberRole": "pump"
+          },
+          "P102": {
+            "attributes": {},
+            "memberRole": "pump"
+          }
+        },
+        "streams": [
+          {
+            "fields": [
+              {
+                "fieldPath": "properties.p_in",
+                "pointCode": "inlet",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "MPa"
+              },
+              {
+                "fieldPath": "properties.p_out",
+                "pointCode": "outlet",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "MPa"
+              },
+              {
+                "fieldPath": "properties.de",
+                "pointCode": "temp",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "℃"
+              },
+              {
+                "fieldPath": "properties.kw",
+                "pointCode": "power",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "kW"
+              }
+            ],
+            "formatVersion": 1,
+            "ref": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          }
+        ]
+      },
+      "formatVersion": 2,
+      "ref": {
+        "contentDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1",
+        "groupId": "G1",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      }
+    }
+  },
+  "empty": {
+    "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+    "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+    "watermarks": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "originClock": [
+    1798522718088,
+    23975234000000
+  ],
+  "sourceKey": "32732ddf3a106511bc1c40cbec296c831ea475de89ca95b2d75e211d15179bf9",
+  "frozen": [
+    1798522718111,
+    23975265000000
+  ],
+  "readStart": [
+    1798522860007,
+    24117156000000
+  ],
+  "eof": [
+    1798522860550,
+    24117703000000
+  ],
+  "after": {
+    "origin": {
+      "topic": "pumps-e8a6a38b242f",
+      "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+      "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+      "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+      "partitions": [
+        0,
+        1
+      ]
+    },
+    "catalog": {
+      "stream": {
+        "formatVersion": 1,
+        "ref": {
+          "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+          "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+          "streamId": "pump-four-points",
+          "streamRevision": "1",
+          "parserRevision": "2"
+        },
+        "fields": [
+          {
+            "fieldPath": "properties.p_in",
+            "pointCode": "inlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.p_out",
+            "pointCode": "outlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          {
+            "fieldPath": "properties.de",
+            "pointCode": "temp",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          },
+          {
+            "fieldPath": "properties.kw",
+            "pointCode": "power",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "kW"
+          }
+        ]
+      },
+      "points": [
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-1.temp"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-1.power"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-1.inlet"
+        },
+        {
+          "deviceId": "gateway-1",
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-1.outlet"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-2.temp"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-2.power"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-2.inlet"
+        },
+        {
+          "deviceId": "gateway-2",
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-2.outlet"
+        }
+      ],
+      "nextAfter": null
+    },
+    "directory": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "writable": false,
+      "templates": [
+        {
+          "templateId": "pump",
+          "name": "pump",
+          "revision": "1",
+          "points": [
+            {
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa"
+            },
+            {
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa"
+            },
+            {
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃"
+            },
+            {
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "assetId": "P101",
+          "name": "P101",
+          "templateId": "pump",
+          "revision": "5",
+          "points": [
+            {
+              "businessPointId": "P101.inlet",
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.inlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_in",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.outlet",
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.outlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_out",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.temp",
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.temp",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.de",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P101.power",
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-1.power",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.kw",
+                "bindingRevision": "1"
+              }
+            }
+          ]
+        },
+        {
+          "assetId": "P102",
+          "name": "P102",
+          "templateId": "pump",
+          "revision": "5",
+          "points": [
+            {
+              "businessPointId": "P102.inlet",
+              "templatePointId": "pump.inlet",
+              "name": "inlet",
+              "pointCode": "inlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.inlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_in",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.outlet",
+              "templatePointId": "pump.outlet",
+              "name": "outlet",
+              "pointCode": "outlet",
+              "type": "FLOAT64",
+              "unit": "MPa",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.outlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_out",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.temp",
+              "templatePointId": "pump.temp",
+              "name": "temp",
+              "pointCode": "temp",
+              "type": "FLOAT64",
+              "unit": "℃",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.temp",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.de",
+                "bindingRevision": "1"
+              }
+            },
+            {
+              "businessPointId": "P102.power",
+              "templatePointId": "pump.power",
+              "name": "power",
+              "pointCode": "power",
+              "type": "FLOAT64",
+              "unit": "kW",
+              "binding": {
+                "stream": {
+                  "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                  "streamId": "pump-four-points",
+                  "streamRevision": "1",
+                  "parserRevision": "2",
+                  "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ"
+                },
+                "acquisitionPointId": "gateway-2.power",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.kw",
+                "bindingRevision": "1"
+              }
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "groupId": "G1",
+          "revision": "1",
+          "members": [
+            "P101",
+            "P102"
+          ],
+          "snapshots": []
+        }
+      ],
+      "inheritedRevisions": {
+        "P101": "1",
+        "P102": "1"
+      },
+      "versions": [
+        {
+          "templateId": "pump",
+          "revision": "1",
+          "pointCount": 4,
+          "allowExtensions": true,
+          "attributes": []
+        }
+      ],
+      "attributes": {},
+      "directoryRevision": "12"
+    },
+    "snapshot": {
+      "content": {
+        "attributeSpecs": {},
+        "bindings": {
+          "P101": {
+            "inlet": {
+              "point": {
+                "acquisitionPointId": "gateway-1.inlet",
+                "bindingRevision": "1",
+                "businessPointId": "P101.inlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_in"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "outlet": {
+              "point": {
+                "acquisitionPointId": "gateway-1.outlet",
+                "bindingRevision": "1",
+                "businessPointId": "P101.outlet",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.p_out"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "power": {
+              "point": {
+                "acquisitionPointId": "gateway-1.power",
+                "bindingRevision": "1",
+                "businessPointId": "P101.power",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.kw"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "temp": {
+              "point": {
+                "acquisitionPointId": "gateway-1.temp",
+                "bindingRevision": "1",
+                "businessPointId": "P101.temp",
+                "deviceId": "gateway-1",
+                "fieldPath": "properties.de"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            }
+          },
+          "P102": {
+            "inlet": {
+              "point": {
+                "acquisitionPointId": "gateway-2.inlet",
+                "bindingRevision": "1",
+                "businessPointId": "P102.inlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_in"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "outlet": {
+              "point": {
+                "acquisitionPointId": "gateway-2.outlet",
+                "bindingRevision": "1",
+                "businessPointId": "P102.outlet",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.p_out"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "power": {
+              "point": {
+                "acquisitionPointId": "gateway-2.power",
+                "bindingRevision": "1",
+                "businessPointId": "P102.power",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.kw"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            },
+            "temp": {
+              "point": {
+                "acquisitionPointId": "gateway-2.temp",
+                "bindingRevision": "1",
+                "businessPointId": "P102.temp",
+                "deviceId": "gateway-2",
+                "fieldPath": "properties.de"
+              },
+              "stream": {
+                "parserRevision": "2",
+                "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+                "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+                "streamId": "pump-four-points",
+                "streamRevision": "1"
+              }
+            }
+          }
+        },
+        "componentRoles": {
+          "inlet": {
+            "pointCode": "inlet",
+            "templatePointId": "pump.inlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          "outlet": {
+            "pointCode": "outlet",
+            "templatePointId": "pump.outlet",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "MPa"
+          },
+          "power": {
+            "pointCode": "power",
+            "templatePointId": "pump.power",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "kW"
+          },
+          "temp": {
+            "pointCode": "temp",
+            "templatePointId": "pump.temp",
+            "type": {
+              "data": "FLOAT64",
+              "kind": "primitive"
+            },
+            "unit": "℃"
+          }
+        },
+        "members": {
+          "P101": {
+            "attributes": {},
+            "memberRole": "pump"
+          },
+          "P102": {
+            "attributes": {},
+            "memberRole": "pump"
+          }
+        },
+        "streams": [
+          {
+            "fields": [
+              {
+                "fieldPath": "properties.p_in",
+                "pointCode": "inlet",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "MPa"
+              },
+              {
+                "fieldPath": "properties.p_out",
+                "pointCode": "outlet",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "MPa"
+              },
+              {
+                "fieldPath": "properties.de",
+                "pointCode": "temp",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "℃"
+              },
+              {
+                "fieldPath": "properties.kw",
+                "pointCode": "power",
+                "type": {
+                  "data": "FLOAT64",
+                  "kind": "primitive"
+                },
+                "unit": "kW"
+              }
+            ],
+            "formatVersion": 1,
+            "ref": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          }
+        ]
+      },
+      "formatVersion": 2,
+      "ref": {
+        "contentDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1",
+        "groupId": "G1",
+        "revision": "1",
+        "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+      }
+    }
+  },
+  "final": {
+    "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+    "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+    "watermarks": [
+      [
+        0,
+        50
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "proxy": [
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "503",
+      "503"
+    ],
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "503",
+      "503"
+    ],
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/v1/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/sources/kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/registrations",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/templates",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/assets",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/assets",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/bindings",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/groups",
+      "200",
+      "200"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/model-snapshots",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/groups/G1/model-snapshot",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/source",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/acquisition/catalog",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets",
+      "200",
+      "200"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/assets/groups/G1/model-snapshot",
+      "200",
+      "200"
+    ]
+  ],
+  "closed": [
+    1798522860737,
+    24117890000000
+  ]
+}

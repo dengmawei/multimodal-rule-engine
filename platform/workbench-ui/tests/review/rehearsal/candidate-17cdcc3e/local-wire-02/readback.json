@@ -1,0 +1,336 @@
+{
+  "source": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "sourceInstanceId": "kafka.v7CWJlMlQf-OoB-tdeZRdQ.qq8JdjrTS_Cah3BZx1AEIg",
+    "streamId": "pump-four-points",
+    "streamRevision": "1",
+    "parserRevision": "1",
+    "clusterId": "v7CWJlMlQf-OoB-tdeZRdQ",
+    "topicId": "qq8JdjrTS_Cah3BZx1AEIg",
+    "topic": "pumps-295fc25da66d",
+    "batch": "295fc25da66d",
+    "partition": 0,
+    "startOffset": 0,
+    "endOffsetExclusive": 50,
+    "wireFormat": "device-properties-v1",
+    "captureProtocol": "isolated-source-v1",
+    "directoryMode": "local",
+    "groupId": "G1",
+    "groupRevision": "1",
+    "snapshotRevision": "1",
+    "directoryRevision": "12",
+    "snapshotDigest": "sha256:ca61e374ff7cddf2fa6b4edc581f8e18920fc307bc48f70dbd2f77119ef0a04a",
+    "registrationSha256": "442871bc04bfc22e918c91ab64a1624bb0268c6abf34d00456c8fb115fb76940",
+    "referenceSha256": "998ffa5eda17402bb343417524cb3b96b9d63066265eaa53827fc6cdef05d01f",
+    "anchorMs": 1798522500000
+  },
+  "isolation": "read_committed",
+  "rows": [
+    {
+      "offset": 0,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522500000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522500029,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 1,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522500000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522500053,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 2,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522505000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522505002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 3,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522505000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522505005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 4,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522510000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522510001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 5,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522510000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522510004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 6,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522515000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522515002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 7,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522515000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522515004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 8,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522520000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522520001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 9,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522520000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522520003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 10,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522525000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522525002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 11,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522525000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522525005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 12,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522530000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522530002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 13,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522530000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522530004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 14,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522535000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522535001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 15,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522535000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522535004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 16,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522540000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522540002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 17,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522540000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522540004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 18,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522545000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522545001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 19,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522545000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522545004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 20,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522550000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522550001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 21,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522550000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522550003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 22,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522555000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522555002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 23,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522555000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522555004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 24,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522560000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522560001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 25,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522560000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522560004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 26,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522565000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522565002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 27,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522565000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522565004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 28,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522570000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522570001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 29,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522570000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}",
+      "appendMs": 1798522570003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 30,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522575000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522575002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 31,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522575000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522575004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 32,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522580000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522580003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 33,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522580000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522580005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 34,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522585000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522585001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 35,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522585000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522585003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 36,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522590000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522590002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 37,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522590000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522590004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 38,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522595000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522595002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 39,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522595000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522595004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 40,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522600000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522600002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 41,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522600000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522600004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 42,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522605000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522605003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 43,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522605000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522605005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 44,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522610000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522610002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 45,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522610000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522610004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 46,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522615000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522615001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 47,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522615000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522615003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 48,
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522620000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522620002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 49,
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522620000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}",
+      "appendMs": 1798522620007,
+      "timestampType": "LogAppendTime"
+    }
+  ],
+  "end": 50,
+  "eof": [
+    "pumps-295fc25da66d",
+    0,
+    50
+  ]
+}

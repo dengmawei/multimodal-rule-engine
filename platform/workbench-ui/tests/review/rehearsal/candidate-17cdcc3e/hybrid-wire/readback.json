@@ -1,0 +1,336 @@
+{
+  "source": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+    "streamId": "pump-four-points",
+    "streamRevision": "1",
+    "parserRevision": "2",
+    "clusterId": "ycB1reFzSWm9XoBaSKuUeA",
+    "topicId": "DyPNWISjQ1i71abDGEKWsQ",
+    "topic": "pumps-e8a6a38b242f",
+    "batch": "e8a6a38b242f",
+    "partition": 0,
+    "startOffset": 0,
+    "endOffsetExclusive": 50,
+    "wireFormat": "device-properties-v1",
+    "captureProtocol": "isolated-source-v1",
+    "directoryMode": "hybrid",
+    "groupId": "G1",
+    "groupRevision": "1",
+    "snapshotRevision": "1",
+    "directoryRevision": "12",
+    "snapshotDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1",
+    "registrationSha256": "1f49600eac8b23d6bee1363b00dc5908d5a6d5dbee397650e11e5403efa94038",
+    "referenceSha256": "42ef75dec1cb4603b05e8e29c28caab8be2338932fc392abadf4ea279ebb6ada",
+    "anchorMs": 1798522740000
+  },
+  "isolation": "read_committed",
+  "rows": [
+    {
+      "offset": 0,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522740000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522740013,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 1,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522740000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522740026,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 2,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522745000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522745006,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 3,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522745000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522745008,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 4,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522750000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522750002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 5,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522750000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522750004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 6,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522755000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522755001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 7,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522755000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522755003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 8,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522760000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522760001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 9,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522760000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522760003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 10,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522765000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522765002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 11,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522765000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522765003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 12,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522770000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522770001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 13,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522770000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522770004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 14,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522775000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522775002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 15,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522775000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522775003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 16,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522780000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522780001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 17,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522780000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522780003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 18,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522785000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522785001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 19,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522785000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522785003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 20,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522790000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522790001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 21,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522790000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522790004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 22,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522795000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522795002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 23,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522795000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522795005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 24,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522800000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522800000,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 25,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522800000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522800003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 26,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522805000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522805002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 27,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522805000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522805005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 28,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522810000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522810001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 29,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522810000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":90.0,\"kw\":60.0}}",
+      "appendMs": 1798522810003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 30,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522815000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522815003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 31,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522815000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522815005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 32,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522820000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522820001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 33,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522820000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522820002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 34,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522825000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522825003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 35,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522825000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522825005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 36,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522830000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522830001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 37,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522830000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522830003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 38,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522835000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522835001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 39,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522835000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522835003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 40,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522840000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522840001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 41,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522840000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522840003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 42,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522845000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522845002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 43,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522845000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522845004,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 44,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522850000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522850001,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 45,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522850000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522850003,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 46,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522855000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522855002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 47,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522855000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522855005,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 48,
+      "raw": "{\"deviceId\":\"gateway-1\",\"timestamp\":1798522860000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522860002,
+      "timestampType": "LogAppendTime"
+    },
+    {
+      "offset": 49,
+      "raw": "{\"deviceId\":\"gateway-2\",\"timestamp\":1798522860000,\"properties\":{\"p_in\":0.5,\"p_out\":1.2,\"de\":79.0,\"kw\":60.0}}",
+      "appendMs": 1798522860004,
+      "timestampType": "LogAppendTime"
+    }
+  ],
+  "end": 50,
+  "eof": [
+    "pumps-e8a6a38b242f",
+    0,
+    50
+  ]
+}

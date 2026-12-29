@@ -1,0 +1,145 @@
+{
+  "commands": [
+    {
+      "key": "279b5506a5110693138e264e5cc85e26b6e0bc4dd1ae57b1b5d057c2bea5f79e",
+      "action": "PUBLISH",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "ad14c2da76e49acb38c2f5e0bb64c5d1e7fe4b5962adeb4c324f69238fde3b67",
+      "action": "PUBLISH",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "110d9be6ba6c3850d0a6f5616218f74903aa8d32447258f6e202c909d6348a78",
+      "action": "STOP",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "dd64707bcdbdbb2686a3522a537083fdb8a078da1b7aeae6029905275c8cdf44",
+      "action": "PAUSE",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "f1de95ef1d4c6789bef02da1f69005aa381746bac30e3fcc7b3728ca5f713075",
+      "action": "STOP",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "76be2765ba682a3047183c89b6b3bae34243baf7b8f7f6d8212e8d4db0cfec54",
+      "action": "PUBLISH",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "b8bde0d35cb70209cab18452a42f9a68a7c2836cec80efdb043aea26c1b2bc3f",
+      "action": "ROLLBACK",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "efc6a104129c123486c2c9f3cc2cc6383abac1cf7d9f75d40a11280855ac02cb",
+      "action": "ACTIVATE",
+      "phase": "REJECTED",
+      "reason": "CONTROL_REVISION_CONFLICT"
+    },
+    {
+      "key": "fbd96488330c7a58addf4e9037fff7e67d076bfefcf0c7fecdf37739775c9015",
+      "action": "PAUSE",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "7f78c5187fdd34bf976797b07ab94f43ba7f7c6e4d6c943d42a314c78acc0fae",
+      "action": "RESUME",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "8df05b25c7c4a5d992496126ffeb811d59b8afc6582ebf180349a1e1583f5436",
+      "action": "START",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "4c0c3224e529a6ce20e00db82bd2435e4b821f56486907f1d91ca9b7e58c59bc",
+      "action": "ACTIVATE",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "1e655bf3944f2a0995c42b0c0cfcef6d8c33f46113d9ea7944b1dff3e2759437",
+      "action": "PUBLISH",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "05e4044a460151c1216ac2ca791efc6e681131a598032b4c43263f1ed016e68a",
+      "action": "ROLLBACK",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "5223917b3fdd328716119b0a2a58e790634ace25a580c1c3fe3537ffe074e1b9",
+      "action": "ACTIVATE",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "8bd2151a890b9096830b755adf25c456771a87e10e2e715fb863eb90a1f2e7f9",
+      "action": "ACTIVATE",
+      "phase": "REJECTED",
+      "reason": "RUN_PACKAGE_REFERENCE_INACTIVE"
+    },
+    {
+      "key": "35d0495d9bd402a148d75bde226a4a8eee022f7ecb99292d4b6510c0343e3425",
+      "action": "ROLLBACK",
+      "phase": "REJECTED",
+      "reason": "PREVIOUS_TARGET_UNSETTLED"
+    },
+    {
+      "key": "8f3a6af7877adfe9c42aba7e1f2b8c1a9e29e03e028398964be9556a1ecbdc91",
+      "action": "PUBLISH",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "9ffb31585940e82459ca35a6d01b43bb18540047f2d867e0d07c55607d352b9b",
+      "action": "ACTIVATE",
+      "phase": "REJECTED",
+      "reason": "POINT_TRANSFER_TIMEOUT"
+    },
+    {
+      "key": "7239e9dc3975e182f7d75e81e48b60de742d8a724fcbb535f8cfeb55042ca4d7",
+      "action": "RESUME",
+      "phase": "CONFIRMED",
+      "reason": null
+    },
+    {
+      "key": "45712813a4941ef266ce688ab1648e92daf25b9076d95679ed81d334b1dccd9c",
+      "action": "ACTIVATE",
+      "phase": "REJECTED",
+      "reason": "POINT_STATE_INCOMPATIBLE"
+    },
+    {
+      "key": "67fabb3690be809bb5b15c1e38b25ec83041b003d4a6ca769a66ce339bbc31eb",
+      "action": "START",
+      "phase": "CONFIRMED",
+      "reason": null
+    }
+  ],
+  "blockedRollback": {
+    "action": "ROLLBACK",
+    "controlRevision": "5",
+    "version": "V4",
+    "ownerEpoch": "2",
+    "phase": "REJECTED",
+    "reason": "PREVIOUS_TARGET_UNSETTLED",
+    "key": "35d0495d9bd402a148d75bde226a4a8eee022f7ecb99292d4b6510c0343e3425"
+  }
+}

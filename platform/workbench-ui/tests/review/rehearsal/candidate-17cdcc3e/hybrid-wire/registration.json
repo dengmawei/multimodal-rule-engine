@@ -1,0 +1,346 @@
+{
+  "topic": "pumps-e8a6a38b242f",
+  "stream": {
+    "formatVersion": 1,
+    "ref": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+      "streamId": "pump-four-points",
+      "streamRevision": "1",
+      "parserRevision": "2"
+    },
+    "fields": [
+      {
+        "fieldPath": "properties.p_in",
+        "pointCode": "inlet",
+        "type": {
+          "data": "FLOAT64",
+          "kind": "primitive"
+        },
+        "unit": "MPa"
+      },
+      {
+        "fieldPath": "properties.p_out",
+        "pointCode": "outlet",
+        "type": {
+          "data": "FLOAT64",
+          "kind": "primitive"
+        },
+        "unit": "MPa"
+      },
+      {
+        "fieldPath": "properties.de",
+        "pointCode": "temp",
+        "type": {
+          "data": "FLOAT64",
+          "kind": "primitive"
+        },
+        "unit": "℃"
+      },
+      {
+        "fieldPath": "properties.kw",
+        "pointCode": "power",
+        "type": {
+          "data": "FLOAT64",
+          "kind": "primitive"
+        },
+        "unit": "kW"
+      }
+    ]
+  },
+  "devices": [
+    {
+      "deviceId": "gateway-1",
+      "points": [
+        {
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-1.inlet"
+        },
+        {
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-1.outlet"
+        },
+        {
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-1.temp"
+        },
+        {
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-1.power"
+        }
+      ]
+    },
+    {
+      "deviceId": "gateway-2",
+      "points": [
+        {
+          "fieldPath": "properties.p_in",
+          "acquisitionPointId": "gateway-2.inlet"
+        },
+        {
+          "fieldPath": "properties.p_out",
+          "acquisitionPointId": "gateway-2.outlet"
+        },
+        {
+          "fieldPath": "properties.de",
+          "acquisitionPointId": "gateway-2.temp"
+        },
+        {
+          "fieldPath": "properties.kw",
+          "acquisitionPointId": "gateway-2.power"
+        }
+      ]
+    }
+  ],
+  "snapshot": {
+    "content": {
+      "attributeSpecs": {},
+      "bindings": {
+        "P101": {
+          "inlet": {
+            "point": {
+              "acquisitionPointId": "gateway-1.inlet",
+              "bindingRevision": "1",
+              "businessPointId": "P101.inlet",
+              "deviceId": "gateway-1",
+              "fieldPath": "properties.p_in"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "outlet": {
+            "point": {
+              "acquisitionPointId": "gateway-1.outlet",
+              "bindingRevision": "1",
+              "businessPointId": "P101.outlet",
+              "deviceId": "gateway-1",
+              "fieldPath": "properties.p_out"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "power": {
+            "point": {
+              "acquisitionPointId": "gateway-1.power",
+              "bindingRevision": "1",
+              "businessPointId": "P101.power",
+              "deviceId": "gateway-1",
+              "fieldPath": "properties.kw"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "temp": {
+            "point": {
+              "acquisitionPointId": "gateway-1.temp",
+              "bindingRevision": "1",
+              "businessPointId": "P101.temp",
+              "deviceId": "gateway-1",
+              "fieldPath": "properties.de"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          }
+        },
+        "P102": {
+          "inlet": {
+            "point": {
+              "acquisitionPointId": "gateway-2.inlet",
+              "bindingRevision": "1",
+              "businessPointId": "P102.inlet",
+              "deviceId": "gateway-2",
+              "fieldPath": "properties.p_in"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "outlet": {
+            "point": {
+              "acquisitionPointId": "gateway-2.outlet",
+              "bindingRevision": "1",
+              "businessPointId": "P102.outlet",
+              "deviceId": "gateway-2",
+              "fieldPath": "properties.p_out"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "power": {
+            "point": {
+              "acquisitionPointId": "gateway-2.power",
+              "bindingRevision": "1",
+              "businessPointId": "P102.power",
+              "deviceId": "gateway-2",
+              "fieldPath": "properties.kw"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          },
+          "temp": {
+            "point": {
+              "acquisitionPointId": "gateway-2.temp",
+              "bindingRevision": "1",
+              "businessPointId": "P102.temp",
+              "deviceId": "gateway-2",
+              "fieldPath": "properties.de"
+            },
+            "stream": {
+              "parserRevision": "2",
+              "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+              "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+              "streamId": "pump-four-points",
+              "streamRevision": "1"
+            }
+          }
+        }
+      },
+      "componentRoles": {
+        "inlet": {
+          "pointCode": "inlet",
+          "templatePointId": "pump.inlet",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "MPa"
+        },
+        "outlet": {
+          "pointCode": "outlet",
+          "templatePointId": "pump.outlet",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "MPa"
+        },
+        "power": {
+          "pointCode": "power",
+          "templatePointId": "pump.power",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "kW"
+        },
+        "temp": {
+          "pointCode": "temp",
+          "templatePointId": "pump.temp",
+          "type": {
+            "data": "FLOAT64",
+            "kind": "primitive"
+          },
+          "unit": "℃"
+        }
+      },
+      "members": {
+        "P101": {
+          "attributes": {},
+          "memberRole": "pump"
+        },
+        "P102": {
+          "attributes": {},
+          "memberRole": "pump"
+        }
+      },
+      "streams": [
+        {
+          "fields": [
+            {
+              "fieldPath": "properties.p_in",
+              "pointCode": "inlet",
+              "type": {
+                "data": "FLOAT64",
+                "kind": "primitive"
+              },
+              "unit": "MPa"
+            },
+            {
+              "fieldPath": "properties.p_out",
+              "pointCode": "outlet",
+              "type": {
+                "data": "FLOAT64",
+                "kind": "primitive"
+              },
+              "unit": "MPa"
+            },
+            {
+              "fieldPath": "properties.de",
+              "pointCode": "temp",
+              "type": {
+                "data": "FLOAT64",
+                "kind": "primitive"
+              },
+              "unit": "℃"
+            },
+            {
+              "fieldPath": "properties.kw",
+              "pointCode": "power",
+              "type": {
+                "data": "FLOAT64",
+                "kind": "primitive"
+              },
+              "unit": "kW"
+            }
+          ],
+          "formatVersion": 1,
+          "ref": {
+            "parserRevision": "2",
+            "sourceInstanceId": "kafka.ycB1reFzSWm9XoBaSKuUeA.DyPNWISjQ1i71abDGEKWsQ",
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "streamId": "pump-four-points",
+            "streamRevision": "1"
+          }
+        }
+      ]
+    },
+    "formatVersion": 2,
+    "ref": {
+      "contentDigest": "sha256:003641a84b9947623d4c949934c0f7037e90ed544b37b090ff4f057b593e60f1",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    }
+  },
+  "roles": {
+    "inlet": "inlet",
+    "outlet": "outlet",
+    "temperature": "temp",
+    "power": "power"
+  },
+  "unit": "U01"
+}

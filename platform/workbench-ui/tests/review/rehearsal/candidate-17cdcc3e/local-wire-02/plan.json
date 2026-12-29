@@ -1,0 +1,1013 @@
+{
+  "sourceKey": "6a803b3130d55197bbc0b80ef08fc3748f345d880c6b88a7dd3cf091734ed771",
+  "mode": "local",
+  "anchorMs": 1798522500000,
+  "referenceSha256": "998ffa5eda17402bb343417524cb3b96b9d63066265eaa53827fc6cdef05d01f",
+  "wireSha256": "d5be670df74f7cbe3804143b7ac8a7c16ac647a17ebaee1bf2f40e5a9c680593",
+  "markersVerified": false,
+  "actions": [
+    {
+      "action": "sample",
+      "atMs": 1798522500000,
+      "order": 1,
+      "id": "s1",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        1
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522500000,
+      "v2Sha256": "bc906e5127cd5a5ba2da4032cde1873089b0fea8c15fa7cbde6344a9354c1463",
+      "sha256": "ce2f7ffd29afb83c105aeb5aff5f6264bcd03d95bc4e8144347bf9e946556b47",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522500000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522500000,
+      "order": 2,
+      "id": "s2",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        2
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522500000,
+      "v2Sha256": "06647c4790ad19e1cc833d0ffcdf09b677c5e5ded087ad3e262df4109a6e69bc",
+      "sha256": "55f1f944e4a93ec0974ed64a551da071dd8b17611f3afd2f32103afeec4cb8b4",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522500000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522505000,
+      "order": 3,
+      "id": "s3",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        3
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522505000,
+      "v2Sha256": "8cecbbc2ce07c40e2850c381c46370560bb997ea3a05c50a1d08737c00548be5",
+      "sha256": "7be9b9b2b831ab7560b8ed4900f8d0e654e9dc112ca0eb0eac18872c52be8d68",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522505000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522505000,
+      "order": 4,
+      "id": "s4",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        4
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522505000,
+      "v2Sha256": "b8d7cad912f8174c01d9a180bdcdfcdf65849ba6c7d7168a087609af744b7e30",
+      "sha256": "532dda65819c396d8348391173b8631d4943593bd5dab7c6a1a4895270c8426c",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522505000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522510000,
+      "order": 5,
+      "id": "s5",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        5
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522510000,
+      "v2Sha256": "9f133fb0073b5ccfb8d76cd45509f7d80e8a4a332bdf8d18e8683aa28fff6c3f",
+      "sha256": "31be4998e9a9cc0f9e7d0111f46426f9b14057fbe9e9a4f11456bcd0d55db964",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522510000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522510000,
+      "order": 6,
+      "id": "s6",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        6
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522510000,
+      "v2Sha256": "712d4e2c640761f2b8a558b728733c93c16917fd4d5c30f5bf05cfd502f56a93",
+      "sha256": "49ea08bc9ec1951f384b1c9892b2246e4b6750e3cfa0b35126185fec3119a76f",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522510000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522515000,
+      "order": 7,
+      "id": "s7",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        7
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522515000,
+      "v2Sha256": "779085137d1442af15b0f821465f82a79a89aa0c391918c7b3e44877453716ef",
+      "sha256": "05063d2e4b9dc999b149ac6c164b8cf45f51a4f0f5ae01ac46ddcd0ce90c6db0",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522515000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522515000,
+      "order": 8,
+      "id": "s8",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        8
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522515000,
+      "v2Sha256": "538357265d953a4f8a216cf11663588829c497dfddecbda7df3e9485c931998a",
+      "sha256": "d538987ee8989b1d41ca52d0751f2f9cdf18575e365f85a37fd624e4002407c4",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522515000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522520000,
+      "order": 9,
+      "id": "s9",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        9
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522520000,
+      "v2Sha256": "3ab030ad5a1ef86315e94fe6d0d58cf96f72a051e1ab0e1a66247bfa455992ed",
+      "sha256": "cdcf8a480955a227ef6cc6b9de24f6f0e6c005186d54e6cf40771fbfb85f8fe6",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522520000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522520000,
+      "order": 10,
+      "id": "s10",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        10
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522520000,
+      "v2Sha256": "9fa26c1a9bde78c5570b19e0bf3774227615b7570076e8d9264517bf302276a2",
+      "sha256": "ecd5a8ee2d27b6e6597ac25e473d2d53116c493d9c3715ca05e8250d3a4a9dd5",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522520000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522525000,
+      "order": 11,
+      "id": "s11",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        11
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522525000,
+      "v2Sha256": "3d40347f6a666b8d57118562d3713a3b732b3bc852ff1db3d44a7718d5362894",
+      "sha256": "bc74da8a7637ccc59b32c89aa9f06d4d04fe23e773b9857d23ccbde023b51c2b",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522525000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522525000,
+      "order": 12,
+      "id": "s12",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        12
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522525000,
+      "v2Sha256": "4f3e3c07a84f35da7e331b6fd3819bb9c03488902b69b7f2647c93b3d7cc2026",
+      "sha256": "c0f7e4f39373129a8bda059219ce24e8c0b39e2811d59ed39105106716b02e88",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522525000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522530000,
+      "order": 13,
+      "id": "s13",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        13
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522530000,
+      "v2Sha256": "1dd5dcd00083a008cc10fbbf137fd4d5c0587d838ac6646c2336eb5e3187c557",
+      "sha256": "fa1086849d9f523bc80859ffdefba77eff2f67dd3e5bc8eff700cf24a3a0f642",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522530000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522530000,
+      "order": 14,
+      "id": "s14",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        14
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522530000,
+      "v2Sha256": "4143e9edf4a9a8269cc916c638d35f1876cb72fea99de814acdc6d40de6f0378",
+      "sha256": "b7b43a9fdb384e1265ef7cc87a24dae1348a3735b6d70aa885f3b91644fbc252",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522530000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522535000,
+      "order": 15,
+      "id": "s15",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        15
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522535000,
+      "v2Sha256": "3795b27093f7b1ddc8d51b254162f522c7f1754f15a050bc0a4df5efac01b621",
+      "sha256": "a153b40571028003372e689316bdcc38bc04ecf91ab7dbbd35426fc9d6c6a2a0",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522535000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522535000,
+      "order": 16,
+      "id": "s16",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        16
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522535000,
+      "v2Sha256": "cf15b840c911f23e93ab33ea735eea29431bace1dc55d68374d3b6f019e4d043",
+      "sha256": "6a91cbd467575b0650089881593553fa5d2ee80476b34e19d04c52a3fbbc6e12",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522535000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522540000,
+      "order": 17,
+      "id": "s17",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        17
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522540000,
+      "v2Sha256": "0247d4a80c0ad77ff31ac62cf718e37e4ea74b5bed1f5587721b6097d3e495c8",
+      "sha256": "458403aaa60f664b0dd6a114124c15cc242b65b289cbcdb65b37d8e2dd27bacf",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522540000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522540000,
+      "order": 18,
+      "id": "s18",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        18
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522540000,
+      "v2Sha256": "3e3dbf81584b60391733110c3f37fce3ef077e4972b4104e5da2c576df56d8bf",
+      "sha256": "92d6a5e99eb81b4dc9dac839a96e5ba51cdf8e4411f42f590477e4a395fd739a",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522540000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522545000,
+      "order": 19,
+      "id": "s19",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        19
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522545000,
+      "v2Sha256": "c246ef8b31f2788db767789d37232e307ad41f9596c38adb88ca5fbda1d937b7",
+      "sha256": "09b076cb441dbbad9c256b639d3c1e711f8b91cad0b5a7249823bcca5d7cf495",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522545000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522545000,
+      "order": 20,
+      "id": "s20",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        20
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522545000,
+      "v2Sha256": "20ed92ee8b421806ba13704373bb56d1c7b0a084a33c97d82b59ec51bf240bb5",
+      "sha256": "aa695e34bf03f45b6b4d3b63354068644fea541e17b29e2064d2a9f0fc4906c8",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522545000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522550000,
+      "order": 21,
+      "id": "s21",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        21
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522550000,
+      "v2Sha256": "0cdf71cc99cf8c22c05af7e62fffce54ca81f38e5c23333824feed841dae885a",
+      "sha256": "3d5b491b34840a6e0422ac1c85fe73a4da1366ca3b8ee36c3d35b9b23ccb7f40",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522550000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522550000,
+      "order": 22,
+      "id": "s22",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        22
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522550000,
+      "v2Sha256": "a9548f29351b944d81f549d8b46ca15b1560f3ca3f6b73b75634608b829048f1",
+      "sha256": "0ce0aa90f9209e91a38d3e76659ef0117c6325298f183998fbc197f63a1df820",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522550000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522555000,
+      "order": 23,
+      "id": "s23",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        23
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522555000,
+      "v2Sha256": "190b5d7b5a30ebd29c624ac6af3db6969fb7253467d05b20786abb272920bc7a",
+      "sha256": "f78a85df9c79b40696330abf6d118ac39df8ae1c98982bd9ac6d1cc055c87aab",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522555000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522555000,
+      "order": 24,
+      "id": "s24",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        24
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522555000,
+      "v2Sha256": "41dd0c3fc16221b4f94fe9da39c48722d736575f12fc5a0285cc97b04bd8106a",
+      "sha256": "5da821cacb5d2e7ff36c2a6cbb9b5b1d51689b4cf9c44e3b286077a062262343",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522555000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "order": 25,
+      "at": 60,
+      "action": "progress",
+      "through": 60,
+      "atMs": 1798522560000,
+      "issued": false
+    },
+    {
+      "order": 26,
+      "at": 60,
+      "action": "coverage",
+      "end": 60,
+      "atMs": 1798522560000,
+      "issued": false
+    },
+    {
+      "order": 27,
+      "at": 60,
+      "action": "timer",
+      "atMs": 1798522560000,
+      "issued": false
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522560000,
+      "order": 28,
+      "id": "s25",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        25
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522560000,
+      "v2Sha256": "22f189b3320377477908ea140e4b88a60aad155bbc61bd601ae2f5289d0449a9",
+      "sha256": "200aa3eec7bd696620a15742b4807404f12cf406c251af005a0ff389f28a1731",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522560000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522560000,
+      "order": 29,
+      "id": "s26",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        26
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522560000,
+      "v2Sha256": "9264bb8fcb53b735a16bd9918b4130bb822d403e7dde154e0f201117a32e26a2",
+      "sha256": "628e89701afd2aa0acb7d7802d7aeebceb3b489be5daa9dcff20f45e5dee95f3",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522560000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522565000,
+      "order": 30,
+      "id": "s27",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        27
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522565000,
+      "v2Sha256": "fba254bb6c791831d0ee952d58a3a7e937385337e3d2880a81772a74906bdde0",
+      "sha256": "12becd0ddbc232ba8f89e1d907e38329a66246f5be994aa53b8b747bfdaabb45",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522565000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522565000,
+      "order": 31,
+      "id": "s28",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        28
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522565000,
+      "v2Sha256": "b38896acb2e26b871d6550c7c104fb088bb2e1a630a5c694e2f872ec16fa497f",
+      "sha256": "21ea48f1a70feef15de3b091e8600b041e0194688a352a46cde6956781a24af7",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522565000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522570000,
+      "order": 32,
+      "id": "s29",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        29
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522570000,
+      "v2Sha256": "df06add4ac15afdeb111b395603f23b0ed4e1096b2700ce916124a81405f6fbd",
+      "sha256": "8e19e15ebe232593aa8505ee1338c9142fdb82e1f3c9b12b3096ab96d41feaaa",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522570000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522570000,
+      "order": 33,
+      "id": "s30",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        30
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522570000,
+      "v2Sha256": "ccb05a0834e495f0d713c2a5bdfd878ae8346beee02151a2eef4b73d96e3f235",
+      "sha256": "7f33ebd9fc2b1de3bc2b4a57bfb7b77b82508805d3a0c68259fda14642a5122d",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522570000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":90.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522575000,
+      "order": 34,
+      "id": "s31",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        31
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522575000,
+      "v2Sha256": "aa0ec578613baf0e5bbdfd400420c0acfbdf2808b656c1ba30ef328c3b9106b3",
+      "sha256": "28cf339e33c9e239045be6c7c52a872bc49368c3b4431d6838c058b3a5590c71",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522575000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522575000,
+      "order": 35,
+      "id": "s32",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        32
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522575000,
+      "v2Sha256": "90cb47efe0f374c11a5727f09726c6d262806e04631c17fc4d9758e68a146fa8",
+      "sha256": "2b8f64a0ec86c3eda3107458a808e948ed95bf2747eab7c6bf2ede12781b0ff3",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522575000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522580000,
+      "order": 36,
+      "id": "s33",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        33
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522580000,
+      "v2Sha256": "85d0e9aef71504b9f0f90bf89d9b94ff29187dda577df11adbe329283462900e",
+      "sha256": "f74f794eeb48bc995e4b39860c5b6a4a967ccd161ae8bfb5e7c32a935de61db2",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522580000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522580000,
+      "order": 37,
+      "id": "s34",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        34
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522580000,
+      "v2Sha256": "2e8afd00a63fe186ccce923758d1f18f34d8f579319276706f7ce6d53104b9e4",
+      "sha256": "844eb8d00de7a6234597282ef8c2295ad895c7980cefea056b3ab3bae8332f54",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522580000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522585000,
+      "order": 38,
+      "id": "s35",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        35
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522585000,
+      "v2Sha256": "8cda5eb557d1ba99d663330c68287b38d617d6d4c6cf27bed1215f3a9b4c20c7",
+      "sha256": "85aa2a237cf66bb840d330e57f0ca881bd35c973f8dee745e5d55eb90dd980fe",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522585000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522585000,
+      "order": 39,
+      "id": "s36",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        36
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522585000,
+      "v2Sha256": "804fd3884772aecc035bde627761775df967404b7c7929bcd15a94e9d6943853",
+      "sha256": "ed99ee802edc037331e3662a81bd4029db85dad1bf6fcd1dbf7f3c07e3ed71b2",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522585000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522590000,
+      "order": 40,
+      "id": "s37",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        37
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522590000,
+      "v2Sha256": "5d57bbed67e364e74068c20f68c109e935d07bdd104abda3314c72262c3f2d0e",
+      "sha256": "64fa4c54d020182c1f6abfd4c79aaacd49fc0dc7b8b66825345ebf6b102c084b",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522590000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522590000,
+      "order": 41,
+      "id": "s38",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        38
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522590000,
+      "v2Sha256": "b2ac68ba28a13c6822644350bfd2c2ddfce00f7acf92b54e551ec6f2a1fd7968",
+      "sha256": "ad2390f5bd41fda0c61503c3eca0d871441f4307ab827885fdc06f2c14b023ef",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522590000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522595000,
+      "order": 42,
+      "id": "s39",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        39
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522595000,
+      "v2Sha256": "4819531294b2003a9c9eb206f53e6ae27c4ed2c5f227c04a342e6234e2b1aff9",
+      "sha256": "3e7e8f4785f3633690033437a2f8935252b3942f71fb19fc22c93b3dcc274a18",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522595000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522595000,
+      "order": 43,
+      "id": "s40",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        40
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522595000,
+      "v2Sha256": "27bb71ac5284f723992abbb317978bafc46fd504ae384da87797b460833fc8a0",
+      "sha256": "a38186d47ac80c25f3fd7b1f43aebf7e2434832796a1705fa148109f52d75558",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522595000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522600000,
+      "order": 44,
+      "id": "s41",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        41
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522600000,
+      "v2Sha256": "61de727c26ae0b35b786c478d120c0e63ab0eb542d0609a2cf6336f816df5538",
+      "sha256": "eb44246fd8b65b2936263e0cd8745447821fd523446bc3ffb359d18501bd8d4f",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522600000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522600000,
+      "order": 45,
+      "id": "s42",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        42
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522600000,
+      "v2Sha256": "69b3c95315410c636803b3846c959c8314546db7a5b5c9b3e70beaa10ab5afe6",
+      "sha256": "7a7a995a4c9872330ce191bd20c2678f0b72be0ff8c67f9c4132d49e0c6d927d",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522600000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "order": 46,
+      "at": 105,
+      "action": "timer",
+      "atMs": 1798522605000,
+      "issued": false
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522605000,
+      "order": 47,
+      "id": "s43",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        43
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522605000,
+      "v2Sha256": "00fc05588661102c69d0ae8ce805d366283cda81f5d36aa9deea3b00ec58e1ed",
+      "sha256": "694a16d541b65c45e5b6787f17162112c681a8bbc98f78a209dfa27d1069b600",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522605000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522605000,
+      "order": 48,
+      "id": "s44",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        44
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522605000,
+      "v2Sha256": "e6a3dbe97215cd20036139a18dceb57fd08480a44575937f528ced2613becdc3",
+      "sha256": "2fafde1d787733691cba8396c1d6dbf7bf9a5d0180295f6e515e56fedd8da321",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522605000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522610000,
+      "order": 49,
+      "id": "s45",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        45
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522610000,
+      "v2Sha256": "091bfe077473b1a5b1deb031a9e261c4e3a5dd51c71a3cfed04bff436e5cc3bd",
+      "sha256": "7ffffa9390002e827e1435d001b22e745e831a921a80915b5bb706f215361d33",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522610000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522610000,
+      "order": 50,
+      "id": "s46",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        46
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522610000,
+      "v2Sha256": "83f1f36f44f5327fac42ecbc669b89a0532c91c3ebaf2bb031e666b47875788c",
+      "sha256": "d895d6e0bb1fe00f4ab0e0696a4bf6c68c351690354a0a60cc4f0c17f7d22d97",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522610000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522615000,
+      "order": 51,
+      "id": "s47",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        47
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522615000,
+      "v2Sha256": "92e3959c611cd747f5a9b4547ed694b09ea4668701006a730dc337ed60d99120",
+      "sha256": "852adca202cca0352d7da109824ec67fefe5e184f157abace805fae4b3d14024",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522615000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522615000,
+      "order": 52,
+      "id": "s48",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        48
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522615000,
+      "v2Sha256": "20353212ad7600562bfdaa6835ef0b63c94b529b283a13d965260c111ffed63c",
+      "sha256": "993e0279b021bc7956ecd8c84ac62f93196a1228e31372a60429f302349b4298",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522615000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "order": 53,
+      "at": 120,
+      "action": "progress",
+      "through": 120,
+      "atMs": 1798522620000,
+      "issued": false
+    },
+    {
+      "order": 54,
+      "at": 120,
+      "action": "coverage",
+      "end": 120,
+      "atMs": 1798522620000,
+      "issued": false
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522620000,
+      "order": 55,
+      "id": "s49",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        49
+      ],
+      "sampleDevice": "D1",
+      "object": "P101",
+      "deviceId": "D101",
+      "sampleMs": 1798522620000,
+      "v2Sha256": "87c3fbf8e7a0e4662c198294c4c8a585864adad3ad021da1ea70bb64f93cd6f1",
+      "sha256": "02d29741f93d1a616b85934e7fca2545739b4cd1348e62dc68ccf112845edb01",
+      "raw": "{\"deviceId\":\"D101\",\"timestamp\":1798522620000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "action": "sample",
+      "atMs": 1798522620000,
+      "order": 56,
+      "id": "s50",
+      "position": [
+        "registry/pump-lab",
+        "two-minutes",
+        0,
+        50
+      ],
+      "sampleDevice": "D2",
+      "object": "P102",
+      "deviceId": "D102",
+      "sampleMs": 1798522620000,
+      "v2Sha256": "4b5752b21fadbad1b3cc26ef015dd7947243e6810e9d67680db1b39ca4936d28",
+      "sha256": "dc001f4aa58cc8fc688bd8681051e50485eb0269faf2a56a2426ce3309680692",
+      "raw": "{\"deviceId\":\"D102\",\"timestamp\":1798522620000,\"properties\":{\"inlet\":0.5,\"outlet\":1.2,\"temp\":79.0,\"power\":60.0}}"
+    },
+    {
+      "order": 57,
+      "at": 135,
+      "action": "expire",
+      "atMs": 1798522635000,
+      "issued": false
+    }
+  ]
+}

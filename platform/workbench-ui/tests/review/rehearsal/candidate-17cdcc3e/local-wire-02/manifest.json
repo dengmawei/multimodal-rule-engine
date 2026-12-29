@@ -1,0 +1,28 @@
+{
+  "mode": "local",
+  "source": {
+    "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+    "sourceInstanceId": "kafka.v7CWJlMlQf-OoB-tdeZRdQ.qq8JdjrTS_Cah3BZx1AEIg",
+    "streamId": "pump-four-points",
+    "streamRevision": "1",
+    "parserRevision": "1",
+    "clusterId": "v7CWJlMlQf-OoB-tdeZRdQ",
+    "topicId": "qq8JdjrTS_Cah3BZx1AEIg",
+    "topic": "pumps-295fc25da66d",
+    "batch": "295fc25da66d",
+    "partition": 0,
+    "startOffset": 0,
+    "endOffsetExclusive": 50,
+    "wireFormat": "device-properties-v1",
+    "captureProtocol": "isolated-source-v1",
+    "directoryMode": "local",
+    "groupId": "G1",
+    "groupRevision": "1",
+    "snapshotRevision": "1",
+    "directoryRevision": "12",
+    "snapshotDigest": "sha256:ca61e374ff7cddf2fa6b4edc581f8e18920fc307bc48f70dbd2f77119ef0a04a",
+    "registrationSha256": "442871bc04bfc22e918c91ab64a1624bb0268c6abf34d00456c8fb115fb76940",
+    "referenceSha256": "998ffa5eda17402bb343417524cb3b96b9d63066265eaa53827fc6cdef05d01f",
+    "anchorMs": 1798522500000
+  }
+}
