@@ -33,6 +33,20 @@ public final class SchedulerKafka implements AutoCloseable {
     return broker.crashWriter(binding, writer, args);
   }
 
+  /** 停止追加后按原物理绑定只读已提交记录，不授代、不重开、不写 GRANT。 */
+  public List<String> alarmRecords(Binding binding) {
+    assertEquals(broker.clusterId, binding.clusterId());
+    var records = new ArrayList<String>();
+    try (var reader = new KafkaBatchLog(settings, binding)) {
+      reader.readCommitted(bytes -> {
+        var text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(bytes, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        records.add(text);
+      });
+    }
+    return List.copyOf(records);
+  }
+
   public Binding newLog() throws Exception {
     var topic = "gewu-scheduler-" + UUID.randomUUID();
     try (var admin = Admin.create(settings)) {

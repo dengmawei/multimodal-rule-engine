@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /** 真实回环 Kafka、精确包和独立日志回读。控制权限与逐设备进度签发为测试边界。 */
-class AlarmGraphKafkaIT {
+public class AlarmGraphKafkaIT {
   private static final RuntimeJsonCodec CODEC = new RuntimeJsonCodec();
   private static final Identity INPUT = id("input");
   private final Path output = Path.of("target/alarm-proof");
@@ -130,7 +130,31 @@ class AlarmGraphKafkaIT {
     return result;
   }
 
-  private static final long BASE = 1798336800000L;
+  public static final long BASE = 1798336800000L;
+
+  /** 共用同一份 15 报和两设备 22 项隔离标记。公开范围仅测试，不能作为现场进度。 */
+  public static List<Mark> script(KafkaProducer<String, String> producer, String input,
+                                  List<String> evidence) throws Exception {
+    var marks = new ArrayList<Mark>();
+    long next = 0;
+    // 40 秒只有一台，50 秒重新齐员。110、200、3600 秒只签进度，不补原报。
+    for (var row : new int[][]{{0,90,2}, {40,90,1}, {50,90,2}, {75,90,2}, {100,90,2}, {110,0,0},
+        {130,78,2}, {150,83,2}, {170,78,2}, {200,0,0}, {3600,0,0}}) {
+      var at = BASE + row[0] * 1000L;
+      for (int i = 0; i < row[2]; i++) {
+        var raw = WorkerPreparationCodec.write(Map.of("deviceId", "D" + (101 + i), "timestamp", at,
+            "properties", Map.of("de", (double) row[1], "nde", 18.0)));
+        assertEquals(next++, producer.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS).offset());
+        evidence.add("row " + raw);
+      }
+      for (int i = 101; i <= 102; i++)
+        marks.add(new Mark("P" + i, "D" + i, 0, next, at, "test-control", "proof-" + marks.size()));
+    }
+    assertEquals(15, next);
+    evidence.add("marks " + WorkerPreparationCodec.write(marks));
+    return List.copyOf(marks);
+  }
+
 
   @Test void confirmedGroupAlarm(@TempDir Path root) throws Exception {
     try (var kafka = new SchedulerKafka()) {
@@ -167,23 +191,8 @@ class AlarmGraphKafkaIT {
           admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
           topics.topicId(log).get(15, SECONDS).toString(), 40000, null, 15, 16777216);
       var control = new Control();
-      var marks = new ArrayList<Mark>();
-      long next = 0;
-      // 40 秒只有一台，50 秒重新齐员。110、200、3600 秒只签进度，不补原报。
-      for (var row : new int[][]{{0,90,2}, {40,90,1}, {50,90,2}, {75,90,2}, {100,90,2}, {110,0,0},
-          {130,78,2}, {150,83,2}, {170,78,2}, {200,0,0}, {3600,0,0}}) {
-        var at = BASE + row[0] * 1000L;
-        for (int i = 0; i < row[2]; i++) {
-          var raw = WorkerPreparationCodec.write(Map.of("deviceId", "D" + (101 + i), "timestamp", at,
-              "properties", Map.of("de", (double) row[1], "nde", 18.0)));
-          assertEquals(next++, producer.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS).offset());
-          evidence.add("row " + raw);
-        }
-        for (int i = 101; i <= 102; i++)
-          marks.add(new Mark("P" + i, "D" + i, 0, next, at, "test-control", "proof-" + marks.size()));
-      }
-      assertEquals(15, next);
-      evidence.add("marks " + WorkerPreparationCodec.write(marks));
+      var marks = script(producer, input, evidence);
+      long next = marks.get(marks.size() - 1).nextOffset();
       AlarmChannel.Result completed = null;
       for (int pass = 0; pass < 4; pass++) {
         try (var ledger = new PreparationLedger(request.host(), 1)) {

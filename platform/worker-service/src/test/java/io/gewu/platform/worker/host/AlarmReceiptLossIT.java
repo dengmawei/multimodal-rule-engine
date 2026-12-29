@@ -121,20 +121,25 @@ class AlarmReceiptLossIT {
 
   static ManagedTimeHost host(int index, EventPackages packages, AlarmChannel.Reserve request,
                                Partition part, PumpTestTimeline timeline) {
+    return host(index, packages, request, part, timeline.alarm);
+  }
+
+  static ManagedTimeHost host(int index, EventPackages packages, AlarmChannel.Reserve request,
+                              Partition part, io.gewu.platform.plan.IngressBranch branch) {
     var capacity = request.capacity();
     var limits = new ManagedTimeHost.Limits(1, 32, capacity.partitionBytes(), Long.MAX_VALUE,
         Math.toIntExact(capacity.partitionTimers()), 4096, 1024);
     var config = packages.node(4).canonicalConfig().value().values();
-    assertEquals(new TextValue(timeline.alarm.branchId().value()), config.get("branch"));
+    assertEquals(new TextValue(branch.branchId().value()), config.get("branch"));
     var window = ((ObjectValue) config.get("window")).values();
     long begin = Long.parseLong(((TextValue) window.get("startMillis")).value());
     long width = Long.parseLong(((TextValue) window.get("endMillis")).value()) - begin;
     assertEquals(3600000, width);
-    var route = new ManagedTimeHost.Route(timeline.alarm, ManagedTimeHost.Mode.ORDERED,
+    var route = new ManagedTimeHost.Route(branch, ManagedTimeHost.Mode.ORDERED,
         List.of(part.stageId()), at -> {
           long anchor = at - Math.floorMod(at - begin, width);
-          return new RuntimeWindow(2, timeline.alarm.branchId(), anchor, anchor + width, timeline.alarm.policy(),
-              timeline.alarm.progress(), null, null);
+          return new RuntimeWindow(2, branch.branchId(), anchor, anchor + width, branch.policy(),
+              branch.progress(), null, null);
         });
     return new ManagedTimeHost(part, limits, request.target().capabilities(),
         List.of(packages.binding(index, request.assets())), List.of(route));
