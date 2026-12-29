@@ -39,7 +39,7 @@ public final class SamplingRuntimeSessions {
   private final Supplier<PointRunObservations> observations;
   private final Supplier<SourceObservation> source;
   private final io.gewu.platform.control.domain.SampleResultPolicy fields;
-  private record Signed(Active active, State state, Identity request) {}
+  private record Signed(Active active, State state, Identity request, AlarmDeliveryLedger alarmLedger) {}
   private final PowerDispatch power;
   private final Map<Scope, Signed> decisions = new ConcurrentHashMap<>();
   private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
@@ -303,7 +303,9 @@ public final class SamplingRuntimeSessions {
         Math.min(ready.expiresAtMillis(), Math.min(until, policy.expiresAtMillis())), new ArrayList<>(),
         new AtomicBoolean());
     try (var ignored = host.prepare(actor, command, proof, () -> live(active))) {
-      var decision = runs.execute(actor, command);
+      var ledger = AlarmPlan.RULE.equals(scope.rules()) && compiled.graph().alarmDelivery() != null
+          ? partitions.alarmLedger() : null;
+      var decision = ledger == null ? runs.execute(actor, command) : runs.execute(actor, command, ledger);
       if (!Operation.START.name().equals(decision.result())) {
         release(ready);
         return decision;
@@ -314,7 +316,7 @@ public final class SamplingRuntimeSessions {
           for (var grant : decision.state().grants())
             active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
           // 全部分区已登记才允许只读摘要关联这次签发。
-          decisions.put(scope, new Signed(active, decision.state(), request));
+          decisions.put(scope, new Signed(active, decision.state(), request, ledger));
         } catch (RuntimeException partial) {
           active.stopped().set(true);
           throw partial;
@@ -529,15 +531,16 @@ public final class SamplingRuntimeSessions {
         approval.delivery().requireActor(scope, host.policy(scope, active.actor()), signed.request());
         require(storage.equals(storage(scope)) && approval.equals(AlarmDispatch.approved(markers.get(), scope, storage))
             && decisions.get(scope) == signed && live(active), "CHANNEL_APPROVAL_CHANGED");
-        var writer = start.deliveryWriter();
-        partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(start.host(),
-            writer.deliveryEpoch(), start.until(), start.digest()));
+        require(signed.alarmLedger() != null, "ALARM_LEDGER_UNPROVEN");
+        signed.alarmLedger().issue(start, approval, host.policy(scope, active.actor()));
       }
       event = new AlarmRun(storage, approval, start);
       alarms.put(scope, event);
     }
     var start = event.start();
     checkAlarm(start, start.digest());
+    // 控制账已能保管计算责任，尚无独立外发持有和回执结算。即使隔离试算准入变化也不得启动旁路。
+    require(start.delivery() == null, "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
     var result = worker.advance(start);
     require(live(active), "RUN_PREPARATION_EXPIRED");
     require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
@@ -572,11 +575,27 @@ public final class SamplingRuntimeSessions {
     var dispatched = alarms.get(active.scope());
     if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
     for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
-    if (start.delivery() != null) {
-      var writer = start.deliveryWriter();
-      partitions.checkDelivery(active.scope(), start.host(), writer.authority(), writer.deliveryEpoch(), digest);
-    }
+    if (start.delivery() != null) boundAlarm(start).check(start, start.deliveryWriter().authority());
     return new Reply(digest, null);
+  }
+
+  private AlarmDeliveryLedger boundAlarm(AlarmChannel.Start start) {
+    var active = sessions.get(start.receipt().commandId());
+    require(active != null && start.delivery() != null && live(active), "ALARM_LEDGER_UNPROVEN");
+    var signed = decisions.get(active.scope());
+    var dispatchedAlarm = alarms.get(active.scope());
+    require(signed != null && signed.active() == active && signed.alarmLedger() != null
+        && dispatchedAlarm != null && start.equals(dispatchedAlarm.start()), "ALARM_LEDGER_UNPROVEN");
+    return signed.alarmLedger();
+  }
+
+  /** 仅供控制宿主隔离旧代。原签发不可变，不向 Worker 颁发替代身份。 */
+  void rotateAlarm(AlarmChannel.Start start, Authority owner, long epoch) {
+    boundAlarm(start).rotate(start, owner, epoch);
+  }
+
+  AlarmDeliveryLedger.Observation inspectAlarm(AlarmChannel.Start start, Identity request) {
+    return boundAlarm(start).inspect(start, request);
   }
 
   /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
@@ -633,17 +652,16 @@ public final class SamplingRuntimeSessions {
     var scope = active.scope();
     var host = call.host();
     Authority owner = call.owner().authority();
+    AlarmChannel.Start bound = null;
     if (AlarmPlan.RULE.equals(scope.rules())) {
       var alarm = alarms.get(scope);
       if (alarm == null || !live(active) || !alarm.start().host().equals(host)
           || !alarm.start().receipt().equals(call.receipt())) throw new SecurityException();
       var start = alarm.start();
       AlarmDispatch.requireCallback(start, owner, call.frame(), call.epoch(), call.bindings());
-      if (call.frame() != null) {
-        active.candidate().compiled().partitions().requireFrame(call.frame());
-        if (start.delivery() != null && owner.head().partition().equals(start.deliveryWriter().origin().partition()))
-          partitions.checkDelivery(scope, host, owner, start.deliveryWriter().deliveryEpoch(), start.digest());
-      }
+      if (call.frame() != null) active.candidate().compiled().partitions().requireFrame(call.frame());
+      if (start.delivery() != null && owner.head().partition().equals(start.deliveryWriter().origin().partition()))
+        bound = start;
     }
     if (PowerPlan.RULE.equals(scope.rules())) {
       if (!live(active)) throw new SecurityException();
@@ -654,6 +672,18 @@ public final class SamplingRuntimeSessions {
         || (call.candidate() != null) != operation.equals("original")
         || (call.epoch() != null) != operation.equals("delivery")
         || (call.bindings() != null) != operation.equals("delivery")) throw new IllegalArgumentException();
+    // 旧协议的登记和结算没有独立租约字段，只能绑定原派发。换租后不得从最新行补齐写权。
+    if (bound != null && !operation.equals("check")) {
+      var ledger = boundAlarm(bound);
+      switch (operation) {
+        case "register" -> ledger.register(bound, owner, call.frame());
+        case "settle" -> ledger.settle(bound, owner, call.proof());
+        case "delivery" -> ledger.check(bound, owner);
+        case "latest", "original" -> { return new Reply(digest, ledger.lookup(bound, owner, call.candidate())); }
+        default -> throw new IllegalArgumentException();
+      }
+      return new Reply(digest, null);
+    }
     PartitionAuthority.Attempt result = null;
     switch (operation) {
       case "check" -> runs.requireCurrent(scope, host, owner);

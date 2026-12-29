@@ -66,6 +66,11 @@ public final class ManagedRunLifecycle {
   }
 
   public Decision execute(Identity actor, Command cmd) {
+    return execute(actor, cmd, null);
+  }
+
+  /** 仅首次成功的 START 能登记空账起点。读回旧决定不会重新创建会话见证。 */
+  Decision execute(Identity actor, Command cmd, AlarmDeliveryLedger alarm) {
     source.authorize(actor, cmd);
 
     return tx.execute(status -> {
@@ -108,6 +113,7 @@ public final class ManagedRunLifecycle {
       if (decision.state().revision() != state.revision())
         require(mapper.replace(scope, write(decision.state())) == 1, "CONTROL_REVISION_CHANGED");
       mapper.record(scope, cmd.request().value(), activated, write(decision));
+      if (alarm != null && cmd.operation() == START && "START".equals(decision.result())) alarm.created(decision);
       return decision;
     });
   }
