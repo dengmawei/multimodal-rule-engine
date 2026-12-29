@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.host;
 
 import io.gewu.platform.plan.SamplingChannel.*;
+import io.gewu.platform.plan.SamplingValidity.Report;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,9 +25,11 @@ final class ResidentJob {
 
   void seal(Seal current) { seal = current; }
 
-  ResidentReceipt receipt() {
+  private Report validity;
+
+  synchronized ResidentReceipt receipt() {
     var row = read();
-    return new ResidentReceipt(row, row.phase() == Phase.STOPPED || row.phase() == Phase.COMPLETED ? seal : null);
+    return new ResidentReceipt(row, row.phase() == Phase.STOPPED || row.phase() == Phase.COMPLETED ? seal : null, validity);
   }
 
   ResidentJob(Start start, ResidentPool.Group group) {
@@ -64,7 +67,12 @@ final class ResidentJob {
     return true;
   }
   boolean stopping() { return stop; }
-  void publish(Resident state) { view = state; }
+  void publish(Resident state) { publish(state, null); }
+
+  synchronized void publish(Resident state, Report report) {
+    view = state;
+    validity = report;
+  }
 
   Resident read() {
     if (exited) return view;

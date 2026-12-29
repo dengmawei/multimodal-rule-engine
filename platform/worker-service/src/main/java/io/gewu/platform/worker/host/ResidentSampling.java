@@ -30,6 +30,7 @@ final class ResidentSampling {
   private final PointEndpoint point;
   private final Consumer<PartitionBatch> retain;
   private final Runnable capacity;
+  private final ResidentValidity validity;
   private volatile Point observed;
   private volatile long pointSettled = -1;
   private long empty;
@@ -40,7 +41,7 @@ final class ResidentSampling {
                    SharedKafkaReader reader, Collection<RuntimeSamplingStage> stages,
                    Map<Partition, DeliveryJournal.Binding> sinks, Map<Partition, Binding> lanes,
                    PointSubscription subscriber, PointEndpoint point,
-                   Consumer<PartitionBatch> retain, Runnable capacity) {
+                   Consumer<PartitionBatch> retain, Runnable capacity, ResidentValidity validity) {
     this.start = start;
     this.digest = start.digest();
     this.job = job;
@@ -54,6 +55,7 @@ final class ResidentSampling {
     this.point = point;
     this.retain = retain;
     this.capacity = capacity;
+    this.validity = validity;
   }
 
   private void pause(int millis) {
@@ -78,7 +80,9 @@ final class ResidentSampling {
     if (ready != null) publish(Phase.STOPPING);
   }
 
-  private void publish(Phase phase) { job.publish(snapshot(phase)); }
+  private void publish(Phase phase) {
+    job.publish(snapshot(phase), validity == null ? null : validity.report());
+  }
 
   private Resident snapshot(Phase phase) {
     var pointView = observed;
@@ -145,7 +149,8 @@ final class ResidentSampling {
       boolean end = next == storage.endOffsetExclusive();
       publish(end ? Phase.DRAINING : Phase.READY);
       var rows = targets();
-      if (rows.stream().anyMatch(Destination::blocked)) {
+      if (validity != null && !pending && !job.stopping()) validity.tick(next, reader);
+      if (rows.stream().anyMatch(Destination::blocked) && (validity == null || !pending)) {
         inlet.ingress().next();
         pause(50);
         continue;
@@ -161,7 +166,7 @@ final class ResidentSampling {
       }
       if (end) {
         if (rows.stream().allMatch(t -> t.backlog() == 0 && t.active() == 0 && t.inFlight() == 0)
-            && pointDrained(rows)) return true;
+            && pointDrained(rows) && (validity == null || validity.drained())) return true;
         inlet.ingress().next();
         pause(50);
         continue;
@@ -305,6 +310,7 @@ final class ResidentSampling {
     var proof = seal(deliveries);
     job.seal(proof);
     publish(complete ? Phase.DRAINING : Phase.STOPPING);
-    return new SamplingPump.Checkpoint(probe.heads(), Map.copyOf(anchors), subscription, proof.ingress());
+    return new SamplingPump.Checkpoint(probe.heads(), Map.copyOf(anchors), subscription, proof.ingress(),
+        validity == null ? null : validity.freeze(complete));
   }
 }

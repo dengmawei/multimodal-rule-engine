@@ -70,6 +70,15 @@ public final class ManagedRunController {
     return reply(200, commands.resident(bearer, scope(space, rule, run), action, 1L));
   }
 
+  /** 与常驻读回共用原主体、样本和原修订授权。客户端不得提交时间、来源或位点。 */
+  @GetMapping("/channel/resident/validity")
+  public ResponseEntity<?> validity(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.resident(bearer, scope(space, rule, run), SamplingChannel.Action.VALIDITY, 1L));
+  }
+
   @PostMapping("/channel/resident/{action:quiesce|reopen}/{generation:[1-9][0-9]*}")
   public ResponseEntity<?> rotate(@PathVariable String space, @PathVariable String rule,
       @PathVariable String run, @PathVariable String action, @PathVariable long generation,

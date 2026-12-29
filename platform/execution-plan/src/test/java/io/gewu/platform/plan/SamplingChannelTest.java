@@ -23,6 +23,16 @@ class SamplingChannelTest {
     var resident = range.substring(0, range.length() - 1) + ",\"resident\":true}";
     var running = WorkerPreparationCodec.read(resident.getBytes(UTF_8), SamplingChannel.Storage.class);
     assertTrue(running.continuous());
+    assertNull(running.validitySourceKey());
+    var key = "a".repeat(64);
+    var enabled = resident.substring(0, resident.length() - 1) + ",\"validitySourceKey\":\"" + key + "\"}";
+    assertEquals(key, WorkerPreparationCodec.read(enabled.getBytes(UTF_8),
+        SamplingChannel.Storage.class).validitySourceKey());
+    for (var invalid : java.util.List.of(enabled.replace(key, key.toUpperCase()), enabled.replace(key, "abc"),
+        enabled.replace("true", "false"), enabled.replace("null", "\"observer\""))) {
+      assertThrows(RuntimeException.class, () -> WorkerPreparationCodec.read(
+          invalid.getBytes(UTF_8), SamplingChannel.Storage.class));
+    }
     assertEquals(resident, WorkerPreparationCodec.write(running));
     assertThrows(RuntimeException.class, () -> WorkerPreparationCodec.read(
         range.replace(":76}", ":9}").getBytes(UTF_8), SamplingChannel.Storage.class));

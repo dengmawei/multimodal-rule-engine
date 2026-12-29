@@ -13,6 +13,7 @@ import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.SamplingValidity;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import java.util.function.Supplier;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -346,6 +347,10 @@ public final class SamplingRuntimeSessions {
       if (action != null) {
         require(!MeterPlan.uses(fresh.compiled().graph()) && !AlarmPlan.uses(fresh.compiled().graph())
             && !io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph()), "CHANNEL_APPROVAL_REQUIRED");
+        if (action == SamplingChannel.Action.VALIDITY)
+          org.slf4j.LoggerFactory.getLogger(getClass()).info(
+              "resident-validity-check run={} revisionNanos={} beforeReadNanos={}",
+              storage.runId(), validated - validating, System.nanoTime() - entered);
         return resident(signed, fresh, storage, action, number);
       }
       if (MeterPlan.uses(fresh.compiled().graph())) return meter(active, storage, execute);
@@ -468,12 +473,31 @@ public final class SamplingRuntimeSessions {
   }
 
   /** 代次指被操作的原会话。先登记派发再调用远端，失联后只能查原件，不补发启动。 */
-  private SamplingChannel.Resident resident(Signed signed, SamplingRuntimePlanner.Candidate fresh,
+  private Object resident(Signed signed, SamplingRuntimePlanner.Candidate fresh,
       SamplingChannel.Storage storage, SamplingChannel.Action action, long generation) {
     var active = signed.active();
     var scope = active.scope();
     var current = dispatched.get(scope);
     var operation = SamplingChannel.Action.READ;
+    var profile = storage.validitySourceKey() == null ? null
+        : SamplingValidity.profile(fresh.compiled().graph(), fresh.ready().inputs().snapshot(), storage);
+    if (action == SamplingChannel.Action.VALIDITY) {
+      require(profile != null, "CHANNEL_APPROVAL_REQUIRED");
+      if (current == null) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
+      require(current.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
+      checkSegment(current, current.digest());
+
+      var receipt = worker.resident(current, SamplingChannel.Action.READ);
+      var view = verifyResident(active, current, receipt);
+      if (receipt.validity() == null || view.phase() != SamplingChannel.Phase.READY
+          && view.phase() != SamplingChannel.Phase.DRAINING && view.phase() != SamplingChannel.Phase.COMPLETED)
+        throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+      SamplingValidity.verify(current, profile, view, receipt.validity());
+
+      checkSegment(current, current.digest());
+      require(storage.equals(storage(scope)) && live(active), "CHANNEL_APPROVAL_CHANGED");
+      return receipt.validity();
+    }
     if (current == null) {
       if (action == SamplingChannel.Action.READ) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
       require(action == SamplingChannel.Action.START && generation == 1, "CHANNEL_GENERATION_CONFLICT");

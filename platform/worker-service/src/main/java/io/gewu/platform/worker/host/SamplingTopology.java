@@ -20,8 +20,8 @@ import java.util.*;
 final class SamplingTopology {
   record Reading(SamplingEvent sample, long clock, List<InputEvent> inputs, Identity member) {}
   record Produced(Result result, EventRecord event) {}
-  private record Row(PortRef port, int ordinal, String event) {}
-  private record Message(Identity stage, Trigger original, String sampling, long clock, List<Row> rows) {}
+  record Row(PortRef port, int ordinal, String event) {}
+  record Message(Identity stage, Trigger original, String sampling, long clock, List<Row> rows) {}
 
   final StageSpec stage;
   final List<ExchangeSpec> incoming;

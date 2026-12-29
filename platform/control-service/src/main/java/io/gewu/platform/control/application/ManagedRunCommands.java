@@ -127,7 +127,8 @@ public final class ManagedRunCommands {
 
   public Object resident(String bearer, Scope scope, SamplingChannel.Action operation, long generation) {
     if (operation == null || generation <= 0) throw new IllegalArgumentException("CHANNEL_GENERATION_REQUIRED");
-    return channel(bearer, scope, operation != SamplingChannel.Action.READ, generation, operation);
+    return channel(bearer, scope, operation != SamplingChannel.Action.READ
+        && operation != SamplingChannel.Action.VALIDITY, generation, operation);
   }
 
   private Object channel(String bearer, Scope scope, boolean execute, Long segment, SamplingChannel.Action operation) {

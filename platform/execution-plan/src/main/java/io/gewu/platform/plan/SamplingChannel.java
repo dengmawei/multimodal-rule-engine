@@ -15,7 +15,16 @@ public final class SamplingChannel {
                         String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
                         String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
                         @JsonInclude(JsonInclude.Include.NON_NULL) Long endOffsetExclusive,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean resident) {
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean resident,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String validitySourceKey) {
+    public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
+                   String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
+                   String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
+                   Long endOffsetExclusive, Boolean resident) {
+      this(spaceId, runId, planFingerprint, clusterId, sourceTopic, sourcePartition, startOffset, journalTopic,
+          journalId, validMillis, subscriber, maxRecords, reserveBytes, endOffsetExclusive, resident, null);
+    }
+
     public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
                    String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
                    String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
@@ -42,6 +51,9 @@ public final class SamplingChannel {
           || endOffsetExclusive != null && endOffsetExclusive <= startOffset
           || maxRecords < 1 || maxRecords > 32 || reserveBytes < 1048576)
         throw new IllegalArgumentException("INVALID_CHANNEL");
+      if (validitySourceKey != null && (!Boolean.TRUE.equals(resident) || subscriber != null
+          || !validitySourceKey.matches("[0-9a-f]{64}")))
+        throw new IllegalArgumentException("INVALID_VALIDITY_SCOPE");
       if (subscriber != null && new Identity(subscriber).value().equals(runId))
         throw new IllegalArgumentException("INDEPENDENT_SUBSCRIBER_REQUIRED");
     }
@@ -158,10 +170,13 @@ public final class SamplingChannel {
   public record Seal(PartitionCommit.Boundary ingress, Long lastOffset, List<Settlement> deliveries) {
     public Seal { deliveries = List.copyOf(deliveries); }
   }
-  public record ResidentReceipt(Resident view, Seal seal) {}
+  public record ResidentReceipt(Resident view, Seal seal,
+      @JsonInclude(JsonInclude.Include.NON_NULL) SamplingValidity.Report validity) {
+    public ResidentReceipt(Resident view, Seal seal) { this(view, seal, null); }
+  }
 
   public enum Phase { STARTING, READY, DRAINING, COMPLETED, STOPPING, STOPPED, FAILED }
-  public enum Action { START, READ, QUIESCE, REOPEN }
+  public enum Action { START, READ, QUIESCE, REOPEN, VALIDITY }
   public record Destination(String target, String revision, int backlog, long bytes, int inFlight,
                             int active, int unknown, long confirmed, long oldestMillis, boolean blocked) {}
   /** 只投影独立订阅已持久接管的切点和观察状态，原文、写权和业务值不出 Worker。 */

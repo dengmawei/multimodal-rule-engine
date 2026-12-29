@@ -27,7 +27,8 @@ public final class SamplingPump implements AutoCloseable {
 
   /** 固定会话内的交接基点。只作前缀比对，真实状态和待查尝试都从原日志重建。 */
   record Checkpoint(List<Stage> heads, Map<Partition, DeliveryJournal.Anchor> anchors,
-                    PointSubscription.Progress subscription, PartitionCommit.Boundary ingress) {}
+                    PointSubscription.Progress subscription, PartitionCommit.Boundary ingress,
+                    ResidentValidity.Checkpoint validity) {}
 
   private final Checkpoint previous;
   private PartitionCommit.Boundary ingressHead;
@@ -39,6 +40,7 @@ public final class SamplingPump implements AutoCloseable {
   private final PartitionRoutes routes;
   private final MultiRoleSnapshot snapshot;
   private final SamplingPlan.Description graph;
+  private final SamplingValidity.Profile validity;
   private final Map<Partition, Binding> lanes = new LinkedHashMap<>();
   private final Map<Partition, DeliveryJournal.Binding> sinks = new LinkedHashMap<>();
   private final Deque<AutoCloseable> resources = new ArrayDeque<>();
@@ -76,6 +78,8 @@ public final class SamplingPump implements AutoCloseable {
     var ref = prepared.ref();
     var scope = new AssetBindingSnapshot.ReadScope(space, Set.of(ref.groupId()));
     snapshot = (MultiRoleSnapshot) new AssetBindingSnapshotJsonCodec().readAny(prepared.snapshot(), ref, scope);
+    validity = storage.validitySourceKey() == null ? null
+        : SamplingValidity.profile(command.plan(), snapshot, storage);
     root = workspace.resolve("runtime-" + start.originDigest().value().substring(7));
     if (previous == null) Files.createDirectory(root);
     else if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IllegalStateException("ARCHIVE_REQUIRED");
@@ -87,7 +91,7 @@ public final class SamplingPump implements AutoCloseable {
     var anchors = new LinkedHashMap<Partition, DeliveryJournal.Anchor>();
     sinks.keySet().forEach(id -> anchors.put(id, lanes.get(id).receipts().anchor()));
     return new Checkpoint(result.summary().stages(), Map.copyOf(anchors),
-        subscriber == null ? null : subscriber.progress().orElseThrow(), ingressHead);
+        subscriber == null ? null : subscriber.progress().orElseThrow(), ingressHead, null);
   }
 
   private PackageDigest digest() {
@@ -448,6 +452,24 @@ public final class SamplingPump implements AutoCloseable {
         status.unknown(), status.confirmed(), attempts, probe.detail(head)));
   }
 
+  /** 物理分区按实际计算布局在入口后分配。另领辅助写权，不复用入口或交付的许可。 */
+  private ResidentValidity validity(Inlet inlet) {
+    if (validity == null) return null;
+    var writer = start.writers().stream().filter(row ->
+        row.origin().partition().stageId().value().equals(validity.stage())).findFirst().orElseThrow();
+    var owner = permit("channel-validity", run, writer);
+    var origin = new PartitionCommit.Boundary(owner.partition(), 0, 0, PlanningFingerprint.of(
+        "sampling-validity-origin-v1", List.of(start.originDigest().value(), validity.snapshot(), validity.source(),
+            validity.relation(), validity.stage(), Long.toString(validity.age()))));
+    Runnable authorized = () -> session.checkValidity(start);
+    authorized.run();
+    var log = auxiliary(owner, origin, new Identity("sampling-validity-v1"), authorized);
+    var binding = lanes.get(RuntimeSamplingStage.address(writer.origin().partition()));
+    var prefix = new ValidityPrefix(validity, inlet, binding, storage.sourcePartition());
+    return new ResidentValidity(start, prefix, owner, log,
+        previous == null ? null : Objects.requireNonNull(previous.validity()), authorized, this::retain);
+  }
+
   private ResidentSampling resident;
 
   boolean serve(ResidentJob job) throws Exception {
@@ -469,7 +491,7 @@ public final class SamplingPump implements AutoCloseable {
     var reader = own(new SharedKafkaReader(local.kafka(), storage.sourceTopic(), inlet.subscription().key(),
         1048576, SharedKafkaReader.FirstReceipt.platformAppendTime()));
     resident = new ResidentSampling(start, job, probe, inlet, reader, stages, sinks, lanes, subscriber,
-        point, this::retain, () -> requireStorage(0));
+        point, this::retain, () -> requireStorage(0), validity(inlet));
     return resident.run();
   }
 

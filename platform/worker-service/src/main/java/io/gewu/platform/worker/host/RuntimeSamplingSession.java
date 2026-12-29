@@ -293,7 +293,8 @@ public final class RuntimeSamplingSession implements AutoCloseable {
   public SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingPump.Local local,
                                                   SamplingChannel.Action action) {
     var item = require(start.receipt());
-    if (!start.storage().continuous() || !item.request.host().equals(start.host())
+    if (action == SamplingChannel.Action.VALIDITY || !start.storage().continuous()
+        || !item.request.host().equals(start.host())
         || start.until() <= System.currentTimeMillis()
         || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
       throw new SecurityException("WORKER_SESSION_DENIED");
@@ -429,6 +430,12 @@ public final class RuntimeSamplingSession implements AutoCloseable {
 
   private SamplingChannel.Snapshot empty(SamplingChannel.Start start) {
     return new SamplingChannel.Snapshot(start.digest(), 0, System.currentTimeMillis(), List.of());
+  }
+
+  void checkValidity(SamplingChannel.Start start) {
+    require(start.receipt());
+    remote.segment(start);
+    require(start.receipt());
   }
 
   public RuntimeAccess.Control control() { return control; }

@@ -293,6 +293,7 @@ class ManagedStartDispatchTest {
     try (var plan = mockStatic(SamplingPlan.class); var protection = mockStatic(SamplingProtection.class)) {
       plan.when(() -> SamplingPlan.compile(graph)).thenReturn(description);
       assertThrows(RunStartException.class, () -> commands.resident(user, scope, Action.READ, 1));
+      assertThrows(Refused.class, () -> commands.resident(user, scope, Action.VALIDITY, 1));
       assertThrows(Refused.class, () -> commands.channel(user, scope, true, 1L));
       assertThrows(Refused.class, () -> commands.channel(user, scope, true, null));
       assertTrue(actions.isEmpty());
