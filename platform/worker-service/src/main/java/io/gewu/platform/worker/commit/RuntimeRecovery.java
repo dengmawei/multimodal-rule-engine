@@ -41,7 +41,11 @@ public final class RuntimeRecovery {
   Authority owner() { return owner; }
 
   void recheck() {
-    if (!owner.equals(access.current()) || !checkpoint.delivery().equals(delivery.anchor()))
+    if (!owner.equals(access.current())) throw new IllegalStateException("RECOVERY_CUT_CHANGED");
+
+    // 回查计算权期间交付也可独立换代，旧会话的本地锚点不会随之变化。
+    delivery.requireWriter();
+    if (!checkpoint.delivery().equals(delivery.anchor()))
       throw new IllegalStateException("RECOVERY_CUT_CHANGED");
   }
 
@@ -67,6 +71,8 @@ public final class RuntimeRecovery {
         || !owner.stateFormat().equals(base.stateFormat()) || owner.head().commitSeq() < base.at().commitSeq())
       throw new IllegalStateException("RECOVERY_BASE_MISMATCH");
 
+    // 失权会话不得启动原批查证和增量回放。形成切点及发布投影时仍需复核。
+    delivery.requireWriter();
     var proof = resolve(owner, access);
     var anchor = delivery.verifiedFrom(base.delivery());
     var cursor = new Cursor(base, anchor, access);
