@@ -25,6 +25,8 @@ public interface RunTransferMapper {
   List<AlarmEntry> alarmDetails(@Param("partition") String partition, @Param("after") long after,
                                 @Param("limit") int limit);
   int insertAlarmEntries(@Param("partition") String partition, @Param("entries") List<AlarmEntry> entries);
+  int appendAlarmEvidence(@Param("partition") String partition, @Param("row") AlarmEntry row,
+                          @Param("suffix") String suffix);
   int replaceAlarmHead(@Param("partition") String partition, @Param("previous") long previous,
                        @Param("head") AlarmEntry head);
   int decideAlarmEntries(@Param("partition") String partition, @Param("frame") String frame,

@@ -3,6 +3,7 @@ package io.gewu.platform.control.application;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.control.application.AlarmDeliveryEntries.Prefix;
+import io.gewu.platform.control.application.AlarmDeliveryEvidence.*;
 import io.gewu.platform.control.application.PartitionAuthority.*;
 import io.gewu.platform.control.domain.RunTransfer.Command;
 import io.gewu.platform.control.domain.RunTransfer.Decision;
@@ -34,19 +35,27 @@ final class AlarmDeliveryLedger {
                         Boundary origin, Lease lease, Attempt latest, Prefix prefix) {}
   private record Locked(Witness witness, Header header, AlarmDeliveryEntries entries) {}
   record Observation(Identity request, Boundary compute, Attempt latest, long leaseEpoch,
-                     long revision, int candidates, long notSent) {}
+                     long revision, int candidates, long notSent, long unknown, long confirmed,
+                     Item firstOpen, Item lastConfirmed) {}
 
   private final PartitionAuthority partitions;
   private final ManagedRunLifecycle runs;
   private final RunTransferMapper mapper;
   private final Clock clock;
+  private final Source source;
   private final AtomicReference<Witness> observed = new AtomicReference<>();
 
   AlarmDeliveryLedger(PartitionAuthority partitions, ManagedRunLifecycle runs, RunTransferMapper mapper, Clock clock) {
+    this(partitions, runs, mapper, clock, Source.UNAVAILABLE);
+  }
+
+  AlarmDeliveryLedger(PartitionAuthority partitions, ManagedRunLifecycle runs, RunTransferMapper mapper,
+                      Clock clock, Source source) {
     this.partitions = partitions;
     this.runs = runs;
     this.mapper = mapper;
     this.clock = clock;
+    this.source = Objects.requireNonNull(source);
   }
 
   /** 仅新 START 在原事务登记。重启或重复命令不能把库中某个旧快照自封为最新。 */
@@ -133,6 +142,11 @@ final class AlarmDeliveryLedger {
 
   /** 调用者已经锁住原计算意向。查证允许看到已换代的原笔，写入仍只认消息明确携带的原签发。 */
   private Locked lock(Start start, Attempt prior, boolean writing, RuntimeCommit incoming, Boundary ref) {
+    return lock(start, prior, writing, incoming, ref, null);
+  }
+
+  private Locked lock(Start start, Attempt prior, boolean writing, RuntimeCommit incoming, Boundary ref,
+                      Proof proposal) {
     var witness = original(start);
     requireDecision(witness);
     var origin = start.deliveryWriter().origin();
@@ -150,7 +164,7 @@ final class AlarmDeliveryLedger {
     require(header.command().equals(witness.command()) && origin.equals(header.origin())
         && start.delivery().equals(header.approval().binding()) && lease.equals(header.lease())
         && Objects.equals(header.latest(), prior), LOST);
-    var entries = new AlarmDeliveryEntries(mapper, origin);
+    var entries = new AlarmDeliveryEntries(mapper, start, proposal);
     if (incoming != null) entries.collect(incoming, ref);
     entries.verify(header.prefix(), prior);
     return new Locked(witness, header, entries);
@@ -176,17 +190,77 @@ final class AlarmDeliveryLedger {
       var locked = lock(start, latest(partition), true, null, null);
       var header = locked.header();
       var previous = header.lease();
-      var last = header.latest();
-      boolean committed = last != null && last.outcome() == Outcome.COMMITTED;
-      var expected = last == null ? start.deliveryWriter().authority() : new Authority(
-          committed ? last.candidate() : last.before(), owner.ownerEpoch(), owner.permitId(),
-          positions(committed ? last.afterPositions() : last.beforePositions()), owner.stateFormat(), null);
-      require(expected.equals(owner), "COMPUTE_HEAD_MISMATCH");
+      requireFrontier(start, owner, header.latest());
       require(epoch > previous.epoch(), DENIED);
       var next = new Lease(previous.worker(), epoch, previous.expiresAtMillis(), previous.bindings());
       mapper.issue(partition, epoch, write(next));
       advance(locked, next, header.latest(), header.prefix());
     });
+  }
+
+  private static void requireFrontier(Start start, Authority owner, Attempt last) {
+    boolean committed = last != null && last.outcome() == Outcome.COMMITTED;
+    var expected = last == null ? start.deliveryWriter().authority() : new Authority(
+        committed ? last.candidate() : last.before(), owner.ownerEpoch(), owner.permitId(),
+        positions(committed ? last.afterPositions() : last.beforePositions()), owner.stateFormat(), null);
+    require(expected.equals(owner), "COMPUTE_HEAD_MISMATCH");
+  }
+
+  /** 只认原计算批及已提交的扫描、释放边界。固定键批读在计算锁之后、交付租约锁之前。 */
+  private void requireCommitted(Start start, Authority owner, Proof proof) {
+    var origin = start.deliveryWriter().origin();
+    var requested = new HashSet<>(List.of(proof.request().frame(), proof.anchor().scanned(),
+        proof.anchor().releaseThrough()));
+    requested.remove(origin);
+    require(!requested.isEmpty() && proof.request().frame().commitSeq() > 0, AlarmDeliveryEvidence.INVALID);
+    for (var ref : requested)
+      require(origin.partition().equals(ref.partition()) && Anchor.atOrBefore(ref, owner.head()),
+          AlarmDeliveryEvidence.INVALID);
+
+    var frames = requested.stream().map(ref -> ref.frameDigest().value()).sorted().toList();
+    for (var body : mapper.originals(PartitionAuthority.key(origin.partition()), frames)) {
+      var attempt = read(body.getBytes(UTF_8), Attempt.class);
+      require(attempt.outcome() == Outcome.COMMITTED && requested.remove(attempt.candidate()), LOST);
+      if (proof.kind() == Kind.RESERVE && attempt.candidate().equals(proof.request().frame()))
+        require(attempt.before().equals(proof.anchor().releaseThrough()), AlarmDeliveryEvidence.INVALID);
+    }
+    require(requested.isEmpty(), LOST);
+  }
+
+  State hold(Start start, Authority owner, Request request) {
+    return recordEvidence(start, owner, request, Kind.RESERVE);
+  }
+
+  State confirm(Start start, Authority owner, Request request) {
+    return recordEvidence(start, owner, request, Kind.CONFIRM);
+  }
+
+  /** 读证不授予写权。持有、重复回读均只返回事实状态；不产生发送许可，也不在事务内查目标。 */
+  private State recordEvidence(Start start, Authority owner, Request request, Kind kind) {
+    var witness = original(start);
+    check(start, owner);
+    var proof = source.committed(start, request, kind);
+    require(proof != null && proof.kind() == kind && proof.request().equals(request),
+        AlarmDeliveryEvidence.INVALID);
+
+    var result = new AtomicReference<State>();
+    runs.reserve(witness.command().scope(), start.host(), owner, () -> {
+      AlarmDispatch.requireCallback(start, owner, null, proof.epoch(), proof.startDigest());
+      var last = latest(PartitionAuthority.key(owner.head().partition()));
+      requireFrontier(start, owner, last);
+      requireCommitted(start, owner, proof);
+      var locked = lock(start, last, true, null, null, proof);
+      require(witness == locked.witness(), LOST);
+
+      var entries = locked.entries();
+      if (entries.evidence.change() != null) {
+        // 后续计算未决时可补前笔确证，但不能首次领取另一笔。尾部候选也进入新头摘要。
+        if (kind == Kind.RESERVE) require(last != null && last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
+        advance(locked, locked.header().lease(), last, entries.appendEvidence());
+      }
+      result.set(entries.evidence.result());
+    });
+    return result.get();
   }
 
   /** 预检本身不授予下一笔写权。即使租约与头一起退回，旧会话也不能重新通过预检。 */
@@ -240,7 +314,7 @@ final class AlarmDeliveryLedger {
     });
   }
 
-  /** 仅内部核对原命令、已提交计算头及尚未发送的责任。当前没有持有与确认写入，不推断实收。 */
+  /** 原号只读。持有包括发前中断，不能推断已经外发；确认只反映已独立核实的交付日志。 */
   Observation inspect(Start start, Identity request) {
     var cmd = original(start).command();
     require(cmd.request().equals(request), DENIED);
@@ -250,8 +324,11 @@ final class AlarmDeliveryLedger {
       var locked = lock(start, last, false, null, null);
       var compute = last == null ? writer.origin()
           : last.outcome() == Outcome.COMMITTED ? last.candidate() : last.before();
+      var evidence = locked.entries().evidence;
+      var notSent = locked.header().prefix().committed() - evidence.confirmed() - evidence.unknown();
       return new Observation(request, compute, last, locked.header().lease().epoch(),
-          locked.witness().head().revisionNo(), locked.entries().candidates(), locked.header().prefix().committed());
+          locked.witness().head().revisionNo(), locked.entries().candidates(), notSent,
+          evidence.unknown(), evidence.confirmed(), evidence.firstOpen(), evidence.lastConfirmed());
     });
   }
 }
