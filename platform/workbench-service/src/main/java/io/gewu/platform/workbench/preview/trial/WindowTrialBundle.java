@@ -24,7 +24,8 @@ final class WindowTrialBundle {
     require(topology.issues().isEmpty() && topology.order().equals(List.of("source", "window", "equal"))
         && checked.receipts.keySet().equals(Set.copyOf(topology.order())), "TRIAL_CHAIN_REQUIRED");
 
-    var snapshot = checked.snapshot;
+    if (!(checked.snapshot instanceof AssetBindingSnapshot snapshot))
+      throw new IllegalArgumentException("TRIAL_CHAIN_REQUIRED");
     var ref = snapshot.ref();
     var caps = TrialPlan.CAPS.stream().sorted().map(Identity::new).toList();
     var budget = new Budget(input.partitionBytes(), input.partitionTimers(), caps);

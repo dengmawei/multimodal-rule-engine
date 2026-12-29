@@ -20,6 +20,7 @@ public final class WindowPublication {
   private final Supplier<String> approvals;
   private final Supplier<String> alarms;
   private final Supplier<String> meters;
+  private final Supplier<String> powers;
   private final GraphRunPreparation preparation;
 
   public WindowPublication(Supplier<String> approvals, GraphRunPreparation preparation) {
@@ -28,6 +29,12 @@ public final class WindowPublication {
 
   public WindowPublication(Supplier<String> approvals, Supplier<String> alarms,
                            Supplier<String> meters, GraphRunPreparation preparation) {
+    this(approvals, alarms, meters, () -> "[]", preparation);
+  }
+
+  public WindowPublication(Supplier<String> approvals, Supplier<String> alarms,
+                           Supplier<String> meters, Supplier<String> powers, GraphRunPreparation preparation) {
+    this.powers = powers;
     this.meters = meters;
     this.alarms = alarms;
     this.approvals = approvals;
@@ -40,6 +47,7 @@ public final class WindowPublication {
     var directory = switch (kind) {
       case ALARM -> alarms;
       case METER -> meters;
+      case POWER -> powers;
       case WINDOW -> approvals;
       default -> throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
     };
@@ -61,6 +69,7 @@ public final class WindowPublication {
     edges.add(ScenarioForms.sourceEdge(kind));
     var order = switch (kind) {
       case METER -> MeterPlan.IDS;
+      case POWER -> PowerPlan.IDS;
       case ALARM -> AlarmPlan.IDS;
       default -> List.of("source", "window", "equal");
     };
@@ -92,6 +101,7 @@ public final class WindowPublication {
 
     var plan = switch (kind) {
       case METER -> MeterPlan.meter(digest, specs);
+      case POWER -> PowerPlan.power(digest, specs);
       case ALARM -> AlarmPlan.alarm(digest, specs);
       default -> EventPlan.window(digest, specs);
     };

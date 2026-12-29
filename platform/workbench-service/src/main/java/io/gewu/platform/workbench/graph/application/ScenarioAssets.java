@@ -18,7 +18,8 @@ import tools.jackson.databind.JsonNode;
 /** 只在一次请求内持有授权目录。机组版本不替代点位修订，计量范围必须覆盖独立取得的全部成员。 */
 record ScenarioAssets(Selection selection, String groupRevision, String bindingDigest, List<String> members,
                       List<Point> points, Resource calendar, List<FixedCalendar.Period> periods,
-                      Map<String, ResourceSnapshot> resources, MultiRoleSnapshot sampling, List<Issue> issues) {
+                      Map<String, ResourceSnapshot> resources, MultiRoleSnapshot sampling, List<Issue> issues,
+                      Map<String, JsonNode> powerMembers) {
   record Point(String member, String role, String businessPointId, String deviceId, String fieldPath,
                String type, String unit, String bindingRevision, Stream stream, String acquisitionPointId) {}
   record Stream(String spaceId, String sourceInstanceId, String streamId, String streamRevision, String parserRevision) {}
@@ -111,7 +112,8 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
       errors.add(issue(invalid.diagnostic().code(), null, "/metering" + invalid.diagnostic().location().jsonPointer()));
     }
     return new ScenarioAssets(selection, revision.value(), digest, List.copyOf(members), List.copyOf(inputs),
-        calendar, periods, Map.copyOf(resources), snapshot, List.copyOf(errors));
+        calendar, periods, Map.copyOf(resources), snapshot, List.copyOf(errors),
+        selection.kind() == Kind.POWER ? assets : Map.of());
   }
 
   private static MultiRoleSnapshot sampling(GraphPointBindings bindings, String bearer, Identity space,
@@ -140,6 +142,33 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
       if (point == null || !input.unit().equals(template.unit())
           || !input.type().equals(template.type().toString())
           || !matches(input, point, snapshot.stream().ref())) return false;
+    }
+    return true;
+  }
+
+  /** 选点摘要只含功率角色。来源快照还须逐成员核对同报其余角色，防止换源后借旧功率许可运行。 */
+  boolean matchesPower(MultiRoleSnapshot snapshot) {
+    var content = snapshot.content();
+    var digest = selection.snapshotDigest();
+    if (digest != null && !snapshot.ref().contentDigest().value().equals(digest)
+        || !matches(snapshot, Set.copyOf(members), points)
+        || !content.componentRoles().get(new Identity("power")).pointCode().value().equals(selection.roles().get("power")))
+      return false;
+
+    for (var member : members) {
+      var current = index(powerMembers.get(member).path("points"), "pointCode");
+      for (var entry : content.componentRoles().entrySet()) {
+        var template = entry.getValue();
+        var row = current.get(template.pointCode().value());
+        if (row == null || !row.path("binding").isObject() || !string(row, "type").equals(template.type().toString())
+            || !string(row, "unit").equals(template.unit())) return false;
+        var binding = row.get("binding");
+        var input = new Point(member, entry.getKey().value(), string(row, "businessPointId"), string(binding, "deviceId"),
+            string(binding, "fieldPath"), string(row, "type"), string(row, "unit"), string(binding, "bindingRevision"),
+            decode(binding.path("stream").toString(), Stream.class), string(binding, "acquisitionPointId"));
+        var frozen = content.bindings().get(new Identity(member)).get(entry.getKey());
+        if (!matches(input, frozen.point(), frozen.stream())) return false;
+      }
     }
     return true;
   }
