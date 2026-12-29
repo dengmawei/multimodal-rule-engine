@@ -77,7 +77,7 @@ public final class SamplingRuntimeSessions {
                                  Supplier<SamplingChannel.Storage[]> channels, Supplier<EventDispatch.Approval[]> cutoffs,
                                  Supplier<AlarmDispatch.Approval[]> markers, Supplier<MeterDispatch.Approval[]> meterProofs,
                                  Supplier<PowerDispatch.Approval[]> approvals) {
-    this.power = new PowerDispatch(approvals, channels);
+    this.power = new PowerDispatch(approvals, channels, partitions);
     this.meterProofs = meterProofs;
     this.markers = markers;
     this.cutoffs = cutoffs;
@@ -185,7 +185,7 @@ public final class SamplingRuntimeSessions {
         || !control.grants().stream().allMatch(g -> gate.host().equals(g.worker()))) return false;
     try {
       return authorized(active) && planner.approved(candidate);
-    } catch (SecurityException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
+    } catch (SecurityException | RunStartException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
       return false;
     }
   }
@@ -361,8 +361,10 @@ public final class SamplingRuntimeSessions {
         // 未决答复只能按原派发重查。只读路径在固定 Worker 上也没有推进权限。
         var result = execute ? worker.advance(start) : worker.original(start);
         checkPower(start, start.digest());
-        var summary = PowerDispatch.summary(start, result, fields);
         verifyHeads(scope, start.host(), start.writers(), result.stages());
+        var integral = start.writers().get(1).authority();
+        var committed = partitions.committed(scope, start.host(), integral, PowerSettlement.frames(result));
+        var summary = PowerDispatch.summary(start, result, fields, committed::contains);
         require(live(active), "RUN_PREPARATION_EXPIRED");
         return summary;
       }
@@ -542,6 +544,10 @@ public final class SamplingRuntimeSessions {
     if (active == null || !start.digest().equals(digest) || !live(active)
         || !power.matches(active.scope(), start)) throw new SecurityException();
     for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    if (start.delivery() != null) {
+      var writer = start.writers().get(1);
+      partitions.checkDelivery(active.scope(), start.host(), writer.authority(), writer.deliveryEpoch(), digest);
+    }
     return new Reply(digest, null);
   }
 
@@ -609,14 +615,9 @@ public final class SamplingRuntimeSessions {
     var host = call.host();
     Authority owner = call.owner().authority();
     if (PowerPlan.RULE.equals(scope.rules())) {
-      if ("delivery".equals(operation) || !live(active) || !power.permits(scope, owner))
-        throw new SecurityException();
-      // 审计终点的原批只能登记计算和图内交接，不能借通用登记接口夹带外部目标。
-      if (call.frame() != null) {
-        active.candidate().compiled().partitions().requireFrame(call.frame());
-        if (call.frame().calculations().stream().flatMap(c -> c.results().stream()).anyMatch(r -> !r.targets().isEmpty()))
-          throw new SecurityException();
-      }
+      if (!live(active)) throw new SecurityException();
+      power.requireCallback(scope, owner, call.frame(), call.epoch(), call.bindings());
+      if (call.frame() != null) active.candidate().compiled().partitions().requireFrame(call.frame());
     }
     if ((call.frame() != null) != operation.equals("register") || (call.proof() != null) != operation.equals("settle")
         || (call.candidate() != null) != operation.equals("original")

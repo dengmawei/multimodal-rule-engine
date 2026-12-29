@@ -17,6 +17,7 @@ gewu.managed-runs.alarm-markers=[]
 # 截止仅在冻结日历有效期内按原分支时间签发，不能覆盖首次接管时刻。
 gewu.managed-runs.meter-progress=[]
 # Nacos 下发分钟功率独立通道，默认空数组拒绝接管。须绑定主体、原运行、四点快照、独占日志、额度、逐设备签发者及前缀证明。
+# 仅 HTTP_RECEIPT 新修订必须另配 delivery，含 graphId、graphRevision、target 和 endpointDigest。审计图禁止配置。
 gewu.managed-runs.power-channels=[]
 # Nacos 精确到租户、组织、服务、空间、主体和运行的限时操作范围，默认空拒绝所有访问，使用接口前必配。
 gewu.managed-runs.grants=[]

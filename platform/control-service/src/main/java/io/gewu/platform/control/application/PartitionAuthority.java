@@ -97,6 +97,24 @@ public final class PartitionAuthority {
     return Optional.of(attempt);
   }
 
+  /** 先核当前运行和分区，再按原帧摘要批量查交付依据。未决、缺行或异文均不能证明已提交。 */
+  Set<Boundary> committed(Scope scope, IdentityProof worker, Authority owner, Set<Boundary> requested) {
+    if (requested.isEmpty()) return Set.of();
+    var partition = owner.head().partition();
+    require(requested.size() <= 128 && requested.stream().allMatch(ref -> partition.equals(ref.partition())
+        && ref.ownerEpoch() == owner.ownerEpoch()), "PARTITION_DENIED");
+    var digests = requested.stream().map(ref -> ref.frameDigest().value()).toList();
+    return runs.withCurrent(scope, worker, owner, () -> {
+      var verified = new HashSet<Boundary>();
+      for (var row : mapper.originals(key(partition), digests)) {
+        var attempt = read(row.getBytes(UTF_8), Attempt.class);
+        require(attempt.outcome() == Outcome.COMMITTED && verified.add(attempt.candidate()), "ATTEMPT_MISMATCH");
+      }
+      require(requested.equals(verified), "POWER_COMMIT_UNPROVEN");
+      return Set.copyOf(verified);
+    });
+  }
+
   /** 仅接受事务已决定或隔离旧生产者后完整回读得到的原批结论。未知继续占用，不得释放。 */
   public void settle(Scope scope, IdentityProof worker, Authority owner, Lookup proof) {
     var ref = proof.requested();

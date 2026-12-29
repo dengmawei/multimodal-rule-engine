@@ -9,6 +9,7 @@ public interface RunTransferMapper {
   boolean pending(@Param("scope") Scope scope);
   String latest(@Param("partition") String partition);
   String original(@Param("partition") String partition, @Param("frame") String frame);
+  List<String> originals(@Param("partition") String partition, @Param("frames") List<String> frames);
   void register(@Param("scope") Scope scope, @Param("partition") String partition,
                 @Param("frame") String frame, @Param("body") String body);
   int settle(@Param("partition") String partition, @Param("frame") String frame,

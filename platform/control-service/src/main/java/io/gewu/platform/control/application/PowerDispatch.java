@@ -14,7 +14,13 @@ import static io.gewu.platform.control.domain.RunTransfer.require;
 /** 只接受授权目录签发的独立日志和逐设备来源证明。浏览器不能指定设备进度、日志或恢复结果。 */
 public final class PowerDispatch {
   public record Approval(String tenantId, String orgId, String serviceActor, String actorId, Route route,
-                         Map<String, String> deviceIssuers, List<Mark> marks, long expiresAtMillis) {
+                         Map<String, String> deviceIssuers, List<Mark> marks, long expiresAtMillis,
+                         Delivery delivery) {
+    public Approval(String tenantId, String orgId, String serviceActor, String actorId, Route route,
+                    Map<String, String> deviceIssuers, List<Mark> marks, long expiresAtMillis) {
+      this(tenantId, orgId, serviceActor, actorId, route, deviceIssuers, marks, expiresAtMillis, null);
+    }
+
     public Approval {
       List.of(new Identity(tenantId), new Identity(orgId), new Identity(serviceActor), new Identity(actorId), route);
       deviceIssuers = Map.copyOf(deviceIssuers);
@@ -25,16 +31,24 @@ public final class PowerDispatch {
     }
   }
 
-  /** 计算结果与目标效果独立。当前原图的审计终点不能证明目标已接收。 */
+  /** 计算确认与目标确认独立。只展示原事件对应的状态，内部帧、载荷摘要和回执正文不向浏览器投影。 */
+  public record Effect(String eventId, String effectId, String status) {}
   public record Summary(String requestId, String calculation, String delivery, long nextOffset,
-                        List<SamplingChannel.Stage> stages, List<String> values, long late) {}
+                        List<SamplingChannel.Stage> stages, List<String> values, long late, List<Effect> effects) {}
 
   private record Issued(Approval approval, Start start) {}
   private final Map<Scope, Issued> issued = new ConcurrentHashMap<>();
   private final Supplier<Approval[]> approvals;
   private final Supplier<SamplingChannel.Storage[]> other;
+  private final PartitionAuthority partitions;
 
   PowerDispatch(Supplier<Approval[]> approvals, Supplier<SamplingChannel.Storage[]> other) {
+    this(approvals, other, null);
+  }
+
+  PowerDispatch(Supplier<Approval[]> approvals, Supplier<SamplingChannel.Storage[]> other,
+                PartitionAuthority partitions) {
+    this.partitions = partitions;
     this.approvals = approvals;
     this.other = other;
   }
@@ -71,9 +85,21 @@ public final class PowerDispatch {
       return previous.start();
     }
 
+    var writers = new ArrayList<>(EventDispatch.writers(ready, state));
+    if (approval.delivery() != null) {
+      var integral = writers.get(1);
+      writers.set(1, new SamplingChannel.Writer(integral.origin(), integral.epoch(), integral.permit(),
+          integral.format(), integral.index(), state.revision()));
+    }
     var start = new Start(ready.worker().identity(), receipt, request.value(), approval.route(),
-        EventDispatch.writers(ready, state), approval.marks(), Math.min(until, approval.expiresAtMillis()));
+        writers, approval.marks(), Math.min(until, approval.expiresAtMillis()), approval.delivery());
     start.requireSource(ready.command(), ready.inputs().snapshot());
+    if (start.delivery() != null) {
+      // 仅显式推进可首次签租约。摘要覆盖原图、端点、逐设备证明、固定会话和交付代次。
+      var writer = writers.get(1);
+      partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(start.host(),
+          writer.deliveryEpoch(), start.until(), start.digest()));
+    }
     require(issued.putIfAbsent(scope, new Issued(approval, start)) == null, "CHANNEL_APPROVAL_CHANGED");
     return start;
   }
@@ -98,7 +124,27 @@ public final class PowerDispatch {
 
   void remove(Scope scope) { issued.remove(scope); }
 
+  void requireCallback(Scope scope, RuntimeCommit.Authority owner, RuntimeCommit frame,
+                       Long epoch, PackageDigest bindings) {
+    var row = issued.get(scope);
+    if (row == null || !permits(scope, owner)) throw new SecurityException();
+    var start = row.start();
+    var integral = start.writers().get(1);
+    if (epoch != null && (start.delivery() == null || !owner.head().partition().equals(integral.origin().partition())
+        || epoch != integral.deliveryEpoch() || !start.digest().equals(bindings))) throw new SecurityException();
+    if (frame != null) {
+      start.requireTargets(frame);
+      if (start.delivery() != null && owner.head().partition().equals(integral.origin().partition()))
+        partitions.checkDelivery(scope, start.host(), owner, integral.deliveryEpoch(), start.digest());
+    }
+  }
+
   static Summary summary(Start start, Result result, SampleResultPolicy fields) {
+    return summary(start, result, fields, ignored -> false);
+  }
+
+  static Summary summary(Start start, Result result, SampleResultPolicy fields,
+                         java.util.function.Predicate<RuntimeCommit.Boundary> committed) {
     var route = start.route();
     var expected = new HashMap<String, Mark>();
     for (var mark : start.marks()) expected.put(mark.member(), mark);
@@ -114,8 +160,12 @@ public final class PowerDispatch {
     require(count > start.marks().size() && count <= route.maxRecords() + start.marks().size()
         && result.stages().stream().allMatch(row -> row.next() == count && row.head().commitSeq() == count),
         "POWER_PREFIX_MISMATCH");
-    return new Summary(start.requestId(), "COMMITTED", "NOT_DELIVERED", result.nextOffset(),
+    var effects = PowerSettlement.verify(start, result, committed);
+    var delivery = effects.isEmpty() ? "NOT_DELIVERED"
+        : effects.stream().anyMatch(e -> "UNKNOWN".equals(e.status())) ? "UNKNOWN"
+        : effects.stream().allMatch(e -> "ACKNOWLEDGED".equals(e.status())) ? "DELIVERED" : "PENDING";
+    return new Summary(start.requestId(), "COMMITTED", delivery, result.nextOffset(),
         result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
-        result.values().stream().map(fields::projectPayload).toList(), result.late());
+        result.values().stream().map(fields::projectPayload).toList(), result.late(), effects);
   }
 }
