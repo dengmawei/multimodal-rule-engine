@@ -1,5 +1,6 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.MeterChannel;
@@ -124,6 +125,22 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
   @Override public EventChannel.Result advance(EventChannel.Start start) {
     return exchange("POST", "/internal/worker/event/advance", WorkerPreparationCodec.write(start),
         EventChannel.Result.class);
+  }
+
+  @Override public SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingChannel.Action action) {
+    return exchange("POST", "/internal/worker/runtime/resident/" + action.name(),
+        WorkerPreparationCodec.write(start), SamplingChannel.ResidentReceipt.class);
+  }
+
+  @Override public io.gewu.platform.plan.SamplingChannel.Result completed(io.gewu.platform.plan.SamplingChannel.Start start) {
+    try {
+      return exchange("POST", "/internal/worker/runtime/completed", WorkerPreparationCodec.write(start),
+          io.gewu.platform.plan.SamplingChannel.Result.class);
+    } catch (RunStartException failure) {
+      if (failure.status() == 409 && "CHANNEL_RESULT_UNKNOWN".equals(failure.code()))
+        throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+      throw failure;
+    }
   }
 
   @Override public io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {

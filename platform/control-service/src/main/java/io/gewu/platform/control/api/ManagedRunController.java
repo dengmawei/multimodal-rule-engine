@@ -2,6 +2,7 @@ package io.gewu.platform.control.api;
 
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.ManagedRunCommands;
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.RunTransfer.*;
@@ -48,6 +49,44 @@ public final class ManagedRunController {
     var bearer = caller(space, request);
     empty(request);
     return reply(200, commands.channel(bearer, scope(space, rule, run), false));
+  }
+
+  /** 段号仅选择原运行的下一次有界接管，客户端不能指定来源、游标、额度或写者。 */
+  @RequestMapping(path="/channel/segments/{number:[1-9][0-9]*}", method={RequestMethod.POST, RequestMethod.GET})
+  public ResponseEntity<?> segment(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, @PathVariable long number, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), "POST".equals(request.getMethod()), number));
+  }
+
+  /** 启动与就绪分开，查询不触发启动、续领或外发。 */
+  @RequestMapping(path="/channel/resident", method={RequestMethod.POST, RequestMethod.GET})
+  public ResponseEntity<?> resident(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    var action = "POST".equals(request.getMethod()) ? SamplingChannel.Action.START : SamplingChannel.Action.READ;
+    return reply(200, commands.resident(bearer, scope(space, rule, run), action, 1L));
+  }
+
+  /** 与常驻读回共用原主体、样本和原修订授权。客户端不得提交时间、来源或位点。 */
+  @GetMapping("/channel/resident/validity")
+  public ResponseEntity<?> validity(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.resident(bearer, scope(space, rule, run), SamplingChannel.Action.VALIDITY, 1L));
+  }
+
+  @PostMapping("/channel/resident/{action:quiesce|reopen}/{generation:[1-9][0-9]*}")
+  public ResponseEntity<?> rotate(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, @PathVariable String action, @PathVariable long generation,
+      HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.resident(bearer, scope(space, rule, run),
+        "quiesce".equals(action) ? SamplingChannel.Action.QUIESCE : SamplingChannel.Action.REOPEN, generation));
   }
 
   @GetMapping("/commands/{requestId}")

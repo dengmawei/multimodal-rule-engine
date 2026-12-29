@@ -1,5 +1,6 @@
 package io.gewu.platform.control.application;
 
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.plan.AlarmChannel;
@@ -51,6 +52,13 @@ public interface WorkerPreparationAuthority {
   }
   default EventChannel.Result advance(EventChannel.Start start) {
     throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingChannel.Action action) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
+  }
+
+  default io.gewu.platform.plan.SamplingChannel.Result completed(io.gewu.platform.plan.SamplingChannel.Start start) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
   }
   default io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {
     throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");

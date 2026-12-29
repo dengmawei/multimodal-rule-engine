@@ -58,8 +58,13 @@ public final class RuntimeControlClient implements RuntimeAccess.Control {
     try {
       return send(operation, WorkerPreparationCodec.write(call));
     } finally {
-      SamplingCost.callback(System.nanoTime() - started);
+      SamplingCost.callback(operation, System.nanoTime() - started);
     }
+  }
+
+  @Override public void segment(io.gewu.platform.plan.SamplingChannel.Start start) {
+    if (!host.equals(start.host())) throw new SecurityException("WORKER_SESSION_CHANGED");
+    send("segment", WorkerPreparationCodec.write(start));
   }
 
   @Override public void event(io.gewu.platform.plan.EventChannel.Start start) {

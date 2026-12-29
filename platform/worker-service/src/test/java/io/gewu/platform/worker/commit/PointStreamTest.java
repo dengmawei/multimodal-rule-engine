@@ -42,8 +42,11 @@ class PointStreamTest {
 
   /** 预置输出正文，独立指定原时间和触发位置。真实算子包的正文另在 OutputBranchesIT 校验。 */
   static Step sample(long position, long offset, long seconds, String value) {
+    return sample(position, offset, seconds, value, id("result-" + offset));
+  }
+
+  static Step sample(long position, long offset, long seconds, String value, Identity output) {
     var trigger = new Trigger(id("pumps"), 0, offset, id("sample"), KEY.assetId());
-    var output = id("result-" + offset);
     var kind = value == null ? "INVALIDATED" : "VALUE";
     var event = PlanningFingerprint.of("publication-point-v1",
         List.of(output, BINDING.node(), BINDING.target(), BINDING.revision(), kind));
@@ -129,6 +132,40 @@ class PointStreamTest {
       assertEquals(22, journal.head().nextPosition());
       assertEquals(State.EXPIRED, stream.initialize(KEY, READER, journal.head(), at(100)).state());
       append(journal, 1, sample(22, 103, 15, "25"));
+      assertEquals(3, stream.read(KEY, READER, journal.head(), 0, 10).head());
+    }
+  }
+
+  @Test void lateOriginalNeedsCommittedTimerOwnDeadlineAndWriteAccess() {
+    var log = new InMemoryJournal();
+    var gate = new Gate();
+    var input = sample(21, 102, 11, "30");
+    var late = PointStream.late(input, 26000);
+    try (var journal = log.open(START, VERSION, permit(1))) {
+      var stream = journal.trackPoints(permit(1), List.of(BINDING), gate, 32, true);
+      append(journal, 1, sample(20, 101, 10, "25"));
+      assertThrows(IllegalArgumentException.class, () -> append(journal, 1, late));
+      append(journal, 1, stream.due(at(25)).orElseThrow());
+      assertThrows(IllegalArgumentException.class, () -> append(journal, 1, PointStream.late(input, 25999)));
+      for (long invalid : List.of(9L, 10L, 25L))
+        assertThrows(IllegalArgumentException.class, () -> append(journal, 1,
+            PointStream.late(sample(21, 102, invalid, "30"), 40000)));
+      gate.writable = false;
+      assertThrows(SecurityException.class, () -> append(journal, 1, late));
+      gate.writable = true;
+      var batch = append(journal, 1, late);
+      assertEquals(Outcome.COMMITTED, journal.submit(batch).outcome());
+      assertEquals(2, stream.initialize(KEY, READER, journal.head(), at(26)).startAfter());
+      assertTrue(stream.due(at(100)).isEmpty());
+    }
+    try (var journal = log.open(START, VERSION, permit(2))) {
+      var stream = journal.trackPoints(permit(2), List.of(BINDING), gate, 32, true);
+      assertEquals(State.EXPIRED, stream.initialize(KEY, READER, journal.head(), at(26)).state());
+      var conflict = assertThrows(IllegalArgumentException.class,
+          () -> append(journal, 2, sample(22, 102, 11, "31")));
+      assertEquals("POINT_EVENT_CONFLICT", conflict.getMessage());
+      append(journal, 2, sample(22, 103, 27, "32"));
+      assertEquals("32", stream.initialize(KEY, READER, journal.head(), at(28)).value());
       assertEquals(3, stream.read(KEY, READER, journal.head(), 0, 10).head());
     }
   }

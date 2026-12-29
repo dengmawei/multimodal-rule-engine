@@ -59,7 +59,7 @@ final class SamplingLive {
           if (node.role() != ExecutionPlan.Role.SINK || writer.deliveryEpoch() <= 0
               || node.writes().stream().noneMatch(w -> row.target().equals(w.resourceId())
                   && row.revision().equals(w.bindingRevision()))) throw missing();
-          partitions.checkDelivery(scope, start.host(), authority, writer.deliveryEpoch(), start.binding(writer));
+          partitions.checkDelivery(scope, start.host(), authority, start.deliveryEpoch(writer), start.binding(writer));
           destinations.add(new StageProgress.Destination(row.target(), row.revision(), lag,
               row.inFlight(), row.unknown(), row.confirmed()));
         }

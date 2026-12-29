@@ -25,6 +25,10 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
     }
 
     /** 只认控制端核实的整份接管计划，只有分区许可不能推进截止。 */
+    default void segment(io.gewu.platform.plan.SamplingChannel.Start start) {
+      throw new SecurityException("CHANNEL_APPROVAL_REQUIRED");
+    }
+
     default void event(io.gewu.platform.plan.EventChannel.Start start) {
       throw new SecurityException("EVENT_CONTROL_REQUIRED");
     }

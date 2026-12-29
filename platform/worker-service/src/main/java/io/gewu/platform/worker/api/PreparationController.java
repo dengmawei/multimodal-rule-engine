@@ -24,6 +24,7 @@ import io.gewu.platform.worker.host.PackageMaterialClient;
 import io.gewu.platform.worker.host.RuntimeSamplingSession;
 import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.PowerChannel;
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.plan.AlarmChannel;
 import io.gewu.platform.plan.EventChannel;
 import io.gewu.platform.worker.host.SamplingReservation.*;
@@ -275,6 +276,23 @@ public final class PreparationController {
     return reply(200, session().observe(start));
   }
 
+  /** 内部带原件的查证沿用受保护的 JSON RPC，绝不转入执行入口。 */
+  @PostMapping(path="/runtime/completed", consumes="application/json")
+  public ResponseEntity<?> completed(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    if (channel.isEmpty()) throw new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409);
+    return reply(200, session().completed(start)
+        .orElseThrow(() -> new ProtocolFailure("CHANNEL_RESULT_UNKNOWN", 409)));
+  }
+
+  @PostMapping(path="/runtime/resident/{action}", consumes="application/json")
+  public ResponseEntity<?> resident(HttpServletRequest request, @PathVariable SamplingChannel.Action action)
+      throws Exception {
+    var start = readAsync(request, SamplingChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    return reply(200, session().resident(start, local, action));
+  }
+
   @PostMapping(path="/runtime/advance", consumes="application/json")
   public ResponseEntity<?> advance(HttpServletRequest request) throws Exception {
     var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
@@ -450,6 +468,7 @@ public final class PreparationController {
     if (error instanceof IllegalArgumentException || error instanceof JacksonException)
       return reply(400,Map.of("code","WORKER_REQUEST_INVALID"));
     if (error instanceof IllegalStateException && error.getMessage()!=null && Set.of("WORKER_COMMAND_CONFLICT","WORKER_SESSION_CHANGED",
+        "CHANNEL_GENERATION_CONFLICT","CHANNEL_NOT_STOPPED","WORKER_RUNTIME_DRAINING",
         "WORKER_RUNTIME_CAPACITY","WORKER_RUNTIME_REQUIRED","WORKER_RUNTIME_RELEASED",
         "INCOMPLETE_RESTORE_GROUP","RECOVERY_BASE_MISMATCH",
         "WORKER_COMMAND_CAPACITY","WORKER_OPERATORS_NOT_PREPARED","WORKER_ROUND_TARGET_MISMATCH","WORKER_ROUND_CONFLICT",

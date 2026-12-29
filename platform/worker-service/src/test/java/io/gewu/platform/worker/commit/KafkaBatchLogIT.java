@@ -77,6 +77,10 @@ public class KafkaBatchLogIT {
             new TopicPartition(topic, 0));
       }
       trace.add("Kafka 4.1.2 broker=" + broker.port + " controller=" + broker.controller + " " + binding);
+      var missing = new Binding(binding.clusterId(), binding.topicId(), new TopicPartition(topic, 1));
+      assertEquals("JOURNAL_REPLACED", assertThrows(IllegalStateException.class,
+          () -> KafkaBatchLog.open(settings, missing, START, VERSION, permit(1), new JournalSamples.Access()))
+          .getMessage());
       var replaced = new Binding(binding.clusterId(), Uuid.randomUuid(), binding.log());
       var rejected = assertThrows(IllegalStateException.class,
           () -> KafkaBatchLog.open(settings, replaced, START, VERSION, permit(1), new JournalSamples.Access()));
