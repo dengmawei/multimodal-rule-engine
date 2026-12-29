@@ -207,7 +207,7 @@ const canPlan=computed(()=>writable.value&&props.active&&!state.value.pending&&!
 
 // 生成表单和切换完整策略都先校验候选原文。只有当前草稿、目录和授权仍匹配，才进入同一条撤销历史。
 async function scenarioChange(request=null,changes=null){
-  if(changes&&Object.hasOwn(changes,'source')&&draft.value.editor.scenarioPlan?.selection.kind==='WINDOW')return;
+  if(changes&&Object.hasOwn(changes,'source')&&fromService({nodeId:'source'}))return;
   if(!canPlan.value||scenarioBusy.value||state.value.analyzing||request&&state.value.dirty)return;
   const snapshot=draft.value,page=navigation,analysis=currentAnalysis.value;
   const current=()=>canPlan.value&&draft.value===snapshot&&navigation===page&&analysis===currentAnalysis.value;
@@ -220,7 +220,12 @@ async function scenarioChange(request=null,changes=null){
       if(items.some(item=>!item))throw new Error('未找到可用的精确算子包');
       if(!await confirmPackages(items)||!current())return;
       const result=await api.generate(snapshot.graphId,request);
-      if(!result.change)throw new Error(result.diagnostics.map(d=>[d.code,d.nodeId,d.fieldPath].join(' ')).join('、'));
+      // 缺绑时服务仍可能返回不带来源的候选图。保留原画布与表单，避免用户必须先保存错误图才能修正。
+      if(!result.change||result.diagnostics.some(d=>d.severity==='ERROR')){
+        const details=result.diagnostics.map(d=>[diagnosticLabels[d.code],d.code,d.nodeId,d.portId,d.fieldPath]
+          .filter(Boolean).join(' '));
+        throw new Error('未替换画布，请核对机组 '+request.selection.groupId+' 的绑定和范围。'+details.join('、'));
+      }
       change=result.change;
     }else{
       change={graph:patchConfigs(snapshot.graph,changes)};
@@ -236,7 +241,7 @@ async function scenarioChange(request=null,changes=null){
       }
     }
     const scope=(change.editor??snapshot.editor).scenarioPlan;
-    if(!current()||change.graph.nodes.some(n=>!managedSource(scope,n)&&!exactPackage(n)))throw new Error('STALE_NODE_CONFIG');
+    if(!current()||change.graph.nodes.some(n=>!managedSource(scope,n)&&!catalogBinding(n)))throw new Error('STALE_NODE_CONFIG');
     if(edit(change,true,true)){
       if(request){selected.value='';config.value?.close();pendingPort.value=null;}
       explicitPreview();
@@ -329,7 +334,11 @@ const diagnosticLabels={
   SCENARIO_TRIAL_SOURCE_MISMATCH:'来源包或配置已变化，请重新核对机组和授权。',
   SCENARIO_TRIAL_PARTITIONS_REQUIRED:'审计终端已保留，尚需核对分区和隔离材料。',
   SCENARIO_TRIAL_CHAIN_UNSUPPORTED:'当前试算宿主不支持完整告警计数链，保留映射和计数。',
-  SCENARIO_TERMINAL_INVALID:'同窗汇总需要唯一的审计终端。',
+  SCENARIO_TERMINAL_INVALID:'请核对场景审计终端，班报和日报各需一个终端。',
+  POINT_MISSING:'成员缺少测点绑定，请核对点码或在业务资产中补绑。',
+  POINT_TYPE_OR_UNIT_MISMATCH:'测点类型或单位不符，请按角色要求重选。',
+  SAMPLING_SNAPSHOT_MISMATCH:'授权快照与成员或测点不符，请重新选择。',
+  CALENDAR_VERSION_MISSING:'当前机组未取得已发布的日历，请先核对日历继承。',
   BRANCH_TIME_INVALID:'分支时间需核对',
   TRUSTED_PROGRESS_REQUIRED:'来源无法证明进度，请核对输入或改选按截止已收。',
   FIELD_REFERENCE_INVALID:'原字段或单位已变化，请重新选择。',
@@ -381,8 +390,9 @@ function titleOf(node){
   return name+' · '+node.nodeId.slice(0,length);
 }
 const fromService=node=>managedSource(draft.value?.editor.scenarioPlan,node);
-const exactPackage=node=>!fromService(node)&&props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
+const catalogBinding=node=>props.catalog.find(item=>sameBinding(node,item)&&item.state==='AVAILABLE'
   &&item.selection!=='PENDING_REVIEW');
+const exactPackage=node=>!fromService(node)&&catalogBinding(node);
 const analysisNode=node=>resolvedNode(node,state.value.analysis);
 
 // 草稿协议仅保存摘要、类型、代次。精确命中过的版本在本次打开期间保留，刷新目录不能改写原引用。
@@ -546,7 +556,9 @@ const missingAlarmEdge=computed(()=>draft.value?.editor.scenarioPlan?.selection.
   ?alarmRepair(graph.value,currentAnalysis.value):null);
 function restoreAlarmEdge(issue){
   if(!issue||issue!==missingAlarmEdge.value||!alarmWritable.value||scenarioBusy.value||state.value.analyzing
-    ||graph.value.nodes.some(n=>restriction(exactPackage(n))))return;
+    ||graph.value.nodes.some(n=>fromService(n)
+      ?!resolvedNode(n,currentAnalysis.value)?.validationAttempt
+      :restriction(exactPackage(n))))return;
   pendingPort.value=null;
   if(changeGraph({edges:issue.edges}))explicitPreview();
 }
@@ -1032,7 +1044,8 @@ onBeforeUnmount(()=>editor.discardPreview());
       </div>
     </div>
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
-      :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
+      :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
+      :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
     <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
@@ -1131,7 +1144,7 @@ onBeforeUnmount(()=>editor.discardPreview());
             <BranchTimeForm v-if="selectedTime" :context="selectedTime" :value="selectedConfig.branchTime"
               :writable="editable" :title-of="titleOf" :graph="graph" @locate="locate" @apply="panel.apply({branchTime:$event})"/>
             <p v-else-if="selectedConfig.branchTime" class="approval-hint">保留原分支时间，待当前修订确认能力。</p>
-            <template v-if="!view||view==='business'||view==='canvas'">
+            <template v-if="!fromService(selectedNode)&&(!view||view==='business'||view==='canvas')">
               <slot name="window" v-bind="panel"/>
               <slot name="alarm" v-bind="panel" :repair="missingAlarmEdge" :restore-edge="restoreAlarmEdge"
                 :ready="alarmWritable&&!scenarioBusy&&!state.analyzing"/>
@@ -1163,7 +1176,7 @@ onBeforeUnmount(()=>editor.discardPreview());
           </template>
           <button v-if="selectedNode.operatorType==='gewu.point.input'" :disabled="!writable || !!state.saving || state.pending || !inputConfig?.snapshot"
             @click="repairInput(selectedNode)">核对成员与补绑</button>
-          <p v-if="fromService(selectedNode)" class="notice">窗口来源由工作台管理，预检和保存时重新核权。</p>
+          <p v-if="fromService(selectedNode)" class="notice">场景来源由工作台管理，预检和保存时重新核权。</p>
           <p v-else-if="!exactPackage(selectedNode)" class="notice">原算子不可用。请刷新目录，或在高级设置中重新绑定。</p>
           <div v-if="inherited.length" class="field-list" aria-label="字段继承">
             <h3>字段继承</h3>

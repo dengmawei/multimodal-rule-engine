@@ -28,6 +28,25 @@ export function checkScope(scope){
   return scope;
 }
 
+// 与工作台的场景入口对应。压差和实时均温也有名为 source 的节点，但包由用户选择。
+const attachments={
+  WINDOW:{input:'window',outputs:['equal'],nodes:3},
+  METER:{input:'delta',outputs:['shift','day'],nodes:4},
+  ALARM:{input:'condition',outputs:['count'],nodes:5}
+};
+
+// 来源只能连接指定入口。计量两条支路必须各自持有审计终端，终端顺序不影响语义。
+export function validAttachment(kind,graph){
+  const spec=attachments[kind];
+  if(!spec||graph.nodes.length!==spec.nodes||graph.terminals?.length!==spec.outputs.length)return false;
+  const ids=new Set(graph.nodes.map(n=>n.nodeId));
+  if(ids.size!==spec.nodes||!ids.has('source')||!ids.has(spec.input))return false;
+  const links=graph.edges.filter(e=>e.from.nodeId==='source'||e.to.nodeId==='source'||e.to.nodeId===spec.input);
+  return links.length===1&&same(links[0],{edgeId:spec.input+'.in',from:{nodeId:'source',portId:'out'},
+    to:{nodeId:spec.input,portId:'in'}})&&spec.outputs.every(nodeId=>ids.has(nodeId)&&
+      graph.terminals.some(t=>same(t,{nodeId,portId:'out',mode:'DISCARD_AUDITED'})));
+}
+
 export function checkGenerated(result,input,graphDocument){
   exactFields(result,['edit','diagnostics']);
   requireValue(Array.isArray(result.diagnostics));
@@ -37,20 +56,26 @@ export function checkGenerated(result,input,graphDocument){
   exactFields(edit,['saveId','expectedRevision','title','graphJson','editorStateJson']);
   requireValue(['saveId','expectedRevision','title'].every(k=>edit[k]===input[k]));
   const editor=JSON.parse(edit.editorStateJson),graph=graphDocument(JSON.parse(edit.graphJson));
+  requireValue(Object.hasOwn(editor,'scenarioPlan')&&Object.keys(editor).length===1);
   const scope=checkScope(editor.scenarioPlan);
   requireValue(same(scope.selection,input.selection)&&scope.editSequence===0&&!scope.targets.length);
-  // 来源只由工作台选取，客户端请求没有它的包引用。必须与原边、唯一审计终端一起保留。
-  const attached=input.selection.kind==='WINDOW'&&graph.nodes.some(n=>n.nodeId==='source');
-  if(attached){
-    const expected={edgeId:'window.in',from:{nodeId:'source',portId:'out'},to:{nodeId:'window',portId:'in'}};
-    requireValue(graph.nodes.length===3&&graph.edges.some(edge=>same(edge,expected))
-      &&same(graph.terminals,[{nodeId:'equal',portId:'out',mode:'DISCARD_AUDITED'}]));
-  }else requireValue(!graph.terminals.length);
+  const attached=graph.nodes.some(n=>managedSource(scope,n));
+  requireValue(attached?validAttachment(input.selection.kind,graph):!graph.terminals.length);
   requireValue(new Set(graph.nodes.map(n=>n.nodeId)).size===graph.nodes.length);
   for(const node of graph.nodes){
     if(attached&&node.nodeId==='source')continue;
     const pin=input.packages[node.operatorType];
     requireValue(pin&&pin.catalogGeneration===node.catalogGeneration&&pin.packageDigest===node.packageDigest);
+    // 换组后的实际算子配置也必须指向新范围。只核对现场标识，保留服务返回的参数原文。
+    const {selection,calendar}=scope;
+    if(selection.kind==='METER'){
+      const config=configForPage(node.configJson);
+      requireValue(calendar&&config.spaceId===calendar.spaceId&&config.scopeId===selection.scopeId&&
+        config.scopeVersion===selection.scopeVersion);
+      if(node.nodeId!=='delta')requireValue(config.calendarId===calendar.resourceId&&
+        config.calendarVersion===calendar.publishedVersion);
+    }
+    if(node.operatorType==='asset.input')requireValue(configForPage(node.configJson).snapshot===selection.groupId);
   }
   return {...result,change:{editor,graph}};
 }
@@ -109,7 +134,7 @@ export function patchConfigs(graph,changes){
 }
 
 export function managedSource(scope,node){
-  return scope?.selection.kind==='WINDOW'&&node?.nodeId==='source';
+  return node?.nodeId==='source'&&Object.hasOwn(attachments,scope?.selection.kind);
 }
 
 export function strictNodes(graph){

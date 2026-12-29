@@ -1,10 +1,13 @@
 <script setup>
 import {computed,ref,shallowRef,watch} from 'vue';
-import {scenarios} from './scenario-plan.js';
+import {scenarios,managedSource} from './scenario-plan.js';
 import {configForPage} from './configuration-wire.js';
 
-const props=defineProps({state:Object,api:Object,packages:{type:/** @type {import('vue').PropType<Array<{operatorType:string,packageDigest:string,catalogGeneration:string,packageVersion:string}>>} */(Array),required:true},writable:Boolean,busy:Boolean});
-const emit=defineEmits(['generate','policy','locate','patch']);
+const props=defineProps({state:Object,api:Object,
+  packages:{type:/** @type {import('vue').PropType<Array<{operatorType:string,packageDigest:string,catalogGeneration:string,packageVersion:string}>>} */(Array),required:true},
+  directory:{type:/** @type {import('vue').PropType<Array<{graphId:string,title:string,revision:string,analysisState:string}>>} */(Array),required:true},
+  more:Boolean,listing:Boolean,writable:Boolean,busy:Boolean});
+const emit=defineEmits(['generate','policy','locate','patch','more']);
 const draft=computed(()=>props.state.draft);
 const plan=computed(()=>draft.value.editor.scenarioPlan);
 const projection=computed(()=>props.state.analysisCurrent?props.state.scenario:null);
@@ -18,7 +21,14 @@ const picked=type=>choices(type).find(item=>key(item)===pins.value[type]);
 const multi=computed(()=>['PRESSURE','REALTIME'].includes(kind.value));
 const meter=computed(()=>kind.value==='METER');
 const blocked=computed(()=>!props.writable||props.busy||props.state.pending||props.state.saving||props.state.conflict);
-const attachment=computed(()=>plan.value?.selection.kind==='WINDOW'&&draft.value.graph.nodes.some(n=>n.nodeId==='source'));
+const attachment=computed(()=>draft.value.graph.nodes.some(n=>managedSource(plan.value,n)));
+const templates=computed(()=>props.directory.filter(row=>row.graphId!==draft.value.graphId&&row.revision!=='0'&&row.analysisState==='PARTIAL'));
+const templateId=ref(''),templateError=ref(''),reference=shallowRef(null);
+const templateKey=row=>row.graphId+'/'+row.revision;
+const selectedTemplate=computed(()=>templates.value.find(row=>templateKey(row)===templateId.value));
+const ready=computed(()=>!!form.value&&types.value.every(picked)&&!!group.value&&
+  Object.keys(form.value.roles).every(role=>roles.value[role])&&(!meter.value||!!scope.value&&!!version.value)&&
+  (!multi.value||!!snapshot.value)&&(!templateId.value||!!reference.value&&reference.value.group!==group.value));
 const timing=computed(()=>{
   if(!plan.value)return [];
   const fields=[];
@@ -57,6 +67,13 @@ const policies=computed(()=>{
   });
 });
 
+// 现场引用只属于当前组。即使改回原机组也要求重新填写，不能从上一次输入恢复授权快照。
+function clearBindings(){
+  roles.value=Object.fromEntries(Object.keys(form.value?.roles??{}).map(role=>[role,'']));
+  snapshot.value='';scope.value='';version.value='';
+}
+watch(group,(_,before)=>{if(before)clearBindings();},{flush:'sync'});
+
 function reset(){
   const previous=plan.value?.selection;
   const base=previous?.kind===kind.value?previous:null;
@@ -69,10 +86,33 @@ function reset(){
     if(items.length===1)pins.value[type]=key(items[0]);
   }
 }
-watch(kind,reset);
-watch(draft,()=>{open.value=false;});
+watch(kind,()=>{templateId.value='';reset();});
+watch([draft,()=>props.writable],()=>{open.value=false;templateId.value='';});
+
+// 新图只引用同空间已保存的精确修订。回读仅用于核对场景，参数重建、资产授权和目标清空均由工作台执行。
+watch([templateId,selectedTemplate],async([id,row],_,onCleanup)=>{
+  let current=true;
+  onCleanup(()=>{current=false;});
+  reference.value=null;templateError.value='';
+  if(!id){reset();return;}
+  group.value='';clearBindings();
+  if(!row){templateError.value='目录中的原规则已变化，请重新选择。';return;}
+  const {graphId,revision}=row;
+  try{
+    const saved=await props.api.get(graphId,revision);
+    if(!current)return;
+    const selection=saved.editor.scenarioPlan?.selection;
+    if(saved.analysis.status!=='PARTIAL'||selection?.kind!==kind.value){
+      templateError.value='请选择与当前业务场景一致的已保存规则。';return;
+    }
+    reference.value={graphId,revision,group:selection.groupId};
+  }catch(error){
+    if(current)templateError.value=error.status===403?'无权读取所选规则。':'无法核对原规则修订，请重新选择。';
+  }
+});
 async function toggle(){
   open.value=!open.value;
+  templateId.value='';
   if(!open.value)return;
   kind.value=plan.value?.selection.kind??'WINDOW';
   failure.value='';loading.value=true;
@@ -82,14 +122,15 @@ async function toggle(){
 }
 
 function generate(){
-  if(blocked.value||props.state.dirty||!types.value.every(picked))return;
+  if(blocked.value||props.state.dirty||!ready.value)return;
   const packages=Object.fromEntries(types.value.map(type=>{
     const {packageDigest,catalogGeneration}=picked(type);
     return [type,{packageDigest,catalogGeneration}];
   }));
   const {graphId,revision,title}=draft.value;
   emit('generate',{expectedRevision:revision,saveId:crypto.randomUUID(),title,packages,
-    template:plan.value?.selection.kind===kind.value?{graphId,revision}:null,
+    template:plan.value?.selection.kind===kind.value?{graphId,revision}:
+      reference.value?{graphId:reference.value.graphId,revision:reference.value.revision}:null,
     selection:{kind:kind.value,groupId:group.value,roles:{...roles.value},snapshotDigest:multi.value?snapshot.value:null,
       scopeId:meter.value?scope.value:null,scopeVersion:meter.value?version.value:null}});
 }
@@ -108,7 +149,8 @@ function generate(){
     </div>
     <p v-if="plan" class="warning">
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
-      <template v-if="attachment">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
+      <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
+      <template v-else-if="attachment">已附工作台来源和审计终端，预检不授予整图试算或运行权限。</template>
       <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="plan.selection.kind==='ALARM'">当前隔离宿主不支持完整告警计数链。</template>
     </p>
@@ -116,10 +158,21 @@ function generate(){
       <p v-if="failure" role="alert">{{failure}}</p>
       <form v-if="forms&&!loading" aria-label="场景表单" @submit.prevent="generate">
         <p v-if="state.dirty">先保存草稿再更换场景或机组。</p>
-        <p v-else-if="draft.graph.nodes.length">生成后替换画布并清空布局与目标。同场景沿用原修订参数，可撤销。</p>
+        <p v-else-if="draft.graph.nodes.length">生成后替换画布并清空布局与目标。同场景沿用原修订参数，可撤销。要保留原图，请新建规则后选择参数模板。</p>
+        <p v-if="templateError" role="alert">{{templateError}}</p>
+        <p v-else-if="reference">原组 {{reference.group}} · 修订 {{reference.revision}}。只沿用场景参数，请为新组重新填写点码、范围并配置结果目标。</p>
+        <p v-else-if="templateId" role="status">正在核对原规则修订…</p>
         <fieldset :disabled="!!blocked||state.dirty">
           <label>业务场景<select v-model="kind"><option v-for="(_,id) in forms" :key="id" :value="id">{{scenarios[id]}}</option></select></label>
+          <template v-if="!plan">
+            <label>参数模板<select v-model="templateId">
+              <option value="">使用内置参数</option>
+              <option v-for="row in templates" :key="templateKey(row)" :value="templateKey(row)">{{row.title}} · {{row.graphId}} · R{{row.revision}}</option>
+            </select></label>
+            <button v-if="more" type="button" class="text-button" :disabled="listing" @click="emit('more')">加载更多规则</button>
+          </template>
           <label>机组 ID<input required v-model.trim="group" maxlength="128"></label>
+          <small v-if="reference&&group===reference.group" class="warning">请选择与原组不同的机组。</small>
           <label v-for="(unit,role) in form?.roles" :key="role">{{role}} 点码 · {{unit}}
             <input required v-model.trim="roles[role]" maxlength="128"></label>
           <label v-if="multi">授权快照摘要<input required v-model.trim="snapshot" pattern="sha256:[0-9a-f]{64}"></label>
@@ -135,7 +188,7 @@ function generate(){
             </select>
             <small v-if="!choices(type).length" class="warning">未加载可用包，请检查目录及权限。</small>
           </label>
-          <button class="secondary" :disabled="!form||!types.every(picked)">{{draft.graph.nodes.length?'替换画布并预检':'生成并预检'}}</button>
+          <button class="secondary" :disabled="!ready">{{draft.graph.nodes.length?'替换画布并预检':'生成并预检'}}</button>
         </fieldset>
       </form>
     </template>
