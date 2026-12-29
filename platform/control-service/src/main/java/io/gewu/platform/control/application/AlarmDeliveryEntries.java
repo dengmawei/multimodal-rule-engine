@@ -6,6 +6,8 @@ import io.gewu.platform.control.application.PartitionAuthority.Attempt;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import io.gewu.platform.control.persistence.RunTransferMapper.AlarmEntry;
 import io.gewu.platform.json.RuntimeIdentities;
+import io.gewu.platform.plan.AlarmChannel.Start;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
 import static io.gewu.platform.control.client.ControlJson.*;
 import static io.gewu.platform.control.domain.RunTransfer.require;
@@ -16,7 +18,12 @@ final class AlarmDeliveryEntries {
   private static final int PAGE = 128;
   private static final String BROKEN = "ALARM_DETAIL_MISMATCH";
 
-  record Prefix(long entries, long committed, PackageDigest digest) {
+  record Prefix(long entries, long committed, PackageDigest digest,
+                @JsonInclude(JsonInclude.Include.NON_NULL) String evidenceFormat) {
+    Prefix(long entries, long committed, PackageDigest digest) {
+      this(entries, committed, digest, null);
+    }
+
     Prefix append(AlarmEntry row) {
       require(row.entryNo() == Math.incrementExact(entries), BROKEN);
       long next = committed;
@@ -24,12 +31,14 @@ final class AlarmDeliveryEntries {
         next = Math.incrementExact(next);
         require(Objects.equals(row.deliverySeq(), next), BROKEN);
       }
-      return new Prefix(row.entryNo(), next, hash(digest.value() + write(row)));
+      // 首次追加证据才切换格式。旧控制端会拒绝未知头字段，不能将未决投影成未发送。
+      return new Prefix(row.entryNo(), next, hash(digest.value() + write(row)),
+          row.revisionNo() >= 3 ? "alarm-lines-v1" : evidenceFormat);
     }
   }
 
-  private record Payload(Boundary frame, int calculation, int result, BusinessKey key,
-                         Identity sample, Identity trigger, Result output, Identity outputId, Identity effectId) {
+  record Payload(Boundary frame, int calculation, int result, BusinessKey key,
+                 Identity sample, Identity trigger, Result output, Identity outputId, Identity effectId) {
     String business() { return output.targets().get(0).payloadRef().value(); }
     String envelope() { return hash(output.resultKey().value()).value(); }
   }
@@ -44,9 +53,13 @@ final class AlarmDeliveryEntries {
   private final List<AlarmEntry> pending = new ArrayList<>();
   private Prefix settled;
   private Prefix current;
+  private Prefix amended;
+  final AlarmDeliveryEvidence.Cursor evidence;
 
-  AlarmDeliveryEntries(RunTransferMapper mapper, Boundary origin) {
+  AlarmDeliveryEntries(RunTransferMapper mapper, Start start, AlarmDeliveryEvidence.Proof proposal) {
     this.mapper = mapper;
+    this.evidence = new AlarmDeliveryEvidence.Cursor(start, proposal);
+    var origin = start.deliveryWriter().origin();
     partition = PartitionAuthority.key(origin.partition());
     settled = current = new Prefix(0, 0, origin.frameDigest());
   }
@@ -71,23 +84,38 @@ final class AlarmDeliveryEntries {
     while (true) {
       var page = mapper.alarmDetails(partition, current.entries(), PAGE);
       for (var row : page) {
+        var before = current;
         current = current.append(row);
         if ("CANDIDATE".equals(row.entryState())) {
-          require(last != null && last.outcome() == Outcome.UNKNOWN
+          require(row.revisionNo() == 1 && last != null && last.outcome() == Outcome.UNKNOWN
               && last.candidate().frameDigest().value().equals(row.frameDigest())
               && Objects.equals(row.frameOrdinal(), pending.size()), BROKEN);
           pending.add(row);
         } else {
           require(pending.isEmpty(), BROKEN);
-          if ("COMMITTED".equals(row.entryState()))
+          if ("COMMITTED".equals(row.entryState())) {
             require(!businesses.contains(row.businessDigest()) && !envelopes.contains(row.envelopeDigest()),
                 "ALARM_EVENT_CONFLICT");
+            evidence.accept(row);
+          } else require("EXCLUDED".equals(row.entryState()) && row.revisionNo() == 2, BROKEN);
           settled = current;
         }
+
+        // 原前缀核验与变更后的摘要并行推进，后页的已提交行、排除行和未决候选都受头保护。
+        if (amended != null) amended = amended.append(row);
+        else if (evidence.change() != null) amended = before.append(evidence.change().appended());
       }
       if (page.size() < PAGE) break;
     }
     require(current.equals(expected), BROKEN);
+    evidence.finish();
+  }
+
+  Prefix appendEvidence() {
+    var change = evidence.change();
+    require(change != null && amended != null
+        && mapper.appendAlarmEvidence(partition, change.original(), change.suffix()) == 1, BROKEN);
+    return amended;
   }
 
   Prefix register() {
