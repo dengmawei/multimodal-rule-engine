@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.worker.commit.DeliveryJournal.*;
+import io.gewu.platform.json.RuntimeIdentities;
+import io.gewu.platform.plan.PartitionCommit;
+import io.gewu.platform.plan.PartitionUpdate;
+import io.gewu.platform.worker.delivery.DeliveryEndpoint.Finding;
+import io.gewu.platform.worker.delivery.PointEndpoint;
+import io.gewu.platform.worker.delivery.TargetDelivery;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
@@ -34,6 +40,104 @@ class DeliveryJournalTest {
   DeliveryJournalTest() throws IOException {}
 
   private DeliveryJournal open(long epoch) { return new DeliveryJournal(start, epoch, source, log); }
+
+  private static TargetDelivery delivery(DeliveryJournal journal, Binding binding, PointEndpoint point,
+                                         Map<Target, byte[]> originals) {
+    var limits = new TargetDelivery.Limits(1, 8192);
+    var access = new TargetDelivery.Access() {
+      @Override public int size(Target target) { return originals.get(target).length; }
+      @Override public byte[] read(Target target) { return originals.get(target); }
+      @Override public void requireDelivery(Binding expected, io.gewu.platform.worker.delivery.DeliveryEndpoint actual,
+                                            TargetDelivery.Operation operation) {
+        assertEquals(binding, expected);
+        assertSame(point, actual);
+      }
+      @Override public void requireStorage(RuntimeCommit frame, TargetDelivery.Usage additions) {}
+    };
+    return new TargetDelivery(journal, access, limits, Map.of(binding, new TargetDelivery.Route(point, limits, limits)));
+  }
+
+  @Test void residentHistoryNeverSettlesAttemptOrReactivatesExpiredPoint() {
+    var target = PointStreamTest.BINDING.target();
+    var revision = PointStreamTest.BINDING.revision();
+    var partition = start.partition();
+    var point = new MultiRoleSnapshot.BusinessPointKey(partition.spaceId(), JournalSamples.id("G1"),
+        JournalSamples.id("mean"));
+    var route = new PointStream.Binding(target, point, revision, PointStreamTest.BINDING.node(),
+        "temperature", 15000, Set.of());
+    var writer = new PartitionCommit.Partition(partition.spaceId(), partition.runScope(), partition.version(),
+        JournalSamples.id("point"), partition.partitionId());
+    var origin = new PartitionCommit.Boundary(writer, 0, 0, start.frameDigest());
+    var points = new InMemoryJournal();
+    var gate = new PointStream.Access() {
+      public void requireWrite(PartitionCommit.Permit owner, PointStream.Binding binding) {
+        assertEquals(route, binding);
+      }
+      public void requireRead(PartitionCommit.Permit owner, PointStream.Binding binding, Identity reader) {
+        assertEquals(route, binding);
+      }
+    };
+    try (var journal = open(1)) {
+      var lane = source.calculation("G1", "first", b.target());
+      var binding = new Binding(partition, lane.results().get(0).nodeId(), lane.results().get(0).portId(),
+          target, revision);
+      var owner = new PartitionCommit.Permit(writer, 1, JournalSamples.id("one"));
+      var originals = new HashMap<Target, byte[]>();
+      RuntimeDelivery original = null;
+      try (var producer = points.open(origin, JournalSamples.VERSION, owner)) {
+        var endpoint = new PointEndpoint(journal, binding, producer, owner, List.of(route), gate, 32, true);
+        var delivery = delivery(journal, binding, endpoint, originals);
+        for (int index = 0; index < 2; index++) {
+          var result = "point-" + index;
+          var seed = source.calculation("G1", result, b.target());
+          var output = RuntimeIdentities.outputId(partition, seed.key(), seed.results().get(0));
+          var bytes = PartitionUpdate.decode(PointStreamTest.sample(index, index, 10 + index, "25",
+              output).points().get(0).payload());
+          var destination = new Target(target, revision, JournalSamples.id(result), PackageDigest.ofBytes(bytes));
+          originals.put(destination, bytes);
+          delivery.scan(source.add(journal.scanned(), source.calculation("G1", result, destination)));
+          var item = journal.items(binding, index, 1).get(0).responsibility();
+          var sent = delivery.poll(binding, TargetDelivery.Operation.SEND).orElseThrow();
+          var attempt = sent.attempt();
+          var answer = sent.evidence();
+          if (index == 0) {
+            assertEquals(Finding.CONFIRMED, answer.finding());
+            assertTrue(endpoint.expire(PointStreamTest.at(25)));
+          } else {
+            original = attempt;
+            assertEquals(Finding.NOT_APPLIED, answer.finding());
+            assertNull(answer.receipt());
+            assertTrue(delivery.poll(binding, TargetDelivery.Operation.SEND).isEmpty());
+            assertEquals(1, delivery.status(binding).confirmed());
+            assertEquals(1, delivery.status(binding).unknown());
+            assertEquals(1, delivery.backlog().items());
+            assertEquals(answer, endpoint.write(item, attempt, bytes, () -> {}));
+            assertEquals(3, producer.head().commitSeq());
+          }
+        }
+      }
+
+      var next = new PartitionCommit.Permit(writer, 2, JournalSamples.id("two"));
+      try (var producer = points.open(origin, JournalSamples.VERSION, next)) {
+        var endpoint = new PointEndpoint(journal, binding, producer, next, List.of(route), gate, 32, true);
+        var attempt = Objects.requireNonNull(original);
+        var item = journal.item(attempt.effectId()).responsibility();
+        assertThrows(SecurityException.class,
+            () -> endpoint.lookup(item, attempt, () -> { throw new SecurityException(); }));
+        var delivery = delivery(journal, binding, endpoint, originals);
+        assertTrue(delivery.poll(binding, TargetDelivery.Operation.SEND).isEmpty());
+        var lookup = delivery.poll(binding, TargetDelivery.Operation.LOOKUP).orElseThrow();
+        assertEquals(attempt, lookup.attempt());
+        assertEquals(Finding.NOT_APPLIED, lookup.evidence().finding());
+        assertEquals(1, delivery.backlog().items());
+        assertEquals(1, journal.progress(binding).confirmed());
+        assertEquals(1, journal.progress(binding).inFlight());
+        assertEquals(1, journal.item(attempt.effectId()).attempts().size());
+        assertEquals(3, producer.head().commitSeq());
+        assertEquals(2, endpoint.stream().read(point, PointStreamTest.READER, producer.head(), 0, 10).head());
+      }
+    }
+  }
 
   @Test void interruptedLookupAndWrongAnswerCannotSubstituteAnotherFrame() throws IOException {
     var wrong = new Boundary(first.partition(), first.ownerEpoch(), first.commitSeq(), start.frameDigest());

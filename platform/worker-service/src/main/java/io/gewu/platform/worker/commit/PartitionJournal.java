@@ -335,9 +335,15 @@ public final class PartitionJournal implements AutoCloseable {
   /** 每点允许补读的最近事件数。原分区日志仍完整保留供事务查证与重建。 */
   public synchronized PointStream trackPoints(Permit owner, List<PointStream.Binding> bindings,
                                               PointStream.Access authorization, int retainedEvents) {
+    return trackPoints(owner, bindings, authorization, retainedEvents, false);
+  }
+
+  /** 只有常驻点目标明确支持未生效记录，其他点流仍按原触发身份解码。 */
+  public synchronized PointStream trackPoints(Permit owner, List<PointStream.Binding> bindings,
+                                              PointStream.Access authorization, int retainedEvents, boolean resident) {
     var target = recoveryHead(owner);
     if (points != null) throw new IllegalStateException("POINT_STREAM_ALREADY_OPEN");
-    var stream = new PointStream(this, owner, bindings, authorization, retainedEvents);
+    var stream = new PointStream(this, owner, bindings, authorization, retainedEvents, resident);
     var cursor = start;
     while (cursor.commitSeq() < target.commitSeq()) {
       var batch = PartitionSnapshot.next(this, cursor);

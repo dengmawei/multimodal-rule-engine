@@ -23,6 +23,22 @@ COUNT, CAPACITY = 67, 17
 CHANNEL = "/channel/resident"
 
 
+def planning_costs(text):
+    """只留原日志时刻、内容摘要、节点和各段耗时，不保存线程、地址、标头或规划原文。"""
+    rows = []
+    for line in text.splitlines():
+        match = re.search(r" : (sampling-recheck|sampling-plan|sampling-ready) (.+)$", line)
+        if not match:
+            continue
+        fields = dict(re.findall(r"(\w+)=([^ ]+)", match.group(2)))
+        allowed = ("approval", "node", "phase", "source", "discovery", "content", "readUs", "validationUs",
+                   "unpackAndPlanUs", "revision", "draftDiscover", "draftResolve", "draftUs", "expandedPairs",
+                   "expandedUs", "plan", "graphAndPackagesUs", "sessionUs")
+        rows.append(dict(at=line.split()[0], kind=match.group(1),
+                         **{k: fields[k] for k in allowed if k in fields}))
+    return rows
+
+
 class ResidentLab(Lab):
     def record(self, name, **facts):
         if name == "runtimePlan" and getattr(self.tools, "validity", False):
@@ -380,7 +396,8 @@ def main():
                         env.facts.setdefault("causes", {})[log.stem] = failures
                 for cost in re.findall(r"resident-validity-check [^\r\n]+", text):
                     env.facts.setdefault("revisionTimings", []).append(cost)
-                for reason in re.findall(r"(?:RESIDENT_FAILED|resident-(?:cut|ready|ingress|stage|delivery|http|point|validity|validity-unknown)) [^\r\n]+", text):
+                env.facts.setdefault("planningTimings", []).extend(planning_costs(text))
+                for reason in re.findall(r"(?:RESIDENT_FAILED|resident-(?:cut|ready|ingress|stage|delivery|http|point|validity|validity-unknown|cost)) [^\r\n]+", text):
                     env.facts.setdefault("timing", []).append(reason)
             with args.report.open("x", encoding="utf8") as report:
                 json.dump(env.facts, report, ensure_ascii=False, indent=2)

@@ -20,13 +20,21 @@ public final class PointEndpoint implements DeliveryEndpoint {
   private final PartitionCommit.Permit writer;
   private final PointStream stream;
   private final RuntimeJsonCodec codec = new RuntimeJsonCodec();
-  private record Applied(RuntimeDelivery attempt, Identity update) {}
+  private final boolean resident;
+  private record Applied(RuntimeDelivery attempt, Identity update, boolean historyOnly) {}
   private final Map<Identity, Applied> accepted = new HashMap<>();
   private long scanned;
 
   public PointEndpoint(DeliveryJournal receipts, DeliveryJournal.Binding source, PartitionJournal journal,
                        PartitionCommit.Permit writer, List<PointStream.Binding> points, PointStream.Access grants,
                        int retainedEvents) {
+    this(receipts, source, journal, writer, points, grants, retainedEvents, false);
+  }
+
+  public PointEndpoint(DeliveryJournal receipts, DeliveryJournal.Binding source, PartitionJournal journal,
+                       PartitionCommit.Permit writer, List<PointStream.Binding> points, PointStream.Access grants,
+                       int retainedEvents, boolean resident) {
+    this.resident = resident;
     this.receipts = Objects.requireNonNull(receipts);
     this.source = Objects.requireNonNull(source);
     this.journal = Objects.requireNonNull(journal);
@@ -42,7 +50,7 @@ public final class PointEndpoint implements DeliveryEndpoint {
             || !source.bindingVersion().equals(p.revision())))
       throw new IllegalArgumentException("POINT_TARGET_MISMATCH");
 
-    stream = journal.trackPoints(writer, points, grants, retainedEvents);
+    stream = journal.trackPoints(writer, points, grants, retainedEvents, resident);
     refresh();
   }
 
@@ -73,19 +81,32 @@ public final class PointEndpoint implements DeliveryEndpoint {
       var batch = journal.committed(scanned + 1);
       for (var step : batch.steps()) {
         if (step.kind() == Kind.TIMER) continue;
-        var attempt = codec.read(new String(PartitionUpdate.decode(step.source()), UTF_8), RuntimeDelivery.class);
+        var late = stream.lateRecord(step);
+        var original = late == null ? step.source() : late.original();
+        var attempt = codec.read(new String(PartitionUpdate.decode(original), UTF_8), RuntimeDelivery.class);
         if (step.points().size() != 1) throw new IllegalStateException("POINT_HISTORY_MISMATCH");
         var bytes = PartitionUpdate.decode(step.points().get(0).payload());
         var body = WorkerPreparationCodec.read(bytes, tools.jackson.databind.JsonNode.class);
         // 回执是点流已验证的业务更新号。原尝试号只用于查证同一笔，不能充当目标回执。
         var update = new Identity(body.path("updateId").asString());
+        if (late != null) {
+          // 历史原件不能补发或核销。恢复须再对原责任、原尝试和原承诺的字节，不接纳旧空批。
+          var item = receipts.item(attempt.effectId());
+          if (!resident || !source.equals(item.responsibility().binding()) || item.attempts().isEmpty()
+              || !attempt.equals(item.attempts().get(item.attempts().size() - 1).delivery())
+              || attempt.confirmation() != null || !attempt.outputId().value().equals(body.path("outputId").asString())
+              || !original.equals(PartitionUpdate.encode(codec.write(attempt).getBytes(UTF_8)))
+              || step.trigger().sourcePartition() != 0 || step.trigger().offset() != attempt.committed().commitSeq()
+              || !step.trigger().groupId().equals(item.responsibility().key().value()))
+            throw new IllegalStateException("POINT_HISTORY_MISMATCH");
+        }
         if (!source.partition().equals(attempt.committed().partition())
             || !attempt.target().payloadDigest().equals(PackageDigest.ofBytes(bytes))
             || !source.targetId().equals(attempt.target().targetId())
             || !source.bindingVersion().equals(attempt.target().bindingVersion())
             || !batch.attemptId().equals(attempt.attemptId()) || batch.steps().size() != 1
             || !step.trigger().itemId().equals(attempt.effectId())
-            || accepted.putIfAbsent(attempt.effectId(), new Applied(attempt, update)) != null)
+            || accepted.putIfAbsent(attempt.effectId(), new Applied(attempt, update, late != null)) != null)
           throw new IllegalStateException("POINT_HISTORY_MISMATCH");
       }
       scanned++;
@@ -107,8 +128,9 @@ public final class PointEndpoint implements DeliveryEndpoint {
   private Evidence evidence(RuntimeDelivery attempt) {
     var prior = accepted.get(attempt.effectId());
     if (prior == null) return new Evidence(Finding.UNKNOWN, null);
-    return prior.attempt().equals(attempt) ? new Evidence(Finding.CONFIRMED, prior.update())
-        : new Evidence(Finding.CONFLICT, null);
+    if (!prior.attempt().equals(attempt)) return new Evidence(Finding.CONFLICT, null);
+    return prior.historyOnly() ? new Evidence(Finding.NOT_APPLIED, null)
+        : new Evidence(Finding.CONFIRMED, prior.update());
   }
 
   @Override public synchronized Evidence lookup(Responsibility item, RuntimeDelivery attempt, Runnable authorize) {
@@ -132,6 +154,14 @@ public final class PointEndpoint implements DeliveryEndpoint {
         List.of(), List.of(point), List.of(), List.of());
     var batch = new PartitionBatch(writer, head, attempt.attemptId(), journal.stateVersion(), List.of(step));
     var prepared = journal.preparePoints(batch);
+    if (resident && prepared.steps().get(0).points().isEmpty()) {
+      var body = WorkerPreparationCodec.read(payload, tools.jackson.databind.JsonNode.class);
+      if (!attempt.outputId().value().equals(body.path("outputId").asString()))
+        throw new IllegalArgumentException("POINT_SOURCE_MISMATCH");
+      var late = PointStream.late(step, System.currentTimeMillis());
+      prepared = journal.preparePoints(new PartitionBatch(writer, head, attempt.attemptId(),
+          journal.stateVersion(), List.of(late)));
+    }
     var result = journal.submitHandoff(prepared, authorize);
     if (result.outcome() != PartitionCommit.Outcome.COMMITTED) return new Evidence(Finding.UNKNOWN, null);
 
