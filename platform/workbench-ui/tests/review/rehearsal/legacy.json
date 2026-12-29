@@ -1,0 +1,564 @@
+[
+  {
+    "mode": "local",
+    "chain": "batch",
+    "paths": [
+      "F1",
+      "F2"
+    ],
+    "round": "70579a97bfb9",
+    "started": "2026-12-29T02:27:40.629762+00:00",
+    "finished": "2026-12-29T02:33:48.482699+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.iUSASvN2RTeTb8blD9jtGQ.arlnMFyHT4CrfNo3gELgQw",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "1"
+    },
+    "points": 198,
+    "proof": {
+      "graph": "8dc08606-1bdf-4215-8cf7-768be1845c86",
+      "controlledAttempt": "attempt-1f819ccdda9101f3fbb7847e5a54b6038a41b70c1d3a86bfab332f607c47db71",
+      "controlledReceipt": "saved-B-1",
+      "revision": "2",
+      "excluded": [
+        "P062"
+      ],
+      "counts": [
+        60,
+        39
+      ]
+    },
+    "directoryReads": [
+      [],
+      []
+    ],
+    "proxyStatuses": {
+      "200": 401,
+      "201": 2,
+      "403": 2,
+      "404": 7,
+      "409": 5
+    },
+    "sha256": {
+      "batch.json": "1e0fcda4b76506437e21031808838fb24ec0638c407d7fdb988b761d19d0a14c",
+      "batch.webm": "bbb6a0a4e8f5c99ff6500717084843d1fda34d5957fa98eae34202d5bfdb8a97",
+      "catalog.jsonl": "0f8b20504921453c4ac65d54e0462a409ec0ce199b397687c7c23e5caee1282f",
+      "directory.json": "c7472fd785f55605d78a94a6c6a7e71b6247b1e377f711037329010552fd3d12",
+      "draft.json": "2b416a2c3630b38ce994a28fa6081fce433fbd7b5c3468deb88edbc821c65c65",
+      "groups.json": "7247f3efa6789ccd6fcb40f2122767e8e537dc6fbcd512c4ab276bc312470fb8",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "operators.json": "3176f2e41250ae8c9e9585b7892f8099b3be0ad68faa9d1dda03e028e8d40722",
+      "pressure.json": "ef55b8f15403b94ba07c51a2d2063717e5a8b8ccd10b9af0db762b1aa6200cd4",
+      "proxy.log": "6561132a9ebd633a0fd1c7f90b142eac9595d190afc7a08e653036c7c31eee8f",
+      "reader.webm": "d60862d7f89e87dd017a4aeb50c7d9b9e3cddbf03f621bfc38f4227876608996",
+      "rejections.json": "32381db98ff94d8dcabaabf581fffe5f79bfeed4a04ceb02a711342a1247b0d8",
+      "round.json": "807c2ea7a460487dca3a756ad37387ffe0dbc00bf79f84e95320c6688f0c18e2",
+      "scope.json": "b52484ba89b56be1813f21bab9828c0a4edd6df57ba32c74529814e7c87de8bd",
+      "temperature.json": "2d4685d66ceb1e00d661e0dea627a2448d0935dd3129f990a6f596da6550d048",
+      "writer.webm": "2a83843ffe3edee65fcc66edb8eb35d94f7a1e3359bbe57bb051e781e67b01d7"
+    }
+  },
+  {
+    "mode": "local",
+    "chain": "transfer",
+    "paths": [
+      "F3"
+    ],
+    "round": "91659f4d0579",
+    "started": "2026-12-29T02:49:38.966772+00:00",
+    "finished": "2026-12-29T03:11:05.830508+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.yqeVSgWZRJaNOhD-Dj3QbQ.um8FCOXRTlCc5vb61MJBXw",
+      "streamId": "pump-temperature",
+      "streamRevision": "1",
+      "parserRevision": "3"
+    },
+    "points": 6,
+    "proof": {
+      "request": "03471249-3a7d-466c-bdcc-2caf15e2fee7",
+      "fromVersion": "V4",
+      "toVersion": "V3",
+      "nextPosition": "5"
+    },
+    "directoryReads": [
+      [],
+      []
+    ],
+    "proxyStatuses": {
+      "200": 358,
+      "201": 1,
+      "202": 7,
+      "400": 2,
+      "401": 1,
+      "403": 6,
+      "404": 5,
+      "409": 1
+    },
+    "sha256": {
+      "catalog.jsonl": "b498b3f043379fb7c0c6d38a57e65bcd8379189af198e9251da666f3123fceb2",
+      "create.json": "cfc4a740464629ffab33dd729fb59d996078b642613fe33232b821457aaed999",
+      "create.webm": "dbe6bfde3f52f3013d9ebef055c983997f304b07e10bd5201d6a2bc6f6548416",
+      "directory.json": "bd59eaa40fe419b53b920b47050c520c0c847efd36700ea526ca99e42e4e9221",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "128a6964604961e68fdb5f610d6584d7ebaf3fa9160c2852f866b038a624eba1",
+      "reader.webm": "5240218ce8975e16a6cdf24606ad812f16cb5dac17d47c3145ff129b5dc5bbc3",
+      "receivers.json": "a7ce68bc78a59c82fcee1e41d2948a1f1d1f418788b71674992e4c96e62c1552",
+      "results.json": "e20616ad52c101b1673d4827607327da8a10b90344ce4088da6ba5701429fb25",
+      "round.json": "19c7b6d28e6a856299f6df78a5adf50d30d5e39f04dbcc1e3923ae695034238a",
+      "transfer-again.json": "76ea38aa73435c937a824e6265805e65d863355e24beea7a67a3e7f3dc5d3f27",
+      "transfer-again.webm": "8998af0feac558dc407b0830c10d4941e1961defe2983a8b4f44b472298bb7ed",
+      "transfer-back.json": "dbf32e5296a1a7db5efc8712219cef7416feaf0da5b3be0c996cee0f1e912394",
+      "transfer-back.webm": "50ad7c16d2760dddd9c63bb4ea2b8f7b527804c4422dd7967f1b7f3b719f48ea",
+      "transfer-candidate.json": "12bacf25e7722f7b6fbe46364db6c3e83c9b01074590a80fe4fdc4fa73abd96b",
+      "transfer-candidate.webm": "e86ca453f33323026f64b33f28eefa84ee6f2900457fbfae5212324806a27871",
+      "transfer-concurrent-release.json": "14417de089dbab911727120212da5ac27956a205d1aa3509303b41e91f7467df",
+      "transfer-concurrent-release.webm": "7ea0bdcbc77bdb1d6d8927d08b4ce7aef78c7a080dbcb7565c3ec9a183f7c70d",
+      "transfer-denied-release.json": "e8ce5e97e158b87995f2d01b06bed106de2c3d37e421d480763f13e1eef9fb81",
+      "transfer-denied-release.webm": "2c569095fbf36a038048b99eac822675873a91f4eb73238791ce8a9a31a5f932",
+      "transfer-denied.json": "c1ee8b1639b5a15008e52dd1eac0d838aafd8df4bd973d76524383c57d659fa4",
+      "transfer-denied.webm": "9e6cb88337f61bc82c29b214cfb76e7bcd8d24468fdcfd90ee6849b8392ac8f7",
+      "transfer-finish-old.json": "9bc5c51a04c102808db581fe4a934ac46eecf8dd757d7117ca002d3a13916fcd",
+      "transfer-finish-old.webm": "50033c718115cf8ae7fe57fe9f85ec9fc767414840fb4d921d76953df32eaf17",
+      "transfer-incompatible.json": "344e26a27c1748c135f68381ebfba8e89bae5501f85c9d3a97bebedb537ecdfa",
+      "transfer-incompatible.webm": "2ef5c2c29327158b358b8154a830a726b8df1d8cfa13c6d2492e3cbead2f2219",
+      "transfer-initial.json": "dbcbffcdaf0e444ff84aa937ceffdf711f1d80825334453c0ad60b96d8b806a1",
+      "transfer-initial.webm": "ad89ac007a23c40bc72ae385af0bfeb3e0702b51f8a42d45688484f0f4e6a25e",
+      "transfer-new-run.json": "aa5652a21aca03a307ada42b661c7129f7bed44da1ac827a6e1e496bb6aa55b2",
+      "transfer-new-run.webm": "6f488e270025b1ba8a398e792af00df10d696b4ae69a5e882f8e67de91fd2432",
+      "transfer-pause.json": "b8b1a754069c66c0fc28f6a537d4f49e65fa84922eecebd29f0c66d6e35f71cc",
+      "transfer-pause.webm": "9334c82bafce221de3e4a9ef5536245e6e7b96afe59d7f727d3eeb71e0bd2bde",
+      "transfer-paused-binding.json": "1c38cbfbddcf8ebcfa0d613044c25bb71dcc61fda3115b590b4c53b7cb016feb",
+      "transfer-paused-binding.webm": "0eb8ab249241a3eba2f02ecb2bdba5b0ad1afae85628427800295e4eaffc7d19",
+      "transfer-previous.json": "b9bc2ed457fc74699f2029e749fc1d8734e67347d59f2f472883e5528d129210",
+      "transfer-previous.webm": "4bd3dc8edc415844bbee3b287dd9182959936efd75c10e658ca0b9188d869868",
+      "transfer-race.json": "e4fada9bbf9696272394b4896bb6d88434e50c822792809a5bbaa805b494def6",
+      "transfer-race.webm": "b759ebed618653f54b15897a9db6a07f2ca24b03d01a882175405b55fcbbf1ef",
+      "transfer-resume-binding.json": "72d13f11c0612722d716e3debf6b75d361ab5c435ee14d10836baa73872268b8",
+      "transfer-resume-binding.webm": "92f244f5d4679b09a6affcf90ce22cf32ca34bb11029087a59351f806b598767",
+      "transfer-resume.json": "fbfd476b17412474a939155675d5505155ac344c47b7367541e32afb348e5031",
+      "transfer-resume.webm": "3df3ecb39e9b2f8b5067b025177ade1d83fdb90b81d52f552ac3288d3aa30fa6",
+      "transfer-reverse.json": "e4350d31ee7f0e94f90e47f810abe4e7ba5b75b0c2cb430b5ca797109877506b",
+      "transfer-reverse.webm": "976f6f17a3dc04864d03cc0915b0e8a7e23d957b111ff5945c186a343efa7b3f",
+      "transfer-stop.json": "58bdd1c4374de69d496769fe16a7e4e29b2e5c9d18159f64c2e968fe6aabfe17",
+      "transfer-stop.webm": "6fb0963096ce20b93309efba8ff3450b68fbecdf6e009d494668569b266c7f01",
+      "transfer-switch.json": "80a3a9683a6693dc90f46990b22caba6c59e37393df32bf9137231dba10a10f2",
+      "transfer-switch.webm": "f8dff595ba23be867f5cea1753a4a05f1a0e2bc8488901294741f36cd29bcbe7",
+      "transfer-timeout.json": "62d49895cae5dd8adb327a2b766548d2df0113c23db2df7fb6fe97a1cb8bb970",
+      "transfer-timeout.webm": "28d317c987bafd430ce8aeee1bd4ee91581fa53e19adc8bee571b676f40a366f",
+      "writer.webm": "7d690f3587fe183fe1d7c461aa70e38f3d0b6c19066a537e62844b09765ab766"
+    }
+  },
+  {
+    "mode": "local",
+    "chain": "subscriptions",
+    "paths": [
+      "F4"
+    ],
+    "round": "2558f910b6f8",
+    "started": "2026-12-29T02:23:45.323152+00:00",
+    "finished": "2026-12-29T02:27:38.129635+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.sNH5GvOAS5OaptnHJBZD1A.qTUHq8B4SzSauxAh7IO0Cg",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "1"
+    },
+    "points": 6,
+    "proof": {
+      "point": "P101.dp",
+      "binding": "7",
+      "event": "589c471e79ec9da47d2606a7db3ccf561a01b711f7197c0a11cbf26b4bb53bf1",
+      "position": "2",
+      "epoch": "2",
+      "sequence": "2"
+    },
+    "directoryReads": [
+      [],
+      []
+    ],
+    "proxyStatuses": {
+      "200": 24,
+      "403": 3,
+      "404": 5
+    },
+    "sha256": {
+      "assets.webm": "1416cc5d8012a2f99d4dd28826cd8ea3703463cec8f30d528a927354249b3fdd",
+      "browser.json": "7a3d17f874c005492961ffab38446b2262f508b719e22084c3850ad64c92d2fc",
+      "catalog.jsonl": "fd28b8e9a990aa01c90a9ef553539fc58d14dabf733819ab307de9e408db8789",
+      "directory.json": "3290e1b0221cee6dcc3e1fe796a8808aa5734fadc322fc60212fc5df191800c8",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "3dff638316ee68cc43217ff255d8c3945d71b17da21461ad398a9352b2f67fc9",
+      "reader.webm": "e42022b6a9c37365627531cd35f2d0c607dd338845d352481deba1a7e395fd62",
+      "round.json": "087cd3ab1c09d30dd684d3fcf8e79b953b2fabc7e99239d0c531a8fc06164751",
+      "viewer.webm": "8b81d14b7c9c86848953d3a16cf337616701812fad67580e9986547a0e57790f",
+      "writer.webm": "7a64d43df2a0c11d345a3df1d57d9a535f4d9edf67bc12ce9fac9732aa3ee816"
+    }
+  },
+  {
+    "mode": "local",
+    "chain": "diagnosis",
+    "paths": [
+      "F5",
+      "F6"
+    ],
+    "round": "7324d1ca5bb5",
+    "started": "2026-12-29T02:16:01.474015+00:00",
+    "finished": "2026-12-29T02:23:43.197332+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.IHCjLYdGTu2xQPtofpn6yg.KMd0XZtiTKOHIeaivmetyQ",
+      "streamId": "pump-temperature",
+      "streamRevision": "1",
+      "parserRevision": "3"
+    },
+    "points": 6,
+    "proof": {
+      "event": "trigger-a7a410f83b2ccf1f425f1b7b01c67ed7d35af2b9160842aa6149e63f030fa452",
+      "attempt": "attempt-a26bbd6d31e7d95e0d41219f7952102f26cb258e0c717ff607143e01231b12ef",
+      "receipt": "receipt-4e6a6d325b57c31fcbe8833f3b2e59ee1d19948f1dbfa644a9dd544f9c665333",
+      "failure": "EVENT_TIME_REGRESSION"
+    },
+    "directoryReads": [
+      [],
+      []
+    ],
+    "proxyStatuses": {
+      "200": 100,
+      "201": 1,
+      "400": 3,
+      "401": 2,
+      "403": 9,
+      "404": 6,
+      "409": 1
+    },
+    "sha256": {
+      "browser.json": "98ed04348f6eaee4c4c99ffb02b8105f1239ba42c838601cb7e2cb55fb0431cd",
+      "catalog.jsonl": "30011871dceaa5f7f923724d148e1b725871100b1781d2075ee6aac7fa3a2518",
+      "create.json": "205d5324e2772c5744715893ff4d3db7b5f402be8d67e5f609f51dd9df85965a",
+      "create.webm": "e90765daf1d53007a3c95cfb3f92ecb97285fc7c289f0a35630375c3a76430b3",
+      "diagnosis.webm": "17191935d032a1757e25f271e9235924cb26079ed3423eeeedf55591ecc79d6b",
+      "directory.json": "2f40b49f99860028b27f8c237b2ce3395ab00790eb71d9b1e122c64d01d0bde6",
+      "journal.json": "4782595bc41f87af4c43fa80d19f396d257f24cbfb094ed47244fbb77f71be3b",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "7fe53e7fb08f807c011ed52dfe7a559ec0faf62f454441046bea81c2a962fa15",
+      "reader.webm": "5756f68bd8420129c0a7315a1507303bf6d47c24d8ea4621ce4f203bd95ea49a",
+      "repair.json": "d2181dce6b8c51d75bfc3e90c3bc5c1313fe013454c5ce7366dd6b1de8e5e42c",
+      "repair.webm": "eb7eb0a99e58b53212a3cce4f38a7be8ba3e4a4dd2dadf93ddcd25379f2b5deb",
+      "round.json": "7b9ba77a0a823b658a550c3f2d77bae6ba7fc58e3dc27b097cdeefc71f36672c",
+      "writer.webm": "0c48b662d7591aa204ec9b826cd51bfe232de7bf27e2b62002a992121ff8eb8b"
+    }
+  },
+  {
+    "mode": "hybrid",
+    "chain": "batch",
+    "paths": [
+      "F1",
+      "F2"
+    ],
+    "round": "37245f1ab578",
+    "started": "2026-12-29T02:26:06.174839+00:00",
+    "finished": "2026-12-29T02:32:21.779138+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.Ym6kXwvsQDmEKxSW6NvNmQ.xKoSVX5dT6ie5w6oUs2U2g",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "2"
+    },
+    "points": 198,
+    "proof": {
+      "graph": "3c4d9684-631a-483d-85b2-520476b51dcd",
+      "controlledAttempt": "attempt-d0abd0bd3246e44260809e50f02112da51377aa600916135db1afa3f8802473b",
+      "controlledReceipt": "saved-B-1",
+      "revision": "2",
+      "excluded": [
+        "P062"
+      ],
+      "counts": [
+        60,
+        39
+      ]
+    },
+    "directoryReads": [
+      [
+        200,
+        503,
+        503,
+        200,
+        200,
+        200
+      ],
+      [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    ],
+    "proxyStatuses": {
+      "200": 415,
+      "201": 2,
+      "403": 2,
+      "404": 7,
+      "409": 5
+    },
+    "sha256": {
+      "batch.json": "b90583a8b8ca6d6510edc9fd8a64d78042e321eb428e8becfe92189c31b075e4",
+      "batch.webm": "b4cc327b631821ddf13fe0035c54c7352ceacf23a6506f6d770eee76d3a20790",
+      "catalog.jsonl": "53353db3d43658d11b77657d51344e4c72cde48a3c842e03d9d18043a2bdc3eb",
+      "directory.json": "d5bd041675755daee25da52df4320cc3b998089af37a245e54d30c7d9ebca5d2",
+      "draft.json": "926aed9e433d3ba96a976d55f12203bbccfd565fff85962677f8900f81b1f2a3",
+      "groups.json": "7247f3efa6789ccd6fcb40f2122767e8e537dc6fbcd512c4ab276bc312470fb8",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "operators.json": "eb573d0064c62cf694103c2cfe92bc9db96c3ff9838ac0fb3af996fb32ee57b1",
+      "pressure.json": "cdd59d5600ea3f8d72283843bf2488facad76d8a8779847a8a7b59fe2882eb4e",
+      "proxy.log": "efaceb50c2d1b0ce2c7c9813b2d7fcf238047510bb9c540e085047072710d304",
+      "reader.webm": "9b596f0b5e3b9f9a32f71d7cd28af63130a144e9994b6b88b81089d34a75cba7",
+      "rejections.json": "7e9a38907f30ef70c31f1311ae9b0d1d85db16c96e9abb9c73ba120c3281f396",
+      "round.json": "145c5052a10dde9251cef0f5dd525f164b4c51d00cc8af730981700bc7e11ed6",
+      "scope.json": "b52484ba89b56be1813f21bab9828c0a4edd6df57ba32c74529814e7c87de8bd",
+      "temperature.json": "1a25aa85341e8f94959b849c47017f3a364ad420ee606c693f561f43a7b828b3",
+      "writer.webm": "25cf62177e828b9cfa28d1edc20bf899ce540ce10fbeb62f949855879e1714e2"
+    }
+  },
+  {
+    "mode": "hybrid",
+    "chain": "transfer",
+    "paths": [
+      "F3"
+    ],
+    "round": "398c400a2bb4",
+    "started": "2026-12-29T03:20:54.791416+00:00",
+    "finished": "2026-12-29T03:37:06.645025+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.WCDA7QXhQJagUOaZg4brdQ.vwDOVhi7SVCDlcXB9lqDnA",
+      "streamId": "pump-temperature",
+      "streamRevision": "1",
+      "parserRevision": "3"
+    },
+    "points": 6,
+    "proof": {
+      "request": "dd77fb8d-a774-48b8-a3d9-955106a8ac75",
+      "fromVersion": "V4",
+      "toVersion": "V3",
+      "nextPosition": "5"
+    },
+    "directoryReads": [
+      [
+        200,
+        503,
+        503,
+        200,
+        200,
+        200
+      ],
+      [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    ],
+    "proxyStatuses": {
+      "200": 350,
+      "201": 1,
+      "202": 2,
+      "400": 2,
+      "401": 1,
+      "403": 6,
+      "404": 5,
+      "409": 1
+    },
+    "sha256": {
+      "catalog.jsonl": "28754ecfe46bcb5659c3627e6c30788f74cab1d7f3d4df8a66d831ecafb797b4",
+      "create.json": "11a05b195c336446e0936a020f0be78b2ab16d0a3f56e19ad8350375d1c5e9df",
+      "create.webm": "742f0b441cd4d2f9ae87474cfff1318d1b86ca56199498368f000efdf2fd7506",
+      "directory.json": "1b3bc0af65a44c7c46f395d48397b4ef5e765299da61d0708377a8a6445c95ef",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "af81929fd46f7720d35813e51a4e459386dcddfd59e82970d545607a56e61818",
+      "reader.webm": "8d81e1e19ba7173c9c4bb01f0b30de2c1d7b62e5c70d197634fe3c30205a3897",
+      "receivers.json": "ed0784a74e159ee07d4800719ae455b8a607badec7ea811afa22f96fcca8d05e",
+      "results.json": "2a9353c9725d881b2909a544eb0451d1d769d1d17628783d02db38b266d0ce4d",
+      "round.json": "3e293c892544ef70ca2b28c0c3a43a693370d110d47b071f84bb645d5778ebb7",
+      "transfer-again.json": "065e5bbe5769f018992dc8445048ccb684f90fcbd558f308aa350fd866f440db",
+      "transfer-again.webm": "61cbb933990256e0cfe97322b513cbcaf03c11cc5493f7b16f3f92332fe8892e",
+      "transfer-back.json": "6eea1cefc1141502a7a05fe4caacbe8695750b6d4328ca5d00b6e76a608f3efc",
+      "transfer-back.webm": "bd6e82f6246ab7d758152f50e574cb331091eb762a0bc74756eadf748d1f1b91",
+      "transfer-candidate.json": "4278fe1c04ac247586a21c4f935d80fb16a0eb855fe0a084eb45ec0dcef732dd",
+      "transfer-candidate.webm": "c79a13b3e0eead931276f0b0583a3fca13357c303fba3f75651b7d7a6a614630",
+      "transfer-concurrent-release.json": "2f2f8a96a7da31d28ec7d447479a20f17b034141053bcfd8db73403e36c7c2cf",
+      "transfer-concurrent-release.webm": "78b796e0ef56de786f594b2561913508974e13a7266f6a950cf5d51f077a855b",
+      "transfer-denied-release.json": "99a6ccad6cb48769be9b186d726d365696b8730479c3108a1fa4ba8b336428f8",
+      "transfer-denied-release.webm": "cbb5e92e29a63b8dd27fa5a5d6db7825992f1785a487383d1b68ff6d047a2051",
+      "transfer-denied.json": "15d90278d0d552e2539464cadb4186e8ecbcbfbcb81029cfe5d683df559c7dba",
+      "transfer-denied.webm": "12fc05740cda74a223161f4de65ea5a11dd0989f846dae6c2d8e0cf8c71ebb7a",
+      "transfer-finish-old.json": "9dcb8dd6509553bb3bb984f0255086a28904494c40fc976bdafaf55e2c18e935",
+      "transfer-finish-old.webm": "49a869a020d292f627ed0bb13be8477bc3d4e02a972e1f87ce457f7c11196c35",
+      "transfer-incompatible.json": "47934f13e2be56b1dc725291a2bdca090a8905b89865750857464949f0614d13",
+      "transfer-incompatible.webm": "486c91778044bc3a04b64a57bf53189d6b6a3ee43b6407ac65071b01299970a9",
+      "transfer-initial.json": "a2039e15aa5a26a70ac77cd965bdc14457631ca1215211e176c07e46d3ba74f7",
+      "transfer-initial.webm": "4d7eea246c134f3ed46a94493cdd579be624e7ad5ebfe3876f9f0ba783ab9718",
+      "transfer-new-run.json": "28879163a5f92e33044b562293d713f2f2f60d7877f99c5a5fbe906980096db2",
+      "transfer-new-run.webm": "05e7cd96205a2851a9fdd2412520edf1e28bb81c8fcb8250d559d7d92b08db2d",
+      "transfer-pause.json": "fcb4e170ff75b7ba3e3fb6ec3422c4ec3e588b211f8f6128772e1a8713681efd",
+      "transfer-pause.webm": "4368ce5cbece6b894f5570ff4ff8eaf2ec3ef2069946d66c07c085ebfc91d827",
+      "transfer-paused-binding.json": "e1b6000c22d4867113497fbdd227a9bfa166b7a29b87dd44da36d4cb71fad300",
+      "transfer-paused-binding.webm": "c4b19b17ef3605ecf3adeb70ed78c7283e43e1e360447b4a2ec30671a8ca0129",
+      "transfer-previous.json": "0e93db28157f9489131c3514bb1a10c494643bc95d17f56177dbb1bf2db8f4ff",
+      "transfer-previous.webm": "aa649cb8d49ae8b0a95e612cde232cbc844254d0dacc9c9cf6e9acdc08812c1c",
+      "transfer-race.json": "4122ec262a333b409d142ecb60ed5297b0312e37a6b8938d69812ae01c878ea5",
+      "transfer-race.webm": "f5225a28797290ad839c951842f082697fbad3136dcaa760fe4822398d2dc78a",
+      "transfer-resume-binding.json": "4d27455538e1d097d1e3d0e926ce447dcdc9d1dc1147f631ec1f8a04d5dde0d3",
+      "transfer-resume-binding.webm": "d1631ff899cca6e7bbeaff6d5eaaecd3cbab696899327de892fc9c89132fc714",
+      "transfer-resume.json": "c4b605fecff13718fdff590d1827819c36d619d8155a7f4dbbd1e1a2d1b0f2d0",
+      "transfer-resume.webm": "cf830747c899bcf88028ed15b3d2b768316d7a88d6d449860378c1bdbbb59420",
+      "transfer-reverse.json": "8e3cd85873367b2cff2604337bd1ecac33a0b2bc689429eeb50a467273990130",
+      "transfer-reverse.webm": "4c6834bde3de03f52af92e88d495489f016f06fecd7c9fc1c2b3e2a9c62c5539",
+      "transfer-stop.json": "f88d53bcf80ade59b7f3279cbaf6c689db3b63ffa9dcfe1d67f3ccca6e110a42",
+      "transfer-stop.webm": "9d8c6e95afa6aa9252b67efe9c5d6e9147cac413e87ff270d109fa49201e2baa",
+      "transfer-switch.json": "fdd92ed7d5e075e1d9c65ae5733d8ce3ead0f351a8b5bfac6190c18a9f0da23e",
+      "transfer-switch.webm": "a79bf9915cb275ac954f7095a1d4052a44bd822ace79d522c40a5e99afd0b6ec",
+      "transfer-timeout.json": "0f5e19283c946125f71280eb69cf52ed0dfc3ea1e5fff610e17fa0fbc97ab2ea",
+      "transfer-timeout.webm": "704c22dbf7dbfe8f7d10634d05d7c092a66b2d1531f5bc77c35520651ae5a7b9",
+      "writer.webm": "38858a23d4874c937bf2ed0fb47a9589d062953a3b02039b878d1ec46f8296fb"
+    }
+  },
+  {
+    "mode": "hybrid",
+    "chain": "subscriptions",
+    "paths": [
+      "F4"
+    ],
+    "round": "c7d0c14b040b",
+    "started": "2026-12-29T02:47:32.075833+00:00",
+    "finished": "2026-12-29T02:51:15.675185+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.g7NYA9jdRZ-0rsVeqzmMUg.3qKYesWzQYSkLkGSCW9lEQ",
+      "streamId": "pump-pressure",
+      "streamRevision": "1",
+      "parserRevision": "2"
+    },
+    "points": 6,
+    "proof": {
+      "point": "P101.dp",
+      "binding": "7",
+      "event": "589c471e79ec9da47d2606a7db3ccf561a01b711f7197c0a11cbf26b4bb53bf1",
+      "position": "2",
+      "epoch": "2",
+      "sequence": "2"
+    },
+    "directoryReads": [
+      [
+        200,
+        503,
+        503,
+        200,
+        200,
+        200
+      ],
+      [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    ],
+    "proxyStatuses": {
+      "200": 36,
+      "403": 3,
+      "404": 5
+    },
+    "sha256": {
+      "assets.webm": "a95f7122e8bc800262e3f595f4d9ea0b87c9439b71111577f5025d1bfff5a716",
+      "browser.json": "5bb769b1683ccc1036ed03c4fe3e5ed06b85175dc579bcf3bd6435c215eec03c",
+      "catalog.jsonl": "93a2a7378154598b9164fa150ef5de1fbbc68f48036f30af76c64132e0bb8e8a",
+      "directory.json": "0a73a05cf450aa8b9e7b57d43310743dc36ea1922dc6765bb130e7e44737222d",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "bf6ffc25793d54edd88051fd072033c361e0fcd9be92d01d909d63a0efb6123a",
+      "reader.webm": "ff6cb9462bf90abc997391cd61f3f39c635c4b9bf96498340db1b8f373898119",
+      "round.json": "66adaf40b2e5591889d62a303e0163ab91ef1021e915e9f541a17fea9bc80fce",
+      "viewer.webm": "1beea240ac2c75c000b3231f71cc9a4cb42ad302884773727c17b5442a384497",
+      "writer.webm": "a0a5009054074673300e140c095a213da1757d0068a31acc5b55177a0908d48f"
+    }
+  },
+  {
+    "mode": "hybrid",
+    "chain": "diagnosis",
+    "paths": [
+      "F5",
+      "F6"
+    ],
+    "round": "125f03a2a562",
+    "started": "2026-12-29T02:51:18.039808+00:00",
+    "finished": "2026-12-29T02:59:25.677120+00:00",
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.3vmqofEwRV-_K5_fFjMoew.UQ2FqCtmRK2venwjXrdpgA",
+      "streamId": "pump-temperature",
+      "streamRevision": "1",
+      "parserRevision": "3"
+    },
+    "points": 6,
+    "proof": {
+      "event": "trigger-6c020d6cb190194e8f48954e5d9fcb5d84f6031fccf982598eb0492d534be6e7",
+      "attempt": "attempt-30aa3090a866c5f350af28554ef076af077532a73a9680f2b9d41f645f01430a",
+      "receipt": "receipt-415bf81576cefe39d8f217006887f30fdd56df635edfc48e23253908305af411",
+      "failure": "EVENT_TIME_REGRESSION"
+    },
+    "directoryReads": [
+      [
+        200,
+        503,
+        503,
+        200,
+        200,
+        200
+      ],
+      [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    ],
+    "proxyStatuses": {
+      "200": 113,
+      "201": 1,
+      "400": 3,
+      "401": 2,
+      "403": 9,
+      "404": 6,
+      "409": 1
+    },
+    "sha256": {
+      "browser.json": "fae26e177acf268278764e934b2ba428409a32b36bf00c7a53e127ced4a44e62",
+      "catalog.jsonl": "4a4f4881147d65b9ea76b1b6ea818a21ca6a606e5502ab33a2b0cb7624524af2",
+      "create.json": "e26ea3b78ee79a78550fc5e54adf241944b8dbfe333dfbd2b53723c123a716fe",
+      "create.webm": "c6f6687e5416e014c6bd923073158243b2ecff6e911d850e403bb662d90a6661",
+      "diagnosis.webm": "86fa09d6cab0b5efb52bd2181db9ae0fd302ed68123664cab71e67c000ee766b",
+      "directory.json": "7ceb82d9ed22f2c364244af345062f627483d93abf2367a027ebf0a658b2c09f",
+      "journal.json": "957d8f835c2ee5943b16237a636a7892ae16925db9c41dc61a8a9df654c012d0",
+      "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+      "proxy.log": "e62333f42bf48e86bce8ccf11d546e4583b18a6eda620ddb4b7932fef099da9e",
+      "reader.webm": "330d904253c0278ec36b7289bd46c4911cb8ffe9d1b1db9b4789188ee3a19d71",
+      "repair.json": "246570a675fb2c8c204beac96521ca502ba42587e9602feeeaa35b181ba15b9d",
+      "repair.webm": "77038b7aaf2a4cccabebfe989c0484d4959d04b40db167a6972945c950cce746",
+      "round.json": "0970d80b5068cfc1367ce1435fec4d406078b7c97c29198f2cb3ff6bb5d13ee5",
+      "writer.webm": "480700e3d47e546d09a6af55bb535a0062b90ae305cd1617e6752c19166b7c37"
+    }
+  }
+]

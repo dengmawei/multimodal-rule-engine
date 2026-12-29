@@ -1,0 +1,31 @@
+{
+  "mode": "hybrid",
+  "phase": "gateway audit",
+  "receipt": {
+    "requestId": "c28580dd-efae-497c-9e8d-73f2be17729a",
+    "action": "ROLLBACK",
+    "controlRevision": "5",
+    "operationId": "run-12745616-6bff-47c4-bc65-f6254a23b743",
+    "runScope": "run-12745616-6bff-47c4-bc65-f6254a23b743",
+    "version": "V4",
+    "ownerEpoch": "2",
+    "effectiveVersion": null,
+    "nextPosition": null,
+    "phase": "REJECTED",
+    "reason": "PREVIOUS_TARGET_UNSETTLED",
+    "instance": null,
+    "revision": null,
+    "effectiveOperation": null
+  },
+  "routes": [
+    "1798514028.729 POST /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-12745616-6bff-47c4-bc65-f6254a23b743/commands 499 -",
+    "1798514028.739 GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-12745616-6bff-47c4-bc65-f6254a23b743/commands/c28580dd-efae-497c-9e8d-73f2be17729a 202 202",
+    "1798514029.275 GET /api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-12745616-6bff-47c4-bc65-f6254a23b743/commands/c28580dd-efae-497c-9e8d-73f2be17729a 200 200"
+  ],
+  "sha256": {
+    "proxy.log": "3e15673cf5553ea584cec579b169df9bd283e7cb231c9bc3bbcd8b50c2ae34b2",
+    "manifest.json": "9b05a282e562b53b0319e21d784e35db2194365b29d5fafa0a58642bda0281fe",
+    "results.json": "fb82e85facf5548ba29009791350a5d315dea562f926e243b38ea706f16ba0ee",
+    "state-only.png": "7ee40a27985acb1ece02f14643196f9020bf054b9d70f56f680fcf29a41d459a"
+  }
+}
