@@ -25,3 +25,10 @@ Kafka 发送 4、5 收到对应回执，直接追加位点 4 的 A、A、B 收�
 - 启动前可用内存 5202 MiB。复核[离线制品](c108-clickhouse.md)，新建回环隔离的 2 GiB 无盘 QEMU，宿主无目录挂载。核实 ClickHouse 25.3.6.56，新身份、新库、[原 DDL](../../../main/resources/db/clickhouse/raw_kafka_message.sql)。JUnit 启动前可用内存 2914 MiB。JournalBroker 新建独占回环集群，测试只使用一条来源分区和六份合成消息。
 - 受控进程 24720、19724、7560、33108、27004、30760、20156 均退出，61947、63870、63871 均无监听。临时内存盘和启动日志已移除。清理阶段另有 OSError，外层退出码 25，发生在 JUnit 结果保存之后。本轮 Kafka 临时卷最长路径 267 字符，自动审批策略拒绝后续递归清理，保留在本工位 worker-service 的 target/raw-group-99240f7228e32/instance-aj21wur3 下。未触碰历史目录。
 - 暂停由归档接口注入，计算授权由夹具提供。未演练服务栈、实际存储停机、下游执行和交付。未做性能、全量或签收验证。
+
+## 失败后准备的两条入口（仅源码）
+
+上述实跑版和失败记录在 `8e2558bd56e9a5b56d1cc16a94ec9a4c71d90e78`。后续两个入口均需单独选择、使用各自全新空库和独占回环资源。当前只做了源码结构、调用点、Mapper 和既有输出校验，未编译或复跑后续改动。
+
+1. 原 RawBackupGroupIT 保留七阶段。位点 4 仍要求 A、A、B 三条与前四行组成完全相同的有序列表。新版 [RawArchiveFixture](../../java/io/gewu/platform/worker/ingress/backup/RawArchiveFixture.java) 在不相等时，直接用同一次读回输出 archive-diff 后失败。保留诊断行时只收数字、布尔数组和固定差异分类。total 是总行数，firstFour 按前四行顺序列出匹配结果，offset4A 和 offset4B 只计本来源分区 0 位点 4 的精确匹配。unexpectedPositions、foreignRows、malformed 分别按行统计预期外分区位点、异空间或来源、列数异常。firstDifference 按行序和列序报告首个差异，若共同前缀完全相同则报告缺行或多行。不输出原文或未知字段，也不追查第二次快照来解释失败。
+2. [RawBackupConflictIT](../../java/io/gewu/platform/worker/ingress/backup/RawBackupConflictIT.java) 的 stopBeforeTailWhenOffsetHasTwoDifferentPayloads 独立运行。先由真实备份组写入前四行并提交到 4，关闭该会话，再发送 4 和 5，归档仅追加位点 4 的 A 和 B。新会话必须从 4 收到 A，经生产归档核对后进入 CONFLICT、自行退出且本会话无提交时间。seeded-pair 和 pair-stopped 两次均要求 Admin 读到 4、原表逐行匹配六行、尾条 5 缺席。该入口不测同文副本或计算入口，不能替代原七行用例。

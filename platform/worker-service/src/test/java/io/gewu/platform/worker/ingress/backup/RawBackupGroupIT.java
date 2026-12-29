@@ -43,7 +43,7 @@ class RawBackupGroupIT {
            var producer = new KafkaProducer<>(settings, new StringSerializer(), new StringSerializer())) {
         admin.createTopics(List.of(new NewTopic(input.topic(), 1, (short) 1)
             .configs(Map.of("message.timestamp.type", "LogAppendTime")))).all().get(30, SECONDS);
-        send(producer, 0);
+        send(producer, input, 0);
         var plan = plan(KafkaPointReader.sourceIdentity(admin, input.topic()), "primary");
         var source = Source.of(plan.key().stream().ref());
         var group = new Group(source, input, settings, admin);
@@ -87,7 +87,7 @@ class RawBackupGroupIT {
       var confirmed = worker.observe().committedAt();
       check("initial", group, run, 1, 0, rows(1));
       offline.set(true);
-      for (int i = 1; i <= 3; i++) send(producer, i);
+      for (int i = 1; i <= 3; i++) send(producer, input, i);
       await().atMost(60, SECONDS).until(() -> worker.observe().state() == RETRYING && rejected.get());
 
       for (int i = 0; i < 3; i++) {
@@ -110,7 +110,8 @@ class RawBackupGroupIT {
       assertEquals(i == 2 ? 0 : 2, step.downstream().size());
       for (var message : step.downstream()) {
         var frame = Frame.decode(message.payload());
-        assertArrayEquals(VALUES.get(i).getBytes(UTF_8), PartitionUpdate.decode(frame.source()));
+        assertTrue(Arrays.equals(VALUES.get(i).getBytes(UTF_8), PartitionUpdate.decode(frame.source())),
+            "INGRESS_PAYLOAD_MISMATCH");
       }
     }
   }
@@ -152,8 +153,8 @@ class RawBackupGroupIT {
   }
 
   private void conflict(Group group, KafkaProducer<String, String> producer, IngressRun run) throws Exception {
-    send(producer, 4);
-    send(producer, 5);
+    send(producer, input, 4);
+    send(producer, input, 5);
     // 同一块写入两个 A 和一个 B。若后台合并已消去副本，不能宣称覆盖了物理重复。
     db.seed(group.source(), "0\t4\tQQ==", "0\t4\tQQ==", "0\t4\tQg==");
     var expected = rows(4);
@@ -161,26 +162,26 @@ class RawBackupGroupIT {
     check("seeded-conflict", group, run, 4, 3, expected);
 
     try (var worker = group.start(db.open(group.source()))) {
-      await().atMost(60, SECONDS).until(() -> worker.observe().state() == CONFLICT && !worker.thread.isAlive());
-      assertNull(worker.observe().committedAt());
+      worker.awaitConflict();
     }
     check("conflict-stopped", group, run, 4, 3, expected);
   }
 
-  private void send(KafkaProducer<String, String> producer, int index) throws Exception {
+  static void send(KafkaProducer<String, String> producer, TopicPartition input, int index) throws Exception {
     var result = producer.send(new ProducerRecord<>(input.topic(), 0, null, VALUES.get(index))).get(20, SECONDS);
     assertEquals(input.topic(), result.topic());
     assertEquals(0, result.partition());
     assertEquals(index, result.offset());
   }
 
-  private static void assertFirst(Group group, Map<Offset, String> batch, int index) {
+  static void assertFirst(Group group, Map<Offset, String> batch, int index) {
     var first = batch.entrySet().iterator().next();
-    assertEquals(new Offset(group.source(), 0, index), first.getKey());
-    assertEquals(Base64.getEncoder().encodeToString(VALUES.get(index).getBytes(UTF_8)), first.getValue());
+    assertTrue(new Offset(group.source(), 0, index).equals(first.getKey()), "RAW_FIRST_OFFSET_MISMATCH");
+    var encoded = Base64.getEncoder().encodeToString(VALUES.get(index).getBytes(UTF_8));
+    assertTrue(encoded.equals(first.getValue()), "RAW_FIRST_PAYLOAD_MISMATCH");
   }
 
-  private static List<String> rows(int end) {
+  static List<String> rows(int end) {
     var rows = new ArrayList<String>();
     for (int i = 0; i < end; i++)
       rows.add("0\t" + i + "\t0\t" + HexFormat.of().withUpperCase().formatHex(VALUES.get(i).getBytes(UTF_8)));
@@ -193,14 +194,13 @@ class RawBackupGroupIT {
     var ingress = run.next();
     assertEquals(next, actual);
     assertEquals(Map.of(0, computation), ingress);
-    // 只在整表逐行核对为本轮合成数据后记录实收，重复行和顺序均保留。
+    // 同一轮读取逐行比对后仅输出计数，失败时也不展开原文。
     var stored = db.assertRows(group.source(), expected);
     System.out.printf("archive-check %s backupNext=%d ingressNext=%d physicalRows=%d%n",
-        stage, actual, ingress.get(0), stored.size());
-    for (var row : stored) System.out.println("archive-row " + stage + "\t" + row);
+        stage, actual, ingress.get(0), stored);
   }
 
-  private record Group(Source source, TopicPartition input, Map<String, Object> settings, Admin admin) {
+  record Group(Source source, TopicPartition input, Map<String, Object> settings, Admin admin) {
     long next() throws Exception {
       var offsets = admin.listConsumerGroupOffsets(KafkaRawBackup.groupId(source))
           .partitionsToOffsetAndMetadata().get(10, SECONDS);
@@ -214,7 +214,7 @@ class RawBackupGroupIT {
   }
 
   /** 每次换代都先等待前一备份线程退出。未捕获异常和断言必须传回测试线程。 */
-  private static final class Session implements AutoCloseable {
+  static final class Session implements AutoCloseable {
     final Group group;
     final KafkaRawBackup backup;
     final Thread thread;
@@ -237,6 +237,12 @@ class RawBackupGroupIT {
     void awaitCommitted(long next) {
       await().atMost(60, SECONDS).until(() -> observe().committedAt() != null && group.next() == next);
       assertEquals(ENABLED, observe().state());
+    }
+
+    void awaitConflict() {
+      // 必须在 close 发出中断前自行停领。
+      await().atMost(60, SECONDS).until(() -> observe().state() == CONFLICT && !thread.isAlive());
+      assertNull(observe().committedAt());
     }
 
     @Override public void close() throws InterruptedException {
