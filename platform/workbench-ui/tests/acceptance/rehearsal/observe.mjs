@@ -35,8 +35,17 @@ try {
   const receipts = [];
   for (const action of ['publish','start']) {
     await panel.getByLabel('原命令请求号（可选）').fill(action);
-    const [response] = await Promise.all([read('/point-rules/'+graphId+'/commands/'+action),
+    const release = origin+'/api/workbench/spaces/'+space+'/graphs/'+graphId
+      +'/revisions/'+graphRevision+'/scenario-publication';
+    // 原号回读只在修订获准后发出。先监听两者，避免拒绝被后续等待超时掩盖。
+    const original = read('/point-rules/'+graphId+'/commands/'+action).catch(()=>null);
+    const [candidate] = await Promise.all([page.waitForResponse(r=>r.url()===release,{timeout:95000}),
       panel.getByRole('button',{name:'核对采样修订'}).click()]);
+    const approved = await candidate.json();
+    assert.equal(candidate.status(),200,'发布计划 '+candidate.status()+' '+approved.code);
+    assert.deepEqual(approved,{graphId,graphRevision,planFingerprint});
+    const response = await original;
+    assert.ok(response,'缺少原命令 '+action);
     assert.equal(response.status(),200);
     const receipt = await response.json();
     assert.deepEqual([receipt.requestId,receipt.action,receipt.phase,receipt.planFingerprint,

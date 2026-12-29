@@ -1,26 +1,31 @@
 """每次进程只跑一格。保留上游签发、目标逐笔核账和撤权断言，增加目录与代理取证。"""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 UI = HERE.parents[2]
-sys.path[:0] = [str(HERE.parent / "proxy-review"), str(UI.parent / "docs/managed-services")]
-from directory import LocalEnvironment, catalog_host, proxy
-from fixture import HOST, check, digest, port, request, write
+sys.path[:0] = [
+    str(HERE.parent / "proxy-review"),
+    str(UI.parent / "docs/managed-services"),
+    str(UI.parent / "build-support/local-integration"),
+]
 import event_boundaries
 import point_workbench
 import sampling_services as service
-from reconcile import verify
 from confluent_kafka import Producer
+from directory import LocalEnvironment, catalog_host, proxy
+from fixture import HOST, check, digest, port, request, write
+from reconcile import verify
 
 SCENARIOS = ("PRESSURE", "REALTIME", "WINDOW", "ALARM", "METER")
 call = service.call
@@ -28,8 +33,9 @@ identities = service.identities
 
 
 def node(script, **payload):
-    raw = subprocess.check_output(["node", HERE / script], cwd=UI,
-                                  input=json.dumps(payload).encode(), timeout=270)
+    raw = subprocess.check_output(
+        ["node", HERE / script], cwd=UI, input=json.dumps(payload).encode(), timeout=270
+    )
     return json.loads(raw)
 
 
@@ -42,7 +48,7 @@ class Rehearsal(LocalEnvironment):
         self.begin = time.monotonic_ns()
 
     def mark(self, operation):
-        self.times.append([operation, (time.monotonic_ns()-self.begin)//1000000])
+        self.times.append([operation, (time.monotonic_ns() - self.begin) // 1000000])
 
     def start(self, name, command, listen=None, extra=None, cwd=None):
         child = super().start(name, command, listen, extra, cwd)
@@ -60,7 +66,9 @@ class Rehearsal(LocalEnvironment):
         (root / "logs").mkdir(parents=True)
         (root / "temp").mkdir()
         number = port()
-        write(root / "nginx.conf", f"""daemon off;
+        write(
+            root / "nginx.conf",
+            f"""daemon off;
 master_process off;
 events {{ worker_connections 128; }}
 http {{
@@ -69,7 +77,7 @@ http {{
   access_log logs/routes.log audit;
   server {{
     listen {HOST}:{number};
-    root "{(UI / 'dist').as_posix()}";
+    root "{(UI / "dist").as_posix()}";
     location = /workbench-runtime.json {{ default_type application/json; return 200 '{{"pluginOrigin":"http://localhost:{port()}"}}'; }}
     proxy_next_upstream off;
     proxy_read_timeout 240s;
@@ -81,36 +89,50 @@ http {{
     location /internal/ {{ return 404; }}
   }}
 }}
-""")
-        command = [self.tools.nginx, "-p", root.as_posix()+"/", "-c", "nginx.conf"]
-        self.start("nginx-test", command+["-t"], cwd=root)
+""",
+        )
+        command = [self.tools.nginx, "-p", root.as_posix() + "/", "-c", "nginx.conf"]
+        self.start("nginx-test", command + ["-t"], cwd=root)
         self.start("nginx", command, number, cwd=root)
 
     def register(self, number, token, body):
-        check(number == self.ports["control-service"] and token == self.tokens["writer"],
-              "registration identity")
+        check(
+            number == self.ports["control-service"] and token == self.tokens["writer"], "registration identity"
+        )
         stream, devices = body["stream"], body["devices"]
         source = {key: stream["ref"][key] for key in ("spaceId", "sourceInstanceId")}
         self.space = source["spaceId"]
-        items = [dict(deviceId=d["deviceId"], deviceName=d["deviceId"], pointName=f["pointCode"], field=f)
-                 for d in devices for f in stream["fields"]]
-        size = (len(items)+2)//3
-        pages = [dict(formatVersion=1, source=source, snapshotVersion="7", pageNumber=i//size+1,
-                      pageSize=size, totalPoints=len(items), items=items[i:i+size])
-                 for i in range(0, len(items), size)]
+        items = [
+            {"deviceId": d["deviceId"], "deviceName": d["deviceId"], "pointName": f["pointCode"], "field": f}
+            for d in devices
+            for f in stream["fields"]
+        ]
+        size = (len(items) + 2) // 3
+        pages = [
+            {
+                "formatVersion": 1,
+                "source": source,
+                "snapshotVersion": "7",
+                "pageNumber": i // size + 1,
+                "pageSize": size,
+                "totalPoints": len(items),
+                "items": items[i : i + size],
+            }
+            for i in range(0, len(items), size)
+        ]
         check(2 <= len(pages) <= 3, "directory must span pages")
-        data = dict(stream=stream, devices=devices)
+        data = {"stream": stream, "devices": devices}
         if self.tools.mode == "hybrid":
             with catalog_host(number, source, pages, self.tokens) as peer:
                 port = proxy(self, number, peer)
                 catalog = node("catalog.mjs", **data, port=port, token=token)
         else:
-            file = write(self.root / "local.jsonl", "".join(json.dumps(p)+"\n" for p in pages))
+            file = write(self.root / "local.jsonl", "".join(json.dumps(p) + "\n" for p in pages))
             port = proxy(self, number, None)
             catalog = node("catalog.mjs", **data, file=str(file))
         check(catalog["devices"] == devices, "wrong point mapping")
         self.record("catalog", mode=self.tools.mode, **catalog)
-        return port, body | dict(devices=catalog["devices"])
+        return port, body | {"devices": catalog["devices"]}
 
     def producer(self, config):
         # 保留原生产者和回调，以 broker 追加时间定位来源。时间不可得时不推算。
@@ -121,9 +143,16 @@ http {{
                 def receipt(error, record):
                     if not error:
                         kind, stamp = record.timestamp()
-                        rows.append(dict(offset=record.offset(), append=stamp if kind == 2 else None,
-                                         callback=time.time_ns()//1000000, sha256=digest(payload)))
+                        rows.append(
+                            {
+                                "offset": record.offset(),
+                                "append": stamp if kind == 2 else None,
+                                "callback": time.time_ns() // 1000000,
+                                "sha256": digest(payload),
+                            }
+                        )
                     on_delivery(error, record)
+
                 super().produce(topic, payload, on_delivery=receipt, **kwargs)
 
         return RecordedProducer(config)
@@ -135,27 +164,41 @@ http {{
         samples = self.facts["curve"] = []
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(call, number, token, path, b"")
-            while not wait([future], timeout=.5).done:
+            while not wait([future], timeout=0.5).done:
                 try:
                     page = call(number, token, progress)
                 except service.ApiFailure as error:
                     if error.status != 404 or error.code != "POINT_OBSERVATION_NOT_FOUND":
                         raise
-                    samples.append(dict(at=time.time_ns()//1000000, status=404))
+                    samples.append({"at": time.time_ns() // 1000000, "status": 404})
                     continue
                 rows = [r["progress"] for r in page["items"]]
-                check(not page["truncated"] and not page["hasMore"]
-                      and all(r["compute"]["runId"] == run for r in rows), "progress mismatch")
-                samples.append(dict(at=time.time_ns()//1000000, status=200,
-                    committed={r["window"]["context"]["nodeId"]:r["compute"]["committed"] for r in rows},
-                    targets={t["targetId"]:[t["confirmed"], t["backlog"]["items"], t["backlog"]["oldestMillis"]]
-                             for r in rows for t in r["targets"]}))
+                check(
+                    not page["truncated"]
+                    and not page["hasMore"]
+                    and all(r["compute"]["runId"] == run for r in rows),
+                    "progress mismatch",
+                )
+                samples.append(
+                    {
+                        "at": time.time_ns() // 1000000,
+                        "status": 200,
+                        "committed": {
+                            r["window"]["context"]["nodeId"]: r["compute"]["committed"] for r in rows
+                        },
+                        "targets": {
+                            t["targetId"]: [t["confirmed"], t["backlog"]["items"], t["backlog"]["oldestMillis"]]
+                            for r in rows
+                            for t in r["targets"]
+                        },
+                    }
+                )
             return future.result()
 
     def window_request(self, number, path, method="GET", body=None, headers=None, expected=200):
         if path.endswith("/registrations"):
             token = self.tokens["writer"]
-            check(headers["Authorization"] == "Bearer "+token, "unexpected source actor")
+            check(headers["Authorization"] == "Bearer " + token, "unexpected source actor")
             number, mapped = self.register(number, token, json.loads(body))
             body = json.dumps(mapped).encode()
         return request(number, path, method, body, headers, expected)
@@ -171,8 +214,11 @@ http {{
 
         if path.endswith("/channel") and data is not None and status == 200:
             self.mark("channelRequest")
-            result = (self.measure(number, token, path) if service.SCENARIO in ("PRESSURE","REALTIME")
-                      else call(number, token, path, data, status))
+            result = (
+                self.measure(number, token, path)
+                if service.SCENARIO in ("PRESSURE", "REALTIME")
+                else call(number, token, path, data, status)
+            )
             self.mark("channelResponse")
         else:
             try:
@@ -180,8 +226,8 @@ http {{
             except Exception:
                 if path.endswith("/commands") and data:
                     # 响应缺失时只读原号。保留本次请求失败，不发第二次命令。
-                    original = call(number, token, path+"/"+data["requestId"])
-                    self.mark("original-"+original["phase"])
+                    original = call(number, token, path + "/" + data["requestId"])
+                    self.mark("original-" + original["phase"])
                 raise
         return result
 
@@ -189,66 +235,108 @@ http {{
         self.facts[name] = facts
         self.mark(name)
         print(name, flush=True)
-        if name == "progress":
-            self.facts["browser"] = node("observe.mjs", port=self.ports["nginx"], space=self.space,
-                                         token=self.tokens["reviewer"], plan=self.facts["runtimePlan"])
+        event = service.SCENARIO in ("WINDOW", "ALARM", "METER")
+        if name == ("progress" if event else "verified"):
+            try:
+                self.facts["browser"] = node(
+                    "observe.mjs",
+                    port=self.ports["nginx"],
+                    space=self.space,
+                    token=self.tokens["reviewer"],
+                    plan=self.facts["runtimePlan"],
+                )
+            except subprocess.SubprocessError as error:
+                # 页面失败也须撤权并核账。只存失败原件，不能产出成功收据。
+                self.browser_failure = error
+                self.mark("browserFailure")
 
     def audit(self):
         # 两个入口均核对上下游状态，日志不含令牌、查询串或正文。
         rows = [s.split() for s in (self.root / "review/logs/review.log").read_text().splitlines()]
-        check([int(code) for _, url, code, _ in rows if url.startswith("/v1/")] ==
-              [code for _, code in self.facts["catalog"]["reads"]], "directory proxy")
+        check(
+            [int(code) for _, url, code, _ in rows if url.startswith("/v1/")]
+            == [code for _, code in self.facts["catalog"]["reads"]],
+            "directory proxy",
+        )
         routes = (self.root / "gateway/logs/routes.log").read_text().splitlines()
         rows.extend(s.split()[1:] for s in routes if " /api/" in s)
-        check(all(code == upstream and (int(code)<500 or url.startswith("/v1/") and code=="503")
-                  for _, url, code, upstream in rows), "proxy failure")
+        check(
+            all(
+                code == upstream and (int(code) < 500 or url.startswith("/v1/") and code == "503")
+                for _, url, code, upstream in rows
+            ),
+            "proxy failure",
+        )
         files = [UI / "dist/index.html", self.tools.nginx, Path(service.__file__)]
         for name in self.ports:
             if name.endswith("-service"):
-                files.append(UI.parent / name / "target" / (name+"-0.1.0-SNAPSHOT.jar"))
-        self.facts["gateway"] = dict(routes=rows, actor="reviewer", ports=self.ports,
-            artifacts={p.name:digest(p.read_bytes()) for p in files},
-            configs={s:digest((self.root / s / "nginx.conf").read_bytes()) for s in ("gateway","review")})
+                files.append(UI.parent / name / "target" / (name + "-0.1.0-SNAPSHOT.jar"))
+        self.facts["gateway"] = {
+            "routes": rows,
+            "actor": "reviewer",
+            "ports": self.ports,
+            "artifacts": {p.name: digest(p.read_bytes()) for p in files},
+            "configs": {s: digest((self.root / s / "nginx.conf").read_bytes()) for s in ("gateway", "review")},
+        }
 
 
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["local","hybrid"])
+    parser.add_argument("mode", choices=["local", "hybrid"])
     parser.add_argument("scenario", choices=SCENARIOS)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     service.SCENARIO = args.scenario
     realtime = service.REALTIME = args.scenario == "REALTIME"
-    service.MEMBERS = ["101","102"] if realtime else ["101"]
-    service.ROLES = ["temp"] if realtime else ["inlet","outlet"]
-    service.SPEC = dict(type="FLOAT64", unit="℃" if realtime else "MPa")
-    service.OUTPUT, service.FIELD = ("stats","mean") if realtime else ("calc","dp")
+    service.MEMBERS = ["101", "102"] if realtime else ["101"]
+    service.ROLES = ["temp"] if realtime else ["inlet", "outlet"]
+    service.SPEC = {"type": "FLOAT64", "unit": "℃" if realtime else "MPa"}
+    service.OUTPUT, service.FIELD = ("stats", "mean") if realtime else ("calc", "dp")
 
     def binary(name):
         return Path(os.environ[name]).resolve(strict=True)
 
-    tools = SimpleNamespace(mysql=binary("MYSQLD"), nacos=binary("NACOS_JAR"), minio=binary("MINIO_EXE"),
-        kafka=binary("GEWU_JOURNAL_KAFKA_LIBS"), nginx=binary("NGINX"), loopback=binary("LOOPBACK_JAR"),
-        case="commission", run_materials=True, managed=True, channel=True, parent_summary=True,
-        audit_proxy=True, timely_meter=args.scenario=="METER", mode=args.mode)
+    tools = SimpleNamespace(
+        mysql=binary("MYSQLD"),
+        nacos=binary("NACOS_JAR"),
+        minio=binary("MINIO_EXE"),
+        kafka=binary("GEWU_JOURNAL_KAFKA_LIBS"),
+        nginx=binary("NGINX"),
+        loopback=binary("LOOPBACK_JAR"),
+        case="commission",
+        run_materials=True,
+        managed=True,
+        channel=True,
+        parent_summary=True,
+        audit_proxy=True,
+        timely_meter=args.scenario == "METER",
+        mode=args.mode,
+    )
     tools.graph_minio = tools.minio
     with tempfile.TemporaryDirectory() as folder:
         env = Rehearsal(Path(folder), tools)
         try:
-            with patch.object(service,"Producer",env.producer), \
-                    patch.object(service,"call",env.route), patch.object(service,"identities",env.issue), \
-                    patch.object(event_boundaries,"call",env.route), patch.object(point_workbench,"request",env.window_request):
+            with (
+                patch.object(service, "Producer", env.producer),
+                patch.object(service, "call", env.route),
+                patch.object(service, "identities", env.issue),
+                patch.object(event_boundaries, "call", env.route),
+                patch.object(point_workbench, "request", env.window_request),
+            ):
                 service.exercise(env)
             env.audit()
+            if hasattr(env, "browser_failure"):
+                write(args.output / "failed.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
+                raise env.browser_failure
             print(verify(env.facts))
-            write(args.output / "service.json", json.dumps(env.facts,ensure_ascii=False,indent=2)+"\n")
+            write(args.output / "service.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
         finally:
             env.close()
             audit = env.root / "gateway/logs/routes.log"
             if audit.exists():
                 write(args.output / "routes.log", audit.read_text())
-            write(args.output / "timeline.json", json.dumps(env.times)+"\n")
+            write(args.output / "timeline.json", json.dumps(env.times) + "\n")
 
 
 if __name__ == "__main__":
