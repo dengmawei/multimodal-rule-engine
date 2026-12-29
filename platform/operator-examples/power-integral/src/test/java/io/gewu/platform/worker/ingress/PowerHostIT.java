@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.ingress;
 
 import io.gewu.examples.power.ArchiveTest;
+import io.gewu.examples.power.PackageTestSupport;
 import io.gewu.examples.power.PowerPlanner;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.DataStreamContract.*;
@@ -48,6 +49,25 @@ class PowerHostIT {
 
   @Test void complete() throws Exception { run(900000, "27.500000", 1800000); }
   @Test void gap() throws Exception { run(600000, "25.000000", 1500000); }
+
+  @Test void powerReadingMaterial() throws Exception {
+    var zip = PackageTestSupport.assemble(true);
+    var digest = PackageDigest.ofBytes(Files.readAllBytes(zip));
+    var source = new PackageMaterial(zip.getFileName().toString(), () -> Files.newInputStream(zip), digest);
+    var profile = ValidationProfile.defaults();
+    var validation = new ValidationContext(id("verify"), temp, () -> false);
+    var trust = TrustedPluginPolicy.read(new ByteArrayInputStream(("plant " + digest.value()).getBytes(UTF_8)));
+    var planner = new PackageNodePlanner(profile, trust, PlanningProcess.currentExplodedOrPlainJars(), 10000);
+    var context = new ResolveContext(PowerPlan.SOURCE, new Revision("1"), Map.of(), Set.of("PORT_DISCOVERY_V1"));
+    var deadline = Duration.ofSeconds(20);
+    try (var material = new MaterialPreparer(profile).prepare(source, validation);
+         var session = planner.prepare(REF.spaceId(), material, context, "{}", Defaults.APPLY_DIRECT_LITERALS, validation)) {
+      assertEquals("OK", session.discover(deadline).code());
+      var result = session.resolve(new InputContracts(Map.of()), deadline);
+      assertEquals("OK", result.code());
+      assertEquals(Map.of("out", PowerPlanner.input()), result.resolved().outputContracts());
+    }
+  }
 
   private Event event(Candidate next, long offset) {
     next.install().run();
