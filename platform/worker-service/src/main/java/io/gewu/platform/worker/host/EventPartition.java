@@ -35,6 +35,7 @@ final class EventPartition implements AutoCloseable {
   private final Identity destination;
   private final Identity group;
   private final PowerOutbox outbox;
+  private final AlarmOutbox alarmOutbox;
   private final PartitionPlanner.Usage budget;
   final Partition part;
   final ResolvedNode node;
@@ -53,6 +54,16 @@ final class EventPartition implements AutoCloseable {
 
   EventPartition(RuntimeJournal journal, RuntimeArchive archive, LogicalPartitionPlan layout, PackageDigest graph,
                  ResolvedNode node, Identity destination, Identity group, PowerOutbox outbox) {
+    this(journal, archive, layout, graph, node, destination, group, outbox, null);
+  }
+
+  EventPartition(RuntimeJournal journal, RuntimeArchive archive, LogicalPartitionPlan layout, PackageDigest graph,
+                 ResolvedNode node, Identity destination, Identity group, PowerOutbox outbox, AlarmOutbox alarmOutbox) {
+    if (alarmOutbox != null) {
+      if (outbox != null) throw new SecurityException("EVENT_TARGET_DENIED");
+      alarmOutbox.requireSource(journal, archive, graph, node, group, destination);
+    }
+    this.alarmOutbox = alarmOutbox;
     this.outbox = outbox;
     this.group = group;
     this.journal = journal;
@@ -73,16 +84,18 @@ final class EventPartition implements AutoCloseable {
       if (!image.graph().equals(graph) || !image.partition().equals(part)
           || !image.actions().equals(frame.pendingActions()) || frame.inputs().size() != 1
           || !INPUT.equals(frame.inputs().get(0).channelId()) || frame.inputs().get(0).nextPosition() != sequence
-          || outbox == null && frame.calculations().stream().flatMap(c -> c.results().stream())
+          || outbox == null && alarmOutbox == null && frame.calculations().stream().flatMap(c -> c.results().stream())
               .anyMatch(r -> !r.targets().isEmpty()))
         throw new IllegalStateException("EVENT_STATE_CONFLICT");
       if (outbox != null) outbox.verify(frame, image.outputs());
+      if (alarmOutbox != null) alarmOutbox.events.verify(history, frame, image.outputs());
       archive.read(frame.inputs().get(0).inputDigest());
       frame.handoffs().forEach(h -> archive.read(h.payloadDigest()));
       install(frame, image, image.restore(node, group));
     }
     if (owner.nextPositions().get(INPUT) != (long) history.size()) throw new IllegalStateException("EVENT_INPUT_GAP");
     if (outbox != null) outbox.catchUp(journal);
+    if (alarmOutbox != null) alarmOutbox.catchUp();
   }
 
   private void install(RuntimeCommit frame, Image image, Snapshot snapshot) {
@@ -135,6 +148,13 @@ final class EventPartition implements AutoCloseable {
   /** 机组链的跨阶段负载是原始事件编码，控制前缀与整批交接引用由下游输入原件持有。 */
   void alarm(byte[] input, Snapshot snapshot, long count, long clock, Calculation cause, List<AlarmBatch.Output> outputs) {
     if (group == null || !cause.key().value().equals(group)) throw new SecurityException("PARTITION_DENIED");
+    var targets = new HashMap<Identity, Target>();
+    if (alarmOutbox != null) {
+      // 先对整批查重，再统一生成原信封交接和旁路责任。冲突不落半批，重复不进入内部计数。
+      var selected = alarmOutbox.events.select(history, outputs);
+      selected.forEach(item -> targets.put(item.output().event().eventId(), item.target()));
+      outputs = selected.stream().map(AlarmEventIndex.Pending::output).toList();
+    }
     var calculations = new ArrayList<Calculation>();
     var routes = new ArrayList<Handoff>();
     var values = new ArrayList<String>();
@@ -149,7 +169,8 @@ final class EventPartition implements AutoCloseable {
       var result = event.change() instanceof RecordChange.Upsert update
           ? new RuntimeCommit.Result(node.nodeId(), port, update.resultKey(), update.revision(),
               event.eventTime().instant().toEpochMilli(), null, List.of())
-          : SamplingFrame.result(new ExecutionPlan.PortRef(node.nodeId(), port), event, clock, List.of());
+          : SamplingFrame.result(new ExecutionPlan.PortRef(node.nodeId(), port), event, clock,
+              alarmOutbox == null ? List.of() : List.of(targets.get(event.eventId())));
       int index = calculations.size() - 1;
       if (!output.trigger().equals(calculations.get(index).triggerId())) {
         calculations.add(new Calculation(cause.key(), output.sample(), output.trigger(), List.of()));
@@ -307,7 +328,10 @@ final class EventPartition implements AutoCloseable {
         List.of(new Input(INPUT, position, position + 1, retain(raw))), before.stateFormat(),
         PackageDigest.ofBytes(encoded), image.actions(), calculations, routes);
     layout.requireFrame(frame);
-    if (outbox == null) {
+    if (alarmOutbox != null) {
+      alarmOutbox.events.verify(history, frame, values);
+      alarmOutbox.append(frame, before, encoded);
+    } else if (outbox == null) {
       journal.append(frame, encoded, ignored -> { throw new SecurityException("EVENT_TARGET_DENIED"); });
     } else {
       outbox.reserve(frame, before);
@@ -324,5 +348,11 @@ final class EventPartition implements AutoCloseable {
     return new SamplingChannel.Stage(head, size(), proof);
   }
 
-  @Override public void close() { journal.close(); }
+  @Override public void close() {
+    try {
+      if (alarmOutbox != null) alarmOutbox.close();
+    } finally {
+      journal.close();
+    }
+  }
 }
