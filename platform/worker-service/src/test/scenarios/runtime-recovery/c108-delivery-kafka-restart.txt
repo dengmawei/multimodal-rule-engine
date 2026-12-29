@@ -1,0 +1,87 @@
+case DeliveryKafkaRestartIT availableMiB 5131
+JUnit pid 27376
+child pid 26848
+child pid 10288
+child pid 33604
+child pid 4396
+child pid 35656
+child pid 32476
+child pid 11936
+delivery peerPorts=64525,64528
+delivery cluster=RvKGt7JCRP2j9Bta3OezPQ topicId=I7t22_HBSN6AxY2TzAbfIw partition=gewu-scheduler-2807b7fa-5f34-4824-983b-07b88eb98332-0
+delivery child=32476 exit=77 anchor=8 digest=sha256:33f0d296f99a3acce23d93015d9e6f080c9668ac7986d8c85165ab93f8615379 scanned=43 release=41
+delivery epoch=2 unknownRelease=41 checks=2 DELIVERY_LEASE_DENIED DELIVERY_REPLAY_REQUIRED
+delivery epoch=3 release=43
+delivery target=A effect=effect-f0da6f43483d1223bf81715c9a779608cb6a2d1f6e4ebbb3d70d0d75784bf73b attempt=attempt-bfa472fc97d0ccacdc76d84560e832f101c2bc5550915eb5487e9232b146e2bb digest=sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5 receipt=stored-acc1c990-2eef-4785-9727-778c496355f3 release=43
+delivery target=B effect=effect-772a19df90865f8b425e1e3954829608991ecbd9d503eb4abbaf03c39e7c3a79 attempt=attempt-965cd8b53c5edb8febe23cc2fdb9f18f8ece78b1015e462215563a9be57ede78 digest=sha256:5fa224bc1b80b3558347c016b6e50a148ab2e622701a27d8c97d250dd37104d5 receipt=stored-d67635c6-9574-4299-8513-6a908a5232a5 release=43
+delivery target=A PUT status=200 bytes=12
+delivery target=B PUT status=204 bytes=12
+delivery target=B GET status=503 bytes=0
+delivery target=B GET status=200 bytes=0
+delivery target=B GET status=200 bytes=0
+delivery read_uncommitted offset=0 epoch=1 seq=1 GRANT
+delivery read_uncommitted offset=2 epoch=1 seq=2 SCAN
+delivery read_uncommitted offset=4 epoch=1 seq=3 SCAN
+delivery read_uncommitted offset=6 epoch=1 seq=4 RESERVE
+delivery read_uncommitted offset=8 epoch=1 seq=5 CONFIRM
+delivery read_uncommitted offset=10 epoch=1 seq=6 RESERVE
+delivery read_uncommitted offset=12 epoch=1 seq=7 SCAN
+delivery read_uncommitted offset=14 epoch=1 seq=8 SCAN
+delivery read_uncommitted offset=16 epoch=2 seq=9 GRANT
+delivery read_uncommitted offset=18 epoch=2 seq=10 CONFIRM
+delivery read_uncommitted offset=20 epoch=3 seq=10 GRANT
+delivery read_uncommitted offset=22 epoch=3 seq=11 CONFIRM
+delivery read_uncommitted offset=24 epoch=4 seq=12 GRANT
+delivery read_committed offset=0 epoch=1 seq=1 GRANT
+delivery read_committed offset=2 epoch=1 seq=2 SCAN
+delivery read_committed offset=4 epoch=1 seq=3 SCAN
+delivery read_committed offset=6 epoch=1 seq=4 RESERVE
+delivery read_committed offset=8 epoch=1 seq=5 CONFIRM
+delivery read_committed offset=10 epoch=1 seq=6 RESERVE
+delivery read_committed offset=12 epoch=1 seq=7 SCAN
+delivery read_committed offset=14 epoch=1 seq=8 SCAN
+delivery read_committed offset=16 epoch=2 seq=9 GRANT
+delivery read_committed offset=20 epoch=3 seq=10 GRANT
+delivery read_committed offset=22 epoch=3 seq=11 CONFIRM
+delivery read_committed offset=24 epoch=4 seq=12 GRANT
+TEST found=1 succeeded=1 failed=0 skipped=0 aborted=0
+ports [64525, 64528, 64523, 64524]
+all processes exited True
+instance removed True
+lab exit 0
+case DeliveryJournalIT availableMiB 5085
+JUnit pid 36144
+child pid 14376
+child pid 23144
+child pid 21192
+child pid 34252
+child pid 15500
+child pid 35108
+child pid 33208
+TEST found=1 succeeded=1 failed=0 skipped=0 aborted=0
+exit=74 after broker send before commit of B confirmation
+read_uncommitted offset=0 epoch=1 seq=1 GRANT
+read_uncommitted offset=2 epoch=1 seq=2 SCAN
+read_uncommitted offset=4 epoch=2 seq=3 GRANT
+read_uncommitted offset=6 epoch=2 seq=4 SCAN
+read_uncommitted offset=8 epoch=2 seq=5 RESERVE
+read_uncommitted offset=10 epoch=2 seq=6 CONFIRM
+read_uncommitted offset=12 epoch=2 seq=7 RESERVE
+read_uncommitted offset=14 epoch=2 seq=8 CONFIRM
+read_uncommitted offset=16 epoch=3 seq=8 GRANT
+read_uncommitted offset=18 epoch=3 seq=9 CONFIRM
+read_uncommitted offset=20 epoch=4 seq=10 GRANT
+read_committed offset=0 epoch=1 seq=1 GRANT
+read_committed offset=2 epoch=1 seq=2 SCAN
+read_committed offset=4 epoch=2 seq=3 GRANT
+read_committed offset=6 epoch=2 seq=4 SCAN
+read_committed offset=8 epoch=2 seq=5 RESERVE
+read_committed offset=10 epoch=2 seq=6 CONFIRM
+read_committed offset=12 epoch=2 seq=7 RESERVE
+read_committed offset=16 epoch=3 seq=8 GRANT
+read_committed offset=18 epoch=3 seq=9 CONFIRM
+read_committed offset=20 epoch=4 seq=10 GRANT
+ports [57763, 57764]
+all processes exited True
+instance removed True
+lab exit 0
