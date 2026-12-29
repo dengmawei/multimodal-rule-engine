@@ -119,7 +119,7 @@ class AlarmReceiptLossIT {
     }
   }
 
-  private ManagedTimeHost host(int index, EventPackages packages, AlarmChannel.Reserve request,
+  static ManagedTimeHost host(int index, EventPackages packages, AlarmChannel.Reserve request,
                                Partition part, PumpTestTimeline timeline) {
     var capacity = request.capacity();
     var limits = new ManagedTimeHost.Limits(1, 32, capacity.partitionBytes(), Long.MAX_VALUE,
@@ -141,7 +141,7 @@ class AlarmReceiptLossIT {
   }
 
   /** 隔离编排只替代 AlarmPump 的循环与信封装配。每一跳都要查证真实原批，映射来源不可自行填入。 */
-  private static final class Stages implements AutoCloseable {
+  static class Stages implements AutoCloseable {
     final List<AlarmTestLog> logs = new ArrayList<>();
     final List<EventPartition> parts = new ArrayList<>();
     final List<ManagedTimeHost> hosts = new ArrayList<>();
@@ -174,9 +174,15 @@ class AlarmReceiptLossIT {
             outputs.add(new AlarmBatch.Output(null, output.trigger(), event));
           }
         }
-        target.alarm(batch.identity(), state, 0, marker.recordedAtMillis(), cause, outputs);
+        append(i, batch.identity(), state, marker.recordedAtMillis(), cause, outputs);
+        target = parts.get(i);
         assertEquals(Outcome.COMMITTED, logs.get(i).journal.lookup(target.reference(step + 1L)).outcome());
       }
+    }
+
+    void append(int i, byte[] input, ManagedTimeHost.Snapshot state, long clock,
+                Calculation cause, List<AlarmBatch.Output> outputs) {
+      parts.get(i).alarm(input, state, 0, clock, cause, outputs);
     }
 
     /** 只核对小时窗内已提交的原事件贡献。未到整点，不造封口、最终统计或零值。 */

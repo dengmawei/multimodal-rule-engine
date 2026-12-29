@@ -10,21 +10,43 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 仅管理本测试新建的独占主题。控制意向只留内存，不签发 START、设备证明或现场租约。 */
 final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
   private static final RuntimeJsonCodec CODEC = new RuntimeJsonCodec();
-  private final boolean receiver;
+  enum Mode { AUDIT, COPY, ORIGINAL }
+  private final Mode mode;
+  private final KafkaBatchLog.Binding log;
+  private final RuntimeArchive archive;
+  private final Authority initial;
+  private final Map<String, Object> settings;
+  boolean interruptRegistration;
+  boolean interruptSettlement;
+  Lookup recovered;
   private Authority current;
   private Boundary pending;
   final Boundary origin;
-  final RuntimeJournal journal;
+  RuntimeJournal journal;
 
   AlarmTestLog(SchedulerKafka kafka, RuntimeArchive archive, Partition part, CodecRef format,
                PackageDigest scope, boolean receiver) throws Exception {
-    var log = kafka.newLog();
-    this.receiver = receiver;
+    this(kafka, archive, part, format, scope, receiver ? Mode.COPY : Mode.AUDIT);
+  }
+
+  AlarmTestLog(SchedulerKafka kafka, RuntimeArchive archive, Partition part, CodecRef format,
+               PackageDigest scope, Mode mode) throws Exception {
+    log = kafka.newLog();
+    this.mode = mode;
+    this.archive = archive;
+    settings = kafka.settings();
     origin = new Boundary(part, 0, 0, EventStateCodec.digest(List.of("isolated-alarm-log",
         scope, part, log.clusterId(), log.topicId().toString(), log.log().topic(), log.log().partition())));
     current = new Authority(origin, 1, new Identity("test-" + UUID.randomUUID()),
         Map.of(EventPartition.INPUT, 0L), format, null);
-    journal = new RuntimeJournal(kafka.settings(), log, archive, this, current, current, null);
+    initial = current;
+    journal = new RuntimeJournal(settings, log, archive, this, initial, current, null);
+  }
+
+  void reopen() {
+    journal.close();
+    recovered = null;
+    journal = new RuntimeJournal(settings, log, archive, this, initial, current, pending);
   }
 
   @Override public void check(Authority owner) {
@@ -40,14 +62,25 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
     assertEquals(frame.commitSeq(), frame.inputs().get(0).nextPosition());
     var targets = frame.calculations().stream().flatMap(c -> c.results().stream())
         .flatMap(r -> r.targets().stream()).toList();
-    // 五个原图分区均不具备外发责任。只有单独的测试接收日志允许一条已核实的正文。
-    assertEquals(receiver ? 1 : 0, targets.size());
+    // 审计图维持零外发。隔离新修订只在原告警阶段按 mapping 交接条数逐项登记。
+    if (mode == Mode.ORIGINAL) {
+      assertEquals("sustained-alarm", origin.partition().stageId().value());
+      assertEquals(frame.handoffs().size(), targets.size());
+    } else assertEquals(mode == Mode.COPY ? 1 : 0, targets.size());
     pending = CODEC.reference(frame);
+    if (interruptRegistration) throw new IllegalStateException("TEST_REGISTER_REPLY_LOST");
   }
 
   @Override public void settle(Authority owner, Lookup proof) {
     check(owner);
     assertEquals(pending, proof.requested());
+    if (interruptSettlement) throw new IllegalStateException("TEST_COMMIT_REPLY_LOST");
+    recovered = proof;
+    if (proof.outcome() == Outcome.NOT_COMMITTED && interruptRegistration) {
+      pending = null;
+      interruptRegistration = false;
+      return;
+    }
     assertEquals(Outcome.COMMITTED, proof.outcome());
     current = new Authority(pending, owner.ownerEpoch(), owner.permitId(),
         Map.of(EventPartition.INPUT, pending.commitSeq()), owner.stateFormat(), null);
