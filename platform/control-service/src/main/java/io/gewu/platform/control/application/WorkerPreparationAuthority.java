@@ -15,6 +15,12 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default PowerChannel.Result advance(PowerChannel.Start start) {
+    throw new UnsupportedOperationException("POWER_RUNTIME_DISABLED");
+  }
+  default PowerChannel.Result original(PowerChannel.Start start) {
+    throw new UnsupportedOperationException("POWER_RUNTIME_DISABLED");
+  }
   default EventChannel.Prepared reserve(PowerChannel.Reserve request) {
     throw new UnsupportedOperationException("POWER_RUNTIME_DISABLED");
   }
