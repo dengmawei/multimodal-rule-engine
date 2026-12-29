@@ -188,11 +188,12 @@ function generate(){
     </div>
     <p v-if="plan" class="warning">
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
-      <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
+      <template v-if="attachment&&plan.selection.kind==='WINDOW'">已附来源，同窗均温仅审计。分钟图请在窗口统计节点将周期设为 60000 毫秒，使用及时策略。</template>
       <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射和计数审计。保存后可独立核验隔离试算，试算不外发，不可正式运行。</template>
-      <template v-else-if="alarm">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
+      <template v-else-if="alarm">已附工作台来源，原事件经映射进入计数审计，不外发。保存后可核对正式候选。</template>
       <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
-      <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。保存分钟图后可单独核验隔离试算。试算不外发，预检不授予交付权限。</template>
+      <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。保存分钟图后可核对正式候选。预检不授予交付权限。</template>
+      <template v-else-if="['PRESSURE','REALTIME'].includes(plan.selection.kind)">请在输出页选择同组目标，应用映射并保存后核对正式候选。</template>
       <template v-else-if="attachment">已附工作台来源和审计终端，预检不授予整图试算或运行权限。</template>
       <template v-else>不可试算或运行。尚缺受信来源包、目标、分区及恢复额度的执行证明。</template>
       <template v-if="!attachment&&plan.selection.kind==='ALARM'">缺少受信来源，当前草稿不支持完整告警计数链试算。</template>
@@ -272,6 +273,7 @@ function generate(){
         <strong>{{point.member}} / {{point.role}}</strong>
         <span>{{point.businessPointId}} · R{{point.bindingRevision}}</span>
         <span>{{point.deviceId}} / {{point.fieldPath}} · {{point.type}} {{point.unit}}</span>
+        <span v-if="point.stream">来源 {{point.stream.sourceInstanceId}} · {{point.stream.streamId}} R{{point.stream.streamRevision}} · 解析 R{{point.stream.parserRevision}}</span>
       </div>
       <p>本次能力 · {{projection.capabilities.join('、')||'未确认'}}</p>
       <p v-if="projection.calendar">日历 {{projection.calendar.resourceId}} · R{{projection.calendar.publishedVersion}}</p>

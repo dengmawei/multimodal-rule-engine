@@ -31,7 +31,7 @@ export function withReferences(draft,node,choices){
 const blank=()=>({draft:null,templateSource:null,localRevision:0,conflict:false,comparison:null,analysis:null,analysisCurrent:false,saving:null,creating:null,receipt:null,dirty:false,
   pending:false,analyzing:false,error:null,scenario:null,review:new Set()});
 const failed=error=>error?.code??error?.message??'GRAPH_RESULT_UNKNOWN';
-function sameDocument(a,b){
+export function sameDocument(a,b){
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
   return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameDocument(a[k],b[k]));
