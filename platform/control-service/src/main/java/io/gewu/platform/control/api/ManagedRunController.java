@@ -2,6 +2,7 @@ package io.gewu.platform.control.api;
 
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.control.application.ManagedRunCommands;
+import io.gewu.platform.plan.SamplingChannel;
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.RunTransfer.*;
@@ -57,6 +58,26 @@ public final class ManagedRunController {
     var bearer = caller(space, request);
     empty(request);
     return reply(200, commands.channel(bearer, scope(space, rule, run), "POST".equals(request.getMethod()), number));
+  }
+
+  /** 启动与就绪分开，查询不触发启动、续领或外发。 */
+  @RequestMapping(path="/channel/resident", method={RequestMethod.POST, RequestMethod.GET})
+  public ResponseEntity<?> resident(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    var action = "POST".equals(request.getMethod()) ? SamplingChannel.Action.START : SamplingChannel.Action.READ;
+    return reply(200, commands.resident(bearer, scope(space, rule, run), action, 1L));
+  }
+
+  @PostMapping("/channel/resident/{action:quiesce|reopen}/{generation:[1-9][0-9]*}")
+  public ResponseEntity<?> rotate(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, @PathVariable String action, @PathVariable long generation,
+      HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.resident(bearer, scope(space, rule, run),
+        "quiesce".equals(action) ? SamplingChannel.Action.QUIESCE : SamplingChannel.Action.REOPEN, generation));
   }
 
   @GetMapping("/commands/{requestId}")

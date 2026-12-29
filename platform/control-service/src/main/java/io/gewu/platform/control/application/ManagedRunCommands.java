@@ -122,6 +122,15 @@ public final class ManagedRunCommands {
   }
 
   public Object channel(String bearer, Scope scope, boolean execute, Long segment) {
+    return channel(bearer, scope, execute, segment, null);
+  }
+
+  public Object resident(String bearer, Scope scope, SamplingChannel.Action operation, long generation) {
+    if (operation == null || generation <= 0) throw new IllegalArgumentException("CHANNEL_GENERATION_REQUIRED");
+    return channel(bearer, scope, operation != SamplingChannel.Action.READ, generation, operation);
+  }
+
+  private Object channel(String bearer, Scope scope, boolean execute, Long segment, SamplingChannel.Action operation) {
     var policy = authorize(bearer, scope, execute).policy();
     require(sampling != null && policy.operations().contains(Operation.START), "CHANNEL_APPROVAL_REQUIRED");
     var reader = auth.authorizeSampleResults(bearer, scope.space().value());
@@ -129,7 +138,8 @@ public final class ManagedRunCommands {
         || !policy.orgId().equals(reader.orgId()) || !policy.spaceId().equals(reader.spaceId())
         || !policy.serviceActor().equals(reader.serviceActor()) || reader.validUntilMillis() <= clock.millis())
       throw new SecurityException();
-    var result = sampling.advance(bearer, scope, policy, execute, segment);
+    var result = operation == null ? sampling.advance(bearer, scope, policy, execute, segment)
+        : sampling.advance(bearer, scope, policy, execute, segment, operation);
     if (reader.validUntilMillis() <= clock.millis()) throw new SecurityException();
     authorize(bearer, scope, false);
     return result instanceof io.gewu.platform.plan.SamplingChannel.Result samplingResult
