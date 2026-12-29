@@ -1,0 +1,66 @@
+{
+  "mysql": "8.0.46",
+  "schemas": {
+    "package": {
+      "m2": 21,
+      "migrations": [],
+      "tables": 25,
+      "legacyRows": 2,
+      "before": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "upgraded": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "retained": "1c9ddf6d83f8e2c69eb546f6fbfd9cb79241ced6625af781dfd9a2cf804fe8e1",
+      "replay": "unchanged",
+      "restoredBoth": true,
+      "repeatFromBackup": "4728c03d8c8b6bb959659b1f1d8897534738808f87178afe751226b4d82a92b2",
+      "staleBackupRejectedFor": "package_graph_reference"
+    },
+    "control": {
+      "m2": 45,
+      "migrations": [
+        "V046__managed_run_transfer.sql",
+        "V047__managed_partition_authority.sql"
+      ],
+      "tables": 79,
+      "legacyRows": 3,
+      "before": "eff6de6f9e6c0c5e771032b9bdef46ce74e32ecade6fd2d05920cfa97b490302",
+      "upgraded": "a66a0011016e7764d4e0a725841b221e7252007672b2e7c7bf5b2f00b61d3c15",
+      "retained": "6a6172b47bf3a372a077126c747ae8245c083d78e6d5e465dc53fa7e58a4f828",
+      "replay": "rejected-1050",
+      "restoredBoth": true,
+      "repeatFromBackup": "a66a0011016e7764d4e0a725841b221e7252007672b2e7c7bf5b2f00b61d3c15",
+      "staleBackupRejectedFor": "managed_compute_attempt"
+    },
+    "workbench": {
+      "m2": 7,
+      "migrations": [
+        "V008__isolated_trial.sql"
+      ],
+      "tables": 16,
+      "legacyRows": 3,
+      "before": "19bb487293e116d5bd507bac9f04c7ccd32c690ed135d88f9d48516fcf19b1f6",
+      "upgraded": "fcae3859c67b6d59c936c2266eec1815205625a37766d200a85cbb65719ea83d",
+      "retained": "943223f0d438b1a0a81d0c5ea64d7e5931ff1be062ffb9f11c2b4a1937654cc4",
+      "replay": "unchanged",
+      "restoredBoth": true,
+      "repeatFromBackup": "fcae3859c67b6d59c936c2266eec1815205625a37766d200a85cbb65719ea83d",
+      "staleBackupRejectedFor": "rule_isolated_trial",
+      "guard": "duplicate-request-1062"
+    },
+    "asset": {
+      "m2": 9,
+      "migrations": [
+        "V010__metering_resources.sql"
+      ],
+      "tables": 26,
+      "legacyRows": 4,
+      "before": "797b1393e45df97c50b9ab17bf2f87d102e8764bcb43abaa07b1b78d986bc59d",
+      "upgraded": "6ed7ee6d71f114d54225022b8bc48bb63236fe07e619591f9d087672e1627217",
+      "retained": "187e4dbdcad99a0acb0b20a33a8e3bbf519cc30ac6a17d0351827ac3fb05eae7",
+      "replay": "rejected-1050",
+      "restoredBoth": true,
+      "repeatFromBackup": "6ed7ee6d71f114d54225022b8bc48bb63236fe07e619591f9d087672e1627217",
+      "staleBackupRejectedFor": "asset_resource_hold",
+      "guard": "ACTIVE_RESOURCE_HOLDS"
+    }
+  }
+}
