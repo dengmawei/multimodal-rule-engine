@@ -1,0 +1,279 @@
+{
+  "chrome": "159.0.8154.113",
+  "node": "v24.14.1",
+  "phase": "revoked",
+  "calls": [
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134/commands/revoke",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/managed-meter-reports-v1/managed-runs/run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134/progress",
+      404
+    ]
+  ],
+  "errors": [],
+  "meter": "history",
+  "writes": [],
+  "parent": {
+    "operationId": "run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+    "runScope": "run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+    "graphId": "fb3b6a17-ebd6-46c8-b78c-670fab18670a",
+    "title": "fb3b6a17-ebd6-46c8-b78c-670fab18670a",
+    "groupId": "G1",
+    "version": "V1",
+    "latestVersion": "V1",
+    "ownerEpoch": "1",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "observedAt": "2026-12-29T00:07:04.425947700Z",
+    "actions": [
+      "STOP"
+    ],
+    "calculation": "INTERRUPTED",
+    "cause": "MANAGED_INTERRUPTED",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "changes": [],
+    "history": [],
+    "nodes": [],
+    "edges": [],
+    "members": [],
+    "queues": [],
+    "sources": [],
+    "deliveries": [],
+    "frames": [],
+    "recovery": [],
+    "graphRevision": "1",
+    "planFingerprint": "sha256:4a0cf4680610bf2076896e1f01b786ceb709e268a1b5fed2837ead26ba8aee7a",
+    "managedRevision": "2"
+  },
+  "refreshed": {
+    "operationId": "run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+    "runScope": "run-d0636fc0-4458-4aaa-b8e6-9a7f7c5d0134",
+    "graphId": "fb3b6a17-ebd6-46c8-b78c-670fab18670a",
+    "title": "fb3b6a17-ebd6-46c8-b78c-670fab18670a",
+    "groupId": "G1",
+    "version": "V1",
+    "latestVersion": "V1",
+    "ownerEpoch": "1",
+    "controlRevision": "2",
+    "instance": "RUNNING",
+    "observedAt": "2026-12-29T00:07:04.808708200Z",
+    "actions": [
+      "STOP"
+    ],
+    "calculation": "INTERRUPTED",
+    "cause": "MANAGED_INTERRUPTED",
+    "commit": "NONE",
+    "delivery": "NONE",
+    "changes": [],
+    "history": [],
+    "nodes": [],
+    "edges": [],
+    "members": [],
+    "queues": [],
+    "sources": [],
+    "deliveries": [],
+    "frames": [],
+    "recovery": [],
+    "graphRevision": "1",
+    "planFingerprint": "sha256:4a0cf4680610bf2076896e1f01b786ceb709e268a1b5fed2837ead26ba8aee7a",
+    "managedRevision": "2"
+  },
+  "prepare": {
+    "requestId": "prepare",
+    "operation": "START",
+    "requestedRevision": "0",
+    "requestedVersion": "V1",
+    "result": "START",
+    "atDecision": {
+      "revision": "1",
+      "activeVersion": "V1",
+      "interrupted": false,
+      "origins": [
+        {
+          "stage": "source",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "delta",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "shift",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "day",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  },
+  "current": {
+    "revision": "2",
+    "activeVersion": "V1",
+    "interrupted": true,
+    "origins": [
+      {
+        "stage": "source",
+        "partition": "p0",
+        "epoch": "1",
+        "inheritedSequence": "0",
+        "activeAlarms": [],
+        "openWindows": [],
+        "pendingDelivery": false,
+        "pendingHandoff": false
+      },
+      {
+        "stage": "delta",
+        "partition": "p0",
+        "epoch": "1",
+        "inheritedSequence": "0",
+        "activeAlarms": [],
+        "openWindows": [],
+        "pendingDelivery": false,
+        "pendingHandoff": false
+      },
+      {
+        "stage": "shift",
+        "partition": "p0",
+        "epoch": "1",
+        "inheritedSequence": "0",
+        "activeAlarms": [],
+        "openWindows": [],
+        "pendingDelivery": false,
+        "pendingHandoff": false
+      },
+      {
+        "stage": "day",
+        "partition": "p0",
+        "epoch": "1",
+        "inheritedSequence": "0",
+        "activeAlarms": [],
+        "openWindows": [],
+        "pendingDelivery": false,
+        "pendingHandoff": false
+      }
+    ],
+    "allowedOperations": []
+  },
+  "revoke": {
+    "requestId": "revoke",
+    "operation": "REVOKE",
+    "requestedRevision": "1",
+    "requestedVersion": null,
+    "result": "INTERRUPTED",
+    "atDecision": {
+      "revision": "2",
+      "activeVersion": "V1",
+      "interrupted": true,
+      "origins": [
+        {
+          "stage": "source",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "delta",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "shift",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "day",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  },
+  "progress": {
+    "status": 404,
+    "code": "POINT_OBSERVATION_NOT_FOUND"
+  },
+  "passed": true
+}
