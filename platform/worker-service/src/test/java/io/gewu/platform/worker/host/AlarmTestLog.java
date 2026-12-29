@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 仅管理本测试新建的独占主题。控制意向只留内存，不签发 START、设备证明或现场租约。 */
 final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
   private static final RuntimeJsonCodec CODEC = new RuntimeJsonCodec();
-  enum Mode { AUDIT, COPY, ORIGINAL }
+  enum Mode { AUDIT, COPY, ORIGINAL, FIXED }
   private final Mode mode;
   private final KafkaBatchLog.Binding log;
   private final RuntimeArchive archive;
@@ -34,7 +34,14 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
 
   AlarmTestLog(SchedulerKafka kafka, RuntimeArchive archive, Partition part, CodecRef format,
                PackageDigest scope, Mode mode) throws Exception {
-    log = kafka.newLog();
+    this(kafka, archive, part, format, scope, mode, kafka.newLog());
+  }
+
+  KafkaBatchLog.Binding binding() { return log; }
+
+  AlarmTestLog(SchedulerKafka kafka, RuntimeArchive archive, Partition part, CodecRef format,
+               PackageDigest scope, Mode mode, KafkaBatchLog.Binding log) {
+    this.log = log;
     this.mode = mode;
     this.archive = archive;
     settings = kafka.settings();
@@ -77,10 +84,12 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
     var targets = frame.calculations().stream().flatMap(c -> c.results().stream())
         .flatMap(r -> r.targets().stream()).toList();
     // 审计图维持零外发。隔离新修订只在原告警阶段按 mapping 交接条数逐项登记。
-    if (mode == Mode.ORIGINAL) {
+    if (mode == Mode.ORIGINAL || mode == Mode.FIXED) {
       assertEquals("sustained-alarm", origin.partition().stageId().value());
       assertEquals(frame.handoffs().size(), targets.size());
-      assertTrue(registered.size() < 5);
+      // 原双模式保留一笔排除和四笔提交。独立 15 报脚本有 11 个全员截止，不能重开或重登。
+      if (mode == Mode.ORIGINAL) assertTrue(registered.size() < 5);
+      else assertTrue(registered.size() < 11);
       registered.add(frame);
     } else assertEquals(mode == Mode.COPY ? 1 : 0, targets.size());
     pending = CODEC.reference(frame);

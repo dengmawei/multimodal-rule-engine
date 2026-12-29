@@ -26,12 +26,13 @@ class AlarmOutboxIT {
       kafka.start();
       for (var mode : List.of("local", "external")) {
         var dir = Files.createDirectory(root.resolve(mode));
-        exercise(kafka, dir, new OriginalPumpReports(mode, dir));
+        exercise(kafka, dir, new OriginalPumpReports(mode, dir), null);
       }
     }
   }
 
-  private void exercise(SchedulerKafka kafka, Path dir, OriginalPumpReports input) throws Exception {
+  void exercise(SchedulerKafka kafka, Path dir, OriginalPumpReports input,
+                java.util.function.Consumer<AlarmJournalExport.Sample> export) throws Exception {
     var target = new ExecutionPlan.HttpReceipt(id("alarm-loopback"), new Revision("1"),
         EventStateCodec.digest(List.of("isolated-event-contract", input.mode, "sustained-alarm.out")));
     try (var graph = new AlarmGraphFixture(dir, input.temperature, "alarm-outbox-" + input.mode);
@@ -108,14 +109,14 @@ class AlarmOutboxIT {
         assertEquals(57, index);
         assertEquals(50, samples);
         assertEquals(4, step);
-        stages.resolve(input.mode);
+        stages.resolve(input.mode, plan, export);
         stages.counted(archive, 2);
       }
     }
   }
 
   /** 独立于交付日志的测试持有者，跨日志重开存活。没有现场持久化、撤权服务或进程崩溃证明。 */
-  private static final class Bound extends AlarmReceiptLossIT.Stages
+  static class Bound extends AlarmReceiptLossIT.Stages
       implements AlarmFence.Holder, DeliveryJournal.Access {
     final SchedulerKafka kafka;
     final PowerHttpIT.Peer peer;
@@ -134,13 +135,18 @@ class AlarmOutboxIT {
 
     Bound(SchedulerKafka kafka, PowerHttpIT.Peer peer, RuntimeArchive archive, LogicalPartitionPlan layout,
           EventPackages packages, PackageDigest graph) throws Exception {
+      this(kafka, peer, archive, layout, packages, graph, kafka.newLog());
+    }
+
+    Bound(SchedulerKafka kafka, PowerHttpIT.Peer peer, RuntimeArchive archive, LogicalPartitionPlan layout,
+          EventPackages packages, PackageDigest graph, KafkaBatchLog.Binding deliveryLog) {
       this.kafka = kafka;
       this.peer = peer;
       this.archive = archive;
       this.layout = layout;
       this.packages = packages;
       this.graph = graph;
-      log = kafka.newLog();
+      log = deliveryLog;
     }
 
     private AlarmTestLog source() { return logs.get(2); }
@@ -325,7 +331,8 @@ class AlarmOutboxIT {
       assertEquals(1, peer.rows("put-requests").size());
     }
 
-    void resolve(String mode) throws Exception {
+    void resolve(String mode, ExecutionPlan plan, java.util.function.Consumer<AlarmJournalExport.Sample> export)
+        throws Exception {
       var heads = logs.stream().map(entry -> entry.journal.current().head()).toList();
       var first = seal;
       Files.createFile(peer.store.resolve("lookup-resumed"));
@@ -342,6 +349,7 @@ class AlarmOutboxIT {
       assertNotEquals(first.attempt().effectId(), seal.attempt().effectId());
       assertEquals(2, holds);
       var recoveryProof = AlarmAuthoritySample.confirmed(kafka, log, outbox.receipts, seal);
+      long confirmingEpoch = epoch;
       reopen();
       assertTrue(outbox.publish().isEmpty());
       assertEquals(2, holds);
@@ -381,6 +389,8 @@ class AlarmOutboxIT {
       assertTrue(peer.rows("conflicts").isEmpty());
       // 临时目录由测试框架释放，单独留下已经与原尝试和落盘字节核对的接收端字段。
       Files.write(Path.of("target/alarm-outbox-" + mode + ".tsv"), evidence, UTF_8);
+      if (export != null) export.accept(AlarmJournalExport.capture(mode, this, plan, null,
+          first, triggerProof, seal, recoveryProof, confirmingEpoch));
     }
 
     @Override public void close() {
