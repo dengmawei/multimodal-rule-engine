@@ -25,6 +25,11 @@ public final class TargetDelivery {
     void requireStorage(RuntimeCommit frame, Usage additions);
   }
 
+  /** 仅需独立持有外发前证据的宿主实现。预检、空领取和查证均不写入持有者。 */
+  public interface GuardedSend extends Access {
+    void beforeSend(Binding binding, RuntimeDelivery attempt, Anchor reserved);
+  }
+
   public enum Operation { SEND, LOOKUP }
   public record Limits(int items, long bytes) {
     public Limits {
@@ -272,6 +277,9 @@ public final class TargetDelivery {
       for (int i = 0; i < claims.size(); i++) {
         var claim = claims.get(i);
         claim.attempt = journal.reserve(claim.slot.item().effectId(), payloads.get(i));
+        // 此处 RESERVE 已持久化，若独立持有失败，原尝试进入未知队列。端点仍在出网前重新核权。
+        if (access instanceof GuardedSend guarded)
+          guarded.beforeSend(binding, claim.attempt, journal.anchor());
         writes.put(claim.attempt, payloads.get(i));
       }
 
