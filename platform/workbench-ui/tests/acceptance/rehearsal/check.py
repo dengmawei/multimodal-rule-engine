@@ -77,31 +77,17 @@ def observations(data, control):
         ]
 
 
-def cell(data, mode, scenario, samples=None):
-    summary = verify(data)
-    plan, parent = data["runtimePlan"], data["parent"]
+def proxy_identity(data, mode, scenario, run):
+    """两种通道共享用户、修订、目录和浏览器原命令断言。"""
+    plan = data["runtimePlan"]
     catalog, gateway, browser = data["catalog"], data["gateway"], data["browser"]
-    count, expected = EXPECTED[scenario]
-    require(
-        summary["scenario"] == scenario and catalog["mode"] == mode and catalog["version"] == "7",
-        "wrong scenario or mode",
-    )
+    require(catalog["mode"] == mode and catalog["version"] == "7", "wrong scenario or mode")
     require(
         gateway["actor"] == "reviewer"
         and browser["chrome"]
         and browser["operationId"] == plan["operationId"]
         and browser["version"] == plan["version"],
         "wrong reviewer or run",
-    )
-    require(parent["actions"] == ["STOP"] and parent["managedRevision"] == "2", "wrong revocation")
-    verify_parent(parent, plan)
-    contexts = [item["progress"]["window"]["context"] for item in data["progress"]["items"]]
-    require(
-        all(
-            c["sourceId"] == catalog["sourceInstanceId"] and c["graph"]["spaceId"] == browser["space"]
-            for c in contexts
-        ),
-        "foreign source",
     )
     require(
         [
@@ -110,7 +96,7 @@ def cell(data, mode, scenario, samples=None):
         ]
         == [
             ("PUBLISH", "publish", "CONFIRMED", "IDLE", None),
-            ("START", "start", "CONFIRMED", "RUNNING", summary["run"]),
+            ("START", "start", "CONFIRMED", "RUNNING", run),
         ]
         and all(
             r[k] == plan[k]
@@ -177,6 +163,26 @@ def cell(data, mode, scenario, samples=None):
         ),
         "wrong directory",
     )
+    return graph, control, routes
+
+
+def cell(data, mode, scenario, samples=None):
+    summary = verify(data)
+    plan, parent = data["runtimePlan"], data["parent"]
+    catalog, browser = data["catalog"], data["browser"]
+    count, expected = EXPECTED[scenario]
+    require(summary["scenario"] == scenario, "wrong scenario or mode")
+    require(parent["actions"] == ["STOP"] and parent["managedRevision"] == "2", "wrong revocation")
+    verify_parent(parent, plan)
+    contexts = [item["progress"]["window"]["context"] for item in data["progress"]["items"]]
+    require(
+        all(
+            c["sourceId"] == catalog["sourceInstanceId"] and c["graph"]["spaceId"] == browser["space"]
+            for c in contexts
+        ),
+        "foreign source",
+    )
+    graph, control, routes = proxy_identity(data, mode, scenario, summary["run"])
     channel = data["channel"]
     delivery = scenario in ("PRESSURE", "REALTIME")
     require(

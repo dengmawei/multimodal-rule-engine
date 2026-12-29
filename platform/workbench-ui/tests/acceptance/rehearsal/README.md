@@ -1,5 +1,7 @@
 # 双模式服务预演与入口校准
 
+同一运行的分段接管见[原段查证、独立终局核账与待验项](segments.md)。该入口使用独立报告，保留本页一次性通道及其归档。
+
 接续验证见[代理失败与同运行多批核账](followup.md)。重测 F3 用文中的 `--trace-transfer`，单次写入后只按原号查询，保留旧幂等专项及其历史材料。
 
 从 `platform` 运行。仅使用[本机独占环境](../../../../docs/local-integration/README.md)的工具文件和新卷。环境变量指向本机可执行文件或依赖目录。Nacos 使用[回环代理](../proxy-review/joint.md)并核对只监听 127.0.0.1。Python 3.11 依赖见 `build-support/local-integration/requirements.txt`。运行目录和临时账号每格独立，不能指向在用服务、共享库或客户环境。先准备 Java 17、Maven 缓存、Node 24、Chrome、Playwright 和可用的本地临时目录。

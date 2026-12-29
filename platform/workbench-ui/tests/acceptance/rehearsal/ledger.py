@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from collections import defaultdict
+from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
 from pathlib import Path
 
@@ -31,6 +32,62 @@ def valid_digest(value):
     return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)
 
 
+def segment_offsets(start, end, positions, limit, drain):
+    """接管游标连续，Kafka 原报可以跳号。空读不得越过不可见的尾部。"""
+    require(instant(start) and instant(end) and end >= start, "segment cursor")
+    require(type(drain) is bool and instant(limit) and 1 <= limit <= 32, "segment approval")
+    require(isinstance(positions, list) and len(positions) <= limit, "segment size")
+    require(
+        all(instant(p) and start <= p < end for p in positions)
+        and all(a < b for a, b in pairwise(positions)),
+        "segment offsets",
+    )
+    require(end == (positions[-1] + 1 if positions else start), "segment prefix")
+    require(not drain or end == start, "drain advanced")
+
+
+def batch_owners(scope, batches):
+    # 旧夹具的稠密位点由独立计划声明。分段夹具必须显式列出每段可见位点，不能据差值补数据。
+    explicit = "endOffsetExclusive" in scope
+    owner, next_offset = {}, {}
+    unresolved = 0
+    if explicit:
+        require(batches, "missing segments")
+        part = scope["sourcePartition"]
+        first, end = scope["startOffset"], scope["endOffsetExclusive"]
+        require(instant(part) and instant(first) and instant(end) and first < end, "segment authorization")
+        next_offset[part] = first
+    for number, b in enumerate(batches, 1):
+        part, start, stop = b["partition"], b["first"], b["next"]
+        require(
+            all(instant(v) for v in (part, start, stop)) and start == next_offset.get(part, start),
+            "batch gap or overlap",
+        )
+        if explicit:
+            require(
+                part == scope["sourcePartition"]
+                and stop <= end
+                and (start < end or unresolved > 0)
+                and instant(b["number"])
+                and b["number"] == number
+                and b["drain"] is (unresolved > 0),
+                "segment order",
+            )
+            positions = b["offsets"]
+            segment_offsets(start, stop, positions, scope["maxRecords"], b["drain"])
+            unresolved = b["unresolved"]
+            require(instant(unresolved), "segment backlog")
+        else:
+            require(start < stop and "offsets" not in b and "drain" not in b, "batch gap or overlap")
+            positions = range(start, stop)
+        next_offset[part] = stop
+        for pos in positions:
+            owner[(part, pos)] = b["batch"]
+    if explicit:
+        require(stop == end and unresolved == 0, "incomplete segments")
+    return owner
+
+
 def reconcile(expected, actual):
     scope = expected["scope"]
     require(
@@ -43,18 +100,9 @@ def reconcile(expected, actual):
     batches = expected["batches"]
     require(len(batches) >= 2 and actual["batches"] == batches, "batch mismatch")
     index(batches, ("batch",), "batch")
-    owner, next_offset = {}, {}
-    for b in batches:
-        part, start, end = b["partition"], b["first"], b["next"]
-        require(
-            all(instant(v) for v in (part, start, end))
-            and start < end
-            and start == next_offset.get(part, start),
-            "batch gap or overlap",
-        )
-        next_offset[part] = end
-        for pos in range(start, end):
-            owner[(part, pos)] = b["batch"]
+    owner = batch_owners(scope, batches)
+    order = {b["batch"]: n for n, b in enumerate(batches)}
+    segmented = "endOffsetExclusive" in scope
 
     for name in ("input", "stages", "effects", "operations", "receiver"):
         require(all(r["run"] == scope["run"] for r in actual[name]), name + " foreign run")
@@ -79,30 +127,46 @@ def reconcile(expected, actual):
         "stages", ("stage", "partition", "sequence"), ("batch", "inputs", "parents", "outputs", "digest")
     )
     clocks, outputs, covered = defaultdict(list), {}, set()
+    lineage = TopologicalSorter()
     for (stage, part, seq), row in stages.items():
         at = row["committed"]
         require(instant(seq) and instant(part) and instant(at) and at <= drain, "stage clock")
-        clocks[(stage, part)].append((seq, at))
+        require(row["batch"] in order, "stage batch")
+        batch = order[row["batch"]]
+        require(not batches[batch].get("drain"), "compute during drain")
+        clocks[(stage, part)].append((seq, at, batch))
         require(
-            row["inputs"] and len({tuple(i) for i in row["inputs"]}) == len(row["inputs"]), "stage lineage"
+            (row["inputs"] or (segmented and row["parents"]))
+            and len({tuple(i) for i in row["inputs"]}) == len(row["inputs"])
+            and len({tuple(i) for i in row["parents"]}) == len(row["parents"]),
+            "stage lineage",
         )
         for ref in row["inputs"]:
             origin = inputs.get(tuple(ref))
             require(origin and origin["batch"] == row["batch"] and origin["received"] <= at, "stage source")
             covered.add(tuple(ref))
+        lineage.add((stage, part, seq), *map(tuple, row["parents"]))
         for ref in row["parents"]:
             parent = stages.get(tuple(ref))
             require(
-                parent and parent["batch"] == row["batch"] and parent["committed"] <= at, "stage dependency"
+                parent
+                and parent["committed"] <= at
+                and (parent["batch"] == row["batch"] or segmented and order[parent["batch"]] < batch)
+                and (tuple(ref[:2]) != (stage, part) or ref[2] < seq),
+                "stage dependency",
             )
         for output in row["outputs"]:
             require(output and output not in outputs, "duplicate output")
             outputs[output] = row
     require(covered == inputs.keys(), "input not consumed")
+    try:
+        lineage.prepare()
+    except CycleError as error:
+        raise ValueError("cyclic stage dependency") from error
     for values in clocks.values():
         values.sort()
         require(
-            all(b == a + 1 and end >= start for (a, start), (b, end) in pairwise(values)),
+            all(b == a + 1 and end >= start and j >= i for (a, start, i), (b, end, j) in pairwise(values)),
             "stage gap or clock",
         )
 
@@ -178,7 +242,7 @@ def reconcile(expected, actual):
             "at": watermark,
             "received": sum(r["received"] <= watermark for r in inputs.values()),
             "stages": [
-                {"stage": s, "partition": p, "commits": sum(at <= watermark for _, at in items)}
+                {"stage": s, "partition": p, "commits": sum(at <= watermark for _, at, _ in items)}
                 for (s, p), items in sorted(clocks.items())
             ],
             "targets": groups,

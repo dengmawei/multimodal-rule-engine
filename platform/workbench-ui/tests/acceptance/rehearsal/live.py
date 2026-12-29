@@ -330,7 +330,10 @@ def run():
     parser.add_argument("mode", choices=["local", "hybrid"])
     parser.add_argument("scenario", choices=SCENARIOS)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--segments", action="store_true", help="仅对分段授权的压差、实时均温使用原段查证")
     args = parser.parse_args()
+    if args.segments and args.scenario not in ("PRESSURE", "REALTIME"):
+        parser.error("segments require PRESSURE or REALTIME")
     args.output.mkdir(parents=True, exist_ok=False)
     service.SCENARIO = args.scenario
     realtime = service.REALTIME = args.scenario == "REALTIME"
@@ -370,12 +373,17 @@ def run():
                 patch.object(event_boundaries, "call", env.route),
                 patch.object(point_workbench, "request", env.window_request),
             ):
-                service.exercise(env)
+                if args.segments:
+                    import segment_host
+
+                    segment_host.exercise(env, service)
+                else:
+                    service.exercise(env)
             env.audit()
             if hasattr(env, "browser_failure"):
                 write(args.output / "failed.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
                 raise env.browser_failure
-            print(verify(env.facts))
+            print(segment_host.verify(env.facts) if args.segments else verify(env.facts))
         finally:
             try:
                 env.close()
@@ -384,9 +392,15 @@ def run():
                 if audit.exists():
                     write(args.output / "routes.log", audit.read_text())
                 write(args.output / "timeline.json", json.dumps(env.times) + "\n")
+                if args.segments:
+                    write(
+                        args.output / "segment-exchanges.json",
+                        json.dumps(env.facts.get("segmentExchanges", [])) + "\n",
+                    )
                 report = env.trace.finish(env.root, env.id)
         check(report["aligned"] and report["settled"], "sampling exchange mismatch")
-        write(args.output / "service.json", json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
+        name = "segmented.json" if args.segments else "service.json"
+        write(args.output / name, json.dumps(env.facts, ensure_ascii=False, indent=2) + "\n")
 
 
 if __name__ == "__main__":
