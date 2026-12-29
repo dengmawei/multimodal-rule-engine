@@ -10,11 +10,20 @@ import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 import javax.xml.parsers.DocumentBuilderFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** 单来源、单授权库。原文不进入 URI、异常消息或日志。 */
 final class ClickHouseArchive implements RawArchive {
   private static final Duration TIMEOUT = Duration.ofSeconds(15);
+  private static final JsonMapper JSON = JsonMapper.builder()
+      .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+      .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      .build();
   private static final String READ;
   private static final String APPEND;
 
@@ -79,19 +88,63 @@ final class ClickHouseArchive implements RawArchive {
 
   private Set<Offset> missing(String query, Map<Offset, String> expected) {
     var missing = new LinkedHashSet<>(expected.keySet());
-    var response = post(query, READ);
-    // TabSeparated 每行以换行结束。截断的末列也可能恰好是合法 Base64 前缀，不能确认或判为原文冲突。
-    if (!response.isEmpty() && !response.endsWith("\n"))
-      throw new IllegalStateException("INVALID_ARCHIVE_RESPONSE");
+    for (var row : completeRows(post(query, READ))) {
+      if (!row.isArray() || row.size() != 3 || !row.get(0).isIntegralNumber()
+          || !row.get(0).canConvertToInt() || row.get(0).intValue() < 0
+          || !(row.get(2).isNull() || row.get(2).isString())) throw invalidResponse();
 
-    response.lines().forEach(line -> {
-      var fields = line.split("\t", -1);
-      if (fields.length != 3) throw new IllegalStateException("INVALID_ARCHIVE_RESPONSE");
-      var key = new Offset(source, Integer.parseInt(fields[0]), Long.parseLong(fields[1]));
-      if (!fields[2].equals(expected.get(key))) throw new Conflict(key);
+      var key = new Offset(source, row.get(0).intValue(), position(row.get(1)));
+      var value = expected.get(key);
+      if (value == null) throw invalidResponse();
+      // 只有原生 JSON null 对应墓碑。空字符串是空字节，字面量反斜线 N 不能代替 null。
+      if ("\\N".equals(value) ? !row.get(2).isNull() : !value.equals(row.get(2).stringValue()))
+        throw new Conflict(key);
       missing.remove(key);
-    });
+    }
     return missing;
+  }
+
+  /** 整行截断也可能恰好覆盖全部待查位置。必须先读完整份结果，核对列序和行数后才可补写或确认。 */
+  private static JsonNode completeRows(String response) {
+    JsonNode result;
+    try {
+      result = JSON.readTree(response);
+    } catch (JacksonException malformed) {
+      // 解析异常可能携带原文片段，不向外传递。
+      throw invalidResponse();
+    }
+    if (result == null || !result.isObject() || result.has("exception")) throw invalidResponse();
+    var meta = result.path("meta");
+    var data = result.path("data");
+    var count = result.path("rows");
+    if (!meta.isArray() || meta.size() != 3
+        || !column(meta.get(0), "kafka_partition", "Int32")
+        || !column(meta.get(1), "kafka_offset", "Int64")
+        || !column(meta.get(2), "payload_base64", "Nullable(String)")
+        || !data.isArray() || !count.isIntegralNumber() || !count.canConvertToInt()
+        || count.intValue() != data.size()) throw invalidResponse();
+    return data;
+  }
+
+  private static boolean column(JsonNode field, String name, String type) {
+    return name.equals(field.path("name").stringValue()) && type.equals(field.path("type").stringValue());
+  }
+
+  /** ClickHouse 的 Int64 输出可配置为带引号的十进制串。两种表示均按精确整数核对，不经浮点数转换。 */
+  private static long position(JsonNode node) {
+    if (node.isIntegralNumber() && node.canConvertToLong() && node.longValue() >= 0) return node.longValue();
+    if (node.isString() && node.stringValue().matches("0|[1-9][0-9]{0,18}")) {
+      try {
+        return Long.parseLong(node.stringValue());
+      } catch (NumberFormatException overflow) {
+        throw invalidResponse();
+      }
+    }
+    throw invalidResponse();
+  }
+
+  private static IllegalStateException invalidResponse() {
+    return new IllegalStateException("INVALID_ARCHIVE_RESPONSE");
   }
 
   private String post(String query, String body) {

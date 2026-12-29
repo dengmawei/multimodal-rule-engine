@@ -1,6 +1,7 @@
 package io.gewu.platform.worker.ingress.backup;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static io.gewu.platform.worker.ingress.backup.KafkaRawBackupTest.compact;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -18,6 +19,7 @@ import java.net.*;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.kafka.clients.admin.*;
 import org.apache.kafka.clients.consumer.*;
 import org.apache.kafka.common.*;
@@ -80,7 +82,44 @@ class RawBackupRecoveryTest {
     assertLedger(2);
   }
 
-  private enum Fault { NONE, TRUNCATED_READ, COMMIT_TIMEOUT, COMMIT_REPLY_LOST }
+  @Test void emptyHttpResponseDoesNotAuthorizeAnInsert() throws IOException {
+    consume(0, 1, Fault.COMMIT_TIMEOUT);
+    assertIncompleteRead(1, Fault.EMPTY_READ);
+  }
+
+  @Test void cutAfterAWholeRowCannotReinsertTheMissingTail() throws IOException {
+    consume(0, 2, Fault.COMMIT_TIMEOUT);
+    assertIncompleteRead(2, Fault.ROW_CUT);
+  }
+
+  @Test void cutAfterAMatchingRowCannotHideAConflict() throws IOException {
+    consume(0, 1, Fault.COMMIT_TIMEOUT);
+    Files.writeString(root.resolve("rows.tsv"), PREFIX + "0\t0\tYQ==\n", StandardOpenOption.APPEND);
+    assertIncompleteRead(1, Fault.ROW_CUT);
+    consume(0, 1, Fault.CONFLICT);
+    assertTrue(group.isEmpty());
+  }
+
+  @Test void cutAfterWriteCannotCommitEvenWhenAllRequestedRowsAreVisible() throws IOException {
+    consume(0, 1, Fault.CUT_AFTER_WRITE);
+    assertTrue(group.isEmpty());
+    assertLedger(1);
+    consume(0, 1, Fault.NONE);
+    assertGroup(1);
+    assertLedger(1);
+  }
+
+  private void assertIncompleteRead(int end, Fault fault) throws IOException {
+    var file = root.resolve("rows.tsv");
+    var before = Files.readAllLines(file);
+    consume(0, end, fault);
+    assertEquals(before, Files.readAllLines(file));
+    assertTrue(group.isEmpty());
+  }
+
+  private enum Fault {
+    NONE, TRUNCATED_READ, COMMIT_TIMEOUT, COMMIT_REPLY_LOST, EMPTY_READ, ROW_CUT, CUT_AFTER_WRITE, CONFLICT
+  }
 
   private void consume(int start, int end, Fault fault) throws IOException {
     var admin = mock(Admin.class, RETURNS_DEEP_STUBS);
@@ -112,13 +151,14 @@ class RawBackupRecoveryTest {
       consumer.schedulePollTask(consumer::wakeup);
       switch (fault) {
         case NONE -> assertThrows(WakeupException.class, () -> backup.consume(admin, consumer));
-        case TRUNCATED_READ -> assertEquals("INVALID_ARCHIVE_RESPONSE",
+        case CONFLICT -> assertThrows(RawArchive.Conflict.class, () -> backup.consume(admin, consumer));
+        case TRUNCATED_READ, EMPTY_READ, ROW_CUT, CUT_AFTER_WRITE -> assertEquals("INVALID_ARCHIVE_RESPONSE",
             assertThrows(IllegalStateException.class, () -> backup.consume(admin, consumer)).getMessage());
         case COMMIT_TIMEOUT, COMMIT_REPLY_LOST -> assertEquals("COMMIT_UNKNOWN",
             assertThrows(TimeoutException.class, () -> backup.consume(admin, consumer)).getMessage());
       }
-      assertEquals(end, consumer.position(INPUT));
       group = consumer.committed(Set.of(INPUT));
+      assertEquals(end, consumer.position(INPUT));
       assertEquals(fault == Fault.NONE, backup.observe(QUERY).committedAt() != null);
     } finally {
       server.stop(0);
@@ -128,6 +168,7 @@ class RawBackupRecoveryTest {
   private HttpServer archive(Fault fault) throws IOException {
     var file = root.resolve("rows.tsv");
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var reads = new AtomicInteger();
     server.createContext("/", exchange -> {
       try (exchange) {
         var query = exchange.getRequestURI().getQuery();
@@ -139,16 +180,26 @@ class RawBackupRecoveryTest {
           return;
         }
 
-        var response = new StringBuilder();
+        var rows = new ArrayList<String>();
         if (Files.exists(file)) {
           for (var row : Files.readAllLines(file)) {
             var fields = row.split("\t", -1);
-            if (query.contains("(" + fields[2] + "," + fields[3] + ")"))
-              response.append(row.substring(PREFIX.length())).append('\n');
+            if (query.contains("(" + fields[2] + "," + fields[3] + ")")) {
+              var payload = fields[4].equals("\\N") ? "null" : "\"" + fields[4] + "\"";
+              rows.add("[" + fields[2] + ",\"" + fields[3] + "\"," + payload + "]");
+            }
           }
         }
-        if (fault == Fault.TRUNCATED_READ && !response.isEmpty()) response.setLength(response.length() - 1);
-        var bytes = response.toString().getBytes(UTF_8);
+        var response = compact(rows.toArray(String[]::new));
+        int read = reads.incrementAndGet();
+        if (read == 1 && fault == Fault.EMPTY_READ) response = "";
+        if (read == 1 && fault == Fault.ROW_CUT || read == 2 && fault == Fault.CUT_AFTER_WRITE) {
+          var first = rows.get(0);
+          response = response.substring(0, response.indexOf(first) + first.length());
+        } else if (read == 2 && fault == Fault.TRUNCATED_READ) {
+          response = response.substring(0, response.indexOf(rows.get(0)) + rows.get(0).length() - 4);
+        }
+        var bytes = response.getBytes(UTF_8);
         exchange.sendResponseHeaders(200, bytes.length);
         exchange.getResponseBody().write(bytes);
       }

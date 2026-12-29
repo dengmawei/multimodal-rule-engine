@@ -7,7 +7,7 @@
     WHERE space_id = {space:String}
       AND source_instance_id = {source:String}
       AND (kafka_partition, kafka_offset) IN {positions:Array(Tuple(Int32, Int64))}
-    FORMAT TabSeparated
+    FORMAT JSONCompact
   </select>
   <insert id="append">
     INSERT INTO raw_kafka_message
