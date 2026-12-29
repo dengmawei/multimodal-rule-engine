@@ -27,7 +27,8 @@ class ScheduleTest(unittest.TestCase):
                         digest.update(json.dumps(row, separators=(",", ":")).encode())
                 self.assertEqual((report["interval"], report["boundary"], report["oracleRows"]), (48, 2, 116))
                 reference.compare(
-                    reference.read_csv(reference.EXPECTED / "two-minutes.csv"), reference.calculate(data, mode)
+                    reference.read_csv(reference.EXPECTED / "two-minutes.csv"),
+                    reference.calculate(data, mode),
                 )
             else:
                 seconds = 10 if mode == "single" else 62
@@ -88,6 +89,21 @@ class EvidenceTest(unittest.TestCase):
             ("proxy", lambda d: d["gateway"]["routes"][0].__setitem__(-1, "502")),
             ("source", lambda d: d["catalog"].update(sourceInstanceId="foreign")),
             ("result", lambda d: d["verified"].update(values=[0.7, 0.7])),
+            ("progress sample", lambda d: d["curve"].pop()),
+            (
+                "progress invented",
+                lambda d: next(r for r in d["curve"] if r["status"] == 404).update(targets={}),
+            ),
+            (
+                "progress target",
+                lambda d: next(r for r in d["curve"] if r.get("targets"))["targets"].update(A=[3, 0, 0]),
+            ),
+            (
+                "channel history",
+                lambda d: d["gateway"]["routes"].remove(
+                    next(r for r in d["gateway"]["routes"] if r[1].endswith("/channel") and r[2] == "409")
+                ),
+            ),
             ("resend", duplicate),
             ("revocation", lambda d: d["parent"].update(actions=["START"])),
         ):

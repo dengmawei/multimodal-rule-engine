@@ -1,5 +1,6 @@
 """从独立格原件生成矩阵。运行与审计都可复算，审计格永远不给出外部交付通过。"""
 
+import csv
 import json
 import re
 import sys
@@ -32,7 +33,51 @@ EXPECTED = {
 }
 
 
-def cell(data, mode, scenario):
+def observations(data, control):
+    # 不用最终进度补齐历史空白。服务采样时刻和测试机读取时刻只在本机联调时可对照。
+    channel = data["channel"]
+    curve = data["curve"]
+    url = control + "/runs/" + data["runtimePlan"]["operationId"] + "/progress"
+    statuses = [int(s) for m, path, s, _ in data["gateway"]["routes"] if m == "GET" and path == url]
+    require(curve and [p["status"] for p in curve] == statuses, "progress sample missing")
+    rows = [r["progress"] for r in data["progress"]["items"]]
+    commits = {r["window"]["context"]["nodeId"]: r["compute"]["committed"] for r in rows}
+    totals = {t["targetId"]: t["confirmed"] for r in rows for t in r["targets"]}
+    previous = 0
+    for point in curve:
+        at = point["at"]
+        require(at >= previous, "progress clock")
+        previous = at
+        if point["status"] == 404:
+            require(set(point) == {"at", "status"}, "progress invented")
+        else:
+            require(point["status"] == 200, "progress rejected")
+            for node, value in point["committed"].items():
+                require(node in commits and 0 <= value <= commits[node], "progress commit")
+            for target, (confirmed, pending, age) in point["targets"].items():
+                require(
+                    target in totals
+                    and 0 <= confirmed <= totals[target]
+                    and 0 <= pending <= totals[target]
+                    and (age is None or age >= 0),
+                    "progress target",
+                )
+        phase = "before" if at < channel["started"] else "after" if at > channel["observed"] else "inside"
+        yield [
+            data["round"],
+            at,
+            at - channel["started"],
+            phase,
+            point["status"],
+            *(
+                point.get("committed", {}).get(key)
+                for key in ("source", "join", "calc", "stats", "out0", "out1")
+            ),
+            *(v for key in ("A", "dp") for v in point.get("targets", {}).get(key, [None] * 3)),
+        ]
+
+
+def cell(data, mode, scenario, samples=None):
     summary = verify(data)
     plan, parent = data["runtimePlan"], data["parent"]
     catalog, gateway, browser = data["catalog"], data["gateway"], data["browser"]
@@ -74,10 +119,17 @@ def cell(data, mode, scenario):
         ),
         "wrong original",
     )
+    for original in browser["receipts"]:
+        require(all(original[k] == v for k, v in data[original["requestId"]].items()), "original mismatch")
     graph = plan["graphId"]
     control = "/api/control/spaces/" + browser["space"]
     release = (
-        "/api/workbench/spaces/" + browser["space"] + "/graphs/" + graph + "/revisions/" + plan["graphRevision"]
+        "/api/workbench/spaces/"
+        + browser["space"]
+        + "/graphs/"
+        + graph
+        + "/revisions/"
+        + plan["graphRevision"]
     )
     routes = gateway["routes"]
     require(
@@ -105,7 +157,8 @@ def cell(data, mode, scenario):
     )
     for action in ("publish", "start"):
         require(
-            routes.count(["GET", control + "/point-rules/" + graph + "/commands/" + action, "200", "200"]) == 2,
+            routes.count(["GET", control + "/point-rules/" + graph + "/commands/" + action, "200", "200"])
+            == 2,
             "missing browser original",
         )
     reads = catalog["reads"]
@@ -118,16 +171,31 @@ def cell(data, mode, scenario):
     require(
         reads
         == (
-            [] if mode == "local" else [[1, 200], [2, 503], [2, 503]] + [[p, 200] for p in range(1, pages + 1)]
+            []
+            if mode == "local"
+            else [[1, 200], [2, 503], [2, 503]] + [[p, 200] for p in range(1, pages + 1)]
         ),
         "wrong directory",
     )
     channel = data["channel"]
+    delivery = scenario in ("PRESSURE", "REALTIME")
+    require(
+        [
+            (m, status)
+            for m, url, status, _ in routes
+            if url.endswith("/managed-runs/" + summary["run"] + "/channel")
+        ]
+        == [("POST", "200"), ("GET", "200")] + ([("POST", "409")] if delivery else []),
+        "wrong channel history",
+    )
     require(
         channel["nextOffset"] == count and all(data["verified"][k] == v for k, v in expected.items()),
         "wrong business result",
     )
-    if scenario in ("PRESSURE", "REALTIME"):
+    if delivery:
+        points = list(observations(data, control))
+        if samples is not None:
+            samples.extend([[mode, scenario] + row for row in points])
         require(
             set(summary["targetElapsedNanos"]) == ({"A", "dp"} if scenario == "PRESSURE" else {"A"})
             and [row["offset"] for row in data["input"]] == list(range(count)),
@@ -154,13 +222,13 @@ def cell(data, mode, scenario):
     }
 
 
-def matrix(folder):
+def matrix(folder, samples=None):
     rows, artifacts = [], None
     sources = set()
     for mode in ("local", "hybrid"):
         for scenario in EXPECTED:
             data = json.loads((folder / f"{mode}-{scenario}.json").read_bytes())
-            row = cell(data, mode, scenario)
+            row = cell(data, mode, scenario, samples)
             current = data["gateway"]["artifacts"]
             services = {
                 f"{name}-service-0.1.0-SNAPSHOT.jar" for name in ("package", "workbench", "control", "worker")
@@ -185,4 +253,32 @@ def matrix(folder):
 
 
 if __name__ == "__main__":
-    print(json.dumps(matrix(Path(sys.argv[1])), ensure_ascii=False, indent=2))
+    samples = []
+    print(json.dumps(matrix(Path(sys.argv[1]), samples), ensure_ascii=False, indent=2))
+    if len(sys.argv) == 3:
+        with Path(sys.argv[2]).open("x", newline="", encoding="utf8") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(
+                [
+                    "mode",
+                    "scenario",
+                    "round",
+                    "atMs",
+                    "relativeMs",
+                    "phase",
+                    "status",
+                    "source",
+                    "join",
+                    "calc",
+                    "stats",
+                    "out0",
+                    "out1",
+                    "confirmedA",
+                    "pendingA",
+                    "oldestMsA",
+                    "confirmedDp",
+                    "pendingDp",
+                    "oldestMsDp",
+                ]
+            )
+            writer.writerows(samples)

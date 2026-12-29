@@ -42,9 +42,11 @@ foreach ($mode in 'local','hybrid') {
     Copy-Item -LiteralPath "$out/$name/service.json" -Destination "$out/$name.json"
   }
 }
-& $py -B -X utf8 "$dir/check.py" $out
+& $py -B -X utf8 "$dir/check.py" $out "$out/progress.csv"
 & $py -B -X utf8 "$dir/test_rehearsal.py" -v
 ~~~
+
+仅复算已交付样本时，将 `$out` 换成 `workbench-ui/tests/review/rehearsal` 并省略 CSV 路径，或另给全新导出文件。单元测试固定使用仓库样本的内存副本。CSV 按四个有目标的运行保留每次 /progress 读数，relativeMs 以通道 started 为原点，phase 由 started、observed 两端决定，空值保持未知。
 
 - 每格复用 [C103 原探针](../../../../build-support/local-integration/sampling_services.py)。正式身份、图、服务、撤权和逐笔目标核账沿用原断言。目录同一套字段和映射分别由本地 JSONL、受控只读 API 提供，Node 执行工作台生产解析与映射逻辑。外部第二页连续两次 503 必须整批失败，随后从首页重取。新登记经 Nginx 走控制 API。每格的物理来源 ID 必须与阶段原件相符。
 - 受控脚本准备资产、包和草稿。预检、保存、拒绝、审批后重读、发布、独立启动、通道签发和撤权使用真实服务。Chrome 经 Nginx 用同轮 reviewer 只读查证原命令和运行，禁止页面写请求、跨源请求和替用其他运行。授权材料只经标准输入传递。浏览器从空白画布完成业务操作、模板换组及人工盲测仍待另验。
