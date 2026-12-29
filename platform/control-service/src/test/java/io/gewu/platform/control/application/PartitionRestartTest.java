@@ -7,23 +7,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
-import io.gewu.platform.control.application.ManagedRunLifecycle.Evidence;
 import io.gewu.platform.control.application.PartitionAuthority.*;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import io.gewu.platform.json.RuntimeJsonCodec;
-import java.time.*;
-import java.util.*;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 控制端单分区功能夹具。Mapper 保存正式写出的原文，重建应用对象时仅保留这些记录。 */
-class PartitionRestartTest extends ManagedRunSample {
+class PartitionRestartTest extends PartitionRestartSample {
   private final RunTransferMapper mapper = mock(RunTransferMapper.class);
-  private final Clock clock = Clock.fixed(Instant.ofEpochMilli(boundary), ZoneOffset.UTC);
   private String state = write(State.empty());
   private String intent;
   private String lease;
@@ -54,30 +50,10 @@ class PartitionRestartTest extends ManagedRunSample {
     }).when(mapper).issue(anyString(), anyLong(), anyString());
   }
 
-  private Attempt attempt() { return read(intent.getBytes(UTF_8), Attempt.class); }
+  @Override Attempt attempt() { return read(intent.getBytes(UTF_8), Attempt.class); }
 
   private ManagedRunLifecycle reopen() {
     return new ManagedRunLifecycle(mapper, new TransactionTemplate(mock(PlatformTransactionManager.class)), this);
-  }
-
-  @Override public Evidence evidence(Command command, State current) {
-    var prepared = super.evidence(command, current);
-    if (command.operation() != MOVE) return prepared;
-
-    // 搬移证明必须带回实际结算的原批及其输入位置，待查交付仍由独立日志持有。
-    var record = attempt();
-    assertEquals(Outcome.COMMITTED, record.outcome());
-    var saved = prepared.restored().get(p0);
-    var image = new Image(record.candidate(), record.afterPositions(), saved.format(), saved.checkpoint(),
-        saved.inbox(), saved.delivery(), saved.cells(), saved.actions(), saved.alarms(), saved.windows(), true, false);
-    var old = current.grants().get(0);
-    var cut = new Cut(old.worker(), authority(old, image), image, null);
-    return new Evidence(prepared.compiled(), prepared.sdk(), prepared.codec(), prepared.calendars(),
-        prepared.reservation(), Map.of(p0, cut), Map.of(p0, image), prepared.restoreBytes());
-  }
-
-  private static void refused(String code, Runnable call) {
-    assertEquals(code, assertThrows(Refused.class, call::run).getMessage());
   }
 
   @Test void onlySettledComputeCanMoveAndTheNewOwnerNeedsItsOwnDeliveryLease() {
@@ -85,16 +61,10 @@ class PartitionRestartTest extends ManagedRunSample {
     var old = runs.execute(actor, cmd("start", 0, START, "v1", 1)).state().grants().get(0);
     var owner = authority(old, old.origin());
     var control = new PartitionAuthority(runs, mapper, clock);
-    var bindings = digest("frozen-target");
     control.issue(scope, owner, new Lease(first, 7, boundary + 1000, bindings));
     control.checkDelivery(scope, first, owner, 7, bindings);
 
-    var target = new Target(id("http"), new Revision("1"), id("payload"), digest("result"));
-    var result = new Result(node, id("out"), id("reading"), new Revision("1"), boundary, boundary, List.of(target));
-    var calculation = new Calculation(old.origin().cells().get(0).key(), null, id("trigger"), List.of(result));
-    var frame = new RuntimeCommit(2, owner.head(), old.epoch(), old.permit(), 1,
-        List.of(new Input(id("in"), 0, 10, digest("input"))), codec, digest("state"),
-        List.of(), List.of(calculation), List.of());
+    var frame = firstFrame(old);
     var ref = new RuntimeJsonCodec().reference(frame);
     control.register(scope, first, owner, frame);
 

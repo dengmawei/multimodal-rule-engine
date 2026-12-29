@@ -18,6 +18,22 @@ def test_path(module, test):
     return ET.parse(suite).find("./properties/property[@name='java.class.path']").attrib["value"]
 
 
+def partition_restart(env, root):
+    # 每阶段启动新 JVM，只共享本轮独占库。不传递许可、原批或预期前沿，也不引入 Worker。
+    package = "io.gewu.platform.control.application."
+    cp = test_path(service, package + "PartitionRestartTest")
+    paths = {Path(entry).resolve() for entry in cp.split(os.pathsep)}
+    if not {service / "target/classes", service / "target/test-classes"} <= paths:
+        raise RuntimeError("current control test build required")
+    args = root / "control.args"
+    args.write_text('-cp "' + cp.replace(chr(92), "/") + '"', encoding="utf-8")
+    for phase in ("register", "rollback", "move", "readback"):
+        subprocess.run(["java", "-Dfile.encoding=UTF-8", "@" + str(args),
+                        package + "PartitionRestartMysqlProbe", phase],
+                       check=True, cwd=service, env=env, timeout=90)
+        print("partition-restart " + phase + " OK", flush=True)
+
+
 def joint(env):
     # 只在探针进程合并两端测试类路径，正式服务保持独立依赖。
     name = "io.gewu.platform.control.application"
@@ -42,14 +58,15 @@ def joint(env):
                    check=True, cwd=service, env=env)
 
 
-if sys.argv[1:] not in ([], ["--worker"]):
-    raise ValueError("expected no arguments or --worker")
-with_worker = bool(sys.argv[1:])
+if sys.argv[1:] not in ([], ["--worker"], ["--partition-restart"]):
+    raise ValueError("expected no arguments, --worker or --partition-restart")
+with_worker = sys.argv[1:] == ["--worker"]
+restart = sys.argv[1:] == ["--partition-restart"]
 if with_worker and not (Path(os.environ["GEWU_JOURNAL_KAFKA_LIBS"]) / "kafka_2.13-4.1.2.jar").is_file():
     raise FileNotFoundError("Kafka 4.1.2 test libraries required")
 service.joinpath("target").mkdir(exist_ok=True)
 server = Path(os.environ["MYSQLD"]).resolve(strict=True)
-if "Ver 8.0." not in subprocess.check_output([server, "--version"], text=True):
+if "Ver 8.0." not in subprocess.check_output([server, "--no-defaults", "--version"], text=True):
     raise RuntimeError("MySQL 8.0 required")
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
@@ -62,6 +79,8 @@ with tempfile.TemporaryDirectory(dir=service / "target") as temp:
     command = [server, "--no-defaults", "--no-monitor", "--mysqlx=OFF", "--console",
                "--innodb-buffer-pool-size=64M", f"--basedir={server.parents[1]}",
                f"--datadir={root / 'data'}"]
+    if restart:
+        command.extend([f"--tmpdir={root}", "--secure-file-priv=NULL"])
     subprocess.run(command + ["--initialize-insecure"], check=True)
     init = root / "init.sql"
     init.write_text(f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{admin_secret}';\n"
@@ -90,7 +109,9 @@ with tempfile.TemporaryDirectory(dir=service / "target") as temp:
         subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
                        input=ddl.with_name("V047__managed_partition_authority.sql").read_bytes(), check=True)
         env = dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret)
-        if with_worker:
+        if restart:
+            partition_restart(env, root)
+        elif with_worker:
             joint(env)
         else:
             subprocess.run(["mvn.cmd", "-o", "-B", "-ntp", "-pl", "control-service", "-am", "test",
