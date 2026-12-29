@@ -68,18 +68,17 @@ public final class TrialCatalog {
     var analysis = GraphDocuments.read(draft.snapshot().analysisJson());
     var kind = GraphDocuments.read(draft.snapshot().editorStateJson()).path("scenarioPlan")
         .path("selection").path("kind").asString("");
-    boolean meter = "METER".equals(kind);
-    require((meter || !analysis.hasNonNull("meterTrialFingerprint") && !analysis.hasNonNull("meterPublicationFingerprint"))
-        && ("ALARM".equals(kind) || !analysis.hasNonNull("alarmTrialFingerprint")
-            && !analysis.hasNonNull("alarmPublicationFingerprint")), "GRAPH_PLAN_NOT_VALID");
-    if (meter || "ALARM".equals(kind)) {
+    var scenarios = Map.of("METER", "meter", "ALARM", "alarm", "POWER", "power");
+    scenarios.forEach((name, prefix) -> require(name.equals(kind) || !analysis.hasNonNull(prefix + "TrialFingerprint")
+        && !analysis.hasNonNull(prefix + "PublicationFingerprint"), "GRAPH_PLAN_NOT_VALID"));
+    if (scenarios.containsKey(kind)) {
       require("PARTIAL".equals(draft.snapshot().analysisState())
-          && analysis.hasNonNull(meter ? "meterTrialFingerprint" : "alarmTrialFingerprint")
+          && analysis.hasNonNull(scenarios.get(kind) + "TrialFingerprint")
           && bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
       var checked = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
           new Revision(graph.graphRevision()), draft.snapshot());
       var raw = new String(TrialPackages.read(root.resolve(file(actor, graph)), GraphDocuments.MAX_BYTES), UTF_8);
-      return ScenarioTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw, meter);
+      return ScenarioTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw);
     }
     ScenarioWindowSource.Checked window = null;
     if (draft.snapshot().analysisState().equals("PARTIAL")
@@ -195,17 +194,22 @@ public final class TrialCatalog {
   TrialReplay.Result execute(TrialPlan plan, TrialReplay.Script script) throws IOException {
     try (var packages = new TrialPackages()) {
       var factories = new ArrayList<OperatorFactory>();
-      for (var spec : plan.chain().subList(plan.sampleSnapshot() == null ? 1 : 0, plan.chain().size())) {
+      for (var spec : plan.chain().subList(plan.binding() == null ? 1 : 0, plan.chain().size())) {
         var node = spec.resolved();
         factories.add(packages.load(root, node.packageDigest(), node.operatorType()));
       }
       try {
+        if (plan.power()) {
+          try (var replay = new PowerTrialReplay(plan, factories)) {
+            return replay.replay(script);
+          }
+        }
         if (plan.meter()) {
           try (var replay = new MeterTrialReplay(plan, factories)) {
             return replay.replay(script);
           }
         }
-        if (plan.sampleSnapshot() != null) {
+        if (plan.binding() instanceof AssetBindingSnapshot) {
           try (var replay = new AlarmTrialReplay(plan, factories)) {
             return replay.replay(script);
           }

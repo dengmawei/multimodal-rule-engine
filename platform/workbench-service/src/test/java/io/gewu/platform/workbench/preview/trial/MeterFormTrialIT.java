@@ -188,13 +188,13 @@ class MeterFormTrialIT {
       assertEquals(original, rows.drafts.snapshot(ACTOR, graph, revision));
       assertEquals(held, packages.held);
       var checked = service.recheckScenarioTrial(AUTH, ACTOR, graph, revision, original);
-      var candidate = ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material, true);
+      var candidate = ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material);
       assertEquals(plan, candidate.plan().ref());
       checkBoundaries(catalog, candidate.plan());
       for (var wrong : List.of(data.scopeDigest(), data.calendarDigest(), snap.contentDigest().value())) {
         assertEquals("TRIAL_LAYOUT_MISMATCH", assertThrows(GraphException.class, () ->
             ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation,
-                material.replace(wrong, digest.value()), true)).code());
+                material.replace(wrong, digest.value()))).code());
       }
       assertEquals("GRAPH_REVISION_CONFLICT", assertThrows(GraphException.class, () ->
           trials.plan(AUTH, SPACE, new GraphRef(SPACE, graph, "0"))).code());

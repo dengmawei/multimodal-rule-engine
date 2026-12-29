@@ -66,11 +66,39 @@ function meterMaterial(graph,scenario,refs,steps){
     steps:steps.map(step=>projectStep(step,points,true))};
 }
 
+// 只投影当前修订中的原报功率。HTTP 终点由工作台按原绑定核对，脚本不能指定其他范围或交付方式。
+function powerMaterial(graph,scenario,scope,refs,script){
+  const {plan,inputs}=refs;
+  const integral=graph.nodes.find(n=>n.nodeId==='integral');
+  const members=new Map(inputs.map(point=>[point.sourceId,point]));
+  requireMatch(validAttachment('POWER',graph,scope)&&integral.packageDigest===plan.packageDigest
+    &&scope.groupRevision===scenario.groupRevision&&scope.bindingDigest===scenario.bindingDigest
+    &&scope.selection.groupId===scenario.groupId&&scope.editSequence===scenario.editSequence
+    &&(!scope.selection.snapshotDigest||scope.selection.snapshotDigest===plan.resourceSnapshotId)
+    &&canonicalWireValue(scope.targets)===canonicalWireValue(scenario.targets)
+    &&scenario.clocks.integral==='EVENT_TIME'&&members.size===inputs.length&&members.size===scenario.members.length
+    &&new Set(scenario.members).size===members.size&&scenario.members.every(id=>members.has(id))
+    &&scenario.points.every(p=>p.role==='power'&&p.type==='FLOAT64'&&p.unit==='kW'&&p.stream.spaceId===plan.graph.spaceId)
+    &&Number.isSafeInteger(script.expectedThrough)&&script.expectedThrough>0&&script.expectedThrough%60000===0);
+  const config=JSON.parse(integral.configJson);
+  requireMatch(config.periodMillis===60000&&config.offsetMillis===0&&config.field==='power'&&config.direction==='IMPORT'
+    &&Number.isSafeInteger(config.validForMillis)&&config.validForMillis>0&&config.validForMillis<=86400000);
+  // 功率通道同一成员的证明必须严格前进，重开算子也不能重复消费原进度。
+  const progress=new Map();
+  for(const step of script.steps){
+    if(step.kind!=='PROGRESS')continue;
+    requireMatch(step.throughMillis>(progress.get(step.source)??-1));
+    progress.set(step.source,step.throughMillis);
+  }
+  return {...refs,policy:'STRICT',unit:'power-integral',output:{nodeId:'integral',portId:'out'},downstream:[],
+    steps:script.steps.map(step=>projectStep(step,members))};
+}
+
 // 文件只在本地解释。摘要按工作台序列化原文字节计算，输出回读必须再次核对服务端实际脚本。
 // 图、授权、策略及上下游均不能由文件声明。传给服务端的只有专用计划和三个目录引用。
-export async function scenarioMaterial(file,plan,graph,scenario){
-  const alarm=scenario.kind==='ALARM',meter=scenario.kind==='METER';
-  requireMatch(file.size>0&&file.size<=1048576&&(alarm||meter||scenario.kind==='WINDOW')&&scenario.status==='PRECHECKED');
+export async function scenarioMaterial(file,plan,graph,scenario,scope=null){
+  const alarm=scenario.kind==='ALARM',meter=scenario.kind==='METER',power=scenario.kind==='POWER';
+  requireMatch(file.size>0&&file.size<=1048576&&(alarm||meter||power||scenario.kind==='WINDOW')&&scenario.status==='PRECHECKED');
   const data=JSON.parse(await file.text());
   exactFields(data,['plan','scriptJson']);
   requireMatch(canonicalWireValue(data.plan)===canonicalWireValue(plan)&&typeof data.scriptJson==='string');
@@ -81,7 +109,8 @@ export async function scenarioMaterial(file,plan,graph,scenario){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.scriptJson));
   const scriptDigest='sha256:'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 
-  const input=graph.edges.find(edge=>edge.from.nodeId==='source'&&edge.to.nodeId===(alarm?'condition':meter?'delta':'window'));
+  const first=alarm?'condition':meter?'delta':power?'integral':'window';
+  const input=graph.edges.find(edge=>edge.from.nodeId==='source'&&edge.to.nodeId===first);
   requireMatch(input);
   const inputs=scenario.points.map(({member,businessPointId,deviceId,fieldPath,type,unit})=>({
     sourceId:identity(meter?businessPointId:member),businessPointId,deviceId,fieldPath,type,unit,from:input.from,to:input.to
@@ -91,6 +120,7 @@ export async function scenarioMaterial(file,plan,graph,scenario){
     scriptDigest,sampleVersion:identity(sampleVersion),clockScriptId:identity(clockScriptId),
     expectationId:identity(expectationId),expected};
   if(meter)return meterMaterial(graph,scenario,refs,steps);
+  if(power)return powerMaterial(graph,scenario,scope,refs,script);
   if(alarm){
     const nodes=alarmNodes(graph);
     const chain=['source','condition','sustained-alarm','mapping','count'];

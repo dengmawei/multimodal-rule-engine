@@ -50,6 +50,13 @@ const states={FINAL:'定稿',WAIT:'等待',START:'开始计时',CANCEL:'计时�
 function result(row){
   if(!row)return '无记录';
   const status=states[row.state]??row.state;
+  if(row.unit==='power-integral'){
+    const [member,start,end,quality,covered,missing,confirmed,full,reason]=row.value.split('|');
+    const causes={NO_BASELINE:'无起始读数',CONFLICT:'同刻冲突',BAD_SAMPLE:'样本质量不合格',EXPIRED:'有效期届满'};
+    const total=full==='UNAVAILABLE'?'完整量不可用 · '+causes[reason]:'完整量 '+full+' kWh';
+    return member+' ['+start+', '+end+') 毫秒 · '+quality+' · 覆盖 '+covered+' 毫秒 · 缺测 '+missing
+      +' 毫秒 · 确认量 '+confirmed+' kWh · '+total;
+  }
   if(row.unit==='meter-report'){
     const [view,point,start,end,state,known,total]=row.value.split('|');
     const amount=value=>value==='UNAVAILABLE'?'不可用':value+' kWh';

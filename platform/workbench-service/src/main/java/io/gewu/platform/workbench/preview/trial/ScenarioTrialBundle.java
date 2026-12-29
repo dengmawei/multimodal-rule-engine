@@ -27,23 +27,29 @@ final class ScenarioTrialBundle {
                 List<TrialReplay.Script> scripts) {}
 
   static TrialCatalog.Candidate prepare(GraphActor actor, GraphRef graph, PreparedGraphSnapshot draft,
-      ScenarioWindowSource.Checked checked, GraphRunPreparation preparation, String raw, boolean meter) {
+      ScenarioWindowSource.Checked checked, GraphRunPreparation preparation, String raw) {
     var input = GraphDocuments.decode(raw, Inputs.class);
     var digest = PackageDigest.ofBytes(draft.graphJson().getBytes(UTF_8));
-    if (!(checked.snapshot instanceof AssetBindingSnapshot snapshot))
+    var kind = GraphDocuments.read(draft.editorStateJson()).at("/scenarioPlan/selection/kind").asString("");
+    boolean meter = "METER".equals(kind), power = "POWER".equals(kind);
+    require(power || meter || "ALARM".equals(kind), "TRIAL_CHAIN_REQUIRED");
+    var snapshot = checked.snapshot;
+    if (power ? !(snapshot instanceof MultiRoleSnapshot) : !(snapshot instanceof AssetBindingSnapshot))
       throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+    var single = snapshot instanceof AssetBindingSnapshot asset ? asset : null;
+    var members = power ? List.copyOf(((MultiRoleSnapshot) snapshot).content().members().keySet()) : single.members();
     var ref = snapshot.ref();
     require(digest.value().equals(input.graphDigest()) && ref.contentDigest().value().equals(input.snapshotDigest())
         && input.scripts() != null && !input.scripts().isEmpty(), "TRIAL_LAYOUT_MISMATCH");
     require(meter ? input.validMillis() == null && input.scopeDigest() != null && input.calendarDigest() != null
         : input.validMillis() != null && input.validMillis() > 0 && input.scopeDigest() == null
           && input.calendarDigest() == null, "TRIAL_LAYOUT_MISMATCH");
-    require(snapshot.members().size() <= 16, "TRIAL_KEY_LIMIT");
+    require(!members.isEmpty() && members.size() <= 16, "TRIAL_KEY_LIMIT");
     new Revision(input.targetRevision());
     var original = GraphDocuments.input("trial", graph.graphRevision(), draft.title(), draft.graphJson(),
         draft.editorStateJson());
     var topology = new GraphStructureAnalyzer().analyze(original.graph());
-    var ids = meter ? MeterPlan.IDS : AlarmPlan.IDS;
+    var ids = power ? PowerPlan.IDS : meter ? MeterPlan.IDS : AlarmPlan.IDS;
     require(topology.issues().isEmpty() && topology.order().size() == ids.size()
         && (meter ? Set.copyOf(topology.order()).equals(Set.copyOf(ids)) : topology.order().equals(ids))
         && checked.receipts.keySet().equals(Set.copyOf(ids)), "TRIAL_CHAIN_REQUIRED");
@@ -69,8 +75,17 @@ final class ScenarioTrialBundle {
           source ? checked.connector() : null, PlanningFingerprint.of("node-resource-context-v1", pin.context()), resources));
     }
 
-    // 原图必须逐边对应，班日均从差值原件分流，审计终端不能缺失。此处不申请发布、运行或写出权限。
-    var execution = meter ? MeterPlan.meter(digest, nodes) : AlarmPlan.alarm(digest, nodes);
+    // 保留原图终点参与同版校验。功率 HTTP 引用只属于计划，不给隔离回放任何交付或提交能力。
+    ExecutionPlan execution;
+    if (power) {
+      require(original.terminals().size() == 1, "TRIAL_CHAIN_REQUIRED");
+      var receipt = original.terminals().get(0).receipt();
+      require(input.targetRevision().equals(receipt == null ? "0" : receipt.bindingRevision().value()),
+          "TRIAL_TARGET_MISMATCH");
+      execution = PowerPlan.power(digest, nodes, receipt);
+      var ttl = (PublicValue.DecimalValue) nodes.get(1).resolved().canonicalConfig().value().values().get("validForMillis");
+      require(ttl.value().longValueExact() == input.validMillis(), "TRIAL_CLOCK_MISMATCH");
+    } else execution = meter ? MeterPlan.meter(digest, nodes) : AlarmPlan.alarm(digest, nodes);
     if (meter) {
       var scope = nodes.get(1).resourceSnapshots();
       var calendar = nodes.get(2).resourceSnapshots().values().stream()
@@ -93,23 +108,23 @@ final class ScenarioTrialBundle {
     var version = new Revision("1");
     var formats = Set.of(new Format(StateDescriptor.Kind.VALUE, codec, version),
         new Format(StateDescriptor.Kind.MAP, codec, version));
-    var target = new Target(meter ? METER_CAPS : ALARM_CAPS, formats, Set.of(new Identity("default")), Map.of(), Set.of(), true);
+    var target = new Target(power ? TrialPlan.CAPS : meter ? METER_CAPS : ALARM_CAPS, formats,
+        Set.of(new Identity("default")), Map.of(), Set.of(), true);
     var capacity = new SamplingAdmission.Capacity(1, 1, 1, input.partitionBytes(), input.partitionTimers(),
         input.memberBytes(), input.memberTimers());
-    var compiled = meter
-        ? new MeterAdmission(receipts).compile(execution, snapshot, MeterChannel.profile(target), capacity)
-        : new AlarmAdmission(receipts).compile(execution, snapshot, AlarmChannel.strict(target), capacity);
+    var compiled = power ? PowerChannel.compile(execution, snapshot, receipts, target, capacity)
+        : meter ? new MeterAdmission(receipts).compile(execution, single, MeterChannel.profile(target), capacity)
+        : new AlarmAdmission(receipts).compile(execution, single, AlarmChannel.strict(target), capacity);
 
     // 单独签发隔离计划，绑定整份目录原文。拿到计划后即使同名脚本被替换也必须重新核验。
-    var domain = meter ? "isolated-meter-trial-v1" : "isolated-alarm-trial-v1";
+    var domain = power ? "isolated-power-trial-v1" : meter ? "isolated-meter-trial-v1" : "isolated-alarm-trial-v1";
     var fingerprint = PlanningFingerprint.of(domain, List.of(graph.spaceId(), graph.graphId(),
         graph.graphRevision(), compiled.fingerprint(), ref.groupId(), ref.revision(), ref.contentDigest(),
         PackageDigest.ofBytes(raw.getBytes(UTF_8))));
     var planRef = new PlanRef(graph, fingerprint.value(), nodes.get(nodes.size() - 1).resolved().packageDigest().value(),
         ref.contentDigest().value());
-    var keys = meter ? snapshot.members().stream().map(id -> snapshot.bindings().get(id).businessPointId()).toList()
-        : snapshot.members();
-    require(Set.copyOf(keys).size() == snapshot.members().size(), "TRIAL_SOURCE_MISMATCH");
+    var keys = meter ? members.stream().map(id -> single.bindings().get(id).businessPointId()).toList() : members;
+    require(Set.copyOf(keys).size() == members.size(), "TRIAL_SOURCE_MISMATCH");
     var plan = new TrialPlan(compiled, planRef, false, true, ref.groupId(), Set.copyOf(keys),
         List.copyOf(nodes), snapshot, meter ? 0 : input.validMillis());
     var impact = plan.impact(PackageDigest.ofBytes(draft.editorStateJson().getBytes(UTF_8)).value(),

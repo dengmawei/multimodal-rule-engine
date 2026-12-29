@@ -147,18 +147,18 @@ class AlarmFormTrialIT {
       assertEquals(held, packages.held);
       assertEquals(1, reports.reports.size());
       var checked = service.recheckScenarioTrial(AUTH, ACTOR, graph, revision, original);
-      var candidate = ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material, false);
+      var candidate = ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material);
       assertEquals(plan, candidate.plan().ref());
       checkReplayBoundaries(catalog, candidate.plan(), script);
       var otherSnapshot = material.replace(snap.contentDigest().value(), digest.value());
       assertEquals("TRIAL_LAYOUT_MISMATCH", assertThrows(GraphException.class, () ->
-          ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, otherSnapshot, false)).code());
+          ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, otherSnapshot)).code());
       var changed = ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation,
-          material.replace("interrupt", "changed"), false);
+          material.replace("interrupt", "changed"));
       assertNotEquals(plan.planFingerprint(), changed.plan().ref().planFingerprint());
       packages.held.clear();
       assertEquals("GRAPH_PLAN_PACKAGE_UNPROTECTED", assertThrows(GraphException.class, () ->
-          ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material, false)).code());
+          ScenarioTrialBundle.prepare(ACTOR, ref, original, checked, preparation, material)).code());
       packages.held.putAll(held);
       assertEquals("GRAPH_REVISION_CONFLICT", assertThrows(GraphException.class, () ->
           trials.plan(AUTH, SPACE, new GraphRef(SPACE, graph, "0"))).code());

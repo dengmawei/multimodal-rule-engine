@@ -6,6 +6,8 @@ import {parseCheckpoint} from '../../src/graph/local-draft.js';
 import {energyBinding} from '../../src/graph/energy/energy-config.js';
 import {powerTargets,rebindPower} from '../../src/graph/energy/power-target.js';
 import {scenarioForm} from '../fixtures/scenario-form.mjs';
+import {scenarioMaterial} from '../../src/preview/window-script.js';
+import {openSavedTrial,readTrialDetail} from '../../src/preview/saved-trial.js';
 
 const target={id:'energy',bindingRevision:'7'};
 const audit={nodeId:'integral',portId:'out',mode:'DISCARD_AUDITED'};
@@ -33,6 +35,63 @@ function example(http=true){
   }},'plant');
   return {request,api,draft,scenario,analysis,scope:editor.scenarioPlan,graph,source,terminal:graph.terminals[0]};
 }
+
+function minute(){
+  const {graph,scope,scenario}=example();
+  const integral=graph.nodes.find(n=>n.nodeId==='integral');
+  const plan={graph:{spaceId:'plant',graphId:'g',graphRevision:'1'},packageDigest:integral.packageDigest,
+    planFingerprint:'sha256:'+'a'.repeat(64),resourceSnapshotId:'sha256:'+'b'.repeat(64)};
+  const form=patchConfigs(graph,{integral:{periodMillis:60000,offsetMillis:0,validForMillis:15000}});
+  scenario.targets=scope.targets;
+  const point=scenario.points[0];
+  const event=JSON.stringify({deviceId:point.deviceId,timestamp:0,
+    properties:{[point.fieldPath.slice(11)]:60,temp:79,inlet:0.5,outlet:1.2}});
+  const script={sampleVersion:'sample',clockScriptId:'clock',expectationId:'expected',expectedThrough:60000,
+    steps:[{kind:'DATA',atMillis:0,source:point.member,throughMillis:null,receivedMillis:0,event},
+      ...scenario.members.map(source=>({kind:'PROGRESS',atMillis:60000,source,throughMillis:60000,receivedMillis:null,event:null}))],
+    expected:[{atMillis:60000,value:point.member+'|0|60000|UNKNOWN|15000|45000|0.25|UNAVAILABLE|EXPIRED'}]};
+  const load=()=>scenarioMaterial(new Blob([JSON.stringify({plan,scriptJson:JSON.stringify(script)})]),plan,form,scenario,scope);
+  const context={base:{space:'plant',graphId:'g',revision:'1',localRevision:4},saved:true,authorized:true};
+  const client={call:async()=>({formatVersion:2,kind:'plan',data:{previewId:'trial',editSequence:0,plan,
+    scope:'devices',requiredCapabilities:['KEYED_STATE_V1'],explanation:'功率积分'}})};
+  const open=async()=>openSavedTrial({client,context,signal:new AbortController().signal,material:await load()});
+  return {open,load,script,form,scenario,scope,plan,context};
+}
+
+test('功率分钟试算保留原 HTTP 图，逐设备可信进度和缺测量分列',async()=>{
+  const {open,load,script,form,context}=minute();
+  const material=await load();
+  const service=await open();
+  const candidate=service.candidate(context);
+  assert.equal(form.terminals[0].mode,'HTTP_RECEIPT');
+  assert.deepEqual(candidate.output,{nodeId:'integral',portId:'out'});
+  assert.deepEqual(candidate.cutoffs,[]);
+  assert.equal(material.steps[0].value,60);
+  const report={passed:true,actualOutputId:'sha256:'+'a'.repeat(64),reportId:'r'};
+  const output={namespace:'trial-power',status:'COMPLETED',expected:script.expected,actual:script.expected,
+    diagnostics:[],trace:script.steps.map(s=>({...s,sampledMillis:s.event?0:null,pending:0,nextDue:null,
+      decision:s.event?'BUFFERED':s.kind}))};
+  const detail={report,output,scriptDigest:material.scriptDigest,stale:false};
+  assert.equal(readTrialDetail(detail,report,material).rows[0].unit,'power-integral');
+  assert.deepEqual(readTrialDetail({...detail,stale:true},report,material),{stale:true});
+  assert.throws(()=>readTrialDetail({...detail,scriptDigest:report.actualOutputId},report,material));
+});
+
+test('功率试算拒绝错图、错成员、无权进度、半小时及以零冒充缺测完整量',async()=>{
+  for(const change of [
+    x=>x.form.terminals=[audit],x=>x.scope.targets=[],x=>x.plan.packageDigest=x.plan.planFingerprint,
+    x=>x.form.nodes[0].configJson=example().graph.nodes[0].configJson,x=>x.form.edges=[],
+    x=>x.scenario.members=['unbound'],x=>x.scenario.clocks.integral='RUNTIME_CLOCK',
+    x=>x.script.steps[0].source='other',x=>x.script.steps[1].kind='CUTOFF',
+    x=>x.script.steps[1].throughMillis=60001,x=>x.script.steps.push({...x.script.steps[1]}),
+    x=>x.script.expected[0].value=x.script.expected[0].value.replace('UNAVAILABLE','0'),
+    x=>x.script.expected[0].value=x.script.expected[0].value.replace('15000','20000')
+  ]){
+    const f=minute();
+    change(f);
+    await assert.rejects(f.open,String(change));
+  }
+});
 
 test('功率原修订的编辑视图只认分析字段，内部发布依据不得传到页面',async()=>{
   for(const http of [false,true]){

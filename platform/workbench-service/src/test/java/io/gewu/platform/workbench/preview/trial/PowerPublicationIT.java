@@ -175,7 +175,9 @@ class PowerPublicationIT {
       assertEquals(preview.scenario().fingerprint(),
           string(read(rows.drafts.snapshot(ACTOR, graph, revision).analysisJson()), "powerPublicationFingerprint"));
       assertFalse(reopened.analysis().has("powerPublicationFingerprint"));
+      assertFalse(reopened.analysis().has("powerTrialFingerprint"));
       assertFalse(service.get(AUTH, "plant", graph).analysis().has("powerPublicationFingerprint"));
+      assertFalse(service.get(AUTH, "plant", graph).analysis().has("powerTrialFingerprint"));
       assertEquals(minute.graphJson(), reopened.graphJson());
       assertEquals(minute.editorStateJson(), reopened.editorStateJson());
       var digest = PackageDigest.ofBytes(rows.drafts.snapshot(ACTOR, graph, revision).graphJson().getBytes(UTF_8));

@@ -31,7 +31,7 @@ class IsolatedTrialTest {
     var preparation = mock(GraphRunPreparation.class);
     var workbench = mock(GraphWorkbenchService.class);
     var catalog = new TrialCatalog(root, preparation, drafts, Optional.of(workbench));
-    for (var kind : List.of("METER", "ALARM")) {
+    for (var kind : List.of("METER", "ALARM", "POWER")) {
       var editor = GraphDocuments.write(Map.of("scenarioPlan", Map.of("selection", Map.of("kind", kind))));
       var report = GraphDocuments.write(Map.of(kind.toLowerCase(Locale.ROOT) + "PublicationFingerprint", digest,
           "diagnostics", List.of(Map.of("code", "STAGE_EXCHANGE_TIME_ROUTE_UNSUPPORTED"))));

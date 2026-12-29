@@ -1067,7 +1067,7 @@ onBeforeUnmount(()=>editor.discardPreview());
       :directory="directory" :more="!!after" :listing="listing" @more="listRules(true)"
       :state="state" :api="api" :packages="packages" :writable="active&&writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @retarget="scenarioChange($event,null,true)" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
-    <CanvasTrial v-if="['WINDOW','ALARM','METER'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
+    <CanvasTrial v-if="['WINDOW','ALARM','METER','POWER'].includes(draft?.editor.scenarioPlan?.selection.kind)" v-show="view==='trial'"
       :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
     <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan&&draft.editor.scenarioPlan.selection.kind!=='POWER'"
       :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"

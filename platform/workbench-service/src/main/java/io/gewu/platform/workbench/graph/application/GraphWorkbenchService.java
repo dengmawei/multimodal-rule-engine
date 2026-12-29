@@ -623,7 +623,7 @@ public final class GraphWorkbenchService {
           && "PRECHECKED".equals(analysis.scenario().status())
           && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
         document.put(eventFingerprint(analysis.scenario().kind()), analysis.scenario().fingerprint());
-        // 完整告警、表计图只受理新保存的试算证明。单独绑定空间、图和结果修订，发布许可不授予试算权。
+        // 完整告警、表底和功率图只受理新保存的试算证明。单独绑定空间、图和结果修订，发布许可不授予试算权。
         var trialKey = trialFingerprint(analysis.scenario().kind());
         if (trialKey != null) {
           var next = new java.math.BigInteger(input.expected().value()).add(java.math.BigInteger.ONE);
@@ -705,12 +705,18 @@ public final class GraphWorkbenchService {
     return switch (kind) {
       case ALARM -> "alarmTrialFingerprint";
       case METER -> "meterTrialFingerprint";
+      case POWER -> "powerTrialFingerprint";
       default -> null;
     };
   }
 
   private static String scenarioTrialProof(String space, String graph, String revision, ScenarioPlanning.Projection projection) {
-    var domain = projection.kind() == ScenarioForms.Kind.METER ? "isolated-meter-revision-v1" : "isolated-alarm-revision-v1";
+    var domain = switch (projection.kind()) {
+      case METER -> "isolated-meter-revision-v1";
+      case ALARM -> "isolated-alarm-revision-v1";
+      case POWER -> "isolated-power-revision-v1";
+      default -> throw new GraphException("GRAPH_PLAN_NOT_VALID", 409);
+    };
     return io.gewu.platform.json.PlanningFingerprint.of(domain,
         List.of(space, graph, revision, projection.fingerprint())).value();
   }

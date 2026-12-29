@@ -14,7 +14,7 @@ import java.util.*;
 /** 实际输入来自授权的隔离样本，末端只收集结果，不实例化正式连接器。 */
 public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean strict,
                         Identity group, Set<Identity> sources, List<NodeSpec> chain,
-                        AssetBindingSnapshot sampleSnapshot, long validMillis) {
+                        BindingSnapshot binding, long validMillis) {
   static final String STATS = "gewu.industrial.window-statistics";
   static final String GROUP = "gewu.industrial.same-window";
   static final String CONDITION = "condition.evaluate";
@@ -82,12 +82,18 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
   }
 
   boolean meter() { return MeterPlan.uses(compiled.graph()); }
+  boolean power() { return PowerPlan.uses(compiled.graph()); }
+  AssetBindingSnapshot sampleSnapshot() {
+    if (binding instanceof AssetBindingSnapshot single) return single;
+    throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+  }
 
   Plan preview() {
     var detail = compiled.preview(ref.graph(), "trial", 0, chain.get(chain.size() - 1).resolved().nodeId(),
         ref.resourceSnapshotId());
-    String prefix = meter() ? "表底差值分别进入班次与自然日，按各自日历和截止结算。"
-        : sampleSnapshot == null ? "" : "机组告警至计数，逐泵有效期 " + validMillis + " 毫秒。";
+    String prefix = power() ? "功率分钟积分按设备可信进度结算，原样本有效期 " + validMillis + " 毫秒。只收集结果，不外发。"
+        : meter() ? "表底差值分别进入班次与自然日，按各自日历和截止结算。"
+        : binding == null ? "" : "机组告警至计数，逐泵有效期 " + validMillis + " 毫秒。";
     return new Plan(detail.previewId(), detail.editSequence(), ref, detail.scope(), detail.requiredCapabilities(),
         prefix + detail.explanation());
   }
@@ -107,10 +113,16 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
         definition.getOrDefault("window", NullValue.INSTANCE))).value();
     var formula = PlanningFingerprint.of("trial-formula", List.of(first.resolved(),
         window ? last.resolved() : last.resolved().nodeId(), compiled.fingerprint())).value();
+    if (power()) {
+      // 功率试算只对本次保存的原图修订和目录有效，不能拿旧报告复核另一个终点。
+      time = PlanningFingerprint.of("trial-power-time", List.of(definition, validMillis)).value();
+      formula = PlanningFingerprint.of("trial-power-formula", List.of(formula, ref.planFingerprint())).value();
+      return new Impact(inputs, time, formula, "", target, layout, description);
+    }
     if (meter()) {
       time = PlanningFingerprint.of("trial-meter-time", List.of(chain.get(2).resolved().canonicalConfig().value(),
           last.resolved().canonicalConfig().value(), last.resourceSnapshots())).value();
-    } else if (sampleSnapshot != null)
+    } else if (binding != null)
       time = PlanningFingerprint.of("trial-alarm-time", List.of(time, validMillis)).value();
     return new Impact(inputs, time, formula, window || meter() ? "" : PlanningFingerprint.of("trial-alarm", chain.get(2).resolved()).value(),
         target, layout, description);

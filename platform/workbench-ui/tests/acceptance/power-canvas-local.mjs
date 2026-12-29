@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const lines=createInterface({input:process.stdin});
 const incoming=lines[Symbol.asyncIterator]();
 const next=async()=>JSON.parse((await incoming.next()).value);
-const items=await next();
+const {catalog:items,scriptJson}=await next();
 const spaceId='plant';
 const vite=await createServer({logLevel:'silent',server:{host:'127.0.0.1',port:0,hmr:false}});
 await vite.listen();
@@ -32,7 +32,7 @@ async function routeApi(route){
     frontend:{mode:'iframe',entry:'frontend/index.html',requestedCapabilities:[]}});
   if(path.endsWith('/graph-directory'))return send({items:[],nextAfter:null});
   if(!path.startsWith('/api/workbench/spaces/plant/')||
-    !/\/(graphs|graph-save-requests|scenario-|output-targets)/.test(path))return send({code:'FORBIDDEN'},403);
+    !/\/(graphs|graph-save-requests|scenario-|output-targets|trial-requests)/.test(path))return send({code:'FORBIDDEN'},403);
   const body=req.postDataJSON();
   process.stdout.write(JSON.stringify({path,body})+'\n');
   const {json,status}=await next();
@@ -48,6 +48,39 @@ const status=state=>expect(panel).toContainText(state,{timeout:85000});
 const terminal=panel.getByRole('combobox',{name:'功率终点',exact:true});
 const revision=n=>expect(page.getByTestId('graph-revision')).toHaveText('修订 '+n,{timeout:110000});
 const notice=page.locator('.error.graph-notice');
+const canvas=page.getByRole('region',{name:'功率分钟积分隔离核验'});
+async function trial(graph,rev){
+  phase='plan-'+rev;
+  await click('隔离试算视图');
+  await click('核验隔离计划',canvas);
+  const file=canvas.getByLabel('离线样本与时钟脚本');
+  await expect(file).toBeVisible({timeout:85000});
+  const plan=last('/isolated-trial-plan').json.data.plan;
+  assert.deepEqual(plan.graph,{spaceId,graphId:graph,graphRevision:rev});
+  phase='sample-'+rev;
+  await file.setInputFiles({name:'minute.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({plan,scriptJson}))});
+  await expect(button('核对脚本',canvas)).toBeEnabled({timeout:85000});
+  await click('核对脚本',canvas);
+  await click('运行隔离试算',canvas);
+  phase='trial-'+rev;
+  await click('确认提交',canvas);
+  await expect(canvas).toContainText('输出与预期一致',{timeout:110000});
+  await expect(canvas.getByRole('table')).toContainText('P101');
+  await expect(canvas.getByRole('table')).toContainText('确认量 1 kWh');
+  await expect(canvas.getByRole('table')).toContainText('P102');
+  await expect(canvas.getByRole('table')).toContainText('确认量 0.25 kWh');
+  await expect(canvas.getByRole('table')).toContainText('完整量不可用');
+  const {body,json}=last('/isolated-trials');
+  assert.equal(json.data.passed,true);
+  assert.deepEqual(body.data,{request:{action:'TRIAL',base:plan.graph,requestId:body.data.request.requestId},
+    plan,sampleVersion:'two-pumps',clockScriptId:'minute',expectationId:'expiry',outputMode:'ISOLATED'});
+  assert.equal(last('/output').json.stale,false);
+  phase='close-report-'+rev;
+  const dialog=canvas.getByRole('dialog',{name:'运行隔离试算'});
+  await click('关闭',dialog);
+  await expect(dialog).toBeHidden();
+  phase='rebuild-'+rev;
+}
 async function duration(name,value){
   const input=panel.getByLabel(name);
   const checked=page.waitForResponse(r=>r.url().endsWith('/plan-preview'),{timeout:85000});
@@ -110,6 +143,7 @@ try{
   assert.equal(last('/saves').json.analysisState,'PARTIAL');
   verify(last('/saves').body,null);
   const graph=last('/saves').json.graphId;
+  await trial(graph,'1');
   await click('换组或重建');
   for(const [code,http] of [['POWER_TARGET_UNAPPROVED',403],['POWER_TARGET_VERSION_CHANGED',409]]){
     phase=code;
@@ -128,6 +162,8 @@ try{
   await click('替换画布并预检');
   await expect(panel.getByText(/工作台来源 →/)).toContainText('HTTP · energy · R7');
   await status('PRECHECKED');
+  await expect(canvas.getByRole('table')).toHaveCount(0);
+  await expect(button('核验隔离计划',canvas)).toBeDisabled();
   const request=last('/scenario-forms').body;
   assert.deepEqual(Object.keys(request).sort(),[...keys,'powerTarget'].sort());
   assert.deepEqual(request.powerTarget,{id:'energy',bindingRevision:'7'});
@@ -176,6 +212,7 @@ try{
   await status('PRECHECKED');
   await expect(panel).toContainText('HTTP · energy · R8');
   assert.equal(last('/graphs/'+graph).json.revision,'2');
+  await trial(graph,'2');
   await click('换组或重建');
   await expect(terminal).toHaveValue('');
   await expect(button('替换画布并预检')).toBeDisabled();
@@ -201,6 +238,13 @@ try{
     await expect(button('替换画布并预检')).toBeDisabled();
   }
   assert.equal(matching('/saves').length,3);
+  await click('收起场景表单');
+  phase='invalidate';
+  await duration('积分偏移','1000');
+  await status('BLOCKED');
+  await expect(page.getByText('输出与预期一致')).toHaveCount(0);
+  await expect(button('核验隔离计划')).toBeDisabled();
+  assert.equal(matching('/isolated-trials').length,2);
 }catch(error){
   const lastCall=calls.at(-1);
   const codes=lastCall?.json.analysis?.diagnostics?.map(d=>d.code)??[];
