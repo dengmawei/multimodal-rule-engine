@@ -532,6 +532,18 @@ public final class SamplingRuntimeSessions {
     require(live(active), "RUN_PREPARATION_EXPIRED");
     var graph = SamplingPlan.compile(active.candidate().compiled().graph());
     var view = ResidentChecks.verify(request, graph, receipt);
+    if (request.storage().validitySourceKey() != null && view.phase() == SamplingChannel.Phase.COMPLETED) {
+      var candidate = active.candidate();
+      var profile = SamplingValidity.profile(candidate.compiled().graph(),
+          candidate.ready().inputs().snapshot(), request.storage());
+      require(receipt.validity() != null, "CHANNEL_RECEIPT_MISMATCH");
+      SamplingValidity.verify(request, profile, view, receipt.validity());
+      var progress = receipt.validity().progress();
+      var ingress = receipt.seal().ingress();
+      require(progress.valid() == 0 && progress.nextOffset() == view.nextOffset()
+          && progress.ingressSeq() == ingress.commitSeq()
+          && progress.ingressDigest().equals(ingress.frameDigest().value()), "CHANNEL_RECEIPT_MISMATCH");
+    }
     // 并发运行的头允许前移。仅停稳后逐个复核权威原意向。
     if (receipt.seal() != null) {
       verifyPrefix(active.scope(), request, view.stages());

@@ -5,6 +5,7 @@ import io.gewu.platform.contracts.CodecRef;
 import io.gewu.platform.contracts.RuntimeCommit;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.plan.SamplingChannel;
+import io.gewu.platform.plan.SamplingValidity;
 import io.gewu.platform.plan.SamplingChannel.Action;
 import io.gewu.platform.plan.SamplingChannel.Phase;
 import io.gewu.platform.plan.PartitionCommit;
@@ -255,6 +256,29 @@ class ManagedStartDispatchTest {
     }
   }
 
+  private void checkValidityProof(SamplingChannel.Start firstStart) {
+    var storage = new SamplingChannel.Storage("plant", "operation", digest("plan").value(),
+        "cluster", "topic", 0, 0, "journal", "journal-id", 15000, null, 2, 16777216, 9L, true, "a".repeat(64));
+    var start = new SamplingChannel.Start(firstStart.host(), firstStart.receipt(), storage, firstStart.writers(),
+        List.of(), firstStart.until(), firstStart.segment());
+    var origin = start.writers().get(0).origin();
+    var profile = new SamplingValidity.Profile("kafka.cluster.topic", "snapshot", "relation", "group",
+        origin.partition().stageId().value(), java.util.Set.of("a", "b"), 15000);
+    var view = new SamplingChannel.Resident(start.digest(), 1, Phase.READY, 1L, 200L, 0L, 0,
+        List.of(new SamplingChannel.Stage(origin, 0, null)), List.of(), null);
+    var progress = new SamplingValidity.Progress(start.digest().value(), 1, "snapshot", profile.source(),
+        0, 0, 0, digest("inlet").value(), profile.stage(), 0, origin.frameDigest().value(), 2, 0,
+        null, 1, digest("clock").value(), 101, 110, 150, 0);
+    var report = SamplingValidity.report(start, 100, progress, null);
+    SamplingValidity.verify(start, profile, view, report);
+    for (var invalid : List.of(SamplingValidity.report(start, 150, progress, null),
+        SamplingValidity.report(start, 100, progress, new SamplingValidity.Expiry(1, 99, 100, "UNKNOWN")),
+        new SamplingValidity.Report(new SamplingValidity.Clock("wrong", "operation", "a".repeat(64),
+            100, 15000, report.validity().proofSha256()), progress, null))) {
+      assertThrows(IllegalArgumentException.class, () -> SamplingValidity.verify(start, profile, view, invalid));
+    }
+  }
+
   @Test void lostResidentOperationsOnlyReadTheOriginalGeneration() {
     var scope = new Scope(id("plant"), id("stage-planner-v1"), id("operation"));
     var host = host(scope);
@@ -314,6 +338,7 @@ class ManagedStartDispatchTest {
       assertThrows(Refused.class, () -> commands.resident(user, scope, Action.START, 1));
       assertThrows(Refused.class, () -> commands.resident(user, scope, Action.REOPEN, 2));
       var firstStart = starts.get(0);
+      checkValidityProof(firstStart);
       for (var bad : List.of(receipt(firstStart, Phase.STOPPED, "7", 0, 3L),
           receipt(firstStart, Phase.READY, "8", 0, 4L),
           receipt(firstStart, Phase.READY, "7", -1, 4L),

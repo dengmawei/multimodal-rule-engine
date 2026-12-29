@@ -42,10 +42,43 @@ foreach ($mode in 'normal','fault') {
 - dp 的首次切点来自独立订阅 initial.at、startAfter。当前有效性取消费者已确认位置对应的 PointEvent 和实际读时刻，必须在 effectiveAt 至 expiresAt 的左闭右开区间。末值到期须同时看到生产日志 TIMER、订阅分区连续推进、原样本与 EXPIRED 空值，不能增加业务目标效果。监测器观察时钟和原切点 MISSING 均不能证明当前有效。故障轮积压可能使样本到期，按原判定保留差额。
 - 不可由本轮结算的事项包括均温无输入到期 UNKNOWN、跨进程换身份接续、服务重启后控制派发索引恢复、同源多图并发及代理回归。尚未执行各项动态验证。
 
-## 后续同轮阻塞边界
+## 首版 ab0bfcde 的阻塞边界
 
 均温原图只发 A/7 HTTP。冻结成员年龄来自 relation.group 的 ageMs 和成员 SAMPLE 时间。MemberPlan.status 在新事件时间检查，SamplingKernel 对非 SINK 只接收 INPUT。空闲时没有能独立读回的失效动作。下一步在正式及时分支用已提交成员贡献、冻结名册与 ageMs 登记可恢复截止。以运行、计划版本、来源身份及分区、成员、原报位点和贡献版本区分动作，按原提交前缀重建。用真实时钟唤醒，提交前重新核权、核原头和当前贡献，刷新必须覆盖旧截止。同刻接替应先核实该时刻已提交的替代贡献，未证明交接顺序时保留未决。缺员保留全名册分母。原末报第 120 秒后第 135 秒只产生一条 expiry UNKNOWN，不能补发业务、撤回已确认 HTTP、伪造输入、添加点订阅或改算子包。
 
 独立 read_validity 需按受控运行和授权范围回读已提交的有效性事件，携带计划修订、冻结成员摘要、物理来源实例及分区、原位点和采样时刻、事件有效截止、真实唤醒及提交时钟、消费与计算前沿、原动作引用和观察位置。验证提前、恰到、刷新、同刻替代、缺员、重开、未知及撤权。此接口与空闲唤醒尚未接通，不能用 dp 订阅、HTTP 历史值或 observed 代替。
 
 同身份重开依赖原固定槽的 Checkpoint、独立入口头、交付链锚点、订阅进度和真实归档。跨进程要在旧代停止并完成隔离后，逐分区确认新归属与新许可，核对每个权威原意向、持久头和归档，逐目标签发独立交付租约并衔接原未知尝试，再恢复订阅切点和入口前沿。TransferChecks 的一次 MOVE 只迁一个分区，仍缺整组切换及新进程接管证明。禁止借旧许可或以身份漂移拒绝代替恢复通过。
+
+## 可选的正式均温有效时间
+
+保留 ab0bfcdeaf201c4690f2f98752e62d281c118f1e 作独立对照。6278ce37 单独修正隔离供数双钟。22f3ef4a 加入可选有效性日志，8749efcb 修正补到历史贡献的边界。以下为源码接线说明，动态验证须另行放行。
+
+- 在同一条 Nacos 运行审批中增加 `validitySourceKey`。默认省略，保留原请求字节，拒绝专用查询。由受信宿主核对登记原件、物理 topicId、分区、获批起止、解析版本、目录修订与快照后对完整冻结 source 按 `same_source.scope_key` 计算 64 位小写 SHA-256。仅由审批配置传递，调用方没有覆盖字段。值只关联清单，真实目录和范围须另行查证。本地双点清单与代理四点清单不可互换。
+- 只接受常驻单物理分区的 temp、关系集合、均温、HTTP EVERY_RESULT 图。年龄从冻结关系配置取，并与 validMillis 核对。按实际分区写者数量 N 分配日志，入口为 2N，有效性为 2N+1。四阶段各一分区时分别为 8 和 9。每个运行必须独占原日志，分区不存在、旧日志归属错误或物理主题变化都不能放行。
+- 经原受管路径 GET `/channel/resident/validity`，无请求体和查询参数。使用原主体、读样本、原计划与完整派发授权。成功响应根下 `validity` 仅含 clockId、runId、sourceKey、throughMs、validMillis、proofSha256，代理 read_validity 可直接取这个对象。`progress` 另列原请求摘要、会话代次、快照、物理来源和分区、原 nextOffset、入口与关系头、冻结分母、当前有效数、下个截止、日志序号摘要、唤醒、提交起始及确认时刻和累计失效次数。`lastExpiry` 为空或包含 sequence、dueMs、wakeMs、state。摘要按 WorkerPreparationCodec 编码的协议版本、原请求标识、有效前沿、进度与末次失效计算。原件和许可不出宿主。无原派发返回 404，当前代没有已核实证明返回 503，原操作未知只查原号。
+- 计算线程在完整处理已接管前缀后独立取系统时钟，并核实实际来源、已提交及物理高水位。空轮询和 GET 都不贡献进度。时钟批的 throughMs 为 wakeMs 前一毫秒，保留同毫秒已入队接替的处理顺序。它表示该运行有效性已结算到何时，不替代事件水位、采样时刻、签发时间或客户端观察时刻。提交区间为 submitMs 至 confirmedMs，包含核权、写入及原尝试复核。首报前可提交前沿为零的时钟批。出现未接管追加、未决事务或未完成计算时保持原前沿。已过前沿的迟到贡献仍存原件，不能复活已过期版本。
+- 仅从原入口报告和已提交的关系集合取贡献。原 SAMPLE 加冻结年龄得到截止，完整名册首次失去有效成员时登记一条 UNKNOWN，失效不缩分母。没有新增业务输出，不动历史 A/7，不新增点订阅。输入达到上界后仍要等全部截止和交付清账才能完成。停稳保留原辅助头，重开逐批按原引用、真实贡献和新代授权复核，先处理尚未完成的原帧。有效性日志写入本身失联时封存并查原尝试，无法确认时保留失败，不能靠 reopen 补交。跨进程换身份及控制服务派发索引恢复仍未接通。
+
+### 放行后串行复跑
+
+沿用上节隔离工具和环境变量，在 platform 下先完成原构建、精确包和旧回归。以下每轮都保留新文件，失败不得换号补发。
+
+~~~powershell
+$dir='control-service/src/test/scenarios/runtime-resident'
+& $env:PYTHON -B -X utf8 -m unittest discover -s $dir -p 'test_*.py'
+if ($LASTEXITCODE) { throw '保留时钟反例失败' }
+mvn.cmd -o -B -ntp -pl worker-service,control-service -am test '-Dtest=SamplingChannelTest,MemberValidityTest,ManagedStartDispatchTest,PartitionJournalTest,KafkaBatchLogIT,RuntimeSamplingGraphKafkaIT#residentChannel+revokedResidentStopsIntakeBeforeRelease' '-Dsurefire.failIfNoSpecifiedTests=false'
+if ($LASTEXITCODE) { throw '保留有效性专项失败' }
+foreach ($mode in 'normal','fault') {
+  $file="target/validity-$mode-$([guid]::NewGuid()).json"
+  & $env:PYTHON -B -X utf8 "$dir/resident.py" REALTIME $file --mode $mode --validity
+  if ($LASTEXITCODE) { throw "保留现场 $file" }
+  & $env:PYTHON -B -X utf8 "$dir/audit_resident.py" $file
+  if ($LASTEXITCODE) { throw "保留差额 $file" }
+}
+~~~
+
+审批前冻结整分钟锚点和真实来源。首次 READY 后和锚前五秒分别只读原件，同一 clockId、不同证明、前沿不倒退、末次仍新鲜且在锚前完成。记录目录、空水位、原签发、GET 各段墙钟与单调钟，控制日志单列 revisionNanos。两次读取只证明这条链路，不代表代理多个证明方已整组放行。供数按每五秒同刻两台共 50 报，另加一条界外哨兵。原计划、实际发送和 broker 追加逐条核对，两钟均到才发送，累计漂移超过 100ms 或回拨就记录 feedRejected。供数不等目标回执。
+
+`.private.json` 仅供本机授权离线复核。本专项额外收集已提交交接原件，核对成员集合、样本时间、原位点、有效性批、控制读回和实际交付。排空时应能查到两个有效成员，第 120 秒末报后，第 135 秒为唯一 UNKNOWN 的业务截止，实际唤醒和确认单列。沿用 49 条 HTTP 预期，首报缺员。故障轮另核首笔丢回复只查原尝试、整组背压、停稳重开和撤权拒绝。身份由隔离账户提供，接收端和故障控制仍为本机夹具。两轮均不作为容量或同源多图通过证据。

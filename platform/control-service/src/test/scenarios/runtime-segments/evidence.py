@@ -12,7 +12,7 @@ def digest(data):
     return "sha256:" + sha256(data).hexdigest()
 
 
-def capture(root, endpoint, run, path):
+def capture(root, endpoint, run, path, *, include_handoffs=False):
     topic = "journal-" + run
     if not re.fullmatch(r"127\.0\.0\.1:\d+", endpoint) or not re.fullmatch("[a-f0-9]{12}", run):
         raise ValueError("expected isolated broker")
@@ -45,8 +45,10 @@ def capture(root, endpoint, run, path):
     inputs, received = {}, {}
     for part, _, _, _, body in records:
         item = json.loads(body)
-        for row in item.get("inputs", []):
-            ref = row["inputDigest"]
+        references = [row["inputDigest"] for row in item.get("inputs", [])]
+        if include_handoffs:
+            references.extend(row["payloadDigest"] for row in item.get("handoffs", []))
+        for ref in references:
             if not re.fullmatch("sha256:[a-f0-9]{64}", ref):
                 raise ValueError("unexpected input digest")
             file, = (root / "worker-packages").glob("runtime-*/" + ref[7:])
