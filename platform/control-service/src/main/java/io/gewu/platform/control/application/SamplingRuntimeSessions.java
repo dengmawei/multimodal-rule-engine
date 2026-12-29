@@ -298,8 +298,13 @@ public final class SamplingRuntimeSessions {
     return storage;
   }
 
-  /** 按原运行和已核准的有界通道接管一次。首次派发前冻结目标与分区，重查只能提取同一批。 */
+
   Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute) {
+    return advance(bearer, scope, policy, execute, null);
+  }
+
+  /** 每段重新鉴权并核对原修订。段号只能重查当前段或接续已核账的结果，不能跳过未知响应。 */
+  Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute, Long number) {
     // 调用方已核验观察、样本和本次命令权限。本机索引只用于拒绝，不代替下方完整的原修订重验。
     long entered = System.nanoTime();
     var signed = decisions.get(scope);
@@ -324,6 +329,9 @@ public final class SamplingRuntimeSessions {
         "CHANNEL_APPROVAL_REQUIRED");
     synchronized (active) {
       require(live(active), "RUN_PREPARATION_EXPIRED");
+      require((number == null) == (storage.endOffsetExclusive() == null)
+          && (number == null || !SamplingProtection.auditOnly(fresh.compiled().graph())),
+          "CHANNEL_APPROVAL_REQUIRED");
       if (MeterPlan.uses(fresh.compiled().graph())) return meter(active, storage, execute);
       if (AlarmPlan.uses(fresh.compiled().graph())) return alarm(active, storage, execute);
       if (io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
@@ -331,10 +339,26 @@ public final class SamplingRuntimeSessions {
       if (dispatch != null) {
         require(dispatch.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
         var prior = results.get(scope);
-        if (prior != null) return prior;
-        if (!execute) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+        if (number == null || number == dispatch.segment().number()) {
+          if (prior != null) return prior;
+          if (!execute) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+        } else {
+          require(execute && prior != null && number == Math.incrementExact(dispatch.segment().number()),
+              "CHANNEL_SEGMENT_CONFLICT");
+          require(prior.nextOffset() < storage.endOffsetExclusive() || prior.unresolved() > 0, "CHANNEL_COMPLETE");
+          dispatch = dispatch.next(prior);
+          install(scope, active, dispatch);
+          // 同一运行仅保留当前段的诊断持有者，不能让旧头冒充新的实时进度。
+          active.attachments().removeIf(attachment -> {
+            if (!(attachment instanceof ManagedStageSession previous)) return false;
+            previous.close();
+            return true;
+          });
+          results.remove(scope);
+        }
       } else {
         if (!execute) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
+        require(number == null || number == 1, "CHANNEL_SEGMENT_CONFLICT");
         var state = signed.state();
         var sinks = new HashSet<String>();
         for (var node : SamplingPlan.compile(fresh.compiled().graph()).nodes())
@@ -347,14 +371,9 @@ public final class SamplingRuntimeSessions {
               grant.origin().format(), writers.size(), epoch));
         }
         dispatch = new SamplingChannel.Start(fresh.ready().worker().identity(), active.prepared().receipt(),
-            storage, writers, SamplingProtection.outputs(fresh.ready().current().state().run()), active.until());
-        for (var writer : writers) {
-          runs.requireCurrent(scope, dispatch.host(), writer.authority());
-          if (writer.deliveryEpoch() != 0)
-            partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(dispatch.host(),
-                writer.deliveryEpoch(), active.until(), dispatch.binding(writer)));
-        }
-        dispatched.put(scope, dispatch);
+            storage, writers, SamplingProtection.outputs(fresh.ready().current().state().run()), active.until(),
+            number == null ? null : new SamplingChannel.Segment(1, storage.startOffset(), false));
+        install(scope, active, dispatch);
       }
       SamplingChannel.Result result;
       var request = dispatch;
@@ -372,6 +391,12 @@ public final class SamplingRuntimeSessions {
       require(live(active), "RUN_PREPARATION_EXPIRED");
       require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
           && result.stages().size() == dispatch.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+      if (number != null) {
+        var segment = dispatch.segment();
+        require(result.nextOffset() >= segment.from() && result.nextOffset() <= storage.endOffsetExclusive()
+            && (!segment.drain() || result.nextOffset() == segment.from()) && result.unresolved() >= 0,
+            "CHANNEL_RECEIPT_MISMATCH");
+      }
       for (var writer : dispatch.writers()) {
         var stage = result.stages().stream().filter(row -> row.head().partition()
             .equals(writer.origin().partition())).findFirst().orElseThrow();
@@ -391,6 +416,30 @@ public final class SamplingRuntimeSessions {
       results.put(scope, result.summary());
       return result;
     }
+  }
+
+  private void install(Scope scope, Active active, SamplingChannel.Start dispatch) {
+    for (var writer : dispatch.writers()) {
+      runs.requireCurrent(scope, dispatch.host(), writer.authority());
+      if (writer.deliveryEpoch() != 0)
+        partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(dispatch.host(),
+            dispatch.deliveryEpoch(writer), active.until(), dispatch.binding(writer)));
+    }
+    dispatched.put(scope, dispatch);
+  }
+
+  /** 仅放行当前控制端发出的完整分段请求。重放旧段也不能隔离现任 Kafka 写者。 */
+  public Reply checkSegment(SamplingChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || start.segment() == null || !start.digest().equals(digest)
+        || !start.equals(dispatched.get(active.scope())) || !live(active)) throw new SecurityException();
+    for (var writer : start.writers()) {
+      runs.requireCurrent(active.scope(), start.host(), writer.authority());
+      if (writer.deliveryEpoch() != 0)
+        partitions.checkDelivery(active.scope(), start.host(), writer.authority(),
+            start.deliveryEpoch(writer), start.binding(writer));
+    }
+    return new Reply(digest, null);
   }
 
   private void verifyHeads(Scope scope, WorkerPreparation.IdentityProof host,

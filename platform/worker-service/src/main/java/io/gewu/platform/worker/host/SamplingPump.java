@@ -25,6 +25,12 @@ public final class SamplingPump implements AutoCloseable {
     @Override public String toString() { return "SamplingPump.Local"; }
   }
 
+  /** 固定会话内的交接基点。只作前缀比对，真实状态和待查尝试都从原日志重建。 */
+  record Checkpoint(List<Stage> heads, Map<Partition, DeliveryJournal.Anchor> anchors,
+                    PointSubscription.Progress subscription, PartitionCommit.Boundary ingress) {}
+
+  private final Checkpoint previous;
+  private PartitionCommit.Boundary ingressHead;
   private final RuntimeSamplingSession session;
   private final Path root;
   private final Local local;
@@ -51,7 +57,8 @@ public final class SamplingPump implements AutoCloseable {
   SamplingChannel.Snapshot observe() { return probe.snapshot(digest()); }
 
   SamplingPump(RuntimeSamplingSession session, Path workspace, Local local, SamplingReservation.Reserve prepared,
-               PartitionRoutes routes, Start start) throws Exception {
+               PartitionRoutes routes, Start start, Checkpoint previous) throws Exception {
+    this.previous = previous;
     this.session = session;
     this.local = local;
     this.start = start;
@@ -69,9 +76,18 @@ public final class SamplingPump implements AutoCloseable {
     var ref = prepared.ref();
     var scope = new AssetBindingSnapshot.ReadScope(space, Set.of(ref.groupId()));
     snapshot = (MultiRoleSnapshot) new AssetBindingSnapshotJsonCodec().readAny(prepared.snapshot(), ref, scope);
-    root = Files.createDirectory(workspace.resolve("runtime-" + digest().value().substring(7)));
+    root = workspace.resolve("runtime-" + start.originDigest().value().substring(7));
+    if (previous == null) Files.createDirectory(root);
+    else if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IllegalStateException("ARCHIVE_REQUIRED");
     auxiliary = start.writers().size() * 2;
     requireStorage(0);
+  }
+
+  Checkpoint checkpoint(Result result) {
+    var anchors = new LinkedHashMap<Partition, DeliveryJournal.Anchor>();
+    sinks.keySet().forEach(id -> anchors.put(id, lanes.get(id).receipts().anchor()));
+    return new Checkpoint(result.summary().stages(), Map.copyOf(anchors),
+        subscriber == null ? null : subscriber.progress().orElseThrow(), ingressHead);
   }
 
   private PackageDigest digest() {
@@ -114,7 +130,8 @@ public final class SamplingPump implements AutoCloseable {
   /** 接入日志、点日志和下游订阅均使用独立物理分区与独立许可。计算帧只接受 RuntimeAccess。 */
   private Permit permit(String stage, Identity scope, Writer owner) {
     var id = new Partition(space, scope, version, new Identity(stage), new Identity("p0"));
-    return new Permit(id, owner.epoch(), new Identity("channel-" + PlanningFingerprint.of(
+    long epoch = start.segment() == null ? owner.epoch() : Math.addExact(owner.epoch(), start.segment().number() - 1);
+    return new Permit(id, epoch, new Identity("channel-" + PlanningFingerprint.of(
         "sampling-auxiliary-v1", List.of(digest().value(), stage, scope.value())).value().substring(7)));
   }
 
@@ -136,7 +153,7 @@ public final class SamplingPump implements AutoCloseable {
   private PartitionJournal pointLog(Permit permit, Runnable authorized) {
     var key = permit.partition();
     var origin = new PartitionCommit.Boundary(key, 0, 0, PlanningFingerprint.of("sampling-point-origin-v1",
-        List.of(key.spaceId(), key.runScope(), key.version(), key.stageId(), key.partitionId(), digest().value())));
+        List.of(key.spaceId(), key.runScope(), key.version(), key.stageId(), key.partitionId(), start.originDigest().value())));
     return auxiliary(permit, origin, new Identity("point-stream-v1"), authorized);
   }
 
@@ -180,7 +197,12 @@ public final class SamplingPump implements AutoCloseable {
     var link = new PointSubscription.Route(writerPermit.partition(), route.point(), route.revision(),
         new Identity("observe"), new Identity("p0"));
     subscriber = new PointSubscription(consumer, readerPermit, link, this::retain);
-    subscriber.start(point.stream(), Instant.now());
+    if (previous == null) subscriber.start(point.stream(), Instant.now());
+    else {
+      if (!subscriber.progress().orElseThrow().equals(previous.subscription()))
+        throw new IllegalStateException("POINT_GAP");
+      subscriber.resume(point.stream());
+    }
     pointNanos += System.nanoTime() - opening;
     return point;
   }
@@ -198,6 +220,12 @@ public final class SamplingPump implements AutoCloseable {
         || !id.spaceId().equals(space) || !id.version().equals(version) || !id.partitionId().value().equals("p0"))
       throw new SecurityException("CHANNEL_PARTITION_MISMATCH");
 
+    if (previous != null) {
+      var head = previous.heads().stream().filter(s -> s.head().partition().equals(writer.origin().partition()))
+          .findFirst().orElseThrow();
+      authority = new RuntimeCommit.Authority(head.head(), writer.epoch(), writer.permit(),
+          Map.of(new Identity("input"), head.next()), writer.format(), null);
+    }
     var archive = new RuntimeArchive(root, 4194304);
     var access = new RuntimeAccess(start.receipt(), authority, session.control());
     long opening = System.nanoTime();
@@ -216,7 +244,8 @@ public final class SamplingPump implements AutoCloseable {
         new Identity(input.fromPort()), new Identity(write.resourceId()), new Revision(write.bindingRevision()));
     opening = System.nanoTime();
     var receipts = own(DeliveryJournal.open(local.kafka(), log(writer.index() * 2 + 1), writer.origin(),
-        writer.deliveryEpoch(), access.delivery(journal, start.binding(writer))));
+        start.deliveryEpoch(writer), access.delivery(journal, start.binding(writer)),
+        previous == null ? null : Objects.requireNonNull(previous.anchors().get(id))));
     deliveryNanos += System.nanoTime() - opening;
     var endpoint = endpoint(writer, receipts, target, node);
     var grant = new TargetDelivery.Access() {
@@ -285,14 +314,21 @@ public final class SamplingPump implements AutoCloseable {
       if (!actual.equals(subscription) || !owner.equals(permit)) throw new SecurityException("INGRESS_DENIED");
       check.run();
     }, permit, journal, (s, p, c) -> { throw new SecurityException("CONTROL_DENIED"); }, Clock.systemUTC());
+    var segment = start.segment();
+    if (previous != null && !previous.ingress().equals(journal.recoveryHead(permit))
+        || segment != null && ingress.next().get(storage.sourcePartition()) != segment.from())
+      throw new IllegalStateException("CHANNEL_PREFIX_MISMATCH");
     stage.connect(ingress, snapshot);
     long reading = System.nanoTime();
     try (var reader = new SharedKafkaReader(local.kafka(), storage.sourceTopic(), subscription.key(), 1048576,
         SharedKafkaReader.FirstReceipt.platformAppendTime())) {
-      for (int i = 0; i < storage.maxRecords(); i++) {
+      // 已知积压先在原日志消化。按实际 Kafka 位点截断，不能用条数换算稀疏 offset。
+      for (int i = 0; i < storage.maxRecords() && (segment == null || !segment.drain()); i++) {
         var request = ingress.request(storage.sourcePartition());
+        if (segment != null && request.cursor().from() >= storage.endOffsetExclusive()) break;
+        requireStorage(0);
         var read = reader.poll(request, Duration.ofSeconds(5));
-        if (read.isEmpty()) break;
+        if (read.isEmpty() || segment != null && read.get().offset() >= storage.endOffsetExclusive()) break;
         long committing = System.nanoTime();
         if (!request.commit(read.get(), this::retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
         commitNanos += System.nanoTime() - committing;
@@ -306,6 +342,7 @@ public final class SamplingPump implements AutoCloseable {
             row.lane().device().value(), row.next(), row.firstReceivedAtMillis(), row.progressMillis(),
             row.idle(), status.blocking().contains(row.lane())));
     }
+    ingressHead = journal.recoveryHead(permit);
     return ingress.next().get(storage.sourcePartition());
   }
 
@@ -316,6 +353,12 @@ public final class SamplingPump implements AutoCloseable {
       var delivery = binding.delivery();
       var target = entry.getValue();
       for (int i = 0; i < 128; i++) {
+        // 重开时未决项已在交付日志恢复。只能 GET 原尝试，未查明前不能再领新责任。
+        if (delivery.status(target).unknown() != 0) {
+          var lookup = delivery.poll(target, TargetDelivery.Operation.LOOKUP);
+          if (lookup.isEmpty() || delivery.status(target).unknown() != 0) break;
+          continue;
+        }
         var result = delivery.poll(target, TargetDelivery.Operation.SEND);
         if (result.isEmpty()) break;
         if (delivery.status(target).unknown() != 0) {
@@ -332,18 +375,20 @@ public final class SamplingPump implements AutoCloseable {
 
   private List<String> subscribed() {
     var values = new ArrayList<String>();
+    var before = subscriber.receipt(point.stream());
+    long confirmed = before.progress().confirmed();
     var progress = subscriber.poll(point.stream(), 128);
     var receipt = subscriber.receipt(point.stream());
     if (!progress.equals(receipt.progress())) throw new IllegalStateException("POINT_GAP");
-    for (long n = 1; n <= receipt.consumer().commitSeq(); n++)
+    for (long n = before.consumer().commitSeq() + 1; n <= receipt.consumer().commitSeq(); n++)
       for (var step : consumer.committed(n).steps())
         for (var message : step.downstream()) {
           var event = WorkerPreparationCodec.read(PartitionUpdate.decode(message.payload()), PointEvent.class);
-          if (event.position() != values.size() + 1 || !event.point().equals(progress.route().point()))
+          if (event.position() != confirmed + values.size() + 1 || !event.point().equals(progress.route().point()))
             throw new IllegalStateException("POINT_GAP");
           values.add(event.value());
         }
-    if (progress.confirmed() != values.size()) throw new IllegalStateException("POINT_GAP");
+    if (progress.confirmed() != confirmed + values.size() || progress.confirmed() != progress.head()) throw new IllegalStateException("POINT_GAP");
     return List.copyOf(values);
   }
 
@@ -364,7 +409,9 @@ public final class SamplingPump implements AutoCloseable {
     // 周期节点尚未到期时可能已扫描多帧但没有产生交付责任，不可按未出现的绑定查逐笔索引。
     var scanned = receipts.scanned();
     var status = lane.delivery().status(target);
-    var items = receipts.bindings().contains(target) ? receipts.items(target, 0, 128)
+    // 末帧的责任在索引尾部，不能只查整个运行的前 128 项。
+    int skip = Math.toIntExact(Math.max(0, status.confirmed() + status.backlog().items() - 128));
+    var items = receipts.bindings().contains(target) ? receipts.items(target, skip, 128)
         : List.<DeliveryJournal.Item>of();
     var attempts = items.stream()
         .filter(item -> item.responsibility().position().committed().equals(head))
@@ -407,7 +454,9 @@ public final class SamplingPump implements AutoCloseable {
     long through = System.currentTimeMillis();
     boolean advanced;
     int budget = 128 * stages.size();
+    boolean drain = start.segment() != null && start.segment().drain();
     do {
+      if (drain) break;
       advanced = false;
       // 单前驱链可在本轮原报上限内批量交接，每帧仍独立核权、提交和领取。
       // 多路归并和带发布定时器的目标保持逐帧轮转，不能按批量重排同一键的回调。

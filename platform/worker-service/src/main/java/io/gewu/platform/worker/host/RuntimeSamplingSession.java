@@ -73,6 +73,7 @@ public final class RuntimeSamplingSession {
     volatile SamplingChannel.Start dispatched;
     volatile SamplingPump running;
     SamplingChannel.Result result;
+    SamplingPump.Checkpoint checkpoint;
 
     Held(Receipt receipt, Reserve request, PartitionRoutes routes, Reservation budget) {
       this.receipt = receipt;
@@ -284,21 +285,34 @@ public final class RuntimeSamplingSession {
       if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
           || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
         throw new SecurityException("WORKER_SESSION_DENIED");
+      if (start.segment() != null) remote.segment(start);
       if (item.dispatched != null) {
-        if (!item.dispatched.equals(start) || item.result == null)
+        if (item.result == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+        if (item.dispatched.equals(start)) return item.result;
+        if (item.dispatched.segment() == null || !item.dispatched.next(item.result).equals(start))
           throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
-        return item.result;
+
+        item.active = false;
+        item.graph.detach();
+      } else if (start.segment() != null && start.segment().number() != 1) {
+        throw new IllegalStateException("CHANNEL_PREFIX_REQUIRED");
       }
+
+      // 同一父槽只允许一轮写者。关日志失败也保留未知，禁止按新段重领。
       item.dispatched = start;
-      try (var pump = new SamplingPump(this, workspace, local, item.request, item.routes, start)) {
+      item.result = null;
+      SamplingChannel.Result result;
+      try (var pump = new SamplingPump(this, workspace, local, item.request, item.routes, start, item.checkpoint)) {
         item.running = pump;
         try {
-          item.result = pump.run();
+          result = pump.run();
+          if (start.segment() != null) item.checkpoint = pump.checkpoint(result);
         } finally {
           item.running = null;
         }
       }
-      return item.result;
+      item.result = result;
+      return result;
     }
   }
 

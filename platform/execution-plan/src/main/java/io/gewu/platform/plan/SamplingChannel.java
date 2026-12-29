@@ -1,5 +1,6 @@
 package io.gewu.platform.plan;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
 import io.gewu.platform.plan.WorkerPreparation.*;
@@ -12,11 +13,21 @@ public final class SamplingChannel {
 
   public record Storage(String spaceId, String runId, String planFingerprint, String clusterId,
                         String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
-                        String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes) {
+                        String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Long endOffsetExclusive) {
+    /** 未批准结束位点时保持一次接管，原序列化字节及其他图的截止证明不变。 */
+    public Storage(String spaceId, String runId, String planFingerprint, String clusterId,
+                   String sourceTopic, int sourcePartition, long startOffset, String journalTopic,
+                   String journalId, long validMillis, String subscriber, int maxRecords, long reserveBytes) {
+      this(spaceId, runId, planFingerprint, clusterId, sourceTopic, sourcePartition, startOffset, journalTopic,
+          journalId, validMillis, subscriber, maxRecords, reserveBytes, null);
+    }
+
     public Storage {
       List.of(new Identity(spaceId), new Identity(runId), new PackageDigest(planFingerprint),
           clusterId, sourceTopic, journalTopic, journalId);
       if (sourceTopic.equals(journalTopic) || sourcePartition < 0 || startOffset < 0 || validMillis < 1
+          || endOffsetExclusive != null && endOffsetExclusive <= startOffset
           || maxRecords < 1 || maxRecords > 32 || reserveBytes < 1048576)
         throw new IllegalArgumentException("INVALID_CHANNEL");
       if (subscriber != null && new Identity(subscriber).value().equals(runId))
@@ -33,10 +44,45 @@ public final class SamplingChannel {
     }
   }
 
+  /** 段号只作幂等键和日志换代依据。起点来自上一收据，仍须与入口持久游标相等。 */
+  public record Segment(long number, long from, boolean drain) {}
+
   public record Start(IdentityProof host, Receipt receipt, Storage storage, List<Writer> writers,
-                      List<SamplingActivation.Output> outputs, long until) {
+                      List<SamplingActivation.Output> outputs, long until,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) Segment segment) {
+    public Start(IdentityProof host, Receipt receipt, Storage storage, List<Writer> writers,
+                 List<SamplingActivation.Output> outputs, long until) {
+      this(host, receipt, storage, writers, outputs, until, null);
+    }
+
+    public Start next(Result prior) {
+      if (segment == null || !digest().equals(prior.request()) || prior.unresolved() < 0
+          || prior.nextOffset() < segment.from() || prior.nextOffset() > storage.endOffsetExclusive()
+          || segment.drain() && prior.nextOffset() != segment.from())
+        throw new IllegalArgumentException("CHANNEL_RECEIPT_MISMATCH");
+      return new Start(host, receipt, storage, writers, outputs, until,
+          new Segment(Math.incrementExact(segment.number()), prior.nextOffset(), prior.unresolved() != 0));
+    }
+
+    public long deliveryEpoch(Writer writer) {
+      return segment == null || writer.deliveryEpoch() == 0 ? writer.deliveryEpoch()
+          : Math.addExact(writer.deliveryEpoch(), segment.number() - 1);
+    }
+
+    /** 原点和本地归档按首段冻结，不能随段号漂移。 */
+    public PackageDigest originDigest() {
+      return segment == null ? digest() : new Start(host, receipt, storage, writers, outputs, until,
+          new Segment(1, storage.startOffset(), false)).digest();
+    }
+
     public Start {
       List.of(host, receipt, storage);
+      if ((segment == null) != (storage.endOffsetExclusive() == null)
+          || segment != null && (segment.number() < 1 || segment.from() < storage.startOffset()
+              || segment.from() > storage.endOffsetExclusive()
+              || segment.from() == storage.endOffsetExclusive() && !segment.drain()
+              || segment.number() == 1 && (segment.from() != storage.startOffset() || segment.drain())))
+        throw new IllegalArgumentException("INVALID_CHANNEL_SEGMENT");
       writers = List.copyOf(writers);
       outputs = List.copyOf(outputs);
       if (writers.isEmpty() || writers.size() > 32 || outputs.size() > 1
@@ -49,6 +95,8 @@ public final class SamplingChannel {
 
     /** 附着到本次完整计划、分区、交付代次、物理日志和已核准的点发布。 */
     public PackageDigest binding(Writer writer) {
+      if (segment != null) return PackageDigest.ofBytes(WorkerPreparationCodec.write(
+          List.of("sampling-delivery-v2", digest(), writer, deliveryEpoch(writer))).getBytes(UTF_8));
       return PackageDigest.ofBytes(WorkerPreparationCodec.write(
           List.of("sampling-delivery-v1", host, receipt, storage, writer, outputs, until)).getBytes(UTF_8));
     }

@@ -50,6 +50,15 @@ public final class ManagedRunController {
     return reply(200, commands.channel(bearer, scope(space, rule, run), false));
   }
 
+  /** 段号仅选择原运行的下一次有界接管，客户端不能指定来源、游标、额度或写者。 */
+  @RequestMapping(path="/channel/segments/{number:[1-9][0-9]*}", method={RequestMethod.POST, RequestMethod.GET})
+  public ResponseEntity<?> segment(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, @PathVariable long number, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), "POST".equals(request.getMethod()), number));
+  }
+
   @GetMapping("/commands/{requestId}")
   public ResponseEntity<?> lookup(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
                                   @PathVariable String requestId, HttpServletRequest request) throws IOException {

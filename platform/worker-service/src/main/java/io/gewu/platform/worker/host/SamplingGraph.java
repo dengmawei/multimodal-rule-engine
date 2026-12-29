@@ -70,6 +70,13 @@ public final class SamplingGraph implements AutoCloseable {
 
   Path originFile() throws IOException { return owner.file(".origin"); }
 
+  /** 上段日志已关闭且新段已核权。保留原包和零态，废弃所有绑定旧日志的执行实例。 */
+  synchronized void detach() {
+    if (closed) throw new IllegalStateException("GRAPH_REOPEN_REQUIRED");
+    runtimeStages.forEach(RuntimeSamplingStage::stop);
+    runtimeStages.clear();
+  }
+
   synchronized void activate(PartitionRoutes routes, Map<Partition, RuntimeSamplingStage.Binding> bindings) {
     if (closed || !runtimeStages.isEmpty() || !passive.keySet().equals(bindings.keySet()))
       throw new IllegalStateException("GRAPH_ASSIGNMENT_MISMATCH");
