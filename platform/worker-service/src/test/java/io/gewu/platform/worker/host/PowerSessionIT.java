@@ -51,9 +51,6 @@ class PowerSessionIT {
       assertEquals(prepared, send(mvc, "origins", key, EventChannel.Prepared.class));
       assertThrows(SecurityException.class, () -> events.releaseMeter(key));
 
-      // 供控制端定向回归重读本次真实编译和预留回执，未保存授权头、取材地址或文件路径。
-      Files.write(Path.of("target/power-reserve.json"), EventStateCodec.bytes(request));
-      Files.write(Path.of("target/power-prepared.json"), EventStateCodec.bytes(prepared));
       try (var files = Files.walk(root)) {
         var seed = files.filter(file -> file.toString().endsWith(".seed")).findFirst().orElseThrow();
         Files.write(seed, new byte[]{1});

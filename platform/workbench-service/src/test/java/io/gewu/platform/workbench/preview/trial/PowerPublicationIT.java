@@ -3,14 +3,19 @@ package io.gewu.platform.workbench.preview.trial;
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.plan.*;
+import io.gewu.platform.workbench.graph.api.RunPreparationController;
 import io.gewu.platform.workbench.graph.application.*;
 import io.gewu.platform.workbench.graph.domain.*;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import static io.gewu.platform.workbench.graph.application.GraphDocuments.*;
@@ -106,7 +111,30 @@ class PowerPublicationIT {
           Set.of(new Identity("default")), Map.of(), Set.of(), true);
       PowerChannel.compile(plan, data.snapshot(), result.admission().receipts(), target,
           new SamplingAdmission.Capacity(1, 1, 1, 65536, 128, 2048, 64));
-      assertEquals(plan, service.publication(AUTH, ACTOR, graph, revision, true).graph().plan());
+      // 从内部受保护的准入端点导出同一修订，后续 Worker 测试只读取响应正文和单独授权的快照。
+      var providers = new DefaultListableBeanFactory();
+      providers.registerSingleton("workbench", service);
+      var credential = UUID.randomUUID().toString();
+      var controller = new RunPreparationController(preparation, packages, new MockEnvironment()
+          .withProperty("gewu.run-preparation.control-token", credential), providers.getBeanProvider(DebugSessions.class),
+          providers.getBeanProvider(GraphWorkbenchService.class));
+      var request = new MockHttpServletRequest();
+      request.addHeader("Authorization", AUTH);
+      request.setContent(write(Map.of("graphRevision", revision.value(),
+          "planFingerprint", plan.planFingerprint().value())).getBytes(UTF_8));
+      assertEquals(403, assertThrows(GraphException.class,
+          () -> controller.sampling("plant", graph, "admission", request)).status());
+      request.addHeader("X-Gewu-Run-Preparation-Authorization", "Bearer " + credential);
+      var response = controller.sampling("plant", graph, "admission", request);
+      assertEquals(200, response.getStatusCode().value());
+      var body = response.getBody();
+      assertEquals(plan, ExecutionPlanCodec.read(new ExecutionPlanCodec.Frozen(
+          new PackageDigest(body.get("payloadDigest")), body.get("payload"))));
+      assertEquals(result.resources(), decode(body.get("resources"), SamplingResources.class));
+      assertEquals(result.admission().receipts().keySet(), decode(body.get("admission"), SamplingAdmission.class)
+          .receipts().keySet());
+      Files.writeString(Path.of("target/power-publication.json"), write(body));
+      Files.writeString(Path.of("target/power-snapshot.json"), new AssetBindingSnapshotJsonCodec().writeRoles(data.snapshot()));
       assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph,
           new Revision(created.resultRevision()), true));
       sources.set("[]");
