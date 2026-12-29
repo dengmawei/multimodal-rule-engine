@@ -43,6 +43,29 @@ if ($LASTEXITCODE -ne 0) { throw 'Upgrade verification failed' }
 - 通用路径从 M2 重升并保留未决命令。专项路径在 V047 副本另写计算意向、租约及旧审计，升级后新表应为空。再写四类记录，恢复完整备份逐字段核对，分别注入一项约束冲突，核对错误码、约束名及原件未变。
 - 将同一份带数据的 V047 备份恢复到新库后再升级，须与首次升级后、写入告警前一致。再按含告警的预期核对，只有 `managed_alarm_delivery` 缺行才算命中专项反例。缺计算意向或租约是独立失败。该检查不执行正式告警恢复或补发。
 
+### V048 持有和确认正文的离线核对
+
+基线 `5eb923b9`，校验器与单测 `a16af2e7baf453e49f1823e81bc11d745850de88`。只读对照 `39eef8fd` 的 `alarm-control-evidence.md`、`71623f0c` 的 `alarm-evidence-mysql.md` 和 `AlarmLedgerMysqlProbe`。控制层 `c66c4b80` 的 V048 与上面固定的 `793247cd` 相同。沿用原入口、四类行、15 个约束反例和旧审计零补行断言。
+
+仓库根目录使用已准备依赖的 Python 3.11.9 复跑下列离线命令，16 项通过，含 6 项新增测试。游标和备份调用均为模拟。本次没有启动 MySQL 或 JVM，历史 [MySQL 记录](alarm-verification.md) 不覆盖新增场景。
+
+```powershell
+python -I -B -m unittest discover -s platform/build-verification/management-upgrade -v
+if ($LASTEXITCODE -ne 0) { throw 'Offline verification failed' }
+```
+
+[结构样本](alarm_delivery.py) 在读库前独立留存三个时点的全部预期。第 0 行沿用原简化头，首次持有后用带 `prefix.evidenceFormat=alarm-lines-v1` 的简化头。第 2 行保持 COMMITTED，保留首段的中文和高精度原文，动作中的“中文”和“集群”之间用 JSON 转义 `\n`，仅段间使用实际 LF，末尾无 LF。[单测](test_alarm_delivery.py) 用独立字面量逐字节比对。以下仅为合成正文摘要。
+
+| 明细修订 | 实际 LF 数 | UTF-8 字节 | SHA-256 |
+| --- | --- | --- | --- |
+| 2 | 0 | 48 | `a60fc0d3a5d5adbecaf672ba404ab1de8befc8118212e549839d158dc5f1ca18` |
+| 3 | 1 | 115 | `b1917d0afef27a387c755b1f4c1a8a727486bac329a889b9e1beec4dbdf63b3a` |
+| 4 | 2 | 182 | `c4898e977b890ef9beb92e5d3174303cad39cfcc37552efd8b2d6db3d1592f58` |
+
+四行及键都不变，旧计算意向、租约和审计仍在。修订 2 和 3 按各自时点核对均完整，对照下一时点分别拒绝缺 RESERVE、缺 CONFIRM。缺标记、正文截断、错换行、字节不符或头修订错位均单独失败，不能算作命中完整旧快照反例。
+
+待获准后用上面的 V048 命令实测。新增路径从同一空账备份分别建立修订 3 和 4 的样本库，整库导出并恢复到各自的新库，核原库摘要、恢复摘要、逐字段内容及正文 HEX，输出 `alarmDelivery.evidenceSnapshots`。样本直接插入，不执行正式追加、前缀重算、鉴权或业务证明核验。它们不代表真实日志。已有持有或确认记录时须停领，保留原账、计算意向、独立日志及最新见证，不能凭旧副本自校验通过就接管或补发。
+
 ### 旧版定向复测
 
 旧包、草稿、执行计划和资产定向复测需 Java 17、Maven 3.9 和已预热的本地仓库 MAVEN_CACHE。仅对列出的消费方选测。依赖模块允许无匹配，必须另核 Surefire 实际运行的十个类、用例数及零跳过，见[本轮记录](verification.md)。
