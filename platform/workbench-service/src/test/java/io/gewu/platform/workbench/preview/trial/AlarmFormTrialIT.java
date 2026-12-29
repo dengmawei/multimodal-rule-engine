@@ -47,7 +47,7 @@ class AlarmFormTrialIT {
         steps, original.expectedThrough(), original.expected());
   }
 
-  private static void checkReplayBoundaries(TrialCatalog catalog, TrialPlan plan, Script script) throws Exception {
+  static void checkReplayBoundaries(TrialCatalog catalog, TrialPlan plan, Script script) throws Exception {
     // 少一个成员的进度不能封窗。进度完整但一直缺员时，不能把单泵高温解释成整组触发。
     var waiting = catalog.execute(plan, variant(script, script.steps().stream()
         .filter(s -> s.kind() != Kind.PROGRESS || !"P102".equals(s.source())).toList()));

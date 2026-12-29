@@ -77,9 +77,6 @@ public final class TrialCatalog {
           && bearer != null && workbench.isPresent(), "GRAPH_PLAN_NOT_VALID");
       var checked = workbench.orElseThrow().recheckScenarioTrial(bearer, actor, graph.graphId(),
           new Revision(graph.graphRevision()), draft.snapshot());
-      // 受管告警准入尚不能执行带交付责任的计划。先复核原修订和授权，拒绝后不读取样本、不创建报告。
-      if ("ALARM".equals(kind) && GraphDocuments.read(draft.snapshot().graphJson()).has("alarmDelivery"))
-        throw new GraphException("ALARM_DELIVERY_RUNTIME_UNAVAILABLE", 409);
       var raw = new String(TrialPackages.read(root.resolve(file(actor, graph)), GraphDocuments.MAX_BYTES), UTF_8);
       return ScenarioTrialBundle.prepare(actor, graph, draft.snapshot(), checked, preparation, raw);
     }
@@ -192,6 +189,25 @@ public final class TrialCatalog {
         source.profile(), source.descriptorDigest()))), "TRIAL_LAYOUT_MISMATCH");
     return new ExecutionPlan(new Identity("isolated-ordered-v1"), digest, basis, layout.planFingerprint(),
         nodes, stages, exchanges, draft.terminals());
+  }
+
+  /** 带旁路的报告只对仍获准的原修订和目录有效。原号查证只复核证据，绝不再次执行回调。 */
+  void recheckDelivery(String bearer, GraphActor actor, IsolatedTrials.Evidence evidence) {
+    if (evidence.impact().alarm().isEmpty()) return;
+    var trial = evidence.report().trial();
+    var ref = trial.plan().graph();
+    var saved = drafts.snapshot(actor, ref.graphId(), new Revision(ref.graphRevision()));
+    if (!GraphDocuments.read(saved.graphJson()).has("alarmDelivery")) return;
+
+    try {
+      var candidate = current(bearer, actor, ref);
+      require(candidate.plan().ref().equals(trial.plan()), "TRIAL_PLAN_MISMATCH");
+      var script = candidate.script(trial);
+      require(PackageDigest.ofBytes(GraphDocuments.write(script).getBytes(UTF_8)).value().equals(evidence.scriptDigest()),
+          "TRIAL_SCRIPT_CHANGED");
+    } catch (IOException unreadable) {
+      throw new GraphException("TRIAL_UNAVAILABLE", 503);
+    }
   }
 
   TrialReplay.Result execute(TrialPlan plan, TrialReplay.Script script) throws IOException {

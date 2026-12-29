@@ -16,9 +16,37 @@ function fixture(){
     expected:[{atMillis:62000,value:'TRIGGERED'},{atMillis:92000,value:'RECOVERED'},
       {atMillis:3600000,value:'groups=UNAVAILABLE/MISSING_OBJECT,recoveries=1/COMPLETE,transitions=2/COMPLETE,triggers=1/COMPLETE'}],
     steps:[{atMillis:3000,kind:'DATA',event,source:'P1',throughMillis:null,receivedMillis:2500}]};
-  const load=()=>scenarioMaterial(new Blob([JSON.stringify({plan,scriptJson:JSON.stringify(script)})]),plan,graph,scenario);
-  return {load,script,plan,graph,scenario};
+  const scope=JSON.parse(edit.editorStateJson).scenarioPlan;
+  const load=()=>scenarioMaterial(new Blob([JSON.stringify({plan,scriptJson:JSON.stringify(script)})]),plan,graph,scenario,scope);
+  return {load,script,plan,graph,scenario,scope};
 }
+
+test('带目标告警的隔离脚本必须绑定原组、预检、映射及计数，不提供外发参数',async()=>{
+  function directed(){
+    const f=fixture();
+    const target={id:'alarm-events',bindingRevision:'8'};
+    f.scope.targets=[target];
+    f.scenario.targets=[{...target}];
+    f.graph.alarmDelivery={targetId:target.id,bindingRevision:target.bindingRevision,resourceDigest:f.scope.bindingDigest};
+    return f;
+  }
+  const valid=directed(),before=structuredClone(valid.graph);
+  const material=await valid.load();
+  assert.deepEqual(valid.graph,before);
+  assert.deepEqual(material.output,{nodeId:'count',portId:'out'});
+  assert(!Object.hasOwn(material,'alarmDelivery'));
+  for(const change of [
+    f=>f.scope.targets=[], f=>f.scenario.targets[0].bindingRevision='9',
+    f=>f.graph.alarmDelivery.resourceDigest='bad', f=>f.scenario.groupRevision='999',
+    f=>f.scenario.members=['P101'], f=>f.scenario.editSequence++,
+    f=>f.graph.edges.find(e=>e.to.nodeId==='mapping').from.nodeId='condition',
+    f=>f.graph.terminals[0].mode='HTTP_RECEIPT', f=>f.script.alarmDelivery=f.graph.alarmDelivery
+  ]){
+    const invalid=directed();
+    change(invalid);
+    await assert.rejects(invalid.load(),String(change));
+  }
+});
 
 test('机组告警按已保存修订二次核验，只提交脚本引用和计划',async()=>{
   const {load,plan}=fixture();

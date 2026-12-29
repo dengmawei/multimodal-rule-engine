@@ -12,7 +12,7 @@ import io.gewu.platform.workbench.graph.domain.GraphException;
 import java.util.*;
 
 /** 实际输入来自授权的隔离样本，末端只收集结果，不实例化正式连接器。 */
-public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean strict,
+public record TrialPlan(PlanView compiled, PlanRef ref, boolean window, boolean strict,
                         Identity group, Set<Identity> sources, List<NodeSpec> chain,
                         BindingSnapshot binding, long validMillis) {
   static final String STATS = "gewu.industrial.window-statistics";
@@ -21,6 +21,14 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
   static final String ALARM = "alarm.sustained";
   static final Set<String> CAPS = Set.of("PORT_DISCOVERY_V1", "KEYED_STATE_V1", "STAGE_EXCHANGE_TIME_V1",
       "MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE", "MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE");
+
+  public TrialPlan {
+    // 旁路必须来自专用隔离准入。回放链只可读取同一原图的五个节点。
+    if (compiled.graph().alarmDelivery() != null) {
+      require(compiled instanceof AlarmAdmission.IsolatedAlarm && compiled.graph().nodes().equals(chain)
+          && binding instanceof AssetBindingSnapshot && strict && !window, "TRIAL_CHAIN_REQUIRED");
+    }
+  }
 
   static void require(boolean ok, String code) {
     if (!ok) throw new GraphException(code, 409);
@@ -93,7 +101,8 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
         ref.resourceSnapshotId());
     String prefix = power() ? "功率分钟积分按设备可信进度结算，原样本有效期 " + validMillis + " 毫秒。只收集结果，不外发。"
         : meter() ? "表底差值分别进入班次与自然日，按各自日历和截止结算。"
-        : binding == null ? "" : "机组告警至计数，逐泵有效期 " + validMillis + " 毫秒。";
+        : binding == null ? "" : "机组告警至计数，逐泵有效期 " + validMillis + " 毫秒。"
+            + (compiled.graph().alarmDelivery() == null ? "" : "保留告警目标，仅收集隔离结果，不外发。");
     return new Plan(detail.previewId(), detail.editSequence(), ref, detail.scope(), detail.requiredCapabilities(),
         prefix + detail.explanation());
   }
@@ -122,8 +131,12 @@ public record TrialPlan(Compiled compiled, PlanRef ref, boolean window, boolean 
     if (meter()) {
       time = PlanningFingerprint.of("trial-meter-time", List.of(chain.get(2).resolved().canonicalConfig().value(),
           last.resolved().canonicalConfig().value(), last.resourceSnapshots())).value();
-    } else if (binding != null)
+    } else if (binding != null) {
       time = PlanningFingerprint.of("trial-alarm-time", List.of(time, validMillis)).value();
+      // 旁路试算严格绑定当前修订和授权脚本，不能凭一次旧审阅跨修订复用。
+      if (compiled.graph().alarmDelivery() != null)
+        formula = PlanningFingerprint.of("trial-alarm-delivery-formula-v1", List.of(formula, ref.planFingerprint())).value();
+    }
     return new Impact(inputs, time, formula, window || meter() ? "" : PlanningFingerprint.of("trial-alarm", chain.get(2).resolved()).value(),
         target, layout, description);
   }

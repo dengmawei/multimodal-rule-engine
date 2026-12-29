@@ -1,12 +1,13 @@
 package io.gewu.platform.workbench.preview.trial;
 
 import io.gewu.platform.contracts.*;
-import io.gewu.platform.json.WorkbenchMessages.GraphRef;
+import io.gewu.platform.json.WorkbenchMessages.*;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.workbench.graph.api.*;
 import io.gewu.platform.workbench.graph.application.*;
 import io.gewu.platform.workbench.graph.domain.*;
-import java.nio.file.Path;
+import java.io.*;
+import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.*;
@@ -32,6 +33,21 @@ class AlarmDeliveryIT {
         fields.put(key, Map.of("type", ((ValueType.Primitive) field.type()).name())));
     return write(List.of(Map.of("id", "alarms", "bindingRevision", revision, "kind", "HTTP",
         "spaceId", "plant", "objectId", "U01", "memberIds", members, "fields", fields)));
+  }
+
+  /** 仅夹具按已保存修订安装只读材料。目标来自该修订的原图，脚本没有任何目标配置。 */
+  private void install(GraphRef ref, PreparedGraphSnapshot draft, String snapshot, TrialReplay.Script script) {
+    var delivery = read(draft.graphJson()).get("alarmDelivery");
+    var material = write(Map.of("graphDigest", PackageDigest.ofBytes(draft.graphJson().getBytes(UTF_8)).value(),
+        "snapshotDigest", snapshot, "validMillis", 45000,
+        "targetRevision", delivery == null ? "1" : string(delivery, "bindingRevision"),
+        "partitionBytes", 65536, "partitionTimers", 128, "memberBytes", 32768, "memberTimers", 64,
+        "scripts", List.of(script)));
+    try {
+      Files.writeString(root.resolve(TrialCatalog.file(ACTOR, ref)), material, StandardOpenOption.CREATE_NEW);
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
   }
 
   @Test void originalAuditAndExplicitDeliveryAreSeparateRevisions() throws Exception {
@@ -67,15 +83,34 @@ class AlarmDeliveryIT {
           new WindowPublication(() -> "[]", approvals::get, () -> "[]", preparation));
       var reports = new TrialReplayIT();
       when(reports.permissions.authorizeDebug(AUTH, "plant", true)).thenReturn(ACTOR);
-      var trials = new IsolatedTrials(reports.permissions,
-          new TrialCatalog(root, preparation, rows.drafts, Optional.of(service)), reports.store, Clock.systemUTC());
+      var catalog = new TrialCatalog(root, preparation, rows.drafts, Optional.of(service));
+      var trials = new IsolatedTrials(reports.permissions, catalog, reports.store, Clock.systemUTC());
       var mvc = MockMvcBuilders.standaloneSetup(new GraphWorkbenchController(service, null, null, Optional.empty()),
           new IsolatedTrialController(trials)).build();
       var graph = new AtomicReference<String>();
       var choices = new AtomicInteger();
       var saves = new AtomicInteger();
-      WorkbenchBrowser.run(mvc, "plant", "alarm-delivery-local", write(packages.catalog()), call -> {
+      var script = AlarmFormTrialIT.interruption();
+      var enrolled = new HashSet<GraphRef>();
+      var before = new AtomicReference<PreparedGraphSnapshot>();
+      var pins = new AtomicReference<Map<String, GraphReferenceProof>>();
+      var fixtures = write(Map.of("catalog", packages.catalog(), "scriptJson", write(script)));
+      WorkbenchBrowser.run(mvc, "plant", "alarm-delivery-local", fixtures, call -> {
         var path = string(call, "path");
+        if (path.endsWith("/isolated-trial-plan")) {
+          var draft = rows.drafts.get(ACTOR, graph.get());
+          reports.revision = draft.revision();
+          var ref = new GraphRef("plant", graph.get(), draft.revision());
+          if (enrolled.add(ref)) {
+            install(ref, draft.snapshot(), snap.contentDigest().value(), script);
+            before.set(draft.snapshot());
+            pins.set(Map.copyOf(packages.held));
+          }
+        }
+        if (path.endsWith("/output")) {
+          assertEquals(before.get(), rows.drafts.get(ACTOR, graph.get()).snapshot());
+          assertEquals(pins.get(), packages.held);
+        }
         if (path.endsWith("/output-targets")) outputs.set(saves.get() < 2 ? original : current);
         if (path.endsWith("/scenario-forms") && call.path("body").has("alarmTarget")) {
           switch (choices.incrementAndGet()) {
@@ -132,9 +167,32 @@ class AlarmDeliveryIT {
       selected.remove("resourceDigest");
       var ref = new GraphRef("plant", id, "2");
       var held = Map.copyOf(packages.held);
-      assertEquals("ALARM_DELIVERY_RUNTIME_UNAVAILABLE", assertThrows(GraphException.class,
-          () -> trials.plan(AUTH, "plant", ref)).code());
-      assertTrue(reports.reports.isEmpty());
+      var first = new GraphRef("plant", id, "1");
+      assertEquals(Set.of(first, ref), enrolled);
+      assertEquals(2, reports.reports.size());
+      var namespaces = new HashSet<String>();
+      for (var evidence : reports.reports.values()) {
+        assertTrue(evidence.report().passed());
+        assertEquals(script.expected(), evidence.output().actual());
+        assertEquals(5, evidence.output().records().size());
+        assertTrue(namespaces.add(evidence.output().namespace()));
+        assertEquals(PackageDigest.ofBytes(write(script).getBytes(UTF_8)).value(), evidence.scriptDigest());
+      }
+      var evidence = reports.reports.values().stream()
+          .filter(e -> ref.equals(e.report().trial().plan().graph())).findFirst().orElseThrow();
+      var trial = evidence.report().trial();
+      var trialId = trial.request().requestId();
+      var candidate = catalog.current(AUTH, ACTOR, ref);
+      var isolated = candidate.plan().compiled();
+      assertInstanceOf(AlarmAdmission.IsolatedAlarm.class, isolated);
+      assertEquals(trial.plan(), candidate.plan().ref());
+      assertEquals("8", candidate.impact().target());
+      var savedProof = read(saved.analysisJson());
+      assertNotEquals(string(savedProof, "alarmTrialFingerprint"), string(savedProof, "alarmPublicationFingerprint"));
+      assertNotEquals(string(savedProof, "alarmPublicationFingerprint"), trial.plan().planFingerprint());
+      assertNotEquals(string(savedProof, "alarmTrialFingerprint"), trial.plan().planFingerprint());
+      assertNotEquals(isolated.fingerprint().value(), trial.plan().planFingerprint());
+      AlarmFormTrialIT.checkReplayBoundaries(catalog, candidate.plan(), script);
       assertEquals(held, packages.held);
       assertEquals(403, assertThrows(GraphException.class,
           () -> service.publication(AUTH, ACTOR, id, rev, false)).status());
@@ -143,6 +201,12 @@ class AlarmDeliveryIT {
           ACTOR.actorId(), id, "2", data.digest(), snap.contentDigest().value(), digest.value(), Long.MAX_VALUE))));
       // 只核发布候选，不提交发布或运行。即使运行尚未开放，计划也不能丢掉旁路。
       var plan = service.publication(AUTH, ACTOR, id, rev, false).graph().plan();
+      assertEquals(plan, isolated.graph());
+      assertNotEquals(plan.planFingerprint(), isolated.fingerprint());
+      assertNotEquals(plan.planFingerprint().value(), trial.plan().planFingerprint());
+      assertEquals("ALARM_DELIVERY_RUNTIME_UNAVAILABLE", assertThrows(IllegalArgumentException.class, () ->
+          new OperatorPlanAdmission.Compiled(isolated.space(), isolated.graph(), isolated.partitions(),
+              isolated.fingerprint(), List.of())).getMessage());
       assertEquals(plan, ExecutionPlanCodec.read(ExecutionPlanCodec.freeze(plan)));
       assertEquals("alarms", plan.alarmDelivery().targetId().value());
       assertEquals("8", plan.alarmDelivery().bindingRevision().value());
@@ -155,6 +219,31 @@ class AlarmDeliveryIT {
           assertThrows(IllegalArgumentException.class, () -> AlarmPlan.verify(plan)).getMessage());
       assertEquals("GRAPH_PLAN_TOPOLOGY_MISMATCH", assertThrows(GraphException.class,
           () -> preparation.verifyTrial(ACTOR, id, rev, stripped)).code());
+      var other = new ExecutionPlan.HttpReceipt(new Identity("another"), new Revision("8"),
+          plan.alarmDelivery().resourceDigest());
+      assertEquals("GRAPH_PLAN_TOPOLOGY_MISMATCH", assertThrows(GraphException.class,
+          () -> preparation.verifyTrial(ACTOR, id, rev, AlarmPlan.alarm(digest, plan.nodes(), other))).code());
+      assertEquals("GRAPH_REVISION_CONFLICT", assertThrows(GraphException.class,
+          () -> trials.plan(AUTH, "plant", first)).code());
+
+      // 原号查证和新请求都不能把目录变更前的成功当作当前授权。
+      var path = root.resolve(TrialCatalog.file(ACTOR, ref));
+      var material = Files.readString(path);
+      Files.writeString(path, material.replace("\"targetRevision\":\"8\"", "\"targetRevision\":\"7\""));
+      assertEquals("TRIAL_TARGET_MISMATCH", assertThrows(GraphException.class,
+          () -> trials.plan(AUTH, "plant", ref)).code());
+      Files.writeString(path, material.replace("\"expectedThrough\":3600000", "\"expectedThrough\":3600001"));
+      assertEquals("TRIAL_PLAN_MISMATCH", assertThrows(GraphException.class,
+          () -> trials.run(AUTH, "plant", id, trial)).code());
+      assertEquals("TRIAL_PLAN_MISMATCH", assertThrows(GraphException.class,
+          () -> trials.lookup(AUTH, "plant", trialId)).code());
+      Files.writeString(path, material);
+      outputs.set(directory("8", List.of("P102", "P101")));
+      assertEquals("SCENARIO_TRIAL_PLAN_CHANGED", assertThrows(GraphException.class,
+          () -> trials.run(AUTH, "plant", id, trial)).code());
+      outputs.set("[]");
+      assertEquals("SCENARIO_TRIAL_PLAN_CHANGED", assertThrows(GraphException.class,
+          () -> trials.lookup(AUTH, "plant", trialId)).code());
 
       for (var denied : List.of("[]", current.replace("plant", "other"), current.replace("U01", "U02"),
           current.replace("P102", "P103"), current.replace("evidenceId", "partial"),
@@ -167,7 +256,7 @@ class AlarmDeliveryIT {
           () -> service.publication(AUTH, ACTOR, id, rev, false)).code());
       assertEquals("SCENARIO_TRIAL_PLAN_CHANGED", assertThrows(GraphException.class,
           () -> trials.plan(AUTH, "plant", ref)).code());
-      assertTrue(reports.reports.isEmpty());
+      assertEquals(2, reports.reports.size());
       outputs.set(current);
       source.set("[]");
       assertEquals(403, assertThrows(GraphException.class, () -> service.applyForm(AUTH, "plant", id, request)).status());

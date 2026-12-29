@@ -5,6 +5,7 @@ import {openSavedTrial,savedTrialPlan} from './saved-trial.js';
 import {createTrialSession} from './trial-session.js';
 import {scenarioMaterial} from './window-script.js';
 import {powerAttachment} from '../graph/energy/power-target.js';
+import {alarmAttachment} from '../graph/alarm/delivery.js';
 import IsolatedTrial from './IsolatedTrial.vue';
 
 const props=defineProps({state:Object,space:String,client:Object,active:Boolean});
@@ -12,7 +13,9 @@ defineEmits(['locate']);
 const base=computed(()=>draftRevision(props.space,props.state));
 const ready=computed(()=>{
   const s=props.state;
-  return props.active&&!s.draft.graph.alarmDelivery&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
+  return props.active&&!s.dirty&&!s.conflict&&!s.pending&&!s.saving&&s.analysisCurrent
+    &&(!Object.hasOwn(s.draft.graph,'alarmDelivery')||s.scenario?.kind==='ALARM'
+      &&alarmAttachment(s.draft.graph,s.draft.editor.scenarioPlan))
     &&s.scenario?.status==='PRECHECKED'&&(['WINDOW','ALARM','METER'].includes(s.scenario.kind)
       ||s.scenario.kind==='POWER'&&powerAttachment(s.draft.graph,s.draft.editor.scenarioPlan))
     &&s.analysis?.status==='PARTIAL'&&!s.analysis.plan;
@@ -97,10 +100,10 @@ function load(event){
       <strong>隔离试算 · 修订 {{base.revision}}</strong>
       <button class="secondary" :disabled="!ready||busy||pending" @click="verify(null)">核验隔离计划</button>
       <span v-if="busy" role="status">正在核对当前主体和修订…</span>
-      <span v-else-if="state.draft.graph.alarmDelivery">ALARM_DELIVERY_RUNTIME_UNAVAILABLE · 已保留告警目标，当前宿主不支持带目标的隔离试算或正式运行。</span>
       <span v-else-if="!ready">请保存草稿并完成当前修订的场景预检。</span>
     </header>
     <p v-if="error" role="alert">{{error}}</p>
+    <p v-if="state.draft.graph.alarmDelivery">保留告警目标、事件映射和计数审计，仅收集隔离结果，不发送 HTTP 请求。当前不可正式运行。</p>
     <p v-if="state.scenario?.kind==='POWER'">仅回放带工作台来源的分钟积分图。按设备分别核对可信进度，保留原终点，只收集试算结果，不向 HTTP 发送。</p>
     <button v-if="missing" class="text-button" @click="$emit('locate',{nodeId:missing.nodeId,focusPort:missing.portId})">
       缺少受信来源 · 定位 {{missing.nodeId}} / {{missing.portId}}　{{missing.fieldPath}}

@@ -125,6 +125,7 @@ public class TrialReplayIT {
     when(permissions.authorizeDebug(AUTH, "plant", true)).thenReturn(ACTOR);
     var snapshot = fixture.draft;
     when(drafts.get(ACTOR, "g")).thenAnswer(i -> new GraphDraft("g","tenant","org","plant",revision,snapshot));
+    when(drafts.snapshot(ACTOR, "g", new Revision(revision))).thenReturn(snapshot);
     var intent = new GraphSaveIntent("op","tenant","org","plant","tester","service","save","g",
         Long.toString(Long.parseLong(revision) - 1),
         "fingerprint","COMMITTED",null,snapshot.title(),snapshot.graphJson(),snapshot.editorStateJson(),

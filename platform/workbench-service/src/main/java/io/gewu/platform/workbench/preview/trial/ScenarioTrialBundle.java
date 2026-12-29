@@ -85,9 +85,14 @@ final class ScenarioTrialBundle {
       execution = PowerPlan.power(digest, nodes, receipt);
       var ttl = (PublicValue.DecimalValue) nodes.get(1).resolved().canonicalConfig().value().values().get("validForMillis");
       require(ttl.value().longValueExact() == input.validMillis(), "TRIAL_CLOCK_MISMATCH");
+    } else if (meter) {
+      execution = MeterPlan.meter(digest, nodes);
     } else {
-      require(original.alarmDelivery() == null, "ALARM_DELIVERY_RUNTIME_UNAVAILABLE");
-      execution = meter ? MeterPlan.meter(digest, nodes) : AlarmPlan.alarm(digest, nodes);
+      // 旁路已随原图摘要和在线目录复核，脚本不得另选版本。无旁路的历史目录沿用原约定。
+      var delivery = original.alarmDelivery();
+      if (delivery != null)
+        require(input.targetRevision().equals(delivery.bindingRevision().value()), "TRIAL_TARGET_MISMATCH");
+      execution = AlarmPlan.alarm(digest, nodes, delivery);
     }
     if (meter) {
       var scope = nodes.get(1).resourceSnapshots();
@@ -115,12 +120,15 @@ final class ScenarioTrialBundle {
         Set.of(new Identity("default")), Map.of(), Set.of(), true);
     var capacity = new SamplingAdmission.Capacity(1, 1, 1, input.partitionBytes(), input.partitionTimers(),
         input.memberBytes(), input.memberTimers());
-    var compiled = power ? PowerChannel.compile(execution, snapshot, receipts, target, capacity)
+    PlanView compiled = power ? PowerChannel.compile(execution, snapshot, receipts, target, capacity)
         : meter ? new MeterAdmission(receipts).compile(execution, single, MeterChannel.profile(target), capacity)
+        : execution.alarmDelivery() != null
+            ? new AlarmAdmission(receipts).compileIsolated(execution, single, AlarmChannel.strict(target), capacity)
         : new AlarmAdmission(receipts).compile(execution, single, AlarmChannel.strict(target), capacity);
 
     // 单独签发隔离计划，绑定整份目录原文。拿到计划后即使同名脚本被替换也必须重新核验。
-    var domain = power ? "isolated-power-trial-v1" : meter ? "isolated-meter-trial-v1" : "isolated-alarm-trial-v1";
+    var domain = power ? "isolated-power-trial-v1" : meter ? "isolated-meter-trial-v1"
+        : execution.alarmDelivery() == null ? "isolated-alarm-trial-v1" : "isolated-alarm-delivery-trial-v1";
     var fingerprint = PlanningFingerprint.of(domain, List.of(graph.spaceId(), graph.graphId(),
         graph.graphRevision(), compiled.fingerprint(), ref.groupId(), ref.revision(), ref.contentDigest(),
         PackageDigest.ofBytes(raw.getBytes(UTF_8))));

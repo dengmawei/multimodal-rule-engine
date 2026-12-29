@@ -1,6 +1,7 @@
 import {canonicalWireValue,exactFields,identity} from './wire-values.js';
 import {checkStrict,validAttachment} from '../graph/scenario-plan.js';
 import {alarmNodes} from '../graph/alarm/scenario.js';
+import {alarmAttachment} from '../graph/alarm/delivery.js';
 
 function requireMatch(ok){
   if(!ok)throw new Error('TRIAL_MATERIAL_MISMATCH');
@@ -125,7 +126,16 @@ export async function scenarioMaterial(file,plan,graph,scenario,scope=null){
     const nodes=alarmNodes(graph);
     const chain=['source','condition','sustained-alarm','mapping','count'];
     const members=new Map(inputs.map(point=>[point.sourceId,point]));
-    requireMatch(!Object.hasOwn(graph,'alarmDelivery')&&validAttachment('ALARM',graph)
+    // 原图旁路只能由当前修订的工作台计划确认，脚本不提供目标或任何交付动作。
+    if(Object.hasOwn(graph,'alarmDelivery')){
+      requireMatch(alarmAttachment(graph,scope)&&scope.groupRevision===scenario.groupRevision
+        &&scope.bindingDigest===scenario.bindingDigest&&scope.selection.groupId===scenario.groupId
+        &&scope.editSequence===scenario.editSequence&&canonicalWireValue(scope.targets)===canonicalWireValue(scenario.targets)
+        &&members.size===scenario.members.length&&new Set(scenario.members).size===members.size
+        &&scenario.members.every(id=>members.has(id))&&scenario.points.every(p=>p.role==='temperature'
+          &&p.type==='FLOAT64'&&p.stream.spaceId===plan.graph.spaceId));
+    }
+    requireMatch(validAttachment('ALARM',graph)
       &&nodes?.source.operatorType==='gewu.industrial.group-temperature-snapshot'
       &&nodes.count.packageDigest===plan.packageDigest&&members.size===inputs.length&&graph.edges.length===4
       &&chain.slice(1).every((id,i)=>graph.edges.some(e=>e.from.nodeId===chain[i]&&e.from.portId==='out'

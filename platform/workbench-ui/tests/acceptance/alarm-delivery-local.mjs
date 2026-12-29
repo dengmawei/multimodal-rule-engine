@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const lines=createInterface({input:process.stdin});
 const incoming=lines[Symbol.asyncIterator]();
 const next=async()=>JSON.parse((await incoming.next()).value);
-const items=await next();
+const {catalog:items,scriptJson}=await next();
 const vite=await createServer({logLevel:'silent',server:{host:'127.0.0.1',port:0,hmr:false}});
 await vite.listen();
 const origin='http://localhost:'+vite.httpServer.address().port;
@@ -44,7 +44,7 @@ async function routeApi(route){
     packageFormatVersion:'1.1-candidate',compatibility:{frontendBridgeMajor:1},
     frontend:{mode:'iframe',entry:'frontend/index.html',requestedCapabilities:[]}});
   if(path.endsWith('/graph-directory'))return send({items:[],nextAfter:null});
-  if(!path.startsWith('/api/workbench/spaces/plant/')||!/(graphs|scenario-|output-targets)/.test(path))
+  if(!path.startsWith('/api/workbench/spaces/plant/')||!/(graphs|scenario-|output-targets|trial-requests)/.test(path))
     return send({code:'FORBIDDEN'},403);
   const body=req.postDataJSON();
   const step=observedPath(path);
@@ -103,6 +103,37 @@ async function save(n){
   check(read,n===1?null:'8');
   return saved.json.graphId;
 }
+async function trial(graph,rev){
+  phase='plan-'+rev;
+  const canvas=page.getByRole('region',{name:'告警与计数隔离核验'});
+  await click('隔离试算视图');
+  if(rev==='2')await expect(canvas).toContainText('仅收集隔离结果');
+  await button('核验隔离计划',canvas).click();
+  const file=canvas.getByLabel('离线样本与时钟脚本');
+  await expect(file).toBeVisible({timeout:85000});
+  const plan=last('/isolated-trial-plan').json.data.plan;
+  assert.deepEqual(plan.graph,{spaceId:'plant',graphId:graph,graphRevision:rev});
+  phase='sample-'+rev;
+  await file.setInputFiles({name:'alarm.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({plan,scriptJson}))});
+  await expect(button('核对脚本',canvas)).toBeEnabled({timeout:85000});
+  await button('核对脚本',canvas).click();
+  await button('运行隔离试算',canvas).click();
+  phase='trial-'+rev;
+  await button('确认提交',canvas).click();
+  await expect(canvas).toContainText('输出与预期一致',{timeout:110000});
+  for(const text of ['触发 1','恢复 1','转换 2','去重对象 不可用（缺少对象标识）'])
+    await expect(canvas.getByRole('table')).toContainText(text);
+  const {body,json}=last('/isolated-trials');
+  assert.equal(json.data.passed,true);
+  assert.deepEqual(body.data,{request:{action:'TRIAL',base:plan.graph,requestId:body.data.request.requestId},
+    plan,sampleVersion:'temperatures',clockScriptId:'interrupt',expectationId:'alarm-hour',outputMode:'ISOLATED'});
+  assert.equal(last('/output').json.stale,false);
+  assert.deepEqual(last('/output').json.output.actual,JSON.parse(scriptJson).expected);
+  const dialog=canvas.getByRole('dialog',{name:'运行隔离试算'});
+  await button('关闭',dialog).click();
+  await expect(dialog).toBeHidden();
+  return plan;
+}
 try{
   await page.route('**/workbench-runtime.json',r=>r.fulfill({json:{pluginOrigin:'http://127.0.0.1:55999'}}));
   await page.route(origin+'/api/**',route=>{
@@ -129,6 +160,7 @@ try{
   const keys=['expectedRevision','packages','saveId','selection','template','title'];
   assert.deepEqual(Object.keys(last('/scenario-forms').body).sort(),keys);
   const graph=await save(1);
+  const auditPlan=await trial(graph,'1');
   await click('换组或重建');
   for(const [code,status] of [['ALARM_TARGET_UNAPPROVED',403],['ALARM_TARGET_VERSION_CHANGED',409]]){
     phase=code;
@@ -192,10 +224,10 @@ try{
   check(last('/graphs/'+graph).json,'8');
   await click('结果输出视图');
   await expect(page.getByRole('region',{name:'场景发布目标'})).toHaveCount(0);
-  await click('隔离试算视图');
-  await expect(page.locator('.canvas-trial')).toContainText('ALARM_DELIVERY_RUNTIME_UNAVAILABLE');
-  await expect(button('核验隔离计划')).toBeDisabled();
-  assert(!last('/isolated-trials'));
+  const directed=await trial(graph,'2');
+  assert.notEqual(auditPlan.planFingerprint,directed.planFingerprint);
+  assert.equal(calls.filter(c=>c.path.endsWith('/isolated-trials')).length,2);
+  assert(!calls.some(c=>/publish|dispatch|reservation|run-commands/.test(c.path)));
   phase='change-group';
   await click('换组或重建');
   await expect(select).toHaveValue('');

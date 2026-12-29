@@ -189,7 +189,7 @@ function generate(){
     <p v-if="plan" class="warning">
       {{(state.analysisCurrent||!state.dirty)&&state.analysis?.status==='PARTIAL'?'PARTIAL · ':''}}
       <template v-if="attachment&&plan.selection.kind==='WINDOW'">不可正式运行。工作台已附来源节点，隔离试算需单独核验计划和授权。</template>
-      <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射与计数审计，暂不支持带目标试算或正式运行。</template>
+      <template v-else-if="alarm&&receipt">持续告警 → HTTP · {{receipt.targetId}} · R{{receipt.bindingRevision}}。保留事件映射和计数审计。保存后可独立核验隔离试算，试算不外发，不可正式运行。</template>
       <template v-else-if="alarm">已附工作台来源和计数审计终端。保存后请在隔离试算视图核验整图计划与授权。不可正式运行。</template>
       <template v-else-if="attachment&&plan.selection.kind==='METER'">已附表底来源和两个审计终端。保存后可单独申请隔离试算，班次与自然日分别核验截止。不可正式运行。</template>
       <template v-else-if="power">工作台来源 → 功率积分 → {{receipt?'HTTP · '+receipt.id+' · R'+receipt.bindingRevision:'仅审计，不外发'}}。保存分钟图后可单独核验隔离试算。试算不外发，预检不授予交付权限。</template>
