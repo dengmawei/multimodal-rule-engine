@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import secrets
 import socket
 import subprocess
@@ -92,12 +93,60 @@ def joint(env):
                    check=True, cwd=service, env=env)
 
 
-if sys.argv[1:] not in ([], ["--worker"], ["--partition-restart"], ["--partition-interrupt"]):
-    raise ValueError("expected no arguments, --worker, --partition-restart or --partition-interrupt")
+def prepare_lease(root, dependencies):
+    # 使用两次独立离线编译生成的测试依赖清单。仅夹具合并类路径，排除 Worker Mapper。
+    work = root / "w"
+    out = work / "target"
+    out.mkdir(parents=True)
+    calendar = Path("contract-json/src/test/resources/metering-calendar/v1/calendar-v3.json")
+    (root / calendar).parent.mkdir(parents=True)
+    (root / calendar).write_bytes((service.parent / calendar).read_bytes())
+    entries = [out, service / "target/test-classes", service / "target/classes"]
+    for kind in ("classes", "test-classes"):
+        classes = worker / "target" / kind
+        code = out / (kind + ".jar")
+        subprocess.run(["jar", "--create", "--file", code, "-C", classes, "io"], check=True)
+        entries.append(code)
+    for path in dependencies:
+        entries.extend(Path(item) for item in Path(path).read_text(encoding="utf-8").strip().split(os.pathsep))
+    if any(not entry.is_absolute() or not entry.exists() for entry in entries):
+        raise RuntimeError("current offline test classpaths required")
+    cp = os.pathsep.join(dict.fromkeys(entry.as_posix() for entry in entries))
+    args = out / "lease.args"
+    args.write_text(f'-cp "{cp}"', encoding="utf-8")
+    sources = [Path(__file__).resolve().with_name(name + ".java")
+               for name in ("DeliveryLeaseProbe", "DeliveryLeaseRecovery")]
+    subprocess.run(["javac", "-proc:none", "-encoding", "UTF-8", "@" + str(args), "-d", out, *sources],
+                   cwd=work, check=True)
+    return work, args
+
+
+def run_lease(env, work, args):
+    # 只转发本探针的合成证据。异常只保留类型和用例位置，不转发运行配置或授权原件。
+    case = "io.gewu.platform.worker.commit.DeliveryLeaseRecovery"
+    child = subprocess.run(["java", "-Xmx256m", "-Dfile.encoding=UTF-8", "@" + str(args), case],
+                           cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    lines = child.stdout.decode("utf-8", errors="replace").splitlines()
+    for line in lines:
+        if re.fullmatch(r"lease [a-zA-Z0-9,._:= -]+", line):
+            print(line, flush=True)
+    if child.returncode or lines.count("lease verified") != 1:
+        for line in lines:
+            location = re.search(r"DeliveryLease(?:Probe|Recovery)\.java:\d+", line)
+            failure = re.search(r"\b[A-Za-z]+(?:Exception|Error)\b", line)
+            if location or failure:
+                print("lease failure", (location or failure).group())
+        raise RuntimeError("delivery lease verification incomplete")
+
+
+lease = len(sys.argv) == 4 and sys.argv[1] == "--delivery-lease"
+if not lease and sys.argv[1:] not in ([], ["--worker"], ["--partition-restart"], ["--partition-interrupt"]):
+    raise ValueError("expected no arguments, --worker, --partition-restart, --partition-interrupt "
+                     "or --delivery-lease CONTROL_DEPS WORKER_DEPS")
 with_worker = sys.argv[1:] == ["--worker"]
 restart = sys.argv[1:] == ["--partition-restart"]
 interrupt = sys.argv[1:] == ["--partition-interrupt"]
-if with_worker and not (Path(os.environ["GEWU_JOURNAL_KAFKA_LIBS"]) / "kafka_2.13-4.1.2.jar").is_file():
+if (with_worker or lease) and not (Path(os.environ["GEWU_JOURNAL_KAFKA_LIBS"]) / "kafka_2.13-4.1.2.jar").is_file():
     raise FileNotFoundError("Kafka 4.1.2 test libraries required")
 service.joinpath("target").mkdir(exist_ok=True)
 server = Path(os.environ["MYSQLD"]).resolve(strict=True)
@@ -107,14 +156,18 @@ with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
     port = listener.getsockname()[1]
 
-with tempfile.TemporaryDirectory(dir=service / "target") as temp:
+parent = (service.parent if lease else service) / "target"
+parent.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(dir=parent) as temp:
     root = Path(temp)
+    if lease:
+        work, args = prepare_lease(root, sys.argv[2:])
     secret = secrets.token_hex(24)
     admin_secret = secrets.token_hex(24)
     command = [server, "--no-defaults", "--no-monitor", "--mysqlx=OFF", "--console",
                "--innodb-buffer-pool-size=64M", f"--basedir={server.parents[1]}",
                f"--datadir={root / 'data'}"]
-    if restart or interrupt:
+    if restart or interrupt or lease:
         command.extend([f"--tmpdir={root}", "--secure-file-priv=NULL"])
     subprocess.run(command + ["--initialize-insecure"], check=True)
     init = root / "init.sql"
@@ -135,7 +188,9 @@ with tempfile.TemporaryDirectory(dir=service / "target") as temp:
         subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
                        input=ddl.with_name("V047__managed_partition_authority.sql").read_bytes(), check=True)
         env = dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret)
-        if interrupt:
+        if lease:
+            run_lease(env, work, args)
+        elif interrupt:
             identity = (root / "data/auto.cnf").read_bytes()
             partition_restart(env, root, ("register", "before-commit", "verify-rollback", "after-commit"))
         elif restart:
