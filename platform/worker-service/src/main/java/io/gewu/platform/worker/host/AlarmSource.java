@@ -1,7 +1,6 @@
 package io.gewu.platform.worker.host;
 
 import static io.gewu.platform.worker.host.EventStateCodec.bytes;
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.DataStreamContract.Reading;
@@ -34,14 +33,7 @@ final class AlarmSource {
   }
 
   private Reading reading(Frame frame) {
-    var report = frame.reading().report();
-    var position = report.position();
-    var rows = new DataStreamJsonCodec().parse(assets.stream(), position.partition(), position.position(),
-        new String(PartitionUpdate.decode(frame.source()), UTF_8));
-    var matches = rows.stream().map(assets::resolve).flatMap(Optional::stream).toList();
-    if (matches.size() != 1 || !matches.get(0).reading().deviceId().equals(report.deviceId()))
-      throw new IllegalArgumentException("ALARM_POINT_MISMATCH");
-    return matches.get(0).reading();
+    return TemperatureInput.alarm(assets, frame);
   }
 
   void take(Taken taken, boolean replay) {

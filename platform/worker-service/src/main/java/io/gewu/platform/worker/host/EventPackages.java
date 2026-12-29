@@ -13,7 +13,6 @@ import io.gewu.platform.worker.application.PreparationLedger;
 import io.gewu.platform.worker.ingress.BranchTimeline.Frame;
 import io.gewu.platform.worker.ingress.SharedIngress.Subscription;
 import java.io.*;
-import java.math.BigDecimal;
 import java.nio.file.*;
 import java.util.*;
 import java.util.zip.ZipFile;
@@ -103,27 +102,7 @@ public final class EventPackages implements AutoCloseable {
 
   /** 保持排队时无需重新调用来源包。按原报、固定解析器和原采样组重建值并与已确认交接中的事件逐字核对。 */
   EventRecord reading(AssetBindingSnapshot assets, Frame frame) {
-    var reading = frame.reading();
-    var position = reading.report().position();
-    var rows = new DataStreamJsonCodec().parse(assets.stream(), position.partition(), position.position(),
-        new String(PartitionUpdate.decode(frame.source()), UTF_8));
-    var values = rows.stream().map(assets::resolve).flatMap(Optional::stream).toList();
-    if (values.size() != 1 || !values.get(0).assetId().equals(frame.subject())
-        || !assets.template().unit().equals("℃") || !(values.get(0).reading().value() instanceof Float64Value number))
-      throw new IllegalArgumentException("WINDOW_READING_REQUIRED");
-    var sample = RuntimeIdentities.sampling(frame.sample(), node(0).requirements().partition().keyDomain(), List.of());
-    var at = reading.report().timestampMillis();
-    // 源契约仅有六位小数，超精度不得在接管时隐式舍入。
-    BigDecimal temperature;
-    try { temperature = BigDecimal.valueOf(number.value()).setScale(6); }
-    catch (ArithmeticException invalid) { throw new IllegalArgumentException("WINDOW_READING_PRECISION", invalid); }
-    var fields = new ObjectValue(Map.of("sampleId", new TextValue(sample.sampleGroupId().value()),
-        "value", new DecimalValue(temperature),
-        "validUntil", new Int64Value(reading.expiresAtMillis())));
-    var output = new OutputRecord("windowReading", new TextValue(frame.subject().value()),
-        new TimestampValue(Math.floorDiv(at, 1000), Math.floorMod(at, 1000) * 1_000_000),
-        fields, new Quality(Set.of("GOOD"), null, List.of()), new RecordChange.Append());
-    var event = new EventRecord(sample.triggerId(), output, Map.of());
+    var event = TemperatureInput.window(assets, frame, node(0).requirements().partition().keyDomain());
     new EventRecordJsonCodec().requireContract(event, node(0).outputContracts().get("out"));
     return event;
   }
