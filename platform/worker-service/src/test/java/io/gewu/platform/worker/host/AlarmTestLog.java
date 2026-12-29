@@ -19,6 +19,9 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
   boolean interruptRegistration;
   boolean interruptSettlement;
   Lookup recovered;
+  // 仅供原批样本重放登记输入。保留首次排除的原结论，不能用后续日志缺行代替。
+  final List<RuntimeCommit> registered = new ArrayList<>();
+  Lookup excluded;
   private Authority current;
   private Boundary pending;
   final Boundary origin;
@@ -47,6 +50,17 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
     journal.close();
     recovered = null;
     journal = new RuntimeJournal(settings, log, archive, this, initial, current, pending);
+    if (mode == Mode.ORIGINAL && recovered != null && recovered.outcome() == Outcome.NOT_COMMITTED) {
+      assertNull(excluded);
+      assertNull(pending);
+      assertEquals(origin, journal.current().head());
+      excluded = recovered;
+      // 已排除原笔才切换隔离计算代。原业务事件不变，下一笔的帧摘要必须不同。
+      journal.close();
+      current = new Authority(origin, current.ownerEpoch() + 1, new Identity("test-" + UUID.randomUUID()),
+          current.nextPositions(), current.stateFormat(), null);
+      journal = new RuntimeJournal(settings, log, archive, this, initial, current, null);
+    }
   }
 
   @Override public void check(Authority owner) {
@@ -66,6 +80,8 @@ final class AlarmTestLog implements RuntimeJournal.Access, AutoCloseable {
     if (mode == Mode.ORIGINAL) {
       assertEquals("sustained-alarm", origin.partition().stageId().value());
       assertEquals(frame.handoffs().size(), targets.size());
+      assertTrue(registered.size() < 5);
+      registered.add(frame);
     } else assertEquals(mode == Mode.COPY ? 1 : 0, targets.size());
     pending = CODEC.reference(frame);
     if (interruptRegistration) throw new IllegalStateException("TEST_REGISTER_REPLY_LOST");
