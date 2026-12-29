@@ -1,6 +1,7 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.asset.*;
+import io.gewu.platform.control.api.ManagedRunController;
 import io.gewu.platform.control.client.ControlJson;
 import io.gewu.platform.control.client.HttpRunPreparationAuthority;
 import io.gewu.platform.control.domain.*;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.support.*;
 import static io.gewu.platform.control.application.ManagedRunSample.id;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +22,7 @@ import static org.mockito.Mockito.*;
 
 /** 显式复跑 PowerPublishedProbe 后读取原预留。替代外部授权、父运行存储和远端传输，不构造恢复证明。 */
 class PowerStartProbe {
-  private static final String USER = "caller";
+  private static final String USER = "Bearer " + UUID.randomUUID();
   private final io.gewu.platform.contracts.Identity actor = id("tester");
   private final RunTransferMapper mapper = mock(RunTransferMapper.class);
   private final AtomicReference<String> state = new AtomicReference<>(ControlJson.write(State.empty()));
@@ -133,11 +135,23 @@ class PowerStartProbe {
     assertEquals("COMMAND_NOT_OBSERVED", assertThrows(RunStartException.class,
         () -> commands.lookup(USER, scope, number)).code());
 
-    var receipt = commands.execute(USER, scope, number, input);
+    var api = new ManagedRunController(commands);
+    var post = new MockHttpServletRequest();
+    post.setContent(ControlJson.write(input).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    var rule = scope.rules().value();
+    var run = scope.run().value();
+    assertEquals(401, assertThrows(RunStartException.class,
+        () -> api.confirm("plant", rule, run, number.value(), post)).status());
+    post.addHeader("Authorization", USER);
+    var response = api.confirm("plant", rule, run, number.value(), post);
+    assertEquals(200, response.getStatusCode().value());
+    var receipt = assertInstanceOf(ManagedRunCommands.Receipt.class, response.getBody());
     assertEquals("START", receipt.result());
     assertEquals(request.version().value(), receipt.atDecision().activeVersion());
     assertEquals(2, receipt.atDecision().origins().size());
-    assertEquals(receipt, commands.lookup(USER, scope, number));
+    var get = new MockHttpServletRequest();
+    get.addHeader("Authorization", USER);
+    assertEquals(receipt, api.lookup("plant", rule, run, number.value(), get).getBody());
     assertEquals(receipt, commands.execute(USER, scope, number, input));
     assertEquals("COMMAND_CONFLICT", assertThrows(Refused.class,
         () -> commands.execute(USER, scope, number, wrong)).getMessage());
@@ -147,6 +161,10 @@ class PowerStartProbe {
     for (boolean execute : List.of(false, true))
       assertEquals("POWER_CHANNEL_UNAVAILABLE", assertThrows(RunStartException.class,
           () -> commands.channel(USER, scope, execute)).code());
+    var failed = api.failure(assertThrows(RunStartException.class,
+        () -> api.activateChannel("plant", rule, run, get)));
+    assertEquals(409, failed.getStatusCode().value());
+    assertEquals(Map.of("code", "POWER_CHANNEL_UNAVAILABLE"), failed.getBody());
 
     var revoke = new ManagedRunCommands.Confirmation("1", Operation.REVOKE, null, null, true);
     assertTrue(commands.execute(USER, scope, id("revoke"), revoke).atDecision().interrupted());
