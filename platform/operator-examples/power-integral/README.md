@@ -27,9 +27,9 @@
 1. 来源方先核权并校验 v2 多角色资产快照。单流采用 v1 设备属性报文，四个 FLOAT64 点分别为两压力、温度和瞬时功率。同一成员的四个角色须来自同一采集设备。按 `power` 角色取 kW 字段，允许外部属性名为 `kw`。设备业务键来自资产绑定。
 2. 由受信宿主构造 `PowerSource`。仅当来源明确保证全流均为合格实测时选择 `MEASURED_GOOD`，此时报文只能包含声明的四点。选择 `PER_REPORT` 时，`properties` 还须提供功率元数据 `measured`（布尔）和 `quality`（GOOD 或 BAD）。不从其他点推断标志，两种声明不可混用。缺点、元数据缺失或冲突时拒绝原报。实测坏点截断，非实测不续期。
 3. 以 `PowerSource.connector()` 冻结快照摘要和来源承诺，使用精确包解析回执、已授权快照与目标能力执行 `PowerPlan.power` 和 `PowerPlan.compile`。订阅取 `PowerSource.branches`，目前限单个物理来源分区。每台设备单独推进 STRICT / VERIFIED_MARKER，分支有效期来自积分配置。
-4. Worker 经 `PassiveOperatorLoader` 取材，`EventPackages.powerHost` 复核命令、分区和订阅后绑定受管宿主。由 `IngressRun` 在原位置去重和核对进度凭据。宿主按原报恢复采样组、触发身份和来源，以 CLOSE_INTERVAL 先结旧窗。返回值仍须随分区原批提交，不能用内存输出宣称目标已确认。
+4. Worker 经 `PassiveOperatorLoader` 取材，`EventPackages.powerHost` 复核命令、分区和订阅后绑定受管宿主。分钟通道由 `PowerIngress` 按原位置和逐设备凭据重建接管前缀。宿主按原报恢复采样组、触发身份和来源，以 CLOSE_INTERVAL 先结旧窗。返回值须随分区原批提交。
 
-本接线未开放工作台发布和控制端运行入口。[双来源功能回归](verify/minute-power.md)记录独立输入、预期与复跑步骤。
+[双来源功能回归](verify/minute-power.md)记录独立输入与预期。[正式发布与控制签发](verify/minute-power-publication.md)说明原图和预留条件。具备独立授权、可信进度和持久日志时，固定会话可[推进和查证分钟功率原批](verify/minute-power-channel.md)。当前审计终点只证明计算提交，未交付独立目标。
 
 ## 计算和交接
 
