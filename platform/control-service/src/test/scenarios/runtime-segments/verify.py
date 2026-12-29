@@ -40,7 +40,14 @@ def source(env, topic):
             values = {"inlet": .5, "outlet": 1. + index / 4}
             if index < COUNT:
                 expected.append(.5 + index / 4)
-        body = encode(dict(deviceId=device, timestamp=time.time_ns() // 1000000, properties=values)).encode()
+        if env.reports is None:
+            event = dict(deviceId=device, timestamp=time.time_ns() // 1000000, properties=values)
+        else:
+            # 仅在隔离验证中重投本图上次读回的原报。Kafka 追加时刻由本轮真实 broker 决定。
+            offset, _, event = env.reports[index]
+            check(offset == index and event["deviceId"] == device and event["properties"] == values,
+                  "unexpected replay source")
+        body = encode(event).encode()
         raw.append(body)
         writer.produce(topic, body, partition=0, on_delivery=lambda err, msg: ack.append(-1 if err else msg.offset()))
         check(writer.flush(10) == 0, "source timeout")
@@ -271,6 +278,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario", choices=("PRESSURE", "REALTIME"))
     parser.add_argument("report", type=Path)
+    parser.add_argument("--replay", type=Path, help="本机 target 下同图成功报告，仅重投其源原报")
     args = parser.parse_args()
     if not args.report.resolve().is_relative_to(Path("target").resolve()) or args.report.exists() \
             or args.report.with_suffix(".private.json").exists():
@@ -288,6 +296,16 @@ def main():
     service.OUTPUT, service.FIELD = ("stats", "mean") if temp else ("calc", "dp")
     with tempfile.TemporaryDirectory() as directory:
         env = Lab(Path(directory), args)
+        env.reports = None
+        if args.replay:
+            if not args.replay.resolve(strict=True).is_relative_to(Path("target").resolve()):
+                parser.error("仅限本机隔离报告")
+            previous = json.loads(args.replay.read_bytes())
+            check(previous["activation"]["scenario"] == args.scenario and previous["verified"]["offsets"] == COUNT
+                  and len(previous["source"]) == COUNT + 1 and previous["approval"]["maxRecords"] == BATCH,
+                  "unexpected replay case")
+            env.reports = previous["source"]
+            env.facts["replayOf"] = previous["round"]
         env.java.extend(["-XX:ActiveProcessorCount=3", "-XX:TieredStopAtLevel=1"])
         env.facts["services"] = {name: digest((PLATFORM / (name + "-service") / "target" /
                                              (name + "-service-0.1.0-SNAPSHOT.jar")).read_bytes())
@@ -313,6 +331,10 @@ def main():
             env.close()
             for log in env.root.glob("*.log"):
                 text = log.read_text(encoding="utf8", errors="ignore")
+                if "failure" in env.facts:
+                    failures = sorted(set(re.findall(r"Caused by: ([a-zA-Z.]+(?:Exception|Error))", text)))
+                    if failures:
+                        env.facts.setdefault("causes", {})[log.stem] = failures
                 for reason in re.findall(r"SAMPLING_CHANNEL_STOPPED [\w$]+ (?:io\.gewu\.platform\.[\w.$]+\([\w.:]+\)|transport)|sampling-(?:pump|channel|unknown) run=[\w= -]+", text):
                     print(reason, flush=True)
                     env.facts.setdefault("timing", []).append(reason)
