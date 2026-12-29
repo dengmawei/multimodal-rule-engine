@@ -16,6 +16,17 @@ public interface ScenarioWindowSource {
   Optional<Approval> resolve(String bearer, Identity space, Identity group, Revision groupRevision,
                              PackageDigest bindingDigest) throws InterruptedException;
 
+  /** 窗口试算宿主不自动获得严格告警的来源权。 */
+  default Optional<Approval> alarm(String bearer, Identity space, Identity group, Revision groupRevision,
+                                   PackageDigest bindingDigest) throws InterruptedException {
+    return Optional.empty();
+  }
+
+  default Optional<Approval> meter(String bearer, Identity space, Identity group, Revision groupRevision,
+                                   PackageDigest bindingDigest) throws InterruptedException {
+    return Optional.empty();
+  }
+
   record Approval(GraphPackageBinding binding, String configJson, Connector connector,
                   AssetBindingSnapshot.SnapshotRef snapshot) {
     public Approval {
@@ -35,7 +46,14 @@ public interface ScenarioWindowSource {
     private final Approval source;
     private final GraphSemanticAnalyzer.Result current;
 
-    Checked(Approval source, GraphSemanticAnalyzer.Result current) {
+    public final AssetBindingSnapshot snapshot;
+    public final Map<String, io.gewu.platform.workbench.graph.client.HttpPackagePlanningClient.Receipt> receipts;
+
+    public Connector connector() { return source.connector(); }
+
+    Checked(Approval source, GraphSemanticAnalyzer.Result current, ScenarioPlanning.Capture capture) {
+      snapshot = Objects.requireNonNull(capture.snapshot);
+      receipts = Map.copyOf(capture.receipts);
       this.source = source;
       this.current = current;
     }

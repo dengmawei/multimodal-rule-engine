@@ -34,8 +34,9 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.apache.kafka.clients.producer.*;
-import org.apache.kafka.common.serialization.ByteArraySerializer;
+import io.gewu.platform.control.config.ControlPersistence;
+import io.gewu.platform.control.persistence.RunTransferMapper;
+import org.mybatis.spring.SqlSessionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 受控单分区宿主。所有许可取自控制库，交付租约单独授予，原计算帧和交付事件分两个 Kafka 日志。 */
@@ -44,10 +45,13 @@ public final class WorkerTransferProbe extends ManagedRunSample {
   private static final RuntimeJsonCodec JSON = new RuntimeJsonCodec();
   private static final TargetDelivery.Limits LIMITS = new TargetDelivery.Limits(8, 8192);
   private final List<String> trace = new ArrayList<>();
+  private final List<TargetDelivery.Timing> timings = new ArrayList<>();
+  private final String targetToken = UUID.randomUUID().toString();
   private final List<Request> requests = new CopyOnWriteArrayList<>();
-  private final Map<Boundary, RuntimeCommit> frames = new LinkedHashMap<>();
   private final Map<Identity, String> bodies = new HashMap<>();
-  private final Map<Boundary, byte[]> states = new HashMap<>();
+  private RuntimeArchive content;
+  private PartitionAuthority partitions;
+  private Authority origin;
   private ManagedRunLifecycle runs;
   private Binding binding;
   private DeliveryEndpoint endpoint;
@@ -90,6 +94,11 @@ public final class WorkerTransferProbe extends ManagedRunSample {
   private void receive(HttpExchange exchange) throws IOException {
     try (exchange) {
       var headers = exchange.getRequestHeaders();
+      if (!List.of("Bearer " + targetToken).equals(headers.get("Authorization"))
+          || !List.of(binding.targetId().value()).equals(headers.get("X-Gewu-Target-Id"))) {
+        exchange.sendResponseHeaders(403, -1);
+        return;
+      }
       var request = new Request(exchange.getRequestMethod(),
           exchange.getRequestURI().getPath().substring("/effects/".length()),
           headers.getFirst("X-Gewu-Attempt-Id"), headers.getFirst("X-Gewu-Effect-Digest"),
@@ -113,13 +122,33 @@ public final class WorkerTransferProbe extends ManagedRunSample {
   }
 
   /** 固定会话不能切换到新许可。每次恢复、登记、出网及交付日志提交前均重读控制行。 */
-  private final class Session implements RuntimeRecovery.Access, DeliveryJournal.Access, TargetDelivery.Access {
+  private final class Session implements RuntimeRecovery.Access, DeliveryJournal.Access, TargetDelivery.Access,
+      RuntimeJournal.Access, AutoCloseable {
     final Grant grant;
     Authority owner;
+    RuntimeJournal journal;
+    boolean loseReply;
 
     Session(Decision decision) {
       grant = decision.state().grants().get(0);
       owner = authority(grant, grant.origin());
+    }
+
+    void open(SchedulerKafka kafka, KafkaBatchLog.Binding log) {
+      var pending = partitions.latest(scope, grant.worker(), owner)
+          .filter(a -> a.outcome() == Outcome.UNKNOWN).map(PartitionAuthority.Attempt::candidate).orElse(null);
+      journal = new RuntimeJournal(kafka.settings(), log, content, this, origin, owner, pending);
+      owner = journal.current();
+    }
+
+    @Override public void close() { journal.close(); }
+    @Override public void check(Authority before) { runs.requireCurrent(scope, grant.worker(), before); }
+    @Override public void reserve(Authority before, RuntimeCommit frame) {
+      partitions.register(scope, grant.worker(), before, frame);
+    }
+    @Override public void settle(Authority before, Lookup result) {
+      if (loseReply) throw new IllegalStateException("SIMULATED_LOST_COMMIT_REPLY");
+      partitions.settle(scope, grant.worker(), before, result);
     }
 
     @Override public Authority current() {
@@ -129,11 +158,11 @@ public final class WorkerTransferProbe extends ManagedRunSample {
 
     @Override public void requireWriter(long epoch) {
       current();
-      require(epoch == deliveryLease, "DELIVERY_LEASE_DENIED");
+      partitions.checkDelivery(scope, grant.worker(), owner, epoch, digest(write(binding)));
     }
 
     @Override public void requireDelivery(Binding requested, DeliveryEndpoint route, TargetDelivery.Operation op) {
-      current();
+      requireWriter(deliveryLease);
       require(binding.equals(requested) && route == endpoint, "BINDING_DENIED");
     }
 
@@ -143,17 +172,17 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     }
 
     @Override public Lookup lookup(Boundary original) {
-      return new Lookup(2, original, frames.containsKey(original) ? Outcome.COMMITTED : Outcome.UNKNOWN);
+      return journal.lookup(original);
     }
 
-    @Override public RuntimeCommit committed(Boundary ref) { return Objects.requireNonNull(frames.get(ref)); }
-    @Override public byte[] state(Boundary ref) { return states.get(ref).clone(); }
+    @Override public RuntimeCommit committed(Boundary ref) { return journal.committed(ref); }
+    @Override public byte[] state(Boundary ref) { return content.read(committed(ref).stateDigest()); }
     @Override public int size(Target target) { return read(target).length; }
-    @Override public byte[] read(Target target) { return bodies.get(target.payloadRef()).getBytes(UTF_8); }
+    @Override public byte[] read(Target target) { return content.read(target.payloadDigest()); }
 
     TargetDelivery sender(DeliveryJournal journal) {
       return new TargetDelivery(journal, this, LIMITS,
-          Map.of(binding, new TargetDelivery.Route(endpoint, LIMITS, LIMITS)));
+          Map.of(binding, new TargetDelivery.Route(endpoint, LIMITS, LIMITS)), timings::add);
     }
 
     /** 旧方缓存的前驱和许可彼此仍匹配。真正阻止新候选占用额度的是 requireStorage 中的实时核权。 */
@@ -177,21 +206,29 @@ public final class WorkerTransferProbe extends ManagedRunSample {
           codec, PackageDigest.ofBytes(state), List.of(timer),
           List.of(new Calculation(key, null, id("trigger-" + next), outputs)), List.of());
       plans.get(1).partitions().requireFrame(frame);
+      outputs.forEach(result -> result.targets().forEach(target ->
+          content.retain(target.payloadDigest(), bodies.get(target.payloadRef()).getBytes(UTF_8))));
       var ref = sender.reserve(frame, current()).original();
       assertEquals(JSON.reference(frame), ref);
 
-      var settings = new HashMap<>(kafka.settings());
-      settings.put("transactional.id", "transfer-" + log.topicId());
-      try (var producer = new KafkaProducer<>(settings, new ByteArraySerializer(), new ByteArraySerializer())) {
-        producer.initTransactions();
-        producer.beginTransaction();
-        producer.send(new ProducerRecord<>(log.log().topic(), 0, null, JSON.write(frame).getBytes(UTF_8))).get();
-        frame.requireAppend(current());
-        producer.commitTransaction();
+      if (ref.commitSeq() == 1) {
+        loseReply = true;
+        assertEquals("SIMULATED_LOST_COMMIT_REPLY", assertThrows(IllegalStateException.class,
+            () -> journal.append(frame, state, this::read)).getMessage());
+        assertEquals(Outcome.UNKNOWN, partitions.original(scope, grant.worker(), owner, ref).orElseThrow().outcome());
+        assertThrows(IllegalStateException.class, journal::current);
+        blocked("pending-duplicate", "QUERY_ORIGINAL_COMMIT", () -> reserve(owner, frame));
+        decideAndRead(cmd("drain", 1, MOVE, "v1", 1), "QUERY_ORIGINAL_COMMIT");
+        close();
+        loseReply = false;
+        open(kafka, log);
+        trace.add("computeReply=lost mysql=UNKNOWN reopenedKafka=COMMITTED attempts=1");
+      } else {
+        owner = journal.append(frame, state, this::read);
       }
-      frames.put(ref, frame);
-      states.put(ref, state);
-      owner = new Authority(ref, grant.epoch(), grant.permit(), Map.of(id("in"), next), codec, null);
+      assertEquals(Outcome.COMMITTED, partitions.original(scope, grant.worker(), owner, ref).orElseThrow().outcome());
+      assertEquals(ref, owner.head());
+      assertEquals(frame, journal.committed(ref));
       assertEquals(RuntimeCommit.Decision.RESTORE_COMMITTED, sender.scan(ref));
       trace.add("commit version=" + ref.partition().version().value() + " epoch=" + owner.ownerEpoch()
           + " sequence=" + ref.commitSeq() + " in=" + next + " outputs=" + outputs.size());
@@ -240,8 +277,15 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     var start = old.owner.head();
     binding = new Binding(start.partition(), node, id("out"), id("test-target"), new Revision("1"));
     endpoint = new DeliveryEndpoint.Http(new HttpTarget(new ResultDelivery.Target(binding.targetId(),
-        binding.bindingVersion()), "http://127.0.0.1:" + peer.getAddress().getPort(), UUID.randomUUID().toString(),
+        binding.bindingVersion()), "http://127.0.0.1:" + peer.getAddress().getPort(), targetToken,
         Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1));
+    var probe = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+        "http://127.0.0.1:" + peer.getAddress().getPort() + "/effects/unapproved"))
+        .timeout(Duration.ofSeconds(5)).header("X-Gewu-Target-Id", binding.targetId().value()).GET().build();
+    var local = java.net.http.HttpClient.newBuilder().proxy(java.net.http.HttpClient.Builder.NO_PROXY).build();
+    assertEquals(403, local.send(probe, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+    assertTrue(requests.isEmpty());
+    trace.add("target=loopback noBearer=403 effects=0");
     var events = Files.readAllLines(Path.of("../operator-examples/sustained-alarm/target/events.csv"));
     assertEquals(Files.readAllLines(Path.of("../operator-examples/sustained-alarm/package/events.csv")), events);
     assertEquals(3, events.size());
@@ -255,12 +299,17 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     var cells = new ArrayList<>(old.grant.origin().cells());
     cells.set(0, new Cell(cells.get(0).key(), digest(events.get(1))));
     var work = new Work(cells, id(episode), id("W1"));
-    var archive = Files.createTempDirectory(OUT, "checkpoint-");
+    var archive = Files.createTempDirectory(OUT, "checkpoint-").toAbsolutePath();
+    content = new RuntimeArchive(archive, 1_048_576);
+    origin = old.owner;
+    old.open(kafka, computation);
+    partitions.issue(scope, old.owner, new PartitionAuthority.Lease(first, deliveryLease,
+        System.currentTimeMillis() + 120000, digest(write(binding))));
     RuntimeDelivery original;
     Decision rejected;
     Decision move;
     RuntimeCheckpoint base;
-    try (var journal = DeliveryJournal.open(kafka.settings(), receipts, start, deliveryLease, old)) {
+    try (old; var journal = DeliveryJournal.open(kafka.settings(), receipts, start, deliveryLease, old)) {
       var sender = old.sender(journal);
       old.append(kafka, computation, sender, work,
           List.of(output("alarm", events.get(1)), output("observation", "window-open")));
@@ -271,10 +320,11 @@ public final class WorkerTransferProbe extends ManagedRunSample {
       assertEquals(original.attemptId().value(), requests.get(0).attempt());
       assertEquals(events.get(1), requests.get(0).body());
 
+      var frozenFrame = old.committed(old.owner.head());
+      var frozenState = old.state(old.owner.head());
       draining = true;
       blocked("old-before-move", "SOURCE_DRAINING", () -> sender.poll(binding, LOOKUP));
-      var checkpoint = RuntimeCheckpoint.capture(old.owner, old.committed(old.owner.head()),
-          old.state(old.owner.head()), journal);
+      var checkpoint = RuntimeCheckpoint.capture(old.owner, frozenFrame, frozenState, journal);
       var proof = checkpoint.retain(archive);
       base = RuntimeCheckpoint.load(archive, proof);
       frozen = new Cut(old.grant.worker(), old.owner, image(checkpoint), null);
@@ -304,8 +354,13 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     assertEquals(second, next.grant.worker());
     assertNotEquals(old.grant.permit(), next.grant.permit());
     deliveryLease = 32;
+    content = new RuntimeArchive(archive, 1_048_576);
+    bodies.clear();
+    next.open(kafka, computation);
+    partitions.issue(scope, next.owner, new PartitionAuthority.Lease(second, deliveryLease,
+        System.currentTimeMillis() + 120000, digest(write(binding))));
     blocked("wrong-delivery-lease", "DELIVERY_LEASE_DENIED", () -> next.requireWriter(31));
-    try (var journal = DeliveryJournal.open(kafka.settings(), receipts, start, deliveryLease, next, base.delivery())) {
+    try (next; var journal = DeliveryJournal.open(kafka.settings(), receipts, start, deliveryLease, next, base.delivery())) {
       var recovered = RuntimeRecovery.restore(kafka.settings(), computation, base.proof(), base, journal, next);
       assertEquals(work, read(recovered.checkpoint().stateBytes(), Work.class));
       assertEquals(loaded.actions(), recovered.checkpoint().pendingActions());
@@ -350,7 +405,17 @@ public final class WorkerTransferProbe extends ManagedRunSample {
       assertEquals("window-open", requests.get(2).body());
       assertEquals(pending.attemptId().value(), requests.get(2).attempt());
       assertFalse(requests.stream().anyMatch(r -> r.body().contains(recovery)));
-      assertEquals(2, frames.size());
+      assertEquals(2, next.owner.head().commitSeq());
+      assertEquals(List.of(SEND, LOOKUP, SEND), timings.stream().map(TargetDelivery.Timing::operation).toList());
+      assertEquals(List.of(0, 1, 0), timings.stream().map(TargetDelivery.Timing::confirmed).toList());
+      assertEquals(timings.get(0).attempts(), timings.get(1).attempts());
+      for (var timing : timings) {
+        assertFalse(timing.interrupted());
+        assertEquals(binding, timing.binding());
+        assertTrue(timing.elapsedNanos() > 0);
+        trace.add("target=" + timing.binding().targetId().value() + " op=" + timing.operation()
+            + " confirmed=" + timing.confirmed() + " elapsedNs=" + timing.elapsedNanos());
+      }
       trace.add("revoke remainingUnknown=1 http=PUT/GET/PUT recoveryEvents=0");
       save("alarm-refusal", rejected, old, next);
       save("move-decision", move, old, next);
@@ -382,6 +447,9 @@ public final class WorkerTransferProbe extends ManagedRunSample {
     peer.start();
     try (var pool = openPool(); var kafka = new SchedulerKafka()) {
       probe.runs = lifecycle(pool, probe);
+      var sql = new SqlSessionTemplate(ControlPersistence.sessions(pool));
+      probe.partitions = new PartitionAuthority(probe.runs, sql.getMapper(RunTransferMapper.class),
+          java.time.Clock.systemUTC());
       kafka.start();
       probe.execute(kafka, peer);
     } finally {

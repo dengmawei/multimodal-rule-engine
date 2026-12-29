@@ -80,7 +80,7 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
     try {
       var reader = bindings.reader();
       if (selection.kind() == Kind.PRESSURE || selection.kind() == Kind.REALTIME) {
-        snapshot = sampling(reader, bearer, space, group, selection, budget);
+        snapshot = sampling(bindings, bearer, space, group, selection, budget);
         if (snapshot == null || !matches(snapshot, members, inputs))
           errors.add(issue("SAMPLING_SNAPSHOT_MISMATCH", null, "/selection/snapshotDigest"));
       }
@@ -114,23 +114,26 @@ record ScenarioAssets(Selection selection, String groupRevision, String bindingD
         calendar, periods, Map.copyOf(resources), snapshot, List.copyOf(errors));
   }
 
-  private static MultiRoleSnapshot sampling(GraphPointBindings.Reader reader, String bearer, Identity space,
+  private static MultiRoleSnapshot sampling(GraphPointBindings bindings, String bearer, Identity space,
       JsonNode group, Selection selection, Duration budget) throws IOException, InterruptedException {
+    // 多角色冻结正文不写入单角色组目录。安装审批只补充精确引用，仍以当前身份核读正文并比对全部点。
+    var refs = bindings.approved(space, selection.groupId(), selection.snapshotDigest());
     for (var row : group.path("snapshots")) {
       if (!string(row, "contentDigest").equals(selection.snapshotDigest())) continue;
-      var ref = new AssetBindingSnapshot.SnapshotRef(space, new Identity(selection.groupId()),
-          new Revision(string(row, "revision")), new PackageDigest(selection.snapshotDigest()));
-      var result = reader.read(bearer, ref, budget);
-      if (result == null) throw new GraphException("ACCESS_DENIED", 403);
-      if (result instanceof MultiRoleSnapshot multi && multi.ref().equals(ref)) return multi;
+      refs.add(new AssetBindingSnapshot.SnapshotRef(space, new Identity(selection.groupId()),
+          new Revision(string(row, "revision")), new PackageDigest(selection.snapshotDigest())));
     }
-    return null;
+    if (refs.size() != 1) return null;
+    var ref = refs.iterator().next();
+    var result = bindings.reader().read(bearer, ref, budget);
+    if (result == null) throw new GraphException("ACCESS_DENIED", 403);
+    return result instanceof MultiRoleSnapshot multi && multi.ref().equals(ref) ? multi : null;
   }
 
   /** 单角色窗口换键只能使用本次有权读取且与当前所有采集绑定一致的冻结正文。 */
   boolean matches(AssetBindingSnapshot snapshot) {
     var template = snapshot.template();
-    if (!template.pointCode().value().equals(selection.roles().get("temperature"))
+    if (!template.pointCode().value().equals(selection.roles().get(selection.kind() == Kind.METER ? "reading" : "temperature"))
         || snapshot.members().size() != members.size() || points.size() != members.size()) return false;
     for (var input : points) {
       var point = snapshot.bindings().get(new Identity(input.member()));

@@ -1,0 +1,152 @@
+{
+  "serviceCandidate": "6b093d63c92e3c35dfe74c1a7ae79778196d0a4e",
+  "jars": {
+    "control-service/target/control-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "3b7ecac3cd628ec639ef2936fc0393772de56bcafdd4f4873c4337e5a707c3c4",
+      "bytes": 105181581
+    },
+    "workbench-service/target/workbench-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "cc2175fc3c3abc8949646059197bfbc78b7f713a083600cbfea31be61b604bca",
+      "bytes": 65089475
+    },
+    "worker-service/target/worker-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "51e6b36858642b38ef53534ee00d082937f5a86a1fe7ab8586e10ae0ac28b1fd",
+      "bytes": 79857488
+    },
+    "package-service/target/package-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "b785d3d99875b57e017b4f1c2aa6f42fb83f837888ca024a223e5a2bd97a1b16",
+      "bytes": 74038397
+    }
+  },
+  "configSha256": {
+    "control-service/src/main/resources/application.properties": "3adb60da25c6854091bfdb3f840bda93fcad7f9034ddcdb3956149e851c05feb",
+    "config-examples/nacos/control-service.properties.example": "f020253d2a327ed6b8e72a226cfc397fcc0dbde4e60ff4fce2c390d7d80bab74",
+    "workbench-service/src/main/resources/application.properties": "8f303aca0d542145e53be2de36618657eac90efed332b1d6d517626fbf814c7b",
+    "config-examples/nacos/workbench-service.properties.example": "2694befe6ce86309fb205c68949e683bd8fefa252dc111d5a6e6a115f54b0eab",
+    "worker-service/src/main/resources/application.properties": "f00437a5392566356ef18abcddf14cf18e95f52e907d2987575638931230d89b",
+    "config-examples/nacos/worker-service.properties.example": "512cc268891be8053e0cb2570b5d557534f46e0b99332a4bc1c7d7bbea861d52",
+    "package-service/src/main/resources/application.properties": "7562aef4819691884bf053c67cb64ec3f8645d2c0916a99ffab65b89563601df",
+    "config-examples/nacos/package-service.properties.example": "b65b8227f1f4cf8af2bbde05e95c370fac74b6c62232f22f3e1a552e1c8c20f6",
+    "control-service/src/main/resources/db/migration/V047__managed_partition_authority.sql": "eb64129630ad686f5f80e173c292f073d729e8d20bfee4d4abed919afde77ba8"
+  },
+  "scriptCandidate": "f2c1031a5cc52e31ad554efbb56ccab0e0893f81",
+  "tree": "c4583a0692d50d1d765a2eabf0523ab40a06e059",
+  "parents": [
+    "6bcd53c1a07e10d29c2f70c8832ddb99fbd13eb6",
+    "256058135e9a310ca0451043ecdb71cb2e4546a1"
+  ],
+  "verify": {
+    "tests": 1281,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": 29,
+    "success": true
+  },
+  "priorTargetedRuns": {
+    "meterderived": {
+      "tests": 67,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 12,
+      "success": true
+    },
+    "meterc2": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 8,
+      "success": true
+    },
+    "alarmtest": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 9,
+      "success": true
+    },
+    "workmeter": {
+      "tests": 41,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 20,
+      "success": true
+    },
+    "alarmjoint": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 11,
+      "success": true
+    },
+    "alarmzip3": {
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 8,
+      "success": true
+    },
+    "meterzip2": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 6,
+      "success": true
+    },
+    "meter1": {
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 7,
+      "success": true
+    },
+    "eventjoint": {
+      "tests": 36,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 11,
+      "success": true
+    },
+    "ec3": {
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 8,
+      "success": true
+    },
+    "meterjoint": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 11,
+      "success": true
+    },
+    "meterpkg3": {
+      "tests": 40,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 8,
+      "success": true
+    },
+    "metercal1": {
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "modules": 8,
+      "success": true
+    }
+  }
+}

@@ -111,21 +111,28 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
   }
 
   private void readRecords(Consumer<byte[]> reader, boolean fence) {
+    long started = System.nanoTime();
+    long fenced = 0;
+    long prefix;
     try (var admin = Admin.create(settings)) {
       verifyBinding(admin);
 
       // 身份不含 Worker、代次或尝试号。initTransactions 终结旧事务后再冻结非隔离高水位。
       if (fence) {
+        long opening = System.nanoTime();
         var config = new HashMap<>(settings);
         config.put("transactional.id", "worker-journal-" + binding.topicId() + "-" + log.partition());
         config.put("enable.idempotence", true);
         config.put("acks", "all");
         producer = new KafkaProducer<>(config, new ByteArraySerializer(), new ByteArraySerializer());
         producer.initTransactions();
+        fenced = System.nanoTime() - opening;
       }
 
       long end = admin.listOffsets(Map.of(log, OffsetSpec.latest())).partitionResult(log).get(30, SECONDS).offset();
+      long reading = System.nanoTime();
       readPrefix(end, reader);
+      prefix = System.nanoTime() - reading;
       verifyBinding(admin);
     } catch (InterruptedException failure) {
       Thread.currentThread().interrupt();
@@ -133,6 +140,7 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
     } catch (ExecutionException | TimeoutException failure) {
       throw new IllegalStateException("JOURNAL_RECOVERY_UNAVAILABLE", failure);
     }
+    SamplingCost.replay(System.nanoTime() - started, fenced, prefix);
   }
 
   private void verifyBinding(Admin admin) throws InterruptedException, ExecutionException, TimeoutException {
@@ -187,6 +195,11 @@ public final class KafkaBatchLog implements PartitionJournal.Log {
 
   private static byte[] encode(Object entry) {
     return WorkerPreparationCodec.write(entry).getBytes(UTF_8);
+  }
+
+  /** v2 原帧由 RuntimeJournal 规范编码和回读，物理日志不能与旧批或交付事件共用。 */
+  void appendRuntime(byte[] bytes, Runnable recheck) {
+    preparedWrite(bytes, System.nanoTime()).accept(recheck);
   }
 
   void appendProgress(DeliveryJournal.Event event, Runnable recheck) {

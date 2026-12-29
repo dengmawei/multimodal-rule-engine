@@ -59,10 +59,36 @@ public final class SamplingProtection {
         w.bindingRevision(), w.inputs());
   }
 
+  static boolean auditOnly(ExecutionPlan plan) {
+    return EventPlan.uses(plan) || AlarmPlan.uses(plan) || MeterPlan.uses(plan);
+  }
+
   Material candidate(String bearer, Actor actor, Command command, State before, Access access) {
     var export = authority.sampling(bearer, actor, command, false);
     Spec.from(command, export.frozen());
     var plan = ExecutionPlanCodec.read(export.frozen());
+    // 窗口和告警只允许经过独立规则验证的审计终点。不得继承点写者、覆盖活跃采样图或签发外部目标。
+    if (auditOnly(plan)) {
+      var refs = export.resources().snapshots();
+      if (before.published() != null && !plan.rules().equals(ExecutionPlanCodec.read(before.published().frozen()).rules())
+          || before.run() != null || refs.size() != 1 || !export.resources().outputs().isEmpty())
+        throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
+      var ref = refs.get(0);
+      access.scope(ref);
+      if (AlarmPlan.uses(plan) || MeterPlan.uses(plan)) {
+        if (!ref.contentDigest().equals(plan.nodes().get(0).connector().descriptorDigest()))
+          throw new RunStartException(MeterPlan.uses(plan) ? "METER_SOURCE_MISMATCH" : "ALARM_SOURCE_MISMATCH", 409);
+      } else {
+        var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
+        if (!ref.contentDigest().equals(relation.contentDigest()) || !relation.permittedActions().contains("readMembers"))
+          throw new RunStartException("WINDOW_RELATION_MISMATCH", 409);
+      }
+      return new Material("release-" + UUID.randomUUID(), actor.actorId(), command.graphId(),
+          command.graphRevision(), command.planFingerprint(), export.frozen().digest().value(),
+          export.frozen().payload(), write(new Evidence(refs, null)), "V" + command.graphRevision());
+    }
+    if (before.published() != null && auditOnly(ExecutionPlanCodec.read(before.published().frozen())))
+      throw new RunStartException("WINDOW_SCOPE_MISMATCH", 409);
     var nodes = SamplingPlan.compile(plan).nodes();
     if (nodes.stream().noneMatch(n -> !n.writes().isEmpty())) throw new RunStartException("POINT_TARGET_REQUIRED", 409);
 
@@ -149,11 +175,35 @@ public final class SamplingProtection {
 
   void check(String bearer, Actor actor, Access access, Material material, boolean publish, boolean reserve) {
     var export = authority.sampling(bearer, actor, material.command(), !publish);
+    verify(actor, access, material, reserve, export);
+  }
+
+  record Inputs(BindingSnapshot binding, SamplingAdmission admission) {
+    MultiRoleSnapshot snapshot() {
+      if (binding instanceof MultiRoleSnapshot roles) return roles;
+      throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
+    }
+  }
+
+  /** 只为有持有者的正式运行取回完整包证明，重新核实已绑定写者。 */
+  Inputs admission(String bearer, Actor actor, Access access, Material material) {
+    var export = authority.admission(bearer, actor, material.command());
+    var held = verify(actor, access, material, false, export);
+    boolean event = auditOnly(ExecutionPlanCodec.read(material.frozen()));
+    if (held.size() != 1 || export.admission() == null
+        || !(event ? held.get(0) instanceof AssetBindingSnapshot : held.get(0) instanceof MultiRoleSnapshot))
+      throw new RunStartException("SAMPLING_SNAPSHOT_REQUIRED", 409);
+    return new Inputs(held.get(0), export.admission());
+  }
+
+  private List<BindingSnapshot> verify(Actor actor, Access access, Material material, boolean reserve,
+                                       HttpRunPreparationAuthority.SamplingExport export) {
     var evidence = evidence(material);
     if (!material.frozen().equals(export.frozen()) || !evidence.snapshots().equals(export.resources().snapshots()))
       throw new RunStartException("GRAPH_PLAN_CHANGED", 409);
 
-    for (var ref : evidence.snapshots()) catalog.heldAny(access.scope(ref), ref, holder(ref, material));
+    var held = new ArrayList<BindingSnapshot>();
+    for (var ref : evidence.snapshots()) held.add(catalog.heldAny(access.scope(ref), ref, holder(ref, material)));
     var row = material.row(Scope.of(actor));
     for (var reference : material.references()) {
       if (!authority.acquired(row, reference)) throw new RunStartException("RUN_PACKAGE_REFERENCE_INACTIVE", 409);
@@ -168,6 +218,7 @@ public final class SamplingProtection {
       }
     }
     access.check(owner != null);
+    return held;
   }
 
   void host(String space, Material material, PointAdmission.Host host, boolean capacity) {
@@ -183,10 +234,15 @@ public final class SamplingProtection {
   }
 
   static List<SamplingActivation.Output> outputs(Material material) {
+    return outputs(material, null);
+  }
+
+  static List<SamplingActivation.Output> outputs(Material material, ExecutionPlan decoded) {
     var owner = evidence(material).publication();
     if (owner == null) return List.of();
     var nodes = new HashMap<String, SamplingPlan.Node>();
-    SamplingPlan.compile(ExecutionPlanCodec.read(material.frozen())).nodes().forEach(node -> nodes.put(node.nodeId(), node));
+    var plan = decoded == null ? ExecutionPlanCodec.read(material.frozen()) : decoded;
+    SamplingPlan.compile(plan).nodes().forEach(node -> nodes.put(node.nodeId(), node));
     var space = new Identity(owner.spaceId());
     return owner.plan().writes().stream().map(write -> {
       var node = nodes.get(write.nodeId());
@@ -208,7 +264,13 @@ public final class SamplingProtection {
     var members = new TreeSet<String>();
     for (var node : plan.nodes()) if (node.role() == ExecutionPlan.Role.SOURCE)
       node.resourceSnapshots().values().forEach(resource -> members.addAll(resource.description().values().keySet()));
-    var targets = SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
+    if (EventPlan.uses(plan)) {
+      var relation = plan.nodes().get(2).resourceSnapshots().values().iterator().next();
+      var group = (PublicValue.ObjectValue) relation.description().values().get("members");
+      members.addAll(group.values().keySet());
+    }
+    var targets = auditOnly(plan) ? List.<String>of()
+        : SamplingPlan.compile(plan).nodes().stream().flatMap(node -> node.writes().stream())
         .map(item -> item.resourceId() + " R" + item.bindingRevision()).toList();
     return Map.of("groupId", ref.groupId().value(), "id", material.owner(), "version", material.version(),
         "graphRevision", material.revision(), "planFingerprint", material.fingerprint(),

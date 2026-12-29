@@ -96,6 +96,13 @@ public final class PackageNodePlanner {
 
   public PackageDigest sdkDigest() throws IOException { return process.sdkDigest(); }
 
+  static PackageDigest fingerprint(PlanningWire.Request request, PackageDigest sdk, PackageDigest profile) {
+    if (request.phase() != PlanningWire.Phase.DISCOVER) throw new IllegalArgumentException();
+    return PlanningFingerprint.of("installed-discovery-v1", List.of(request.profile(), request.phase(),
+        request.packageDigest(), request.operatorType(), request.configJson(), request.configFingerprint(),
+        request.context(), request.fixedPorts() == null ? List.of() : List.of(request.fixedPorts()), request.dynamicPorts(), sdk, profile));
+  }
+
   public final class Session implements AutoCloseable {
     private final Identity space;
     private final Workspace workspace;
@@ -127,6 +134,14 @@ public final class PackageNodePlanner {
       this.sdkDigest = sdkDigest;
       this.fixedOutputs = fixedOutputs;
       this.schemas = schemas;
+    }
+
+    /** 只排除每次生成的尝试号。实际裁剪后的能力、固定端口和绑定均须纳入重验。 */
+    public synchronized PackageDigest verifiedMaterial() throws IOException {
+      available();
+      requireTrusted(space, initial.packageDigest());
+      if (!process.sdkDigest().equals(sdkDigest)) throw new IOException("PLANNING_BINDING");
+      return fingerprint(initial, sdkDigest, profileDigest);
     }
 
     public synchronized PlanningWire.Response discover(Duration limit) throws IOException, InterruptedException {

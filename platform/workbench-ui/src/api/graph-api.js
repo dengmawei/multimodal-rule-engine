@@ -4,6 +4,7 @@ import {checkBranchTime} from '../graph/branch-time.js';
 import {checkPointOptions} from '../graph/graph-review.js';
 import {checkSamplingTrial} from '../graph/sampling-trial.js';
 import {checkTransfer} from '../run/diagnostics.js';
+import {checkRelease} from '../run/release-review.js';
 import {AssetApi} from './asset-api.js';
 import {attachScope,checkReport} from '../graph/outputs/point-dependencies.js';
 import {templateSource} from './scenario-api.js';
@@ -197,20 +198,28 @@ export class GraphApi {
       return report;
     });
   }
-  pointVersions(graph){
+  pointVersions(graph,signal){
+    return this.#versions(graph,signal,false);
+  }
+  // 只读查证也可能读到纯审计版本。空目标不授予任何发布或启动能力。
+  samplingVersions(graph,signal){
+    return this.#versions(graph,signal,true);
+  }
+  #versions(graph,signal,allowEmptyTargets){
     const path='/api/control/spaces/'+this.space+'/point-rules/'+identity(graph);
-    return this.client.checked(this.client.call(path),row=>{
+    return this.client.checked(this.client.call(path,'GET',null,signal),row=>{
       if(row.graphId!==graph||!['IDLE','RUNNING','PAUSED','STOPPED'].includes(row.instance)
         ||(row.instance==='IDLE')!==(row.run===null))throw new Error('RESPONSE_INVALID');
       revision(row.controlRevision);revision(row.ownerEpoch);
       array(row.actions,7).forEach(identity);
       if(row.run)identity(row.operationId);
+      checkRelease(row,this.space);
       checkTransfer(row);
       for(const value of [row.published,row.run]){
         if(value===null)continue;
         identity(value.id);identity(value.version);identity(value.groupId);
         revision(value.graphRevision);revision(value.snapshotRevision);
-        if(!digest.test(value.planFingerprint)||!Array.isArray(value.targets)||!value.targets.length
+        if(!digest.test(value.planFingerprint)||!Array.isArray(value.targets)||(!allowEmptyTargets&&!value.targets.length)
           ||!value.targets.every(t=>typeof t==='string'))throw new Error('RESPONSE_INVALID');
         array(value.members,10000).forEach(identity);
         array(value.changes,1).forEach(change=>{

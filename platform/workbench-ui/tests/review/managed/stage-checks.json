@@ -1,0 +1,342 @@
+{
+  "chrome": "159.0.8154.113",
+  "node": "v24.14.1",
+  "nginx": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+  "config": "e999c1b98ee43c7ae0f1b43bccda8822fa0ccb5d834456ffdfbc340aec35efbe",
+  "index": "35eb46a8979055ad47459a1dbcdd4dae6828211b3f817cfaf73d4a30addbe5c8",
+  "lock": "20e90d8d74aef3df363e4eb7bc7f76f4bc45ae93021801be13504a387309aa6a",
+  "failures": [
+    [
+      "/run-1/progress?after=0&limit=16",
+      401
+    ],
+    [
+      "/absent/progress",
+      404
+    ],
+    [
+      "/run-1/progress?limit=17",
+      400
+    ],
+    [
+      "/run-1/events/t5/windows/0/COMPLETE",
+      409
+    ],
+    [
+      "/run-1/events/t5/windows/0/COMPLETE/at/13501",
+      404
+    ]
+  ],
+  "calls": [
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/alerts",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/progress?after=0&limit=16",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/progress?after=16&limit=16",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/12000",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13000",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/targets/B/bindings/2/effects/effect-B/attempts/B-1",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "GET",
+      "",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "POST",
+      "/run-1/captures",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/progress?after=0&limit=16",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/progress?after=16&limit=16",
+      200
+    ],
+    [
+      "GET",
+      "/run-1/events/t5/windows/0/COMPLETE/at/13500",
+      403
+    ],
+    [
+      "GET",
+      "",
+      403
+    ]
+  ],
+  "captures": [
+    {
+      "reason": "ACTIVE",
+      "hasSample": true
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": false
+    },
+    {
+      "reason": "STOPPED",
+      "hasSample": false
+    },
+    {
+      "reason": "ACTIVE",
+      "hasSample": true
+    },
+    {
+      "reason": "REVOKED",
+      "hasSample": false
+    }
+  ],
+  "serverExpiry": {
+    "waitMillis": 15135,
+    "reason": "EXPIRED",
+    "hasSample": false
+  },
+  "errors": [],
+  "original": {
+    "original": {
+      "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+      "runId": "run-1",
+      "targetId": "B",
+      "bindingRevision": "2",
+      "effectId": "effect-B",
+      "attemptId": "B-1"
+    },
+    "receipt": "UNKNOWN",
+    "confirmedAtMillis": null,
+    "sendCount": 1,
+    "allowedAction": "LOOKUP_ATTEMPT"
+  },
+  "roles": [
+    "READ",
+    "RUN_VIEW",
+    "SAMPLE_RESULT_READ"
+  ],
+  "host": "controlled"
+}

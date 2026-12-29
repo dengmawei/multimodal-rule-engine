@@ -27,8 +27,11 @@ public final class SamplingLifecycle {
   record Head(State state, SamplingGate gate, Integer partitions, List<SamplingActivation.Origin> origins) {
     Head(State state, SamplingGate gate) { this(state, gate, 1, null); }
     SamplingActivation grant() {
+      return grant(null);
+    }
+    SamplingActivation grant(ExecutionPlan plan) {
       return new SamplingActivation(gate.host(), gate.ready(), gate.permits(), gate.validUntilMillis(),
-          outputs(state.run()), gate.transferDigest(), origins);
+          outputs(state.run(), plan), gate.transferDigest(), origins);
     }
     Head {
       if (partitions == null) partitions = 1;
@@ -53,6 +56,56 @@ public final class SamplingLifecycle {
   private final WorkerPreparationAuthority worker;
   private final String space;
   private final int partitions;
+
+  record Ready(Head current, WorkerPreparation.Command command, PointAdmission.Host worker,
+               SamplingProtection.Inputs inputs, long expiresAtMillis) {}
+
+  String graph(String bearer, String requested, String operation) {
+    var actor = authorize(bearer, requested);
+    return head(Scope.of(actor), null, operation).state().graph();
+  }
+
+  /** 仅本库查证。控制决定不再指向当前运行、父槽被撤回或授权过期后禁止继续写入。 */
+  boolean current(Ready ready) {
+    if (ready.expiresAtMillis() <= System.currentTimeMillis()) return false;
+    var frozen = ready.current();
+    var state = frozen.state();
+    var current = head(state.scope(), state.graph(), null);
+    return frozen.gate().equals(current.gate()) && state.run().equals(current.state().run());
+  }
+
+  /** 整图签发前再核一次当前决定、固定会话、原命令与整组准备。此处不发放旧版分区许可。 */
+  Ready ready(String bearer, String requested, String graph) {
+    var actor = authorize(bearer, requested);
+    var access = protection.access(bearer, space);
+    var scope = Scope.of(actor);
+    var current = head(scope, graph, null);
+    var gate = current.gate();
+    if (gate == null || !current.state().run().actor().equals(actor.actorId())
+        || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
+
+    var run = current.state().run();
+    long checking = System.nanoTime();
+    var inputs = protection.admission(bearer, actor, access, run);
+    long admitted = System.nanoTime();
+    var host = worker.pointHost();
+    protection.host(space, run, host, false);
+    if (!gate.host().equals(host.identity())) throw new RunStartException("WORKER_SESSION_CHANGED", 409);
+    var command = new Preparation(run, gate.host(), gate.commandId(), current.state().operation()).command(scope);
+    var live = worker.query(command);
+    if (live == null || !WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(live.state())) throw denied();
+    live.require(command);
+    gate.ready().require(command, InitialUnitPreparation.Layout.from(command));
+
+    var refreshed = refresh(bearer, actor);
+    validate(refreshed, access, 0);
+    if (!current.equals(head(scope, graph, null))) throw conflict();
+    long expires = Math.min(gate.validUntilMillis(), Math.min(access.validUntilMillis(), refreshed.validUntilMillis()));
+    if (expires <= System.currentTimeMillis()) throw denied();
+    LoggerFactory.getLogger(getClass()).info("sampling-ready run={} graphAndPackagesUs={} sessionUs={}",
+        current.state().operation(), (admitted - checking) / 1000, (System.nanoTime() - admitted) / 1000);
+    return new Ready(current, command, host, inputs, expires);
+  }
 
   public SamplingLifecycle(SamplingRuleMapper db, TransactionTemplate tx, SamplingProtection protection,
                            WorkerPreparationAuthority worker, String space) {
@@ -103,16 +156,21 @@ public final class SamplingLifecycle {
     result.put("ownerEpoch", Long.toString(state.epoch()));
     result.put("actions", state.actions().stream().filter(action -> !action.transfer()).toList());
     result.put("reason", state.reason());
-    if (describe(current, result, actor.actorId()) && !current.equals(head(Scope.of(actor), graph, null)))
+    var plan = state.run() == null ? null : ExecutionPlanCodec.read(state.run().frozen());
+    if (describe(current, result, actor.actorId(), plan) && !current.equals(head(Scope.of(actor), graph, null)))
       throw conflict();
     validate(actor, access, 0);
     return result;
   }
 
   private SamplingTransfer.Report boundaries(Head current, InitialUnitPreparation.Ready candidate) {
+    return boundaries(current, candidate, null);
+  }
+
+  private SamplingTransfer.Report boundaries(Head current, InitialUnitPreparation.Ready candidate, ExecutionPlan plan) {
     var gate = current.gate;
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
-    var ack = current.grant().ack();
+    var ack = current.grant(plan).ack();
     var query = new SamplingTransfer.Query(ack, candidate);
     var report = worker.boundaries(query);
     report.require(query, gate.permits());
@@ -120,14 +178,15 @@ public final class SamplingLifecycle {
     return report;
   }
 
-  private boolean describe(Head head, Map<String,Object> row, String operator) {
+  private boolean describe(Head head, Map<String,Object> row, String operator, ExecutionPlan plan) {
     var state = head.state;
+    if (plan != null && SamplingProtection.auditOnly(plan)) return false;
     if (state.actions().stream().noneMatch(Action::transfer) && state.history().isEmpty()) return false;
     if (head.gate == null) return false;
     for (var action : state.actions()) if (action.transfer())
-      row.put(action.name(), SamplingHandover.compare(state.run(), state.destination(action)));
+      row.put(action.name(), SamplingHandover.compare(state.run(), state.destination(action), plan));
     try {
-      var report = boundaries(head, null);
+      var report = boundaries(head, null, plan);
       row.put("transfer", SamplingHandover.project(state, report));
       if (state.run().actor().equals(operator)) row.put("actions", state.actions());
       return true;
@@ -144,6 +203,11 @@ public final class SamplingLifecycle {
   }
 
   List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer, boolean allowed) {
+    return observations(bearer, viewer, allowed, null);
+  }
+
+  List<Map<String, Object>> observations(String bearer, PointRunObservations.Scope viewer, boolean allowed,
+                                         ManagedSamplingObservations.Batch managed) {
     if (!space.equals(viewer.space())) return List.of();
     var scope = new Scope(viewer.tenant(), viewer.org(), space, viewer.service());
     boolean writable;
@@ -184,21 +248,28 @@ public final class SamplingLifecycle {
       row.put("delivery", "NONE");
       for (var field : List.of("changes", "history", "nodes", "edges", "members", "queues", "sources",
           "deliveries", "frames", "recovery")) row.put(field, List.of());
-      if (head.gate == null || expired) {
+      var plan = ExecutionPlanCodec.read(run.frozen());
+      // 只取父运行冻结的规则，不使用业务图名或当前发布版。保留尚未混入旧帧的父级摘要。
+      if (managed != null) managed.include(plan.rules(), row, run.revision(), run.fingerprint());
+      boolean audit = SamplingProtection.auditOnly(plan);
+      if (managed != null && audit && !expired && head.gate != null && managed.audit(plan.rules(), head, row))
+        observed.add(body);
+      if (head.gate == null || expired || audit) {
         if (expired) row.put("eventExpired", true);
         rows.add(row);
         continue;
       }
 
       try {
-        var report = report(head, null);
+        // 诊断、交接与每帧投影共用这条父运行的冻结计划，不跨请求缓存。
+        var report = report(head, null, plan);
         observed.add(body);
-        describe(head, row, operator);
+        describe(head, row, operator, plan);
         row.put("graphRevision", run.revision());
         row.put("planFingerprint", run.fingerprint());
         if (report.frames().isEmpty()) rows.add(row);
         for (var frame : report.frames())
-          rows.add(SamplingObservation.project(row, run, frame, System.currentTimeMillis(), allowed));
+          rows.add(SamplingObservation.project(row, run, plan, frame, System.currentTimeMillis(), allowed));
       } catch (RuntimeException unavailable) {
         // 缺少当前会话的对端证明时不沿用上次正常值。控制面仍可显示本次生命周期。
         rows.removeIf(item -> state.operation().equals(item.get("operationId")));
@@ -209,15 +280,20 @@ public final class SamplingLifecycle {
       }
     }
     // 所有远端读取完成后批量复核，避免在每一条运行记录上单独回查控制库。
+    if (managed != null) managed.apply(rows);
     if (!observed.isEmpty() && !new HashSet<>(db.runs(space)).containsAll(observed)) throw conflict();
     return rows;
   }
 
   /** 请求绑定原激活摘要，读取后复核控制库决定，拒绝换主、撤销或旧会话的迟到回包。 */
   private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target) {
+    return report(current, target, null);
+  }
+
+  private RunDiagnostics.Report report(Head current, DiagnosticCapture.Target target, ExecutionPlan plan) {
     var gate = current.gate;
     if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis()) throw denied();
-    var ack = current.grant().ack();
+    var ack = current.grant(plan).ack();
     var query = target == null ? new RunDiagnostics.Query(ack, null, null, null)
         : new RunDiagnostics.Query(ack, target.groupId(), target.nodeId(), target.eventId());
     var report = worker.diagnostics(query);
@@ -234,12 +310,13 @@ public final class SamplingLifecycle {
     var actor = new Scope(scope.tenant(), scope.org(), space, scope.service());
     var current = head(actor, null, operation);
     var state = current.state;
-    var report = report(current, null);
+    var plan = ExecutionPlanCodec.read(state.run().frozen());
+    var report = report(current, null, plan);
     if (!current.equals(head(actor, null, operation))) throw conflict();
 
     for (var frame : report.frames()) {
       if (!frame.groupId().equals(query.get("groupId"))) continue;
-      var row = SamplingObservation.project(Map.of(), state.run(), frame, System.currentTimeMillis(), false);
+      var row = SamplingObservation.project(Map.of(), state.run(), plan, frame, System.currentTimeMillis(), false);
       if (Boolean.TRUE.equals(row.get("eventExpired"))) throw conflict();
       for (var progress : frame.deliveries()) {
         if (progress.state() == ResultDelivery.State.PENDING) continue;
@@ -579,7 +656,9 @@ public final class SamplingLifecycle {
       case ACTIVATE, ROLLBACK -> new Settlement(null, previous.run(), close, preparation.id);
       case STOP -> new Settlement(null, previous.run(), close);
       case PAUSE -> new Settlement(null, null, close);
-      case START, RESUME -> new Settlement(null, null, null, preparation.id);
+      // 事件的父槽仅持有原包，不分发旧采样许可。分区写权必须经过独立的 v2 原点签发。
+      case START, RESUME -> new Settlement(null, null, null,
+          SamplingProtection.auditOnly(ExecutionPlanCodec.read(next.run().frozen())) ? null : preparation.id);
       default -> null;
     };
 

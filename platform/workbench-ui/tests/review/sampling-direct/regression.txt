@@ -1,0 +1,84 @@
+[打包首次中断，缺少完成凭据]
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+[INFO] Running io.gewu.examples.window.ArchiveTest
+
+[maven]
+[INFO] Running io.gewu.examples.window.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.eventcount.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.power.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.metershift.ReportArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.output.OutputMappingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.temperature.PackageArchivesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.platform.control.api.StageObservationControllerTest
+[INFO] Running io.gewu.platform.control.application.AuditParentObservationTest
+[INFO] Running io.gewu.platform.control.application.ManagedSamplingObservationsTest
+[INFO] Running io.gewu.platform.control.application.ManagedStartDispatchTest
+[INFO] Running io.gewu.platform.control.application.MeterCalendarDispatchTest
+[INFO] Running io.gewu.platform.control.application.MeterDispatchTest
+[INFO] Running io.gewu.platform.control.application.PointRunObservationsTest
+[INFO] Running io.gewu.platform.control.application.SamplingArchiveTest
+[INFO] Running io.gewu.platform.control.application.SamplingAuditSummaryTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:05 min
+[INFO] Finished at: 2026-12-29T07:59:34+08:00
+
+[counter]
+[INFO] Running io.gewu.examples.change.CounterSourceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  9.700 s
+[INFO] Finished at: 2026-12-29T07:59:47+08:00
+
+[build]
+> vue-tsc --noEmit
+vite v8.3.8 building client environment for production...
+dist/assets/index-BkcVaSeI.css                     81.75 kB │ gzip:  16.52 kB
+dist/assets/index-D4Ny3FWh.js                     685.63 kB │ gzip: 230.69 kB
+✓ built in 1.70s
+(!) Some chunks are larger than 500 kB after minification. Consider:
+
+[unit]
+✔ 激活响应丢失后查原请求，不能取代为另一条命令的查询 (0.5018ms)
+✔ 计量原命令允许审计版本没有外发目标，正式点规则仍拒绝空目标 (1.7801ms)
+✔ 历史与全天班计量定位拒绝缺字段的旧摘要和同次运行的受管编译指纹 (0.5824ms)
+✔ 计量定位只认同一原启动及当前审计版，缺任一字段、错指纹或旧请求均不定位 (0.6102ms)
+✔ 相同图和运行号的异空间响应必须在总览入口被拒绝 (1.0605ms)
+✔ 只读查原请求，不能用新实例、旧控制修订或同名其他机组替代 (0.6492ms)
+ℹ tests 366
+ℹ suites 0
+ℹ pass 366
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21453.7542
+
+[reject]
+计量定位受控拒绝通过，未执行正式代理联验
+
+[串行重跑，步骤、退出码和北京时间]
+maven 0 07:59:34
+zip 0 07:59:35
+counter 0 07:59:47
+build 0 08:00:05
+unit 0 08:00:27
+reject 0 08:00:36
+history 0 08:07:09
+timely 0 08:16:58

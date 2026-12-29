@@ -1,0 +1,125 @@
+{
+  "round": "105c75d3486a",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "minio": {
+    "prefix": "packages-105c75d3486a/",
+    "readback": true,
+    "accessDenied": 2
+  },
+  "installed": {
+    "packages": {
+      "asset.input": {
+        "packageDigest": "sha256:7f8b1722768a934320deec8818c4d89c3a7be100023feec19a3c7121e1924a57",
+        "catalogGeneration": "2"
+      },
+      "asset.associate": {
+        "packageDigest": "sha256:b7270554443ab7298d40ff5412d3b691c41bf15cab3b6f9901e49094ef7a8198",
+        "catalogGeneration": "2"
+      },
+      "field.arithmetic": {
+        "packageDigest": "sha256:530dd52783fbdc46f8da0f1d8bee3775612ee62438a9cb67429d05897b825b9e",
+        "catalogGeneration": "2"
+      },
+      "gewu.result.publish": {
+        "packageDigest": "sha256:ad573b5d141fba337bdb6ba6fc2a281dd99fe977240ee5ddcc122bf9ff0683d5",
+        "catalogGeneration": "2"
+      }
+    }
+  },
+  "snapshot": {
+    "directoryRevision": "5",
+    "ref": {
+      "contentDigest": "sha256:4abf7fa82b0ee170614abe252b62c9dffc87a818a4353ad88207585a8d750969",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    }
+  },
+  "draft": {
+    "graph": "93a185ce-3e45-4659-95a7-c31add67f71b",
+    "revision": "1",
+    "status": "PARTIAL",
+    "unapproved": 403
+  },
+  "compiled": {
+    "graphId": "93a185ce-3e45-4659-95a7-c31add67f71b",
+    "graphRevision": "1",
+    "planFingerprint": "sha256:5900bef0b7aa2a53ae5748c03ca93df9db6d3279e9cb36f8d49d669968e020c6"
+  },
+  "publish": {
+    "phase": "CONFIRMED",
+    "instance": "IDLE",
+    "reason": null,
+    "revision": "1"
+  },
+  "start": {
+    "phase": "CONFIRMED",
+    "instance": "RUNNING",
+    "reason": null,
+    "revision": "2"
+  },
+  "activation": {
+    "scenario": "PRESSURE",
+    "operationId": "run-22b30809-1533-45dd-b5e7-13df1dc2338d",
+    "version": "V1",
+    "dispatchConfirmed": true,
+    "deliveryVerified": false
+  },
+  "runtimePlan": {
+    "graphId": "93a185ce-3e45-4659-95a7-c31add67f71b",
+    "graphRevision": "1",
+    "operationId": "run-22b30809-1533-45dd-b5e7-13df1dc2338d",
+    "version": "V1",
+    "planFingerprint": "sha256:5900bef0b7aa2a53ae5748c03ca93df9db6d3279e9cb36f8d49d669968e020c6",
+    "compiledFingerprint": "sha256:27428036d430a76d734fdab4c81f2f207ef3301e2def42ffdf92cd890fe654bc",
+    "partitionDigest": "sha256:75054440705310d2035ff00f1c33359b092d4bac552b4941c8a5ad401afd7494",
+    "stages": [
+      {
+        "stageId": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "stage-9e971d21953fad8006fe6e80f6a5bd71e4447b6f05792a5ef6c989b1da5df736",
+        "partitions": 1,
+        "keys": 1
+      },
+      {
+        "stageId": "stage-56db4fc0037599c7e76f4b15de5a73d999c76e94f69ae57e671e347453ce9b68",
+        "partitions": 1,
+        "keys": 1
+      }
+    ]
+  }
+}

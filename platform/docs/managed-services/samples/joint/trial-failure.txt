@@ -1,0 +1,2 @@
+nacos ['org.springframework.beans.factory.BeanCreationException', 'java.io.IOException', 'java.net.BindException']
+AssertionError: nacos exited

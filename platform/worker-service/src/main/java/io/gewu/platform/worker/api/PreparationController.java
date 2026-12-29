@@ -21,6 +21,12 @@ import io.gewu.platform.worker.application.PreparationLedger;
 import io.gewu.platform.worker.config.PreparationConfiguration.Local;
 import io.gewu.platform.worker.host.PassiveOperatorLoader;
 import io.gewu.platform.worker.host.PackageMaterialClient;
+import io.gewu.platform.worker.host.RuntimeSamplingSession;
+import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.EventChannel;
+import io.gewu.platform.worker.host.SamplingReservation.*;
+import io.gewu.platform.contracts.CodecRef;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,9 +46,14 @@ public final class PreparationController {
   private final byte[] token;
   private final Environment environment;
   private final Optional<BackupWorkers> backups;
+  private final Optional<RuntimeSamplingSession> runtime;
+  private final Optional<io.gewu.platform.worker.host.SamplingPump.Local> channel;
 
   public PreparationController(PreparationLedger ledger,PassiveOperatorLoader loader,Local local,
-      Environment environment, Optional<BackupWorkers> backups) {
+      Environment environment, Optional<BackupWorkers> backups, Optional<RuntimeSamplingSession> runtime,
+      Optional<io.gewu.platform.worker.host.SamplingPump.Local> channel) {
+    this.channel = channel;
+    this.runtime = runtime;
     this.backups = backups;
     this.environment = environment;
     this.ledger=ledger;
@@ -107,6 +118,164 @@ public final class PreparationController {
   @PostMapping(path="/initial-units",consumes="application/json")
   public ResponseEntity<InitialUnitPreparation.Ready> prepareUnits(HttpServletRequest request) throws IOException {
     return reply(200,ledger.prepareUnits(read(request)));
+  }
+
+  private RuntimeSamplingSession session() {
+    return runtime.orElseThrow(() -> new ProtocolFailure("WORKER_RUNTIME_DISABLED", 409));
+  }
+
+  @PostMapping(path="/event/advance", consumes="application/json")
+  public ResponseEntity<EventChannel.Result> advanceEvent(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, EventChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().events().advance(start, local));
+    } catch (Exception error) {
+      // 整机联验只保留错误类型和内部失败位置。输入、会话凭据和异常正文不得写入日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("EVENT_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
+  }
+
+  @PostMapping(path="/event/format", consumes="application/json")
+  public ResponseEntity<CodecRef> eventFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().format(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/event/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reserveEvent(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, EventChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/event/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> eventOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().origins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/event/release", consumes="application/json")
+  public ResponseEntity<Receipt> releaseEvent(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().release(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/alarm/advance", consumes="application/json")
+  public ResponseEntity<AlarmChannel.Result> advanceAlarm(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, AlarmChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().events().advance(start, local));
+    } catch (Exception error) {
+      // 整机联验只保留错误类型和内部失败位置。输入、会话凭据和异常正文不得写入日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("ALARM_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
+  }
+
+  @PostMapping(path="/alarm/format", consumes="application/json")
+  public ResponseEntity<CodecRef> alarmFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().alarmFormat(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/alarm/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reserveAlarm(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, AlarmChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/alarm/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> alarmOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().alarmOrigins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/alarm/release", consumes="application/json")
+  public ResponseEntity<Receipt> releaseAlarm(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().releaseAlarm(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/advance", consumes="application/json")
+  public ResponseEntity<MeterChannel.Result> advanceMeter(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, MeterChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().events().advance(start, local));
+    } catch (Exception error) {
+      // 整机联验只保留错误类型和内部失败位置。输入、会话凭据和异常正文不得写入日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("METER_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
+  }
+
+  @PostMapping(path="/meter/format", consumes="application/json")
+  public ResponseEntity<CodecRef> meterFormat(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().meterFormat(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/reserve", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> reserveMeter(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().reserve(readAsync(request, MeterChannel.Reserve.class)));
+  }
+
+  @PostMapping(path="/meter/origins", consumes="application/json")
+  public ResponseEntity<EventChannel.Prepared> meterOrigins(HttpServletRequest request) throws IOException {
+    return reply(200, session().events().meterOrigins(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/meter/release", consumes="application/json")
+  public ResponseEntity<Receipt> releaseMeter(HttpServletRequest request) throws Exception {
+    return reply(200, session().events().releaseMeter(readAsync(request, EventChannel.Key.class)));
+  }
+
+  @PostMapping(path="/runtime/observe", consumes="application/json")
+  public ResponseEntity<?> observe(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    return reply(200, session().observe(start));
+  }
+
+  @PostMapping(path="/runtime/advance", consumes="application/json")
+  public ResponseEntity<?> advance(HttpServletRequest request) throws Exception {
+    var start = readAsync(request, io.gewu.platform.plan.SamplingChannel.Start.class);
+    var local = channel.orElseThrow(() -> new ProtocolFailure("WORKER_CHANNEL_DISABLED", 409));
+    try {
+      return reply(200, session().advance(start, local));
+    } catch (Exception error) {
+      // 仅记录内部失败位置，来源原文、包信息、授权与客户端异常消息不得进入运行日志。
+      var frame = Arrays.stream(error.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
+          .findFirst().map(StackTraceElement::toString).orElse("transport");
+      org.slf4j.LoggerFactory.getLogger(PreparationController.class)
+          .warn("SAMPLING_CHANNEL_STOPPED {} {}", error.getClass().getSimpleName(), frame);
+      throw error;
+    }
+  }
+
+  @PostMapping(path="/runtime/format", consumes="application/json")
+  public ResponseEntity<CodecRef> format(HttpServletRequest request) throws IOException {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().format(key));
+  }
+
+  @PostMapping(path="/runtime/reserve", consumes="application/json")
+  public ResponseEntity<Prepared> reserve(HttpServletRequest request) throws Exception {
+    var reservation = readAsync(request, Reserve.class);
+    return reply(200, session().reserve(reservation));
+  }
+
+  @PostMapping(path="/runtime/origins", consumes="application/json")
+  public ResponseEntity<Prepared> origins(HttpServletRequest request) throws IOException {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().origins(key));
+  }
+
+  @PostMapping(path="/runtime/release", consumes="application/json")
+  public ResponseEntity<Receipt> release(HttpServletRequest request) throws Exception {
+    var key = readAsync(request, Key.class);
+    return reply(200, session().release(key));
   }
 
   @PostMapping(path="/sampling-activations", consumes="application/json")
@@ -244,6 +413,8 @@ public final class PreparationController {
     if (error instanceof IllegalArgumentException || error instanceof JacksonException)
       return reply(400,Map.of("code","WORKER_REQUEST_INVALID"));
     if (error instanceof IllegalStateException && error.getMessage()!=null && Set.of("WORKER_COMMAND_CONFLICT","WORKER_SESSION_CHANGED",
+        "WORKER_RUNTIME_CAPACITY","WORKER_RUNTIME_REQUIRED","WORKER_RUNTIME_RELEASED",
+        "INCOMPLETE_RESTORE_GROUP","RECOVERY_BASE_MISMATCH",
         "WORKER_COMMAND_CAPACITY","WORKER_OPERATORS_NOT_PREPARED","WORKER_ROUND_TARGET_MISMATCH","WORKER_ROUND_CONFLICT",
         "WORKER_PACKAGE_CAPABILITY_UNSUPPORTED","WORKER_STAGE_PREPARATION_PROFILE_UNSUPPORTED",
         "WORKER_TIME_COPY_TARGET_MISMATCH","WORKER_TIME_COPY_FRONTIER_CHANGED","WORKER_TIME_COPY_CAPACITY",

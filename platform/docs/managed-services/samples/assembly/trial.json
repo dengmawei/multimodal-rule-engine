@@ -1,0 +1,96 @@
+{
+  "round": "e40d13faffb2",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "minio": {
+    "prefix": "packages-e40d13faffb2/",
+    "readback": true,
+    "accessDenied": 2
+  },
+  "approvedSource": {
+    "groupRevision": "2",
+    "snapshotRevision": "1",
+    "bindingDigest": "sha256:4b2c570b1f3b7cc94b4446a2f7b8e2afd78c13d42db4e8f8031915bd7ee8cd9e"
+  },
+  "window": {
+    "graph": "a448f4c2-7747-458e-b0fc-5b41ded35436",
+    "revision": "1",
+    "pins": {
+      "window-reading": {
+        "packageDigest": "sha256:18b7ab96f297b1d8cfaad45e69d0a1f3924b9a75c25d023c1ef2181f436c8bad",
+        "catalogGeneration": "2"
+      },
+      "window-statistics": {
+        "packageDigest": "sha256:f203301859c0678c3e26a3ed1e9379181817524a250addfa173de9c015e1fb01",
+        "catalogGeneration": "2"
+      },
+      "same-window": {
+        "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+        "catalogGeneration": "2"
+      }
+    },
+    "binding": "sha256:4b2c570b1f3b7cc94b4446a2f7b8e2afd78c13d42db4e8f8031915bd7ee8cd9e",
+    "snapshot": {
+      "contentDigest": "sha256:0df3945bed1a55539e76571722c55cadb60e893c5bda7e44c2b2f1b17958cc8e",
+      "groupId": "G1",
+      "revision": "1",
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2"
+    },
+    "scopeFile": "c8fbde343fd1a25968720a7991f725fae48b055e418d57ba64ded381b5040774.json",
+    "formal": false
+  },
+  "trial": {
+    "report": {
+      "trial": {
+        "request": {
+          "action": "TRIAL",
+          "base": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "graphId": "a448f4c2-7747-458e-b0fc-5b41ded35436",
+            "graphRevision": "1"
+          },
+          "requestId": "isolated"
+        },
+        "plan": {
+          "graph": {
+            "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+            "graphId": "a448f4c2-7747-458e-b0fc-5b41ded35436",
+            "graphRevision": "1"
+          },
+          "planFingerprint": "sha256:2d808499986bc7d7e940cf10445d647ab3ae3a6a8fdebd4a8ac346aef8a870e3",
+          "packageDigest": "sha256:dcfdff63d7b28973c8956d39b66e6a252291aa2ced3e4129d20c8d2af65bd4fb",
+          "resourceSnapshotId": "sha256:0df3945bed1a55539e76571722c55cadb60e893c5bda7e44c2b2f1b17958cc8e"
+        },
+        "sampleVersion": "unit-temperature-late-reading",
+        "clockScriptId": "restart",
+        "expectationId": "handbook",
+        "outputMode": "ISOLATED"
+      },
+      "reportId": "33c10a3d-63e1-4276-b10a-29ce3d48fe17",
+      "actualOutputId": "sha256:9f72d9a6638f88b7861e8fe97d69903ac0a2997ccac6e20b7a3b12800aab5a82",
+      "passed": true
+    },
+    "script": "04a8526b6bf23fafec5073fe8e4ec470c8a9e3f4d51ab01965cad466ec4e5fa5",
+    "formal": false
+  }
+}

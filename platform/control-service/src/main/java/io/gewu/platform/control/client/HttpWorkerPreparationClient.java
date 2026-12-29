@@ -1,11 +1,17 @@
 package io.gewu.platform.control.client;
 
+import io.gewu.platform.plan.EventChannel;
+import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.MeterChannel;
+
 import io.gewu.platform.plan.BackupObservation;
 import io.gewu.platform.plan.SamplingTransfer;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.application.WorkerPreparationAuthority;
+import io.gewu.platform.control.application.SamplingRuntimeWire;
+import io.gewu.platform.contracts.CodecRef;
 import io.gewu.platform.plan.InitialUnitPreparation;
 import io.gewu.platform.plan.ExecutionFrame;
 import io.gewu.platform.plan.TimeExecutionWork;
@@ -51,6 +57,85 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
 
   public IdentityProof identity() {
     return exchange("GET","/internal/worker/identity","",IdentityProof.class);
+  }
+
+  private String eventPath(EventChannel.Key key, String action) {
+    if (io.gewu.platform.plan.MeterPlan.uses(key.command().plan())) return "/internal/worker/meter/" + action;
+    return (io.gewu.platform.plan.AlarmPlan.uses(key.command().plan())
+        ? "/internal/worker/alarm/" : "/internal/worker/event/") + action;
+  }
+
+  @Override public EventChannel.Prepared reserve(MeterChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/meter/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public MeterChannel.Result advance(MeterChannel.Start start) {
+    return exchange("POST", "/internal/worker/meter/advance", WorkerPreparationCodec.write(start),
+        MeterChannel.Result.class);
+  }
+
+  @Override public EventChannel.Prepared reserve(AlarmChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/alarm/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public AlarmChannel.Result advance(AlarmChannel.Start start) {
+    return exchange("POST", "/internal/worker/alarm/advance", WorkerPreparationCodec.write(start),
+        AlarmChannel.Result.class);
+  }
+
+  @Override public CodecRef format(EventChannel.Key key) {
+    return exchange("POST", eventPath(key, "format"), WorkerPreparationCodec.write(key), CodecRef.class);
+  }
+
+  @Override public EventChannel.Prepared reserve(EventChannel.Reserve request) {
+    return exchange("POST", "/internal/worker/event/reserve", WorkerPreparationCodec.write(request),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public EventChannel.Prepared origins(EventChannel.Key key) {
+    return exchange("POST", eventPath(key, "origins"), WorkerPreparationCodec.write(key),
+        EventChannel.Prepared.class);
+  }
+
+  @Override public Receipt release(EventChannel.Key key) {
+    return proof(exchange("POST", eventPath(key, "release"), WorkerPreparationCodec.write(key),
+        Receipt.class), key.command());
+  }
+
+  @Override public EventChannel.Result advance(EventChannel.Start start) {
+    return exchange("POST", "/internal/worker/event/advance", WorkerPreparationCodec.write(start),
+        EventChannel.Result.class);
+  }
+
+  @Override public io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {
+    return exchange("POST", "/internal/worker/runtime/observe", WorkerPreparationCodec.write(start),
+        io.gewu.platform.plan.SamplingChannel.Snapshot.class);
+  }
+
+  @Override public io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
+    return exchange("POST", "/internal/worker/runtime/advance", WorkerPreparationCodec.write(start),
+        io.gewu.platform.plan.SamplingChannel.Result.class);
+  }
+
+  @Override public CodecRef format(SamplingRuntimeWire.Key key) {
+    return exchange("POST", "/internal/worker/runtime/format", WorkerPreparationCodec.write(key), CodecRef.class);
+  }
+
+  @Override public SamplingRuntimeWire.Prepared reserve(SamplingRuntimeWire.Reserve request) {
+    return exchange("POST", "/internal/worker/runtime/reserve", WorkerPreparationCodec.write(request),
+        SamplingRuntimeWire.Prepared.class);
+  }
+
+  @Override public SamplingRuntimeWire.Prepared origins(SamplingRuntimeWire.Key key) {
+    return exchange("POST", "/internal/worker/runtime/origins", WorkerPreparationCodec.write(key),
+        SamplingRuntimeWire.Prepared.class);
+  }
+
+  @Override public Receipt release(SamplingRuntimeWire.Key key) {
+    return proof(exchange("POST", "/internal/worker/runtime/release", WorkerPreparationCodec.write(key),
+        Receipt.class), key.command());
   }
 
   @Override public io.gewu.platform.plan.SamplingActivation.Ack activate(io.gewu.platform.plan.SamplingActivation request) {
@@ -168,7 +253,9 @@ public final class HttpWorkerPreparationClient implements WorkerPreparationAutho
           "Accept", "application/json", "Content-Type", "application/json");
       // 同一 Worker 会话的命令必须投递到明确地址，任何失联都由控制面按原会话判断。
       int limit = type == SampleRound.Result.class ? SampleRound.MAX_REQUEST_BYTES
-          : type == ExecutionFrame.class || type == TimeDataBatch.Result.class || type == StartFrame.class
+          : type == SamplingRuntimeWire.Prepared.class || type == io.gewu.platform.plan.SamplingChannel.Result.class
+              || type == ExecutionFrame.class
+              || type == TimeDataBatch.Result.class || type == StartFrame.class
               || type == Outcome.class || type == EndFrame.class || type == TimerFrame.class
           ? WorkerPreparationCodec.MAX_BYTES : 65536;
       response = client.send(method, origin.resolve(path), headers, body, timeout, limit);

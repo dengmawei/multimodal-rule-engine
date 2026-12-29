@@ -1,0 +1,128 @@
+{
+  "round": "2b3da8398ef5",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "minio": {
+    "prefix": "packages-2b3da8398ef5/",
+    "readback": true,
+    "accessDenied": 2
+  },
+  "installed": {
+    "packages": {
+      "named-condition": {
+        "packageDigest": "sha256:d4d70c753b9fbe597a5ec6efaa1745fc7b2e3334eb5607d9b84114ab7bc00d75",
+        "catalogGeneration": "2"
+      },
+      "sustained-alarm": {
+        "packageDigest": "sha256:736ca4ef64ba0e7ad5ff1a89d056995f29f51ace1bdb23e2f69b1834b1f4a4c2",
+        "catalogGeneration": "2"
+      },
+      "alarm-event-mapping": {
+        "packageDigest": "sha256:1d6fda173cf7f4232f6482b820ed0c9d00ca6a5b17817c3ac1d90efc3174111d",
+        "catalogGeneration": "2"
+      },
+      "event-count": {
+        "packageDigest": "sha256:3907cce89b5abc3b0ff137cedf626dad7ed18e13272685cebcb087cd99fb0b08",
+        "catalogGeneration": "2"
+      },
+      "gewu-meter-delta": {
+        "packageDigest": "sha256:1f242461c7d93dbdbbdbcf945e6ab5ba99fa2250315f901aaa70f85b7ab06f27",
+        "catalogGeneration": "2"
+      },
+      "gewu-interval-report": {
+        "packageDigest": "sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af",
+        "catalogGeneration": "2"
+      }
+    }
+  },
+  "assets": {
+    "stream": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "sourceInstanceId": "kafka.zIUjTBCsQnicWawZ0MMp2w.24UftqamR-6P8mgZNrtqcQ",
+      "streamId": "line",
+      "streamRevision": "1",
+      "parserRevision": "1"
+    },
+    "scope": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "kind": "METERING_SCOPE",
+      "resourceId": "workshop",
+      "version": "1"
+    },
+    "calendar": {
+      "spaceId": "space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2",
+      "resourceId": "line",
+      "publishedVersion": "3",
+      "origin": "ASSET_INHERITED"
+    },
+    "objects": [
+      "P1",
+      "P2"
+    ]
+  },
+  "ALARM": {
+    "graph": "efd9b10c-9ba0-4358-aad1-20d03491f703",
+    "revision": "1",
+    "status": "BLOCKED",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "binding": "sha256:5bb71c252410ee7009c6c2570eb166335796288078394d368ac606d1f54835e7",
+    "diagnostics": [
+      "MANAGED_COMBINATION_MISSING",
+      "TRUSTED_PROGRESS_REQUIRED"
+    ],
+    "clocks": {
+      "count": "EVENT_TIME",
+      "mapping": "EVENT_TIME",
+      "sustained-alarm": "EVENT_TIME"
+    },
+    "periods": 0,
+    "publication": "GRAPH_PLAN_NOT_VALID",
+    "formal": false
+  },
+  "METER": {
+    "graph": "77854c52-9182-4ee8-a432-04623f78d009",
+    "revision": "1",
+    "status": "BLOCKED",
+    "members": [
+      "P1",
+      "P2"
+    ],
+    "binding": "sha256:c33096aaec1645f03e665db42a21413f62e01afabc169706c91836d40244e993",
+    "diagnostics": [
+      "MANAGED_COMBINATION_MISSING",
+      "RELIABLE_CUTOFF_REQUIRED",
+      "TRUSTED_PROGRESS_REQUIRED"
+    ],
+    "clocks": {
+      "day": "RUNTIME_CLOCK",
+      "delta": "EVENT_TIME",
+      "shift": "RUNTIME_CLOCK"
+    },
+    "periods": 6,
+    "publication": "GRAPH_PLAN_NOT_VALID",
+    "formal": false
+  }
+}

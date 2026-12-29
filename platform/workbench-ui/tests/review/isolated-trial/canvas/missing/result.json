@@ -1,0 +1,121 @@
+{
+  "name": "missing",
+  "chrome": "159.0.8154.113",
+  "created": {
+    "graphId": "adffdf38-dce5-4651-b988-e1fa96135ad4",
+    "requestId": "c958bad9-a0e4-4d09-a1ab-4257bdb51645",
+    "resultRevision": "0"
+  },
+  "receipt": {
+    "operationId": "8f9b805e-4bae-4e83-8e22-2cb7d19a5fb2",
+    "saveId": "fcde6522-f45b-44a4-942b-dd5bd7d87bb9",
+    "graphId": "adffdf38-dce5-4651-b988-e1fa96135ad4",
+    "expectedRevision": "0",
+    "phase": "COMMITTED",
+    "reason": null,
+    "waitingCode": null,
+    "resultRevision": "1",
+    "analysisState": "PARTIAL"
+  },
+  "graph": {
+    "edges": [
+      {
+        "edgeId": "equal.in",
+        "from": {
+          "nodeId": "window",
+          "portId": "out"
+        },
+        "to": {
+          "nodeId": "equal",
+          "portId": "in"
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"field\":\"temperature\",\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+        "nodeId": "window",
+        "operatorType": "gewu.industrial.window-statistics",
+        "packageDigest": "sha256:8d74d42ff3a7e6dd03e865bf19fb45dfddc34574b164de87880e92aaa2cfbe6c"
+      },
+      {
+        "catalogGeneration": "1",
+        "configJson": "{\"field\":\"temperature\",\"observedFromMillis\":0,\"policy\":\"TIMELY\",\"relation\":\"unit-members\",\"window\":{\"alignment\":\"FIXED\",\"endMillis\":\"10000\",\"metric\":\"HELD\",\"startMillis\":\"0\",\"timeSource\":\"SAMPLE\",\"unit\":\"℃\"}}",
+        "nodeId": "equal",
+        "operatorType": "gewu.industrial.same-window",
+        "packageDigest": "sha256:318d9a873108ef08a4d326b44090852996655e0bd38a2d6e8c01d20856244e01"
+      }
+    ],
+    "terminals": []
+  },
+  "status": "PARTIAL",
+  "readbackMatched": true,
+  "oldRevision": 409,
+  "located": "window.in",
+  "localChangeInvalidated": false,
+  "revocationChecked": false,
+  "calls": [
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/scenario-forms",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/scenario-forms",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/saves",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graph-directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/revisions/1",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/plan-preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/workbench/spaces/plant/graphs/adffdf38-dce5-4651-b988-e1fa96135ad4/revisions/1/isolated-trial-plan",
+      "method": "GET",
+      "status": 409
+    }
+  ],
+  "runs": []
+}

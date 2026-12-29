@@ -36,6 +36,7 @@ import GraphNodeConfig from './GraphNodeConfig.vue';
 import {defineAsyncComponent} from 'vue';
 import {operatorType as outputType} from '../graph/outputs/output-model.js';
 const CanvasOutputs=defineAsyncComponent(()=>import('../graph/outputs/CanvasOutputs.vue'));
+const CanvasTrial=defineAsyncComponent(()=>import('../preview/CanvasTrial.vue'));
 const AlarmPanel=defineAsyncComponent(()=>import('../graph/alarm/AlarmPanel.vue'));
 const ScenarioOutputs=defineAsyncComponent(()=>import('../graph/outputs/ScenarioOutputs.vue'));
 const PressureBatch=defineAsyncComponent(()=>import('../graph/batch/PressureBatch.vue'));
@@ -1033,6 +1034,8 @@ onBeforeUnmount(()=>editor.discardPreview());
     <ScenarioForm v-if="draft&&(!graph.nodes.length||draft.editor.scenarioPlan)" :key="draft.graphId"
       :state="state" :api="api" :packages="packages" :writable="writable" :busy="scenarioBusy||state.analyzing"
       @generate="scenarioChange" @policy="windowPolicy" @patch="scenarioChange(null,$event)" @locate="locate"/>
+    <CanvasTrial v-if="draft?.editor.scenarioPlan?.selection.kind==='WINDOW'" v-show="view==='trial'"
+      :key="draft.graphId" :space="space" :state="state" :client="client" :active="active&&writable" @locate="locate"/>
     <ScenarioOutputs v-if="active&&view==='output'&&draft?.editor.scenarioPlan"
       :key="JSON.stringify([space,draft.graphId,draft.revision,draft.editor.scenarioPlan.editSequence])"
       :draft="draft" :api="api" :analysis="currentAnalysis" :scenario="state.scenario"

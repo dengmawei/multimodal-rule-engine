@@ -1,0 +1,32 @@
+{
+  "serviceCandidate": "5ac1f00d3d2e5f9ca3bfc8c5441d2bcdbbb8b0da",
+  "jars": {
+    "control-service/target/control-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "29d23ceb5354a45e45c94587e81538ef04dc0a616dfca79e2cd10db20ed4e769",
+      "bytes": 105174683
+    },
+    "workbench-service/target/workbench-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "12215a4a4cf04a7c5e8164adf3c9a44a939883d86a3fd70e8a0fd35aa23150dd",
+      "bytes": 65089475
+    },
+    "worker-service/target/worker-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "09ca3aa78d98a423c333991f18681f061355282a3ec9cce6ac60082014d436b0",
+      "bytes": 79857488
+    },
+    "package-service/target/package-service-0.1.0-SNAPSHOT.jar": {
+      "sha256": "56b5f85883f91bf27dda34b053143defd3b1e7ef7c914a802998576ae0eab0d6",
+      "bytes": 74038397
+    }
+  },
+  "configSha256": {
+    "control-service/src/main/resources/application.properties": "3adb60da25c6854091bfdb3f840bda93fcad7f9034ddcdb3956149e851c05feb",
+    "config-examples/nacos/control-service.properties.example": "f020253d2a327ed6b8e72a226cfc397fcc0dbde4e60ff4fce2c390d7d80bab74",
+    "workbench-service/src/main/resources/application.properties": "8f303aca0d542145e53be2de36618657eac90efed332b1d6d517626fbf814c7b",
+    "config-examples/nacos/workbench-service.properties.example": "2694befe6ce86309fb205c68949e683bd8fefa252dc111d5a6e6a115f54b0eab",
+    "worker-service/src/main/resources/application.properties": "f00437a5392566356ef18abcddf14cf18e95f52e907d2987575638931230d89b",
+    "config-examples/nacos/worker-service.properties.example": "512cc268891be8053e0cb2570b5d557534f46e0b99332a4bc1c7d7bbea861d52",
+    "package-service/src/main/resources/application.properties": "7562aef4819691884bf053c67cb64ec3f8645d2c0916a99ffab65b89563601df",
+    "config-examples/nacos/package-service.properties.example": "b65b8227f1f4cf8af2bbde05e95c370fac74b6c62232f22f3e1a552e1c8c20f6",
+    "control-service/src/main/resources/db/migration/V047__managed_partition_authority.sql": "eb64129630ad686f5f80e173c292f073d729e8d20bfee4d4abed919afde77ba8"
+  }
+}

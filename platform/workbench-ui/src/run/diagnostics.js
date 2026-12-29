@@ -1,6 +1,8 @@
 import {identity,revision} from '../preview/wire-values.js';
+import {checkContinuity,continuityLimit} from './continuity.js';
 
 export const causes = {
+  MANAGED_INTERRUPTED:'受管计算已中断',
   MISSING:'缺少成员', PENDING:'等待发布', UNKNOWN:'回执待确认', FAILED:'执行失败',
   REJECTED:'目标拒绝', CONFLICT:'回执冲突',
   BACKPRESSURE:'阶段积压', UNCONFIRMED:'提交待核实', GAP:'恢复材料不足'
@@ -32,16 +34,31 @@ export function transferPrior(row){
 }
 
 export function transferable(row,action){
+  if(row&&Object.hasOwn(row,'managedTransfer'))return false;
   const report=row?.[action];
   return row?.instance==='RUNNING'&&Array.isArray(row.actions)&&row.actions.includes(action)
     &&report?.from===(row.version??row.run?.version)&&!!report?.to&&report.from!==report.to
     &&(action!=='ACTIVATE'||report.to===(row.latestVersion??row.published?.version))
     &&Array.isArray(report.affected)&&!report.affected.length&&!!row.transfer
+    &&!continuityLimit(row,action)
+    &&row.commit!=='UNCONFIRMED'&&!row.frames?.some(f=>f.state==='UNCONFIRMED')
     &&(action!=='ROLLBACK'||!rollbackLimit(row))
     // 旧观测只支持单切点，必须由服务明确声明整组回执才开放多分区命令。
     &&(!row.transfer.partitions||row.transfer.partitions.length===1||row.transfer.partitionReceipt===true);
 }
 const partitionKey=p=>JSON.stringify([identity(p.stageId),identity(p.partitionId)]);
+// 回执是接管进度下界。读副本滞后时不可把旧版、旧代次或任一分区的旧位置当作回退结果。
+export function reachedCutover(row,cutover){
+  if(!cutover)return true;
+  if(!row||revision(row.controlRevision)<revision(cutover.revision)||
+    revision(row.ownerEpoch)<=revision(cutover.ownerEpoch))return false;
+  if(row.controlRevision===cutover.revision&&(row.version??row.run?.version)!==cutover.version)return false;
+  const heads=new Map(row.transfer?.partitions?.map(p=>[partitionKey(p),p.nextPosition]));
+  return heads.size===cutover.partitions.length&&cutover.partitions.every(p=>{
+    const next=heads.get(partitionKey(p));
+    return next!=null&&revision(next)>=revision(p.nextPosition);
+  });
+}
 function checkProgress(parts,previous){
   unique(parts,partitionKey);
   requireValid(parts.length>0);
@@ -74,9 +91,11 @@ export function checkTransfer(row,previous){
     requireValid(Array.isArray(report.affected)&&Array.isArray(report.differences)
       &&report.differences.every(v=>typeof v==='string'));
     report.affected.forEach(identity);
+    checkContinuity(row,report);
   }
   if(!row.transfer)return;
   const {partitions,segments,deliveries,commitSeq,nextPosition}=row.transfer;
+  if(row.transfer.partitionReceipt===true)requireValid(Array.isArray(partitions));
   if(deliveries!=null)checkResponsibilities(deliveries);
   if(partitions!=null)checkProgress(partitions,previous?.transfer?.partitions);
   else requireValid(!previous?.transfer?.partitions);
@@ -118,6 +137,7 @@ export function checkTransfer(row,previous){
   }
 }
 const labels = {
+  INTERRUPTED:'计算已中断',
   STALE:'观测过期', UNOBSERVED:'未观测', BLOCKED:'已阻断', RUNNING:'运行中', PAUSED:'已暂停', STOPPED:'已停止', FAILED:'执行失败', READY:'就绪',
   VALID:'有效', EXPIRED:'到期', RECOVERED:'已恢复', MISSING:'缺少成员', WAITING:'等待中',
   INVALIDATED:'明确失效', WAITING_PERIOD:'等待周期',
@@ -220,7 +240,15 @@ export function checkProjection(space,data,previous) {
     revision(row.ownerEpoch);
     revision(row.controlRevision);
     requireValid(Array.isArray(row.actions) && Array.isArray(row.changes) && row.changes.every(c=>typeof c==='string'));
+    if(row.cause==='MANAGED_INTERRUPTED'||row.managedRevision!=null){
+      // 受管修订与父级命令修订独立。中断行不得携带旧帧、旧曲线或继续计算的动作。
+      requireValid(row.cause==='MANAGED_INTERRUPTED'&&row.calculation==='INTERRUPTED'&&
+        revision(row.managedRevision)>0n&&row.actions.every(a=>a==='STOP')&&
+        !row.eventExpired&&!row.history.length&&!row.frames.length&&!row.stageCurve);
+    }
     const old=previous?.items.find(item=>keyOf(item)===keyOf(row));
+    if(old?.runScope===row.runScope&&Object.hasOwn(old,'managedTransfer'))
+      requireValid(Object.hasOwn(row,'managedTransfer'));
     checkTransfer(row,old?.runScope===row.runScope?old:null);
     checkSample(row);
     requireValid(Date.parse(row.observedAt)<=Date.parse(data.observedAt));
@@ -320,6 +348,8 @@ export class RunApi {
               &&/^sha256:[0-9a-f]{64}$/.test(cut.frameDigest));
           }
           return {requestId:intent.requestId,phase:receipt.phase,
+            cutover:{revision:receipt.revision,version:receipt.effectiveVersion,ownerEpoch:intent.ownerEpoch,
+              partitions:cuts.map(p=>pick(p,['stageId','partitionId','nextPosition']))},
             message:'已确认交接到 '+receipt.effectiveVersion+'，共 '+cuts.length+' 个分区。请核对最新提交头。'};
         }
         revision(receipt.nextPosition);
@@ -346,12 +376,13 @@ export class RunApi {
 }
 
 export function intentFor(row,action,requestId) {
+  requireValid(!Object.hasOwn(row,'managedTransfer'));
   requireValid(Object.hasOwn(actions,action) && row.actions.includes(action));
   return Object.freeze({...pick(row,['operationId','runScope','version','ownerEpoch','controlRevision']),
     action,requestId:identity(requestId)});
 }
 export function permits(row,intent) {
-  return !!row && row.actions.includes(intent.action) &&
+  return !!row && !Object.hasOwn(row,'managedTransfer') && row.actions.includes(intent.action) &&
     (!Object.hasOwn(transfers,intent.action)||transferable(row,intent.action)) && matches(row,
     pick(intent,['operationId','runScope','version','ownerEpoch','controlRevision']));
 }

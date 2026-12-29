@@ -1,0 +1,186 @@
+{
+  "revoked": {
+    "result": "INTERRUPTED",
+    "blocked": "RUN_PREPARATION_REQUIRED",
+    "original": "START"
+  },
+  "decision": {
+    "requestId": "revoke",
+    "operation": "REVOKE",
+    "requestedRevision": "1",
+    "requestedVersion": null,
+    "result": "INTERRUPTED",
+    "atDecision": {
+      "revision": "2",
+      "activeVersion": "V1",
+      "interrupted": true,
+      "origins": [
+        {
+          "stage": "stage-ff683837f93a6d9da452699fb19e51a5d6a9590915b1a3502891af6db9ebabc6",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "stage-c1bd3268411f54b7812f097464bd171b3ef4f936c6dea801dd82800d65397bc4",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "stage-b74eb2a649d6ba77a1c883f34eae468d4b1bfae7e769e9c46484265ff5f75db1",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "stage-9e971d21953fad8006fe6e80f6a5bd71e4447b6f05792a5ef6c989b1da5df736",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        },
+        {
+          "stage": "stage-56db4fc0037599c7e76f4b15de5a73d999c76e94f69ae57e671e347453ce9b68",
+          "partition": "p0",
+          "epoch": "1",
+          "inheritedSequence": "0",
+          "activeAlarms": [],
+          "openWindows": [],
+          "pendingDelivery": false,
+          "pendingHandoff": false
+        }
+      ],
+      "allowedOperations": []
+    }
+  },
+  "script": [
+    [
+      "GET",
+      "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/b0e32f05-a96e-401c-abb6-ee713f72f64c/revisions/1/scenario-publication",
+      403
+    ],
+    [
+      "GET",
+      "/api/workbench/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/graphs/b0e32f05-a96e-401c-abb6-ee713f72f64c/revisions/1/scenario-publication",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/commands",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/commands/publish",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/commands",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/commands/start",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/runtime-plan",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/point-rules/b0e32f05-a96e-401c-abb6-ee713f72f64c/runtime-plan",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/channel",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/channel",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/prepare",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/targets/A/bindings/7/effects/effect-674c5d0cc24087a4980c3b02cae39a23a6115746db218c0fc5999ab687ad9a1f/attempts/attempt-94e75d97ae9f9088732773353d02c9424a7654c2b60815e0add337e3dfac48f5",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/targets/dp/bindings/7/effects/effect-7b2012005ed50f77432fcd3aa820237010e61ee95fb87410cdfbe03ef2195c22/attempts/attempt-566c18800a4008d79cdbf9f3f352ef4aac867645d859da3dff76c15527ab77c1",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/revoke",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/revoke",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/commands/prepare",
+      200
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/stage-planner-v1/managed-runs/run-b5a5c308-61aa-4ec7-87b1-c43e6873ef1b/channel",
+      409
+    ]
+  ],
+  "unchangedPuts": 2,
+  "controlRestarted": true
+}

@@ -1,6 +1,9 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.plan.SamplingTransfer;
+import io.gewu.platform.plan.EventChannel;
+import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.MeterChannel;
 import io.gewu.platform.plan.RunDiagnostics;
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.WorkerPreparation.*;
@@ -11,6 +14,52 @@ import io.gewu.platform.plan.TimeDataBatch;
 import io.gewu.platform.plan.StrictAsyncWork.*;
 
 public interface WorkerPreparationAuthority {
+  default EventChannel.Prepared reserve(MeterChannel.Reserve request) {
+    throw new UnsupportedOperationException("METER_RUNTIME_DISABLED");
+  }
+  default MeterChannel.Result advance(MeterChannel.Start start) {
+    throw new UnsupportedOperationException("METER_RUNTIME_DISABLED");
+  }
+
+  default EventChannel.Prepared reserve(AlarmChannel.Reserve request) {
+    throw new UnsupportedOperationException("ALARM_RUNTIME_DISABLED");
+  }
+  default AlarmChannel.Result advance(AlarmChannel.Start start) {
+    throw new UnsupportedOperationException("ALARM_RUNTIME_DISABLED");
+  }
+  default io.gewu.platform.contracts.CodecRef format(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Prepared reserve(EventChannel.Reserve request) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Prepared origins(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default Receipt release(EventChannel.Key key) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default EventChannel.Result advance(EventChannel.Start start) {
+    throw new UnsupportedOperationException("EVENT_RUNTIME_DISABLED");
+  }
+  default io.gewu.platform.plan.SamplingChannel.Snapshot observe(io.gewu.platform.plan.SamplingChannel.Start start) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
+  }
+  default io.gewu.platform.plan.SamplingChannel.Result advance(io.gewu.platform.plan.SamplingChannel.Start start) {
+    throw new UnsupportedOperationException("SAMPLING_CHANNEL_DISABLED");
+  }
+  default io.gewu.platform.contracts.CodecRef format(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default SamplingRuntimeWire.Prepared reserve(SamplingRuntimeWire.Reserve request) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default SamplingRuntimeWire.Prepared origins(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
+  default Receipt release(SamplingRuntimeWire.Key key) {
+    throw new UnsupportedOperationException("WORKER_RUNTIME_DISABLED");
+  }
   IdentityProof identity();
   default PointAdmission.Host pointHost() {
     throw new io.gewu.platform.control.domain.RunStartException("WORKER_EVIDENCE_UNAVAILABLE", 503);

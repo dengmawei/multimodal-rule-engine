@@ -18,10 +18,18 @@ final class PackageTestSupport {
   static final String PREFIX = "io.gewu.examples.change.";
 
   static Path assemble(boolean meter) throws IOException {
-    String slug = meter ? "meter-delta" : "time-change";
-    String entry = meter ? "MeterDelta" : "TimeChange";
-    String title = meter ? "表计差值" : "时序变化";
-    String summary = meter ? "仅接累计表底。核对方向和倍率责任，回绕须有成对依据，缺口保留未知。"
+    return assemble(meter, false);
+  }
+
+  static Path assembleSource() throws IOException {
+    return assemble(false, true);
+  }
+
+  private static Path assemble(boolean meter, boolean source) throws IOException {
+    String slug = source ? "counter-source" : meter ? "meter-delta" : "time-change";
+    String entry = source ? "CounterSource" : meter ? "MeterDelta" : "TimeChange";
+    String title = source ? "表底原件" : meter ? "表计差值" : "时序变化";
+    String summary = source ? "核对授权来源、原采样和表计连续性凭据，不接受外部连接参数。" : meter ? "仅接累计表底。核对方向和倍率责任，回绕须有成对依据，缺口保留未知。"
         : "只比较同字段相邻实测，按实际间隔计算带符号差值和每分钟变化速率。";
     String type = "gewu.industrial." + slug;
     String manifest = """
@@ -31,13 +39,15 @@ final class PackageTestSupport {
           "configSchema":"schemas/config.schema.json",
           "compatibility":{"backendSdkMajor":1,"frontendBridgeMajor":1,"javaRelease":17,
                            "contractProfile":"wp01-candidate-1"},
-          "requiredCapabilities":["KEYED_STATE_V1"],"providedCapabilities":["PORT_DISCOVERY_V1","%s"],
+          "requiredCapabilities":[%s],"providedCapabilities":["PORT_DISCOVERY_V1"%s],
           "backend":{"mode":"java-plugin","entryJar":"backend/operator.jar",
-                     "plannerClass":"%s$Planner","factoryClass":"%s$Factory"},
+                     "plannerClass":"%s","factoryClass":"%s"},
           "frontend":{"mode":"iframe","entry":"frontend/index.html","previewContextProfile":"PACKAGE_PREVIEW_V1",
                       "requestedCapabilities":["config.validate"]}
         }
-        """.formatted(slug, type, title, TOKEN, PREFIX + entry, PREFIX + entry);
+        """.formatted(slug, type, title, source ? "" : "\"KEYED_STATE_V1\"",
+            source ? "" : ",\"" + TOKEN + "\"", PREFIX + entry + (source ? "" : "$Planner"),
+            PREFIX + entry + (source ? "" : "$Factory"));
     String schema = Files.readString(Path.of("package", slug + ".schema.json")).replace("\r\n", "\n");
     var form = new StringBuilder();
     JSON.readTree(schema).get("properties").properties().forEach(property -> {
@@ -56,6 +66,7 @@ final class PackageTestSupport {
     try (var files = Files.list(Path.of("target/classes", folder))) {
       var included = new HashSet<>(List.of("Measurements", "ChangePlanner", "AdjacentMeasurements", entry));
       if (meter) included.add("MeterBinding");
+      if (source) included = new HashSet<>(List.of("Measurements", entry));
       for (var file : files.toList()) {
         String name = file.getFileName().toString();
         if (name.endsWith(".class") && included.contains(name.split("[.$]", 2)[0]))
@@ -73,6 +84,7 @@ final class PackageTestSupport {
         "frontend/config.css", frontend("config.css").getBytes(UTF_8)));
     var path = Files.createDirectories(Path.of("target/packages")).resolve("gewu-" + slug + "-1.0.0.zip");
     Files.write(path, archive);
+    if (source) Files.writeString(Path.of(path + ".digest"), PackageDigest.ofBytes(archive).value() + "\n");
     System.out.println(path + " " + PackageDigest.ofBytes(archive).value());
     return path;
   }

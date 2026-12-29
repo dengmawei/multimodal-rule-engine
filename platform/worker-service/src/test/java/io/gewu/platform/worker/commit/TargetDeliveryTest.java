@@ -157,8 +157,15 @@ class TargetDeliveryTest extends TargetFixture {
       var next = add(original, calculation("U02", "meter", b.target()));
       delivery.scan(original);
       delivery.scan(next);
+      var queued = delivery.observe(right);
+      assertEquals(original, queued.oldest().committed());
+      assertEquals(2, queued.status().backlog().items());
       slow.answer = UNKNOWN;
       delivery.poll(right, SEND).orElseThrow();
+      var unknown = delivery.observe(right);
+      assertEquals(queued.oldest(), unknown.oldest());
+      assertTrue(unknown.oldestMillis() >= queued.oldestMillis());
+      assertEquals(1, unknown.status().unknown());
       assertTrue(delivery.poll(right, SEND).isEmpty());
       assertEquals(new Usage(1, bytes), delivery.status(right).inFlight());
       assertEquals(1, reads);
@@ -171,7 +178,9 @@ class TargetDeliveryTest extends TargetFixture {
       assertEquals(List.of(b, b), slow.lookups);
       assertEquals(List.of(b), slow.writes);
       assertEquals(1, reads);
+      assertEquals(next, delivery.observe(right).oldest().committed());
       delivery.poll(right, SEND).orElseThrow();
+      assertNull(delivery.observe(right).oldest());
       var duplicate = add(next, calculation("U02", "meter", b.target()));
       reserve(delivery, duplicate);
       assertEquals(new Usage(0, 0), delivery.reserved().total());

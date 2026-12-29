@@ -10,6 +10,18 @@ gewu.strict-async.device-area-origin=
 
 # 均温准入必需，Nacos 声明本机已验证的算子能力，逗号分隔，如 KEYED_STATE_V1。默认空，无能力。
 gewu.worker-preparation.point-capabilities=
+# 独立运行时按 Nacos 实机准入配置容量，默认关闭且无预算。服务发现缺省时使用主机 control.origin。
+gewu.worker-runtime.enabled=false
+gewu.worker-runtime.control-service-id=
+gewu.worker-runtime.slots=0
+gewu.worker-runtime.state-bytes=0
+gewu.worker-runtime.timers=0
+gewu.worker-runtime.recovery-bytes=0
+# Nacos 有界接管默认关闭。仅在固定会话启用并授权后使用，Kafka 凭据取主机 channel.kafka-file。
+gewu.worker-runtime.channel-enabled=false
+# 开启时必填。Kafka 引导地址与经授权的目标 ID/修订/回环地址列表，令牌只读私有准备文件。
+gewu.worker-runtime.bootstrap-servers=
+gewu.worker-runtime.http-targets=
 
 # 原始 Kafka 备份不依赖规则或 Worker 准备。Nacos 默认关闭，启用需至少一个已启用的来源。
 gewu.raw-backup.enabled=false

@@ -2,6 +2,8 @@
 import {computed,nextTick,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {useWorkspace} from '../shell/workspace.js';
 import TransferReport from '../run/TransferReport.vue';
+import ReleaseReview from '../run/ReleaseReview.vue';
+import {preferences,releaseBlock,matchesDraft} from '../run/release-review.js';
 import {RunApi,label,transfers,transferable,transferPrior,intentFor} from '../run/diagnostics.js';
 import RuleCommand from '../run/RuleCommand.vue';
 import {useRuleCommands} from '../run/rule-commands.js';
@@ -14,18 +16,26 @@ const {signal,navigate}=useWorkspace();
 const api=new RunApi(props.api.client,props.api.space);
 const graph=props.draft.graphId;
 const data=shallowRef(null),panel=ref(null);
-const {current:pending,terminal,clear,prepare:stage,storageWarning}=useRuleCommands(
+const {current:pending,terminal,clear,prepare:stage,storageWarning,caughtUp}=useRuleCommands(
   api,()=>graph,()=>data.value?.operationId);
 const loading=ref(false),notice=ref('');
 const checking=ref(false),decision=shallowRef(null);
 let sequence=0,attempt=0;
+const preference=ref('BALANCED');
+const selected=computed(()=>data.value?.releaseReview?.choices.find(item=>item.preference===preference.value));
+const blocked=computed(()=>data.value?releaseBlock(data.value,selected.value,props.draft,props.fingerprint):'');
+const choice=computed(()=>matchesDraft(data.value?.releaseReview,selected.value,props.draft,props.fingerprint)
+  ?selected.value:null);
+// 偏好选择绑定已编译的完整计划，不在浏览器拼分区参数或修改保存稿。
+const candidate=computed(()=>choice.value?.review.data.candidate.planFingerprint??props.fingerprint);
 const same=computed(()=>data.value?.published?.graphRevision===props.draft.revision&&
-  data.value?.published?.planFingerprint===props.fingerprint);
-const publishable=computed(()=>props.pointReady&&props.fingerprint&&!props.dirty&&!same.value);
-const startable=computed(()=>data.value?.published&&['IDLE','STOPPED'].includes(data.value.instance));
+  data.value?.published?.planFingerprint===candidate.value);
+const publishable=computed(()=>props.pointReady&&props.fingerprint&&!props.dirty&&!same.value&&!blocked.value);
+const startable=computed(()=>data.value?.published&&['IDLE','STOPPED'].includes(data.value.instance)&&
+  (!data.value.releaseReview||data.value.releaseReview.actions.includes('START')));
 
 function eligible(action){
-  if(!props.active||!data.value||loading.value||signal.aborted)return false;
+  if(!props.active||!data.value||!caughtUp(data.value)||loading.value||signal.aborted)return false;
   if(action==='PUBLISH')return !!publishable.value;
   if(action==='START')return !!startable.value;
   return Object.hasOwn(transfers,action)&&transferable(data.value,action);
@@ -39,7 +49,7 @@ const canSubmit=computed(()=>{
   if(destination)return row[intent.action]?.to===destination&&row.operationId===intent.operationId&&
     row.ownerEpoch===intent.ownerEpoch&&row.run?.version===intent.version;
   if(intent.action==='PUBLISH')return intent.graphRevision===props.draft.revision&&
-    intent.planFingerprint===props.fingerprint;
+    intent.planFingerprint===candidate.value;
   return intent.graphRevision===row.published.graphRevision&&intent.planFingerprint===row.published.planFingerprint;
 });
 
@@ -77,8 +87,8 @@ async function prepare(action){
   }
   const version=publish?null:row.published;
   const input={graphId:graph,graphRevision:publish?props.draft.revision:version.graphRevision,
-    planFingerprint:publish?props.fingerprint:version.planFingerprint};
-  if(props.resultRule||publish||same.value){
+    planFingerprint:publish?candidate.value:version.planFingerprint};
+  if(props.resultRule||publish||same.value||row.releaseReview){
     const ticket=++attempt;
     checking.value=true;
     decision.value=null;
@@ -105,7 +115,7 @@ async function prepare(action){
   stage({intent,version,prior},()=>canSubmit.value);
 }
 watch(terminal,done=>{if(done)refresh();});
-watch(()=>[props.draft,props.fingerprint,props.pointReady,props.dirty],invalidate,{flush:'sync'});
+watch(()=>[props.draft,props.fingerprint,props.pointReady,props.dirty,preference.value],invalidate,{flush:'sync'});
 watch(()=>[props.active,props.draft.revision],()=>{
   ++sequence;
   loading.value=false;
@@ -132,7 +142,8 @@ defineExpose({async open(){
     </div>
     <p v-if="loading" role="status">正在核对正式版本…</p>
     <p v-else-if="notice" role="alert">{{notice}}</p>
-    <template v-if="data">
+    <p v-if="data&&!caughtUp(data)" role="status">交接已确认，等待各分区进度更新，请重查版本。</p>
+    <template v-else-if="data">
       <div class="version-pair">
         <div v-for="(title,key) in {published:'已发布',run:'运行实例'}" :key="key" class="version">
           <strong>{{title}} · {{data[key]?.version??'暂无'}}</strong>
@@ -150,7 +161,9 @@ defineExpose({async open(){
         </div>
       </div>
       <p v-if="data.published&&(dirty||draft.revision!==data.published.graphRevision)">草稿已变化，启动仍使用已发布修订。</p>
-      <TransferReport :row="data" :pending="pending" :live="active" :refreshing="loading" @refresh="refresh"/>
+      <ReleaseReview v-if="!dirty&&fingerprint" :row="data" :draft="draft" :choice="choice"
+        :blocked="blocked" :preference="preference" :locked="!!pending||checking||loading" @select="preference=$event"/>
+      <TransferReport :row="data" :pending="pending" :live="active" :refreshing="loading" business @refresh="refresh"/>
       <p v-if="checking" role="status">正在核对计划、绑定与执行权限…</p>
       <div v-else-if="decision" :class="decision.passed?'admitted':'not-ready'" role="status">
         <strong>{{decision.action==='PUBLISH'?'发布':'启动'}}检查 · R{{decision.revision}} · {{decision.passed?'通过':'未就绪'}}</strong>
@@ -173,13 +186,18 @@ defineExpose({async open(){
       </template>
     </template>
     <template v-if="pending">
-      <RuleCommand :entry="pending" :allow-submit="!!canSubmit" :allow-verify="active"
+      <RuleCommand business :entry="pending" :allow-submit="!!canSubmit" :allow-verify="active"
         :storage-warning="storageWarning" @clear="clear();decision=null">
-        <p v-if="pending.destination">{{pending.intent.version}} → {{pending.destination}} · 持有代次 {{pending.intent.ownerEpoch}}。
+        <p v-if="pending.destination">{{pending.intent.version}} → {{pending.destination}}。
           按生效时的最新提交接续，保留旧交付责任，不补发历史结果。即使没有输出也继承已提交的成员状态。</p>
         <p v-else-if="pending.version">启动 {{pending.version.version}}，按快照 R{{pending.version.snapshotRevision}}
-          消费正式来源。{{pending.version.members.join('、')}} → {{pending.version.targets.join('、')}}</p>
-        <p v-else>冻结保存的修订、包、快照与目标。发布不会启动或替换正在运行的实例。</p>
+          消费正式来源并申请写权。{{pending.version.members.join('、')}} → {{pending.version.targets.join('、')}}
+          <template v-if="pending.version.preference"> · 运行偏好 {{preferences[pending.version.preference]}}</template>
+        </p>
+        <template v-else>
+          <p v-if="choice">运行偏好 {{preferences[choice.preference]}} · 报告 {{choice.reportId}} · {{choice.targets.join('、')}}</p>
+          <p>冻结保存的修订、包、快照与目标。发布不会启动或替换正在运行的实例。</p>
+        </template>
       </RuleCommand>
     </template>
   </details>

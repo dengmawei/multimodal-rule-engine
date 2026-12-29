@@ -1,0 +1,405 @@
+[
+  {
+    "sequence": "1",
+    "progress": {
+      "window": {
+        "context": {
+          "graph": {
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "graphId": "temperature",
+            "graphRevision": "8"
+          },
+          "runId": "run-1",
+          "objectId": "U01",
+          "sourceId": "source-1",
+          "nodeId": "window",
+          "eventId": "t5",
+          "startMillis": 0,
+          "endMillis": 10000,
+          "observedAtMillis": 12000
+        },
+        "branch": "COMPLETE",
+        "state": "WAITING",
+        "cutoffMillis": null,
+        "trustedThroughMillis": null,
+        "computation": "NOT_OBSERVED",
+        "attempts": []
+      },
+      "source": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "instanceId": "source-1",
+        "streamId": "temperature",
+        "streamRevision": "8",
+        "parserRevision": "3",
+        "branchId": "strict",
+        "subjectId": "U01",
+        "policy": "STRICT",
+        "lanes": [
+          {
+            "partition": 0,
+            "deviceId": "D1",
+            "next": 13,
+            "firstReceivedAtMillis": 9000,
+            "progressMillis": 10000,
+            "idle": false,
+            "blocking": false
+          },
+          {
+            "partition": 0,
+            "deviceId": "D2",
+            "next": 13,
+            "firstReceivedAtMillis": 1,
+            "progressMillis": null,
+            "idle": false,
+            "blocking": true
+          }
+        ],
+        "lag": {
+          "items": 54,
+          "bytes": null,
+          "oldestMillis": 200
+        }
+      },
+      "compute": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "runId": "run-1",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0",
+        "ownerEpoch": "8",
+        "committed": 41,
+        "unresolved": null,
+        "queue": {
+          "items": 0,
+          "bytes": null,
+          "oldestMillis": null
+        },
+        "readyNanos": 100,
+        "computeNanos": 200,
+        "commitNanos": 300
+      },
+      "timers": {
+        "pending": 2,
+        "due": 0,
+        "nextEventMillis": 10000,
+        "nextClockMillis": 15000
+      },
+      "projection": {
+        "applied": 41,
+        "checkpoint": 40,
+        "scanned": 41
+      },
+      "targets": [],
+      "backup": {
+        "observation": {
+          "query": {
+            "workerId": "worker",
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "sourceInstanceId": "source-1"
+          },
+          "state": "RETRYING",
+          "observedAt": 9000,
+          "committedAt": 8000
+        },
+        "lag": {
+          "items": 5,
+          "bytes": 500,
+          "oldestMillis": 50
+        }
+      }
+    },
+    "signals": [
+      "WAITING",
+      "SOURCE_LAG",
+      "BACKUP_LAG"
+    ]
+  },
+  {
+    "sequence": "16",
+    "progress": {
+      "window": {
+        "context": {
+          "graph": {
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "graphId": "temperature",
+            "graphRevision": "8"
+          },
+          "runId": "run-1",
+          "objectId": "U01",
+          "sourceId": "source-1",
+          "nodeId": "window",
+          "eventId": "t5",
+          "startMillis": 0,
+          "endMillis": 10000,
+          "observedAtMillis": 13000
+        },
+        "branch": "COMPLETE",
+        "state": "FINAL",
+        "cutoffMillis": null,
+        "trustedThroughMillis": 10000,
+        "computation": "NOT_COMMITTED",
+        "attempts": []
+      },
+      "source": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "instanceId": "source-1",
+        "streamId": "temperature",
+        "streamRevision": "8",
+        "parserRevision": "3",
+        "branchId": "strict",
+        "subjectId": "U01",
+        "policy": "STRICT",
+        "lanes": [
+          {
+            "partition": 0,
+            "deviceId": "D1",
+            "next": 13,
+            "firstReceivedAtMillis": 9000,
+            "progressMillis": 10000,
+            "idle": false,
+            "blocking": false
+          },
+          {
+            "partition": 0,
+            "deviceId": "D2",
+            "next": 13,
+            "firstReceivedAtMillis": 1,
+            "progressMillis": 10000,
+            "idle": false,
+            "blocking": false
+          }
+        ],
+        "lag": {
+          "items": 0,
+          "bytes": null,
+          "oldestMillis": null
+        }
+      },
+      "compute": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "runId": "run-1",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0",
+        "ownerEpoch": "8",
+        "committed": 41,
+        "unresolved": null,
+        "queue": {
+          "items": 6446,
+          "bytes": null,
+          "oldestMillis": 1340
+        },
+        "readyNanos": 100,
+        "computeNanos": 200,
+        "commitNanos": 300
+      },
+      "timers": {
+        "pending": 2,
+        "due": 1,
+        "nextEventMillis": 10000,
+        "nextClockMillis": 15000
+      },
+      "projection": {
+        "applied": 41,
+        "checkpoint": 40,
+        "scanned": 41
+      },
+      "targets": [],
+      "backup": {
+        "observation": {
+          "query": {
+            "workerId": "worker",
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "sourceInstanceId": "source-1"
+          },
+          "state": "RETRYING",
+          "observedAt": 9000,
+          "committedAt": 8000
+        },
+        "lag": {
+          "items": 5,
+          "bytes": 500,
+          "oldestMillis": 50
+        }
+      }
+    },
+    "signals": [
+      "NOT_COMMITTED",
+      "COMPUTE_LAG",
+      "TIMER_DUE",
+      "BACKUP_LAG"
+    ]
+  },
+  {
+    "sequence": "17",
+    "progress": {
+      "window": {
+        "context": {
+          "graph": {
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "graphId": "temperature",
+            "graphRevision": "8"
+          },
+          "runId": "run-1",
+          "objectId": "U01",
+          "sourceId": "source-1",
+          "nodeId": "window",
+          "eventId": "t5",
+          "startMillis": 0,
+          "endMillis": 10000,
+          "observedAtMillis": 13500
+        },
+        "branch": "COMPLETE",
+        "state": "FINAL",
+        "cutoffMillis": null,
+        "trustedThroughMillis": 10000,
+        "computation": "COMMITTED",
+        "attempts": [
+          {
+            "original": {
+              "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+              "runId": "run-1",
+              "targetId": "A",
+              "bindingRevision": "1",
+              "effectId": "effect-A",
+              "attemptId": "A-1"
+            },
+            "receipt": "CONFIRMED",
+            "confirmedAtMillis": 13000,
+            "sendCount": 1,
+            "allowedAction": "NONE"
+          },
+          {
+            "original": {
+              "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+              "runId": "run-1",
+              "targetId": "B",
+              "bindingRevision": "2",
+              "effectId": "effect-B",
+              "attemptId": "B-1"
+            },
+            "receipt": "UNKNOWN",
+            "confirmedAtMillis": null,
+            "sendCount": 1,
+            "allowedAction": "LOOKUP_ATTEMPT"
+          }
+        ]
+      },
+      "source": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "instanceId": "source-1",
+        "streamId": "temperature",
+        "streamRevision": "8",
+        "parserRevision": "3",
+        "branchId": "strict",
+        "subjectId": "U01",
+        "policy": "STRICT",
+        "lanes": [
+          {
+            "partition": 0,
+            "deviceId": "D1",
+            "next": 13,
+            "firstReceivedAtMillis": 9000,
+            "progressMillis": 10000,
+            "idle": false,
+            "blocking": false
+          },
+          {
+            "partition": 0,
+            "deviceId": "D2",
+            "next": 13,
+            "firstReceivedAtMillis": 1,
+            "progressMillis": 10000,
+            "idle": false,
+            "blocking": false
+          }
+        ],
+        "lag": {
+          "items": 0,
+          "bytes": null,
+          "oldestMillis": null
+        }
+      },
+      "compute": {
+        "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+        "runId": "run-1",
+        "version": "v1",
+        "stageId": "temperature",
+        "partitionId": "p0",
+        "ownerEpoch": "8",
+        "committed": 42,
+        "unresolved": null,
+        "queue": {
+          "items": 0,
+          "bytes": null,
+          "oldestMillis": null
+        },
+        "readyNanos": 100,
+        "computeNanos": 200,
+        "commitNanos": 300
+      },
+      "timers": {
+        "pending": 2,
+        "due": 1,
+        "nextEventMillis": 10000,
+        "nextClockMillis": 15000
+      },
+      "projection": {
+        "applied": 41,
+        "checkpoint": 40,
+        "scanned": 41
+      },
+      "targets": [
+        {
+          "targetId": "A",
+          "bindingRevision": "1",
+          "backlog": {
+            "items": 0,
+            "bytes": 0,
+            "oldestMillis": null
+          },
+          "inFlight": 0,
+          "unknown": 0,
+          "confirmed": 5000
+        },
+        {
+          "targetId": "B",
+          "bindingRevision": "2",
+          "backlog": {
+            "items": 490,
+            "bytes": 49000,
+            "oldestMillis": 3500
+          },
+          "inFlight": 1,
+          "unknown": 1,
+          "confirmed": 4510
+        }
+      ],
+      "backup": {
+        "observation": {
+          "query": {
+            "workerId": "worker",
+            "spaceId": "space-6a6c31a26139c583436880f2eb984d75ac16d8c5c294764fddae929ed704a284",
+            "sourceInstanceId": "source-1"
+          },
+          "state": "RETRYING",
+          "observedAt": 9000,
+          "committedAt": 8000
+        },
+        "lag": {
+          "items": 5,
+          "bytes": 500,
+          "oldestMillis": 50
+        }
+      }
+    },
+    "signals": [
+      "DELIVERY_UNKNOWN",
+      "TIMER_DUE",
+      "PROJECTION_LAG",
+      "UNSCANNED",
+      "DELIVERY_LAG",
+      "BACKUP_LAG"
+    ]
+  }
+]

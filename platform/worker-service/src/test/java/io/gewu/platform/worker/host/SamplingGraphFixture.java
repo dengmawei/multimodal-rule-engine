@@ -30,11 +30,13 @@ public final class SamplingGraphFixture implements AutoCloseable {
   static final Set<String> CAPS = Set.of("PORT_DISCOVERY_V1", "SAMPLING_GROUP_V1", "KEYED_STATE_V1",
       "BOUNDED_MAP_STATE_V1", "MANAGED_VALUE_STATE_V1");
   final Path root;
-  final Map<String, byte[]> archives = new LinkedHashMap<>();
-  final Map<String, NodeSpec> nodes = new LinkedHashMap<>();
-  final Map<Identity, Proof> proofs = new HashMap<>();
-  final List<ExchangeSpec> exchanges = new ArrayList<>();
-  final List<Binding> bindings = new ArrayList<>();
+  private final FixtureCatalog catalog;
+  final Map<String, NodeSpec> nodes;
+  final Map<Identity, Proof> proofs;
+  final Map<String, SamplingReservation.Planning> wire;
+  private Target target;
+  final List<ExchangeSpec> exchanges;
+  final List<Binding> bindings;
   final HttpServer server;
   final Command command;
   final Compiled compiled;
@@ -49,7 +51,18 @@ public final class SamplingGraphFixture implements AutoCloseable {
 
   public SamplingGraphFixture(Path root, Identity origin, String run, boolean temperature, boolean replace)
       throws Exception {
+    this(root, origin, run, temperature, replace, false);
+  }
+
+  public SamplingGraphFixture(Path root, Identity origin, String run, boolean temperature, boolean replace,
+                              boolean includePoint) throws Exception {
     this.root = root;
+    catalog = new FixtureCatalog(root, CAPS, "sampling");
+    nodes = catalog.nodes;
+    proofs = catalog.proofs;
+    wire = catalog.wire;
+    exchanges = catalog.exchanges;
+    bindings = catalog.bindings;
     scope = new PartitionRoutes.Scope(SPACE, id(run), id("v1"));
     assets = assets(origin, temperature);
     var field = EXAMPLES.resolve("field-calculation");
@@ -89,6 +102,7 @@ public final class SamplingGraphFixture implements AutoCloseable {
       sink("change", false, "\"publish\":\"ON_CHANGE\",\"compare\":[\"value\"]");
       sink("period", false, "\"publish\":\"PERIODIC\",\"periodMillis\":5000");
     }
+    if (includePoint) sink("point", false, "\"publish\":\"EVERY_RESULT\"");
     compiled = compile();
     var frozen = ExecutionPlanCodec.freeze(compiled.graph());
     var digest = frozen.digest().value();
@@ -100,29 +114,41 @@ public final class SamplingGraphFixture implements AutoCloseable {
     trace.add(run + " sdk=" + sdk + " frozen=" + digest + " admission=" + compiled.fingerprint().value());
     for (var binding : bindings) trace.add(binding.referenceId() + "=" + binding.packageDigest());
 
-    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    for (var binding : bindings) {
-      server.createContext("/internal/package-runs/spaces/plant/references/" + binding.referenceId() + "/material", x -> {
-        try (x) {
-          var headers = x.getResponseHeaders();
-          headers.set("Content-Type", "application/octet-stream");
-          headers.set("X-Gewu-Run-Id", run);
-          headers.set("X-Gewu-RunSpec-Fingerprint", command.runSpecFingerprint());
-          headers.set("X-Gewu-Package-Digest", binding.packageDigest());
-          headers.set("X-Gewu-Catalog-Generation", "1");
-          headers.set("X-Gewu-Validation-Attempt", "validated");
-          headers.set("X-Gewu-Validated-Sdk", sdk);
-          byte[] bytes = corrupt ? new byte[]{1} : archives.get(binding.packageDigest());
-          x.sendResponseHeaders(200, bytes.length);
-          x.getResponseBody().write(bytes);
-        }
-      });
-    }
-    server.start();
+    server = catalog.serve(command, sdk, () -> corrupt);
   }
 
   public Partition partition(String stage) {
     return new Partition(scope.space(), scope.run(), scope.version(), id(stage), id("p0"));
+  }
+
+  public SamplingGraph openRuntime(Collection<RuntimeSamplingStage.Binding> local) throws Exception {
+    var client = new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
+        UUID.randomUUID().toString(), Duration.ofSeconds(10));
+    return SamplingGraph.openRuntime(root, client, command, compiled, routes, local);
+  }
+
+  public PackageDigest digest(String stage) { return nodes.get(stage).resolved().packageDigest(); }
+
+  PackageMaterialClient materials() {
+    return new PackageMaterialClient("http://127.0.0.1:" + server.getAddress().getPort(),
+        UUID.randomUUID().toString(), Duration.ofSeconds(10));
+  }
+
+  public SamplingReservation.Reserve request() throws Exception {
+    var layout = compiled.partitions();
+    var host = new IdentityProof(command.workerId(), command.sessionId(), LocalSdkBinding.fingerprint(root).value());
+    return new SamplingReservation.Reserve(host, command, scope.version(), SamplingFrameCodec.format(host.sdkDigest()),
+        compiled.fingerprint(), layout.digest(), layout.payload(), wire, assets.ref(),
+        new AssetBindingSnapshotJsonCodec().writeRoles(assets), target);
+  }
+
+  public RuntimeSamplingSession prepare(io.gewu.platform.worker.application.PreparationLedger ledger,
+      io.gewu.platform.worker.commit.RuntimeAccess.Control control, RuntimeSamplingSession.Limits limits) throws Exception {
+    var client = materials();
+    var loader = new PassiveOperatorLoader(root, client, null, ledger.identity().sdkDigest());
+    ledger.prepare(command.commandId(), command.sessionId(), command.runId(), command.digest(), () -> loader.open(command));
+    ledger.prepareUnits(command);
+    return new RuntimeSamplingSession(ledger, root, client, limits, CAPS, control);
   }
 
   public SamplingGraph open(int epoch) throws Exception {
@@ -165,70 +191,21 @@ public final class SamplingGraphFixture implements AutoCloseable {
   private void sink(String name, boolean temperature, String policy) throws Exception {
     String from = temperature ? "stats" : "calc";
     String spec = "{\"type\":\"FLOAT64\",\"unit\":\"" + (temperature ? "℃" : "MPa") + "\"}";
+    String kind = name.equals("point") ? "POINT" : "HTTP";
     var target = new ConfigurationJsonCodec().canonicalize("""
-        {"spaceId":"plant","objectId":"%s","bindingRevision":"7","kind":"HTTP","fields":{"value":%s}}
-        """.formatted(temperature ? "G1" : "P101", spec));
+        {"spaceId":"plant","objectId":"%s","bindingRevision":"7","kind":"%s","fields":{"value":%s}}
+        """.formatted(temperature ? "G1" : "P101", kind, spec));
     var resource = new ResourceSnapshot(id(name), ResourceSnapshot.Kind.EXTERNAL_RESOURCE,
-        target.fingerprint(), target.value(), Set.of("result.publish"));
+        target.fingerprint(), target.value(), Set.of(name.equals("point") ? "point.write" : "result.publish"));
     add(name, Role.SINK, EXAMPLES.resolve("result-output/target/result-output.zip"), """
-        {"sourceNode":"%s","sourcePort":"row","structure":"ROW","ruleVersion":"v1","target":"%s","kind":"HTTP",
+        {"sourceNode":"%s","sourcePort":"row","structure":"ROW","ruleVersion":"v1","target":"%s","kind":"%s",
          "bindingRevision":"7",%s,"fields":[{"source":"%s","name":"value","spec":%s}]}
-        """.formatted(from, name, policy, temperature ? "mean" : "dp", spec), resource, Map.of("result", from + ".row"), false);
+        """.formatted(from, name, kind, policy, temperature ? "mean" : "dp", spec), resource, Map.of("result", from + ".row"), false);
   }
 
   private void add(String name, Role role, Path file, String raw, ResourceSnapshot resource,
                    Map<String, String> inputs, boolean replace) throws Exception {
-    var node = id(name);
-    var resources = resource == null ? Map.<Identity, ResourceSnapshot>of() : Map.of(resource.resourceId(), resource);
-    var config = new ConfigurationJsonCodec().canonicalize(raw);
-    var bytes = Files.readAllBytes(file);
-    if (replace) bytes = AlternatePackage.build(bytes);
-    var digest = PackageDigest.ofBytes(bytes);
-    if (archives.putIfAbsent(digest.value(), bytes) == null)
-      bindings.add(new Binding(name, digest.value(), "1", "validated"));
-    var values = new LinkedHashMap<String, List<InputContracts.Binding>>();
-    for (var e : new TreeMap<>(inputs).entrySet()) {
-      var pair = e.getValue().split("[.]");
-      var prior = nodes.get(pair[0]).resolved();
-      var edge = id(name + "." + e.getKey());
-      var contract = prior.outputContracts().get(pair[1]);
-      assertNotNull(contract, e.getValue());
-      values.put(e.getKey(), List.of(new InputContracts.Binding(edge, prior.nodeId(), pair[1], contract)));
-    }
-    var contracts = new InputContracts(values);
-    try (var zip = new ZipFile(file.toFile());
-         var owner = new PassiveOperatorLoader.OwnedPreparation(Files.createTempDirectory(root, "planner"))) {
-      var manifest = PassiveOperatorLoader.manifest(zip);
-      var factory = PassiveOperatorLoader.factory(zip, manifest.backend(), owner);
-      var planner = (OperatorPlanner) factory;
-      var type = manifest.operatorType();
-      var ctx = new ResolveContext(node, REV, resources, CAPS, new ResolveContext.Binding(digest, type, config.fingerprint()));
-      var resolved = planner.resolve(ctx, new ConfigView(config.value()), contracts);
-      assertTrue(resolved.diagnostics().isEmpty(), resolved.diagnostics().toString());
-      var context = new PackagePlanningWire.Context(REV, resources);
-      var pin = new PackagePlanningWire.Node(SPACE, node, digest, type, REV, raw, context);
-      var basis = new PackagePlanningWire.Basis(id("install"), id("validated"), digest);
-      var definition = new PackagePlanningWire.Definition(config.json(), config.fingerprint(),
-          ((PortDescriber) planner).describePorts(new ConfigView(config.value())));
-      var discovery = PackagePlanningWire.discoveryDigest(pin, basis, definition);
-      var request = PackagePlanningWire.write(new PackagePlanningWire.Request(id("resolve"), PlanningWire.Phase.RESOLVE,
-          pin, discovery, contracts));
-      proofs.put(node, new Proof(definition, request, new PackagePlanningWire.Response(PlanningWire.digest(request),
-          PlanningWire.Phase.RESOLVE, "OK", basis, discovery, null, resolved, List.of())));
-      nodes.put(name, new NodeSpec(resolved, REV, id("validated"), role,
-          role == Role.OPERATOR ? null : new Connector(id("sampling"), digest),
-          PlanningFingerprint.of("node-resource-context-v1", context), resources));
-
-      values.forEach((port, list) -> {
-        var b = list.get(0);
-        var edge = new EdgeSpec(b.edgeId(), new PortRef(b.upstreamNodeId(), id(b.upstreamPortId())),
-            new PortRef(node, id(port)), b.contract());
-        var demands = resolved.requirements();
-        var mode = demands.partition().keySemantics().equals(b.contract().keySemantics()) ? Mode.FORWARD : Mode.KEY_BY;
-        exchanges.add(new ExchangeSpec(b.edgeId(), edge, b.upstreamNodeId(), node, b.edgeId(), b.edgeId(),
-            mode, demands.partition(), demands.orderingProfile()));
-      });
-    }
+    catalog.add(name, role, file, raw, resource, inputs, replace);
   }
 
   private Compiled compile() {
@@ -256,7 +233,7 @@ public final class SamplingGraphFixture implements AutoCloseable {
     var plan = new ExecutionPlan(id("sampling"), fingerprint, fingerprint, fingerprint,
         List.copyOf(nodes.values()), stages, exchanges, List.of());
     var request = PartitionPlanner.Request.forSampling(plan, null, 2, 2, layouts);
-    var target = new Target(CAPS, formats, Set.of(id("default"), id("standard")), Map.of(), Set.of(), true);
+    target = new Target(CAPS, formats, Set.of(id("default"), id("standard")), Map.of(), Set.of(), true);
     var resources = new Assets(new AssetResourceRef.ReadScope(SPACE, Set.of()), Map.of(), Map.of());
     return OperatorPlanAdmission.compile(plan, proofs, target, resources, request, PartitionPlanner.Strategy.STABLE);
   }

@@ -61,23 +61,39 @@ public final class Archives {
   }
 
   public static Material build() throws IOException {
-    var entry = new SustainedAlarm();
+    return build(false);
+  }
+
+  public static Material snapshot() throws IOException {
+    return build(true);
+  }
+
+  private static Material build(boolean snapshot) throws IOException {
+    PortDescriber entry = snapshot ? new GroupSnapshot() : new SustainedAlarm();
     String type = "alarm.sustained", id = "sustained-alarm", name = "持续告警";
     String summary = "按对象和告警定义独立计时，完整判断流驱动触发与恢复。";
+    if (snapshot) {
+      id = "group-temperature-snapshot";
+      type = "gewu.industrial." + id;
+      name = "机组温度快照";
+      summary = "按冻结成员读取完整温度快照。缺员时均值不可用。";
+    }
     var manifest = JSON.createObjectNode().put("packageFormatVersion", "1.1-candidate")
         .put("packageId", id).put("packageVersion", "1.0.0").put("operatorType", type)
         .put("displayName", name).put("description", summary)
         .put("definition", "definition.json").put("configSchema", "schemas/config.schema.json");
     manifest.putObject("compatibility").put("backendSdkMajor", 1).put("frontendBridgeMajor", 1)
         .put("javaRelease", 17).put("contractProfile", "wp01-candidate-1");
-    manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1")
-        .add("MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE").add("MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE");
-    manifest.putArray("requiredCapabilities").add("KEYED_STATE_V1");
+    var provided = manifest.putArray("providedCapabilities").add("PORT_DISCOVERY_V1");
+    if (!snapshot) provided.add("MANAGED_CALLBACKS_V2.EVENT.EVENT_TIME.VALUE").add("MANAGED_CALLBACKS_V2.EVENT.RUNTIME_CLOCK.VALUE");
+    var required = manifest.putArray("requiredCapabilities");
+    if (!snapshot) required.add("KEYED_STATE_V1");
     manifest.putObject("backend").put("mode", "java-plugin").put("entryJar", "backend/operator.jar")
         .put("plannerClass", entry.getClass().getName()).put("factoryClass", entry.getClass().getName());
     manifest.putObject("frontend").put("mode", "iframe").put("entry", "frontend/index.html")
         .put("previewContextProfile", "PACKAGE_PREVIEW_V1").putArray("requestedCapabilities").add("config.validate");
-    var config = new ConfigurationJsonCodec().canonicalize(Files.readString(Path.of("package", "example.json")));
+    var config = new ConfigurationJsonCodec().canonicalize(
+        snapshot ? "{}" : Files.readString(Path.of("package", "example.json")));
     var ports = JSON.createArrayNode();
     for (var port : entry.describePorts(new ConfigView(config.value())).ports())
       ports.addObject().put("portId", port.portId()).put("direction", port.direction().name())
@@ -88,7 +104,8 @@ public final class Archives {
     var files = new TreeMap<String, byte[]>();
     files.put("manifest.json", manifest.toString().getBytes(UTF_8));
     files.put("definition.json", JSON.createObjectNode().put("operatorType", type).toString().getBytes(UTF_8));
-    files.put("schemas/config.schema.json", normalized(Path.of("package", "schema.json")));
+    files.put("schemas/config.schema.json", normalized(
+        Path.of("package", snapshot ? "group-snapshot.schema.json" : "schema.json")));
     var frontend = Path.of("../group-temperature-alarm/frontend");
     var html = Files.readString(frontend.resolve("index.html")).replace("{title}", name)
         .replace("{summary}", summary).replace("{fields}", "").replace("{apply}", "");
@@ -100,7 +117,7 @@ public final class Archives {
     try (var paths = Files.walk(classes)) {
       for (var path : paths.filter(Files::isRegularFile).toList()) {
         var fileName = path.getFileName().toString();
-        if (fileName.endsWith(".class"))
+        if (fileName.endsWith(".class") && snapshot == fileName.startsWith("GroupSnapshot"))
           jar.put(classes.relativize(path).toString().replace('\\', '/'), Files.readAllBytes(path));
       }
     }

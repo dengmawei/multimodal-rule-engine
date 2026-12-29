@@ -47,6 +47,19 @@ class ArchiveTest {
     return node;
   }
 
+  @Test void sourceContractMatchesRealWindow() throws Exception {
+    var source = Packages.readings();
+    var context = new ResolveContext(id("source"), new Revision("1"), Map.of(), CAPS);
+    var request = PlanningWire.Request.discover(id("discover"), source.digest(), source.manifest().operatorType(),
+        new ConfigurationJsonCodec().canonicalize("{}"), context, null);
+    var discovery = source.plan(root, request);
+    assertEquals("OK", discovery.code(), discovery::toString);
+    var resolved = source.plan(root, request.resolve(id("resolve"), discovery.ports(), new InputContracts(Map.of())));
+    assertEquals("OK", resolved.code(), resolved::toString);
+    assertNull(SamplingChecks.nodeMismatch(source.manifest(), resolved.resolved(), CAPS));
+    plan(root, archive(false), resolved.resolved().outputContracts().get("out"), "TIMELY", "HELD", false);
+  }
+
   @Test void isolatedArchivesAndRestoredActions() throws Exception {
     var stats = archive(false);
     var association = archive(true);

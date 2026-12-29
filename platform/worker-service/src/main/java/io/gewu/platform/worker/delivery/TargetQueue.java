@@ -16,6 +16,8 @@ final class TargetQueue {
   int scanned;
   Usage backlog = Usage.ZERO;
   private Usage inFlight = Usage.ZERO;
+  // 按本会话实际入队计时。领取、转未知和查证不重置未结责任的年龄。
+  private final Map<Position, Long> queued = new LinkedHashMap<>();
   private long confirmed;
   private int active;
   private boolean lookingUp;
@@ -24,6 +26,13 @@ final class TargetQueue {
   private final Deque<Slot> unknown = new ArrayDeque<>();
 
   TargetQueue(Route route) { this.route = route; }
+
+  Position oldest() { return queued.isEmpty() ? null : queued.keySet().iterator().next(); }
+
+  long oldestMillis() {
+    return queued.isEmpty() ? 0 : java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+        System.nanoTime() - queued.values().iterator().next());
+  }
 
   Status status() { return new Status(backlog, inFlight, active, unknown.size(), confirmed); }
 
@@ -40,6 +49,7 @@ final class TargetQueue {
     var responsibility = item.responsibility();
     var cost = measure.apply(responsibility.target());
     var slot = new Slot(responsibility, cost, original);
+    queued.put(responsibility.position(), System.nanoTime());
     backlog = backlog.plus(cost);
 
     var queue = followers.putIfAbsent(responsibility.key(), new ArrayDeque<>());
@@ -86,6 +96,7 @@ final class TargetQueue {
     }
 
     confirmed++;
+    queued.remove(slot.item.position());
     backlog = backlog.minus(slot.cost);
     var key = slot.item.key();
     var queue = followers.get(key);

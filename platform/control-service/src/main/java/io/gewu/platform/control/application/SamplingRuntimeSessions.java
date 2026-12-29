@@ -1,0 +1,569 @@
+package io.gewu.platform.control.application;
+
+import io.gewu.platform.contracts.*;
+import io.gewu.platform.contracts.RuntimeCommit.Authority;
+import io.gewu.platform.control.domain.RunTransfer.*;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.json.AssetBindingSnapshotJsonCodec;
+import io.gewu.platform.plan.WorkerPreparation;
+import io.gewu.platform.plan.EventChannel;
+import io.gewu.platform.plan.AlarmPlan;
+import io.gewu.platform.plan.MeterPlan;
+import io.gewu.platform.plan.MeterChannel;
+import io.gewu.platform.plan.AlarmChannel;
+import io.gewu.platform.plan.SamplingChannel;
+import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.WorkerPreparationCodec;
+import java.util.function.Supplier;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import static io.gewu.platform.control.application.SamplingRuntimeWire.*;
+import static io.gewu.platform.control.domain.RunTransfer.require;
+
+/** 受管运行绑定到已正式启动的采样父槽。父槽失效、独立授权撤销、会话重启均禁止沿用写权。 */
+public final class SamplingRuntimeSessions {
+  private record Active(Scope scope, Identity actor, SamplingRuntimePlanner.Candidate candidate,
+                        Prepared prepared, long until, List<AutoCloseable> attachments, AtomicBoolean stopped) {}
+
+  private final SamplingRuntimePlanner planner;
+  private final WorkerPreparationAuthority worker;
+  private final ManagedRunHost host;
+  private final ManagedRunLifecycle runs;
+  private final PartitionAuthority partitions;
+  private final Map<String, Active> sessions = new ConcurrentHashMap<>();
+  private final Supplier<SamplingChannel.Storage[]> channels;
+  private final Supplier<PointRunObservations> observations;
+  private final Supplier<SourceObservation> source;
+  private final io.gewu.platform.control.domain.SampleResultPolicy fields;
+  private record Signed(Active active, State state) {}
+  private final Map<Scope, Signed> decisions = new ConcurrentHashMap<>();
+  private final Map<Scope, SamplingChannel.Start> dispatched = new ConcurrentHashMap<>();
+  private final Map<Scope, SamplingChannel.Result> results = new ConcurrentHashMap<>();
+  private record AlarmRun(SamplingChannel.Storage route, AlarmDispatch.Approval approval, AlarmChannel.Start start) {}
+  private final Supplier<AlarmDispatch.Approval[]> markers;
+  private final Map<Scope, AlarmRun> alarms = new ConcurrentHashMap<>();
+  private final Map<Scope, AlarmChannel.Result> alarmResults = new ConcurrentHashMap<>();
+  private record MeterRun(SamplingChannel.Storage route, MeterDispatch.Approval approval, MeterChannel.Start start) {}
+  private final Supplier<MeterDispatch.Approval[]> meterProofs;
+  private final Map<Scope, MeterRun> meters = new ConcurrentHashMap<>();
+  private final Map<Scope, MeterChannel.Result> meterResults = new ConcurrentHashMap<>();
+  private final Supplier<EventDispatch.Approval[]> cutoffs;
+  private record Dispatch(SamplingChannel.Storage route, EventDispatch.Approval approval, EventChannel.Start start) {}
+  private final Map<Scope, Dispatch> events = new ConcurrentHashMap<>();
+  private final Map<Scope, EventChannel.Result> audited = new ConcurrentHashMap<>();
+
+  public SamplingRuntimeSessions(SamplingRuntimePlanner planner, WorkerPreparationAuthority worker,
+                                 ManagedRunHost host, ManagedRunLifecycle runs, PartitionAuthority partitions,
+                                 Supplier<PointRunObservations> observations,
+                                 Supplier<SourceObservation> source,
+                                 io.gewu.platform.control.domain.SampleResultPolicy fields,
+                                 Supplier<SamplingChannel.Storage[]> channels,
+                                 Supplier<EventDispatch.Approval[]> cutoffs,
+                                 Supplier<AlarmDispatch.Approval[]> markers,
+                                 Supplier<MeterDispatch.Approval[]> meterProofs) {
+    this.meterProofs = meterProofs;
+    this.markers = markers;
+    this.cutoffs = cutoffs;
+    this.observations = observations;
+    this.source = source;
+    this.fields = fields;
+    this.channels = channels;
+    this.planner = planner;
+    this.worker = worker;
+    this.host = host;
+    this.runs = runs;
+    this.partitions = partitions;
+  }
+
+  /** 先取固定 Worker 的实际编码声明，再被动预留，第二次独立回读持久原点。此阶段没有写权。 */
+  private Prepared reserve(SamplingRuntimePlanner.Candidate candidate, Identity version) {
+    var ready = candidate.ready();
+    if (SamplingProtection.auditOnly(ready.command().plan())) {
+      boolean alarm = AlarmPlan.uses(ready.command().plan());
+      boolean meter = MeterPlan.uses(ready.command().plan());
+      var key = new EventChannel.Key(ready.worker().identity(), ready.command());
+      var format = worker.format(key);
+      require(key.host().sdkDigest().equals(format.packageDigest().value()), "SDK_MISMATCH");
+      var plan = candidate.compiled();
+      var snapshot = (AssetBindingSnapshot) ready.inputs().binding();
+      var prepared = meter
+          ? worker.reserve(new MeterChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()))
+          : alarm
+          ? worker.reserve(new AlarmChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()))
+          : worker.reserve(new EventChannel.Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+              plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+              snapshot.ref(), new AssetBindingSnapshotJsonCodec().write(snapshot), candidate.target(),
+              candidate.profile().capacity()));
+      prepared.receipt().require(key.command());
+      require(WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(prepared.receipt().state())
+          && key.host().equals(prepared.reservation().session()) && prepared.origins().size() == (meter ? 4 : alarm ? 5 : 3)
+          && prepared.origins().stream().allMatch(row -> format.equals(row.format()))
+          && prepared.equals(worker.origins(key)), "PARTITION_RESTORE_MISMATCH");
+      return Prepared.event(prepared);
+    }
+    var key = new Key(ready.worker().identity(), ready.command());
+    var format = worker.format(key);
+    require(key.host().sdkDigest().equals(format.packageDigest().value()), "SDK_MISMATCH");
+    var plan = candidate.compiled();
+    var snapshot = ready.inputs().snapshot();
+    var request = new Reserve(key.host(), key.command(), version, format, plan.fingerprint(),
+        plan.partitions().digest(), plan.partitions().payload(), ready.inputs().admission().receipts(),
+        snapshot.ref(), new AssetBindingSnapshotJsonCodec().writeRoles(snapshot), candidate.target());
+    var prepared = worker.reserve(request);
+    prepared.receipt().require(key.command());
+    require(WorkerPreparation.Receipt.OPERATORS_PREPARED.equals(prepared.receipt().state())
+        && key.host().equals(prepared.reservation().session())
+        && !prepared.origins().isEmpty() && prepared.origins().stream().allMatch(row -> format.equals(row.format()))
+        && prepared.equals(worker.origins(key)), "PARTITION_RESTORE_MISMATCH");
+    return prepared;
+  }
+
+  private boolean live(Active active) {
+    return authorized(active) && planner.current(active.candidate());
+  }
+
+  /** 父摘要已按空间批量取回冻结头，不逐行再查父表。必须仍是原命令的本机整组写者。 */
+  boolean auditCurrent(Scope scope, SamplingLifecycle.Head parent, State control) {
+    var gate = parent.gate();
+    if (gate == null || gate.validUntilMillis() <= System.currentTimeMillis() || control.interrupted()
+        || control.plan() == null || control.grants().isEmpty()) return false;
+    var active = sessions.get(gate.commandId());
+    var signed = decisions.get(scope);
+    if (active == null || signed == null || active != signed.active()
+        || !scope.equals(active.scope()) || !control.equals(signed.state())) return false;
+
+    var candidate = active.candidate();
+    var ready = candidate.ready();
+    var frozen = ready.current();
+    if (!SamplingProtection.auditOnly(ready.command().plan()) || !gate.equals(frozen.gate())
+        || !parent.state().scope().equals(frozen.state().scope())
+        || !parent.state().operation().equals(scope.run().value())
+        || !parent.state().run().equals(frozen.state().run())
+        || !control.plan().version().value().equals(parent.state().run().version())
+        || !control.plan().fingerprint().equals(candidate.compiled().fingerprint())
+        || !control.grants().stream().allMatch(g -> gate.host().equals(g.worker()))) return false;
+    try {
+      return authorized(active) && planner.approved(candidate);
+    } catch (SecurityException | io.gewu.platform.control.domain.RunTransfer.Refused denied) {
+      return false;
+    }
+  }
+
+  private boolean authorized(Active active) {
+    if (active.stopped().get() || System.currentTimeMillis() >= active.until()) return false;
+    var policy = host.policy(active.scope(), active.actor());
+    var dispatch = dispatched.get(active.scope());
+    var alarm = alarms.get(active.scope());
+    if (alarm != null && (alarm.start().until() <= System.currentTimeMillis()
+        || !alarm.route().equals(storage(active.scope()))
+        || !alarm.approval().equals(AlarmDispatch.approved(markers.get(), active.scope(), alarm.route()))))
+      return false;
+    var meter = meters.get(active.scope());
+    if (meter != null && (meter.start().until() <= System.currentTimeMillis()
+        || !meter.route().equals(storage(active.scope()))
+        || !meter.approval().equals(MeterDispatch.approved(meterProofs.get(), active.scope(), meter.route()))))
+      return false;
+    var event = events.get(active.scope());
+    if (event != null && (event.start().until() <= System.currentTimeMillis()
+        || !event.route().equals(storage(active.scope()))
+        || !event.approval().equals(EventDispatch.approved(cutoffs.get(), active.scope(), event.route()))))
+      return false;
+    return policy.operations().contains(Operation.START)
+        && (dispatch == null || dispatch.storage().equals(storage(active.scope())));
+  }
+
+  private void release(SamplingLifecycle.Ready ready) {
+    if (SamplingProtection.auditOnly(ready.command().plan()))
+      worker.release(new EventChannel.Key(ready.worker().identity(), ready.command()));
+    else worker.release(new Key(ready.worker().identity(), ready.command()));
+  }
+
+  /** 撤权事务已落定，立刻停领。不能在撤权路径等待在途回调、远端释放或证据清理。 */
+  void stop(Scope scope) {
+    sessions.values().stream().filter(active -> active.scope().equals(scope))
+        .forEach(active -> active.stopped().set(true));
+  }
+
+  /** 只回收本机停稳的原槽。失联保留同一命令等待复查，不触碰计算原件及交付历史。 */
+  public void reclaim() {
+    for (var active : sessions.values()) {
+      if (!active.stopped().get() && System.currentTimeMillis() < active.until()) continue;
+      active.stopped().set(true);
+      try {
+        synchronized (active) {
+          var ready = active.candidate().ready();
+          var id = ready.command().commandId();
+          if (sessions.get(id) != active) continue;
+          for (var attachment : active.attachments()) attachment.close();
+          active.attachments().clear();
+          decisions.remove(active.scope());
+          dispatched.remove(active.scope());
+          results.remove(active.scope());
+          events.remove(active.scope());
+          audited.remove(active.scope());
+          alarms.remove(active.scope());
+          alarmResults.remove(active.scope());
+          meters.remove(active.scope());
+          meterResults.remove(active.scope());
+          var original = worker.query(ready.command());
+          if (original != null && !WorkerPreparation.Receipt.CLOSED.equals(original.state())) {
+            require(original.equals(active.prepared().receipt()), "WORKER_SESSION_CONFLICT");
+            release(ready);
+          }
+          sessions.remove(id, active);
+        }
+      } catch (Exception pending) {
+        org.slf4j.LoggerFactory.getLogger(getClass()).warn("采样分区原槽释放待查 {}", pending.getClass().getSimpleName());
+      }
+    }
+  }
+
+  /** 只有原运行、原版本、编译指纹及当前主体完全相符才允许签发。未知时保留原预留，禁止自动换请求。 */
+  synchronized Decision start(String bearer, Scope scope, Identity actor, Identity request,
+                              ManagedRunCommands.Confirmation input, long until) {
+    require(input.operation() == Operation.START && "0".equals(input.revision()) && Boolean.TRUE.equals(input.confirmed()),
+        "OPERATOR_CONFIRMATION_REQUIRED");
+    var policy = host.policy(scope, actor);
+    require(policy.operations().contains(Operation.START), "RUN_PREPARATION_REQUIRED");
+    var candidate = planner.forOperation(bearer, scope.space().value(), scope.run().value());
+    var ready = candidate.ready();
+    var parent = ready.current().state();
+    var compiled = candidate.compiled();
+    require(scope.rules().equals(compiled.graph().rules()) && scope.space().equals(compiled.space())
+        && parent.run().actor().equals(actor.value()) && parent.run().version().equals(input.version())
+        && compiled.fingerprint().value().equals(input.fingerprint()), "PUBLISHED_PLAN_MISMATCH");
+
+    var version = new Identity(input.version());
+    var session = ready.worker().identity();
+    var command = new Command(scope, request, 0, Operation.START, version, compiled.fingerprint(),
+        session, null, null, true);
+    var previous = runs.lookup(actor, command);
+    if (previous.isPresent()) return previous.get();
+    require(!sessions.containsKey(ready.command().commandId()), "WORKER_SESSION_CONFLICT");
+    var prepared = reserve(candidate, version);
+    var images = new HashMap<Slot, Image>();
+    for (var origin : prepared.origins()) {
+      var partition = origin.head().partition();
+      require(images.put(new Slot(partition.stageId(), partition.partitionId()), origin.initial()) == null,
+          "DUPLICATE_PARTITION");
+    }
+    var proof = new ManagedRunLifecycle.Evidence(compiled, new PackageDigest(session.sdkDigest()),
+        prepared.origins().get(0).format(), MeterDispatch.calendars(compiled.graph()),
+        prepared.reservation(), Map.of(), images,
+        prepared.restoreBytes());
+    var active = new Active(scope, actor, candidate, prepared,
+        Math.min(ready.expiresAtMillis(), Math.min(until, policy.expiresAtMillis())), new ArrayList<>(),
+        new AtomicBoolean());
+    try (var ignored = host.prepare(actor, command, proof, () -> live(active))) {
+      var decision = runs.execute(actor, command);
+      if (!Operation.START.name().equals(decision.result())) {
+        release(ready);
+        return decision;
+      }
+      synchronized (active) {
+        sessions.put(ready.command().commandId(), active);
+        try {
+          for (var grant : decision.state().grants())
+            active.attachments().add(host.attach(session, grant.origin().head().partition(), () -> live(active)));
+          // 全部分区已登记才允许只读摘要关联这次签发。
+          decisions.put(scope, new Signed(active, decision.state()));
+        } catch (RuntimeException partial) {
+          active.stopped().set(true);
+          throw partial;
+        }
+      }
+      return decision;
+    } catch (RuntimeException failure) {
+      throw failure;
+    } catch (Exception unknown) {
+      throw new RunStartException("MANAGED_RESULT_UNKNOWN", 503);
+    }
+  }
+
+  private SamplingChannel.Storage storage(Scope scope) {
+    var authorized = Arrays.stream(channels.get()).filter(row -> scope.space().value().equals(row.spaceId())
+        && scope.run().value().equals(row.runId())).toList();
+    require(authorized.size() == 1, "CHANNEL_APPROVAL_REQUIRED");
+    var storage = authorized.get(0);
+    require(Arrays.stream(channels.get()).filter(row -> row.clusterId().equals(storage.clusterId())
+        && row.journalId().equals(storage.journalId())).count() == 1, "JOURNAL_BINDING_CONFLICT");
+    return storage;
+  }
+
+  /** 按原运行和已核准的有界通道接管一次。首次派发前冻结目标与分区，重查只能提取同一批。 */
+  Object advance(String bearer, Scope scope, ManagedRunHost.Policy policy, boolean execute) {
+    // 调用方已核验观察、样本和本次命令权限。本机索引只用于拒绝，不代替下方完整的原修订重验。
+    long entered = System.nanoTime();
+    var signed = decisions.get(scope);
+    require(signed != null && policy.matches(scope), "RUN_PREPARATION_REQUIRED");
+    var active = signed.active();
+    var owner = active.candidate().ready().current().state().scope();
+    require(active.actor().value().equals(policy.actorId()) && active.scope().equals(scope)
+        && owner.tenant().equals(policy.tenantId()) && owner.org().equals(policy.orgId())
+        && owner.space().equals(policy.spaceId()) && owner.service().equals(policy.serviceActor())
+        && !active.stopped().get() && System.currentTimeMillis() < active.until(), "RUN_PREPARATION_REQUIRED");
+
+    long validating = System.nanoTime();
+    var fresh = planner.forOperation(bearer, scope.space().value(), scope.run().value());
+    long validated = System.nanoTime();
+    require(sessions.get(fresh.ready().command().commandId()) == active && decisions.get(scope) == signed && live(active)
+        && active.candidate().compiled().fingerprint().equals(fresh.compiled().fingerprint()),
+        "RUN_PREPARATION_REQUIRED");
+    var storage = storage(scope);
+    for (var point : SamplingProtection.outputs(fresh.ready().current().state().run()))
+      fields.requireField(point.field());
+    require(storage.planFingerprint().equals(fresh.ready().current().state().run().fingerprint()),
+        "CHANNEL_APPROVAL_REQUIRED");
+    synchronized (active) {
+      require(live(active), "RUN_PREPARATION_EXPIRED");
+      if (MeterPlan.uses(fresh.compiled().graph())) return meter(active, storage, execute);
+      if (AlarmPlan.uses(fresh.compiled().graph())) return alarm(active, storage, execute);
+      if (io.gewu.platform.plan.EventPlan.uses(fresh.compiled().graph())) return window(active, storage, execute);
+      var dispatch = dispatched.get(scope);
+      if (dispatch != null) {
+        require(dispatch.storage().equals(storage), "CHANNEL_APPROVAL_CHANGED");
+        var prior = results.get(scope);
+        if (prior != null) return prior;
+        if (!execute) throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+      } else {
+        if (!execute) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
+        var state = signed.state();
+        var sinks = new HashSet<String>();
+        for (var node : SamplingPlan.compile(fresh.compiled().graph()).nodes())
+          if (node.role() == io.gewu.platform.plan.ExecutionPlan.Role.SINK) sinks.add(node.stageId());
+        var writers = new ArrayList<SamplingChannel.Writer>();
+        for (var grant : state.grants()) {
+          require(grant.slot().partition().value().equals("p0"), "UNSUPPORTED_CHANNEL_LAYOUT");
+          var epoch = sinks.contains(grant.slot().stage().value()) ? state.revision() : 0;
+          writers.add(new SamplingChannel.Writer(grant.origin().head(), grant.epoch(), grant.permit(),
+              grant.origin().format(), writers.size(), epoch));
+        }
+        dispatch = new SamplingChannel.Start(fresh.ready().worker().identity(), active.prepared().receipt(),
+            storage, writers, SamplingProtection.outputs(fresh.ready().current().state().run()), active.until());
+        for (var writer : writers) {
+          runs.requireCurrent(scope, dispatch.host(), writer.authority());
+          if (writer.deliveryEpoch() != 0)
+            partitions.issue(scope, writer.authority(), new PartitionAuthority.Lease(dispatch.host(),
+                writer.deliveryEpoch(), active.until(), dispatch.binding(writer)));
+        }
+        dispatched.put(scope, dispatch);
+      }
+      SamplingChannel.Result result;
+      var request = dispatch;
+      // advance 同步等待固定 Worker，观测走同一槽的只读入口，不等待 active 的命令锁。
+      try (var pending = SamplingLive.track(observations.get(), fresh.ready(), scope, request,
+          partitions, worker, () -> live(active))) {
+        long sending = System.nanoTime();
+        result = worker.advance(request);
+        // 仅保留耗时和原命令关联，不记录许可、头、原报、目标及样本。
+        org.slf4j.LoggerFactory.getLogger(getClass()).info(
+            "sampling-channel run={} localUs={} revalidateUs={} ownershipUs={} workerUs={} until={}",
+            scope.run().value(), (validating - entered) / 1000, (validated - validating) / 1000,
+            (sending - validated) / 1000, (System.nanoTime() - sending) / 1000, active.until());
+      }
+      require(live(active), "RUN_PREPARATION_EXPIRED");
+      require(result.request().equals(PackageDigest.ofBytes(WorkerPreparationCodec.write(dispatch).getBytes(UTF_8)))
+          && result.stages().size() == dispatch.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+      for (var writer : dispatch.writers()) {
+        var stage = result.stages().stream().filter(row -> row.head().partition()
+            .equals(writer.origin().partition())).findFirst().orElseThrow();
+        var proof = partitions.latest(scope, dispatch.host(), writer.authority());
+        if (proof.isEmpty()) require(stage.head().equals(writer.origin()) && stage.next() == 0,
+            "CHANNEL_RECEIPT_MISMATCH");
+        else require(proof.get().outcome() == RuntimeCommit.Outcome.COMMITTED
+            && proof.get().candidate().equals(stage.head())
+            && proof.get().afterPositions().equals(Map.of("input", stage.next()))
+            && proof.equals(partitions.original(scope, dispatch.host(), writer.authority(), stage.head())),
+            "CHANNEL_RECEIPT_MISMATCH");
+      }
+      var registration = SamplingProgress.record(runs, partitions, observations.get(), source.get(), fresh.ready(), scope,
+          dispatch, result, () -> live(active));
+      active.attachments().add(registration);
+      // 受保护的原件仅由当前登记持有，普通通道重查只保留脱敏收据。
+      results.put(scope, result.summary());
+      return result;
+    }
+  }
+
+  private void verifyHeads(Scope scope, WorkerPreparation.IdentityProof host,
+                           List<SamplingChannel.Writer> writers, List<SamplingChannel.Stage> stages) {
+    for (var writer : writers) {
+      var stage = stages.stream().filter(row -> row.head().partition()
+          .equals(writer.origin().partition())).findFirst().orElseThrow();
+      var proof = partitions.latest(scope, host, writer.authority());
+      require(proof.isPresent() && proof.get().outcome() == RuntimeCommit.Outcome.COMMITTED
+          && proof.get().candidate().equals(stage.head())
+          && proof.get().afterPositions().equals(Map.of("input", stage.next()))
+          && proof.equals(partitions.original(scope, host, writer.authority(), stage.head())),
+          "CHANNEL_RECEIPT_MISMATCH");
+    }
+  }
+
+  /** 截止和写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
+  private EventChannel.Result window(Active active, SamplingChannel.Storage storage, boolean execute) {
+    fields.requireField("mean");
+    var scope = active.scope();
+    var ready = active.candidate().ready();
+    var prior = audited.get(scope);
+    if (prior != null) return prior;
+    var event = events.get(scope);
+    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
+        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    if (event == null) {
+      var approval = EventDispatch.approved(cutoffs.get(), scope, storage);
+      var start = EventDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
+          storage, approval, active.until());
+      for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      event = new Dispatch(storage, approval, start);
+      events.put(scope, event);
+    }
+    var start = event.start();
+    checkEvent(start, start.digest());
+    var result = worker.advance(start);
+    require(live(active), "RUN_PREPARATION_EXPIRED");
+    require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
+        && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
+    var summary = new EventChannel.Result(result.request(), result.nextOffset(),
+        result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
+        List.of(), result.values().stream().map(fields::projectPayload).toList(),
+        result.late(), result.started(), result.observed());
+    active.attachments().add(SamplingProgress.window(runs, partitions, observations.get(), source.get(),
+        ready, scope, start, result));
+    audited.put(scope, summary);
+    return summary;
+  }
+
+  public Reply checkEvent(EventChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
+    var dispatched = events.get(active.scope());
+    if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    return new Reply(digest, null);
+  }
+
+  /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
+  private AlarmChannel.Result alarm(Active active, SamplingChannel.Storage storage, boolean execute) {
+    fields.requireField("transition");
+    var scope = active.scope();
+    var ready = active.candidate().ready();
+    var prior = alarmResults.get(scope);
+    if (prior != null) return prior;
+    var event = alarms.get(scope);
+    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
+        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    if (event == null) {
+      var approval = AlarmDispatch.approved(markers.get(), scope, storage);
+      var start = AlarmDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
+          storage, approval, active.until());
+      for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      event = new AlarmRun(storage, approval, start);
+      alarms.put(scope, event);
+    }
+    var start = event.start();
+    checkAlarm(start, start.digest());
+    var result = worker.advance(start);
+    require(live(active), "RUN_PREPARATION_EXPIRED");
+    require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
+        && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
+    var summary = new AlarmChannel.Result(result.request(), result.nextOffset(),
+        result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
+        List.of(), result.alarms().stream().map(fields::projectPayload).toList(),
+        result.values().stream().map(fields::projectPayload).toList(),
+        result.late(), result.started(), result.observed());
+    active.attachments().add(SamplingProgress.alarm(runs, partitions, observations.get(), source.get(),
+        ready, scope, start, result));
+    alarmResults.put(scope, summary);
+    return summary;
+  }
+
+  public Reply checkAlarm(AlarmChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
+    var dispatched = alarms.get(active.scope());
+    if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    return new Reply(digest, null);
+  }
+
+  /** 严格前缀证明与写权一次冻结，原响应未知时只允许同一会话、同一命令查证。 */
+  private MeterChannel.Result meter(Active active, SamplingChannel.Storage storage, boolean execute) {
+    fields.requireField("knownQuantity");
+    var scope = active.scope();
+    var ready = active.candidate().ready();
+    var prior = meterResults.get(scope);
+    if (prior != null) return prior;
+    var event = meters.get(scope);
+    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
+        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    if (event == null) {
+      var approval = MeterDispatch.approved(meterProofs.get(), scope, storage);
+      var start = MeterDispatch.issue(ready, active.prepared().receipt(), decisions.get(scope).state(),
+          storage, approval, active.until());
+      for (var writer : start.writers()) runs.requireCurrent(scope, start.host(), writer.authority());
+      event = new MeterRun(storage, approval, start);
+      meters.put(scope, event);
+    }
+    var start = event.start();
+    checkMeter(start, start.digest());
+    var result = worker.advance(start);
+    require(live(active), "RUN_PREPARATION_EXPIRED");
+    require(result.request().equals(start.digest()) && result.nextOffset() == start.nextOffset()
+        && result.stages().size() == start.writers().size(), "CHANNEL_RECEIPT_MISMATCH");
+    verifyHeads(scope, start.host(), start.writers(), result.stages());
+    var summary = new MeterChannel.Result(result.request(), result.nextOffset(),
+        result.stages().stream().map(row -> new SamplingChannel.Stage(row.head(), row.next(), null)).toList(),
+        List.of(), result.intervals().stream().map(fields::projectPayload).toList(),
+        result.shifts().stream().map(fields::projectPayload).toList(),
+        result.days().stream().map(fields::projectPayload).toList(), List.copyOf(result.pending()),
+        result.late(), result.started(), result.observed());
+    active.attachments().add(SamplingProgress.meter(runs, partitions, observations.get(), source.get(),
+        ready, scope, start, result));
+    meterResults.put(scope, summary);
+    return summary;
+  }
+
+  public Reply checkMeter(MeterChannel.Start start, PackageDigest digest) {
+    var active = sessions.get(start.receipt().commandId());
+    if (active == null || !start.digest().equals(digest) || !live(active)) throw new SecurityException();
+    var dispatched = meters.get(active.scope());
+    if (dispatched == null || !dispatched.start().equals(start)) throw new SecurityException();
+    for (var writer : start.writers()) runs.requireCurrent(active.scope(), start.host(), writer.authority());
+    return new Reply(digest, null);
+  }
+
+  /** 固定会话回调仍须按申请时登记的完整槽回执匹配。任何查证只读原批，不能触发重发。 */
+  public Reply callback(String operation, Call call, PackageDigest digest) {
+    var active = sessions.get(call.receipt().commandId());
+    if (active == null || !active.prepared().receipt().equals(call.receipt())
+        || !active.prepared().reservation().session().equals(call.host())) throw new SecurityException();
+    var scope = active.scope();
+    var host = call.host();
+    Authority owner = call.owner().authority();
+    if ((call.frame() != null) != operation.equals("register") || (call.proof() != null) != operation.equals("settle")
+        || (call.candidate() != null) != operation.equals("original")
+        || (call.epoch() != null) != operation.equals("delivery")
+        || (call.bindings() != null) != operation.equals("delivery")) throw new IllegalArgumentException();
+    PartitionAuthority.Attempt result = null;
+    switch (operation) {
+      case "check" -> runs.requireCurrent(scope, host, owner);
+      case "register" -> partitions.register(scope, host, owner, call.frame());
+      case "settle" -> partitions.settle(scope, host, owner, call.proof());
+      case "latest" -> result = partitions.latest(scope, host, owner).orElse(null);
+      case "original" -> result = partitions.original(scope, host, owner, call.candidate()).orElse(null);
+      case "delivery" -> partitions.checkDelivery(scope, host, owner, call.epoch(), call.bindings());
+      default -> throw new IllegalArgumentException();
+    }
+    return new Reply(digest, result);
+  }
+}

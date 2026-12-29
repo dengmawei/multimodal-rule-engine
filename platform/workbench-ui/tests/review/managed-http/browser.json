@@ -1,0 +1,95 @@
+{
+  "chrome": "159.0.8154.113",
+  "node": "v24.14.1",
+  "results": [
+    [
+      "PRESSURE",
+      "COMMAND_NOT_OBSERVED",
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "REALTIME",
+      "COMMAND_NOT_OBSERVED",
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "WINDOW",
+      "COMMAND_NOT_OBSERVED",
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "ALARM",
+      "COMMAND_NOT_OBSERVED",
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "METER",
+      "COMMAND_NOT_OBSERVED",
+      "MANAGED_RUN_NOT_FOUND"
+    ]
+  ],
+  "calls": [
+    [
+      "GET",
+      "/api/t05/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/operator-access",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/runs",
+      200
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE/commands/start-PRESSURE",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME/commands/start-REALTIME",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW/commands/start-WINDOW",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM/commands/start-ALARM",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER/commands/start-METER",
+      404
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER",
+      404
+    ]
+  ],
+  "errors": [],
+  "confirmDisabled": true
+}

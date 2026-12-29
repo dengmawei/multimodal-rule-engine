@@ -1,0 +1,126 @@
+{
+  "environment": "Chrome 固定响应，仅记录页面和拦截的接口请求，未连接正式服务",
+  "calls": [
+    {
+      "path": "/api/workbench/spaces/demo/graphs/temperature/isolated-trials",
+      "method": "POST",
+      "body": {
+        "formatVersion": 2,
+        "kind": "trial",
+        "data": {
+          "clockScriptId": "late-clock-1",
+          "expectationId": "unit-temperature-late-reading.v2.csv",
+          "outputMode": "ISOLATED",
+          "plan": {
+            "graph": {
+              "graphId": "temperature",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "planFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resourceSnapshotId": "assets-3"
+          },
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "graphId": "temperature",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "requestId": "bfa4e071-15dd-4607-a77f-76b9523414bd"
+          },
+          "sampleVersion": "unit-temperature-late-reading.v2"
+        }
+      }
+    },
+    {
+      "path": "/api/workbench/spaces/demo/graphs/temperature/isolated-trials",
+      "method": "POST",
+      "body": {
+        "formatVersion": 2,
+        "kind": "trial",
+        "data": {
+          "clockScriptId": "late-clock-1",
+          "expectationId": "unit-temperature-late-reading.v2.csv",
+          "outputMode": "ISOLATED",
+          "plan": {
+            "graph": {
+              "graphId": "temperature",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "packageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "planFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resourceSnapshotId": "assets-3"
+          },
+          "request": {
+            "action": "TRIAL",
+            "base": {
+              "graphId": "temperature",
+              "graphRevision": "8",
+              "spaceId": "demo"
+            },
+            "requestId": "d829567e-d65c-4262-a8b6-d0be78366349"
+          },
+          "sampleVersion": "unit-temperature-late-reading.v2"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "clock": "0 秒",
+      "action": "D1.temperature　10 ℃ 采样 0 秒"
+    },
+    {
+      "order": 2,
+      "clock": "0 秒",
+      "action": "D2.temperature　40 ℃ 采样 0 秒"
+    },
+    {
+      "order": 3,
+      "clock": "9 秒",
+      "action": "D1.temperature　30 ℃ 采样 9 秒"
+    },
+    {
+      "order": 4,
+      "clock": "10 秒",
+      "action": "推进时钟"
+    },
+    {
+      "order": 5,
+      "clock": "12 秒",
+      "action": "D1.temperature　20 ℃ 采样 5 秒"
+    },
+    {
+      "order": 6,
+      "clock": "13 秒",
+      "action": "source-1 → 10 秒"
+    }
+  ],
+  "report": "报告 report-2　实际输出 actual-2",
+  "comparison": [
+    [
+      "10 秒 timely-10",
+      "26 ℃ · 定稿",
+      "26 ℃ · 定稿"
+    ],
+    [
+      "10 秒 complete-10",
+      "等待",
+      "等待"
+    ],
+    [
+      "12 秒 complete-10",
+      "等待",
+      "等待"
+    ],
+    [
+      "13 秒 complete-10",
+      "28 ℃ · 定稿",
+      "28 ℃ · 定稿"
+    ]
+  ]
+}

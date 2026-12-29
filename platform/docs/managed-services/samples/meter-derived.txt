@@ -1,0 +1,19 @@
+﻿compiled=sha256:b23ef8064c71c6ba6d486b600390c91923fb2647b15cc66a41a0f8f8d6a2933f config=sha256:8953deb7e16c57f5d80649c9ec81ea53f6edaaa3b5ef1026e0ea5a4bd749085c
+powerIntegral -> interval-report: INPUT_EVENT_INCOMPATIBLE
+shifts-normal/local [86.000000, 114.000000, 60.000000] evidence=[] day=260.000000 full=260.000000
+shifts-normal/external [86.000000, 114.000000, 60.000000] evidence=[] day=260.000000 full=260.000000
+shifts-missing/local [80.000000, 100.000000, 60.000000] evidence=[UNALLOCATED=20.000000/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=260.000000 full=260.000000
+shifts-missing/external [80.000000, 100.000000, 60.000000] evidence=[UNALLOCATED=20.000000/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=260.000000 full=260.000000
+FIRST_TAKEOVER producerBatch=9 messages=0/1 shift=4/5 cutoff=29100000 original=28800001 takeover=29160000 lookup=COMMITTED trigger=action-651c94add9f7110aa5e2cbb99d4767d8841cbfc7ea2a02ad6e5aaafef51b9ba8
+raw=LATE,LATE from=local-0-2 to=local-0-3 upstream=4/7 originals=[sha256:bb90e939db023a27ee1d814f58c5454062c984d87ce4bfd8903252bba62100fd, sha256:eb25f54b96eec6a6aa12fe5f58cffa29fd3a67ba70c5a01314e2e1b8135361cf]
+shifts-late/local [80.000000, 114.000000, 60.000000] evidence=[AFTER_CUTOFF=6.000000/interval-e2fbe5506d5c6825301e8a739910348c15894255d068f51ab2429da39b43c8e9] day=260.000000 full=260.000000
+FIRST_TAKEOVER producerBatch=9 messages=0/1 shift=4/5 cutoff=29100000 original=28800001 takeover=29160000 lookup=COMMITTED trigger=action-651c94add9f7110aa5e2cbb99d4767d8841cbfc7ea2a02ad6e5aaafef51b9ba8
+raw=LATE,LATE from=external-2-802 to=external-2-803 upstream=4/7 originals=[sha256:bb90e939db023a27ee1d814f58c5454062c984d87ce4bfd8903252bba62100fd, sha256:eb25f54b96eec6a6aa12fe5f58cffa29fd3a67ba70c5a01314e2e1b8135361cf]
+shifts-late/external [80.000000, 114.000000, 60.000000] evidence=[AFTER_CUTOFF=6.000000/interval-e2fbe5506d5c6825301e8a739910348c15894255d068f51ab2429da39b43c8e9] day=260.000000 full=260.000000
+shifts-replacement/local [80.000000, 100.000000, 60.000000] evidence=[UNKNOWN=null/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=240.000000 full=null
+shifts-replacement/external [80.000000, 100.000000, 60.000000] evidence=[UNKNOWN=null/interval-10ce3e6a5a754c0aa81c43d43f7d1e914daa8f16f4a32dc07f7cc7aa0907a837] day=240.000000 full=null
+half-hour/local primary=27.500000 independent=27.500000 short=25.000000 missing=300000 full=null
+half-hour/external primary=27.500000 independent=27.500000 short=25.000000 missing=300000 full=null
+rejected: wrong archive, producer, target, grant, owner, seal, cross-inbox frame, altered source
+ManagedRules TIMELY OK / RELIABLE_CUTOFF_REQUIRED /nodes/SHIFT/config/policy
+ManagedTimeHost replay OK sha256:8d12672e405b87320e2e2decd8783b1e35ac1f8f57585cbac17cfc7a517821af first=80 second=100 covered=470/480 unallocated=20 pending=1

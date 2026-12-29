@@ -1,0 +1,97 @@
+{
+  "round": "9ee02d446f41",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "redis": {
+    "version": "5.0.14.1",
+    "dedicatedInstances": 2,
+    "sameKeyIndependent": true,
+    "peerAuthDenied": 4,
+    "keysLeft": 0
+  },
+  "connections": {
+    "artifacts": {
+      "package-service": "eb5a2355f9114197e04415fe863177f10754e2a29592c21ee2e9fae4aeca8928",
+      "workbench-service": "7d3330d7791552a02db7b4f0573695de70897a0aeb4167b19c19e0b11548b346",
+      "worker-service": "28c97309b507cb77a2897538c241e0d6902575573268262efdd8831d9d99e91b",
+      "control-service": "f21304f3573a55fd5ad203aa4e8ed91a2f8d723e2174dce26e00a216a683fbd3"
+    },
+    "forms": [
+      "ALARM",
+      "METER",
+      "POWER",
+      "PRESSURE",
+      "REALTIME",
+      "WINDOW"
+    ],
+    "source": "kafka.op6Q66bnSemfO8gaC6yqjQ.CEjFegfwQAG9u3jv8lD7BA",
+    "backup": "DISABLED",
+    "rawArchiveVerified": false
+  },
+  "negativeChecks": {
+    "cases": [
+      {
+        "case": "PRESSURE",
+        "emptyDraft": "61db7183-1270-4caf-965b-1fbcc8c48d51",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "REALTIME",
+        "emptyDraft": "3ae9038d-c2fd-4bff-97e3-19926f4ac2d0",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "WINDOW",
+        "emptyDraft": "8ea47d72-ee0d-4d48-b001-06447cd0c93e",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "ALARM",
+        "emptyDraft": "c715aacc-378f-43d5-aeb4-9227362f9afc",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "METER",
+        "emptyDraft": "8af84f70-43db-40a3-91b5-9f89283adedd",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      }
+    ],
+    "accepted": 0,
+    "fiveScenarioSmoke": "BLOCKED"
+  }
+}

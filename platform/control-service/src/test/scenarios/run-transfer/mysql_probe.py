@@ -87,6 +87,8 @@ with tempfile.TemporaryDirectory(dir=service / "target") as temp:
         ddl = service / "src/main/resources/db/migration/V046__managed_run_transfer.sql"
         subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
                        input=ddl.read_bytes(), check=True)
+        subprocess.run([mysql, *options, "--default-character-set=utf8mb4", "run_test"],
+                       input=ddl.with_name("V047__managed_partition_authority.sql").read_bytes(), check=True)
         env = dict(os.environ, RUN_TEST_PORT=str(port), RUN_TEST_SECRET=secret)
         if with_worker:
             joint(env)

@@ -17,15 +17,22 @@ import java.util.concurrent.*;
 /** 内部规划用例。读原材料的权限来自安装目录及独立用途，子进程只见宿主私有快照。 */
 public final class InstalledNodePlanner {
   public record Provenance(String readId, PackageDigest digest, long catalogGeneration,
-      String catalogOperationId, String validationAttemptId, String inventoryDigest) {
-    private Provenance(PlanningReadStore.Read read) {
+      String catalogOperationId, String validationAttemptId, String inventoryDigest, PackageDigest source) {
+    private Provenance(PlanningReadStore.Read read, Admission original) {
       this(read.readId(), new PackageDigest(read.digest()), read.catalogGeneration(),
-          read.catalogOperationId(), read.validationAttemptId(), read.inventoryDigest());
+          read.catalogOperationId(), read.validationAttemptId(), read.inventoryDigest(),
+          io.gewu.platform.json.PlanningFingerprint.of("planning-original-v1", Arrays.asList(read.sourceOperationId(),
+              original.operationId(), original.objectKey(), original.versionId(), original.etag(), original.byteSize(),
+              Long.toString(original.revision()))));
     }
   }
 
-  public record Session(Provenance provenance, PackageNodePlanner.Session planner)
-      implements AutoCloseable {
+  public record Session(Provenance provenance, PackageNodePlanner.Session planner,
+      long readUs, long validationUs, long unpackAndPlanUs) implements AutoCloseable {
+    Session(Provenance provenance, PackageNodePlanner.Session planner) {
+      this(provenance, planner, 0, 0, 0);
+    }
+
     @Override public void close() throws IOException { planner.close(); }
   }
 
@@ -64,14 +71,16 @@ public final class InstalledNodePlanner {
         () -> context.cancelled().getAsBoolean() || deadlineMillis <= clock.millis());
     bounded.checkCancelled();
 
-    PlanningReadStore.Read provenance;
+    Provenance provenance;
     PreparedMaterial material = null;
+    long readUs;
     if (!slots.tryAcquire()) throw new AdmissionException("PLANNING_READER_BUSY", 429);
     try (var lease = new ReadLease(new ReadKey(scope, UUID.randomUUID().toString()))) {
       var admitted = store.acquire(scope, actor, lease.key.id(), binding, owner, sdk, deadlineMillis);
-      provenance = admitted.read();
+      provenance = new Provenance(admitted.read(), admitted.source());
       bounded.checkCancelled();
       var source = admitted.source();
+      long reading = System.nanoTime();
       var original = objects.open(source.objectKey(), source.versionId());
       lease.streamOpened = true;
       try (var stream = new FilterInputStream(original.stream()) {
@@ -88,6 +97,8 @@ public final class InstalledNodePlanner {
           @Override public void close() {}
         }, binding.digest());
         material = snapshots.prepare(sourceAdapter, bounded);
+        // 原件计时包含打开对象和生成本次私有快照，独立扣出完整静态检查。
+        readUs = (System.nanoTime() - reading - material.validationNanos()) / 1000;
         if (material.byteSize() != source.byteSize()) throw new IOException("PLANNING_MATERIAL_CHANGED");
       }
     } catch (IOException | RuntimeException | Error failure) {
@@ -97,8 +108,10 @@ public final class InstalledNodePlanner {
 
     PackageNodePlanner.Session session = null;
     try (var captured = material) {
+      long preparing = System.nanoTime();
       session = planner.prepare(space, captured, node, configuration, defaults, bounded, sdk);
-      return new Session(new Provenance(provenance), session);
+      return new Session(provenance, session, readUs, captured.validationNanos() / 1000,
+          (System.nanoTime() - preparing) / 1000);
     } catch (IOException | RuntimeException | Error failure) {
       if (session != null) closeAfterFailure(session, failure);
       throw failure;

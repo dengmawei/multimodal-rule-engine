@@ -25,6 +25,11 @@ public final class ConfigurationJsonCodec {
     return JsonSupport.MAPPER.valueToTree(toJson(document.value()));
   }
 
+  /** 按原生 JSON 语义还原已冻结的结构化资源，供领域编解码器复核内容与版本。 */
+  public String resourceJson(PublicValue.ObjectValue value) {
+    return JsonSupport.write(toJson(value));
+  }
+
   public Document canonicalize(String json) {
     bytes(json);
     try {

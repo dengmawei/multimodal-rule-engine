@@ -2,6 +2,22 @@
 # 控制面依服务名选择包服务和工作台。worker.origin 仍由本机分配和会话绑定。
 gewu.run-start.workbench-service-id=workbench-service
 gewu.run-start.packages-service-id=package-service
+# Nacos 受管运行确认和查证入口，默认关闭。开启必须同时启用 run-start 并安装控制库 V046 和 V047。
+gewu.managed-runs.enabled=false
+# Nacos 开启采样固定会话签发与回调，默认关闭。要求受管运行、精确授权、采样预算和已受理的固定 Worker。
+gewu.managed-runs.sampling-enabled=false
+# 受管有界采样仅接受 Nacos 按原运行授权的来源、专属日志、订阅和保留预算。默认空，禁止派发。
+gewu.managed-runs.sampling-channels=[]
+# Nacos 逐运行、原主题与成员的及时窗口截止凭据，需与独占通道及计划指纹同时匹配。默认空，不推进。
+gewu.managed-runs.event-cutoffs=[]
+# Nacos 受信进度签发方仅为指定运行和冻结来源登记逐设备已确认前缀与时间证明。严格告警必需。
+# 默认空即禁止推进。原报、空轮询、工作台请求和本机时间都不能产生证明。
+gewu.managed-runs.alarm-markers=[]
+# Nacos 独立计量进度授权，表底运行必需。默认空即拒绝。逐设备前缀与班、日截止分别登记。
+# 截止仅在冻结日历有效期内按原分支时间签发，不能覆盖首次接管时刻。
+gewu.managed-runs.meter-progress=[]
+# Nacos 精确到租户、组织、服务、空间、主体和运行的限时操作范围，默认空拒绝所有访问，使用接口前必配。
+gewu.managed-runs.grants=[]
 
 # 业务资产默认跟随采集开关。计量维护需 run-start、包服务 run-references 和资产库 V001 至 V010，主机注入 CONTROL_ACQUISITION_DATABASE_FILE。
 gewu.assets.enabled=${gewu.acquisition.enabled:false}
@@ -63,6 +79,8 @@ gewu.run-start.diagnostic-capture-enabled=false
 gewu.run-start.point-execution-owner=worker
 # 正式采样每阶段逻辑分区数。Nacos 可选，默认 1，范围 1～128，仅新启动时固定，须配齐每一分区日志。
 gewu.run-start.sampling-partitions=1
+# 正式采样分区编译必须提供经审批的容量、状态格式和资源类，Nacos 默认留空拒绝，见 docs/managed-services。
+gewu.run-start.sampling-runtime-profile=
 # Nacos 可选，启用均温生命周期时每轮每分区取数和每目标交付的上限，1～32，默认 16。取数仍受 128 KiB 限制。
 gewu.run-start.point-batch-size=16
 # Nacos 可选，启用均温生命周期时全空间并发交付键上限（含在途请求），1～32，默认 4。

@@ -64,6 +64,11 @@ public final class OutputBranches {
 
   /** 状态由调用方按分区与业务键传入。只有首次启动使用 initial，恢复缺口不得当作新键。 */
   public Candidate accept(Map<Identity, State> states, Result result, EventRecord event, long clock) {
+    return accept(states, result, event, clock, null, null);
+  }
+
+  Candidate accept(Map<Identity, State> states, Result result, EventRecord event, long clock,
+                   RuntimeCommit.Partition partition, Identity domain) {
     if (!states.keySet().equals(branches.keySet())) throw new IllegalArgumentException("OUTPUT_MISSING_STATE");
 
     var decisions = new LinkedHashMap<Identity, Decision>();
@@ -71,7 +76,7 @@ public final class OutputBranches {
       var node = entry.getKey();
       var branch = entry.getValue();
       decisions.put(node, branch.policy().accept(states.get(node), result, event, clock,
-          () -> invoke(branch.sink(), event)));
+          () -> invoke(branch.sink(), event), partition, domain));
     }
     return new Candidate(decisions);
   }

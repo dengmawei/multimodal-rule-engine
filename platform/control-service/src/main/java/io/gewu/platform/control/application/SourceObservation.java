@@ -18,21 +18,27 @@ public final class SourceObservation {
     this.backup = backup;
   }
 
+  /** 按部署登记的固定备份宿主取独立原回执。失联、错配和未来时刻都不能充当正常或关闭。 */
+  BackupObservation backup(String space, String instance) {
+    if (backup == null) return null;
+    var query = new BackupObservation.Query(owner, space, instance);
+    try {
+      var report = backup.apply(query);
+      return report != null && query.equals(report.query()) && report.observedAt() <= System.currentTimeMillis()
+          ? report : null;
+    } catch (RuntimeException unavailable) {
+      org.slf4j.LoggerFactory.getLogger(SourceObservation.class).warn("BACKUP_OBSERVATION_UNAVAILABLE");
+      return null;
+    }
+  }
+
   public Map<String, Object> read(String space, String instance) {
     var channels = new LinkedHashMap<String, Object>();
-    if (backup != null) {
-      var query = new BackupObservation.Query(owner, space, instance);
-      try {
-        var report = backup.apply(query);
-        if (report != null && query.equals(report.query()) && report.observedAt() <= System.currentTimeMillis()) {
-          var channel = channel(report.state().name(), report.observedAt(), 120_000);
-          if (report.committedAt() != null) channel.put("committedAtMillis", report.committedAt().toString());
-          channels.put("backup", channel);
-        }
-      } catch (RuntimeException unavailable) {
-        // 固定宿主失联、旧版本不支持或回执不合法时不推断为关闭，保留独立的来源与接收证据。
-        org.slf4j.LoggerFactory.getLogger(SourceObservation.class).warn("BACKUP_OBSERVATION_UNAVAILABLE");
-      }
+    var report = backup(space, instance);
+    if (report != null) {
+      var channel = channel(report.state().name(), report.observedAt(), 120_000);
+      if (report.committedAt() != null) channel.put("committedAtMillis", report.committedAt().toString());
+      channels.put("backup", channel);
     }
 
     var at = reception.apply(space, instance);

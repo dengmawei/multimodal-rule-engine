@@ -38,6 +38,7 @@ public final class GraphPointBindings {
   Reader reader() { return reader; }
   private final Supplier<String> targetGrants;
   private final Supplier<String> outputTargets;
+  private final Set<SnapshotRef> samplingReferences;
 
   public GraphPointBindings(Reader reader) {
     this(reader, () -> "");
@@ -48,9 +49,23 @@ public final class GraphPointBindings {
   }
 
   public GraphPointBindings(Reader reader, Supplier<String> targetGrants, Supplier<String> outputTargets) {
+    this(reader, targetGrants, outputTargets, Set.of());
+  }
+
+  public GraphPointBindings(Reader reader, Supplier<String> targetGrants, Supplier<String> outputTargets,
+                            Collection<SnapshotRef> samplingReferences) {
+    this.samplingReferences = Set.copyOf(samplingReferences);
     this.outputTargets = outputTargets;
     this.reader = reader;
     this.targetGrants = targetGrants;
+  }
+
+  Set<SnapshotRef> approved(Identity space, String group, String digest) {
+    var result = new HashSet<SnapshotRef>();
+    for (var ref : samplingReferences)
+      if (ref.spaceId().equals(space) && ref.groupId().value().equals(group)
+          && ref.contentDigest().value().equals(digest)) result.add(ref);
+    return result;
   }
 
   Map<String, JsonNode> directory(Identity space) {

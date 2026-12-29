@@ -214,12 +214,13 @@ public class RunStartConfiguration {
 
   @Bean
   PointRunObservations pointRunObservations(RunPreparationAuthority authority, ObjectProvider<PointSessions> sessions,
-      ObjectProvider<SamplingLifecycle> sampling, Environment environment) {
+      ObjectProvider<SamplingLifecycle> sampling, ObjectProvider<ManagedSamplingObservations> managed,
+      Environment environment) {
     var enabled = environment.getProperty("gewu.run-start.diagnostic-capture-enabled", Boolean.class, false);
     var captures = enabled ? new DiagnosticCapture(authority::authorizeSampleResults,
         SampleResultPolicy.parse(settings.getProperty("sample.result-fields", "")), System::nanoTime) : null;
     return new PointRunObservations(authority::authorizeObservation, sessions.getIfAvailable(),
-        sampling.getIfAvailable(), captures);
+        sampling.getIfAvailable(), captures, managed.getIfAvailable());
   }
 
   @Bean

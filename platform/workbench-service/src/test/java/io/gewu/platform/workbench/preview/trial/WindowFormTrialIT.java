@@ -77,15 +77,29 @@ class WindowFormTrialIT {
     return read(send(post(path).contentType("application/json").content(write(data)), status));
   }
 
-  @Test void savesAndReplaysTheSameNewWindowRevision() throws Exception {
-    try (var packages = new WindowTrialPackages(root)) {
+  @Test void savesAndReplaysTheSameNewWindowRevision() throws Exception { exercise(false); }
+
+  @Test void approvedArchiveAndScopedGrant() throws Exception { exercise(true); }
+
+  private void exercise(boolean installed) throws Exception {
+    try (var packages = new WindowTrialPackages(root, installed)) {
       var rows = new WindowTrialRows();
       var host = new Host();
       var authority = new GraphSaveCoordinator(rows.saves, packages, Clock.systemUTC());
+      var directory = new WindowSourceDirectory(authority, () -> {
+        var ref = host.source.snapshot();
+        return write(List.of(new WindowSourceDirectory.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(),
+            host.revoked ? "other" : ACTOR.actorId(), ref.groupId().value(),
+            host.data.directory().at("/groups/0/revision").asString(),
+            host.data.digest(), ref.revision().value(), ref.contentDigest().value(), packages.source().digest(),
+            packages.source().generation(), host.source.connector().descriptorDigest().value(), Long.MAX_VALUE)));
+      });
+      var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
+      var approvals = new java.util.concurrent.atomic.AtomicReference<>("[]");
       var service = new GraphWorkbenchService(rows.drafts, rows.saves, authority, packages.client,
           new GraphSemanticAnalyzer(), new StagePlanner(), null, Duration.ofSeconds(75),
-          new GraphPointBindings(host), null, host::grants, Optional.of(host));
-      var preparation = new GraphRunPreparation(rows.drafts, rows.saves, packages, null);
+          new GraphPointBindings(host), null, host::grants, Optional.of(installed ? directory : host), null,
+          new WindowPublication(approvals::get, preparation));
       var catalog = new TrialCatalog(root, preparation, rows.drafts, Optional.of(service));
       var reports = new TrialReplayIT();
       var permissions = mock(HttpPackageGraphClient.class);
@@ -123,12 +137,48 @@ class WindowFormTrialIT {
       var held = Map.copyOf(packages.held);
       var assets = write(host.data.directory());
       var script = script(true, false, true, true);
+      if (installed) host.source = directory.resolve(AUTH, new Identity(ACTOR.spaceId()),
+          host.source.snapshot().groupId(), new Revision(read(edit.path("editorStateJson").asString())
+              .at("/scenarioPlan/groupRevision").asString()), new PackageDigest(host.data.digest())).orElseThrow();
       var materials = bundle(intent.prepared(), revision, host, Map.copyOf(packages.proofs), script);
       var file = root.resolve(TrialCatalog.file(ACTOR, ref));
       Files.writeString(file, write(materials));
 
       var endpoint = route + "/isolated-trial-plan";
       var plan = ((Plan) CODEC.read(send(get(endpoint), 200)).data()).plan();
+      var graphDigest = PackageDigest.ofBytes(intent.prepared().graphJson().getBytes(UTF_8)).value();
+      if (installed) {
+        assertEquals("WINDOW_PUBLICATION_DENIED", assertThrows(GraphException.class, () ->
+            service.publication(AUTH, ACTOR, graph, revision, false)).code());
+        approvals.set(write(List.of(new WindowPublication.Grant(ACTOR.tenantId(), ACTOR.orgId(), ACTOR.spaceId(),
+            ACTOR.actorId(), graph, revision.value(), host.data.digest(), host.source.snapshot().contentDigest().value(),
+            graphDigest, Long.MAX_VALUE))));
+        var published = service.publication(AUTH, ACTOR, graph, revision, false);
+        var frozen = ExecutionPlanCodec.freeze(published.graph().plan());
+        var restored = ExecutionPlanCodec.read(frozen);
+        assertTrue(EventPlan.uses(restored));
+        assertFalse(SamplingPlan.uses(restored));
+        var admission = new EventAdmission(published.admission().receipts());
+        var format = new OperatorPlanAdmission.Format(io.gewu.platform.sdk.StateDescriptor.Kind.VALUE,
+            new Identity("public-value-json"), new Revision("1"));
+        var target = new OperatorPlanAdmission.Target(TrialPlan.CAPS, Set.of(format), Set.of(new Identity("default")),
+            Map.of(), Set.of(new Identity("window"), new Identity("equal")), true);
+        var limits = new SamplingAdmission.Capacity(1, 1, 1, 65536, 128, 16384, 64);
+        var compiled = admission.compile(restored, host.data.snapshot(), target, limits);
+        assertEquals(List.of(2, 2, 1), compiled.partitions().request().stages().stream()
+            .map(s -> s.members().size()).toList());
+        var denied = new OperatorPlanAdmission.Target(TrialPlan.CAPS, Set.of(format), target.resourceClasses(),
+            Map.of(), Set.of(), true);
+        assertThrows(IllegalArgumentException.class, () -> admission.compile(restored, host.data.snapshot(), denied, limits));
+        approvals.set("[]");
+        assertThrows(GraphException.class, () -> service.publication(AUTH, ACTOR, graph, revision, true));
+      }
+      var inputs = new WindowTrialBundle.Inputs(graphDigest, "1", 65536, 128, 16384, 64, List.of(script));
+      if (installed) Files.writeString(Path.of("target/window-replay-script.json"), write(script));
+      Files.writeString(file, write(inputs).replace(graphDigest, packages.source().digest()));
+      assertEquals("TRIAL_LAYOUT_MISMATCH", read(send(get(endpoint), 409)).path("code").asString());
+      Files.writeString(file, write(inputs));
+      assertEquals(plan, ((Plan) CODEC.read(send(get(endpoint), 200)).data()).plan());
       assertEquals(ref, plan.graph());
       assertEquals(packages.digests().get(TrialPlan.GROUP), plan.packageDigest());
       var trial = new Trial(new RequestRef(Action.TRIAL, ref, "same-window-trial"), plan,
@@ -177,7 +227,7 @@ class WindowFormTrialIT {
       var evidence = Map.of("form", form, "saved", saved, "original", original, "held", held,
           "plan", plan, "partitionDigest", materials.partitionDigest(), "bindingDigest", materials.bindingDigest(),
           "report", report, "output", detail.output(), "actorId", ACTOR.actorId());
-      Files.writeString(Path.of("target/window-form-trial.json"), write(evidence));
+      Files.writeString(Path.of(installed ? "target/approved-window.json" : "target/window-form-trial.json"), write(evidence));
     }
   }
 

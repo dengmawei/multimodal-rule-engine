@@ -1,0 +1,26 @@
+START result=START revision=1 version=v1
+target=loopback noBearer=403 effects=0
+pending-duplicate rejected=QUERY_ORIGINAL_COMMIT httpDelta=0
+MOVE result=QUERY_ORIGINAL_COMMIT revision=1 version=v1
+computeReply=lost mysql=UNKNOWN reopenedKafka=COMMITTED attempts=1
+commit version=v1 epoch=1 sequence=1 in=1 outputs=2
+old-before-move rejected=SOURCE_DRAINING httpDelta=0
+SWITCH result=OLD_VERSION_OWNS_ALARM revision=1 version=v1
+after-refusal originalOwner=authorized epoch=1
+MOVE result=MOVE revision=2 version=v1
+old-after-move-send rejected=FENCED_WRITER httpDelta=0
+old-after-move-lookup rejected=FENCED_WRITER httpDelta=0
+old-after-move-reserve rejected=FENCED_WRITER httpDelta=0
+wrong-delivery-lease rejected=DELIVERY_LEASE_DENIED httpDelta=0
+recovered keys=16 timerGeneration=7 alarm=active window=W1 deliveryLease=32
+original PUT=1 GET=1 sameEffect=true sameAttempt=true confirmed=1
+commit version=v1 epoch=2 sequence=2 in=2 outputs=0
+replay from=1 through=2 in=2 alarm=active actions=unchanged
+REVOKE result=INTERRUPTED revision=3 version=v1
+revoked-send rejected=FENCED_WRITER httpDelta=0
+revoked-lookup rejected=FENCED_WRITER httpDelta=0
+revoked-reserve rejected=FENCED_WRITER httpDelta=0
+target=test-target op=SEND confirmed=0 elapsedNs=179589000
+target=test-target op=LOOKUP confirmed=1 elapsedNs=98387600
+target=test-target op=SEND confirmed=0 elapsedNs=132901100
+revoke remainingUnknown=1 http=PUT/GET/PUT recoveryEvents=0

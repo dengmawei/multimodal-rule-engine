@@ -34,13 +34,15 @@ public final class MaterialPreparer {
               source.sourceIdentity(),
               () -> Files.newInputStream(snapshot.path()),
               snapshot.digest());
+      long checking = System.nanoTime();
       var result = new StaticPackageValidator(profile).validate(frozen, context);
+      long validated = System.nanoTime();
       // Without a complete digest-bound report this is an observation, not a durable rejection.
       // Leave the original responsibility PREPARING so a later tick can retry or cancel it.
       if (result.report() == null) throw new IOException("STATIC_VALIDATION_INCOMPLETE");
       if (!result.staticChecksPassed()) throw new Rejected(result);
       context.checkCancelled();
-      return new PreparedMaterial(owned, snapshot, result, profile);
+      return new PreparedMaterial(owned, snapshot, result, profile, validated - checking);
     } catch (IOException | RuntimeException | Error failure) {
       try {
         owned.close();

@@ -7,6 +7,8 @@ import io.gewu.platform.plan.SamplePlanAdmission;
 import io.gewu.platform.plan.WorkerPreparation.IdentityProof;
 import io.gewu.platform.plan.WorkerPreparationCodec;
 import io.gewu.platform.worker.application.PreparationLedger;
+import io.gewu.platform.worker.client.RuntimeControlClient;
+import io.gewu.platform.worker.commit.RuntimeAccess;
 import io.gewu.platform.worker.host.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -47,14 +49,56 @@ public class PreparationConfiguration {
         Integer.parseInt(settings.getProperty("command.capacity","256")));
   }
 
-  @Bean PassiveOperatorLoader passiveOperatorLoader(Local local, Environment env,
-      ObjectProvider<LoadBalancerClient> loadBalancer) throws IOException {
-    var profile = WorkerPreparationCodec.read(read(required("sample.profile-file")),SamplePlanAdmission.Profile.class);
+  @Bean PackageMaterialClient workerMaterials(Environment env, ObjectProvider<LoadBalancerClient> loadBalancer) {
     String serviceId = env.getProperty("gewu.worker-preparation.package-service-id", "");
     var endpoint = ServiceEndpoint.configured(serviceId.isBlank() ? required("packages.origin") : null,
         serviceId, loadBalancer.getIfAvailable());
-    var client = new PackageMaterialClient(endpoint, required("packages.token"),
+    return new PackageMaterialClient(endpoint, required("packages.token"),
         Duration.ofMillis(Long.parseLong(settings.getProperty("request.timeout-millis","15000"))));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.worker-runtime.enabled", havingValue="true")
+  RuntimeSamplingSession runtimeSamplingSession(Local local, PreparationLedger ledger, PackageMaterialClient materials,
+      Environment env, ObjectProvider<LoadBalancerClient> loadBalancer) {
+    String serviceId = env.getProperty("gewu.worker-runtime.control-service-id", "");
+    var endpoint = ServiceEndpoint.configured(serviceId.isBlank() ? required("control.origin") : null,
+        serviceId, loadBalancer.getIfAvailable());
+    var client = new RuntimeControlClient(ledger.identity(), endpoint, local.controlToken(),
+        Duration.ofMillis(Long.parseLong(settings.getProperty("request.timeout-millis", "15000"))));
+    var limits = new RuntimeSamplingSession.Limits(
+        env.getRequiredProperty("gewu.worker-runtime.slots", Integer.class),
+        env.getRequiredProperty("gewu.worker-runtime.state-bytes", Long.class),
+        env.getRequiredProperty("gewu.worker-runtime.timers", Long.class),
+        env.getRequiredProperty("gewu.worker-runtime.recovery-bytes", Long.class));
+    var capabilities = env.getRequiredProperty("gewu.worker-preparation.point-capabilities");
+    if (capabilities.isBlank()) throw new IllegalArgumentException("GRAPH_CAPABILITY_MISMATCH");
+    return new RuntimeSamplingSession(ledger, local.workspace(), materials, limits,
+        Set.of(capabilities.split(",")), client);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.worker-runtime.enabled", havingValue="true")
+  RuntimeAccess.Control runtimeControl(RuntimeSamplingSession session) { return session.control(); }
+
+  @Bean
+  @ConditionalOnProperty(name="gewu.worker-runtime.channel-enabled", havingValue="true")
+  SamplingPump.Local samplingChannel(Environment env, RuntimeSamplingSession session) throws IOException {
+    var kafka = new Properties();
+    try (var reader = new InputStreamReader(new ByteArrayInputStream(read(required("channel.kafka-file"))),
+        StandardCharsets.UTF_8)) {
+      kafka.load(reader);
+    }
+    var connection = new HashMap<String, Object>();
+    kafka.stringPropertyNames().forEach(k -> connection.put(k, kafka.getProperty(k)));
+    connection.put("bootstrap.servers", env.getRequiredProperty("gewu.worker-runtime.bootstrap-servers"));
+    return new SamplingPump.Local(Map.copyOf(connection), env.getRequiredProperty("gewu.worker-runtime.http-targets"),
+        key -> required("point.target." + key + ".token"));
+  }
+
+  @Bean PassiveOperatorLoader passiveOperatorLoader(Local local, Environment env,
+      PackageMaterialClient client) throws IOException {
+    var profile = WorkerPreparationCodec.read(read(required("sample.profile-file")),SamplePlanAdmission.Profile.class);
     DeviceAreaProvider async = null;
     if (env.getProperty("gewu.strict-async.enabled",Boolean.class,false)) {
       String credential = env.getProperty("gewu.strict-async.device-area-token","");

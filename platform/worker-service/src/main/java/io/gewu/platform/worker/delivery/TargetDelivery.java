@@ -51,6 +51,9 @@ public final class TargetDelivery {
   /** 未知计入在途和积压，查证复用原额度。active 表示正在处理的调用数。 */
   public record Status(Usage backlog, Usage inFlight, int active, int unknown, long confirmed) {}
   public record Result(RuntimeDelivery attempt, Evidence evidence) {}
+  /** 单调时钟只在本次进程内比较。含授权、出网和回执持久化，批量调用按一轮计时。 */
+  public record Timing(Binding binding, Operation operation, long elapsedNanos,
+                       List<RuntimeDelivery> attempts, int confirmed, boolean interrupted) {}
   public record Reservation(Boundary original, Map<Binding, Usage> targets, Usage total) {}
 
   public static final class Full extends IllegalStateException {
@@ -68,6 +71,7 @@ public final class TargetDelivery {
   private final DeliveryJournal journal;
   private final Access access;
   private final Limits shared;
+  private final java.util.function.Consumer<Timing> timings;
   private final Map<Binding, TargetQueue> queues = new HashMap<>();
   private Usage backlog = Usage.ZERO;
   private Reservation reserved;
@@ -75,6 +79,12 @@ public final class TargetDelivery {
 
   /** shared 为宿主从共享池独占划给该来源分区的份额，禁止多个分区各用一次总余量。 */
   public TargetDelivery(DeliveryJournal journal, Access access, Limits shared, Map<Binding, Route> routes) {
+    this(journal, access, shared, routes, ignored -> {});
+  }
+
+  public TargetDelivery(DeliveryJournal journal, Access access, Limits shared, Map<Binding, Route> routes,
+                        java.util.function.Consumer<Timing> timings) {
+    this.timings = Objects.requireNonNull(timings);
     this.journal = Objects.requireNonNull(journal);
     this.access = Objects.requireNonNull(access);
     this.shared = Objects.requireNonNull(shared);
@@ -164,6 +174,23 @@ public final class TargetDelivery {
     stopped = false;
   }
 
+  /** 正式采样宿主装配时绑定唯一责任日志。点更新不得交给外部传输端点，内部写点权仍由 Access 逐次核实。 */
+  public synchronized void requireSession(DeliveryJournal expected, Binding binding, boolean point) {
+    requireLive();
+    var endpoint = queue(binding).route.endpoint();
+    if (journal != expected || point && (endpoint instanceof Http || endpoint instanceof KafkaTarget))
+      throw new IllegalArgumentException("DELIVERY_BINDING_MISMATCH");
+  }
+
+  public record Observation(Status status, Position oldest, long oldestMillis) {}
+
+  /** 只读本地调度索引，不访问日志、不领取责任、不等待外部端点。 */
+  public synchronized Observation observe(Binding binding) {
+    if (stopped) throw new IllegalStateException("DELIVERY_REPLAY_REQUIRED");
+    var lane = queue(binding);
+    return new Observation(lane.status(), lane.oldest(), lane.oldestMillis());
+  }
+
   public synchronized Status status(Binding binding) {
     requireLive();
     return queue(binding).status();
@@ -221,6 +248,8 @@ public final class TargetDelivery {
     }
     if (claims.isEmpty()) return List.of();
 
+    long started = System.nanoTime();
+    boolean interrupted = false;
     try {
       var first = claims.get(0);
       if (operation == Operation.LOOKUP) {
@@ -252,12 +281,24 @@ public final class TargetDelivery {
       }
       var reply = endpoint.write(first.slot.item(), first.attempt, payloads.get(0), authorize);
       return List.of(settle(first, reply));
+    } catch (RuntimeException failure) {
+      interrupted = true;
+      throw failure;
     } finally {
+      long elapsed = System.nanoTime() - started;
       synchronized (this) {
         for (var claim : claims) {
           lane.finish(claim.slot, claim.attempt, claim.confirmed);
           if (claim.confirmed) backlog = backlog.minus(claim.slot.cost());
         }
+      }
+      // 只观察领取成功的轮次。监测失效不可改变外发结果或导致业务重发。
+      try {
+        timings.accept(new Timing(binding, operation, elapsed,
+            claims.stream().map(c -> c.attempt).filter(Objects::nonNull).toList(),
+            (int) claims.stream().filter(c -> c.confirmed).count(), interrupted));
+      } catch (RuntimeException unavailable) {
+        org.slf4j.LoggerFactory.getLogger(TargetDelivery.class).warn("TARGET_TIMING_UNAVAILABLE");
       }
     }
   }

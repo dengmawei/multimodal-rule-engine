@@ -2,6 +2,9 @@ package io.gewu.platform.workbench.graph.api;
 
 import io.gewu.platform.plan.PointAdmission;
 import io.gewu.platform.plan.SamplingPlan;
+import io.gewu.platform.plan.EventPlan;
+import io.gewu.platform.plan.AlarmPlan;
+import io.gewu.platform.plan.MeterPlan;
 import io.gewu.platform.workbench.graph.application.GraphWorkbenchService;
 import io.gewu.platform.contracts.Identity;
 import io.gewu.platform.contracts.PackageDigest;
@@ -60,7 +63,7 @@ public final class RunPreparationController {
     return export(space,graph,null,Mode.PUBLISHED,request);
   }
 
-  private enum Mode { CURRENT, PUBLISHED, ACTIVE, SAMPLING, PINNED_SAMPLING }
+  private enum Mode { CURRENT, PUBLISHED, ACTIVE, SAMPLING, PINNED_SAMPLING, ADMISSION }
 
   @PostMapping(path="/sampling/{phase}", consumes="application/json")
   public ResponseEntity<Map<String,String>> sampling(@PathVariable String space, @PathVariable String graph,
@@ -68,6 +71,7 @@ public final class RunPreparationController {
     var mode = switch (phase) {
       case "current" -> Mode.SAMPLING;
       case "published" -> Mode.PINNED_SAMPLING;
+      case "admission" -> Mode.ADMISSION;
       default -> throw new IllegalArgumentException();
     };
     return export(space, graph, null, mode, request);
@@ -104,19 +108,36 @@ public final class RunPreparationController {
     var revision = new Revision(GraphDocuments.string(input,"graphRevision"));
     var fingerprint = new PackageDigest(GraphDocuments.string(input,"planFingerprint"));
     String resources = null;
+    String admission = null;
     GraphRunPreparation.Prepared value;
     GraphRunPreparation.Verified active = null;
     if (session == null) {
       var actor = packages.authorize(user.get(0),space);
       boolean published = mode != Mode.CURRENT && mode != Mode.SAMPLING;
       if (mode == Mode.ACTIVE) active = preparation.active(actor,graph,revision,fingerprint);
-      value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
-          : preparation.forRun(actor,graph,revision,fingerprint);
+      boolean withResources = mode == Mode.SAMPLING || mode == Mode.PINNED_SAMPLING || mode == Mode.ADMISSION;
+      try {
+        value = active != null ? active.prepared() : published ? preparation.pinned(actor,graph,revision,fingerprint)
+            : preparation.forRun(actor,graph,revision,fingerprint);
+      } catch (GraphException missing) {
+        // 仅场景发布专用通道允许独立编译原修订。普通启动、调试和非场景草稿保持原拒绝结果。
+        if (!withResources || !"GRAPH_PLAN_NOT_VALID".equals(missing.code())) throw missing;
+        var planner = workbench.getIfAvailable();
+        if (planner == null) throw missing;
+        var candidate = planner.publication(user.get(0), actor, graph, revision, published);
+        value = candidate.graph();
+        if (!value.plan().planFingerprint().equals(fingerprint)) throw new GraphException("GRAPH_PLAN_CHANGED", 409);
+        resources = GraphDocuments.write(candidate.resources());
+        if (mode == Mode.ADMISSION) admission = GraphDocuments.write(candidate.admission());
+      }
+      if (mode == Mode.ADMISSION && admission == null) throw new GraphException("PACKAGE_PROOF_REQUIRED", 409);
       boolean sampling = SamplingPlan.uses(value.plan());
-      boolean withResources = mode == Mode.SAMPLING || mode == Mode.PINNED_SAMPLING;
-      if (withResources && !sampling) throw new GraphException("POINT_PLAN_REQUIRED", 409);
-      if (published && !PointAdmission.uses(value.plan()) && !sampling) throw new GraphException("PLAN_MISMATCH",409);
-      if (PointAdmission.uses(value.plan()) || sampling) {
+      boolean event = withResources && resources != null
+          && (EventPlan.uses(value.plan()) || AlarmPlan.uses(value.plan()) || MeterPlan.uses(value.plan()));
+      if (withResources && !sampling && !event) throw new GraphException("POINT_PLAN_REQUIRED", 409);
+      if (published && !PointAdmission.uses(value.plan()) && !sampling && !event)
+        throw new GraphException("PLAN_MISMATCH",409);
+      if (resources == null && (PointAdmission.uses(value.plan()) || sampling)) {
         var planner = workbench.getIfAvailable();
         if (planner == null) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
         // 采样图必须复核完整冻结计划，避免旧目标修订或已撤回的成员授权随准备材料流出。
@@ -136,6 +157,7 @@ public final class RunPreparationController {
         "graphId",value.graphId(),"graphRevision",value.revision().value(),"planFingerprint",value.plan().planFingerprint().value(),
         "payloadDigest",frozen.digest().value(),"payload",frozen.payload()));
     if (resources != null) result.put("resources", resources);
+    if (admission != null) result.put("admission", admission);
     return reply(200, result);
   }
 

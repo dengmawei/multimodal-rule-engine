@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "reads": 3,
+  "epoch": "7",
+  "instance": "RUNNING",
+  "posts": [],
+  "verified": [],
+  "checks": [
+    {
+      "spaceId": "plant",
+      "operationId": "pressure-run",
+      "runScope": "run-2",
+      "version": "V3",
+      "ownerEpoch": "7",
+      "groupId": "GB20",
+      "outputId": "out-102",
+      "effectId": "effect-B",
+      "targetId": "B",
+      "bindingVersion": "7",
+      "attemptId": "B-4511",
+      "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "errors": [],
+  "before": "已确认 4,510 · 待发送 489 · 回执未知 1",
+  "after": "已确认 4,511 · 待发送 489 · 回执未知 0",
+  "denied": true
+}

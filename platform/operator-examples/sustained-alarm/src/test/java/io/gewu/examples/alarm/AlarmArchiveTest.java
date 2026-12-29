@@ -4,6 +4,7 @@ import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.PublicValue.*;
 import io.gewu.platform.json.*;
 import io.gewu.platform.sdk.*;
+import io.gewu.platform.verifier.SamplingChecks;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AlarmArchiveTest {
   @TempDir Path root;
+
+  @Test void trustedSourceContainsOnlyTheConnector() throws Exception {
+    var source = Archives.snapshot();
+    var capabilities = Set.of("PORT_DISCOVERY_V1");
+    var context = new ResolveContext(new Identity("source"), new Revision("1"), Map.of(), capabilities);
+    var request = PlanningWire.Request.discover(new Identity("discover"), source.digest(),
+        source.manifest().operatorType(), new ConfigurationJsonCodec().canonicalize("{}"), context, null);
+    var discovery = source.plan(root, request);
+    assertEquals("OK", discovery.code(), discovery::toString);
+    var result = source.plan(root, request.resolve(new Identity("resolve"), discovery.ports(),
+        new InputContracts(Map.of())));
+    assertEquals("OK", result.code(), result::toString);
+    assertNull(SamplingChecks.nodeMismatch(source.manifest(), result.resolved(), capabilities));
+    assertEquals("groups", result.resolved().requirements().partition().keyDomain().value());
+    try (var loader = source.load(root)) {
+      assertEquals(GroupSnapshot.class.getName(), source.factory(loader).getClass().getName());
+      assertThrows(ClassNotFoundException.class, () -> loader.loadClass(SustainedAlarm.class.getName()));
+    }
+  }
 
   @Test void exactArchiveAndReopenedCallbacks() throws Exception {
     var archive = Archives.build();

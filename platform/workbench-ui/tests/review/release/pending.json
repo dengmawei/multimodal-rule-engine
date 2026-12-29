@@ -1,0 +1,144 @@
+{
+  "version": "V4",
+  "latestVersion": "V4",
+  "ownerEpoch": "2",
+  "controlRevision": "4",
+  "instance": "RUNNING",
+  "actions": [
+    "ROLLBACK"
+  ],
+  "deliveries": [],
+  "delivery": "NONE",
+  "commit": "COMMITTED",
+  "changes": [],
+  "ROLLBACK": {
+    "from": "V4",
+    "to": "V3",
+    "affected": [],
+    "differences": [
+      "移除独立 HTTP 目标 B，保留目标 A 和原测点绑定"
+    ],
+    "continuity": {
+      "controlRevision": "4",
+      "ownerEpoch": "2",
+      "mode": "MOVE",
+      "approved": true,
+      "calendar": {
+        "branch": "shift",
+        "from": "V4",
+        "to": "V3",
+        "commonBoundary": "2026-01-18T08:00:00+08:00"
+      },
+      "pending": [],
+      "partitions": [
+        {
+          "stageId": "pressure",
+          "partitionId": "p0",
+          "nextPosition": "54",
+          "fromWorker": "worker-1",
+          "toWorker": "worker-2"
+        },
+        {
+          "stageId": "pressure",
+          "partitionId": "p1",
+          "nextPosition": "38",
+          "fromWorker": "worker-1",
+          "toWorker": "worker-1"
+        }
+      ]
+    }
+  },
+  "transfer": {
+    "deliveries": [],
+    "partitions": [
+      {
+        "stageId": "pressure",
+        "partitionId": "p0",
+        "startPosition": "53",
+        "nextPosition": "54",
+        "commitSeq": "1",
+        "frameDigest": "sha256:f71d9ec165fed032bff8bb4aaf706526726cde31eb883daf9e5dad933ad4cb32",
+        "lastPosition": "53",
+        "stateOnly": true,
+        "acceptedNextPosition": "55"
+      },
+      {
+        "stageId": "pressure",
+        "partitionId": "p1",
+        "startPosition": "38",
+        "nextPosition": "38",
+        "commitSeq": "0",
+        "frameDigest": "sha256:b667446e6eb2552fbe29d98e8f5c3bb7197cad4ab1ec72cf710c406956e71e55",
+        "acceptedNextPosition": "38"
+      }
+    ],
+    "segments": [
+      {
+        "stageId": "pressure",
+        "partitionId": "p0",
+        "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "version": "V3",
+        "epoch": "1",
+        "commitSeq": "52",
+        "nextPosition": "53",
+        "deliveries": [
+          {
+            "outputId": "pressure-52",
+            "targetId": "A",
+            "bindingVersion": "7",
+            "effectId": "effect-52",
+            "attemptId": "original-52",
+            "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "state": "UNKNOWN",
+            "receiptId": null
+          }
+        ]
+      },
+      {
+        "stageId": "pressure",
+        "partitionId": "p1",
+        "frameDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "version": "V3",
+        "epoch": "1",
+        "commitSeq": "37",
+        "nextPosition": "38",
+        "deliveries": []
+      }
+    ],
+    "partitionReceipt": true
+  },
+  "graphId": "group-temperature",
+  "operationId": "running",
+  "published": {
+    "graphRevision": "0",
+    "planFingerprint": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+    "groupId": "G1",
+    "snapshotRevision": "1",
+    "targets": [
+      "A R7"
+    ],
+    "members": [
+      "P101",
+      "P102"
+    ],
+    "changes": [],
+    "version": "V4",
+    "id": "pub"
+  },
+  "run": {
+    "graphRevision": "0",
+    "planFingerprint": "sha256:8e4a499a4acfc28153da9bdc2a91ad951bdc3519c3f2e3a70c7f81672d2c1040",
+    "groupId": "G1",
+    "snapshotRevision": "1",
+    "targets": [
+      "A R7"
+    ],
+    "members": [
+      "P101",
+      "P102"
+    ],
+    "changes": [],
+    "version": "V4",
+    "id": "running"
+  }
+}

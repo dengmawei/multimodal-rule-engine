@@ -3,6 +3,20 @@ package io.gewu.platform.control.application;
 import static io.gewu.platform.control.domain.RunTransfer.*;
 import static io.gewu.platform.control.domain.RunTransfer.Operation.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import io.gewu.platform.control.api.ManagedRunController;
+import io.gewu.platform.control.client.ControlJson;
+import io.gewu.platform.control.domain.RunStart;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.domain.SampleObservation;
+import io.gewu.platform.control.domain.StageProgress;
+import io.gewu.platform.json.WorkbenchMessages;
+import io.gewu.platform.json.WorkbenchObservation;
+import io.gewu.platform.plan.BackupObservation;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.time.Clock;
 
 import com.zaxxer.hikari.HikariDataSource;
 import io.gewu.platform.contracts.RuntimeCommit.Authority;
@@ -35,6 +49,103 @@ class ManagedRunMysqlProbe extends ManagedRunSample {
     var sql = new SqlSessionTemplate(ControlPersistence.sessions(pool));
     return new ManagedRunLifecycle(sql.getMapper(RunTransferMapper.class),
         new TransactionTemplate(new DataSourceTransactionManager(pool)), source);
+  }
+
+  @Test void scopedCommandReceipts() throws Exception {
+    var clock = Clock.systemUTC();
+    var command = new Command(new Scope(scope.space(), scope.rules(), id("http-run")), id("missing"), 0,
+        START, id("v1"), plans.get(1).fingerprint(), first, null, null, true);
+    var grant = new ManagedRunHost.Policy("tenant", "org", "plant", "service", actor.value(),
+        "pump", "http-run", Long.MAX_VALUE, Set.of(START, REVOKE));
+    var host = new ManagedRunHost(() -> new ManagedRunHost.Policy[]{grant}, clock);
+    var auth = mock(RunPreparationAuthority.class);
+    var token = "Bearer " + "t".repeat(40);
+    var viewer = new SampleObservation.Viewer("tenant", "org", "plant", actor.value(), "service", Long.MAX_VALUE);
+    when(auth.authorizeObservation(token, "plant")).thenReturn(viewer);
+    when(auth.authorize(token, "plant")).thenReturn(new RunStart.Actor("tenant", "org", "plant",
+        actor.value(), "service", Long.MAX_VALUE));
+
+    try (var pool = openPool()) {
+      var sql = new SqlSessionTemplate(ControlPersistence.sessions(pool));
+      var runs = lifecycle(pool, host);
+      var service = new ManagedRunCommands(auth, host, runs, sql.getMapper(RunTransferMapper.class), clock);
+      var mvc = MockMvcBuilders.standaloneSetup(new ManagedRunController(service)).build();
+      var base = "/api/control/spaces/plant/rules/pump/managed-runs/http-run";
+      var path = base + "/commands/missing";
+      var body = ControlJson.write(new ManagedRunCommands.Confirmation("0", START, "v1",
+          command.fingerprint().value(), true));
+      // 同图编辑意向未形成有效计划时，不能从回放或前端确认反向构造正式准入。
+      var graphRequest = new RunStart.Command("missing", "task", "pump", "1", digest("plan").value());
+      when(auth.plan(eq(token), any(), eq(graphRequest)))
+          .thenThrow(new RunStartException("GRAPH_PLAN_NOT_VALID", 409));
+      assertEquals("GRAPH_PLAN_NOT_VALID", assertThrows(RunStartException.class,
+          () -> service.publish(token, command, graphRequest, null, null, () -> true)).code());
+      assertThrows(Refused.class, () -> service.publish(token, command,
+          new RunStart.Command("another", "task", "pump", "1", digest("plan").value()), null, null, () -> true));
+      mvc.perform(get(base)).andExpect(status().isUnauthorized());
+      mvc.perform(post(path).header("Authorization", token).contentType("application/json").content(body))
+          .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RUN_PREPARATION_REQUIRED"));
+      mvc.perform(get(path).header("Authorization", token)).andExpect(status().isNotFound());
+      mvc.perform(post(path).header("Authorization", token).contentType("application/json")
+          .content(body.replace("{", "{\"permit\":\"bad\","))).andExpect(status().isBadRequest());
+
+      var proof = evidence(command, State.empty());
+      var restored = new HashMap<Slot, Image>();
+      proof.restored().forEach((slot, img) -> restored.put(slot, new Image(
+          new Boundary(slot.at(command.scope(), command.version()), 0, 0, img.head().frameDigest()),
+          img.positions(), img.format(), img.checkpoint(), img.inbox(), img.delivery(), img.cells(),
+          img.actions(), img.alarms(), img.windows(), img.pendingDelivery(), img.pendingHandoff())));
+      var approved = new ManagedRunLifecycle.Evidence(proof.compiled(), sdk, codec, proof.calendars(),
+          proof.reservation(), proof.cuts(), restored, proof.restoreBytes());
+      String receipt;
+      try (var registration = host.prepare(actor, command, approved, () -> true)) {
+        receipt = mvc.perform(post(path).header("Authorization", token).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.result").value("START"))
+            .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsString();
+      }
+      assertFalse(receipt.contains("permit"));
+      assertFalse(receipt.contains("session1"));
+      var actual = runs.lookup(actor, command).orElseThrow().state().grants().get(0);
+      var owner = authority(actual, actual.origin());
+      var observations = new PointRunObservations(auth::authorizeObservation);
+      var partitions = new PartitionAuthority(runs, sql.getMapper(RunTransferMapper.class), clock);
+      var graph = new WorkbenchMessages.GraphRef("plant", "pump", "1");
+      var context = new WorkbenchMessages.Context(graph, "http-run", "G1", "kafka-source", "meter", "e1",
+          0, 10000, 11000);
+      var window = new StageProgress.Window(context, WorkbenchObservation.Branch.COMPLETE,
+          WorkbenchObservation.State.WAITING, null, 8000L, WorkbenchObservation.Commit.NOT_OBSERVED, List.of());
+      var compute = StageProgress.Compute.from(owner, new StageProgress.Lag(1, 128L, 100L), null, null, null);
+      var query = new BackupObservation.Query(first.workerId(), "plant", "kafka-source");
+      var backup = new StageProgress.Backup(new BackupObservation(query, BackupObservation.State.RETRYING,
+          10000, null), new StageProgress.Lag(1, 128L, 250L));
+      var point = new StageProgress(window, null, compute, null, null, List.of(), backup);
+      try (var session = host.attach(first, owner.head().partition(), () -> true);
+           var stages = new ManagedStageSession(runs, partitions, observations, PointRunObservations.scope(viewer, "plant"),
+               command.scope(), graph, command.version(), Set.of(id("G1")), Set.of(id("kafka-source")),
+               Set.of(), null, null)) {
+        assertThrows(Refused.class, () -> stages.record(second, owner, point));
+        stages.record(first, owner, point);
+        var page = observations.stages().progress(token, "plant", "http-run", 0, 16);
+        assertEquals(point, page.items().get(0).progress());
+        assertTrue(page.items().get(0).signals().contains(StageProgress.Signal.BACKUP_LAG));
+        Files.writeString(Path.of("target/managed-progress.json"), ControlJson.write(page));
+      }
+      assertThrows(io.gewu.platform.control.domain.RunStartException.class,
+          () -> observations.stages().progress(token, "plant", "http-run", 0, 16));
+      mvc.perform(get(path).header("Authorization", token)).andExpect(content().string(receipt));
+      mvc.perform(post(path).header("Authorization", token).contentType("application/json")
+          .content(body.replace("v1", "v2"))).andExpect(status().isConflict());
+      mvc.perform(post(base + "/commands/stop").header("Authorization", token).contentType("application/json")
+          .content(ControlJson.write(new ManagedRunCommands.Confirmation("1", REVOKE, null, null, true))))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.result").value("INTERRUPTED"));
+      mvc.perform(get(path).header("Authorization", token)).andExpect(content().string(receipt));
+      mvc.perform(get(base).header("Authorization", token)).andExpect(jsonPath("$.revision").value("2"))
+          .andExpect(jsonPath("$.interrupted").value(true));
+      when(auth.authorizeObservation(token, "plant")).thenReturn(new SampleObservation.Viewer("other", "org",
+          "plant", actor.value(), "service", Long.MAX_VALUE));
+      mvc.perform(get(path).header("Authorization", token)).andExpect(status().isForbidden());
+      Files.writeString(Path.of("target/managed-start.json"), receipt);
+    }
   }
 
   @Test void commitRaceReopenRollbackRevoke() throws Exception {

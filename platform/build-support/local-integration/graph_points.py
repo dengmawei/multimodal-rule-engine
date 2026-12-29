@@ -22,7 +22,9 @@ def materials():
 def configure(env, db, space, runtime):
     packages = list(materials())
     check(len(packages) == 4, "four packages required")
-    write(env.root / "deny.txt", "".join(f"{space} {key}\n" for key, _, _ in packages))
+    # 安装策略在服务引导时读入。本轮可显式限定待安装归档，不合并其他测试的授权。
+    trusted = getattr(env.tools, "trusted_archives", packages)
+    write(env.root / "deny.txt", "".join(f"{space} {key}\n" for key, _, _ in trusted))
     lib = PLATFORM / "plugin-verifier/target/planning-runtime/lib"
     with runtime.open("a", encoding="utf-8") as output:
         for name in ("contract-json", "jackson-annotations", "jackson-core", "jackson-databind"):
@@ -53,6 +55,10 @@ gewu.graph-workbench.asset-service-id=control-service
 
 
 def install(env, number, token, space):
+    install_archives(number, token, space, materials())
+
+
+def install_archives(number, token, space, archives):
     def call(path, body=None, status=200):
         binary = isinstance(body, bytes)
         headers = {"Authorization": "Bearer " + token,
@@ -65,7 +71,8 @@ def install(env, number, token, space):
             print(path, json.loads(error.data).get("code"), flush=True)
             raise
 
-    for key, row, data in materials():
+    pins = {}
+    for key, row, data in archives:
         name = row["packageId"]
         intent = {"identity": {"spaceId": space, "actorId": "editor", "action": "PACKAGE_UPLOAD",
                                "requestId": "upload-" + name}, "expectedDigest": key, "expectedSize": str(len(data))}
@@ -83,9 +90,14 @@ def install(env, number, token, space):
         while not call(base + "/" + state["operationId"] + "/resources")["resourcesReleased"]:
             check(time.monotonic() < deadline, "validation resources held")
             time.sleep(.4)
-        call(f"t08/spaces/{space}/catalog/{key}/versions/LIST",
-             {"requestId": "list-" + name, "expectedGeneration": state["catalogGeneration"], "reason": "verified"})
-        print("listed", name, flush=True)
+        # VersionDecision 规定的四种受管包仍须 LIST。其余正式包按本轮受信清单与安装代次校验。
+        if name in {"point-input", "member-association", "set-mean", "result-output"} or row.get(
+                "operatorType") in {"gewu.point.input", "gewu.member.association", "gewu.set.mean", "gewu.result.output"}:
+            call(f"t08/spaces/{space}/catalog/{key}/versions/LIST",
+                 {"requestId": "list-" + name, "expectedGeneration": state["catalogGeneration"], "reason": "verified"})
+            print("listed", name, flush=True)
+        pins[name] = dict(packageDigest=key, catalogGeneration=state["catalogGeneration"])
+    return pins
 
 
 def browser(env, number, token, snapshot):

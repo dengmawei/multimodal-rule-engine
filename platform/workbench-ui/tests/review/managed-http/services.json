@@ -1,0 +1,235 @@
+{
+  "round": "c16be7f0cc83",
+  "mysql": {
+    "version": "8.0.46",
+    "schemas": {
+      "package": {
+        "migrations": 20,
+        "tables": 25
+      },
+      "control": {
+        "migrations": 47,
+        "tables": 79
+      },
+      "workbench": {
+        "migrations": 8,
+        "tables": 16
+      },
+      "asset": {
+        "migrations": 10,
+        "tables": 26
+      }
+    },
+    "denied1142": 24
+  },
+  "redis": {
+    "version": "5.0.14.1",
+    "dedicatedInstances": 2,
+    "sameKeyIndependent": true,
+    "peerAuthDenied": 4,
+    "keysLeft": 0
+  },
+  "connections": {
+    "artifacts": {
+      "package-service": "6c191f91b287f14dbdca0b6f1e2516674b314c8f3a3e8b23a6b0d5ea908e7149",
+      "workbench-service": "eef899c610baa037535363ca3f2e46e876b3e6f865ac72b89ee7ef6922fd83e7",
+      "worker-service": "063828582dd74f5585600961afb839b1b1fdc6c2461df9e6a636b79f3e05317c",
+      "control-service": "9424c2a9021eb2d00a774e4de098b3dcb71dbe74bc33bf4af7f9e2ee56393b36"
+    },
+    "forms": [
+      "ALARM",
+      "METER",
+      "POWER",
+      "PRESSURE",
+      "REALTIME",
+      "WINDOW"
+    ],
+    "source": "kafka.IZcalio7Q1Co7K56Sj5U1g.ceqB-KKkSt-mdU1I22o4aA",
+    "backup": "DISABLED",
+    "rawArchiveVerified": false
+  },
+  "gateway": {
+    "ports": {
+      "mysql": 56421,
+      "alpha": 63438,
+      "beta": 63451,
+      "broker": 63476,
+      "package-service": 59015,
+      "workbench-service": 55055,
+      "worker-service": 64405,
+      "control-service": 57114,
+      "nginx": 62004
+    },
+    "config": "b29f78545c0259ae54c45eef792d7792f06a2de098ae5c6a9eb48143c6143e34",
+    "nginx": "920033401799d9e6abff5689aab0861f3ec25e5ef2b3e7a2a7e702d2d75f2391",
+    "index": "70a078e8cfec8315ced2f426a2c631d1928133e68052a4c5e514407220f94256"
+  },
+  "negativeChecks": {
+    "cases": [
+      {
+        "case": "PRESSURE",
+        "emptyDraft": "13355fc9-3f1e-48c3-b0c7-483deea4259d",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "REALTIME",
+        "emptyDraft": "00ec6bc2-0535-4463-8694-3330e66b8b40",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "WINDOW",
+        "emptyDraft": "251867f3-4154-4fdf-8563-d8889fd0891f",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "ALARM",
+        "emptyDraft": "0c5c9310-5c09-4df4-b57b-15c4fa74e300",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      },
+      {
+        "case": "METER",
+        "emptyDraft": "0af28a2a-4d44-4f9d-954b-0d22c94fed82",
+        "revision": "0",
+        "trial": "GRAPH_PLAN_NOT_VALID",
+        "command": "RUN_PREPARATION_REQUIRED",
+        "started": false
+      }
+    ],
+    "accepted": 0,
+    "fiveScenarioSmoke": "BLOCKED"
+  },
+  "managed": [
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE",
+      403,
+      "FORBIDDEN"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE/commands/start-PRESSURE",
+      409,
+      "RUN_PREPARATION_REQUIRED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE/commands/start-PRESSURE",
+      404,
+      "COMMAND_NOT_OBSERVED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/PRESSURE/managed-runs/run-PRESSURE",
+      404,
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME",
+      403,
+      "FORBIDDEN"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME/commands/start-REALTIME",
+      409,
+      "RUN_PREPARATION_REQUIRED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME/commands/start-REALTIME",
+      404,
+      "COMMAND_NOT_OBSERVED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/REALTIME/managed-runs/run-REALTIME",
+      404,
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW",
+      403,
+      "FORBIDDEN"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW/commands/start-WINDOW",
+      409,
+      "RUN_PREPARATION_REQUIRED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW/commands/start-WINDOW",
+      404,
+      "COMMAND_NOT_OBSERVED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/WINDOW/managed-runs/run-WINDOW",
+      404,
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM",
+      403,
+      "FORBIDDEN"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM/commands/start-ALARM",
+      409,
+      "RUN_PREPARATION_REQUIRED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM/commands/start-ALARM",
+      404,
+      "COMMAND_NOT_OBSERVED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/ALARM/managed-runs/run-ALARM",
+      404,
+      "MANAGED_RUN_NOT_FOUND"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER",
+      403,
+      "FORBIDDEN"
+    ],
+    [
+      "POST",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER/commands/start-METER",
+      409,
+      "RUN_PREPARATION_REQUIRED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER/commands/start-METER",
+      404,
+      "COMMAND_NOT_OBSERVED"
+    ],
+    [
+      "GET",
+      "/api/control/spaces/space-f54d10f711be26895ae95f0934eaa93951c1b24b902469c4ed70171f166a6fd2/rules/METER/managed-runs/run-METER",
+      404,
+      "MANAGED_RUN_NOT_FOUND"
+    ]
+  ]
+}

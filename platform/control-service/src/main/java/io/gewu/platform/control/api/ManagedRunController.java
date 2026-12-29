@@ -1,0 +1,98 @@
+package io.gewu.platform.control.api;
+
+import io.gewu.platform.contracts.Identity;
+import io.gewu.platform.control.application.ManagedRunCommands;
+import io.gewu.platform.control.client.ControlJson;
+import io.gewu.platform.control.domain.RunStartException;
+import io.gewu.platform.control.domain.RunTransfer.*;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import static io.gewu.platform.control.api.RunStartController.*;
+
+/** 客户端只能确认已准备命令、查原决定或撤权，不能提交许可、恢复材料或目标会话。 */
+@RestController
+@RequestMapping(path="/api/control/spaces/{space}/rules/{rule}/managed-runs/{run}", produces="application/json")
+@ConditionalOnProperty(name="gewu.managed-runs.enabled", havingValue="true")
+public final class ManagedRunController {
+  private final ManagedRunCommands commands;
+
+  public ManagedRunController(ManagedRunCommands commands) { this.commands = commands; }
+
+  private static Scope scope(String space, String rule, String run) {
+    return new Scope(new Identity(space), new Identity(identity(rule)), new Identity(publicRunId(identity(run))));
+  }
+
+  @GetMapping
+  public ResponseEntity<?> status(@PathVariable String space, @PathVariable String rule,
+                                  @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.current(bearer, scope(space, rule, run)));
+  }
+
+  @PostMapping("/channel")
+  public ResponseEntity<?> activateChannel(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), true));
+  }
+
+  @GetMapping("/channel")
+  public ResponseEntity<?> readChannel(@PathVariable String space, @PathVariable String rule,
+      @PathVariable String run, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.channel(bearer, scope(space, rule, run), false));
+  }
+
+  @GetMapping("/commands/{requestId}")
+  public ResponseEntity<?> lookup(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
+                                  @PathVariable String requestId, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.lookup(bearer, scope(space, rule, run), new Identity(identity(requestId))));
+  }
+
+  @PostMapping(path="/commands/{requestId}", consumes="application/json")
+  public ResponseEntity<?> confirm(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
+                                   @PathVariable String requestId, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    var bytes = request.getInputStream().readNBytes(4097);
+    if (bytes.length > 4096) return reply(413, Map.of("code", "COMMAND_LIMIT"));
+    ManagedRunCommands.Confirmation input;
+    try {
+      var tree = ControlJson.read(bytes, tools.jackson.databind.JsonNode.class);
+      if (!tree.isObject() || !new java.util.HashSet<>(tree.propertyNames()).equals(
+              java.util.Set.of("revision", "operation", "version", "fingerprint", "confirmed"))
+          || !(tree.path("version").isString() || tree.path("version").isNull())
+          || !(tree.path("fingerprint").isString() || tree.path("fingerprint").isNull())
+          || !tree.path("revision").isString() || !tree.path("operation").isString()
+          || !tree.path("confirmed").isBoolean() || !tree.path("revision").asString().matches("0|[1-9][0-9]{0,18}"))
+        throw new IllegalArgumentException();
+      Long.parseLong(tree.path("revision").asString());
+      input = ControlJson.read(bytes, ManagedRunCommands.Confirmation.class);
+    } catch (RuntimeException invalid) {
+      return reply(400, Map.of("code", "INVALID_MANAGED_COMMAND"));
+    }
+
+    return reply(200, commands.execute(bearer, scope(space, rule, run), new Identity(identity(requestId)), input));
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<?> failure(Exception error) {
+    if (error instanceof SecurityException) return reply(403, Map.of("code", "ACCESS_DENIED"));
+    if (error instanceof RunStartException known) return reply(known.status(), Map.of("code", known.code()));
+    if (error instanceof Refused refused) return reply(409, Map.of("code", refused.getMessage()));
+    return reply(503, Map.of("code", "MANAGED_RESULT_UNKNOWN"));
+  }
+
+  private static ResponseEntity<?> reply(int status, Object body) {
+    return ResponseEntity.status(status).header("Cache-Control", "no-store")
+        .header("X-Content-Type-Options", "nosniff").header("Content-Type", "application/json").body(body);
+  }
+}

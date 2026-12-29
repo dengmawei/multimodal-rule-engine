@@ -32,6 +32,7 @@ class HttpPackagePlanningClientTest {
   private final AtomicReference<String> firstResolution = new AtomicReference<>();
   private final AtomicReference<Request> observed = new AtomicReference<>();
   private final AtomicReference<String> headers = new AtomicReference<>();
+  private final AtomicReference<String> recheck = new AtomicReference<>();
   private final AtomicReference<String> behavior = new AtomicReference<>("NORMAL");
   private final AtomicInteger redirected = new AtomicInteger();
   private HttpPackagePlanningClient client;
@@ -76,6 +77,21 @@ class HttpPackagePlanningClientTest {
         assertThrows(IOException.class,() -> planner.resolve(discovery,new InputContracts(Map.of()))).getMessage());
   }
 
+  @Test void recheckOnlyForFrozenSamplingAndSeparateFromPreviewAndTrial() throws Exception {
+    var context = Map.of(NODE, CONTEXT);
+    var budget = Duration.ofSeconds(10);
+    client.sampling(USER_HEADER, SPACE, context, budget, PACKAGE, null).discover(node());
+    String draft = recheck.get();
+    assertNotNull(draft);
+    client.sampling(USER_HEADER, SPACE, context, budget, PACKAGE, new HashMap<>()).discover(node());
+    assertNotNull(recheck.get());
+    assertNotEquals(draft, recheck.get());
+    client.capture(USER_HEADER, SPACE, context, budget, new HashMap<>()).discover(node());
+    assertNull(recheck.get());
+    client.bind(USER_HEADER, SPACE, context).discover(node());
+    assertNull(recheck.get());
+  }
+
   @Test void doesNotFollowRedirectsOrForwardDelegatedCredentials() {
     behavior.set("REDIRECT");
     var planner = client.bind(USER_HEADER,SPACE,Map.of(NODE,CONTEXT));
@@ -118,6 +134,7 @@ class HttpPackagePlanningClientTest {
       var request = PackagePlanningWire.request(raw);
       observed.set(request);
       var incoming = exchange.getRequestHeaders();
+      recheck.set(incoming.getFirst("X-Gewu-Sampling-Recheck"));
       headers.set(incoming.getFirst("Authorization") + "|" + incoming.getFirst("X-Gewu-Service-Authorization"));
       exchange.getResponseHeaders().set("Content-Type","application/json");
       if (behavior.get().equals("REDIRECT")) {

@@ -1,0 +1,77 @@
+package-lock.json SHA256 20E90D8D74AEF3DF363E4EB7BC7F76F4BC45AE93021801BE13504A387309AA6A
+result-output.zip SHA256 AD573B5D141FBA337BDB6BA6FC2A281DD99FE977240EE5DDCC122BF9FF0683D5
+sampling-build
+[INFO] Running io.gewu.examples.window.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.conditions.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.eventcount.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.change.ArchiveTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.power.ArchiveTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.fields.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.members.ArchiveTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.examples.output.OutputMappingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.platform.workbench.graph.application.SamplingCompilationTest
+[INFO] Running io.gewu.platform.workbench.graph.application.SamplingPublicationTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Running io.gewu.platform.control.api.StageObservationControllerTest
+[INFO] Running io.gewu.platform.control.application.SamplingGateTest
+[INFO] Running io.gewu.platform.control.application.SamplingObservationTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+sampling-guide
+[INFO] Running io.gewu.examples.temperature.PackageArchivesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Vite
+dist/assets/index-BXLND7hM.js                      630.93 kB │ gzip: 211.04 kB
+✓ built in 1.56s
+Node
+ℹ tests 291
+ℹ suites 0
+ℹ pass 291
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24916.5576
+Chrome selected
+  ok  1 tests\browser\graph-pressure.spec.mjs:127:1 › 随发布建点清单在保存、重开与目录改版时复核 (8.4s)
+  ok  2 tests\browser\graph-pressure.spec.mjs:245:1 › 压差发布与启动分离，未绑、争用、未就绪均阻断，刷新后只查原启动 (5.2s)
+  ok  3 tests\browser\graph-temperature.spec.mjs:359:1 › 候选偏好与报告绑定，发布未知查原命令，启动只用已发布计划 (7.3s)
+  ok  4 tests\browser\graph-temperature.spec.mjs:420:1 › 候选属于旧修订时隐藏旧报告，重查失权后清空候选 (2.3s)
+  ok  5 tests\browser\graph-temperature.spec.mjs:439:1 › 完整接续先定位旧责任，日历和告警阻止回退，确认后按各分区独立进度回读 (3.4s)
+  ok  6 tests\browser\graph-temperature.spec.mjs:503:1 › 正式发布独立确认，拒绝后重查权限，不能把启动检查当作生效 (2.7s)
+  ok  7 tests\browser\graph-temperature.spec.mjs:529:1 › 发布回执丢失后切换草稿，重开原图仅能查原命令 (3.1s)
+  ok  8 tests\browser\graph-temperature.spec.mjs:567:1 › 交接拒绝不兼容节点，响应丢失后只查原命令，迟到确认不复活实例 (3.5s)
+  ok  9 tests\browser\run-monitor.spec.mjs:280:1 › 首页关注筛选、目标交付、诊断和运行列表分别返回原版本和条件 (6.0s)
+  ok 10 tests\browser\run-monitor.spec.mjs:342:1 › 运行换版不接管旧地址，快照失效时不保留异常数和操作 (2.2s)
+  ok 11 tests\browser\run-monitor.spec.mjs:362:1 › 样例启动查询迟到，不能把正式运行切换到旧操作 (2.5s)
+  ok 12 tests\browser\run-monitor.spec.mjs:454:1 › commands 确认后单写，按原请求查证，授权变化和竞争拒绝 (3.7s)
+  ok 13 tests\browser\run-monitor.spec.mjs:490:1 › 双分区交接保留旧责任，查证后按独立进度评估且不触发写入 (2.2s)
+  ok 14 tests\browser\run-monitor.spec.mjs:531:1 › 版本兼容不代表授权，撤销激活权限或改变目标后不能继续确认 (2.3s)
+  ok 15 tests\browser\run-monitor.spec.mjs:555:1 › controlScope 失效意图不再可提交，离页后仍按原运行核对 (3.3s)
+  ok 16 tests\browser\run-monitor.spec.mjs:822:1 › backlog-archive 分钟定位和固定证据，精确截止与负载峰值分开 (2.6s)
+  ok 17 tests\browser\run-monitor.spec.mjs:863:1 › 采样查证 只读原计划，失权、错修订与旧实例均不能复用定位 (2.4s)
+  ok 18 tests\browser\run-monitor.spec.mjs:908:1 › managed-http 决定时版本与撤权现状分开，404 和 503 不重发，失权清空 (2.3s)
+  ok 19 tests\browser\run-monitor.spec.mjs:949:1 › managed-move 运行与交接往返、未知只认原请求、保留旧责任且无写命令 (2.5s)
+  ok 20 tests\browser\run-monitor.spec.mjs:986:1 › managed-refusal 旧责任、计算未知与日历拒绝分开，改版后旧位置失效 (2.7s)
+  ok 21 tests\browser\run-monitor.spec.mjs:1010:1 › managed-reverse 回退新版本核对原点、历史拒绝、撤权与缺失记录 (2.4s)
+  ok 22 tests\browser\run-monitor.spec.mjs:1040:1 › backlog-compute 定位计算、观测最老等待与业务等待，返回原版并处理采样失效 (2.4s)
+  ok 23 tests\browser\run-monitor.spec.mjs:1080:1 › backlog-target 慢目标只查原尝试，归属不变且失权清空 (2.6s)
+  ok 24 tests\browser\run-monitor.spec.mjs:1134:1 › backlog-expiry 主动停止后仍按原期限清除，服务到期、换修订和失权均撤下 (2.6s)
+  ok 25 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 both (5.3s)
+  ok 26 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 silent (1.8s)
+  ok 27 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 inherited (2.2s)
+  ok 28 tests\browser\transfer-archive.spec.mjs:18:3 › M1 归档只读回放 unchanged (2.2s)
+  ok 29 tests\browser\window-evidence.spec.mjs:185:1 › 同窗多次观察仅追加原时刻，精确入口仍有歧义则撤下原窗 (4.5s)
+  29 passed (1.8m)
+First attempt
+sampling-live-ea5eca79ed
+AttributeError: 'types.SimpleNamespace' object has no attribute 'minio'

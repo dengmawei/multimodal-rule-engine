@@ -55,15 +55,20 @@ public final class ScenarioPlanning {
   Form form(String bearer, String space, JsonNode request, PreparedGraphSnapshot template) throws InterruptedException {
     var selection = decode(request.path("selection").toString(), Selection.class);
     var assets = ScenarioAssets.load(bindings, bearer, new Identity(space), selection, budget);
-    return build(space, request, template, assets, source(bearer, new Identity(space), assets));
+    return build(space, request, template, assets, source(bearer, new Identity(space), assets, null));
   }
 
-  private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets)
+  private ScenarioWindowSource.Approval source(String bearer, Identity space, ScenarioAssets assets,
+                                               Capture capture)
       throws InterruptedException {
-    if (assets.selection().kind() != Kind.WINDOW || sources.isEmpty() || !assets.issues().isEmpty()) return null;
+    var kind = assets.selection().kind();
+    if ((kind != Kind.WINDOW && kind != Kind.ALARM && kind != Kind.METER) || sources.isEmpty() || !assets.issues().isEmpty()) return null;
     var group = new Identity(assets.selection().groupId());
-    var approval = sources.get().resolve(bearer, space, group, new Revision(assets.groupRevision()),
-        new PackageDigest(assets.bindingDigest())).orElse(null);
+    var revision = new Revision(assets.groupRevision());
+    var digest = new PackageDigest(assets.bindingDigest());
+    var approval = (kind == Kind.METER ? sources.get().meter(bearer, space, group, revision, digest)
+        : kind == Kind.ALARM ? sources.get().alarm(bearer, space, group, revision, digest)
+        : sources.get().resolve(bearer, space, group, revision, digest)).orElse(null);
     if (approval == null) return null;
 
     var ref = approval.snapshot();
@@ -73,13 +78,29 @@ public final class ScenarioPlanning {
       if (snapshot == null) throw new GraphException("ACCESS_DENIED", 403);
       if (!(snapshot instanceof AssetBindingSnapshot single) || !ref.equals(single.ref()) || !assets.matches(single))
         throw new GraphException("SCENARIO_TRIAL_BINDING_CHANGED", 409);
+      if (capture != null) capture.snapshot = single;
       return approval;
     } catch (java.io.IOException unavailable) {
       throw new GraphException("ASSET_SERVICE_UNAVAILABLE", 503);
     }
   }
 
+  static final class Capture {
+    AssetBindingSnapshot snapshot;
+    final Map<String, HttpPackagePlanningClient.Receipt> receipts = new HashMap<>();
+  }
+
   Result inspect(String bearer, Identity space, DraftInput input, Scope scope) throws InterruptedException {
+    return inspect(bearer, space, input, scope, null);
+  }
+
+  Result inspect(String bearer, Identity space, DraftInput input, Scope scope, Capture capture)
+      throws InterruptedException {
+    return inspect(bearer, space, input, scope, capture, null);
+  }
+
+  Result inspect(String bearer, Identity space, DraftInput input, Scope scope, Capture capture, PackageDigest revision)
+      throws InterruptedException {
     long deadline = System.nanoTime() + budget.toNanos();
     var assets = ScenarioAssets.load(bindings, bearer, space, scope.selection(), budget);
     var issues = new ArrayList<>(assets.issues());
@@ -104,8 +125,9 @@ public final class ScenarioPlanning {
     var expected = new LinkedHashMap<String, String>();
     for (var row : pattern(kind)) expected.put(string(row, "nodeId"), string(row, "operatorType"));
     // 无来源的旧草稿不在预览时偷偷换图。带来源的草稿必须每次重新核对精确包及公开配置。
-    boolean attached = kind == Kind.WINDOW && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
-    var source = attached ? source(bearer, space, assets) : null;
+    boolean attached = (kind == Kind.WINDOW || kind == Kind.ALARM || kind == Kind.METER)
+        && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"));
+    var source = attached ? source(bearer, space, assets, capture) : null;
     for (var node : input.graph().nodes()) {
       var id = node.nodeId();
       if (attached && id.equals("source")) {
@@ -137,11 +159,14 @@ public final class ScenarioPlanning {
     if (remaining.toMillis() < 500) throw new GraphException("GRAPH_ANALYSIS_UNAVAILABLE", 503);
     var boundary = !attached && expected.isEmpty()
         ? ScenarioInputs.boundary(kind, configs) : Map.<String, EventContract>of();
-    var resolved = analyzer.analyze(input.graph(), packages.bind(bearer, space, contexts, remaining), Map.of(), boundary);
+    var planner = revision != null ? packages.sampling(bearer, space, contexts, remaining, revision, null)
+        : capture == null ? packages.bind(bearer, space, contexts, remaining)
+        : packages.capture(bearer, space, contexts, remaining, capture.receipts);
+    var resolved = analyzer.analyze(input.graph(), planner, Map.of(), boundary);
     for (var issue : resolved.issues()) {
       // 末端由业务人员在输出页选择目标。此处只检查预览链，绝不签发丢弃或发布许可。
       if ("OUTPUT_CARDINALITY".equals(issue.code()) && (attached
-          ? "equal".equals(issue.nodeId()) && "out".equals(issue.portId())
+          ? terminalNodes(kind).contains(issue.nodeId()) && "out".equals(issue.portId())
           : edges(kind).stream().noneMatch(e -> e.from().nodeId().equals(issue.nodeId())))) continue;
       var detail = issue.detail();
       var path = issue.fieldPath();
@@ -151,6 +176,8 @@ public final class ScenarioPlanning {
     }
 
     var grant = timeGrant(space, assets.bindingDigest());
+    if ((kind == Kind.ALARM || kind == Kind.METER) && attached && grant.progress() != RuntimeWindow.ProgressSource.VERIFIED_MARKER)
+      issues.add(error("TRUSTED_PROGRESS_REQUIRED", "source", "/policy"));
     var clocks = new TreeMap<String, String>();
     var caps = new TreeSet<String>();
     resolved.nodes().forEach((id, node) -> {
@@ -238,7 +265,7 @@ public final class ScenarioPlanning {
           : new ResourceSnapshot(relation, ResourceSnapshot.Kind.RELATION, source.snapshot().contentDigest(),
               value, Set.of("readMembers")));
     }
-    if (assets.selection().kind() == Kind.METER) {
+    if (assets.selection().kind() == Kind.METER && !"source".equals(node.nodeId())) {
       var selection = assets.selection();
       boolean report = !node.nodeId().equals("delta");
       if (!space.value().equals(config.path("spaceId").asString(""))
@@ -258,7 +285,7 @@ public final class ScenarioPlanning {
 
   private static void checkEdges(DraftInput input, Kind kind, List<Issue> issues, boolean attached) {
     var required = new LinkedHashMap<LogicalGraph.Endpoint, LogicalGraph.Endpoint>();
-    if (attached) required.put(SOURCE_EDGE.to(), SOURCE_EDGE.from());
+    if (attached) required.put(sourceEdge(kind).to(), sourceEdge(kind).from());
     for (var edge : edges(kind)) required.put(edge.to(), edge.from());
     for (var edge : input.graph().edges()) {
       if (!edge.from().equals(required.remove(edge.to())))
@@ -267,9 +294,11 @@ public final class ScenarioPlanning {
     }
     required.forEach((to, from) -> issues.add(new Issue("SCENARIO_EDGE_MISSING", "ERROR",
         to.nodeId(), null, to.portId(), "/ports/" + to.portId())));
-    var terminals = attached ? List.of(new TerminalSpec(new PortRef(new Identity("equal"), new Identity("out")),
-        TerminalMode.DISCARD_AUDITED)) : List.<TerminalSpec>of();
-    if (!terminals.equals(input.terminals())) issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
+    var terminals = attached ? terminalNodes(kind).stream().map(name -> new TerminalSpec(
+        new PortRef(new Identity(name), new Identity("out")), TerminalMode.DISCARD_AUDITED)).toList()
+        : List.<TerminalSpec>of();
+    if (terminals.size() != input.terminals().size() || !Set.copyOf(terminals).equals(Set.copyOf(input.terminals())))
+      issues.add(error("SCENARIO_TERMINAL_INVALID", "outputs", "/terminals"));
   }
 
   private static void checkParameters(Kind kind, Map<String, JsonNode> configs, List<Issue> issues) {
