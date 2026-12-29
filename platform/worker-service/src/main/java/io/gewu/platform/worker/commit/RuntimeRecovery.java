@@ -75,6 +75,10 @@ public final class RuntimeRecovery {
     if (!owner.head().equals(cursor.at) || !owner.nextPositions().equals(cursor.positions)
         || cursor.previous != null && !cursor.previous.equals(cursor.at))
       throw new IllegalStateException("RECOVERY_HEAD_MISMATCH");
+    // 相邻帧许可一致仍可能整段用错许可。同代回放头必须匹配当前写权，换代接管则保留原帧许可。
+    if (cursor.previous != null && cursor.previous.ownerEpoch() == owner.ownerEpoch()
+        && !owner.permitId().equals(cursor.previousPermit))
+      throw new IllegalStateException("RECOVERY_PERMIT_CONFLICT");
     if (!cursor.scanVerified) throw new IllegalStateException("DELIVERY_SCAN_MISMATCH");
 
     var cut = new Authority(owner.head(), owner.ownerEpoch(), owner.permitId(),

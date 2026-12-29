@@ -139,6 +139,31 @@ class RuntimeRecoveryTest {
         assertThrows(IllegalStateException.class, () -> replay(source.frame, wrong)).getMessage());
   }
 
+  @Test void aConsistentReplayStillNeedsTheCurrentPermitWithinTheSameEpoch() {
+    // 回放内部是同一许可的连续真帧，但控制侧给出的同代许可不匹配，不能发布恢复结果。
+    source.live = source.authority(8, null);
+    var pending = delivery.anchor();
+    assertEquals("RECOVERY_PERMIT_CONFLICT", assertThrows(IllegalStateException.class,
+        () -> replay(source.input, source.timer)).getMessage());
+    assertEquals(pending, delivery.anchor());
+
+    source.live = new Authority(source.head, 8, source.frame.permitId(), source.live.nextPositions(),
+        source.frame.stateFormat(), null);
+    assertEquals(source.head, replay(source.input, source.timer).checkpoint().at());
+    source.live = source.authority(9, null);
+    assertEquals(source.head, replay(source.input, source.timer).checkpoint().at());
+  }
+
+  @Test void checkpointCannotHideAConflictingPermitWhenThereIsNoReplayTail() {
+    var wrong = source.authority(8, null);
+    assertEquals("CHECKPOINT_SOURCE_MISMATCH", assertThrows(IllegalStateException.class,
+        () -> RuntimeCheckpoint.capture(wrong, source.timer, source.timerState, delivery)).getMessage());
+
+    source.live = source.authority(9, null);
+    var inherited = RuntimeCheckpoint.capture(source.live, source.timer, source.timerState, delivery);
+    assertEquals(inherited, RuntimeRecovery.recover(inherited, delivery, source, reader -> {}).checkpoint());
+  }
+
   @Test void missingOrSubstitutedLastAttemptIsRejectedBeforeGrant() {
     int size = events.size();
     var last = events.remove(size - 1);
