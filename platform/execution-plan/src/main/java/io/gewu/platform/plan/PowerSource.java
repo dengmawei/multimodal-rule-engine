@@ -61,6 +61,16 @@ public final class PowerSource {
     return MEASURED.equals(connector.profile()) || QUALIFIED.equals(connector.profile());
   }
 
+  /** 质量承诺取自原计划。已核权的快照必须与来源摘要、空间和角色声明一起匹配。 */
+  public static PowerSource restore(ExecutionPlan plan, BindingSnapshot binding) {
+    PowerPlan.verify(plan);
+    var connector = plan.nodes().get(0).connector();
+    if (!(binding instanceof MultiRoleSnapshot snapshot)
+        || !snapshot.ref().contentDigest().equals(connector.descriptorDigest()))
+      throw new IllegalArgumentException("POWER_SOURCE_MISMATCH");
+    return new PowerSource(snapshot, MEASURED.equals(connector.profile()) ? Evidence.MEASURED_GOOD : Evidence.PER_REPORT);
+  }
+
   MultiRoleSnapshot snapshot() { return snapshot; }
   public DataStreamContract stream() { return stream; }
   public Connector connector() { return connector; }

@@ -17,6 +17,7 @@ public final class PowerPlan {
   public static final Identity INTEGRAL = new Identity("integral");
   private static final Identity OUT = new Identity("out"), IN = new Identity("in");
   private static final Identity EDGE = new Identity("integral.in");
+  public static final List<String> IDS = List.of(SOURCE.value(), INTEGRAL.value());
 
   public static boolean uses(ExecutionPlan plan) { return RULE.equals(plan.rules()); }
 
@@ -49,6 +50,13 @@ public final class PowerPlan {
     if (reading == null || !reading.recordKinds().equals(Set.of("instantReading"))
         || result == null || !result.recordKinds().equals(Set.of("powerIntegral")))
       throw new IllegalArgumentException("POWER_CONTRACT_REQUIRED");
+
+    // 正式分钟图必须来自原修订中的显式参数，不能把半小时默认值或另一个入口的寿命改写成分钟配置。
+    if (!(config.get("periodMillis") instanceof DecimalValue period) || period.value().longValueExact() != 60000
+        || !(config.get("offsetMillis") instanceof DecimalValue offset) || offset.value().signum() != 0
+        || !(config.get("validForMillis") instanceof DecimalValue ttl)
+        || ttl.value().longValueExact() <= 0 || ttl.value().longValueExact() > 86400000)
+      throw new IllegalArgumentException("POWER_MINUTE_REQUIRED");
 
     var from = new PortRef(SOURCE, OUT);
     var to = new PortRef(INTEGRAL, IN);
