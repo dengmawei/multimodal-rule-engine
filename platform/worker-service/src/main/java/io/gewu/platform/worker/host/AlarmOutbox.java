@@ -20,12 +20,17 @@ final class AlarmOutbox implements AutoCloseable, TargetDelivery.GuardedSend {
   final AlarmEventIndex events;
   final DeliveryJournal.Binding binding;
   final DeliveryJournal receipts;
+  private final AlarmDeliverySession session;
   private boolean ready;
 
   static AlarmOutbox bind(AlarmChannel.Start start, PackageDigest graph, ResolvedNode node, SamplingPump.Local local,
                           KafkaBatchLog.Binding log, RuntimeArchive archive, RuntimeJournal journal,
-                          RuntimeAccess access, RuntimeAccess.Control control, AlarmFence.Holder holder) {
+                          RuntimeAccess access, RuntimeAccess.Control control) {
     var writer = start.deliveryWriter();
+    var storage = start.storage();
+    if (writer.index() != 2 || !log.clusterId().equals(storage.clusterId())
+        || !log.topicId().toString().equals(storage.journalId()) || !log.log().topic().equals(storage.journalTopic())
+        || log.log().partition() != writer.index() * 2 + 1) throw new SecurityException("ALARM_SCOPE_MISMATCH");
     var grant = start.delivery();
     var target = grant.target();
     journal.requireSession(start.receipt(), control, writer.origin(), archive);
@@ -38,8 +43,9 @@ final class AlarmOutbox implements AutoCloseable, TargetDelivery.GuardedSend {
         local.credential().apply(target.targetId().value() + "." + target.bindingRevision().value()),
         Duration.ofSeconds(5), HttpTarget.Capability.LOOKUP, 1);
     var scope = new AlarmFence.Scope(writer.origin(), graph, grant.groupId(), target, grant.endpointDigest());
+    var session = new AlarmDeliverySession(start, journal, control, scope);
     return new AlarmOutbox(scope, node, local.kafka(), log, archive, journal, access.delivery(journal, start.digest()),
-        writer.deliveryEpoch(), holder, client);
+        writer.deliveryEpoch(), session, client);
   }
 
   AlarmOutbox(AlarmFence.Scope scope, ResolvedNode node, Map<String, Object> settings, KafkaBatchLog.Binding log,
@@ -58,10 +64,16 @@ final class AlarmOutbox implements AutoCloseable, TargetDelivery.GuardedSend {
     binding = new DeliveryJournal.Binding(part, part.stageId(), new Identity("out"), target.targetId(),
         target.bindingRevision());
     endpoint = new DeliveryEndpoint.Http(client);
+    session = holder instanceof AlarmDeliverySession bound ? bound : null;
     authority.requireWriter(epoch);
     fence = new AlarmFence(scope, epoch, holder, source.current().head());
     receipts = DeliveryJournal.open(settings, log, scope.origin(), epoch, authority, fence.required());
     try {
+      if (session != null) {
+        if (receipts.anchor().sequence() != 1 || !scope.origin().equals(receipts.scanned()))
+          throw new SecurityException("ALARM_SEAL_MISMATCH");
+        session.attach(receipts, binding);
+      }
       fence.requireCurrent(source, receipts);
       var limits = new TargetDelivery.Limits(128, 1048576);
       queue = new TargetDelivery(receipts, this, limits,
@@ -133,10 +145,53 @@ final class AlarmOutbox implements AutoCloseable, TargetDelivery.GuardedSend {
   }
 
   /** 独立交付步骤一次只推进一个效果。原尝试未决时本轮仅查证，不同时领取恢复事件。 */
-  Optional<TargetDelivery.Result> publish() {
+  synchronized Optional<TargetDelivery.Result> publish() {
+    if (session != null && session.reconcileOnly()) return Optional.empty();
     requireReady();
-    return queue.poll(binding, queue.status(binding).unknown() == 0
-        ? TargetDelivery.Operation.SEND : TargetDelivery.Operation.LOOKUP);
+    return poll(queue.status(binding).unknown() == 0 ? TargetDelivery.Operation.SEND : TargetDelivery.Operation.LOOKUP);
+  }
+
+  private Optional<TargetDelivery.Result> poll(TargetDelivery.Operation operation) {
+    var result = queue.poll(binding, operation);
+    if (session != null && result.isPresent()
+        && result.get().evidence().finding() == DeliveryEndpoint.Finding.CONFIRMED)
+      session.confirmed(result.get().attempt());
+    return result;
+  }
+
+  /** 仅消费本计算头下的已知积压。一次查证不能顺带领取下一笔，响应未知时立即停领。 */
+  synchronized void publishCommitted(Boundary head) {
+    if (session == null || !head.equals(receipts.scanned())) throw new SecurityException("ALARM_SCOPE_MISMATCH");
+    requireReady();
+    var status = queue.status(binding);
+    int limit = status.unknown() == 0 ? status.backlog().items() : 1;
+    for (int i = 0; i < limit; i++) {
+      Optional<TargetDelivery.Result> result;
+      try {
+        result = publish();
+        if (result.isPresent() && status.unknown() == 0
+            && result.get().evidence().finding() == DeliveryEndpoint.Finding.UNKNOWN) {
+          // 本轮只对已获准且实际尝试过的原笔查一次回执，到此停领。
+          result = poll(TargetDelivery.Operation.LOOKUP);
+          if (result.isPresent() && result.get().evidence().finding() == DeliveryEndpoint.Finding.CONFIRMED) break;
+        }
+      } catch (RuntimeException failure) {
+        // 控制回调丢应答只读原号，绝不重发。查证异常不能掩盖首次失败。
+        try {
+          session.reconcileOnly();
+        } catch (RuntimeException unavailable) {
+          failure.addSuppressed(unavailable);
+        }
+        throw failure;
+      }
+      if (result.isEmpty() || result.get().evidence().finding() != DeliveryEndpoint.Finding.CONFIRMED)
+        throw new IllegalStateException("QUERY_ORIGINAL_ATTEMPT");
+    }
+    requireReady();
+    var settled = queue.status(binding);
+    if (settled.backlog().items() != 0 || settled.unknown() != 0 || !head.equals(receipts.releaseThrough()))
+      throw new IllegalStateException("QUERY_ORIGINAL_ATTEMPT");
+    session.requireComplete(head, settled.confirmed());
   }
 
   @Override public void close() { receipts.close(); }

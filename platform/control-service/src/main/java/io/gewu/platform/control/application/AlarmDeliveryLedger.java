@@ -11,11 +11,14 @@ import io.gewu.platform.control.domain.RunTransfer.Operation;
 import io.gewu.platform.control.persistence.RunTransferMapper;
 import io.gewu.platform.control.persistence.RunTransferMapper.AlarmEntry;
 import io.gewu.platform.plan.AlarmChannel.Start;
+import io.gewu.platform.plan.AlarmDeliveryCall;
+import io.gewu.platform.plan.AlarmDeliveryCall.Status;
 import io.gewu.platform.plan.AlarmPlan;
 import io.gewu.platform.plan.WorkerPreparation;
 import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import static io.gewu.platform.control.client.ControlJson.*;
@@ -142,11 +145,11 @@ final class AlarmDeliveryLedger {
 
   /** 调用者已经锁住原计算意向。查证允许看到已换代的原笔，写入仍只认消息明确携带的原签发。 */
   private Locked lock(Start start, Attempt prior, boolean writing, RuntimeCommit incoming, Boundary ref) {
-    return lock(start, prior, writing, incoming, ref, null);
+    return lock(start, prior, writing, incoming, ref, null, null);
   }
 
   private Locked lock(Start start, Attempt prior, boolean writing, RuntimeCommit incoming, Boundary ref,
-                      Proof proposal) {
+                      Proof proposal, Request query) {
     var witness = original(start);
     requireDecision(witness);
     var origin = start.deliveryWriter().origin();
@@ -164,7 +167,7 @@ final class AlarmDeliveryLedger {
     require(header.command().equals(witness.command()) && origin.equals(header.origin())
         && start.delivery().equals(header.approval().binding()) && lease.equals(header.lease())
         && Objects.equals(header.latest(), prior), LOST);
-    var entries = new AlarmDeliveryEntries(mapper, start, proposal);
+    var entries = new AlarmDeliveryEntries(mapper, start, proposal, query);
     if (incoming != null) entries.collect(incoming, ref);
     entries.verify(header.prefix(), prior);
     return new Locked(witness, header, entries);
@@ -228,39 +231,115 @@ final class AlarmDeliveryLedger {
   }
 
   State hold(Start start, Authority owner, Request request) {
-    return recordEvidence(start, owner, request, Kind.RESERVE);
+    return recordEvidence(start, owner, request, Kind.RESERVE, null, null).state();
   }
 
   State confirm(Start start, Authority owner, Request request) {
-    return recordEvidence(start, owner, request, Kind.CONFIRM);
+    return recordEvidence(start, owner, request, Kind.CONFIRM, null, null).state();
   }
 
-  /** 读证不授予写权。持有、重复回读均只返回事实状态；不产生发送许可，也不在事务内查目标。 */
-  private State recordEvidence(Start start, Authority owner, Request request, Kind kind) {
+  private record Recorded(State state, Locked locked, boolean created) {}
+
+  /** 读证不授予写权。来自 Worker 的日志位置只能约束独立查证结果，不能替代原件。 */
+  private Recorded recordEvidence(Start start, Authority owner, Request request, Kind kind, AlarmDeliveryCall call,
+                                  Runnable checkSession) {
     var witness = original(start);
     check(start, owner);
     var proof = source.committed(start, request, kind);
     require(proof != null && proof.kind() == kind && proof.request().equals(request),
         AlarmDeliveryEvidence.INVALID);
 
-    var result = new AtomicReference<State>();
+    if (call != null) require(call.effect().equals(proof.delivery().effectId())
+        && call.mark().equals(mark(proof.anchor())), AlarmDeliveryEvidence.INVALID);
+    var result = new AtomicReference<Locked>();
+    var created = new AtomicBoolean();
     runs.reserve(witness.command().scope(), start.host(), owner, () -> {
       AlarmDispatch.requireCallback(start, owner, null, proof.epoch(), proof.startDigest());
       var last = latest(PartitionAuthority.key(owner.head().partition()));
       requireFrontier(start, owner, last);
       requireCommitted(start, owner, proof);
-      var locked = lock(start, last, true, null, null, proof);
+      var locked = lock(start, last, true, null, null, proof, request);
       require(witness == locked.witness(), LOST);
+      if (call != null) checkSession.run();
 
       var entries = locked.entries();
       if (entries.evidence.change() != null) {
         // 后续计算未决时可补前笔确证，但不能首次领取另一笔。尾部候选也进入新头摘要。
-        if (kind == Kind.RESERVE) require(last != null && last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
+        if (kind == Kind.RESERVE) {
+          require(last != null && last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
+          if (call != null) require(owner.head().equals(proof.anchor().scanned()), AlarmDeliveryEvidence.INVALID);
+        }
         advance(locked, locked.header().lease(), last, entries.appendEvidence());
+        // 只有本次 RESERVE 真正追加，且最外层提交并更新独立会话见证后，才能报告首次成功。
+        if (kind == Kind.RESERVE && call != null)
+          TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { created.set(true); }
+          });
       }
-      result.set(entries.evidence.result());
+      result.set(locked);
     });
-    return result.get();
+    return new Recorded(result.get().entries().evidence.result(), result.get(), created.get());
+  }
+
+  private static AlarmDeliveryCall.Mark mark(Anchor anchor) {
+    return anchor == null ? null : new AlarmDeliveryCall.Mark(anchor.sequence(), anchor.digest());
+  }
+
+  /** 独立逐笔入口不接收计算帧、回执或伪造的证明。查询不调用证据源、不写入、不触发派发。 */
+  AlarmDeliveryCall.Reply callback(Start start, AlarmDeliveryCall call, Runnable checkSession) {
+    call.requireSession(start);
+    // 独立日志读证必须在事务外，不能加入上游尚未提交的事务后提前回包。
+    require(!TransactionSynchronizationManager.isActualTransactionActive(), LOST);
+    var cmd = original(start).command();
+    require(cmd.request().equals(call.request()), DENIED);
+    var request = call.sequence() == 0 ? null : new Request(call.sequence(), call.frame(), call.attempt());
+    var owner = call.owner().authority();
+    AlarmDispatch.requireCallback(start, owner, null, call.epoch(), call.bindings());
+    if (AlarmDeliveryCall.ORIGINAL.equals(call.operation())) {
+      return runs.withCurrent(cmd.scope(), start.host(), owner, () -> {
+        var partition = PartitionAuthority.key(owner.head().partition());
+        var last = latest(partition);
+        requireFrontier(start, owner, last);
+        var raw = request == null ? null : mapper.original(partition, call.frame().frameDigest().value());
+        var attempt = raw == null ? null : read(raw.getBytes(UTF_8), Attempt.class);
+        var locked = lock(start, last, true, null, null, null, request);
+        checkSession.run();
+        if (request == null) {
+          require(source != Source.UNAVAILABLE, AlarmDeliveryEvidence.INVALID);
+          require(last == null || last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
+          if (owner.head().commitSeq() == 0) require(last == null && locked.header().prefix().entries() == 0, LOST);
+        }
+        if (locked.entries().evidence.selectedItem() != null)
+          require(attempt != null && attempt.outcome() == Outcome.COMMITTED
+              && call.frame().equals(attempt.candidate()), LOST);
+        return reply(call, locked, false);
+      });
+    }
+
+    var kind = AlarmDeliveryCall.HOLD.equals(call.operation()) ? Kind.RESERVE : Kind.CONFIRM;
+    var recorded = recordEvidence(start, owner, request, kind, call, checkSession);
+    return reply(call, recorded.locked(), recorded.created());
+  }
+
+  private static AlarmDeliveryCall.Reply reply(AlarmDeliveryCall call, Locked locked, boolean created) {
+    var entries = locked.entries();
+    var evidence = entries.evidence;
+    var reserve = evidence.latestReserve();
+    var held = reserve == null ? null : AlarmDeliveryCall.Held.of(reserve.request().sequence(),
+        mark(reserve.anchor()), reserve.startDigest(), reserve.epoch(), reserve.anchor().scanned(),
+        reserve.anchor().releaseThrough(), reserve.envelope(), reserve.delivery());
+    var item = evidence.selectedItem();
+    if (call.sequence() == 0) {
+      item = evidence.unknown() == 1 ? evidence.firstOpen() : evidence.lastConfirmed();
+    } else if (item != null) require(call.effect().equals(item.effect()), AlarmDeliveryEvidence.INVALID);
+    var notSent = locked.header().prefix().committed() - evidence.confirmed() - evidence.unknown();
+    var status = item == null ? (call.sequence() == 0 ? Status.EMPTY : Status.NOT_FOUND)
+        : Status.valueOf(item.state().name());
+    var reply = new AlarmDeliveryCall.Reply(call.operation(), call.invocation(), call.digest(), call.owner().head(),
+        entries.candidates(), notSent, evidence.unknown(), evidence.confirmed(), status,
+        item == null ? null : mark(item.anchor()), held, created);
+    reply.require(call);
+    return reply;
   }
 
   /** 预检本身不授予下一笔写权。即使租约与头一起退回，旧会话也不能重新通过预检。 */

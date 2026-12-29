@@ -20,6 +20,12 @@ public final class RuntimeAccess implements RuntimeJournal.Access {
   }
 
   public interface Control {
+    /** 与计算登记分离。旧适配器没有控制侧逐笔核验能力时一律拒绝。 */
+    default io.gewu.platform.plan.AlarmDeliveryCall.Reply alarmDelivery(
+        io.gewu.platform.plan.AlarmDeliveryCall call) {
+      throw new SecurityException("ALARM_DELIVERY_CONTROL_REQUIRED");
+    }
+
     default void power(io.gewu.platform.plan.PowerChannel.Start start) {
       throw new SecurityException("POWER_CONTROL_REQUIRED");
     }
