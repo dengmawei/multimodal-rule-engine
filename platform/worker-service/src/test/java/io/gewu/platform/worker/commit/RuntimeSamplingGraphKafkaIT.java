@@ -60,7 +60,8 @@ class RuntimeSamplingGraphKafkaIT {
   private SchedulerKafka broker;
   private HttpServer peer;
   private SamplingGraphFixture fixture;
-  private boolean blockLookup;
+  private volatile boolean blockLookup;
+  private boolean resident;
   private RuntimeDelivery lost;
   private long now;
   private RuntimeSamplingSession runtime;
@@ -120,7 +121,8 @@ class RuntimeSamplingGraphKafkaIT {
   private void reserve() throws Exception {
     var request = fixture.request();
     ledger = new PreparationLedger(request.host(), 1);
-    runtime = fixture.prepare(ledger, new Control(), new RuntimeSamplingSession.Limits(7, 114688, 7, 100000));
+    runtime = fixture.prepare(ledger, new Control(), new RuntimeSamplingSession.Limits(7, 114688, 7, 100000),
+        resident ? 5 : 0);
     var result = runtime.reserve(request);
     assertEquals(result, runtime.origins(new SamplingReservation.Key(request.host(), request.command())));
     if (prepared != null) assertEquals(prepared.origins(), result.origins());
@@ -138,7 +140,7 @@ class RuntimeSamplingGraphKafkaIT {
           headers.getFirst("X-Gewu-Effect-Digest"), new String(exchange.getRequestBody().readAllBytes(), UTF_8));
       requests.add(row);
       // 在独立接收线程读原槽，响应尚未发出，不能等整轮结束再重建积压。
-      if (observing != null) {
+      if (observing != null && !resident) {
         if (observing.segment() != null) assertTrue(runtime.completed(observing).isEmpty());
         during.add(runtime.observe(observing));
       }
@@ -227,11 +229,11 @@ class RuntimeSamplingGraphKafkaIT {
     final RuntimeArchive archive;
     final Authority origin;
     final DeliveryJournal.Binding target;
-    Authority owner;
+    volatile Authority owner;
     RuntimeCommit intent;
     Attempt attempt;
     boolean missing;
-    boolean revoked, leaseExpired;
+    volatile boolean revoked, leaseExpired;
     boolean fault;
     long deliveryEpoch;
     RuntimeJournal journal;
@@ -576,6 +578,11 @@ class RuntimeSamplingGraphKafkaIT {
 
   @Test void segmentedChannel(@TempDir Path root) throws Exception { channel(root, true); }
 
+  @Test void residentChannel(@TempDir Path root) throws Exception {
+    resident = true;
+    channel(root, true);
+  }
+
   private void channel(Path root, boolean segmented) throws Exception {
     peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     peer.createContext("/effects/", this::receive);
@@ -607,7 +614,8 @@ class RuntimeSamplingGraphKafkaIT {
           }
           var storage = new SamplingChannel.Storage("plant", "channel", request.command().plan().planFingerprint().value(),
               admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
-              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216, segmented ? 5L : null);
+              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216,
+              segmented ? 5L : null, resident ? Boolean.TRUE : null);
           var point = new SamplingActivation.Output(id("point"), id("point"), id("point"), new Revision("7"),
               new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.dp")), "value",
               List.of(new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.inlet")),
@@ -620,6 +628,12 @@ class RuntimeSamplingGraphKafkaIT {
           String address = "/7/http://127.0.0.1:" + peer.getAddress().getPort();
           var local = new SamplingPump.Local(kafka.settings(), "each" + address + ",change" + address
               + ",period" + address, key -> UUID.randomUUID().toString());
+          if (resident) {
+            try (var resource = runtime) {
+              resident(dispatch, local, input, kafka);
+            }
+            return;
+          }
           try (var out = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
             for (double value : segmented ? List.of(1.2, 1.3, 1.4, 1.5, 1.6, 9.0) : List.of(1.2, 1.3)) {
               String raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101",
@@ -697,6 +711,85 @@ class RuntimeSamplingGraphKafkaIT {
     } finally {
       peer.stop(0);
     }
+  }
+
+  private SamplingChannel.Resident waitFor(SamplingChannel.Start start, SamplingPump.Local local,
+      java.util.function.Predicate<SamplingChannel.Resident> match) throws Exception {
+    long deadline = System.nanoTime() + SECONDS.toNanos(70);
+    while (System.nanoTime() < deadline) {
+      var view = runtime.resident(start, local, SamplingChannel.Action.READ).view();
+      assertNotEquals(SamplingChannel.Phase.FAILED, view.phase());
+      if (match.test(view)) return view;
+      Thread.sleep(50);
+    }
+    return fail("resident phase not reached");
+  }
+
+  private void resident(SamplingChannel.Start first, SamplingPump.Local local, String input,
+                        SchedulerKafka kafka) throws Exception {
+    observing = first;
+    blockLookup = true;
+    assertThrows(IllegalStateException.class, () -> runtime.resident(first, local, SamplingChannel.Action.READ));
+    assertThrows(SecurityException.class, () -> runtime.advance(first, local));
+    assertThrows(SecurityException.class, () -> runtime.completed(first));
+    var host = new WorkerPreparation.IdentityProof(first.host().workerId(), "another", first.host().sdkDigest());
+    var drift = new SamplingChannel.Start(host, first.receipt(), first.storage(), first.writers(),
+        first.outputs(), first.until(), first.segment());
+    assertThrows(SecurityException.class, () -> runtime.resident(drift, local, SamplingChannel.Action.START));
+    assertEquals(1, runtime.resident(first, local, SamplingChannel.Action.START).view().generation());
+    assertEquals(1, runtime.resident(first, local, SamplingChannel.Action.START).view().generation());
+    var ready = waitFor(first, local, v -> v.phase() == SamplingChannel.Phase.READY && v.emptyPolls() > 0);
+    assertEquals(0L, ready.nextOffset());
+    assertEquals("MISSING", ready.point().initial());
+    assertTrue(ready.stages().stream().allMatch(s -> s.head().commitSeq() == 0));
+
+    try (var out = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
+      for (double value : List.of(1.2, 1.3, 1.4, 1.5, 1.6, 9.0)) {
+        String raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101",
+            "timestamp", System.currentTimeMillis(), "properties", Map.of("inlet", .5, "outlet", value)));
+        out.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS);
+      }
+    }
+    var blocked = waitFor(first, local, v -> v.targets().stream().anyMatch(t -> t.target().equals("change")
+        && t.blocked() && t.unknown() == 1) && v.targets().stream().anyMatch(t ->
+            t.target().equals("each") && t.confirmed() >= 1));
+    assertEquals(2L, blocked.nextOffset());
+    runtime.resident(first, local, SamplingChannel.Action.QUIESCE);
+    var stopped = waitFor(first, local, v -> v.phase() == SamplingChannel.Phase.STOPPED);
+    var proof = runtime.resident(first, local, SamplingChannel.Action.READ);
+    assertEquals(stopped, proof.view());
+    assertEquals(1L, proof.seal().lastOffset());
+    assertTrue(proof.seal().deliveries().stream().anyMatch(t -> t.target().equals("change")
+        && t.inFlight() == 1 && t.pending() == 1));
+    var lost = requests.stream().filter(r -> r.target().equals("change") && r.method().equals("PUT"))
+        .findFirst().orElseThrow();
+    var next = first.reopen(stopped);
+    for (var writer : next.writers()) {
+      var lane = lanes.get(writer.origin().partition().stageId().value());
+      lane.channelBindings = next.binding(writer);
+      lane.deliveryEpoch = next.deliveryEpoch(writer);
+    }
+    observing = next;
+    assertThrows(SecurityException.class, () -> runtime.resident(first, local, SamplingChannel.Action.QUIESCE));
+    int boundary = requests.size();
+    runtime.resident(next, local, SamplingChannel.Action.REOPEN);
+    runtime.resident(next, local, SamplingChannel.Action.REOPEN);
+    var restored = waitFor(next, local, v -> v.phase() == SamplingChannel.Phase.READY
+        && requests.stream().skip(boundary).anyMatch(r -> r.method().equals("GET")
+            && lost.attempt().equals(r.attempt()) && lost.effect().equals(r.effect())));
+    assertEquals(stopped.nextOffset(), restored.nextOffset());
+    assertTrue(requests.stream().skip(boundary).anyMatch(r -> r.method().equals("GET")
+        && r.attempt().equals(lost.attempt()) && r.effect().equals(lost.effect())));
+    blockLookup = false;
+    var completed = waitFor(next, local, v -> v.phase() == SamplingChannel.Phase.COMPLETED);
+    assertEquals(5L, completed.nextOffset());
+    assertEquals("EXPIRED", completed.point().state());
+    assertTrue(completed.point().position() >= 6);
+    assertTrue(completed.targets().stream().allMatch(t -> t.backlog() == 0 && t.inFlight() == 0));
+    assertTrue(completed.targets().stream().anyMatch(t -> t.target().equals("point") && t.confirmed() == 5));
+    assertEquals(1, requests.stream().filter(r -> r.method().equals("PUT") && r.effect().equals(lost.effect())).count());
+    lanes.get("each").revoked = true;
+    assertThrows(SecurityException.class, () -> runtime.resident(next, local, SamplingChannel.Action.READ));
   }
 
   private SamplingChannel.Result proceed(SamplingChannel.Start next, SamplingPump.Local local) throws Exception {

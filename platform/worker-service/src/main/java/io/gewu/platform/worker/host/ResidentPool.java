@@ -1,5 +1,6 @@
 package io.gewu.platform.worker.host;
 
+import io.gewu.platform.plan.SamplingChannel.Start;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -25,6 +26,26 @@ final class ResidentPool implements AutoCloseable {
     if (targets <= 0 || executor == null || executor.isShutdown() || !available.tryAcquire(size))
       throw new IllegalStateException("WORKER_RUNTIME_CAPACITY");
     return new Group(size);
+  }
+
+  /** 由固定命令槽串行持有。已裁定的容量拒绝可回查，重放绝不再次申请预算。 */
+  final class Admission {
+    private Start rejected;
+
+    void check(Start start) {
+      if (rejected != null) throw new IllegalStateException(
+          rejected.equals(start) ? "WORKER_RUNTIME_CAPACITY" : "CHANNEL_GENERATION_CONFLICT");
+    }
+
+    Group accept(Start start, int targets) {
+      check(start);
+      try {
+        return reserve(targets);
+      } catch (IllegalStateException unavailable) {
+        rejected = start;
+        throw unavailable;
+      }
+    }
   }
 
   final class Group implements AutoCloseable {

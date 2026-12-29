@@ -81,6 +81,7 @@ public final class RuntimeSamplingSession implements AutoCloseable {
     volatile SamplingChannel.Start dispatched;
     volatile SamplingPump running;
     volatile ResidentJob resident;
+    final ResidentPool.Admission admission = residents.new Admission();
     volatile SamplingChannel.Result result;
     SamplingPump.Checkpoint checkpoint;
 
@@ -290,7 +291,7 @@ public final class RuntimeSamplingSession implements AutoCloseable {
 
   /** 只接受控制端登记的完整原派发。查证和停领不能启动，旧代晚到不能影响新代。 */
   public SamplingChannel.ResidentReceipt resident(SamplingChannel.Start start, SamplingPump.Local local,
-                                            SamplingChannel.Action action) {
+                                                  SamplingChannel.Action action) {
     var item = require(start.receipt());
     if (!start.storage().continuous() || !item.request.host().equals(start.host())
         || start.until() <= System.currentTimeMillis()
@@ -300,6 +301,7 @@ public final class RuntimeSamplingSession implements AutoCloseable {
 
     synchronized (item) {
       require(start.receipt());
+      item.admission.check(start);
       var prior = item.resident;
       if (prior != null && start.equals(item.dispatched)) {
         if (action == SamplingChannel.Action.QUIESCE) prior.stop();
@@ -321,7 +323,7 @@ public final class RuntimeSamplingSession implements AutoCloseable {
       // 与父槽关闭仅互斥本地安装。实际取包、日志接管和回调不在账本锁中执行。
       synchronized (ledger) {
         require(start.receipt());
-        var group = residents.reserve(targets);
+        var group = item.admission.accept(start, targets);
         var job = new ResidentJob(start, group);
         item.resident = job;
         item.dispatched = start;
@@ -356,6 +358,8 @@ public final class RuntimeSamplingSession implements AutoCloseable {
       if (!item.request.host().equals(start.host()) || start.until() <= System.currentTimeMillis()
           || !ledger.requireSampling(start.host(), item.request.command()).equals(item.receipt))
         throw new SecurityException("WORKER_SESSION_DENIED");
+      item.admission.check(start);
+      if (item.resident != null) throw new SecurityException("WORKER_SESSION_DENIED");
       if (start.segment() != null) remote.segment(start);
       if (item.dispatched != null) {
         if (item.result == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");

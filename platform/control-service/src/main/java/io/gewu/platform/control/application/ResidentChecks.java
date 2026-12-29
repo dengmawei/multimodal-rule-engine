@@ -25,8 +25,10 @@ final class ResidentChecks {
     if (phase == Phase.STARTING || phase == Phase.FAILED || phase == Phase.STOPPING) return view;
 
     var storage = request.storage();
-    check(view.readyAt() != null && view.readyAt() > 0 && view.readyAt() <= view.observed()
-        && view.nextOffset() != null && view.nextOffset() >= request.segment().from()
+    check(view.nextOffset() != null);
+    check(view.readyAt() == null ? phase == Phase.STOPPED && view.nextOffset() == request.segment().from()
+        : view.readyAt() > 0 && view.readyAt() <= view.observed());
+    check(view.nextOffset() >= request.segment().from()
         && view.nextOffset() <= storage.endOffsetExclusive()
         && (phase != Phase.DRAINING && !complete || view.nextOffset().equals(storage.endOffsetExclusive()))
         && (phase != Phase.READY || view.nextOffset() < storage.endOffsetExclusive())

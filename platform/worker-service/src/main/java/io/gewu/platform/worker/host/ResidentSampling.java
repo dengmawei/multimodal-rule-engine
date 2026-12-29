@@ -74,10 +74,12 @@ final class ResidentSampling {
     return targets;
   }
 
-  void publish(Phase phase) {
-    var snapshot = observed;
-    job.publish(new Resident(digest, start.segment().number(), phase, ready, System.currentTimeMillis(),
-        next, empty, probe.heads(), targets(), snapshot));
+  void publish(Phase phase) { job.publish(snapshot(phase)); }
+
+  private Resident snapshot(Phase phase) {
+    var pointView = observed;
+    return new Resident(digest, start.segment().number(), phase, ready, System.currentTimeMillis(),
+        next, empty, probe.heads(), targets(), pointView);
   }
 
   /** 从入口原批取末条真实 offset，不能把 commitSeq、分支条数或预取游标当 Kafka 位点。 */
@@ -104,8 +106,8 @@ final class ResidentSampling {
     var prefix = seal(List.of());
     if (subscriber != null) {
       var progress = subscriber.receipt(point.stream()).progress();
-      LOG.info("resident-cut generation={} seq={} digest={} startAfter={} confirmed={} initial={}",
-          start.segment().number(), progress.initial().at().commitSeq(), progress.initial().at().frameDigest().value(),
+      LOG.info("resident-cut {} seq={} digest={} startAfter={} confirmed={} initial={}",
+          job.trace(), progress.initial().at().commitSeq(), progress.initial().at().frameDigest().value(),
           progress.initial().startAfter(), progress.confirmed(), progress.initial().state());
       readPoint();
     }
@@ -121,11 +123,16 @@ final class ResidentSampling {
       capacity.run();
       stages.forEach(RuntimeSamplingStage::current);
       ready = System.currentTimeMillis();
-      if (!job.stopping()) publish(next == storage.endOffsetExclusive() ? Phase.DRAINING : Phase.READY);
+      if (!job.ready(snapshot(next == storage.endOffsetExclusive() ? Phase.DRAINING : Phase.READY))) {
+        ready = null;
+        return;
+      }
+      LOG.info("resident-ready {} at={} ingress={} digest={} next={} heads={}",
+          job.trace(), ready, prefix.ingress().commitSeq(), prefix.ingress().frameDigest().value(),
+          next, WorkerPreparationCodec.write(probe.heads().stream().map(row -> List.of(
+              row.head().partition().stageId().value(), row.head().partition().partitionId().value(),
+              row.head().commitSeq(), row.head().frameDigest().value(), row.next())).toList()));
     });
-    LOG.info("resident-ready generation={} at={} ingress={} digest={} next={} heads={}",
-        start.segment().number(), ready, prefix.ingress().commitSeq(), prefix.ingress().frameDigest().value(),
-        next, WorkerPreparationCodec.write(probe.heads()));
 
     // 先清已持久接管、尚未算完的原帧。每次只收一条，新输入不能跳过旧积压。
     boolean pending = true;
@@ -169,8 +176,8 @@ final class ResidentSampling {
       long before = System.currentTimeMillis();
       if (!request.commit(row, retain)) throw new IllegalStateException("INGRESS_NOT_COMMITTED");
       next = Math.incrementExact(row.offset());
-      LOG.info("resident-ingress offset={} append={} from={} through={}",
-          row.offset(), row.firstReceivedAtMillis(), before, System.currentTimeMillis());
+      LOG.info("resident-ingress {} offset={} append={} from={} through={}",
+          job.trace(), row.offset(), row.firstReceivedAtMillis(), before, System.currentTimeMillis());
       pending = true;
     }
     return false;
@@ -213,8 +220,9 @@ final class ResidentSampling {
       long through = System.currentTimeMillis();
       if (result.isEmpty()) throw new IllegalStateException("DELIVERY_SCAN_NOT_CAUGHT_UP");
       var attempt = result.get().attempt();
-      LOG.info("resident-delivery stage={} seq={} operation={} from={} through={} finding={}",
-          id.stageId().value(), attempt.committed().commitSeq(), operation, before, through,
+      LOG.info("resident-delivery {} stage={} partition={} target={} revision={} seq={} operation={} from={} through={} finding={}",
+          job.trace(), id.stageId().value(), id.partitionId().value(), target.targetId().value(),
+          target.bindingVersion().value(), attempt.committed().commitSeq(), operation, before, through,
           result.get().evidence().finding());
       var after = delivery.observe(target).status();
       if (writesPoint && !job.stopping()) updatePoint(after.confirmed());
@@ -254,8 +262,8 @@ final class ResidentSampling {
           progress.confirmed() - 1, 1).events().get(0);
       if (last.position() != progress.confirmed()) throw new IllegalStateException("POINT_GAP");
       pointInvalid = last.invalidReason() != null;
-      LOG.info("resident-point position={} sample={} effective={} expires={} reason={} state={} observed={}",
-          last.position(), last.sampleTime(), last.effectiveAt(), last.expiresAt(), last.invalidReason(),
+      LOG.info("resident-point {} target={} position={} sample={} effective={} expires={} reason={} state={} observed={}",
+          job.trace(), start.outputs().get(0).target().value(), last.position(), last.sampleTime(), last.effectiveAt(), last.expiresAt(), last.invalidReason(),
           current.state(), now.toEpochMilli());
     }
     observed = new Point(progress.confirmed(), progress.initial().state().name(), current.state().name(),

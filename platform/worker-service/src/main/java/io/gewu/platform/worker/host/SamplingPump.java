@@ -446,7 +446,7 @@ public final class SamplingPump implements AutoCloseable {
   private ResidentSampling resident;
 
   boolean serve(ResidentJob job) throws Exception {
-    probe.trackHeads();
+    probe.trackHeads(job.trace());
     for (var writer : start.writers()) bind(writer);
     var stages = session.activate(start.receipt(), lanes.values()).runtimeStages();
     Inlet inlet = null;

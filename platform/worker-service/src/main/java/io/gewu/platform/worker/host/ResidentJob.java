@@ -10,6 +10,7 @@ final class ResidentJob {
   interface Factory { SamplingPump open() throws Exception; }
 
   private final ResidentPool.Group group;
+  private final String trace;
   private final List<CompletableFuture<Void>> deliveries = new ArrayList<>();
   private final AtomicReference<Throwable> failure = new AtomicReference<>();
   private volatile boolean stop;
@@ -29,6 +30,8 @@ final class ResidentJob {
 
   ResidentJob(Start start, ResidentPool.Group group) {
     this.group = group;
+    trace = "request=" + start.digest().value() + " generation=" + start.segment().number()
+        + " sourcePartition=" + start.storage().sourcePartition();
     view = new Resident(start.digest(), start.segment().number(), Phase.STARTING, null,
         System.currentTimeMillis(), null, 0, List.of(), List.of(), null);
   }
@@ -45,7 +48,16 @@ final class ResidentJob {
     }
   }
 
-  void stop() { stop = true; }
+  String trace() { return trace; }
+
+  synchronized void stop() { stop = true; }
+
+  /** 与早到停领互斥，只有已发布的就绪快照可以作为供数依据。 */
+  synchronized boolean ready(Resident row) {
+    if (stop) return false;
+    view = row;
+    return true;
+  }
   boolean stopping() { return stop; }
   void publish(Resident state) { view = state; }
 
@@ -67,11 +79,11 @@ final class ResidentJob {
   }
 
   private void fail(Throwable problem) {
-    stop = true;
+    stop();
     if (failure.compareAndSet(null, problem)) {
       var frame = Arrays.stream(problem.getStackTrace()).filter(f -> f.getClassName().startsWith("io.gewu.platform."))
           .findFirst().map(StackTraceElement::toString).orElse("transport");
-      org.slf4j.LoggerFactory.getLogger(getClass()).warn("RESIDENT_FAILED {} {}",
+      org.slf4j.LoggerFactory.getLogger(getClass()).warn("RESIDENT_FAILED {} {} {}", trace,
           problem.getClass().getSimpleName(), frame);
     }
   }

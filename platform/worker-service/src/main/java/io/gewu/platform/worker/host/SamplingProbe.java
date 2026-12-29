@@ -16,17 +16,18 @@ import java.util.concurrent.TimeUnit;
 final class SamplingProbe {
   private final java.util.function.LongSupplier nanos;
   private long started;
-  private boolean headsOnly;
+  private String trace;
 
   void submitted(Authority owner, long submitting) {
-    if (!headsOnly) return;
+    if (trace == null) return;
     var head = owner.head();
     org.slf4j.LoggerFactory.getLogger(getClass()).info(
-        "resident-stage stage={} seq={} from={} through={}",
-        head.partition().stageId().value(), head.commitSeq(), submitting, System.currentTimeMillis());
+        "resident-stage {} stage={} partition={} seq={} from={} through={}", trace,
+        head.partition().stageId().value(), head.partition().partitionId().value(), head.commitSeq(),
+        submitting, System.currentTimeMillis());
   }
 
-  synchronized void trackHeads() { headsOnly = true; }
+  synchronized void trackHeads(String trace) { this.trace = trace; }
 
   synchronized List<Stage> heads() {
     return owners.values().stream().map(owner -> new Stage(owner.head(), next(owner), null)).toList();
@@ -82,7 +83,7 @@ final class SamplingProbe {
   synchronized void committed(Authority owner, RuntimeCommit frame, SamplingKernel.Evaluation work,
                               BranchTimeline.Frame source, Role role) {
     attach(owner);
-    if (headsOnly) return;
+    if (trace != null) return;
     var head = owner.head();
     for (int i = 0; i < frame.handoffs().size(); i++) {
       var route = frame.handoffs().get(i);

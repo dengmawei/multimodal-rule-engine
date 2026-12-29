@@ -113,6 +113,39 @@ class PointSubscriptionTest {
     submit(producer, U, publish(DP, n - 1, n, n, "0.75", "value-" + n));
   }
 
+  @Test void refreshedPointExpiresOnceWithoutNewInputAndResumesAtTheConfirmedEvent() {
+    var stream = stream(8);
+    reader.start(stream, ZERO);
+    send(1);
+    send(2);
+    assertEquals(2, reader.poll(stream, 8).confirmed());
+    assertTrue(producer.duePoint(ZERO.plusSeconds(16)).isEmpty());
+    var cut = reader.progress().orElseThrow();
+    assertEquals(PointStream.State.VALID, stream.initialize(DP.point(), id("D2"), cut.at(),
+        ZERO.plusSeconds(17).minusNanos(1)).state());
+    assertEquals(PointStream.State.EXPIRED, stream.initialize(DP.point(), id("D2"), cut.at(),
+        ZERO.plusSeconds(17)).state());
+    assertEquals(2, reader.poll(stream, 8).confirmed());
+
+    submit(producer, U, producer.duePoint(ZERO.plusSeconds(17)).orElseThrow());
+    assertEquals(Kind.TIMER, producer.committed(3).steps().get(0).kind());
+    assertEquals(3, reader.poll(stream, 8).confirmed());
+    var expiry = outputs(consumer).get(2);
+    assertNull(expiry.value());
+    assertEquals("EXPIRED", expiry.invalidReason());
+    assertEquals(ZERO.plusSeconds(2), Instant.parse(expiry.sampleTime()));
+    assertEquals(ZERO.plusSeconds(17), Instant.parse(expiry.effectiveAt()));
+    assertTrue(producer.duePoint(ZERO.plusSeconds(90)).isEmpty());
+
+    var next = owner("D2", 2);
+    try (var recovered = log.open(zero(D2), VERSION, next)) {
+      var again = new PointSubscription(recovered, next, route(DP), retained::add);
+      assertEquals(3, again.resume(stream).confirmed());
+      assertEquals(3, again.poll(stream, 8).confirmed());
+      assertEquals(3, outputs(recovered).size());
+    }
+  }
+
   @Test void onlyCommittedAttemptsAdvanceAndLostReplyIsQueriedBeforeTakeover() {
     var source = stream(4);
     reader.start(source, ZERO);
