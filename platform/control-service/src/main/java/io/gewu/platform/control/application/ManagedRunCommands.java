@@ -118,6 +118,10 @@ public final class ManagedRunCommands {
   }
 
   public Object channel(String bearer, Scope scope, boolean execute) {
+    return channel(bearer, scope, execute, null);
+  }
+
+  public Object channel(String bearer, Scope scope, boolean execute, Long segment) {
     var policy = authorize(bearer, scope, execute).policy();
     require(sampling != null && policy.operations().contains(Operation.START), "CHANNEL_APPROVAL_REQUIRED");
     var reader = auth.authorizeSampleResults(bearer, scope.space().value());
@@ -125,7 +129,7 @@ public final class ManagedRunCommands {
         || !policy.orgId().equals(reader.orgId()) || !policy.spaceId().equals(reader.spaceId())
         || !policy.serviceActor().equals(reader.serviceActor()) || reader.validUntilMillis() <= clock.millis())
       throw new SecurityException();
-    var result = sampling.advance(bearer, scope, policy, execute);
+    var result = sampling.advance(bearer, scope, policy, execute, segment);
     if (reader.validUntilMillis() <= clock.millis()) throw new SecurityException();
     authorize(bearer, scope, false);
     return result instanceof io.gewu.platform.plan.SamplingChannel.Result samplingResult

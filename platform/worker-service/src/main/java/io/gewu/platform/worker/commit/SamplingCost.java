@@ -8,6 +8,8 @@ public final class SamplingCost implements AutoCloseable {
   private static final ThreadLocal<SamplingCost> ACTIVE = new ThreadLocal<>();
   private long calls, callbackNanos, opens, replayNanos, fenceNanos, prefixNanos;
 
+  private final java.util.Map<String, java.util.LongSummaryStatistics> callbacks = new java.util.TreeMap<>();
+
   private SamplingCost() {}
 
   public static SamplingCost begin() {
@@ -17,9 +19,10 @@ public final class SamplingCost implements AutoCloseable {
     return cost;
   }
 
-  public static void callback(long nanos) {
+  public static void callback(String operation, long nanos) {
     var cost = ACTIVE.get();
     if (cost != null) {
+      cost.callbacks.computeIfAbsent(operation, ignored -> new java.util.LongSummaryStatistics()).accept(nanos);
       cost.calls++;
       cost.callbackNanos += nanos;
     }
@@ -33,6 +36,14 @@ public final class SamplingCost implements AutoCloseable {
       cost.fenceNanos += fence;
       cost.prefixNanos += prefix;
     }
+  }
+
+  /** 只按协议操作名汇总，不记录任何回调入参。 */
+  public String breakdown() {
+    var text = new StringBuilder();
+    callbacks.forEach((name, stats) -> text.append(' ').append(name).append("Calls=").append(stats.getCount())
+        .append(' ').append(name).append("Us=").append(stats.getSum() / 1000));
+    return text.toString();
   }
 
   public long calls() { return calls; }

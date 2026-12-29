@@ -42,7 +42,9 @@ public final class RuntimeCallbackController {
 
     var bytes = request.getInputStream().readNBytes(WorkerPreparationCodec.MAX_BYTES + 1);
     var digest = PackageDigest.ofBytes(bytes);
-    var reply = "event".equals(operation)
+    var reply = "segment".equals(operation)
+        ? sessions.checkSegment(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.SamplingChannel.Start.class), digest)
+        : "event".equals(operation)
         ? sessions.checkEvent(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.EventChannel.Start.class), digest)
         : "alarm".equals(operation)
         ? sessions.checkAlarm(WorkerPreparationCodec.read(bytes, io.gewu.platform.plan.AlarmChannel.Start.class), digest)

@@ -60,6 +60,7 @@ class RuntimeSamplingGraphKafkaIT {
   private SchedulerKafka broker;
   private HttpServer peer;
   private SamplingGraphFixture fixture;
+  private boolean blockLookup;
   private RuntimeDelivery lost;
   private long now;
   private RuntimeSamplingSession runtime;
@@ -74,6 +75,11 @@ class RuntimeSamplingGraphKafkaIT {
       var lane = lanes.get(owner.head().partition().stageId().value());
       lane.check(owner);
       return lane;
+    }
+
+    public void segment(SamplingChannel.Start start) {
+      if (!start.equals(observing)) throw new SecurityException("CHANNEL_APPROVAL_REQUIRED");
+      lanes.values().forEach(lane -> lane.check(lane.owner));
     }
 
     public void check(Receipt receipt, Authority owner) {
@@ -132,9 +138,16 @@ class RuntimeSamplingGraphKafkaIT {
           headers.getFirst("X-Gewu-Effect-Digest"), new String(exchange.getRequestBody().readAllBytes(), UTF_8));
       requests.add(row);
       // 在独立接收线程读原槽，响应尚未发出，不能等整轮结束再重建积压。
-      if (observing != null) during.add(runtime.observe(observing));
+      if (observing != null) {
+        if (observing.segment() != null) assertTrue(runtime.completed(observing).isEmpty());
+        during.add(runtime.observe(observing));
+      }
       if (row.target().equals("change") && requests.stream().filter(r -> r.target().equals("change")).count() == 1) {
         exchange.sendResponseHeaders(204, -1);
+        return;
+      }
+      if (row.method().equals("GET") && blockLookup) {
+        exchange.sendResponseHeaders(503, -1);
         return;
       }
       if (row.method().equals("GET") && requests.stream().noneMatch(prior -> prior.method().equals("PUT")
@@ -557,7 +570,11 @@ class RuntimeSamplingGraphKafkaIT {
   }
 
   /** 真实通道对接独占主题，使用平台追加时钟。重复派发只能回读同一份接管结果。 */
-  @Test void serviceChannel(@TempDir Path root) throws Exception {
+  @Test void serviceChannel(@TempDir Path root) throws Exception { channel(root, false); }
+
+  @Test void segmentedChannel(@TempDir Path root) throws Exception { channel(root, true); }
+
+  private void channel(Path root, boolean segmented) throws Exception {
     peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     peer.createContext("/effects/", this::receive);
     peer.start();
@@ -588,34 +605,41 @@ class RuntimeSamplingGraphKafkaIT {
           }
           var storage = new SamplingChannel.Storage("plant", "channel", request.command().plan().planFingerprint().value(),
               admin.describeCluster().clusterId().get(15, SECONDS), input, 0, 0, log,
-              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216);
+              topics.topicId(log).get(15, SECONDS).toString(), 15000, "observer", 2, 16777216, segmented ? 5L : null);
           var point = new SamplingActivation.Output(id("point"), id("point"), id("point"), new Revision("7"),
               new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.dp")), "value",
               List.of(new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.inlet")),
                   new MultiRoleSnapshot.BusinessPointKey(id("plant"), id("P101"), id("P101.outlet"))));
           var dispatch = new SamplingChannel.Start(request.host(), prepared.receipt(), storage, writers,
-              List.of(point), System.currentTimeMillis() + 180000);
+              List.of(point), System.currentTimeMillis() + 180000,
+              segmented ? new SamplingChannel.Segment(1, 0, false) : null);
           for (var writer : writers)
             lanes.get(writer.origin().partition().stageId().value()).channelBindings = dispatch.binding(writer);
           String address = "/7/http://127.0.0.1:" + peer.getAddress().getPort();
           var local = new SamplingPump.Local(kafka.settings(), "each" + address + ",change" + address
               + ",period" + address, key -> UUID.randomUUID().toString());
           try (var out = new KafkaProducer<>(kafka.settings(), new StringSerializer(), new StringSerializer())) {
-            for (double value : List.of(1.2, 1.3)) {
+            for (double value : segmented ? List.of(1.2, 1.3, 1.4, 1.5, 1.6, 9.0) : List.of(1.2, 1.3)) {
               String raw = JSON.writeValueAsString(Map.of("deviceId", "device.P101",
                   "timestamp", System.currentTimeMillis(), "properties", Map.of("inlet", .5, "outlet", value)));
               out.send(new ProducerRecord<>(input, 0, null, raw)).get(15, SECONDS);
             }
           }
+          blockLookup = segmented;
           observing = dispatch;
+          if (segmented) {
+            assertTrue(runtime.completed(dispatch).isEmpty());
+            assertTrue(requests.isEmpty());
+          }
           var result = runtime.advance(dispatch, local);
+          if (segmented) assertEquals(result, runtime.completed(dispatch).orElseThrow());
           assertTrue(during.stream().allMatch(view -> dispatch.digest().equals(view.request())
               && view.started() == result.started() && view.observed() <= result.observed()));
           assertTrue(during.stream().flatMap(view -> view.pending().stream()).anyMatch(row ->
               "each".equals(row.target()) && "7".equals(row.revision()) && row.items() == 2 && row.inFlight() == 1));
           assertTrue(runtime.observe(dispatch).pending().isEmpty());
           assertThrows(SecurityException.class, () -> runtime.observe(new SamplingChannel.Start(
-              dispatch.host(), dispatch.receipt(), storage, writers, dispatch.outputs(), dispatch.until() + 1)));
+              dispatch.host(), dispatch.receipt(), storage, writers, dispatch.outputs(), dispatch.until() + 1, dispatch.segment())));
           var detail = result.stages().stream().map(SamplingChannel.Stage::evidence)
               .filter(e -> e != null && "each".equals(e.target())).findFirst().orElseThrow().detail();
           assertEquals(Map.of("inlet", .5, "outlet", 1.3), detail.trigger().roles());
@@ -624,12 +648,46 @@ class RuntimeSamplingGraphKafkaIT {
           assertEquals(2L, result.nextOffset());
           assertEquals(2L, result.subscribed());
           assertEquals(List.of("0.7", "0.8"), result.values());
-          assertEquals(0, result.unresolved());
+          assertEquals(segmented ? 2 : 0, result.unresolved());
           assertEquals(7, result.stages().size());
           assertEquals(1, result.effects().stream().filter(row -> row.operation().equals("LOOKUP")).count());
           int count = requests.size();
           assertEquals(result, runtime.advance(dispatch, local));
           assertEquals(count, requests.size());
+          if (segmented) {
+            var next = dispatch.next(result);
+            assertThrows(SecurityException.class, () -> runtime.advance(next, local));
+            blockLookup = false;
+            var restored = proceed(next, local);
+            assertThrows(SecurityException.class, () -> runtime.completed(dispatch));
+            assertEquals(restored, runtime.completed(next).orElseThrow());
+            assertEquals(2, restored.nextOffset());
+            assertEquals(List.of(), restored.values());
+            assertEquals(0, restored.unresolved());
+            var lost = result.effects().stream().filter(e -> e.operation().equals("LOOKUP")).findFirst().orElseThrow();
+            var lookup = restored.effects().get(0);
+            assertEquals("LOOKUP", lookup.operation());
+            assertEquals(lost.attempt(), lookup.attempt());
+            assertEquals(lost.effect(), lookup.effect());
+            assertEquals(1, lookup.confirmed());
+            assertEquals(1, requests.stream().filter(r -> r.method().equals("PUT")
+                && r.effect().equals(lost.effect())).count());
+
+            var third = next.next(restored);
+            var middle = proceed(third, local);
+            assertEquals(4, middle.nextOffset());
+            assertEquals(List.of("0.9", "1.0"), middle.values());
+            var last = third.next(middle);
+            var tail = proceed(last, local);
+            assertEquals(5, tail.nextOffset());
+            assertEquals(List.of("1.1"), tail.values());
+            assertThrows(IllegalArgumentException.class, () -> last.next(tail));
+            int before = requests.size();
+            lanes.get("each").revoked = true;
+            assertThrows(SecurityException.class, () -> runtime.completed(last));
+            assertThrows(SecurityException.class, () -> runtime.advance(last, local));
+            assertEquals(before, requests.size());
+          }
         } finally {
           if (ledger != null) ledger.close();
         }
@@ -637,6 +695,16 @@ class RuntimeSamplingGraphKafkaIT {
     } finally {
       peer.stop(0);
     }
+  }
+
+  private SamplingChannel.Result proceed(SamplingChannel.Start next, SamplingPump.Local local) throws Exception {
+    for (var writer : next.writers()) {
+      var lane = lanes.get(writer.origin().partition().stageId().value());
+      lane.channelBindings = next.binding(writer);
+      lane.deliveryEpoch = next.deliveryEpoch(writer);
+    }
+    observing = next;
+    return runtime.advance(next, local);
   }
 
   @Test void pressure(@TempDir Path root) throws Exception { pressure(root, false); }
