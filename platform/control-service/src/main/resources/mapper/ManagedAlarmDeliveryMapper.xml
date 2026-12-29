@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.gewu.platform.control.persistence.RunTransferMapper">
+  <sql id="alarmColumns">
+    entry_no, frame_digest, frame_ordinal, entry_state, revision_no,
+    delivery_seq, business_digest, envelope_digest, entry_body
+  </sql>
+  <!-- 控制行、原意向和租约锁定后，先锁头，再按物理行号分页复核完整前缀。 -->
+  <select id="alarmHead" resultType="io.gewu.platform.control.persistence.RunTransferMapper$AlarmEntry"
+          flushCache="true" useCache="false">
+    SELECT <include refid="alarmColumns"/> FROM managed_alarm_delivery
+    WHERE partition_digest=#{partition} AND entry_no=0 FOR UPDATE
+  </select>
+  <select id="alarmDetails" resultType="io.gewu.platform.control.persistence.RunTransferMapper$AlarmEntry"
+          flushCache="true" useCache="false">
+    SELECT <include refid="alarmColumns"/> FROM managed_alarm_delivery
+    WHERE partition_digest=#{partition} AND entry_no &gt; #{after}
+    ORDER BY entry_no LIMIT #{limit} FOR UPDATE
+  </select>
+  <insert id="insertAlarmEntries">
+    INSERT INTO managed_alarm_delivery(partition_digest, <include refid="alarmColumns"/>)
+    VALUES
+    <foreach collection="entries" item="row" separator=",">
+      (#{partition}, #{row.entryNo}, #{row.frameDigest,jdbcType=CHAR}, #{row.frameOrdinal,jdbcType=INTEGER},
+       #{row.entryState}, #{row.revisionNo}, #{row.deliverySeq,jdbcType=BIGINT},
+       #{row.businessDigest,jdbcType=CHAR}, #{row.envelopeDigest,jdbcType=CHAR}, #{row.entryBody})
+    </foreach>
+  </insert>
+  <update id="replaceAlarmHead">
+    UPDATE managed_alarm_delivery SET revision_no=#{head.revisionNo}, entry_body=#{head.entryBody}
+    WHERE partition_digest=#{partition} AND entry_no=0 AND entry_state='HEAD' AND revision_no=#{previous}
+  </update>
+  <!-- 各批共享同一结论。正文与原位置不可更新，未提交原批的三个唯一键保持空值。 -->
+  <update id="decideAlarmEntries">
+    UPDATE managed_alarm_delivery
+    SET entry_state=#{entries[0].entryState}, revision_no=revision_no+1,
+        delivery_seq=CASE entry_no
+          <foreach collection="entries" item="row">WHEN #{row.entryNo} THEN #{row.deliverySeq,jdbcType=BIGINT}</foreach>
+        END,
+        business_digest=CASE entry_no
+          <foreach collection="entries" item="row">WHEN #{row.entryNo} THEN #{row.businessDigest,jdbcType=CHAR}</foreach>
+        END,
+        envelope_digest=CASE entry_no
+          <foreach collection="entries" item="row">WHEN #{row.entryNo} THEN #{row.envelopeDigest,jdbcType=CHAR}</foreach>
+        END
+    WHERE partition_digest=#{partition} AND frame_digest=#{frame} AND entry_state='CANDIDATE'
+      AND revision_no=1 AND entry_no IN
+      <foreach collection="entries" item="row" open="(" separator="," close=")">#{row.entryNo}</foreach>
+  </update>
+</mapper>

@@ -117,24 +117,28 @@ final class SamplingTopology {
 
   /** 用已授权资产快照将共享入口的整报还原为 SDK 读数。输入包还会复查角色、时间、位置和快照。 */
   Reading source(Event event, MultiRoleSnapshot snapshot, MultiRoleSnapshot.Resolver resolver) {
+    return source(event, snapshot, resolver, id.spaceId(), nodes.get(stage.nodeIds().get(0)));
+  }
+
+  static Reading source(Event event, MultiRoleSnapshot snapshot, MultiRoleSnapshot.Resolver resolver,
+                        Identity space, NodeSpec spec) {
     var frame = BranchTimeline.Frame.decode(event.source());
     if (frame.action() != BranchTimeline.Action.DATA || !event.trigger().groupId().equals(frame.subject()))
       throw new IllegalArgumentException("GRAPH_TIMELY_DATA_REQUIRED");
     var sample = frame.sample();
     var report = sample.reports().get(0);
     var position = report.position();
-    var raw = PartitionUpdate.decode(frame.source());
     var stream = snapshot.content().streams().stream().filter(s -> s.ref().equals(position.stream()))
-        .findFirst().orElseThrow();
-    if (!report.payloadDigest().equals(PackageDigest.ofBytes(raw)) || !id.spaceId().equals(stream.ref().spaceId())
+        .findFirst().orElseThrow(() -> new IllegalArgumentException("GRAPH_REPORT_CONFLICT"));
+    if (!space.equals(stream.ref().spaceId())
         || !event.trigger().sourceInstance().equals(stream.ref().sourceInstanceId())
-        || event.trigger().sourcePartition() != position.partition() || event.trigger().offset() != position.position()
-        || frame.recordedAtMillis() != frame.reading().takenAtMillis())
+        || event.trigger().sourcePartition() != position.partition() || event.trigger().offset() != position.position())
       throw new IllegalArgumentException("GRAPH_REPORT_CONFLICT");
 
-    var spec = nodes.get(stage.nodeIds().get(0));
+    SamplingSelection.requirePoints(spec, snapshot, frame);
+
     var inputs = new ArrayList<InputEvent>();
-    for (var row : new DataStreamJsonCodec().parse(stream, position.partition(), position.position(), new String(raw, UTF_8))) {
+    for (var row : SourceReport.read(stream, frame)) {
       if (!frame.points().contains(row.field().pointCode())) continue;
       var resolved = resolver.resolve(row).orElseThrow();
       var point = resolved.target().businessPoint();

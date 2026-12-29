@@ -1,0 +1,17 @@
+revision	class	tests	failures	errors	skipped
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.control.application.AlarmDeliveryApprovalTest	5	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.control.application.AlarmDispatchTest	2	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.worker.commit.DeliveryJournalTest	9	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.worker.commit.GuardedSendTest	5	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.worker.commit.HttpDeliveryTest	13	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.platform.worker.commit.TargetDeliveryTest	9	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.alarm.AlarmArchiveTest	2	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.conditions.ArchiveTest	1	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.eventcount.ArchiveTest	2	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.fields.ArchiveTest	1	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.power.ArchiveTest	3	0	0	0
+c5374be21b15c8037b9a2ef79c2cb1e62993037a	io.gewu.examples.window.ArchiveTest	2	0	0	0
+156985b4bf66fa3f850f61b3ef7941d942319886	io.gewu.platform.worker.host.AlarmOutboxIT	1	0	0	0
+156985b4bf66fa3f850f61b3ef7941d942319886	io.gewu.platform.worker.commit.AlarmGraphKafkaIT	1	0	0	0
+156985b4bf66fa3f850f61b3ef7941d942319886	io.gewu.platform.worker.host.AlarmReceiptLossIT	1	0	0	0
+156985b4bf66fa3f850f61b3ef7941d942319886	io.gewu.platform.worker.host.PowerHttpIT	1	0	0	0

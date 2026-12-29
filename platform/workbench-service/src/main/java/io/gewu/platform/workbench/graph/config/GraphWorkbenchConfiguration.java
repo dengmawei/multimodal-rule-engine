@@ -129,7 +129,8 @@ public class GraphWorkbenchConfiguration {
     return new WindowSourceDirectory(permissions,
         () -> env.getProperty("gewu.graph-workbench.window-source-grants", "[]"),
         () -> env.getProperty("gewu.graph-workbench.alarm-source-grants", "[]"),
-        () -> env.getProperty("gewu.graph-workbench.meter-source-grants", "[]"));
+        () -> env.getProperty("gewu.graph-workbench.meter-source-grants", "[]"),
+        () -> env.getProperty("gewu.graph-workbench.power-source-grants", "[]"));
   }
 
   @Bean
@@ -162,6 +163,7 @@ public class GraphWorkbenchConfiguration {
         new WindowPublication(() -> env.getProperty("gewu.graph-workbench.window-publications", "[]"),
             () -> env.getProperty("gewu.graph-workbench.alarm-publications", "[]"),
             () -> env.getProperty("gewu.graph-workbench.meter-publications", "[]"),
+            () -> env.getProperty("gewu.graph-workbench.power-publications", "[]"),
             preparation));
   }
 

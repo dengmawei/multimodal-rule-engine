@@ -108,6 +108,7 @@ public final class OperatorPlanAdmission {
 
   public static Compiled compile(ExecutionPlan plan, Map<Identity, Proof> proofs, Target target,
                                  Assets assets, PartitionPlanner.Request request, PartitionPlanner.Strategy strategy) {
+    AlarmPlan.requireRuntime(plan);
     var nodes = new LinkedHashMap<Identity, NodeSpec>();
     var inputs = new HashMap<Identity, InputContracts>();
     var details = new LinkedHashMap<Identity, Detail>();

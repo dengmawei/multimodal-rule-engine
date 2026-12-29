@@ -23,15 +23,19 @@ public final class ReceiptTargetProcess {
   private final boolean unqueryable;
   // 未配置时沿用旧入口的第一次 502。显式 0 关闭故障，正数只计算首次落地。
   private final Integer loseOnDelivery;
+  private final boolean recordEvidence;
   private long deliveries;
 
   private ReceiptTargetProcess(String targetId, String bearer, Path store, boolean unqueryable,
-      Integer loseOnDelivery) throws IOException {
+      Integer loseOnDelivery, boolean recordEvidence) throws IOException {
     this.targetId=targetId;
     this.bearer=bearer;
     this.store=store;
     this.unqueryable=unqueryable;
     this.loseOnDelivery = loseOnDelivery;
+    this.recordEvidence = recordEvidence;
+    if (recordEvidence && !targetId.matches("[A-Za-z0-9._-]{1,128}"))
+      throw new IllegalArgumentException("无效取证目标");
     if (loseOnDelivery != null) {
       if (loseOnDelivery < 0 || unqueryable) throw new IllegalArgumentException("无效故障配置");
       var journal = store.resolve("applied.log");
@@ -45,7 +49,8 @@ public final class ReceiptTargetProcess {
     var process=new ReceiptTargetProcess(connection.getProperty("target-id"),
         "Bearer "+connection.getProperty("token"),Path.of(connection.getProperty("store")),
         Boolean.parseBoolean(connection.getProperty("unqueryable")),
-        connection.containsKey("lose-on-delivery") ? Integer.valueOf(connection.getProperty("lose-on-delivery")) : null);
+        connection.containsKey("lose-on-delivery") ? Integer.valueOf(connection.getProperty("lose-on-delivery")) : null,
+        Boolean.parseBoolean(connection.getProperty("record-effect-evidence", "false")));
     var server=HttpServer.create(new InetSocketAddress("127.0.0.1",Integer.parseInt(connection.getProperty("port"))),0);
     server.createContext("/health",exchange -> {
       try (exchange) { reply(exchange,200,"{}"); }
@@ -55,6 +60,7 @@ public final class ReceiptTargetProcess {
   }
 
   private void handle(HttpExchange exchange) throws IOException {
+    long received = recordEvidence ? System.currentTimeMillis() : 0;
     try (exchange) {
       if (!bearer.equals(exchange.getRequestHeaders().getFirst("Authorization"))
           || !targetId.equals(exchange.getRequestHeaders().getFirst("X-Gewu-Target-Id"))) {
@@ -75,6 +81,7 @@ public final class ReceiptTargetProcess {
               && !Files.exists(store.resolve("lookup-resumed"))) {
             Files.writeString(store.resolve("blocked.log"), effect + System.lineSeparator(),
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            observe(exchange, effect, received, "BLOCKED", null, null);
             reply(exchange, 503, "{\"code\":\"LOOKUP_TEMPORARILY_BLOCKED\"}");
             return;
           }
@@ -85,15 +92,34 @@ public final class ReceiptTargetProcess {
             return;
           }
           if (!Files.exists(target)) reply(exchange,404,proof(effect)+",\"status\":\"ABSENT\"}");
-          else acknowledge(exchange,effect,Files.readAllBytes(target));
+          else {
+            var stored = Files.readAllBytes(target);
+            observe(exchange, effect, received, "FOUND", null, null);
+            acknowledge(exchange,effect,stored);
+          }
         }
-        case "PUT" -> apply(exchange,effect,target);
+        case "PUT" -> apply(exchange,effect,target,received);
         default -> reply(exchange,405,"{}");
       }
     }
   }
 
-  private synchronized void apply(HttpExchange exchange,String effect,Path target) throws IOException {
+  /** 仅按显式开关记录接收端事实。白名单只允许效果与尝试标识、摘要和时刻，不保存请求头或正文。 */
+  private void observe(HttpExchange exchange, String effect, long received, String outcome,
+                       Long before, Long after) throws IOException {
+    if (!recordEvidence) return;
+    var attempt = exchange.getRequestHeaders().getFirst("X-Gewu-Attempt-Id");
+    var digest = exchange.getRequestHeaders().getFirst("X-Gewu-Effect-Digest");
+    var row = String.join("\t", exchange.getRequestMethod(), outcome, targetId, effect,
+        attempt != null && attempt.matches("[a-z0-9-]{1,128}") ? attempt : "-",
+        digest != null && digest.matches("sha256:[0-9a-f]{64}") ? digest : "-",
+        Long.toString(received), before == null ? "-" : before.toString(),
+        after == null ? "-" : after.toString(), Long.toString(System.currentTimeMillis()));
+    Files.writeString(store.resolve("receipt-events.tsv"), row + "\n",
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.SYNC);
+  }
+
+  private synchronized void apply(HttpExchange exchange,String effect,Path target,long received) throws IOException {
     byte[] payload=exchange.getRequestBody().readNBytes(MAX_BODY_BYTES+1);
     String digest=exchange.getRequestHeaders().getFirst("X-Gewu-Effect-Digest");
     String attempt=exchange.getRequestHeaders().getFirst("X-Gewu-Attempt-Id");
@@ -126,7 +152,9 @@ public final class ReceiptTargetProcess {
         while (bytes.hasRemaining()) channel.write(bytes);
         channel.force(true);
       }
+      long before = recordEvidence ? System.currentTimeMillis() : 0;
       Files.move(prepared,target,StandardCopyOption.ATOMIC_MOVE);
+      if (recordEvidence) observe(exchange, effect, received, "MOVE", before, System.currentTimeMillis());
     } finally { Files.deleteIfExists(prepared); }
     if (loseOnDelivery != null) {
       // 串行写入顺序是目标对账依据。重复 PUT 不进入此处，重启后仍按原目录识别故障。

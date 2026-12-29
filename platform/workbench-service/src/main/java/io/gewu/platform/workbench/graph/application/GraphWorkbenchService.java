@@ -200,7 +200,8 @@ public final class GraphWorkbenchService {
     var original = drafts.snapshot(actor, graph, revision);
     var scope = ScenarioForms.scope(original.editorStateJson());
     if (windows != null && scope != null
-        && Set.of(ScenarioForms.Kind.WINDOW, ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER).contains(scope.selection().kind())) {
+        && Set.of(ScenarioForms.Kind.WINDOW, ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER,
+            ScenarioForms.Kind.POWER).contains(scope.selection().kind())) {
       var checked = recheckEvent(bearer, actor, graph, revision, original, scope.selection().kind());
       var result = windows.prepare(actor, graph, revision, original, scope, checked);
       current(actor, graph, revision);
@@ -319,7 +320,10 @@ public final class GraphWorkbenchService {
   public ScenarioForms.Form applyForm(String bearer, String space, String graph, JsonNode request)
       throws InterruptedException {
     var actor = saves.authorize(bearer, space, true);
-    GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
+    if (request.has("powerTarget"))
+      GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template",
+          "powerTarget");
+    else GraphDocuments.exact(request, "saveId", "expectedRevision", "title", "selection", "packages", "template");
     var expected = new Revision(GraphDocuments.string(request, "expectedRevision"));
     current(actor, graph, expected);
 
@@ -615,7 +619,7 @@ public final class GraphWorkbenchService {
     try {
       var document = GraphPlanStorage.store(analysis.view(),analysis.plan());
       if (analysis.scenario() != null && Set.of(ScenarioForms.Kind.WINDOW,
-          ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER).contains(analysis.scenario().kind())
+          ScenarioForms.Kind.ALARM, ScenarioForms.Kind.METER, ScenarioForms.Kind.POWER).contains(analysis.scenario().kind())
           && "PRECHECKED".equals(analysis.scenario().status())
           && input.graph().nodes().stream().anyMatch(n -> n.nodeId().equals("source"))) {
         document.put(eventFingerprint(analysis.scenario().kind()), analysis.scenario().fingerprint());
@@ -689,6 +693,7 @@ public final class GraphWorkbenchService {
   }
 
   private static String eventFingerprint(ScenarioForms.Kind kind) {
+    if (kind == ScenarioForms.Kind.POWER) return "powerPublicationFingerprint";
     if (kind == ScenarioForms.Kind.METER) return "meterPublicationFingerprint";
     return kind == ScenarioForms.Kind.ALARM ? "alarmPublicationFingerprint" : "scenarioTrialFingerprint";
   }
@@ -697,7 +702,8 @@ public final class GraphWorkbenchService {
       Revision revision, PreparedGraphSnapshot original, ScenarioForms.Kind kind) {
     var reader = saves.authorize(bearer, actor.spaceId(), false);
     if (!reader.tenantId().equals(actor.tenantId()) || !reader.orgId().equals(actor.orgId())
-        || !reader.spaceId().equals(actor.spaceId()) || !reader.actorId().equals(actor.actorId()))
+        || !reader.spaceId().equals(actor.spaceId()) || !reader.actorId().equals(actor.actorId())
+        || kind == ScenarioForms.Kind.POWER && !reader.serviceActor().equals(actor.serviceActor()))
       throw new GraphException("ACCESS_DENIED", 403);
     if (!current(reader, graph, revision).snapshot().equals(original))
       throw new GraphException("GRAPH_REVISION_CONFLICT", 409);

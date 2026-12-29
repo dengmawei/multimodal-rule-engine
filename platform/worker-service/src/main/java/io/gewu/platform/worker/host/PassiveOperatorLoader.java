@@ -62,7 +62,7 @@ public final class PassiveOperatorLoader {
     var plan = command.plan();
     if (SamplingPlan.uses(plan)) return prepareSampling(command, plan);
     if (io.gewu.platform.plan.EventPlan.uses(plan) || io.gewu.platform.plan.AlarmPlan.uses(plan)
-        || io.gewu.platform.plan.MeterPlan.uses(plan))
+        || io.gewu.platform.plan.MeterPlan.uses(plan) || io.gewu.platform.plan.PowerPlan.uses(plan))
       return EventPackages.load(workspace, material, sdkDigest, command, plan);
     boolean bounded = SamplePlanAdmission.usesBoundedStageTime(plan);
     boolean strict = StrictAsyncPlan.uses(plan);

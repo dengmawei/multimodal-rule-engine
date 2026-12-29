@@ -132,6 +132,17 @@ public final class ManagedRunCommands {
         ? samplingResult.summary() : result;
   }
 
+  /** 先查原号的持久 START 决定，再按当前主体和样本字段权只读原批。命令成功不替代计算确认。 */
+  public PowerDispatch.Summary originalPower(String bearer, Scope scope, Identity request) {
+    var receipt = lookup(bearer, scope, request);
+    require(PowerPlan.RULE.equals(scope.rules()) && receipt.operation() == Operation.START
+        && "START".equals(receipt.result()), "POWER_START_REQUIRED");
+    var result = channel(bearer, scope, false);
+    if (!(result instanceof PowerDispatch.Summary summary) || !summary.requestId().equals(request.value()))
+      throw new RunStartException("CHANNEL_RECEIPT_MISMATCH", 409);
+    return summary;
+  }
+
   public Status current(String bearer, Scope scope) {
     var policy = authorize(bearer, scope, false).policy();
     var body = mapper.current(scope);
@@ -170,7 +181,7 @@ public final class ManagedRunCommands {
     else if (sampling != null && input.operation() == Operation.START
         && ("stage-planner-v1".equals(scope.rules().value())
             || EventPlan.RULE.equals(scope.rules()) || AlarmPlan.RULE.equals(scope.rules())
-            || MeterPlan.RULE.equals(scope.rules())))
+            || MeterPlan.RULE.equals(scope.rules()) || PowerPlan.RULE.equals(scope.rules())))
       return receipt(sampling.start(bearer, scope, actor, request, input, authorized.expiresAt()));
     else if (input.operation() == Operation.REVOKE)
       command = new Command(scope, request, Long.parseLong(input.revision()), Operation.REVOKE, null, null,

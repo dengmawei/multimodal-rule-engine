@@ -58,6 +58,14 @@ public final class ManagedRunController {
     return reply(200, commands.lookup(bearer, scope(space, rule, run), new Identity(identity(requestId))));
   }
 
+  @GetMapping("/commands/{requestId}/power")
+  public ResponseEntity<?> originalPower(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
+                                         @PathVariable String requestId, HttpServletRequest request) throws IOException {
+    var bearer = caller(space, request);
+    empty(request);
+    return reply(200, commands.originalPower(bearer, scope(space, rule, run), new Identity(identity(requestId))));
+  }
+
   @PostMapping(path="/commands/{requestId}", consumes="application/json")
   public ResponseEntity<?> confirm(@PathVariable String space, @PathVariable String rule, @PathVariable String run,
                                    @PathVariable String requestId, HttpServletRequest request) throws IOException {

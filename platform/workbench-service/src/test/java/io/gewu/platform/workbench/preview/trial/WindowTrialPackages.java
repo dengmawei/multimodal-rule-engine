@@ -44,13 +44,16 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
   }
 
   WindowTrialPackages(Path root, boolean installedSource) throws Exception {
+    this(root, installedSource, null);
+  }
+
+  WindowTrialPackages(Path root, boolean installedSource, Path powerDirectory) throws Exception {
     this.root = root;
-    if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
-        WindowSourceDirectory.TYPE);
-    else install(sourcePackage(), WindowReadingSource.TYPE);
-    for (var name : List.of("window-statistics", "same-window")) {
-      install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
-          "gewu.industrial." + name);
+    if (powerDirectory != null) {
+      for (var name : List.of("power-reading", "power-integral"))
+        install(powerDirectory.resolve("gewu-" + name + "-1.0.0.zip"), "gewu.industrial." + name);
+    } else {
+      installWindow(installedSource);
     }
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/internal/package-planning/spaces/plant/nodes", this::reply);
@@ -58,6 +61,16 @@ final class WindowTrialPackages implements AutoCloseable, PackageGraphClient {
     settings.setProperty("package-service-url", "http://127.0.0.1:" + server.getAddress().getPort());
     client = new HttpPackagePlanningClient(new PackageServiceLocator(settings, null), SERVICE, Duration.ofSeconds(30));
     server.start();
+  }
+
+  private void installWindow(boolean installedSource) throws Exception {
+    if (installedSource) install(Path.of("../operator-examples/window-aggregation/target/packages/window-reading-1.0.0.zip"),
+        WindowSourceDirectory.TYPE);
+    else install(sourcePackage(), WindowReadingSource.TYPE);
+    for (var name : List.of("window-statistics", "same-window")) {
+      install(Path.of("../operator-examples/window-aggregation/target/packages/" + name + "-1.0.0.zip"),
+          "gewu.industrial." + name);
+    }
   }
 
   public void close() { server.stop(0); }

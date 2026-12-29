@@ -11,8 +11,8 @@ import io.gewu.platform.plan.WorkerPreparation.Command;
 import io.gewu.platform.sdk.*;
 import io.gewu.platform.worker.application.PreparationLedger;
 import io.gewu.platform.worker.ingress.BranchTimeline.Frame;
+import io.gewu.platform.worker.ingress.SharedIngress.Subscription;
 import java.io.*;
-import java.math.BigDecimal;
 import java.nio.file.*;
 import java.util.*;
 import java.util.zip.ZipFile;
@@ -42,6 +42,7 @@ public final class EventPackages implements AutoCloseable {
     if (command.selectedStageId() != null || command.recoveryPoint() != null)
       throw new IllegalArgumentException("EVENT_CHAIN_REQUIRED");
     if (MeterPlan.uses(plan)) MeterPlan.verify(plan);
+    else if (PowerPlan.uses(plan)) PowerPlan.verify(plan);
     else if (AlarmPlan.uses(plan)) AlarmPlan.verify(plan);
     else if (!plan.equals(EventPlan.window(plan.graphFingerprint(), plan.nodes())))
       throw new IllegalArgumentException("WINDOW_CHAIN_REQUIRED");
@@ -101,27 +102,7 @@ public final class EventPackages implements AutoCloseable {
 
   /** 保持排队时无需重新调用来源包。按原报、固定解析器和原采样组重建值并与已确认交接中的事件逐字核对。 */
   EventRecord reading(AssetBindingSnapshot assets, Frame frame) {
-    var reading = frame.reading();
-    var position = reading.report().position();
-    var rows = new DataStreamJsonCodec().parse(assets.stream(), position.partition(), position.position(),
-        new String(PartitionUpdate.decode(frame.source()), UTF_8));
-    var values = rows.stream().map(assets::resolve).flatMap(Optional::stream).toList();
-    if (values.size() != 1 || !values.get(0).assetId().equals(frame.subject())
-        || !assets.template().unit().equals("℃") || !(values.get(0).reading().value() instanceof Float64Value number))
-      throw new IllegalArgumentException("WINDOW_READING_REQUIRED");
-    var sample = RuntimeIdentities.sampling(frame.sample(), node(0).requirements().partition().keyDomain(), List.of());
-    var at = reading.report().timestampMillis();
-    // 源契约仅有六位小数，超精度不得在接管时隐式舍入。
-    BigDecimal temperature;
-    try { temperature = BigDecimal.valueOf(number.value()).setScale(6); }
-    catch (ArithmeticException invalid) { throw new IllegalArgumentException("WINDOW_READING_PRECISION", invalid); }
-    var fields = new ObjectValue(Map.of("sampleId", new TextValue(sample.sampleGroupId().value()),
-        "value", new DecimalValue(temperature),
-        "validUntil", new Int64Value(reading.expiresAtMillis())));
-    var output = new OutputRecord("windowReading", new TextValue(frame.subject().value()),
-        new TimestampValue(Math.floorDiv(at, 1000), Math.floorMod(at, 1000) * 1_000_000),
-        fields, new Quality(Set.of("GOOD"), null, List.of()), new RecordChange.Append());
-    var event = new EventRecord(sample.triggerId(), output, Map.of());
+    var event = TemperatureInput.window(assets, frame, node(0).requirements().partition().keyDomain());
     new EventRecordJsonCodec().requireContract(event, node(0).outputContracts().get("out"));
     return event;
   }
@@ -132,7 +113,9 @@ public final class EventPackages implements AutoCloseable {
 
   EventRecord connect(EventRecord record) {
     new EventRecordJsonCodec().requireContract(record, node(0).outputContracts().get("out"));
-    String invalid = MeterPlan.uses(plan) ? "METER_SOURCE_INVALID" : AlarmPlan.uses(plan) ? "ALARM_SOURCE_INVALID" : "WINDOW_SOURCE_INVALID";
+    String invalid = MeterPlan.uses(plan) ? "METER_SOURCE_INVALID"
+        : PowerPlan.uses(plan) ? "POWER_SOURCE_INVALID"
+        : AlarmPlan.uses(plan) ? "ALARM_SOURCE_INVALID" : "WINDOW_SOURCE_INVALID";
     var outputs = new ArrayList<OutputRecord>();
     try (var scope = new PluginInvocationScope(connector.getClass().getClassLoader())) {
       connector.onEvent(new InputEvent("connector", record), (port, value) -> {
@@ -164,6 +147,39 @@ public final class EventPackages implements AutoCloseable {
     var record = new EventRecord(new Identity(id.value()), outputs.get(0), Map.of());
     new EventRecordJsonCodec().requireContract(record, node(1).outputContracts().get("out"));
     return record;
+  }
+
+  /** 只绑定本命令、已核权订阅和编译分区中的设备。关闭分区宿主后才可释放本次准备持有的包。 */
+  public ManagedTimeHost powerHost(OperatorPlanAdmission.Compiled compiled, PowerSource source,
+                                   Subscription subscription, RuntimeCommit.Partition partition,
+                                   ManagedTimeHost.Limits limits, Set<String> capabilities) {
+    var ingress = subscription.ingress();
+    if (!PowerPlan.uses(plan) || !plan.equals(compiled.graph())
+        || !command.spaceId().equals(compiled.space().value()) || !compiled.space().equals(partition.spaceId())
+        || !command.runScope().equals(partition.runScope().value()) || !partition.runScope().equals(ingress.runScope())
+        || !partition.version().equals(ingress.version()) || !PowerPlan.SOURCE.equals(ingress.stageId())
+        || !PowerPlan.INTEGRAL.equals(partition.stageId())
+        || !partition.stageId().equals(subscription.stage()) || !source.stream().equals(subscription.key().stream())
+        || subscription.starts().size() != 1
+        || !source.branches(plan, subscription.starts().keySet().iterator().next()).equals(subscription.branches()))
+      throw new SecurityException("POWER_SUBSCRIPTION_MISMATCH");
+
+    var node = node(1);
+    var domain = node.requirements().partition().keyDomain();
+    var routes = subscription.branches().stream().filter(branch -> partition.partitionId().equals(
+        compiled.partitions().partition(partition.stageId(), new RuntimeCommit.BusinessKey(domain, branch.subject()))))
+        .map(branch -> new ManagedTimeHost.Route(branch, ManagedTimeHost.Mode.ORDERED, List.of(node.nodeId()),
+            at -> { throw new IllegalStateException("POWER_WINDOW_OWNED_BY_OPERATOR"); })).toList();
+    var binding = new ManagedTimeHost.Binding(node, factories.get(node.nodeId()), Map.of(),
+        Map.of("in", plan.exchanges().get(0).edge().contract()), frame -> {
+          if (frame.reading().timeSource() != RuntimeWindow.TimeSource.SAMPLE)
+            throw new IllegalArgumentException("POWER_SAMPLE_TIME_REQUIRED");
+          var record = source.capture(frame.sample(), PartitionUpdate.decode(frame.source()));
+          return List.of(new InputEvent("in", connect(record)));
+        }, action -> RuntimeWindow.Phase.CLOSE_INTERVAL, diagnostic -> {
+          throw new IllegalStateException("POWER_OPERATOR_DIAGNOSTIC");
+        });
+    return new ManagedTimeHost(partition, limits, capabilities, List.of(binding), routes);
   }
 
   ManagedTimeHost.Binding meter(int index, AssetBindingSnapshot assets, MeterInbox inbox) {

@@ -46,6 +46,7 @@ public final class RuntimeEventSession {
 
   public CodecRef alarmFormat(Key key) throws IOException { return formatOf(requirePlan(key, AlarmPlan.RULE)); }
   public CodecRef meterFormat(Key key) throws IOException { return formatOf(requirePlan(key, MeterPlan.RULE)); }
+  public CodecRef powerFormat(Key key) throws IOException { return formatOf(requirePlan(key, PowerPlan.RULE)); }
   public CodecRef format(Key key) throws IOException { return formatOf(requirePlan(key, EventPlan.RULE)); }
 
   private CodecRef formatOf(Key key) throws IOException {
@@ -76,7 +77,7 @@ public final class RuntimeEventSession {
 
   /** 事件计划共享同一命令、预算和恢复组。原请求仍完整保留用于幂等比较。 */
   private record Plan(Key key, Identity version, CodecRef format, Reserve window, AlarmChannel.Reserve alarm,
-                      MeterChannel.Reserve meter) {
+                      MeterChannel.Reserve meter, PowerChannel.Reserve power) {
     WorkerPreparation.IdentityProof host() { return key.host(); }
     WorkerPreparation.Command command() { return key.command(); }
   }
@@ -97,6 +98,9 @@ public final class RuntimeEventSession {
     AlarmChannel.Result alarmResult;
     MeterChannel.Start meterDispatched;
     MeterChannel.Result meterResult;
+    PowerChannel.Start powerDispatched;
+    boolean powerCommitted;
+    PowerOutbox powerOutbox;
 
     Held(Plan request, Receipt receipt, OperatorPlanAdmission.Compiled admission,
          EventPackages packages, SamplingReservation.Reservation budget) throws IOException {
@@ -122,6 +126,7 @@ public final class RuntimeEventSession {
       // 先让在途轮询和提交失权，再等本次运行释放包实例。运行线程不得反向持有命令锁。
       closed = true;
       synchronized (this) {
+        if (powerOutbox != null) powerOutbox.close();
         resources.close();
         held.remove(receipt.commandId(), this);
         released.add(receipt.commandId());
@@ -132,19 +137,24 @@ public final class RuntimeEventSession {
   public Prepared reserve(Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!format(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), request, null, null), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), request, null, null, null), request.compile(capabilities));
   }
 
   public Prepared reserve(AlarmChannel.Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!alarmFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), null, request, null), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), null, request, null, null), request.compile(capabilities));
   }
 
   public Prepared reserve(MeterChannel.Reserve request) throws Exception {
     var key = new Key(request.host(), request.command());
     if (!meterFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
-    return reserve(new Plan(key, request.version(), request.format(), null, null, request), request.compile(capabilities));
+    return reserve(new Plan(key, request.version(), request.format(), null, null, request, null), request.compile(capabilities));
+  }
+  public Prepared reserve(PowerChannel.Reserve request) throws Exception {
+    var key = new Key(request.host(), request.command());
+    if (!powerFormat(key).equals(request.format())) throw new IllegalArgumentException("STATE_FORMAT_MISMATCH");
+    return reserve(new Plan(key, request.version(), request.format(), null, null, null, request), request.compile(capabilities));
   }
 
   private Prepared reserve(Plan request, OperatorPlanAdmission.Compiled admitted) throws Exception {
@@ -210,6 +220,7 @@ public final class RuntimeEventSession {
   public Prepared origins(Key key) throws IOException { return readOrigins(requirePlan(key, EventPlan.RULE)); }
   public Prepared alarmOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, AlarmPlan.RULE)); }
   public Prepared meterOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, MeterPlan.RULE)); }
+  public Prepared powerOrigins(Key key) throws IOException { return readOrigins(requirePlan(key, PowerPlan.RULE)); }
 
   private Prepared readOrigins(Key key) throws IOException {
     synchronized (ledger) {
@@ -220,6 +231,7 @@ public final class RuntimeEventSession {
   public Receipt release(Key key) throws Exception { return releasePlan(requirePlan(key, EventPlan.RULE)); }
   public Receipt releaseAlarm(Key key) throws Exception { return releasePlan(requirePlan(key, AlarmPlan.RULE)); }
   public Receipt releaseMeter(Key key) throws Exception { return releasePlan(requirePlan(key, MeterPlan.RULE)); }
+  public Receipt releasePower(Key key) throws Exception { return releasePlan(requirePlan(key, PowerPlan.RULE)); }
 
   private Receipt releasePlan(Key key) throws Exception {
     synchronized (ledger) {
@@ -255,6 +267,40 @@ public final class RuntimeEventSession {
       item.dispatched = start;
       item.result = pump.run();
       return item.result;
+    }
+  }
+
+  /** 同一槽只接受完全相同的派发。只读查证不接管日志，未知原提交只在显式同号推进时恢复。 */
+  public PowerChannel.Result power(PowerChannel.Start start, SamplingPump.Local local, boolean execute) throws Exception {
+    Held item;
+    synchronized (ledger) {
+      item = require(start.receipt());
+      if (item.request.power() == null) throw new SecurityException("CHANNEL_SCOPE_MISMATCH");
+      ledger.eventReceipt(start.host(), item.request.command());
+    }
+    synchronized (item) {
+      Runnable live = () -> {
+        if (item.closed || System.currentTimeMillis() >= start.until()) throw new SecurityException("FENCED_WRITER");
+      };
+      live.run();
+      if (item.powerDispatched != null && !start.equals(item.powerDispatched))
+        throw new IllegalStateException("WORKER_COMMAND_CONFLICT");
+      if (!execute && item.powerDispatched == null) throw new IllegalStateException("QUERY_ORIGINAL_COMMIT");
+      boolean advance = execute && !item.powerCommitted;
+      var pump = new PowerPump(workspace, item.request.power(), item.compiled, item.packages, item.read(),
+          start, local, control, live, advance);
+      item.powerOutbox = pump.bind(item.powerOutbox, execute);
+      if (advance) {
+        item.powerDispatched = start;
+        pump.advance();
+      }
+      var result = pump.lookup();
+      if (advance) item.powerCommitted = true;
+      if (execute && item.powerOutbox != null) {
+        item.powerOutbox.publish();
+        result = pump.lookup();
+      }
+      return result;
     }
   }
 

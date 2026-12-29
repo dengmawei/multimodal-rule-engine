@@ -41,7 +41,11 @@ public final class PartitionAuthority {
     this.clock = clock;
   }
 
-  private static String key(Partition partition) {
+  AlarmDeliveryLedger alarmLedger() {
+    return new AlarmDeliveryLedger(this, runs, mapper, clock);
+  }
+
+  static String key(Partition partition) {
     return PlanningFingerprint.of("managed-compute-partition", List.of(partition.spaceId(), partition.runScope(),
         partition.version(), partition.stageId(), partition.partitionId())).value();
   }
@@ -54,6 +58,12 @@ public final class PartitionAuthority {
 
   /** 持锁比对精确前驱，不能拿同代任意较大序号跳过未决提交。 */
   public void register(Scope scope, IdentityProof worker, Authority owner, RuntimeCommit frame) {
+    register(scope, worker, owner, frame, null);
+  }
+
+  /** 原帧候选和计算登记共用运行锁及事务。回调只能写控制库，失败连同意向一起回滚。 */
+  void register(Scope scope, IdentityProof worker, Authority owner, RuntimeCommit frame,
+                java.util.function.BiConsumer<Attempt, Attempt> registered) {
     frame.requireAppend(owner);
     var candidate = new RuntimeJsonCodec().reference(frame);
     var partition = key(candidate.partition());
@@ -64,10 +74,10 @@ public final class PartitionAuthority {
 
     runs.reserve(scope, worker, owner, () -> {
       var latest = mapper.latest(partition);
-      if (latest == null) {
+      var last = latest == null ? null : read(latest.getBytes(UTF_8), Attempt.class);
+      if (last == null) {
         require(owner.head().commitSeq() == 0, "UNVERIFIED_INITIAL_HEAD");
       } else {
-        var last = read(latest.getBytes(UTF_8), Attempt.class);
         require(last.outcome() != Outcome.UNKNOWN, "QUERY_ORIGINAL_COMMIT");
         boolean committed = last.outcome() == Outcome.COMMITTED;
         require(owner.head().equals(committed ? last.candidate() : last.before())
@@ -75,6 +85,7 @@ public final class PartitionAuthority {
       }
       require(mapper.original(partition, candidate.frameDigest().value()) == null, "QUERY_ORIGINAL_COMMIT");
       mapper.register(scope, partition, candidate.frameDigest().value(), write(attempt));
+      if (registered != null) registered.accept(last, attempt);
     });
   }
 
@@ -97,8 +108,32 @@ public final class PartitionAuthority {
     return Optional.of(attempt);
   }
 
+  /** 先核当前运行和分区，再按原帧摘要批量查交付依据。未决、缺行或异文均不能证明已提交。 */
+  Set<Boundary> committed(Scope scope, IdentityProof worker, Authority owner, Set<Boundary> requested) {
+    if (requested.isEmpty()) return Set.of();
+    var partition = owner.head().partition();
+    require(requested.size() <= 128 && requested.stream().allMatch(ref -> partition.equals(ref.partition())
+        && ref.ownerEpoch() == owner.ownerEpoch()), "PARTITION_DENIED");
+    var digests = requested.stream().map(ref -> ref.frameDigest().value()).toList();
+    return runs.withCurrent(scope, worker, owner, () -> {
+      var verified = new HashSet<Boundary>();
+      for (var row : mapper.originals(key(partition), digests)) {
+        var attempt = read(row.getBytes(UTF_8), Attempt.class);
+        require(attempt.outcome() == Outcome.COMMITTED && verified.add(attempt.candidate()), "ATTEMPT_MISMATCH");
+      }
+      require(requested.equals(verified), "POWER_COMMIT_UNPROVEN");
+      return Set.copyOf(verified);
+    });
+  }
+
   /** 仅接受事务已决定或隔离旧生产者后完整回读得到的原批结论。未知继续占用，不得释放。 */
   public void settle(Scope scope, IdentityProof worker, Authority owner, Lookup proof) {
+    settle(scope, worker, owner, proof, null);
+  }
+
+  /** 同结论重查也必须复核原责任及交付权，不能借幂等分支绕过缺证或撤权。 */
+  void settle(Scope scope, IdentityProof worker, Authority owner, Lookup proof,
+              java.util.function.BiConsumer<Attempt, Attempt> decided) {
     var ref = proof.requested();
     require(ref.partition().equals(owner.head().partition()) && ref.ownerEpoch() == owner.ownerEpoch()
         && proof.outcome() != Outcome.UNKNOWN, "ATTEMPT_MISMATCH");
@@ -110,10 +145,14 @@ public final class PartitionAuthority {
       var record = read(latest.getBytes(UTF_8), Attempt.class);
       require(record.candidate().equals(ref) && record.before().equals(owner.head())
           && record.beforePositions().equals(positions(owner)), "ATTEMPT_MISMATCH");
-      if (record.outcome() == proof.outcome()) return;
+      if (record.outcome() == proof.outcome()) {
+        if (decided != null) decided.accept(record, record);
+        return;
+      }
       var settled = new Attempt(record.before(), ref, record.beforePositions(), record.afterPositions(), proof.outcome());
       require(mapper.settle(partition, ref.frameDigest().value(), proof.outcome().name(), write(settled)) == 1,
           "ATTEMPT_ALREADY_SETTLED");
+      if (decided != null) decided.accept(record, settled);
     });
   }
 
