@@ -516,8 +516,7 @@ public final class SamplingRuntimeSessions {
     var prior = alarmResults.get(scope);
     if (prior != null) return prior;
     var event = alarms.get(scope);
-    if (!execute) throw event == null ? new RunStartException("CHANNEL_NOT_OBSERVED", 404)
-        : new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+    AlarmDispatch.requireAdvance(execute, event == null ? null : event.start());
     if (event == null) {
       var approval = AlarmDispatch.approved(markers.get(), scope, storage);
       var signed = decisions.get(scope);

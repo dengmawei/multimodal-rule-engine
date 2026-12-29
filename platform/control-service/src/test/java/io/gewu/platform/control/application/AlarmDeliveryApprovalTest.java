@@ -2,6 +2,7 @@ package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.*;
 import io.gewu.platform.contracts.RuntimeCommit.*;
+import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.RunTransfer.*;
 import io.gewu.platform.plan.*;
 import io.gewu.platform.plan.AlarmChannel.*;
@@ -84,6 +85,20 @@ class AlarmDeliveryApprovalTest {
     var moved = start(writers, new Delivery("request", "graph", "3", id("U01"), target, digest("changed")));
     assertNotEquals(start.digest(), moved.digest());
     assertThrows(SecurityException.class, () -> AlarmDispatch.requireCallback(start, alarm, null, 7L, moved.digest()));
+  }
+
+  @Test void lostBoundResponseNeverDispatchesAgain() {
+    var bound = start(writers(2), delivery);
+    var audit = start(writers(-1), null);
+    AlarmDispatch.requireAdvance(true, null);
+    AlarmDispatch.requireAdvance(true, audit);
+    assertEquals(404, assertThrows(RunStartException.class, () -> AlarmDispatch.requireAdvance(false, null)).status());
+    for (var execute : List.of(false, true)) {
+      var failure = assertThrows(RunStartException.class, () -> AlarmDispatch.requireAdvance(execute, bound));
+      assertEquals(503, failure.status());
+      assertEquals("CHANNEL_RESULT_UNKNOWN", failure.code());
+    }
+    assertEquals(503, assertThrows(RunStartException.class, () -> AlarmDispatch.requireAdvance(false, audit)).status());
   }
 
   @Test void approvalRequiresTheExactActorAndOriginalStart() {

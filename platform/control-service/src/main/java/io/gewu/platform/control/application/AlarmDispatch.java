@@ -1,6 +1,7 @@
 package io.gewu.platform.control.application;
 
 import io.gewu.platform.contracts.*;
+import io.gewu.platform.control.domain.RunStartException;
 import io.gewu.platform.control.domain.RunTransfer.*;
 import io.gewu.platform.plan.*;
 import java.util.*;
@@ -10,6 +11,13 @@ import static io.gewu.platform.control.domain.RunTransfer.require;
 /** 只接收独立受信来源登记的前缀证明。运行请求不能提交进度，不能用控制时钟代替成员证明。 */
 public final class AlarmDispatch {
   private AlarmDispatch() {}
+
+  /** 已派发且无结果的旁路只能查询原号。未接只读查证前保持未知，不能再次派发。 */
+  static void requireAdvance(boolean execute, AlarmChannel.Start prior) {
+    if (!execute && prior == null) throw new RunStartException("CHANNEL_NOT_OBSERVED", 404);
+    if (!execute || prior != null && prior.delivery() != null)
+      throw new RunStartException("CHANNEL_RESULT_UNKNOWN", 503);
+  }
 
   /** 新图的旁路需在同一条审批中精确绑定主体和原请求，来源证明本身不授予目标写权。 */
   public record DeliveryApproval(String tenantId, String orgId, String serviceActor, String actorId,
