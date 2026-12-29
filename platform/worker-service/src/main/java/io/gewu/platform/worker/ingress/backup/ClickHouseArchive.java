@@ -79,7 +79,12 @@ final class ClickHouseArchive implements RawArchive {
 
   private Set<Offset> missing(String query, Map<Offset, String> expected) {
     var missing = new LinkedHashSet<>(expected.keySet());
-    post(query, READ).lines().forEach(line -> {
+    var response = post(query, READ);
+    // TabSeparated 每行以换行结束。截断的末列也可能恰好是合法 Base64 前缀，不能确认或判为原文冲突。
+    if (!response.isEmpty() && !response.endsWith("\n"))
+      throw new IllegalStateException("INVALID_ARCHIVE_RESPONSE");
+
+    response.lines().forEach(line -> {
       var fields = line.split("\t", -1);
       if (fields.length != 3) throw new IllegalStateException("INVALID_ARCHIVE_RESPONSE");
       var key = new Offset(source, Integer.parseInt(fields[0]), Long.parseLong(fields[1]));

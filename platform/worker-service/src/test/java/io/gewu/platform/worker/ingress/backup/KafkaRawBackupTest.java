@@ -112,6 +112,32 @@ class KafkaRawBackupTest {
     }
   }
 
+  @Test void truncatedRowCannotProveMatchingBytesOrAConflict() throws Exception {
+    // 实际存的是 aaab。截掉最后一个 Base64 编码组后，剩下的前缀恰为 aaa 的合法编码。
+    var row = "0\t100\tYWFhYg==\n";
+    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext("/", exchange -> {
+      try (exchange) {
+        exchange.getRequestBody().readAllBytes();
+        var bytes = row.substring(0, row.length() - 5).getBytes(UTF_8);
+        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.getResponseBody().write(bytes);
+      }
+    });
+    server.start();
+    try {
+      var archive = new ClickHouseArchive(SOURCE, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+          "test", "test", "test");
+      for (var value : List.of("YWFh", "YWFhYg==")) {
+        var failure = assertThrows(IllegalStateException.class,
+            () -> archive.save(Map.of(new Offset(SOURCE, 0, 100), value)));
+        assertEquals("INVALID_ARCHIVE_RESPONSE", failure.getMessage());
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
   @Test void partialWriteIsReconciledByPositionEvenWithGaps() throws Exception {
     var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
