@@ -34,15 +34,24 @@ public final class PartitionAuthority {
   private final ManagedRunLifecycle runs;
   private final RunTransferMapper mapper;
   private final Clock clock;
+  private final KafkaAlarmDeliverySource.Settings alarmSettings;
 
   public PartitionAuthority(ManagedRunLifecycle runs, RunTransferMapper mapper, Clock clock) {
+    this(runs, mapper, clock, null);
+  }
+
+  public PartitionAuthority(ManagedRunLifecycle runs, RunTransferMapper mapper, Clock clock,
+                            KafkaAlarmDeliverySource.Settings alarmSettings) {
     this.runs = runs;
     this.mapper = mapper;
     this.clock = clock;
+    this.alarmSettings = alarmSettings;
   }
 
   AlarmDeliveryLedger alarmLedger() {
-    return new AlarmDeliveryLedger(this, runs, mapper, clock);
+    AlarmDeliveryEvidence.Source source = alarmSettings == null ? AlarmDeliveryEvidence.Source.UNAVAILABLE
+        : new KafkaAlarmDeliverySource(alarmSettings, this, clock);
+    return new AlarmDeliveryLedger(this, runs, mapper, clock, source);
   }
 
   static String key(Partition partition) {
