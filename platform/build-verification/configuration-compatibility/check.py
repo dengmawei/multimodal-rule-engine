@@ -19,7 +19,9 @@ JARS = (
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
-    cache = parser.parse_args().cache.resolve()
+    parser.add_argument("--revision", default="HEAD", help="HEAD or a pinned configuration revision")
+    args = parser.parse_args()
+    cache = args.cache.resolve()
     for name in JARS:
         if not (cache / name).is_file():
             sys.exit("Offline dependency missing: " + name)
@@ -29,7 +31,7 @@ def main():
     classpath = os.pathsep.join(str(cache / name) for name in JARS)
     try:
         run = subprocess.run(["java", "-Dfile.encoding=UTF-8", "--source", "17", "-cp", classpath,
-                              "ConfigurationCompatibility.java"], cwd=Path(__file__).resolve().parent,
+                              "ConfigurationCompatibility.java", args.revision], cwd=Path(__file__).resolve().parent,
                              env=env, capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         sys.exit("Offline Java process could not start or finish")

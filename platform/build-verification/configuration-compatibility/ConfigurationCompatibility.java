@@ -14,12 +14,19 @@ import tools.jackson.databind.json.JsonMapper;
 /** 只读两版 Git 对象。测试 Nacos 配置合并与选定功能的部署前置，不装配服务或导入系统环境。 */
 public class ConfigurationCompatibility {
   static final String M2 = "b47cce482b49eadcbe24c424d58d5258161fde8d";
+  static final String ORIGINAL = "fb75ae56a866cb5208d4696a1f01359fd447d3f7";
+  static final Set<String> POWER_REVISIONS = Set.of(
+      "099523ee901b5efe80bc9d5b332e1cbd87d78f29",
+      "f1044efad04e52d022714a4392234d278ece6e1e");
   static final String NACOS = "config-examples/nacos/";
   static final String RUN = "gewu.managed-runs.";
   static final String START = "gewu.run-start.";
   static final String WORKER = "gewu.worker-runtime.";
   static final String TRIAL = "gewu.isolated-trial.";
   static final String GRAPH = "gewu.graph-workbench.";
+  static final Map<String, List<String>> POWER_KEYS = Map.of(
+      "control-service", List.of(RUN + "power-channels"),
+      "workbench-service", List.of(GRAPH + "power-source-grants", GRAPH + "power-publications"));
   static final String WARNING = "gewu.assets.metering-expiry-warning";
   static final String CAPABILITIES = "gewu.worker-preparation.point-capabilities";
   static final JsonMapper JSON = JsonMapper.builder()
@@ -48,11 +55,16 @@ public class ConfigurationCompatibility {
     throw new Rejection("not rejected: " + code);
   }
 
-  static Map<String, String> load(String revision, String path) throws Exception {
+  static byte[] show(String revision, String path) throws Exception {
     var git = new ProcessBuilder("git", "show", revision + ":platform/" + path)
         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
     byte[] raw = git.getInputStream().readAllBytes();
     check(git.waitFor() == 0, "missing Git input: " + path);
+    return raw;
+  }
+
+  static Map<String, String> load(String revision, String path) throws Exception {
+    byte[] raw = show(revision, path);
     var entries = new TreeMap<String, String>();
     if (path.endsWith(".yaml")) {
       var yaml = new YamlPropertiesFactoryBean();
@@ -163,8 +175,8 @@ public class ConfigurationCompatibility {
     return copy;
   }
 
-  static void bootstrap() throws Exception {
-    var bootstrap = load("HEAD", "config-examples/nacos-bootstrap.yaml");
+  static void bootstrap(String revision) throws Exception {
+    var bootstrap = load(revision, "config-examples/nacos-bootstrap.yaml");
     check(bootstrap.equals(load(M2, "config-examples/nacos-bootstrap.yaml")), "bootstrap drift");
     check("yaml".equals(bootstrap.get("spring.cloud.nacos.config.file-extension")), "format");
     var host = new HashMap<String, String>();
@@ -188,15 +200,65 @@ public class ConfigurationCompatibility {
     }
   }
 
-  static void safe(String service, Map<String, String> deployed) {
-    check(deployed.entrySet().containsAll(defaults(service).entrySet()), "unsafe defaults");
+  static void safe(Map<String, String> expected, Map<String, String> deployed) {
+    check(deployed.entrySet().containsAll(expected.entrySet()), "unsafe defaults");
   }
 
-  static void verify(String service, Map<String, String> common) throws Exception {
+  // 固定提交独立指定预期，不能靠被检查的样例推断新键是否必填。旧命令随 HEAD 的消费方切换。
+  static boolean requiresPower(String revision) throws Exception {
+    if (POWER_REVISIONS.contains(revision)) return true;
+    if (ORIGINAL.equals(revision)) return false;
+    check("HEAD".equals(revision), "unsupported revision");
+    String config = "control-service/src/main/java/io/gewu/platform/control/config/ManagedRunConfiguration.java";
+    return new String(show(revision, config), UTF_8).contains(RUN + "power-channels");
+  }
+
+  static void powerPair(String key, Map<String, String> app, Map<String, String> example) {
+    check(app.containsKey(key), "missing application key");
+    check(example.containsKey(key), "missing example key");
+    check(app.get(key).equals(example.get(key)), "power example mismatch");
+    check("[]".equals(app.get(key)), "nonempty power default");
+  }
+
+  static void powerRollback(String key, Inputs current, Map<String, String> common,
+                            Map<String, String> prior, Map<String, String> host,
+                            Map<String, String> expected) {
+    powerPair(key, current.app, current.example);
+    var app = new TreeMap<>(current.app);
+    var example = new TreeMap<>(current.example);
+    app.remove(key);
+    example.remove(key);
+    rejects("missing application key", () -> powerPair(key, app, current.example));
+    rejects("missing example key", () -> powerPair(key, current.app, example));
+
+    // 即便两侧同步误填也必须拒绝。哨兵仅证明覆盖仍在，不代表有效业务授权。
+    String sentinel = "[{\"synthetic\":true}]";
+    example.put(key, sentinel);
+    rejects("power example mismatch", () -> powerPair(key, current.app, example));
+    app.put(key, sentinel);
+    rejects("nonempty power default", () -> powerPair(key, app, example));
+
+    // 单独残留任一项时，恢复旧键不能撤销该项。还原整个旧 Data ID 后再核对高优先级覆盖。
+    var overlay = change(current.yaml, key, sentinel);
+    overlay.putAll(prior);
+    rejects("unsafe defaults", () -> safe(expected, resolve(current.app, common, overlay, host)));
+    rejects("unsafe defaults", () -> safe(expected, resolve(current.app, common, prior, change(host, key, sentinel))));
+    safe(expected, resolve(current.app, common, prior, host));
+
+    // 合成的 Spring 占位符只放在演练 Data ID，分别验证缺省分支和主机值残留。
+    var placeholder = change(prior, key, "${SYNTHETIC_POWER:[]}");
+    safe(expected, resolve(current.app, common, placeholder, host));
+    var stale = change(host, "SYNTHETIC_POWER", sentinel);
+    rejects("unsafe defaults", () -> safe(expected, resolve(current.app, common, placeholder, stale)));
+  }
+
+  static void verify(String revision, boolean power, String service, Map<String, String> common) throws Exception {
     stage = service;
     var old = Inputs.read(M2, service);
-    var current = Inputs.read("HEAD", service);
+    var current = Inputs.read(revision, service);
     var additions = defaults(service);
+    var powerKeys = power ? POWER_KEYS.getOrDefault(service, List.of()) : List.<String>of();
+    for (String key : powerKeys) additions.put(key, "[]");
     var examples = new TreeMap<>(additions);
     examples.keySet().removeIf(key -> key.startsWith(TRIAL));
     var yaml = service.equals("workbench-service")
@@ -204,7 +266,7 @@ public class ConfigurationCompatibility {
     check(delta(old.example, current.example).equals(examples), "example changes");
     check(delta(old.yaml, current.yaml).equals(yaml), "YAML changes");
     check(delta(old.app, current.app).keySet().equals(additions.keySet()), "application changes");
-    safe(service, resolve(current.app, Map.of(), Map.of(), Map.of()));
+    safe(additions, resolve(current.app, Map.of(), Map.of(), Map.of()));
 
     var host = hostBindings(service, old);
     var baseline = resolve(old.app, common, old.yaml, host);
@@ -213,6 +275,7 @@ public class ConfigurationCompatibility {
     check(delta(baseline, upgraded).equals(additions) && deployed.equals(upgraded), "old deployment drift");
     // 复用原 Data ID 的非默认端口，仅补充新字段，不能用新版模板覆盖旧部署的选择。
     var prior = change(old.yaml, "server.port", "19001");
+    for (String key : powerKeys) powerRollback(key, current, common, prior, host, additions);
     var patched = new TreeMap<>(prior);
     patched.putAll(delta(old.yaml, current.yaml));
     var expanded = resolve(current.app, common, patched, host);
@@ -238,19 +301,19 @@ public class ConfigurationCompatibility {
       var active = resolve(current.app, common, enabled, host);
       check(active.entrySet().containsAll(feature.entrySet()), "feature override");
       enabled.putAll(prior);
-      rejects("unsafe defaults", () -> safe(service, resolve(current.app, common, enabled, host)));
+      rejects("unsafe defaults", () -> safe(additions, resolve(current.app, common, enabled, host)));
     }
     var reverted = resolve(current.app, common, prior, host);
-    safe(service, reverted);
+    safe(additions, reverted);
     check(reverted.equals(expanded) && resolve(old.app, common, prior, host).equals(
         change(baseline, "server.port", "19001")), "rollback");
     if (service.equals("workbench-service")) {
       // 旧 YAML 未显式关闭新开关，回退时还需撤销主机上残留的启用变量及目录。
       var stale = change(host, "WORKBENCH_ISOLATED_TRIAL_ENABLED", "true");
-      rejects("unsafe defaults", () -> safe(service, resolve(current.app, common, prior, stale)));
-      safe(service, resolve(current.app, common, patched, stale));
+      rejects("unsafe defaults", () -> safe(additions, resolve(current.app, common, prior, stale)));
+      safe(additions, resolve(current.app, common, patched, stale));
       var privatePath = change(host, "WORKBENCH_ISOLATED_TRIAL_DIRECTORY", "synthetic");
-      rejects("unsafe defaults", () -> safe(service, resolve(current.app, common, prior, privatePath)));
+      rejects("unsafe defaults", () -> safe(additions, resolve(current.app, common, prior, privatePath)));
     }
     if (service.equals("control-service")) {
       var catalog = change(prior, "gewu.acquisition.enabled", "true");
@@ -466,15 +529,19 @@ public class ConfigurationCompatibility {
 
   public static void main(String[] args) {
     try {
-      bootstrap();
-      var common = load("HEAD", NACOS + "gewu-common.yaml");
+      var revision = args.length == 0 ? "HEAD" : args[0];
+      boolean power = requiresPower(revision);
+      bootstrap(revision);
+      var common = load(revision, NACOS + "gewu-common.yaml");
       check(common.equals(load(M2, NACOS + "gewu-common.yaml"))
           && common.equals(load(M2, NACOS + "gewu-common.properties.example"))
-          && common.equals(load("HEAD", NACOS + "gewu-common.properties.example"))
+          && common.equals(load(revision, NACOS + "gewu-common.properties.example"))
           && common.equals(Map.of("spring.cloud.loadbalancer.retry.enabled", "false",
               "spring.cloud.loadbalancer.cache.enabled", "false")), "shared defaults");
       for (String service : List.of("package-service", "workbench-service", "control-service", "worker-service"))
-        verify(service, common);
+        verify(revision, power, service, common);
+      check(negatives == (power ? 80 : 59), "incomplete rejection matrix");
+      if (power) System.out.printf("PASS revision=%s powerKeys=3 powerRejections=21%n", revision);
       System.out.printf("PASS bootstrap, shared defaults, replacement rollback, expected rejections=%d%n", negatives);
     } catch (Rejection failure) {
       System.out.println("FAIL " + stage + ": " + failure.getMessage());
